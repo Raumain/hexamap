@@ -600,7 +600,9 @@ rail (§9.1) et dans l'en-tête mobile (§9.2), la salle en est la destination.
   `aria-current="page"` sur la salle courante seulement. Fermeture par Échap, par le voile
   et par le bouton ; le focus revient au contrôle. **Le Guichet y figure par construction** :
   la feuille lit `SECONDARY_NAV`, où la salle est la première entrée (§9.1), donc aucune
-  seconde liste n'est à tenir.
+  seconde liste n'est à tenir. **Le pied de la feuille porte aussi le lien vers Mon compte**,
+  séparé de la liste par un filet, comme le pied du rail (§9.1) : le compte n'est pas une salle
+  et n'entre donc pas dans `SECONDARY_NAV`.
 - **La cloche vit dans l'en-tête mobile, pas dans un sixième onglet.** La barre basse garde
   ses quatre salles principales et le contrôle `Plus` : un onglet de plus aurait réduit chaque
   cible sous 44 px et fait du Guichet une salle de travail. La cloche de l'en-tête porte le
