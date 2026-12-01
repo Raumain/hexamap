@@ -265,6 +265,23 @@
     background: radial-gradient(120% 70% at 50% -10%, rgb(255 246 214 / 0.12), transparent 62%);
   }
 
+  /* La marque de fonte (DESIGN_SYSTEM.md §7.6) : un filet de laiton de 3 px et son
+     rivet, un seul pseudo-élément, donc zéro nœud DOM. `::after` et non `::before`,
+     parce que `.exhibit::before` porte le cône de lumière, qui doit survivre sur une
+     planche fondue. `::after` n'est pris que par `.sheen` (électrum), qu'aucune fonte
+     ne produit : `MYTHIQUE` n'est jamais atteint. */
+  .exhibit[data-source="CRAFT"]::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 8px;
+    z-index: 3;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 4px 50%, var(--color-brass-deep) 0 3.5px, transparent 3.6px),
+      linear-gradient(to right, var(--color-brass) 0 3px, transparent 3px);
+  }
+
   /* Le bandeau de vue d'une Commune. Les deux hauteurs vivent ici et non en
      utilitaire : une déclaration de `@layer components` perdrait contre
      `h-[38%]`, quelle que soit sa place dans le fichier. */

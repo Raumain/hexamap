@@ -2,7 +2,7 @@ import type { Rarity } from '@hexamap/shared';
 import { CATEGORY_META } from '../../../lib/category-theme';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
-import { cardShellProps, formatNumber } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber } from './card-shell';
 
 export interface RueCardProps {
   rarity: Rarity;
@@ -13,6 +13,7 @@ export interface RueCardProps {
   locked: boolean;
   decorative: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 /** Planche « Rue » — le spécimen typographique (DESIGN_SYSTEM.md §7.2). */
@@ -24,9 +25,10 @@ export function RueCard({
   locked,
   decorative,
   className,
+  source,
 }: RueCardProps) {
   const theme = RARITY_THEME[rarity];
-  const shell = cardShellProps({ rarity, locked, decorative, className });
+  const shell = cardShellProps({ rarity, locked, decorative, className, source });
 
   const fragment = (
     <svg
@@ -69,6 +71,7 @@ export function RueCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.RUE.label}
+            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <span className="plate-optional font-mono text-[clamp(7px,3cqi,9px)] uppercase tracking-[0.1em] text-ink-faint">
             Spécimen

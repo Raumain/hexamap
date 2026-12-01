@@ -4,7 +4,7 @@ import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
-import { cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber, formatPopulation } from './card-shell';
 
 export interface CommuneCardProps {
   rarity: Rarity;
@@ -17,6 +17,7 @@ export interface CommuneCardProps {
   locked: boolean;
   decorative: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 /** Planche « Commune » — la vue, générée depuis le code INSEE (DESIGN_SYSTEM.md §7.2). */
@@ -31,9 +32,10 @@ export function CommuneCard({
   locked,
   decorative,
   className,
+  source,
 }: CommuneCardProps) {
   const theme = RARITY_THEME[rarity];
-  const shell = cardShellProps({ rarity, locked, decorative, className });
+  const shell = cardShellProps({ rarity, locked, decorative, className, source });
   const vignette = communeVignette(refCode);
 
   const view = (
@@ -103,6 +105,7 @@ export function CommuneCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.COMMUNE.label}
+            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <CardBlason url={blasonUrl} credit={blasonCredit} />
         </header>

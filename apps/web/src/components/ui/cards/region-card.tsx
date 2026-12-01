@@ -3,7 +3,7 @@ import { CATEGORY_META } from '../../../lib/category-theme';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
-import { cardShellProps, formatNumber } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber } from './card-shell';
 
 export interface RegionCardProps {
   rarity: Rarity;
@@ -15,6 +15,7 @@ export interface RegionCardProps {
   locked: boolean;
   decorative: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 /** Planche « Région » — la planche topographique (DESIGN_SYSTEM.md §7.2). */
@@ -28,9 +29,10 @@ export function RegionCard({
   locked,
   decorative,
   className,
+  source,
 }: RegionCardProps) {
   const theme = RARITY_THEME[rarity];
-  const shell = cardShellProps({ rarity, locked, decorative, className });
+  const shell = cardShellProps({ rarity, locked, decorative, className, source });
 
   const art = (
     <svg
@@ -72,6 +74,7 @@ export function RegionCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.REGION.label}
+            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <CardBlason
             url={blasonUrl}

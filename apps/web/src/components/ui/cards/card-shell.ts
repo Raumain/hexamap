@@ -2,6 +2,13 @@ import type { Rarity } from '@hexamap/shared';
 import type { CSSProperties } from 'react';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 
+/**
+ * Source d'une carte, telle que la rend l'API (`user_cards.source`).
+ * Type local : `@hexamap/shared` ne porte pas `CardSource`, et le web n'importe pas
+ * `@hexamap/db`. Il ne sert qu'à poser `data-source` et à choisir la marque de fonte.
+ */
+export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
+
 const numberFormatter = new Intl.NumberFormat('fr-FR');
 
 export interface CardShellOptions {
@@ -11,12 +18,14 @@ export interface CardShellOptions {
   /** `plate` désigne la planche de musée : sa hauteur vient de son contenu, jamais d'un ratio. */
   ratio?: 'card' | 'plate';
   className?: string;
+  source?: CardSource;
 }
 
 export interface CardShellProps {
   className: string;
   style: CSSProperties;
   'aria-hidden'?: true;
+  'data-source'?: CardSource;
 }
 
 /**
@@ -29,6 +38,7 @@ export function cardShellProps({
   decorative = false,
   ratio = 'card',
   className = '',
+  source,
 }: CardShellOptions): CardShellProps {
   const theme = RARITY_THEME[rarity];
 
@@ -63,6 +73,7 @@ export function cardShellProps({
       ...(halo ? { boxShadow: `${halo}, var(--shadow-lifted)` } : {}),
     },
     ...(decorative ? { 'aria-hidden': true as const } : {}),
+    ...(source ? { 'data-source': source } : {}),
   };
 }
 

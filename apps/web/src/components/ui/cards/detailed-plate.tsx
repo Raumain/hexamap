@@ -1,9 +1,10 @@
 import type { Category, Rarity } from '@hexamap/shared';
+import { CARD_SOURCE_LABELS } from '../../../content/card-detail';
 import { CATEGORY_META } from '../../../lib/category-theme';
 import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
-import { cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber, formatPopulation } from './card-shell';
 
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
 
@@ -21,6 +22,7 @@ export interface DetailedPlateProps {
   blasonCredit?: string | null;
   locked?: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 /**
@@ -45,11 +47,12 @@ export function DetailedPlate({
   blasonCredit = null,
   locked = false,
   className,
+  source,
 }: DetailedPlateProps) {
   const label = refCode ?? '—';
   const theme = RARITY_THEME[rarity];
   const meta = CATEGORY_META[category];
-  const shell = cardShellProps({ rarity, locked, className, ratio: 'plate' });
+  const shell = cardShellProps({ rarity, locked, className, ratio: 'plate', source });
   const vignette = communeVignette(label);
 
   const engraving =
@@ -240,7 +243,7 @@ export function DetailedPlate({
               </p>
             ))}
             <p className="mt-[4%] font-mono text-[clamp(10px,2.6cqi,11px)] uppercase tracking-[0.14em] text-ink-faint">
-              {meta.plate}
+              {source === 'CRAFT' ? `${meta.plate} · ${CARD_SOURCE_LABELS.CRAFT}` : meta.plate}
             </p>
           </div>
         </div>

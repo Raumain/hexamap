@@ -3,7 +3,7 @@ import { CATEGORY_META } from '../../../lib/category-theme';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
-import { cardShellProps, formatNumber } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber } from './card-shell';
 
 export interface DepartementCardProps {
   rarity: Rarity;
@@ -15,6 +15,7 @@ export interface DepartementCardProps {
   locked: boolean;
   decorative: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
@@ -30,9 +31,10 @@ export function DepartementCard({
   locked,
   decorative,
   className,
+  source,
 }: DepartementCardProps) {
   const theme = RARITY_THEME[rarity];
-  const shell = cardShellProps({ rarity, locked, decorative, className });
+  const shell = cardShellProps({ rarity, locked, decorative, className, source });
 
   if (decorative) {
     return (
@@ -76,6 +78,7 @@ export function DepartementCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.DEPARTEMENT.label}
+            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <CardBlason
             url={blasonUrl}
