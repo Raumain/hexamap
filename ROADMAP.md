@@ -81,7 +81,7 @@ private showcase, the 6 000-écu catalogue — lives in `.docs/03-active-task.md
 
 | Phase | What now exists | PR |
 | :--- | :--- | :--- |
-| 26 — Le Carnet | `user_scratch_charges`; balance derived from `last_regen_at` (no incrementing counter); 6 charges / 30 min, regeneration suspended at the cap; generation and draw in one transaction under `FOR UPDATE`; `/charges` returns `charges` + `nextChargeAt`, the client ticks locally, no polling | #27 |
+| 26 — Le Carnet | `user_scratch_charges`; balance derived from `last_regen_at` (no incrementing counter); 6 charges / 20 min, regeneration suspended at the cap; generation and draw in one transaction under `FOR UPDATE`; `/charges` returns `charges` + `nextChargeAt`, the client ticks locally, no polling | #27 |
 | 27 — Les Médailles | `user_achievements`; finite one-time ledger faucet `ACHIEVEMENT:<key>` written in the same transaction as the medal row; **6 000 écus** catalogue (rebalanced 2026-11-20; originally 65 950) locked in `packages/shared`; `ACHIEVEMENT_PAYOUTS_ENABLED` cuts payouts without a migration | #28 |
 | 28 — Les Amis | `friendships` (one unordered pair via `least/greatest`), `blocks` (unilateral and silent), daily request cap in `game_config`, only `ACCEPTED` rows count toward medals | #26 |
 | 29 — La Vitrine | `user_profiles`; unique `lower(pseudo)` index with a deterministic pre-dedupe; `/players/$playerId` with a strict allow-list and **404** for a private showcase; 3–24 character pseudo validation at signup | #29 |

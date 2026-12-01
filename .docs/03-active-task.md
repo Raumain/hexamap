@@ -125,6 +125,48 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-01 — Une charge toutes les vingt minutes
+
+Branche `chore/regen-20min`, partie de `main` (`fb8636a`). `v2` est en retard sur `main`, donc
+`main` est la bonne base pour ce correctif de règle. Rien n'est commité : le porteur se charge du
+découpage.
+
+**Décision produit, pas ajustement de test.** Le porteur a ramené le délai de régénération d'une
+charge de ticket de trente à vingt minutes. La règle change, donc les fichiers qui la portent
+changent — y compris `packages/spec`. C'est un changement de règle assumé : aucune assertion n'a
+été neutralisée, aucun cas n'a été passé en `skip`, et pas une ligne n'a été réécrite « pour faire
+passer » quoi que ce soit.
+
+**La valeur reste dans `game_config`.** `0009_scratch_charges.ts` sème `1800000` et **reste
+intacte** : une migration livrée ne se réécrit jamais. `0023_scratch_regen.ts` ajoute un `UPDATE`
+de `SCRATCH_REGEN_MS` à `'1200000'::jsonb` (et `down` remet `'1800000'`), enregistré dans
+`packages/db/src/migrator.ts`. Un `UPDATE` sur une clé absente ne fait rien : la migration ne peut
+pas réintroduire une config manquante, et `services/config.ts` continue de lever
+`503 GAME_CONFIG_MISSING` s'il la lit absente. Aucun code métier ne portait la constante (vérifié :
+`services/charges.ts` et `services/config.ts` ne contiennent aucune durée en dur).
+
+**Ce qui a suivi la règle.** `packages/spec/src/charges.spec.ts` (`REGEN` et deux littéraux des
+`expect` de `GET /charges`), `packages/spec/src/push.spec.ts` (le `REGEN` des fixtures),
+`packages/e2e/tests/charges.spec.ts` (les deux mocks de route **et** l'assertion de compte à
+rebours `/29:5\d|30:00/` → `/19:5\d|20:00/`, qui dérivait du délai sans citer la constante),
+`apps/web/src/content/home.ts` (« toutes les trente minutes » → « toutes les vingt minutes », deux
+textes). Documentation : `.docs/01-architecture.md` §2.6, `.docs/02-database.md` §4.1 et le tableau
+de statut §2, `ROADMAP.md`. `.docs/08-journal.md`, `.docs/sessions/**` et
+`scripts/agents/prompts/**` restent tels quels : ils décrivent le passé.
+
+**Mesuré, dans Docker.** `db:migrate` applique `0023_scratch_regen`, et la base rend
+`SCRATCH_REGEN_MS | 1200000`. Une seconde exécution de `db:migrate` n'applique rien (Kysely la sait
+déjà passée) et le rejeu direct de l'`UPDATE` donne `UPDATE 1` pour la même valeur : l'idempotence
+est vérifiée, pas supposée. `ci:check` vert aux cinq étapes — lint, typecheck, base de test
+(**23 migrations, dans l'ordre**), **604 spécifications** sur 34 fichiers, 0 échec, et mesure de
+charge du résumé d'Atlas à **22,3 ms**, **12,5 ms** et **17,4 ms** sur trois passages pour un seuil
+de 200 ms.
+Banc E2E complet, base remise à zéro (`down -v` puis `up -d --build`) : **135 cas, 0 échec**.
+
+**Un faux positif à consigner.** Un premier passage du banc, joué sur une base E2E **réutilisée**
+sans `down -v`, a fait tomber `market-sell.spec.ts` deux fois : le tiroir trouvait **deux**
+`E2E-C-RARE-0` au lieu d'une, reste d'un passage précédent. Sur la base neuve, les 135 cas passent.
+
 ### 2026-11-27 — Le Cadastre se trie sur mobile
 
 Hotfix web, branche `main`. Le Cadastre masquait son `<thead>` sous `md` et toutes les
