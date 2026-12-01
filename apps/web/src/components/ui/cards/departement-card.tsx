@@ -4,6 +4,7 @@ import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
 import { type CardSource, cardShellProps, formatNumber } from './card-shell';
+import { CraftSeal } from './craft-seal';
 
 export interface DepartementCardProps {
   rarity: Rarity;
@@ -48,6 +49,13 @@ export function DepartementCard({
               {refCode}
             </span>
           </div>
+          {source === 'CRAFT' ? (
+            <CraftSeal
+              size={13}
+              className="absolute"
+              style={{ insetBlockEnd: '6%', insetInlineEnd: '6%' }}
+            />
+          ) : null}
           <span
             className="absolute inset-x-0 bottom-0 h-[3px]"
             style={{ backgroundColor: theme.metal }}
@@ -78,7 +86,6 @@ export function DepartementCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.DEPARTEMENT.label}
-            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <CardBlason
             url={blasonUrl}
@@ -108,13 +115,14 @@ export function DepartementCard({
           </h3>
         </div>
 
-        <footer className="relative mt-[3.5%] flex items-end justify-between gap-1 border-t border-ink/20 pt-[3%]">
+        <footer className="relative mt-[3.5%] flex items-end justify-between gap-1.5 border-t border-ink/20 pt-[3%]">
           <span className="font-display text-[clamp(10px,5.6cqi,15px)] font-semibold leading-none tabular-nums text-ink">
             {formatNumber(score)}
             <span className="plate-optional ml-0.5 font-sans text-[clamp(7px,2.6cqi,8px)] uppercase tracking-[0.1em] text-ink-soft">
               pts
             </span>
           </span>
+          {source === 'CRAFT' ? <CraftSeal className="ms-auto" /> : null}
           <RaritySeal rarity={rarity} />
         </footer>
       </div>

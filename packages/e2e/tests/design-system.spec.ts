@@ -415,9 +415,7 @@ test('planches — budget de 18 nœuds non-SVG par planche', async ({ page }) =>
 
 /* ── 4 bis. La marque de fonte ───────────────────────────────────────────── */
 
-test('planche fondue — la marque de fonte est un pseudo-élément, donc zéro nœud', async ({
-  page,
-}) => {
+test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément', async ({ page }) => {
   // Le sujet est forgié par la vraie route : ce fichier reste jouable seul, sans
   // dépendre de l'ordre des specs (chaque invocation réinscrit un compte).
   const session = await page.request.get('/api/auth/get-session');
@@ -438,28 +436,40 @@ test('planche fondue — la marque de fonte est un pseudo-élément, donc zéro 
   const plate = table.locator('article.exhibit[data-source="CRAFT"]').first();
   await expect(plate).toBeVisible();
 
-  // §8 de la note : le filet de laiton de 3 px et son rivet vivent sur `::after`,
-  // qui n'est pas un `Element` — le budget de 18 nœuds est donc intact, ce que
-  // le cas précédent continue d'asserter sans avoir été modifié.
-  const mark = await plate.evaluate((element) => {
-    const style = getComputedStyle(element, '::after');
-    return { content: style.content, width: style.width, backgroundImage: style.backgroundImage };
+  // §7.6 : le sceau est une pastille unique, nommée.
+  const sealLabel = 'Fondue à l’Atelier';
+  const seal = plate.locator(`[role="img"][aria-label="${sealLabel}"]`);
+  await expect(seal).toBeVisible();
+
+  // L'hexagone de vélin n'est pas un `<svg>` : c'est le `::before` de la pastille,
+  // ce qui fait tenir le sceau entier dans un seul nœud.
+  const shape = await seal.evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return { content: style.content, clipPath: style.clipPath };
   });
 
-  expect(mark.content, 'Une planche fondue porte un `::after`').not.toBe('none');
-  expect(mark.width, 'Largeur du filet de fonte').toBe('8px');
-  expect(mark.backgroundImage, 'Filet et rivet de laiton').not.toBe('none');
-  expect(mark.backgroundImage).toContain('gradient');
+  expect(shape.content, 'L’hexagone du sceau est un `::before`').not.toBe('none');
+  expect(shape.clipPath, 'L’hexagone est découpé par `clip-path`').not.toBe('none');
 
-  // Contrôle négatif : une planche ordinaire n'a aucun `::after`. `.sheen`
-  // (électrum, jamais produit par une fonte) est écarté — il prend ce même
-  // pseudo-élément pour son propre reflet.
+  // Budget sur la planche **fondue** : même calcul que le cas voisin, aucune
+  // assertion existante relâchée. La Rue était déjà à 18 sans le sceau.
+  const nodes = await plate.evaluate((element) => {
+    const descendants = element.querySelectorAll('*').length;
+    const svgInternals = element.querySelectorAll('svg *').length;
+    return descendants + 1 - svgInternals;
+  });
+
+  expect(nodes, `Planche fondue : ${nodes} nœuds rendus`).toBeLessThanOrEqual(18);
+
+  // Contrôle négatif : une planche ordinaire n'en porte aucun.
   await page.goto('/collection');
   await expect(table).toBeVisible();
-  const ordinary = table.locator('article.exhibit:not([data-source="CRAFT"]):not(.sheen)').first();
+  const ordinary = table.locator('article.exhibit:not([data-source="CRAFT"])').first();
   await expect(ordinary).toBeVisible();
-  const plain = await ordinary.evaluate((element) => getComputedStyle(element, '::after').content);
-  expect(plain, 'Une planche ordinaire n’a pas de marque').toBe('none');
+  await expect(
+    ordinary.locator(`[role="img"][aria-label="${sealLabel}"]`),
+    'Une planche ordinaire n’a pas de sceau de fonte',
+  ).toHaveCount(0);
 });
 
 /* ── 5. Vignette communale déterministe ──────────────────────────────────── */

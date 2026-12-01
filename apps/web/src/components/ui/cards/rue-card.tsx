@@ -3,6 +3,7 @@ import { CATEGORY_META } from '../../../lib/category-theme';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { type CardSource, cardShellProps, formatNumber } from './card-shell';
+import { CraftSeal } from './craft-seal';
 
 export interface RueCardProps {
   rarity: Rarity;
@@ -54,6 +55,13 @@ export function RueCard({
           <span className="absolute left-[6%] top-[5%] whitespace-nowrap font-display text-[10px] italic leading-none text-ink/70">
             rue
           </span>
+          {source === 'CRAFT' ? (
+            <CraftSeal
+              size={13}
+              className="absolute"
+              style={{ insetBlockEnd: '6%', insetInlineEnd: '6%' }}
+            />
+          ) : null}
           <span
             className="absolute inset-x-0 bottom-0 h-[3px]"
             style={{ backgroundColor: theme.metal }}
@@ -71,18 +79,16 @@ export function RueCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.RUE.label}
-            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <span className="plate-optional font-mono text-[clamp(7px,3cqi,9px)] uppercase tracking-[0.1em] text-ink-faint">
             Spécimen
           </span>
         </header>
 
-        <div className="relative my-auto py-[4%]">
+        <div className="name-block relative my-auto py-[4%]">
           <p className="font-display text-[clamp(10px,8.6cqi,21px)] font-semibold italic leading-[1.02] tracking-tight text-ink break-words line-clamp-3">
             {name}
           </p>
-          <div className="mt-[4%] h-px w-[34%] bg-ink/30" />
         </div>
 
         <div className="plate-optional relative">
@@ -99,13 +105,14 @@ export function RueCard({
           </div>
         </div>
 
-        <footer className="relative mt-[3.5%] flex items-center justify-between gap-1 border-t border-ink/20 pt-[3%]">
+        <footer className="relative mt-[3.5%] flex items-center justify-between gap-1.5 border-t border-ink/20 pt-[3%]">
           <span className="font-display font-semibold leading-none tabular-nums text-[clamp(10px,5.6cqi,15px)]">
             {formatNumber(score)}
             <span className="plate-optional ml-1 font-sans text-[clamp(10px,2.6cqi,8px)] uppercase tracking-[0.1em] text-ink-soft">
               pts
             </span>
           </span>
+          {source === 'CRAFT' ? <CraftSeal className="ms-auto" /> : null}
           <RaritySeal rarity={rarity} />
         </footer>
       </div>

@@ -364,27 +364,44 @@ Le budget reste **≤ 18 nœuds non-SVG** par planche (racine incluse, internes 
 Les gravures ajoutent de la richesse sans coûter de nœuds. Les ornements passent par
 `::before` / `::after`.
 
-### 7.6 La marque de fonte
+### 7.6 Le sceau de fonte
 
-Une carte fondue à L'Atelier se reconnaît au premier regard : `cardShellProps` pose
-`data-source="CRAFT"` sur la racine `.exhibit` dès que `source` vaut `CRAFT`, et un pseudo-élément
-dessine **le filet de fonte** — un filet de laiton de 3 px le long du bord gauche et son rivet,
-un cercle de laiton profond de 7 px à mi-hauteur. Les couleurs sont les jetons `--color-brass` et
-`--color-brass-deep`, jamais une valeur littérale ; ni `filter`, ni `backdrop-filter`, ni
-`mix-blend-mode`.
+Une carte fondue à L'Atelier est **identique à une carte normale, à un sceau près** :
+`cardShellProps` pose `data-source="CRAFT"` sur la racine `.exhibit` dès que `source` vaut
+`CRAFT`, et cet attribut seul décide de la marque. Aucun texte ne change : ni l'en-tête d'une
+planche compacte, ni la ligne éditoriale du Cartel.
 
-La marque vit sur `::after` et non `::before` : `::before` porte le **cône de lumière** d'une
-planche exposée, et une carte fondue ne perd pas son éclairage. `::after` n'est occupé que par
-`.sheen`, réservé à l'électrum — or la fonte ne produit jamais `MYTHIQUE`, donc aucun conflit
-n'est atteignable.
+Le sceau est une **pastille de cire d'oxyde** (`--color-oxide`) portant un **hexagone de vélin**
+(`--color-vellum`) : `apps/web/src/components/ui/cards/craft-seal.tsx`. C'est un second sceau,
+distinct de celui de rareté — deux marques, deux composants, deux rôles. Il coûte **un nœud DOM**,
+la pastille seule : l'hexagone est son `::before`, déclaré par `.craft-seal` dans
+`apps/web/src/styles.css`, et un pseudo-élément n'est pas un `Element`. La planche Rue était déjà
+à **17 nœuds** sans sceau, et un nœud de plus l'aurait portée à 19 : le filet sous son nom est
+donc passé en `::after` (`.name-block`), ce qui rend exactement le nœud que le sceau consomme.
+Mesuré hors navigateur (racine incluse, internes `<svg>` exclus, blason compris) :
 
-La marque **coûte zéro nœud DOM** : un pseudo-élément n'est pas un `Element`, donc
-`querySelectorAll('*')` ne le voit pas et le budget du §7.5 ne bouge pas. Elle apparaît aussi
-sur la variante `decorative` de 70 px, où c'est le seul signe qui reste lisible.
+| Planche | Normale | Fondue |
+| :--- | ---: | ---: |
+| Région | 16 | 17 |
+| Département | 17 | 18 |
+| Commune | 16 | 17 |
+| Rue | 17 | 18 |
 
-La mention écrite vit dans le texte existant, sans nœud supplémentaire : l'en-tête d'une
-planche compacte devient « Commune · fonte » (masqué sous 110 px par `.plate-optional`), et la
-ligne éditoriale du Cartel devient « … · Fondue à l’Atelier ».
+Le budget du §7.5 tient donc sur les quatre planches, sceau compris, sans une exception.
+
+Il se dimensionne sur la planche (`clamp(13px, 6.4cqi, 18px)`) ou reçoit une taille explicite,
+avec `role="img"` et `aria-label="Fondue à l’Atelier"`. Les couleurs sont les jetons
+`--color-oxide` et `--color-vellum` ; l'ombre est un liseré de laiton et une ombre portée, jamais
+un `filter`, un `backdrop-filter` ni un `mix-blend-mode`.
+
+Il se pose **dans le pied des quatre planches compactes**, juste avant le sceau de rareté
+(`[score] … [sceau de fonte] [sceau de rareté]`), **dans le pied du Cartel**, à côté du libellé de
+rareté, et en **position absolue** en bas à droite de la variante `decorative`
+(`inset-block-end: 6%`, `inset-inline-end: 6%`, taille `13`) — à 70 px, c'est le seul signe qui
+reste lisible.
+
+Il n'apparaît **jamais** sur une carte ordinaire : `source === 'CRAFT'` est la seule porte, et
+`data-source` reste posé pour les tests.
 
 ---
 

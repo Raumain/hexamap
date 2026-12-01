@@ -1,10 +1,10 @@
 import type { Category, Rarity } from '@hexamap/shared';
-import { CARD_SOURCE_LABELS } from '../../../content/card-detail';
 import { CATEGORY_META } from '../../../lib/category-theme';
 import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { type CardSource, cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { CraftSeal } from './craft-seal';
 
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
 
@@ -243,7 +243,7 @@ export function DetailedPlate({
               </p>
             ))}
             <p className="mt-[4%] font-mono text-[clamp(10px,2.6cqi,11px)] uppercase tracking-[0.14em] text-ink-faint">
-              {source === 'CRAFT' ? `${meta.plate} · ${CARD_SOURCE_LABELS.CRAFT}` : meta.plate}
+              {meta.plate}
             </p>
           </div>
         </div>
@@ -256,6 +256,7 @@ export function DetailedPlate({
             </span>
           </span>
           <span className="flex items-center gap-[6%]">
+            {source === 'CRAFT' ? <CraftSeal /> : null}
             <RaritySeal rarity={rarity} />
             <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
               {theme.label}

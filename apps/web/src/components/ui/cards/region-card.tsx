@@ -4,6 +4,7 @@ import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
 import { type CardSource, cardShellProps, formatNumber } from './card-shell';
+import { CraftSeal } from './craft-seal';
 
 export interface RegionCardProps {
   rarity: Rarity;
@@ -57,6 +58,13 @@ export function RegionCard({
       <article {...shell}>
         <div className="relative h-full w-full overflow-hidden rounded-[1px] bg-vellum">
           {art}
+          {source === 'CRAFT' ? (
+            <CraftSeal
+              size={13}
+              className="absolute"
+              style={{ insetBlockEnd: '6%', insetInlineEnd: '6%' }}
+            />
+          ) : null}
           <span
             className="absolute inset-x-0 bottom-0 h-[3px]"
             style={{ backgroundColor: theme.metal }}
@@ -74,7 +82,6 @@ export function RegionCard({
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.REGION.label}
-            {source === 'CRAFT' ? ' · fonte' : ''}
           </span>
           <CardBlason
             url={blasonUrl}
@@ -94,7 +101,7 @@ export function RegionCard({
           <div className="mt-[3%] h-px w-[30%] bg-ink/30" />
         </div>
 
-        <footer className="relative mt-[3.5%] flex items-end justify-between gap-1 border-t border-ink/20 pt-[3%]">
+        <footer className="relative mt-[3.5%] flex items-end justify-between gap-1.5 border-t border-ink/20 pt-[3%]">
           <span className="font-display text-[clamp(10px,5.6cqi,15px)] font-semibold leading-none tabular-nums text-ink">
             {formatNumber(score)}
             <span className="plate-optional ml-0.5 font-sans text-[clamp(7px,2.6cqi,8px)] uppercase tracking-[0.1em] text-ink-soft">
@@ -104,6 +111,7 @@ export function RegionCard({
           <span className="plate-optional font-mono text-[clamp(7px,3cqi,9px)] tabular-nums tracking-[0.08em] text-ink-soft">
             {refCode}
           </span>
+          {source === 'CRAFT' ? <CraftSeal className="ms-auto" /> : null}
           <RaritySeal rarity={rarity} />
         </footer>
       </div>

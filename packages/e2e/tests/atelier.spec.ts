@@ -55,7 +55,10 @@ async function ownedCards(page: Page): Promise<OwnedCard[]> {
 
 /** Une grappe, désignée par le code de référence que sa planche affiche. */
 function groupOf(page: Page, refCode: string) {
-  return page.locator('main').getByRole('listitem').filter({ hasText: `INSEE ${refCode}` });
+  return page
+    .locator('main')
+    .getByRole('listitem')
+    .filter({ hasText: `INSEE ${refCode}` });
 }
 
 /** Le refus de la salle : `role="alert"`, avec le message du serveur tel quel. */
@@ -124,6 +127,23 @@ test.describe("L'Atelier", () => {
     const crafted = table.locator('article.exhibit[data-source="CRAFT"]');
     await expect(crafted).toHaveCount(1);
     await expect(crafted).toContainText('Commune E2E RARE 1');
+
+    // Le sceau de fonte : un nœud nommé dans le pied de la planche, pas un
+    // ornement de pseudo-élément. Preuve visuelle au Cadastre.
+    const seal = crafted.locator('[role="img"][aria-label="Fondue à l’Atelier"]');
+    await expect(seal).toBeVisible();
+    // La planche vit sous les filtres : la capture ne prouve le sceau que si la
+    // ligne est dans le cadre.
+    await crafted.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'test-results/sceau-cadastre.png' });
+
+    // Le Cartel rend la même marque, sur la planche détaillée. `CardLink` enveloppe
+    // la planche : le lien est l'ancêtre de l'article, jamais son descendant.
+    await page.locator('a:has(article.exhibit[data-source="CRAFT"])').first().click();
+    await expect(
+      page.locator('main').locator('[role="img"][aria-label="Fondue à l’Atelier"]'),
+    ).toBeVisible();
+    await page.screenshot({ path: 'test-results/sceau-cartel.png' });
 
     // Contrôle négatif : le groupe laissé intact porte trois cartes ordinaires,
     // et aucune ne reçoit la marque.

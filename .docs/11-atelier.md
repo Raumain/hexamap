@@ -22,7 +22,7 @@ distinguent de la phase 41.
 | Consommation | tout le groupe (6 → 1 carte) | **exactement 3** par action |
 | Cartes engagées | une copie engagée bloque le groupe | les copies engagées sont **écartées**, on fond 3 copies libres |
 | Plafond | `LÉGENDAIRE`, jamais `MYTHIQUE` | inchangé |
-| Marque visuelle | aucune | un **filet de laiton et son rivet** sur les cartes fondues |
+| Marque visuelle | aucune | un **sceau de fonte** — pastille d'oxyde et hexagone de vélin — sur les cartes fondues |
 
 Le socle de la phase 41 reste intact et n'est pas redéfini ici : `CRAFT` dans `CardSource`,
 `CHECK` de la migration `0018`, `t.Literal('CRAFT')` dans les schémas de réponse (le champ
@@ -192,7 +192,7 @@ filet de laiton) :
    `CRAFT_BONUS_RATIO` ; aucun « 3 », aucun « Légendaire » écrit à la main.
 3. **Les grappes**, dans l'ordre `READY` → `NEAR` → `BLOCKED`. Chaque grappe rend la planche de
    la carte (`Card`, `compact`), son compteur `×N`, l'aperçu de la carte produite (sceau de la
-   rareté cible, score, **et la marque de fonte**), puis l'action en deux temps
+   rareté cible, score, **et le sceau de fonte**), puis l'action en deux temps
    (« Fondre » → « Confirmer / Annuler »).
 4. **Une grappe bloquée reste listée** avec sa raison et un lien vers la salle qui la retient.
 5. **État vide** — jamais un écran blanc : ce qu'il faut réunir, et la grappe la plus proche.
@@ -205,53 +205,53 @@ le message du serveur non réécrit.
 n'ajoute pas de planche complète, il complète le cartouche existant. Pas de virtualisation (100
 groupes au plus), donc aucune contrainte de ligne.
 
-## 8. La marque de fonte
+## 8. Le sceau de fonte
 
-Une carte issue d'une fusion doit se reconnaître **au premier regard**, dans une liste comme au
-Cartel. Le champ qui le dit est déjà là : `user_cards.source = 'CRAFT'`, rendu par
-`GET /api/v1/cards` (`routes/cards.ts:41`), par la fiche du Cartel (`:117`), et déjà traduit en
-français dans `apps/web/src/content/card-detail.ts` (`CRAFT: 'Fondue à l’Atelier'`).
-**Aucune évolution d'API n'est donc nécessaire.**
+Une carte issue d'une fusion reste **une carte normale**, à un sceau près. Le champ qui le dit
+est déjà là : `user_cards.source = 'CRAFT'`, rendu par `GET /api/v1/cards` (`routes/cards.ts:41`)
+et par la fiche du Cartel (`:117`). **Aucune évolution d'API n'est donc nécessaire.**
 
-**Le moyen le moins coûteux : un pseudo-élément.** Le budget DOM du banc se mesure par
-`querySelectorAll('*')` moins `querySelectorAll('svg *')` ; un `::before` n'est pas un `Element`
-et **coûte zéro nœud**. Un composant dédié coûterait deux nœuds et ferait descendre une prop de
-plus dans `Card.tsx`.
+**Le sceau, et rien d'autre.** Un premier jet posait un filet de laiton et son rivet en
+pseudo-élément, plus des mentions textuelles (« Commune · fonte », « … · Fondue à l’Atelier »).
+Le titulaire l'a remplacé : une carte fondue doit se lire comme une carte normale, et le sceau
+suffit à la nommer. Tout le reste — en-tête, pied, ligne éditoriale — redevient exactement ce
+qu'il était.
 
-**La marque : « le filet de fonte ».** Un filet de laiton de 3 px sur toute la hauteur, à
-l'intérieur du bord gauche de la planche, et un rivet de laiton à mi-hauteur — la reliure et son
-clou. Il ne croise rien : le contenu commence après le rembourrage du carton, le sceau de rareté
-est en bas à droite, le blason en haut à droite.
+**Le composant.** `apps/web/src/components/ui/cards/craft-seal.tsx` : une pastille de cire
+d'oxyde (`--color-oxide`) portant un hexagone de vélin (`--color-vellum`). Il coûte **un nœud** —
+la pastille seule, l'hexagone étant son `::before` (`.craft-seal` de `styles.css`) —, se
+dimensionne sur la planche (`clamp(13px, 6.4cqi, 18px)`) ou reçoit une taille explicite, et porte
+`role="img"` + `aria-label="Fondue à l’Atelier"`. C'est un second sceau, distinct de celui de
+rareté : deux marques, deux composants, deux rôles.
 
-```css
-@layer components {
-  /* Un seul pseudo-élément : `::before` porte le cône de lumière et doit survivre. */
-  .exhibit[data-source='CRAFT']::after { /* filet 3px + rivet rond 7px, --color-brass */ }
-}
-```
+**Le nœud rendu.** La planche Rue était déjà à **17 nœuds** sans sceau : un nœud de plus l'aurait
+portée à 19, au-delà du budget de 18. Le filet sous son nom est donc passé en `::after`
+(`.name-block` de `styles.css`), et le sceau consomme exactement le nœud récupéré. Mesuré (racine
+incluse, internes `<svg>` exclus, blason compris) : Région 16 → 17, Département 17 → 18,
+Commune 16 → 17, Rue 17 → 18, normale → fondue. Aucune autre planche n'a été touchée.
 
-**La mention lisible**, pour les planches qui portent du texte (≥ 120 px) : le libellé de
-catégorie de l'en-tête devient « Commune · fonte », et la ligne éditoriale du Cartel devient
-« Commune · Fondue à l'Atelier ». Zéro nœud, et `.plate-optional` masque déjà l'en-tête sous
-110 px — aucun texte ne descend donc sous 10 px.
+**Où il se pose.** Dans le pied des quatre planches compactes, avant le sceau de rareté
+(`[score] … [sceau de fonte] [sceau de rareté]`) ; dans le pied du Cartel, à côté du libellé de
+rareté ; et en position absolue en bas à droite de la variante `decorative`
+(`inset-block-end: 6%`, `inset-inline-end: 6%`, taille `13`), où c'est le seul signe qui reste
+lisible à 70 px.
 
 **Propagation.** `cardShellProps` reçoit `source` et pose `data-source` sur la racine
-`<article>` : les quatre planches compactes héritent gratuitement de la marque (elles spreadent
-`{...shell}`), et `DetailedPlate` aussi puisqu'elle appelle la même coquille. Seuls `CardProps`,
-`Card.tsx` et `DetailedPlateProps` gagnent une prop à transmettre.
+`<article>` : les quatre planches compactes spreadent `{...shell}` et n'ont qu'à tester
+`source === 'CRAFT'`, et `DetailedPlate` reçoit la même prop. `CardProps`, `Card.tsx` et
+`DetailedPlateProps` transmettent `source` sans changement.
 
-**Portée.** La marque suit `source` là où la charge utile le porte : **Le Cadastre**,
-**Le Cartel** et l'aperçu de **L'Atelier**. Le mode `decorative` (70 px) la reçoit aussi : c'est
-le seul signe qui y reste lisible.
+**Portée.** Le sceau suit `source` là où la charge utile le porte : **Le Cadastre**, **Le
+Cartel** et l'aperçu de **L'Atelier**.
 
-Elle n'apparaît pas encore dans **Le Comptoir**, **La Planche**, **Le Palmarès** ni **La Vitrine** :
-ces contrats ne rendent pas `source`, et l'ajouter aurait élargi le lot à quatre schémas de
-réponse. L'écart est assumé et borné : le Cartel, atteignable depuis chacune de ces listes, porte la
-mention écrite. Étendre ces charges utiles est un lot séparé, à décider sur constat d'usage.
+Il n'apparaît pas encore dans **Le Comptoir**, **La Planche**, **Le Palmarès** ni **La Vitrine** :
+ces contrats ne rendent pas `source`, et l'ajouter élargirait le lot à quatre schémas de réponse.
+L'écart est assumé et borné. Étendre ces charges utiles est un lot séparé, à décider sur constat
+d'usage.
 
-**Accessibilité.** La marque est décorative ; la vérité sémantique est le texte du Cartel et le
-champ `source` de l'API. Aucun `aria-label` supplémentaire n'est posé sur l'article (il porte déjà
-`title` pour le crédit du blason).
+**Accessibilité.** Le sceau est décoratif mais il est nommé : `role="img"` et
+`aria-label="Fondue à l’Atelier"` sur la pastille, jamais sur l'article (qui porte déjà `title`
+pour le crédit du blason). La vérité sémantique reste le champ `source` de l'API.
 
 ## 9. Économie et risques acceptés
 
@@ -292,5 +292,5 @@ champ `source` de l'API. Aucun `aria-label` supplémentaire n'est posé sur l'ar
   qu'il est asserté, et pas seulement documenté.
 - **Le prix des doublons au marché.** Si la boucle d'arbitrage s'emballe, la parade est un coût de
   fonte, pas une modification de la formule.
-- **La lisibilité de la marque à 70 px**, sur les planches décoratives de La Planche : à vérifier
+- **La lisibilité du sceau à 70 px**, sur les planches décoratives de La Planche : à vérifier
   en capture, pas au typecheck.

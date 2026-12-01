@@ -265,23 +265,6 @@
     background: radial-gradient(120% 70% at 50% -10%, rgb(255 246 214 / 0.12), transparent 62%);
   }
 
-  /* La marque de fonte (DESIGN_SYSTEM.md §7.6) : un filet de laiton de 3 px et son
-     rivet, un seul pseudo-élément, donc zéro nœud DOM. `::after` et non `::before`,
-     parce que `.exhibit::before` porte le cône de lumière, qui doit survivre sur une
-     planche fondue. `::after` n'est pris que par `.sheen` (électrum), qu'aucune fonte
-     ne produit : `MYTHIQUE` n'est jamais atteint. */
-  .exhibit[data-source="CRAFT"]::after {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 8px;
-    z-index: 3;
-    pointer-events: none;
-    background:
-      radial-gradient(circle at 4px 50%, var(--color-brass-deep) 0 3.5px, transparent 3.6px),
-      linear-gradient(to right, var(--color-brass) 0 3px, transparent 3px);
-  }
-
   /* Le bandeau de vue d'une Commune. Les deux hauteurs vivent ici et non en
      utilitaire : une déclaration de `@layer components` perdrait contre
      `h-[38%]`, quelle que soit sa place dans le fichier. */
@@ -301,6 +284,37 @@
     .plate-band {
       height: 30%;
     }
+  }
+
+  /* Le sceau de fonte (DESIGN_SYSTEM.md §7.6) : une pastille de cire et son hexagone
+     de vélin. L'hexagone est un pseudo-élément, donc le sceau ne coûte qu'un nœud —
+     la planche Rue est déjà à 18 et ne supporte rien de plus. */
+  .craft-seal {
+    background-color: var(--color-oxide);
+    box-shadow:
+      inset 0 0 0 1px rgb(198 161 91 / 0.55),
+      0 1px 2px rgb(0 0 0 / 0.45);
+  }
+
+  .craft-seal::before {
+    content: "";
+    width: 62%;
+    height: 62%;
+    background-color: var(--color-vellum);
+    clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+    opacity: 0.9;
+  }
+
+  /* Le filet sous le nom d'une Rue, passé en pseudo-élément : c'est le nœud
+     rendu au budget pour que le sceau de fonte tienne dans les 18. Position et
+     couleur identiques à l'ancien `mt-[4%] h-px w-[34%] bg-ink/30`. */
+  .name-block::after {
+    content: "";
+    display: block;
+    margin-top: 4%;
+    width: 34%;
+    height: 1px;
+    background-color: color-mix(in oklab, var(--color-ink) 30%, transparent);
   }
 
   .exhibit:hover {

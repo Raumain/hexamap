@@ -162,11 +162,19 @@ de tableaux que le joueur le souhaite. Le serveur prend désormais les **trois c
 plus anciennes** et n'échoue que s'il n'en trouve pas trois ; une copie en vente, en troc ou posée
 dans une planche est écartée, jamais détruite.
 
-**La marque de fonte coûte zéro nœud.** `cardShellProps` pose `data-source="CRAFT"` et un seul
-pseudo-élément dessine le filet de laiton et son rivet. Il vit sur `::after` et non `::before` :
-`::before` porte le cône de lumière d'une planche exposée, qui doit survivre. Le premier jet occupait
-les deux pseudo-éléments et **éteignait le cône** — défaut trouvé en relisant le CSS, pas par un
-test. `::after` n'est pris que par `.sheen` (électrum), et la fonte ne produit jamais `MYTHIQUE`.
+**Le sceau de fonte coûte un nœud.** Le premier jet était un filet de laiton et son rivet, en
+pseudo-élément, plus des mentions textuelles dans l'en-tête et la ligne éditoriale du Cartel :
+**zéro nœud**, et un premier défaut trouvé en relisant le CSS — le filet occupait les deux
+pseudo-éléments et **éteignait le cône de lumière** de la planche exposée. Le titulaire a renversé
+la décision : une carte fondue doit rester **identique à une carte normale, à un sceau près**. Le
+filet, le rivet et les mentions sont donc supprimés, remplacés par un `CraftSeal` — une pastille de
+cire d'oxyde et son hexagone de vélin, `role="img"` et `aria-label="Fondue à l’Atelier"` —, posé
+dans le pied des quatre planches compactes et du Cartel, avant le sceau de rareté, et en absolu sur
+la vignette `decorative`. L'hexagone est un `::before` : la pastille seule coûte **un** nœud. La
+planche Rue était déjà à 17 sans lui et serait montée à 19 ; le filet sous son nom est donc passé
+en `::after` (`.name-block`), ce qui rend exactement le nœud que le sceau consomme. Mesuré
+(racine incluse, internes `<svg>` exclus, blason compris) : Région 16 → 17, Département 17 → 18,
+Commune 16 → 17, **Rue 17 → 18**.
 
 **Un défaut ancien corrigé au passage, sur la règle 9.** Sur la base de développement,
 `ref-integrity.spec.ts` expirait : `orphan_user_cards()` comparait `o.id::text` côté référentiel,
@@ -180,7 +188,9 @@ jamais évaluée sur une référence non numérique). Mesuré : **5,0 ms**, en `
 développement comme sur une base neuve. Banc E2E complet, base neuve : **145 cas, 0 échec, 0
 instable, 0 ignoré** (137 auparavant, plus 5 cas d'Atelier, 2 mobiles et 1 de design system). Le
 budget de 18 nœuds par planche reste asserté **sans avoir été touché** : le nouveau cas vérifie en
-plus que la marque est un pseudo-élément de 8 px et que son `background-image` est non vide.
+plus que la planche fondue porte un `[role="img"]` nommé, que son hexagone est un `::before` (avec
+`clip-path`), qu'une planche ordinaire n'en porte aucun, et il mesure lui-même le budget de la
+planche fondue — Rue à **18 nœuds**, la limite exacte.
 Captures : `packages/e2e/test-results/atelier-1280.png` et `atelier-390.png`, relues — le rivet se
 lit, rien ne déborde à 390 px, et une grappe incomplète n'offre pas d'action.
 

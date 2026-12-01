@@ -147,35 +147,40 @@ comme le demande `.docs/01-architecture.md` §4.9.
 1280 px et 390 px, états `READY`, `NEAR`, `BLOCKED` et vide, ouverture depuis la feuille mobile.
 Une capture par état, consignée au journal.
 
-## 6. Lot D — la marque de fonte
+## 6. Lot D — le sceau de fonte
 
 **Fichiers**
 
+- `apps/web/src/components/ui/cards/craft-seal.tsx` — créer : la pastille d'oxyde et son hexagone
+  de vélin, `role="img"` + `aria-label="Fondue à l’Atelier"`, **1 nœud** (l'hexagone est un
+  `::before`).
 - `apps/web/src/components/ui/cards/card-shell.ts` — `source` dans les options et `data-source`
   sur la racine.
 - `apps/web/src/components/ui/Card.tsx` — `source` dans `CardProps`, transmis à `shared` et à
   `DetailedPlate`.
 - `apps/web/src/components/ui/cards/detailed-plate.tsx` — reçoit `source`, le passe à la coquille,
-  et rend la mention « · Fondue à l'Atelier » sur sa ligne éditoriale.
+  et pose le sceau dans son pied, avant le sceau de rareté.
 - les quatre planches (`region`, `departement`, `commune`, `rue`) — passent `source` à
-  `cardShellProps`.
-- `apps/web/src/styles.css` — `@layer components`, les deux pseudo-éléments.
-- `apps/web/src/content/card-detail.ts` — le libellé existe déjà ; vérifier son site de rendu
-  (`routes/card.$cardId.tsx`) et l'y brancher s'il ne l'est pas.
-- `DESIGN_SYSTEM.md` — la marque au §7, à côté de l'anatomie des planches.
+  `cardShellProps`, posent le sceau dans le pied et en absolu sur la variante `decorative`.
+- `apps/web/src/styles.css` — les règles `.craft-seal` (la pastille et son `::before`) et
+  `.name-block::after` (le filet sous le nom d'une Rue, passé en pseudo-élément pour rendre le
+  nœud que le sceau consomme). L'ancien filet de laiton reste retiré.
+- `DESIGN_SYSTEM.md` — le sceau au §7.6, à côté de l'anatomie des planches.
 
 **Travail**
 
-1. Filet de laiton de 3 px à l'intérieur du bord gauche, losange de 7 px à mi-hauteur, en
-   `::before`/`::after` sur `.exhibit[data-source='CRAFT']` — **zéro nœud**.
-2. Mention textuelle pour les planches qui portent du texte : en-tête « Commune · fonte »,
-   Cartel « Commune · Fondue à l'Atelier ».
-3. Aucune couleur littérale : `--color-brass` uniquement. Aucun `filter`, `backdrop-filter` ni
-   `mix-blend-mode`.
+1. Un composant `CraftSeal` : pastille `--color-oxide`, hexagone `--color-vellum`, diamètre
+   `clamp(13px, 6.4cqi, 18px)` ou explicite — l'hexagone est un `::before`, donc **un seul nœud**.
+2. Le poser dans le pied des quatre planches compactes et du Cartel, avant le sceau de rareté, et
+   en absolu en bas à droite de `decorative` (`inset-block-end: 6%`, `inset-inline-end: 6%`,
+   taille `13`).
+3. Aucune couleur littérale hors l'ombre du jeton : `--color-oxide` et `--color-vellum`. Aucun
+   `filter`, `backdrop-filter` ni `mix-blend-mode`. Aucune mention textuelle : une carte fondue
+   est identique à une carte normale, à un sceau près.
 
 **Vérification** : capture à 120 px, 70 px (`decorative`) et en Cartel ; contrôle que le budget
-DOM est inchangé (le test existant doit rester vert **sans être modifié**) ; contrôle que la
-marque n'apparaît que sur `source = 'CRAFT'`.
+DOM tient sur une planche **fondue** (≤ 18 nœuds, le cas « planche fondue » du banc le mesure
+lui-même : Rue 18) ; contrôle que le sceau n'apparaît que sur `source = 'CRAFT'`.
 
 ## 7. Lot E — le banc et la clôture
 
@@ -212,7 +217,7 @@ journal.
    ni `id`.
 4. Le score annoncé par `GET /atelier` égale le score produit par `POST /atelier/craft` sur des
    copies hétérogènes — asserté, pas supposé.
-5. La marque de fonte coûte zéro nœud DOM et apparaît sur les quatre planches et au Cartel.
+5. La marque de fonte coûte un nœud DOM et apparaît sur les quatre planches et au Cartel.
 6. `.docs/01-architecture.md` porte la phrase du §4 de la note (rénovation ≠ fonte), et
    `DESIGN_SYSTEM.md` porte la salle et la marque.
 7. Rien n'est commité ni poussé sans demande explicite ; le découpage est proposé, pas imposé.
