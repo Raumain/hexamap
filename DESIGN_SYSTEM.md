@@ -711,6 +711,15 @@ Règles :
 - Le seul mouvement continu autorisé est le balayage `MYTHIQUE`, et il est coupé en
   `prefers-reduced-motion`.
 
+Le **retour d'appui** est la seule transition qu'un doigt perçoit, et il a un propriétaire
+unique : la classe `.press` de `styles.css` (`transform 120 ms var(--ease-cabinet)` et
+`scale(0.985)` sur `:active`, plus `background-color 150 ms linear`). Elle s'applique aux
+surfaces tactiles — onglets de la barre basse, lignes et fermeture de la feuille, rail, lien de
+planche —, parce qu'un `hover:` ne se déclenche jamais au doigt. Corollaire : un effet de survol
+ne s'écrit que sous `@media (hover: hover) and (pointer: fine)`. `.exhibit:hover` y est enfermé,
+et `.exhibit:active` s'enfonce d'un pixel (`translateY(-1px) scale(0.985)`), sans quoi un appui
+sur téléphone laissait la planche levée de 3 px, de façon collante.
+
 ---
 
 ## 11. Voix

@@ -99,10 +99,7 @@ export function DepartementCard({
         </header>
 
         <div className="relative my-auto flex justify-center">
-          <div
-            className="flex h-[clamp(34px,42cqi,88px)] w-[clamp(40px,37cqi,76px)] items-center justify-center border border-ink/80 bg-vellum-2"
-            style={{ clipPath: SHIELD }}
-          >
+          <div className="plate-ecu border border-ink/80 bg-vellum-2" style={{ clipPath: SHIELD }}>
             <span className="font-display text-[clamp(14px,10cqi,24px)] font-semibold leading-none tabular-nums text-ink">
               {refCode}
             </span>

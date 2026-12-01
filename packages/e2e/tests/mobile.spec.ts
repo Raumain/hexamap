@@ -996,3 +996,93 @@ test.describe('mobile — la Sonnette dit ce que le navigateur peut faire', () =
     await expect(toggle).toHaveCount(0);
   });
 });
+
+/* ── 11. Le retour tactile de l'appui ───────────────────────────────────── */
+
+// `.press` porte une transition de 120 ms sur `transform` et 150 ms sur les
+// couleurs : l'appui enfonce l'onglet (`scale(0.985)`), le relâchement le rend.
+// Un `transform` calculé qui n'est plus l'identité s'écrit `matrix(...)` ; au
+// repos il vaut exactement `none`.
+const PRESSED_TRANSFORM = /^matrix/;
+
+/** Valeur calculée d'une propriété, telle que le navigateur la rend. */
+function readComputedStyle(locator: Locator, property: string): Promise<string> {
+  return locator.evaluate(
+    (node, prop) => getComputedStyle(node).getPropertyValue(prop).trim(),
+    property,
+  );
+}
+
+/**
+ * Enfonce un onglet de la barre basse et rend le point d'appui. Le relâchement
+ * appartient à l'appelant : il doit déplacer le pointeur **hors** de l'onglet
+ * avant `mouse.up()`, sans quoi le geste devient un clic et le cas dépendrait
+ * de la salle visée.
+ */
+async function pressTabDown(page: Page, tab: Locator): Promise<Point> {
+  const box = requireBox(await tab.boundingBox(), 'l’onglet de la barre basse');
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+  await page.mouse.move(centre.x, centre.y);
+  await page.mouse.down();
+
+  return centre;
+}
+
+test('mobile — un appui sur un onglet rend un retour', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
+
+  const nav = visibleCabinetNav(page);
+  await expect(nav).toHaveCount(1);
+
+  // « Cadastre » mène ailleurs que la salle courante : si le relâchement
+  // déclenchait la navigation, l'URL le dirait.
+  const tab = nav.getByRole('link', { name: 'Cadastre', exact: true });
+  await expect(tab).toBeVisible();
+
+  const urlBefore = page.url();
+  const centre = await pressTabDown(page, tab);
+
+  // `toHaveCSS` patiente le temps de la transition (120 ms) : aucune pause
+  // codée en dur, et l'échec nomme la propriété.
+  await expect(tab).toHaveCSS('transform', PRESSED_TRANSFORM);
+
+  // Relâchement hors de l'onglet : l'appui ne devient jamais un clic.
+  await page.mouse.move(centre.x, centre.y - 120);
+  await page.mouse.up();
+
+  await expect(tab).toHaveCSS('transform', 'none');
+  expect(page.url(), 'Le relâchement hors de l’onglet ne doit pas naviguer').toBe(urlBefore);
+});
+
+test.describe('mobile — sous mouvement réduit', () => {
+  // Le contexte entier est réduit : aucun autre cas du fichier n'est joué ici,
+  // donc `emulateMedia` n'a rien à restaurer entre deux tests.
+  test.use({ reducedMotion: 'reduce' });
+
+  test('mobile — sous mouvement réduit, l’appui ne translate pas', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
+
+    const nav = visibleCabinetNav(page);
+    await expect(nav).toHaveCount(1);
+
+    const tab = nav.getByRole('link', { name: 'Cadastre', exact: true });
+    await expect(tab).toBeVisible();
+
+    const urlBefore = page.url();
+    const restBackground = await readComputedStyle(tab, 'background-color');
+
+    const centre = await pressTabDown(page, tab);
+
+    // Le geste reste rendu : `transform` est éteint, le fond prend le relais.
+    await expect(tab).toHaveCSS('transform', 'none');
+    await expect.poll(() => readComputedStyle(tab, 'background-color')).not.toBe(restBackground);
+
+    await page.mouse.move(centre.x, centre.y - 120);
+    await page.mouse.up();
+
+    expect(page.url(), 'Le relâchement hors de l’onglet ne doit pas naviguer').toBe(urlBefore);
+  });
+});

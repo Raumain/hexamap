@@ -265,6 +265,31 @@
     background: radial-gradient(120% 70% at 50% -10%, rgb(255 246 214 / 0.12), transparent 62%);
   }
 
+  /* L'écu d'un Département : sa boîte. La géométrie vit ici et non en
+     utilitaires parce que sa disparition sous 110 px doit l'emporter : un
+     `flex` d'`@layer utilities` écraserait `display: none`. */
+  .plate-ecu {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: clamp(34px, 42cqi, 88px);
+    width: clamp(40px, 37cqi, 76px);
+  }
+
+  /* L'écu demande 34 px de haut. Dans la case d'un ticket — 62 px de large, soit
+     52 à 54 px de conteneur — il ne cohabite plus avec un nom de deux lignes et
+     un pied lisibles : 97 px de contenu pour 77 px de planche, 20 px de débord.
+     Il s'efface donc sous **80 px**, un seuil propre et non celui des 110 px du
+     régime `.plate-optional` : une planche de 120 px (La Planche, Le Cadastre) a
+     un conteneur de 110 px à cause de son cadre de 3 px et de son filet de
+     rareté, et elle garde son écu. L'enveloppe `my-auto` reste : c'est elle qui
+     colle le pied au bas de la planche quand l'écu disparaît. */
+  @container (max-width: 80px) {
+    .plate-ecu {
+      display: none;
+    }
+  }
+
   /* Le bandeau de vue d'une Commune. Les deux hauteurs vivent ici et non en
      utilitaire : une déclaration de `@layer components` perdrait contre
      `h-[38%]`, quelle que soit sa place dans le fichier. */
@@ -317,11 +342,22 @@
     background-color: color-mix(in oklab, var(--color-ink) 30%, transparent);
   }
 
-  .exhibit:hover {
-    transform: translateY(-3px);
-    box-shadow:
-      0 34px 70px -30px rgb(0 0 0 / 1),
-      0 2px 0 rgb(0 0 0 / 0.4);
+  /* La planche ne se soulève qu'au pointeur fin : au doigt, un `hover` collant
+     laisserait la carte levée de 3 px après l'appui. */
+  @media (hover: hover) and (pointer: fine) {
+    .exhibit:hover {
+      transform: translateY(-3px);
+      box-shadow:
+        0 34px 70px -30px rgb(0 0 0 / 1),
+        0 2px 0 rgb(0 0 0 / 0.4);
+    }
+  }
+
+  /* À l'appui, la planche s'enfonce d'un pixel : c'est le seul retour qu'un doigt perçoit.
+     La durée est ramenée à 120 ms : les 320 ms du survol sont un soulèvement, pas un appui. */
+  .exhibit:active {
+    transform: translateY(-1px) scale(0.985);
+    transition-duration: 120ms;
   }
 
   /* Le carbone de grattage. */
@@ -343,6 +379,27 @@
 
   .enter-plate {
     animation: enter-plate 420ms var(--ease-cabinet) both;
+  }
+
+  /* Le retour d'appui (DESIGN_SYSTEM.md §10) : la seule transition qu'un doigt perçoit,
+     puisque `hover:` ne se déclenche jamais au tactile. Aucun rebond, aucun clignotement. */
+  .press {
+    transition:
+      transform 120ms var(--ease-cabinet),
+      background-color 150ms linear,
+      border-color 150ms linear,
+      color 150ms linear;
+  }
+
+  .press:active {
+    transform: scale(0.985);
+  }
+
+  /* La puce d'une charge qui vient de partir laisse apparaître sa douille : un seul coup,
+     jamais en boucle. `backwards` fait que l'état final est l'état de repos — retirer la
+     classe au bout du minuteur ne produit donc aucun saut. */
+  .charge-out {
+    animation: charge-out 260ms var(--ease-cabinet) backwards;
   }
 
   .sheen {
@@ -416,6 +473,17 @@
   }
 }
 
+@keyframes charge-out {
+  from {
+    opacity: 0.35;
+    transform: scale(1.15);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .enter-salon,
   .enter-plate,
@@ -423,9 +491,15 @@
     animation-duration: 1ms;
     animation-iteration-count: 1;
   }
+  .press,
+  .press:active,
   .exhibit,
-  .exhibit:hover {
+  .exhibit:hover,
+  .exhibit:active {
     transition: none;
     transform: none;
+  }
+  .charge-out {
+    animation: none;
   }
 }

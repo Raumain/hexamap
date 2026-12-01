@@ -1,4 +1,16 @@
+import { useEffect, useRef, useState } from 'react';
 import { CHARGES, chargesLabel } from '../content/tickets';
+
+/** Extinction d'une puce dépensée (DESIGN_SYSTEM.md §10) : un seul coup, jamais de boucle. */
+const CHARGE_EXTINGUISH_MS = 260;
+const NO_SLOTS: readonly number[] = [];
+
+/** Les rangs des puces qui viennent de s'éteindre : de `charges + 1` à `before`. */
+function slotRange(charges: number, before: number): number[] {
+  const slots: number[] = [];
+  for (let slot = charges + 1; slot <= before; slot += 1) slots.push(slot);
+  return slots;
+}
 
 interface ChargesMeterProps {
   /** Solde déjà dérivé par `useChargeCountdown`, jamais la valeur brute du serveur. */
@@ -24,6 +36,20 @@ export function ChargesMeter({ charges, cap, nextChargeAt }: ChargesMeterProps) 
   // Les points sont numérotés une fois pour toutes : leur identité est le rang, jamais l'ordre d'un rendu.
   const slots = Array.from({ length: cap }, (_, slot) => slot + 1);
 
+  const previousCharges = useRef(charges);
+  const [extinguished, setExtinguished] = useState<readonly number[]>(NO_SLOTS);
+
+  // Une puce ne s'éteint qu'à la baisse du solde : une hausse rallume, un refetch
+  // à valeur identique ne fait rien. Le minuteur est nettoyé au démontage.
+  useEffect(() => {
+    const before = previousCharges.current;
+    previousCharges.current = charges;
+    if (charges >= before) return;
+    setExtinguished(slotRange(charges, before));
+    const timer = window.setTimeout(() => setExtinguished(NO_SLOTS), CHARGE_EXTINGUISH_MS);
+    return () => window.clearTimeout(timer);
+  }, [charges]);
+
   return (
     <div className="space-y-2">
       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
@@ -34,9 +60,11 @@ export function ChargesMeter({ charges, cap, nextChargeAt }: ChargesMeterProps) 
           {slots.map((slot) => (
             <span
               key={slot}
-              className={`h-2.5 w-2.5 rounded-full ${
-                slot <= charges ? 'bg-brass' : 'bg-vellum-edge'
-              }`}
+              className={[
+                'h-2.5 w-2.5 rounded-full',
+                slot <= charges ? 'bg-brass' : 'bg-vellum-edge',
+                extinguished.includes(slot) ? 'charge-out' : '',
+              ].join(' ')}
             />
           ))}
         </span>
