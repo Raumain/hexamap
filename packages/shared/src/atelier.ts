@@ -12,6 +12,17 @@ import { EDITION_SCORE, type Rarity } from './rarity';
 export const CRAFT_THRESHOLD = 3;
 
 /**
+ * Part du score des copies consommées reversée à la carte fondue.
+ *
+ * La valeur n'est pas arbitraire : la fenêtre utile est (0,556 ; 0,600]. En dessous de 0,556,
+ * une fonte `COMMUNE → INHABITUELLE` d'une commune de 999 hab. (900 pts) rendrait moins que
+ * chacune des copies détruites ; au-dessus de 0,600, une fonte `ÉPIQUE → LÉGENDAIRE` d'une
+ * commune de 99 999 hab. (2 500 pts) dépasserait le barème Mythique (3 500). 0,6 est la seule
+ * valeur ronde de l'intervalle. Voir `.docs/11-atelier.md` §3.
+ */
+export const CRAFT_BONUS_RATIO = 0.6;
+
+/**
  * Les cinq transitions autorisées. `null` signifie « pas de palier supérieur » :
  * la fusion répond alors `CRAFT_CEILING`.
  */
@@ -35,11 +46,14 @@ export function isCraftableRarity(rarity: Rarity): boolean {
 }
 
 /**
- * Score de la carte produite : le score d'édition de son palier.
- * Les cartes consommées, elles, ne changent jamais de score.
+ * Score de la carte produite : le barème de son palier, plus une part du score des copies
+ * consommées. La moyenne, et non le score du groupe entier, parce qu'un réimport du référentiel
+ * peut laisser des scores différents dans un même groupe.
  */
-export function craftedScore(target: Rarity): number {
-  return EDITION_SCORE[target];
+export function craftedScore(target: Rarity, consumedScores: readonly number[]): number {
+  const total = consumedScores.reduce((sum, score) => sum + score, 0);
+  const mean = consumedScores.length === 0 ? 0 : total / consumedScores.length;
+  return EDITION_SCORE[target] + Math.round(mean * CRAFT_BONUS_RATIO);
 }
 
 /** Clé de groupe : même catégorie, même référence, même rareté. */

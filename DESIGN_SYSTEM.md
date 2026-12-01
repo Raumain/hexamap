@@ -51,6 +51,7 @@ Chaque route est une salle nommée. Le nom de salle est un titre, pas un libell�
 | :--- | :--- | :--- |
 | `/` | **Le Relevé** | Ouvrir, gratter et solder le bordereau topographique du jour. |
 | `/collection` | **Le Cadastre** | Consulter le registre de ses planches, filtrer, verrouiller. |
+| `/atelier` | **L'Atelier** | Fondre trois exemplaires identiques en une édition supérieure. |
 | `/tableau` | **La Planche** | Composer une planche à quatre emplacements et lire l'alignement. |
 | `/tableaux` | **Les Planches** | Retrouver ses planches enregistrées. |
 | `/friends` | **Les Amis** | Ajouter des joueurs, accepter les demandes, tenir son cercle. |
@@ -363,6 +364,45 @@ Le budget reste **≤ 18 nœuds non-SVG** par planche (racine incluse, internes 
 Les gravures ajoutent de la richesse sans coûter de nœuds. Les ornements passent par
 `::before` / `::after`.
 
+### 7.6 Le sceau de fonte
+
+Une carte fondue à L'Atelier est **identique à une carte normale, à un sceau près** :
+`cardShellProps` pose `data-source="CRAFT"` sur la racine `.exhibit` dès que `source` vaut
+`CRAFT`, et cet attribut seul décide de la marque. Aucun texte ne change : ni l'en-tête d'une
+planche compacte, ni la ligne éditoriale du Cartel.
+
+Le sceau est une **pastille de cire d'oxyde** (`--color-oxide`) portant un **hexagone de vélin**
+(`--color-vellum`) : `apps/web/src/components/ui/cards/craft-seal.tsx`. C'est un second sceau,
+distinct de celui de rareté — deux marques, deux composants, deux rôles. Il coûte **un nœud DOM**,
+la pastille seule : l'hexagone est son `::before`, déclaré par `.craft-seal` dans
+`apps/web/src/styles.css`, et un pseudo-élément n'est pas un `Element`. La planche Rue était déjà
+à **17 nœuds** sans sceau, et un nœud de plus l'aurait portée à 19 : le filet sous son nom est
+donc passé en `::after` (`.name-block`), ce qui rend exactement le nœud que le sceau consomme.
+Mesuré hors navigateur (racine incluse, internes `<svg>` exclus, blason compris) :
+
+| Planche | Normale | Fondue |
+| :--- | ---: | ---: |
+| Région | 16 | 17 |
+| Département | 17 | 18 |
+| Commune | 16 | 17 |
+| Rue | 17 | 18 |
+
+Le budget du §7.5 tient donc sur les quatre planches, sceau compris, sans une exception.
+
+Il se dimensionne sur la planche (`clamp(13px, 6.4cqi, 18px)`) ou reçoit une taille explicite,
+avec `role="img"` et `aria-label="Fondue à l’Atelier"`. Les couleurs sont les jetons
+`--color-oxide` et `--color-vellum` ; l'ombre est un liseré de laiton et une ombre portée, jamais
+un `filter`, un `backdrop-filter` ni un `mix-blend-mode`.
+
+Il se pose **dans le pied des quatre planches compactes**, juste avant le sceau de rareté
+(`[score] … [sceau de fonte] [sceau de rareté]`), **dans le pied du Cartel**, à côté du libellé de
+rareté, et en **position absolue** en bas à droite de la variante `decorative`
+(`inset-block-end: 6%`, `inset-inline-end: 6%`, taille `13`) — à 70 px, c'est le seul signe qui
+reste lisible.
+
+Il n'apparaît **jamais** sur une carte ordinaire : `source === 'CRAFT'` est la seule porte, et
+`data-source` reste posé pour les tests.
+
 ---
 
 ## 8. Écrans
@@ -560,6 +600,35 @@ rail (§9.1) et dans l'en-tête mobile (§9.2), la salle en est la destination.
   pas de page. Date relative sous la semaine, absolue au-delà, en mono 9 px.
 - Sans session, la salle renvoie au Seuil ; une session illisible montre `SessionUnavailable`
   (§4.5). Cibles tactiles de 44 px, aucun défilement horizontal à 390 px.
+
+### 8.10 L'Atelier — `/atelier`
+
+La **fonte des doublons**, en une salle : le joueur y voit les grappes de sa collection qui
+peuvent donner une carte neuve, et n'y fait qu'un geste — fondre.
+
+- **La règle est calculée, jamais recopiée.** Le seuil (`CRAFT_THRESHOLD`), la chaîne des paliers
+  (`CRAFT_TRANSITIONS`, les cinq transitions jusqu'à `LÉGENDAIRE`) et le bonus (`CRAFT_BONUS_RATIO`,
+  60 %) viennent de `@hexamap/shared` : aucun « 3 », aucun « Légendaire », aucun « 0,6 » n'est
+  écrit à la main dans `apps/web`. Le barème de chaque palier est lu dans `EDITION_SCORE`.
+- **Trois statuts, un seul ordre.** `READY` (trois copies libres), `NEAR` (deux copies, une
+  manquante), `BLOCKED` (assez de copies, pas assez de libres). Le serveur trie ; la salle rend
+  l'ordre reçu et **ne trie jamais**. Une grappe bloquée reste listée avec sa raison (« 2 en
+  vente, 1 dans une planche ») et le lien vers la salle qui la retient — Mes Offres, La Planche,
+  Les Amis.
+- **Deux planches par grappe : la copie et sa production.** À gauche la planche `compact` de la
+  carte possédée, à droite l'aperçu du palier visé (`rarity={targetRarity}`,
+  `score={targetScore}`) et le détail du bonus. Le compteur `×N` porte le nombre de copies
+  totales, pas le nombre de copies libres.
+- **L'action se fait en deux temps** — « Fondre » puis « Confirmer / Annuler » —, avec `aria-busy`
+  et boutons désactivés pendant la requête : fondre détruit trois cartes, un double appui ne doit
+  pas suffire. Le résultat s'annonce dans `role="status"`, le refus serveur dans `role="alert"`,
+  **message non réécrit** (`CARD_ENGAGED` dit lui-même combien de copies sont retenues).
+- **L'état vide n'est jamais un écran blanc** : il nomme ce qu'il faut réunir, dans les mots de la
+  règle, et renvoie au Cadastre. Un second exemplaire suffit à faire apparaître une grappe.
+- **Le Cadastre y mène sans compteur.** Le lien de la zone des compteurs reste fixe : afficher
+  « 7 fusibles » demanderait un appel de plus ou une seconde implémentation de la règle de groupe.
+- Aucune couleur littérale, aucun `filter`/`backdrop-filter`/`mix-blend-mode` ; la marque de fonte
+  (§7) est portée par la planche elle-même, pas par la salle.
 
 ---
 

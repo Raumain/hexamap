@@ -184,6 +184,7 @@ function CardMount({ card }: { card: CardDetail }) {
           blasonCredit={card.blasonCredit}
           locked={card.locked}
           variant="detailed"
+          source={card.source}
         />
       </div>
       <div className="relative mt-6 flex items-center justify-center gap-3">

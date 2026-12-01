@@ -4,7 +4,8 @@ import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
-import { cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { CraftSeal } from './craft-seal';
 
 export interface CommuneCardProps {
   rarity: Rarity;
@@ -17,6 +18,7 @@ export interface CommuneCardProps {
   locked: boolean;
   decorative: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 /** Planche « Commune » — la vue, générée depuis le code INSEE (DESIGN_SYSTEM.md §7.2). */
@@ -31,9 +33,10 @@ export function CommuneCard({
   locked,
   decorative,
   className,
+  source,
 }: CommuneCardProps) {
   const theme = RARITY_THEME[rarity];
-  const shell = cardShellProps({ rarity, locked, decorative, className });
+  const shell = cardShellProps({ rarity, locked, decorative, className, source });
   const vignette = communeVignette(refCode);
 
   const view = (
@@ -88,6 +91,13 @@ export function CommuneCard({
       <article {...shell}>
         <div className="relative h-full w-full overflow-hidden rounded-[1px] bg-vellum">
           {view}
+          {source === 'CRAFT' ? (
+            <CraftSeal
+              size={13}
+              className="absolute"
+              style={{ insetBlockEnd: '6%', insetInlineEnd: '6%' }}
+            />
+          ) : null}
           <span
             className="absolute inset-x-0 bottom-0 h-[3px]"
             style={{ backgroundColor: theme.metal }}
@@ -122,13 +132,14 @@ export function CommuneCard({
           </p>
         </div>
 
-        <footer className="relative mt-auto flex items-end justify-between gap-1 border-t border-ink/20 pt-[3%]">
+        <footer className="relative mt-auto flex items-end justify-between gap-1.5 border-t border-ink/20 pt-[3%]">
           <span className="font-display text-[clamp(10px,5.6cqi,15px)] font-semibold leading-none tabular-nums text-ink">
             {formatNumber(score)}
             <span className="plate-optional ml-0.5 font-sans text-[clamp(7px,2.6cqi,8px)] uppercase tracking-[0.1em] text-ink-soft">
               pts
             </span>
           </span>
+          {source === 'CRAFT' ? <CraftSeal className="ms-auto" /> : null}
           <RaritySeal rarity={rarity} />
         </footer>
       </div>

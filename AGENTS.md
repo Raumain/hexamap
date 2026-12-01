@@ -106,5 +106,6 @@ Si une phase n'a pas de branche annoncée, la créer avec le même format.
 | Tâche du jour, statut, journal | `.docs/03-active-task.md` |
 | Historique des sessions, entrées archivées | `.docs/08-journal.md` |
 | Feuille de route v2, jalons, phases | `.docs/07-roadmap-v2.md` |
+| Conception de L'Atelier, règle de fonte, marque visuelle | `.docs/11-atelier.md` |
 | Règle locale d'un dossier | `AGENTS.md` du dossier |
 | Comportement attendu | `packages/spec` |

@@ -4,7 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { multiplierLabel } from '../../../apps/web/src/content/tableau';
 import { communeVignette } from '../../../apps/web/src/lib/commune-vignette';
+import { CRAFT_THRESHOLD } from '../../../packages/shared/src/atelier';
 import { TABLEAU_SLOT_LABELS } from '../../../packages/shared/src/tableau';
+import {
+  ATELIER_CATEGORY,
+  ATELIER_RARITY,
+  ATELIER_REFS,
+  seedAtelierGroup,
+} from '../fixtures/atelier-fixture';
 import { CATEGORY_LABELS } from './fixtures/auth';
 
 // Contrat visuel et structurel du design system v4 — « Le Cabinet de
@@ -404,6 +411,65 @@ test('planches — budget de 18 nœuds non-SVG par planche', async ({ page }) =>
       `Planche « ${plate.name} » : ${plate.nodes} nœuds rendus`,
     ).toBeLessThanOrEqual(18);
   }
+});
+
+/* ── 4 bis. La marque de fonte ───────────────────────────────────────────── */
+
+test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément', async ({ page }) => {
+  // Le sujet est forgié par la vraie route : ce fichier reste jouable seul, sans
+  // dépendre de l'ordre des specs (chaque invocation réinscrit un compte).
+  const session = await page.request.get('/api/auth/get-session');
+  expect(session.ok()).toBe(true);
+  const { user } = (await session.json()) as { user: { id: string } | null };
+  expect(user?.id).toBeTruthy();
+
+  await seedAtelierGroup(user?.id ?? '', ATELIER_REFS.mark, CRAFT_THRESHOLD);
+  const crafted = await page.request.post('/api/v1/atelier/craft', {
+    data: { category: ATELIER_CATEGORY, refCode: ATELIER_REFS.mark, rarity: ATELIER_RARITY },
+  });
+  expect(crafted.status()).toBe(201);
+
+  await page.goto(`/collection?q=${ATELIER_REFS.mark}`);
+  const table = page.getByRole('table', { name: COLLECTION_TABLE });
+  await expect(table).toBeVisible();
+
+  const plate = table.locator('article.exhibit[data-source="CRAFT"]').first();
+  await expect(plate).toBeVisible();
+
+  // §7.6 : le sceau est une pastille unique, nommée.
+  const sealLabel = 'Fondue à l’Atelier';
+  const seal = plate.locator(`[role="img"][aria-label="${sealLabel}"]`);
+  await expect(seal).toBeVisible();
+
+  // L'hexagone de vélin n'est pas un `<svg>` : c'est le `::before` de la pastille,
+  // ce qui fait tenir le sceau entier dans un seul nœud.
+  const shape = await seal.evaluate((element) => {
+    const style = getComputedStyle(element, '::before');
+    return { content: style.content, clipPath: style.clipPath };
+  });
+
+  expect(shape.content, 'L’hexagone du sceau est un `::before`').not.toBe('none');
+  expect(shape.clipPath, 'L’hexagone est découpé par `clip-path`').not.toBe('none');
+
+  // Budget sur la planche **fondue** : même calcul que le cas voisin, aucune
+  // assertion existante relâchée. La Rue était déjà à 18 sans le sceau.
+  const nodes = await plate.evaluate((element) => {
+    const descendants = element.querySelectorAll('*').length;
+    const svgInternals = element.querySelectorAll('svg *').length;
+    return descendants + 1 - svgInternals;
+  });
+
+  expect(nodes, `Planche fondue : ${nodes} nœuds rendus`).toBeLessThanOrEqual(18);
+
+  // Contrôle négatif : une planche ordinaire n'en porte aucun.
+  await page.goto('/collection');
+  await expect(table).toBeVisible();
+  const ordinary = table.locator('article.exhibit:not([data-source="CRAFT"])').first();
+  await expect(ordinary).toBeVisible();
+  await expect(
+    ordinary.locator(`[role="img"][aria-label="${sealLabel}"]`),
+    'Une planche ordinaire n’a pas de sceau de fonte',
+  ).toHaveCount(0);
 });
 
 /* ── 5. Vignette communale déterministe ──────────────────────────────────── */

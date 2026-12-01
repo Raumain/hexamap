@@ -3,7 +3,8 @@ import { CATEGORY_META } from '../../../lib/category-theme';
 import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { RaritySeal } from '../rarity-seal';
-import { cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { type CardSource, cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import { CraftSeal } from './craft-seal';
 
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
 
@@ -21,6 +22,7 @@ export interface DetailedPlateProps {
   blasonCredit?: string | null;
   locked?: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 /**
@@ -45,11 +47,12 @@ export function DetailedPlate({
   blasonCredit = null,
   locked = false,
   className,
+  source,
 }: DetailedPlateProps) {
   const label = refCode ?? '—';
   const theme = RARITY_THEME[rarity];
   const meta = CATEGORY_META[category];
-  const shell = cardShellProps({ rarity, locked, className, ratio: 'plate' });
+  const shell = cardShellProps({ rarity, locked, className, ratio: 'plate', source });
   const vignette = communeVignette(label);
 
   const engraving =
@@ -253,6 +256,7 @@ export function DetailedPlate({
             </span>
           </span>
           <span className="flex items-center gap-[6%]">
+            {source === 'CRAFT' ? <CraftSeal /> : null}
             <RaritySeal rarity={rarity} />
             <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
               {theme.label}

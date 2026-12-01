@@ -46,6 +46,7 @@
 | Colonne `view_box` sur `ref_regions`, `ref_departements`, `ref_communes` | **Migrée** (2026-11-23) | `packages/db/migrations/0021_view_box.ts` |
 | Colonne `code_postal` et index `ref_communes_code_postal_idx` sur `ref_communes` | **Migrée** (2026-11-25) | `packages/db/migrations/0022_postal_code.ts` |
 | `SCRATCH_REGEN_MS` porté à 20 minutes dans `game_config` | **Migrée** (2026-12-01) | `packages/db/migrations/0023_scratch_regen.ts` |
+| Réécriture de `orphan_user_cards()` (comparateur numérique) | **Migrée** (2026-12-01) | `packages/db/migrations/0024_orphan_scan.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -777,7 +778,11 @@ language sql stable as $$
   where (uc.category = 'REGION'      and not exists (select 1 from ref_regions      r where r.code      = uc.ref_code))
      or (uc.category = 'DEPARTEMENT' and not exists (select 1 from ref_departements d where d.code      = uc.ref_code))
      or (uc.category = 'COMMUNE'     and not exists (select 1 from ref_communes     c where c.code_insee = uc.ref_code))
-     or (uc.category = 'RUE'         and not exists (select 1 from ref_odonymes     o where o.id::text  = uc.ref_code))
+     or (uc.category = 'RUE'         and case
+           when uc.ref_code ~ '^[0-9]{1,18}$'
+             then not exists (select 1 from ref_odonymes o where o.id = uc.ref_code::bigint)
+           else true
+         end)
 $$;
 ```
 
@@ -794,6 +799,11 @@ $$;
 - **`orphan_user_cards()` ne répare rien**, elle nomme le dégât : jusqu'ici
   `routes/cards.ts` résolvait le nom par `noms.get(...) ?? ''` et une carte sans référentiel
   s'affichait simplement sans nom, sans que rien ne puisse la compter.
+  **Le comparateur de rue est numérique depuis `0024_orphan_scan`** : `o.id::text = uc.ref_code`
+  convertissait le côté référentiel en texte et interdisait la clé primaire de `ref_odonymes`,
+  soit 25,5 s sur un référentiel réel de 1 017 779 odonymes ; `o.id = uc.ref_code::bigint`, gardé
+  par un `case` sur `^[0-9]{1,18}$`, rend le parcours indexé sans qu'une référence non numérique
+  cesse d'être signalée comme orpheline.
 - **Une clé étrangère `(category, ref_code)` et un `CHECK` sur `ref_regions.code` ont été
   écartés**, et pas par confort : `achievements.spec.ts` insère une carte `COMMUNE` sans aucun
   référentiel semé, cinq autres fichiers de spec sèment des régions aux codes `<préfixe>-R1`, le

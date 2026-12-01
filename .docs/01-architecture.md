@@ -179,6 +179,16 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **`pseudo` devient une identité publique.** Il est aujourd'hui `required` côté Better Auth, `nullable` en base, sans contrôle de longueur ni d'unicité. La vitrine exige donc un index unique sur `lower(pseudo)` et une validation de forme (3 à 24 caractères) **avant** d'être rendue linkable.
 - **Les salles** (amis, vitrine) sont nommées dans `DESIGN_SYSTEM.md` au moment de leur phase, pas ici : la coquille et le rail restent les propriétaires de la nomenclature.
 
+### 2.10 L'Atelier — la fonte des doublons
+
+- Un **groupe** est l'ensemble des cartes d'un joueur de **même catégorie, même `ref_code` et même rareté**. Trois copies **libres** donnent une carte du palier suivant, et une action consomme **exactement trois** copies — jamais tout le groupe.
+- Une copie est **libre** si elle n'est ni `locked`, ni dans une annonce ouverte, ni dans une offre de troc `PENDING`, ni posée dans un `tableaux`. Une copie engagée est **écartée**, jamais détruite : `409 CARD_ENGAGED` ne tombe que si trois copies libres manquent.
+- Le palier produit suit `CRAFT_TRANSITIONS` de `packages/shared/src/atelier.ts`. `LÉGENDAIRE` est le plafond et **`MYTHIQUE` n'est jamais produit** (`409 CRAFT_CEILING`).
+- **Score produit** : `EDITION_SCORE[palier cible] + round(0,6 × moyenne des scores consommés)`. Le ratio est borné par les données du jeu — la fenêtre utile est `(0,556 ; 0,600]` — et il garantit deux propriétés verrouillées par spec : la carte produite vaut **strictement plus** que chacune des copies détruites, et **jamais plus de 3 500**, le barème Mythique.
+- **La rénovation change l'édition d'une carte ; l'Atelier crée une carte.** Une carte fondue vaut donc le barème de son palier, là où une carte rénovée garde le score de son lieu. Deux cartes `(COMMUNE, X, ÉPIQUE)` peuvent avoir des scores différents selon leur origine : `user_cards.score` est une valeur **par carte**, figée à l'insertion.
+- La fonte est **déterministe et gratuite** : aucun RNG, aucun écu, aucun ordonnanceur. `source = 'CRAFT'` porte la provenance, et la marque de fonte la rend visible sur la planche.
+- Détail complet : `.docs/11-atelier.md`.
+
 ---
 
 ## 3. Stack technique

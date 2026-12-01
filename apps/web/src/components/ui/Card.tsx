@@ -1,5 +1,6 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { memo } from 'react';
+import type { CardSource } from './cards/card-shell';
 import { CommuneCard } from './cards/commune-card';
 import { DepartementCard } from './cards/departement-card';
 import { DetailedPlate } from './cards/detailed-plate';
@@ -22,6 +23,7 @@ export interface CardProps {
   locked?: boolean;
   decorative?: boolean;
   className?: string;
+  source?: CardSource;
 }
 
 function CardBase({
@@ -40,6 +42,7 @@ function CardBase({
   locked = false,
   decorative = false,
   className,
+  source,
 }: CardProps) {
   // Le Cartel rend une composition distincte, jamais une planche agrandie.
   if (variant === 'detailed') {
@@ -58,6 +61,7 @@ function CardBase({
         blasonCredit={blasonCredit}
         locked={locked}
         className={className}
+        source={source}
       />
     );
   }
@@ -71,6 +75,7 @@ function CardBase({
     locked,
     decorative,
     className,
+    source,
   };
 
   if (type === 'REGION') return <RegionCard {...shared} blasonUrl={blasonUrl} />;

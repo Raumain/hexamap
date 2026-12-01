@@ -851,6 +851,30 @@ test("mobile — la salle de L'Atlas s'ouvre depuis la feuille", async ({ page }
   await expect(page.getByText('Bientôt disponible')).toHaveCount(0);
 });
 
+test("mobile — la salle de L'Atelier s'ouvre depuis la feuille", async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+
+  await openMoreSheet(page);
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+  // Salle secondaire depuis toujours : c'est la leçon du 2026-12-01, une salle
+  // sans porte mobile n'existe pas.
+  await sheet.getByRole('link', { name: /^L.Atelier$/ }).click();
+
+  await expect(page).toHaveURL(/\/atelier$/);
+  await expect(page.getByRole('heading', { level: 1, name: /^L.Atelier$/ })).toBeVisible();
+  // La règle est rendue à toute largeur, et le titre de salle nomme la fonte.
+  await expect(page.getByRole('region', { name: 'La règle' })).toContainText(
+    'exemplaires identiques',
+  );
+
+  // La feuille se referme en naviguant, et le cinquième contrôle reste actif.
+  await expect(page.getByRole('dialog', { name: MORE_SHEET })).toBeHidden();
+  await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toHaveClass(
+    /text-brass/,
+  );
+});
+
 test('mobile — « Mon compte » est atteint depuis le pied de la feuille', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
