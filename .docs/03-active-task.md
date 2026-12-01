@@ -125,6 +125,59 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-01 — « Mon compte » atteignable depuis le téléphone
+
+Branche `fix/v2-mobile-compte`, partie de `v2` (`ebf8d16`). Le défaut n'était pas un écran cassé
+mais une **porte absente** : sur un téléphone, `/compte` n'était atteignable par aucune
+affordance. Le seul lien de l'application vivait dans le pied du rail (`sidebar.tsx`), et ce pied
+est rendu sous `hidden … md:flex` — masqué exactement là où il aurait servi. La feuille « Plus »
+(`more-sheet.tsx`), seule porte mobile vers les salles secondaires, n'itérait que
+`SECONDARY_NAV`, où `/compte` n'a jamais figuré. Un `grep` le confirmait : **un seul**
+`to="/compte"` dans `apps/web/src`, dans un conteneur masqué sous `md`. Le compte existait, la
+route existait, il manquait le chemin.
+
+**Le compte n'est pas une salle, et c'est ce qui décide de l'emplacement.** `SECONDARY_NAV` et
+`SalonPath` décrivent des salles : un titre de salon, une entrée de liste, une notion de salle
+courante. Le compte n'en est pas une — pas de titre, pas de nav-item, aucune raison d'entrer dans
+l'énumération des salles. Le titulaire a donc tranché pour un **lien en pied de feuille**, séparé
+de la liste par un filet, là où le rail de bureau place déjà le sien ; pas une entrée de liste de
+plus, qui aurait mélangé deux vocabulaires et laissé croire que le compte est une salle
+secondaire.
+
+**Le correctif.** `nav-items.ts` gagne `ACCOUNT_NAV = { to: '/compte', label: 'Mon compte' }` —
+seul endroit du libellé, désormais consommé par les deux pieds — et `isAccountPath`, appelée en
+tête de `isSecondaryRoom` pour que `/compte` sache qu'il a été atteint depuis la feuille : c'est
+ce qui allume le contrôle « Plus ». `more-sheet.tsx` rend le lien **hors de l'`<ul>`**, en pied,
+avec `aria-current="page"`, fermeture au clic et `min-h-[44px]` ; l'`<ul>` reçoit
+`min-h-0 flex-1 overflow-y-auto` pour que le pied ne pousse jamais la liste hors du
+`max-h-[76vh]` de la feuille. `sidebar.tsx` consomme `ACCOUNT_NAV` au lieu de ses littéraux :
+rendu identique.
+
+**Un premier jet à 9 px, corrigé comme illisible.** La première version avait copié le pied du
+rail — mono, `text-[9px]`, majuscules espacées — dans la feuille. À 9 px sur un téléphone, ce
+n'est plus une affordance, c'est un filet de poussière : le lien passe donc à **13,5 px** et à
+l'encre des entrées de la même feuille (`text-vellum/70`, `text-brass` quand il est la page
+courante). Le compromis est assumé : la symétrie avec le rail perd contre la lisibilité dans une
+feuille qui s'ouvre au pouce.
+
+`DESIGN_SYSTEM.md` §9.2 gagne **une phrase** sur ce pied, et son pendant à §9.1 : le compte
+n'entre pas dans `SECONDARY_NAV`, donc il ne doit pas se lire comme une salle.
+
+**La preuve est un cas E2E, pas une capture.** `packages/e2e/tests/mobile.spec.ts` —
+« mobile — “Mon compte” est atteint depuis le pied de la feuille » : il ouvre la feuille par
+`openMoreSheet`, asserte le lien visible et sa cible tactile à 44 px au moins, clique, vérifie
+l'URL `/compte`, le `h1` « Mon compte », la feuille refermée et le contrôle « Plus » actif. Il
+tourne sur les deux projets mobiles du banc, `Pixel 7` et `iPhone 13`.
+
+**Mesuré dans Docker**, sur exactement cet arbre. `ci:check` vert aux cinq étapes — lint,
+typecheck, base de test, **604 spécifications** sur 34 fichiers, 0 échec — et p95 du résumé
+d'Atlas à **18,8 ms** pour un seuil de 200 ms. Banc E2E complet sur base neuve : **137 cas,
+0 échec**, dont le cas neuf vert sur les deux projets mobiles. `seo.spec.ts` (« I-005 », deux
+salles publiques portent des titres différents) était resté instable les **26 et 27 novembre** et
+avait dû repasser au retry ; cette fois il est passé **du premier coup, sans retry**. Aucune
+métadonnée de salle n'a été touchée ici, l'instabilité reste inexpliquée, mais elle n'a plus été
+masquée par une reprise.
+
 ### 2026-11-26 — Le troc devient proposable depuis les amis
 
 Branche `feat/v2-troc-depuis-amis`. Le diagnostic d'abord : `POST /api/v1/trades`
