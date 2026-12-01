@@ -22,6 +22,7 @@ import * as tableauScore from '../migrations/0019_tableau_score';
 import * as push from '../migrations/0020_push';
 import * as viewBox from '../migrations/0021_view_box';
 import * as postalCode from '../migrations/0022_postal_code';
+import * as scratchRegen from '../migrations/0023_scratch_regen';
 import type { Database } from './index';
 
 /**
@@ -53,6 +54,7 @@ const migrations: Record<string, Migration> = {
   '0020_push': push,
   '0021_view_box': viewBox,
   '0022_postal_code': postalCode,
+  '0023_scratch_regen': scratchRegen,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */
