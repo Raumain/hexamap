@@ -4,7 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { multiplierLabel } from '../../../apps/web/src/content/tableau';
 import { communeVignette } from '../../../apps/web/src/lib/commune-vignette';
+import { CRAFT_THRESHOLD } from '../../../packages/shared/src/atelier';
 import { TABLEAU_SLOT_LABELS } from '../../../packages/shared/src/tableau';
+import {
+  ATELIER_CATEGORY,
+  ATELIER_RARITY,
+  ATELIER_REFS,
+  seedAtelierGroup,
+} from '../fixtures/atelier-fixture';
 import { CATEGORY_LABELS } from './fixtures/auth';
 
 // Contrat visuel et structurel du design system v4 — « Le Cabinet de
@@ -404,6 +411,55 @@ test('planches — budget de 18 nœuds non-SVG par planche', async ({ page }) =>
       `Planche « ${plate.name} » : ${plate.nodes} nœuds rendus`,
     ).toBeLessThanOrEqual(18);
   }
+});
+
+/* ── 4 bis. La marque de fonte ───────────────────────────────────────────── */
+
+test('planche fondue — la marque de fonte est un pseudo-élément, donc zéro nœud', async ({
+  page,
+}) => {
+  // Le sujet est forgié par la vraie route : ce fichier reste jouable seul, sans
+  // dépendre de l'ordre des specs (chaque invocation réinscrit un compte).
+  const session = await page.request.get('/api/auth/get-session');
+  expect(session.ok()).toBe(true);
+  const { user } = (await session.json()) as { user: { id: string } | null };
+  expect(user?.id).toBeTruthy();
+
+  await seedAtelierGroup(user?.id ?? '', ATELIER_REFS.mark, CRAFT_THRESHOLD);
+  const crafted = await page.request.post('/api/v1/atelier/craft', {
+    data: { category: ATELIER_CATEGORY, refCode: ATELIER_REFS.mark, rarity: ATELIER_RARITY },
+  });
+  expect(crafted.status()).toBe(201);
+
+  await page.goto(`/collection?q=${ATELIER_REFS.mark}`);
+  const table = page.getByRole('table', { name: COLLECTION_TABLE });
+  await expect(table).toBeVisible();
+
+  const plate = table.locator('article.exhibit[data-source="CRAFT"]').first();
+  await expect(plate).toBeVisible();
+
+  // §8 de la note : le filet de laiton de 3 px et son rivet vivent sur `::after`,
+  // qui n'est pas un `Element` — le budget de 18 nœuds est donc intact, ce que
+  // le cas précédent continue d'asserter sans avoir été modifié.
+  const mark = await plate.evaluate((element) => {
+    const style = getComputedStyle(element, '::after');
+    return { content: style.content, width: style.width, backgroundImage: style.backgroundImage };
+  });
+
+  expect(mark.content, 'Une planche fondue porte un `::after`').not.toBe('none');
+  expect(mark.width, 'Largeur du filet de fonte').toBe('8px');
+  expect(mark.backgroundImage, 'Filet et rivet de laiton').not.toBe('none');
+  expect(mark.backgroundImage).toContain('gradient');
+
+  // Contrôle négatif : une planche ordinaire n'a aucun `::after`. `.sheen`
+  // (électrum, jamais produit par une fonte) est écarté — il prend ce même
+  // pseudo-élément pour son propre reflet.
+  await page.goto('/collection');
+  await expect(table).toBeVisible();
+  const ordinary = table.locator('article.exhibit:not([data-source="CRAFT"]):not(.sheen)').first();
+  await expect(ordinary).toBeVisible();
+  const plain = await ordinary.evaluate((element) => getComputedStyle(element, '::after').content);
+  expect(plain, 'Une planche ordinaire n’a pas de marque').toBe('none');
 });
 
 /* ── 5. Vignette communale déterministe ──────────────────────────────────── */
