@@ -3,7 +3,7 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-11-23 (Phase 50 — `view_box` sur les trois tables de référentiel).
+> Dernière mise à jour : 2026-12-01 (`SCRATCH_REGEN_MS` à 20 minutes).
 
 ---
 
@@ -45,6 +45,7 @@
 | Index `user_scratch_charges_empty_idx` | **Migrée** (2026-11-22) | `packages/db/migrations/0020_push.ts` |
 | Colonne `view_box` sur `ref_regions`, `ref_departements`, `ref_communes` | **Migrée** (2026-11-23) | `packages/db/migrations/0021_view_box.ts` |
 | Colonne `code_postal` et index `ref_communes_code_postal_idx` sur `ref_communes` | **Migrée** (2026-11-25) | `packages/db/migrations/0022_postal_code.ts` |
+| `SCRATCH_REGEN_MS` porté à 20 minutes dans `game_config` | **Migrée** (2026-12-01) | `packages/db/migrations/0023_scratch_regen.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -152,7 +153,7 @@ un défaut silencieux dans le code) :
 | Clé | Type | Valeur V1 | Rôle |
 | :--- | :--- | ---: | :--- |
 | `SCRATCH_CHARGE_CAP` | number | `6` | Plafond du carnet de charges |
-| `SCRATCH_REGEN_MS` | number | `1800000` | Délai de régénération d'une charge (30 min) |
+| `SCRATCH_REGEN_MS` | number | `1200000` | Délai de régénération d'une charge (20 min) |
 | `SCRATCH_START_CHARGES` | number | `6` | Charges d'un compte neuf (démarre au plafond) |
 | `FRIEND_REQUEST_DAILY_CAP` | number | `20` | Demandes d'ami envoyées par jour et par compte |
 | `FRIEND_REQUEST_REOPEN_MS` | number | `604800000` | Délai avant de rouvrir une demande déclinée (7 j) |

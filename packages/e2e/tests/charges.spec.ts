@@ -103,7 +103,7 @@ test('carnet — à zéro charge le bouton est désarmé et le motif affiché', 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ charges: 0, cap: 6, nextChargeAt, regenMs: 1_800_000 }),
+      body: JSON.stringify({ charges: 0, cap: 6, nextChargeAt, regenMs: 1_200_000 }),
     });
   });
 
@@ -126,7 +126,7 @@ test('carnet — le compte à rebours crédite sans nouvelle requête', async ({
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ charges: 0, cap: 6, nextChargeAt, regenMs: 1_800_000 }),
+      body: JSON.stringify({ charges: 0, cap: 6, nextChargeAt, regenMs: 1_200_000 }),
     });
   });
 
@@ -139,11 +139,11 @@ test('carnet — le compte à rebours crédite sans nouvelle requête', async ({
   await expect(timer).toContainText(/00:0[12]/);
 
   // `chargesAt` crédite la charge dès l'échéance et avance `nextChargeAt` d'un
-  // délai entier : l'affichage passe de 00:01 à ~30:00, jamais par un palier
+  // délai entier : l'affichage passe de 00:01 à ~20:00, jamais par un palier
   // 00:00. Le crédit s'observe donc sur le solde, le bouton et le compteur.
   await expect(page.getByText(/^1 charge sur 6$/)).toBeVisible({ timeout: 10_000 });
   await expect(button).toBeEnabled();
-  await expect(timer).toContainText(/29:5\d|30:00/);
+  await expect(timer).toContainText(/19:5\d|20:00/);
 
   // Aucun sondage : une seule lecture du carnet, celle du montage.
   expect(chargeRequests).toBe(1);

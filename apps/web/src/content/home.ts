@@ -9,7 +9,7 @@ export const HOME_PAGE = {
   eyebrow: 'Cabinet de cartographie',
   title: 'La France se collectionne, case par case.',
   subtitle:
-    'Un ticket à gratter toutes les trente minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
+    'Un ticket à gratter toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
   primaryCta: 'Ouvrir le cabinet',
   secondaryCta: 'Découvrir la Boutique',
   heroCaption:
@@ -68,7 +68,7 @@ export const HOME_PAGE = {
     },
     {
       title: 'Le carnet de charges',
-      body: 'Six tickets en réserve, une charge rendue toutes les trente minutes. Au plafond, le carnet se fige : rien ne s’accumule, rien ne se perd.',
+      body: 'Six tickets en réserve, une charge rendue toutes les vingt minutes. Au plafond, le carnet se fige : rien ne s’accumule, rien ne se perd.',
     },
   ],
 
