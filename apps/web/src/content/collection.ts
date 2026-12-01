@@ -9,6 +9,7 @@ export const COLLECTION = {
   emptyTitle: 'Votre collection est vide.',
   emptyDescription: 'Grattez un ticket pour découvrir vos premières cartes.',
   goHome: 'Ouvrir un ticket',
+  atelierLink: 'Fondre vos doublons',
   searchLabel: 'Recherche',
   searchPlaceholder: 'Rechercher une carte…',
   rarityLabel: 'Rareté',

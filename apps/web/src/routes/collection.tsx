@@ -101,6 +101,7 @@ const columns = columnHelper.columns([
               blasonCredit={card.blasonCredit}
               locked={card.locked}
               variant="compact"
+              source={card.source}
               className="w-[120px] shrink-0 md:w-[140px]"
             />
           </CardLink>
@@ -204,6 +205,8 @@ const fieldsetClass = 'm-0 border-0 p-0';
 const chipClass =
   'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150';
 
+const atelierLinkClass =
+  'inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
 const EMPTY_ITEMS: CollectionCard[] = [];
 
 type CommitFilters = (next: CollectionFilters, options: { replace: boolean }) => void;
@@ -647,6 +650,11 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
     <div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-vellum/60">
         <p>{collectionTotalLabel(total)}</p>
+        {/* L'Atelier se rejoint d'ici, sans compteur : un chiffre demanderait une
+            seconde implémentation de la règle de groupe côté navigateur. */}
+        <Link to="/atelier" className={atelierLinkClass}>
+          {COLLECTION.atelierLink}
+        </Link>
       </div>
 
       <div className="mt-3 md:hidden">

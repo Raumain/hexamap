@@ -5,6 +5,7 @@ export type SalonPath =
   | '/collection'
   | '/tableau'
   | '/tableaux'
+  | '/atelier'
   | '/friends'
   | '/guichet'
   | '/market'
@@ -66,6 +67,12 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     label: 'Les Planches',
     short: 'Planches',
     glyph: 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5',
+  },
+  {
+    to: '/atelier',
+    label: "L'Atelier",
+    short: 'Atelier',
+    glyph: 'M4 4l8 8M20 4l-8 8M12 20v-8',
   },
   {
     to: '/friends',
@@ -137,6 +144,7 @@ const SALON_TITLES: Record<string, string> = {
   '/collection': 'Le Cadastre',
   '/tableau': 'La Planche',
   '/tableaux': 'Les Planches',
+  '/atelier': "L'Atelier",
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
   '/market': 'Le Comptoir',

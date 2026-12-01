@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AssemblageRouteImport } from './routes/assemblage'
+import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AtlasRouteImport } from './routes/atlas'
 import { Route as CollectionRouteImport } from './routes/collection'
 import { Route as CompteRouteImport } from './routes/compte'
@@ -47,6 +48,11 @@ const AchievementsRoute = AchievementsRouteImport.update({
 const AssemblageRoute = AssemblageRouteImport.update({
   id: '/assemblage',
   path: '/assemblage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtelierRoute = AtelierRouteImport.update({
+  id: '/atelier',
+  path: '/atelier',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AtlasRoute = AtlasRouteImport.update({
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
   '/assemblage': typeof AssemblageRoute
+  '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
   '/collection': typeof CollectionRoute
   '/compte': typeof CompteRoute
@@ -185,6 +192,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
   '/assemblage': typeof AssemblageRoute
+  '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
   '/collection': typeof CollectionRoute
   '/compte': typeof CompteRoute
@@ -212,6 +220,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
   '/assemblage': typeof AssemblageRoute
+  '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
   '/collection': typeof CollectionRoute
   '/compte': typeof CompteRoute
@@ -240,6 +249,7 @@ export interface FileRouteTypes {
     | '/'
     | '/achievements'
     | '/assemblage'
+    | '/atelier'
     | '/atlas'
     | '/collection'
     | '/compte'
@@ -266,6 +276,7 @@ export interface FileRouteTypes {
     | '/'
     | '/achievements'
     | '/assemblage'
+    | '/atelier'
     | '/atlas'
     | '/collection'
     | '/compte'
@@ -292,6 +303,7 @@ export interface FileRouteTypes {
     | '/'
     | '/achievements'
     | '/assemblage'
+    | '/atelier'
     | '/atlas'
     | '/collection'
     | '/compte'
@@ -319,6 +331,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AchievementsRoute: typeof AchievementsRoute
   AssemblageRoute: typeof AssemblageRoute
+  AtelierRoute: typeof AtelierRoute
   AtlasRoute: typeof AtlasRoute
   CollectionRoute: typeof CollectionRoute
   CompteRoute: typeof CompteRoute
@@ -363,6 +376,13 @@ declare module '@tanstack/react-router' {
       path: '/assemblage'
       fullPath: '/assemblage'
       preLoaderRoute: typeof AssemblageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/atelier': {
+      id: '/atelier'
+      path: '/atelier'
+      fullPath: '/atelier'
+      preLoaderRoute: typeof AtelierRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/atlas': {
@@ -519,6 +539,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AchievementsRoute: AchievementsRoute,
   AssemblageRoute: AssemblageRoute,
+  AtelierRoute: AtelierRoute,
   AtlasRoute: AtlasRoute,
   CollectionRoute: CollectionRoute,
   CompteRoute: CompteRoute,
