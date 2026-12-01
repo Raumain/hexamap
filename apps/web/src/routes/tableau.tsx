@@ -1,12 +1,5 @@
 import type { TableauAlignment, TableauSlot } from '@hexamap/shared';
-import {
-  craftGroupKey,
-  groupExemplaires,
-  rankCardsByCompatibility,
-  slotMatchesCategory,
-  TABLEAU_SLOT_LABELS,
-  TABLEAU_SLOTS,
-} from '@hexamap/shared';
+import { slotMatchesCategory, TABLEAU_SLOT_LABELS, TABLEAU_SLOTS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -38,6 +31,7 @@ import {
   collectionQueryOptions,
 } from '../lib/collection';
 import { useSessionState } from '../lib/session';
+import { tableauDrawerRows } from '../lib/tableau-drawer';
 import {
   type CreatedTableau,
   createTableau,
@@ -496,20 +490,9 @@ function CardDrawer({
     });
   }, [items, slot, search]);
 
-  const compatibleSet = useMemo(() => new Set(compatibleIds), [compatibleIds]);
-  const groups = useMemo(() => groupExemplaires(items), [items]);
-  const countsByKey = useMemo(
-    () => new Map(groups.map((group) => [group.key, group.count])),
-    [groups],
-  );
-  const ranked = useMemo(
-    () => rankCardsByCompatibility(eligible, compatibleSet),
-    [eligible, compatibleSet],
-  );
-  const compatibleCount = useMemo(
-    () => ranked.filter((card) => compatibleSet.has(card.id)).length,
-    [ranked, compatibleSet],
-  );
+  // Une ligne par carte possédée : le tiroir ne montre plus une copie par ligne.
+  const rows = useMemo(() => tableauDrawerRows(eligible, compatibleIds), [eligible, compatibleIds]);
+  const compatibleCount = useMemo(() => rows.filter((row) => row.compatible).length, [rows]);
   // Seuls les liens dont l'autre extrémité est choisie expliquent réellement la
   // pastille : les autres ne contraignent rien et ne sont donc pas nommés.
   const reason = useMemo(
@@ -526,10 +509,10 @@ function CardDrawer({
   );
 
   const rowVirtualizer = useVirtualizer<HTMLDivElement, HTMLButtonElement>({
-    count: ranked.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => DRAWER_ROW_ESTIMATE,
-    getItemKey: (index) => ranked[index]?.id ?? index,
+    getItemKey: (index) => rows[index]?.id ?? index,
     overscan: 8,
   });
 
@@ -578,7 +561,7 @@ function CardDrawer({
               tone="dark"
             />
             <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
-              {resultsLabel(ranked.length)}
+              {resultsLabel(rows.length)}
             </p>
             {considered ? (
               <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
@@ -587,7 +570,7 @@ function CardDrawer({
             ) : null}
           </div>
 
-          {ranked.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="flex flex-1 items-center justify-center p-6 text-center">
               <p className="font-display text-base italic text-vellum/60">{TABLEAU.noResults}</p>
             </div>
@@ -595,12 +578,12 @@ function CardDrawer({
             <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto pt-3">
               <div style={{ position: 'relative', height: rowVirtualizer.getTotalSize() }}>
                 {virtualItems.map((virtualItem) => {
-                  const card = ranked[virtualItem.index];
-                  if (!card) return null;
-                  const exemplaireCount = countsByKey.get(craftGroupKey(card)) ?? 1;
+                  const row = rows[virtualItem.index];
+                  if (!row) return null;
+                  const card = row.card;
                   return (
                     <button
-                      key={card.id}
+                      key={row.id}
                       ref={rowVirtualizer.measureElement}
                       data-index={virtualItem.index}
                       type="button"
@@ -627,12 +610,12 @@ function CardDrawer({
                           <p className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
                             {CATEGORY_LABELS[card.category]} · {card.refCode}
                           </p>
-                          {exemplaireCount > 1 ? (
+                          {row.count > 1 ? (
                             <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass">
-                              {exemplairesMark(exemplaireCount)}
+                              {exemplairesMark(row.count)}
                             </span>
                           ) : null}
-                          {compatibleSet.has(card.id) ? (
+                          {row.compatible ? (
                             <span
                               title={reason}
                               className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass"
