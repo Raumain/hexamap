@@ -51,6 +51,7 @@ Chaque route est une salle nommée. Le nom de salle est un titre, pas un libell�
 | :--- | :--- | :--- |
 | `/` | **Le Relevé** | Ouvrir, gratter et solder le bordereau topographique du jour. |
 | `/collection` | **Le Cadastre** | Consulter le registre de ses planches, filtrer, verrouiller. |
+| `/atelier` | **L'Atelier** | Fondre trois exemplaires identiques en une édition supérieure. |
 | `/tableau` | **La Planche** | Composer une planche à quatre emplacements et lire l'alignement. |
 | `/tableaux` | **Les Planches** | Retrouver ses planches enregistrées. |
 | `/friends` | **Les Amis** | Ajouter des joueurs, accepter les demandes, tenir son cercle. |
@@ -363,6 +364,28 @@ Le budget reste **≤ 18 nœuds non-SVG** par planche (racine incluse, internes 
 Les gravures ajoutent de la richesse sans coûter de nœuds. Les ornements passent par
 `::before` / `::after`.
 
+### 7.6 La marque de fonte
+
+Une carte fondue à L'Atelier se reconnaît au premier regard : `cardShellProps` pose
+`data-source="CRAFT"` sur la racine `.exhibit` dès que `source` vaut `CRAFT`, et un pseudo-élément
+dessine **le filet de fonte** — un filet de laiton de 3 px le long du bord gauche et son rivet,
+un cercle de laiton profond de 7 px à mi-hauteur. Les couleurs sont les jetons `--color-brass` et
+`--color-brass-deep`, jamais une valeur littérale ; ni `filter`, ni `backdrop-filter`, ni
+`mix-blend-mode`.
+
+La marque vit sur `::after` et non `::before` : `::before` porte le **cône de lumière** d'une
+planche exposée, et une carte fondue ne perd pas son éclairage. `::after` n'est occupé que par
+`.sheen`, réservé à l'électrum — or la fonte ne produit jamais `MYTHIQUE`, donc aucun conflit
+n'est atteignable.
+
+La marque **coûte zéro nœud DOM** : un pseudo-élément n'est pas un `Element`, donc
+`querySelectorAll('*')` ne le voit pas et le budget du §7.5 ne bouge pas. Elle apparaît aussi
+sur la variante `decorative` de 70 px, où c'est le seul signe qui reste lisible.
+
+La mention écrite vit dans le texte existant, sans nœud supplémentaire : l'en-tête d'une
+planche compacte devient « Commune · fonte » (masqué sous 110 px par `.plate-optional`), et la
+ligne éditoriale du Cartel devient « … · Fondue à l’Atelier ».
+
 ---
 
 ## 8. Écrans
@@ -560,6 +583,35 @@ rail (§9.1) et dans l'en-tête mobile (§9.2), la salle en est la destination.
   pas de page. Date relative sous la semaine, absolue au-delà, en mono 9 px.
 - Sans session, la salle renvoie au Seuil ; une session illisible montre `SessionUnavailable`
   (§4.5). Cibles tactiles de 44 px, aucun défilement horizontal à 390 px.
+
+### 8.10 L'Atelier — `/atelier`
+
+La **fonte des doublons**, en une salle : le joueur y voit les grappes de sa collection qui
+peuvent donner une carte neuve, et n'y fait qu'un geste — fondre.
+
+- **La règle est calculée, jamais recopiée.** Le seuil (`CRAFT_THRESHOLD`), la chaîne des paliers
+  (`CRAFT_TRANSITIONS`, les cinq transitions jusqu'à `LÉGENDAIRE`) et le bonus (`CRAFT_BONUS_RATIO`,
+  60 %) viennent de `@hexamap/shared` : aucun « 3 », aucun « Légendaire », aucun « 0,6 » n'est
+  écrit à la main dans `apps/web`. Le barème de chaque palier est lu dans `EDITION_SCORE`.
+- **Trois statuts, un seul ordre.** `READY` (trois copies libres), `NEAR` (deux copies, une
+  manquante), `BLOCKED` (assez de copies, pas assez de libres). Le serveur trie ; la salle rend
+  l'ordre reçu et **ne trie jamais**. Une grappe bloquée reste listée avec sa raison (« 2 en
+  vente, 1 dans une planche ») et le lien vers la salle qui la retient — Mes Offres, La Planche,
+  Les Amis.
+- **Deux planches par grappe : la copie et sa production.** À gauche la planche `compact` de la
+  carte possédée, à droite l'aperçu du palier visé (`rarity={targetRarity}`,
+  `score={targetScore}`) et le détail du bonus. Le compteur `×N` porte le nombre de copies
+  totales, pas le nombre de copies libres.
+- **L'action se fait en deux temps** — « Fondre » puis « Confirmer / Annuler » —, avec `aria-busy`
+  et boutons désactivés pendant la requête : fondre détruit trois cartes, un double appui ne doit
+  pas suffire. Le résultat s'annonce dans `role="status"`, le refus serveur dans `role="alert"`,
+  **message non réécrit** (`CARD_ENGAGED` dit lui-même combien de copies sont retenues).
+- **L'état vide n'est jamais un écran blanc** : il nomme ce qu'il faut réunir, dans les mots de la
+  règle, et renvoie au Cadastre. Un second exemplaire suffit à faire apparaître une grappe.
+- **Le Cadastre y mène sans compteur.** Le lien de la zone des compteurs reste fixe : afficher
+  « 7 fusibles » demanderait un appel de plus ou une seconde implémentation de la règle de groupe.
+- Aucune couleur littérale, aucun `filter`/`backdrop-filter`/`mix-blend-mode` ; la marque de fonte
+  (§7) est portée par la planche elle-même, pas par la salle.
 
 ---
 

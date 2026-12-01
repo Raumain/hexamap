@@ -120,10 +120,77 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 7. **Le service `dev` monte `./node_modules:/app/node_modules`**, donc le `bun install` du lanceur
    installe dans le `node_modules` de l'arbre principal et pas dans celui du worktree. Sans effet
    aujourd'hui, latent sinon.
+8. **L'Atelier est livré sur `feat/v2-atelier`, non commité** : conception (`.docs/11-atelier.md`),
+   plan (`.docs/12-plan-atelier.md`), lots A à E verts. Il attend son découpage de commits et sa
+   pull request vers sa base (`main` — `v2` était 21 commits derrière et 0 devant).
 
 ---
 
 # Journal
+
+### 2026-12-01 — L'Atelier, la salle de la fonte
+
+Branche `feat/v2-atelier`, partie de `main` (`3ba108d`). Le choix de la base n'était pas
+théorique : `v2` était **21 commits derrière `main` et 0 devant** (`main..v2` vide), donc partir de
+`v2` aurait ressuscité un état ancien. Rien n'est commité : le découpage est proposé, pas imposé.
+
+**La phase 41 est rouverte comme salle, pas comme panneau** — c'est le motif exact de son retrait
+du 2026-11-25. La conception vit dans `.docs/11-atelier.md`, le découpage dans
+`.docs/12-plan-atelier.md`, et les deux sont écrits avant le code. Cinq arbitrages la distinguent de
+la phase 41 : la **salle** `/atelier` et son lien depuis Le Cadastre ; le **score du barème plus un
+bonus de fonte** ; la consommation de **trois copies exactement** au lieu de tout le groupe ; les
+copies **engagées écartées** au lieu du groupe bloqué ; une **marque visuelle** sur les cartes
+produites.
+
+**Le score est le seul point qui a demandé une démonstration.** La formule est
+`EDITION_SCORE[cible] + round(0,6 × moyenne des scores consommés)`, et le 0,6 n'est pas un goût :
+la fenêtre utile est `(0,556 ; 0,600]`. En dessous de 0,556, une fonte `COMMUNE → INHABITUELLE`
+d'une commune de 999 hab. (900 pts) rendrait moins que chacune des copies détruites ; au-dessus de
+0,600, une fonte `ÉPIQUE → LÉGENDAIRE` d'une commune de 99 999 hab. (2 500 pts) dépasserait le
+barème Mythique. 0,6 est la seule valeur ronde de l'intervalle, et le test de propriété le vérifie
+sur les quatre bandes de score réalistes, pas sur quatre exemples choisis à la main.
+
+L'objection de la « carte chimère » est tombée sur un fait : **le jeu produit déjà des cartes hors
+référentiel depuis toujours**, et `resolveCardMeta` recalcule même le score à la nouvelle rareté
+pour une région ou un département après un bonus de rénovation. L'écart restant — une commune
+fondue vaut le barème de son palier, une commune rénovée garde le score de son lieu — est assumé et
+écrit : *la rénovation change l'édition d'une carte, l'Atelier crée une carte*.
+
+**Les copies engagées ne bloquent plus le groupe.** L'ancienne règle refusait tout groupe touché
+par un tableau, alors que `.docs/01-architecture.md` §2.5 dit qu'une carte peut appartenir à autant
+de tableaux que le joueur le souhaite. Le serveur prend désormais les **trois copies libres les
+plus anciennes** et n'échoue que s'il n'en trouve pas trois ; une copie en vente, en troc ou posée
+dans une planche est écartée, jamais détruite.
+
+**La marque de fonte coûte zéro nœud.** `cardShellProps` pose `data-source="CRAFT"` et un seul
+pseudo-élément dessine le filet de laiton et son rivet. Il vit sur `::after` et non `::before` :
+`::before` porte le cône de lumière d'une planche exposée, qui doit survivre. Le premier jet occupait
+les deux pseudo-éléments et **éteignait le cône** — défaut trouvé en relisant le CSS, pas par un
+test. `::after` n'est pris que par `.sheen` (électrum), et la fonte ne produit jamais `MYTHIQUE`.
+
+**Un défaut ancien corrigé au passage, sur la règle 9.** Sur la base de développement,
+`ref-integrity.spec.ts` expirait : `orphan_user_cards()` comparait `o.id::text` côté référentiel,
+ce qui interdisait la clé primaire de `ref_odonymes` — **25,5 s** sur 1 017 779 odonymes. La
+migration `0024_orphan_scan` remplace la fonction par un comparateur numérique gardé
+(`^[0-9]{1,18}$` puis `o.id = uc.ref_code::bigint`, dans un `case` pour que la conversion ne soit
+jamais évaluée sur une référence non numérique). Mesuré : **5,0 ms**, en `Index Only Scan`.
+
+**Mesuré dans Docker.** `typecheck` et `lint` verts ; lots A et B : **31 spécifications**
+(15 pures, sans base, et 16 d'intégration) ; suite complète **637 pass / 0 fail** sur la base de
+développement comme sur une base neuve. Banc E2E complet, base neuve : **145 cas, 0 échec, 0
+instable, 0 ignoré** (137 auparavant, plus 5 cas d'Atelier, 2 mobiles et 1 de design system). Le
+budget de 18 nœuds par planche reste asserté **sans avoir été touché** : le nouveau cas vérifie en
+plus que la marque est un pseudo-élément de 8 px et que son `background-image` est non vide.
+Captures : `packages/e2e/test-results/atelier-1280.png` et `atelier-390.png`, relues — le rivet se
+lit, rien ne déborde à 390 px, et une grappe incomplète n'offre pas d'action.
+
+**Écarts consignés.** La marque ne suit pas encore `source` dans Le Comptoir, La Planche, Le
+Palmarès ni La Vitrine : ces contrats ne le rendent pas, et l'ajouter aurait élargi la phase à
+quatre schémas de réponse — le Cartel, atteignable depuis chacune de ces listes, porte la mention
+écrite. Les références E2E `E2E-C-RARE-2` à `-5` n'ont pas de ligne `ref_communes` : la salle les
+rend sans nom, ce qui prouve au passage qu'elle tient sur des cartes hors référentiel (BUG-002).
+Enfin la commande du banc est `npx --no-install playwright test` et non `playwright test` : le
+service n'a pas `node_modules/.bin` dans son `PATH`, aucun fichier n'a été modifié pour autant.
 
 ### 2026-12-01 — « Mon compte » atteignable depuis le téléphone
 

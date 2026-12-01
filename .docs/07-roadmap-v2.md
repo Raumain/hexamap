@@ -388,6 +388,13 @@ directe, mais il faut la journaliser pour pouvoir la lire plus tard.
 
 ### Phase 41 — L'Atelier (v2.1)
 
+> **Reprise en v2.2 (2026-12-01).** La phase est rouverte comme **salle**, sur un modèle
+> différent de celui ci-dessous : score du barème **plus un bonus de fonte**, consommation de
+> trois copies exactement, copies engagées écartées plutôt que bloquantes, et une marque visuelle
+> sur les cartes produites. La conception fait foi dans `.docs/11-atelier.md`, le découpage dans
+> `.docs/12-plan-atelier.md`. Le bloc qui suit décrit la phase 41 telle qu'elle fut livrée puis
+> retirée, et reste vrai de cet état.
+
 > **Reportée à la v3 — retirée du produit le 2026-11-25.** Le panneau monté dans Le Cadastre, la
 > route `POST /cards/craft`, `apps/web/src/lib/atelier.ts`, `apps/api/src/services/atelier.ts` et
 > leurs bancs (spec et E2E) n'existent plus. Le **socle reste intact** : migration `0018`,
