@@ -38,6 +38,18 @@ export function collectionTotalLabel(total: number): string {
   return total === 1 ? '1 carte au total' : `${total} cartes au total`;
 }
 
+export const COLLECTION_SORT = {
+  label: 'Trier par',
+  options: [
+    { value: '', label: 'Ordre d’origine' },
+    { value: 'exemplaireCount:desc', label: 'Exemplaires (décroissant)' },
+    { value: 'exemplaireCount:asc', label: 'Exemplaires (croissant)' },
+    { value: 'score:desc', label: 'Score (décroissant)' },
+    { value: 'nom:asc', label: 'Carte (A à Z)' },
+    { value: 'acquiredAt:desc', label: 'Acquisition (plus récente)' },
+  ],
+} as const;
+
 export const COLLECTION_FILTERS = {
   summary: 'Filtres',
   categorie: 'Catégorie',
