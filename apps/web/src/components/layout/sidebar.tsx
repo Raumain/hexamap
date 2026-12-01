@@ -3,7 +3,7 @@ import { CURRENCY, priceLabel } from '../../content/market';
 import { signOut } from '../../lib/auth';
 import { useInvalidateSession, useSessionState } from '../../lib/session';
 import { HexSeal } from './hex-seal';
-import { isNavItemActive, PRIMARY_NAV, SECONDARY_NAV } from './nav-items';
+import { ACCOUNT_NAV, isNavItemActive, PRIMARY_NAV, SECONDARY_NAV } from './nav-items';
 import { NotificationBell } from './notification-bell';
 
 function NavGlyph({ path }: { path: string }) {
@@ -145,13 +145,13 @@ export function Sidebar() {
               </button>
             </div>
             <Link
-              to="/compte"
-              aria-current={pathname === '/compte' ? 'page' : undefined}
+              to={ACCOUNT_NAV.to}
+              aria-current={pathname === ACCOUNT_NAV.to ? 'page' : undefined}
               className={`mt-2 inline-flex font-mono text-[9px] uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
-                pathname === '/compte' ? 'text-brass' : 'text-vellum/55 hover:text-brass'
+                pathname === ACCOUNT_NAV.to ? 'text-brass' : 'text-vellum/55 hover:text-brass'
               }`}
             >
-              Mon compte
+              {ACCOUNT_NAV.label}
             </Link>
           </>
         ) : (

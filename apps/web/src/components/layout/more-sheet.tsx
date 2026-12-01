@@ -1,7 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import { useEffect, useId } from 'react';
 import { OverlayPortal } from '../ui/overlay-portal';
-import { isNavItemActive, MORE_SHEET, SECONDARY_NAV } from './nav-items';
+import {
+  ACCOUNT_NAV,
+  isAccountPath,
+  isNavItemActive,
+  MORE_SHEET,
+  SECONDARY_NAV,
+} from './nav-items';
 
 interface MoreSheetProps {
   pathname: string;
@@ -46,7 +52,7 @@ export function MoreSheet({ pathname, onClose }: MoreSheetProps) {
             </button>
           </div>
 
-          <ul className="mt-3 flex flex-col">
+          <ul className="mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto">
             {SECONDARY_NAV.map((item) => {
               const active = isNavItemActive(item, pathname);
               return (
@@ -80,6 +86,21 @@ export function MoreSheet({ pathname, onClose }: MoreSheetProps) {
               );
             })}
           </ul>
+
+          {/* Le compte n'est pas une salle : il vit en pied, comme dans le rail desktop. */}
+          <div className="mt-3 shrink-0 border-t border-veil pt-3">
+            <Link
+              to={ACCOUNT_NAV.to}
+              onClick={onClose}
+              aria-current={isAccountPath(pathname) ? 'page' : undefined}
+              className={[
+                'flex min-h-[44px] items-center rounded-[2px] px-1 text-[13.5px] transition-colors duration-150',
+                isAccountPath(pathname) ? 'text-brass' : 'text-vellum/70 hover:text-brass',
+              ].join(' ')}
+            >
+              {ACCOUNT_NAV.label}
+            </Link>
+          </div>
         </div>
       </div>
     </OverlayPortal>

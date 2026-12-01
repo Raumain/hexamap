@@ -125,6 +125,13 @@ export const SECONDARY_NAV: readonly NavItem[] = SHOP_ENABLED
 /** La copie de la feuille mobile des salles secondaires. */
 export const MORE_SHEET = { control: 'Plus', title: 'Autres salles', close: 'Fermer' } as const;
 
+/**
+ * Le lien de compte. Il n'est pas une salle : il vit en pied du rail desktop et
+ * en pied de la feuille mobile, et n'entre donc ni dans `SECONDARY_NAV` ni dans
+ * `SalonPath`. C'est ici, et nulle part ailleurs, que son libellé existe.
+ */
+export const ACCOUNT_NAV = { to: '/compte', label: 'Mon compte' } as const;
+
 const SALON_TITLES: Record<string, string> = {
   '/': 'Le Relevé',
   '/collection': 'Le Cadastre',
@@ -165,6 +172,13 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
   return pathname === item.to;
 }
 
+/** `/compte` est porté par le pied de la feuille « Plus » : ce chemin n'est pas une salle. */
+export function isAccountPath(pathname: string): boolean {
+  return pathname === ACCOUNT_NAV.to;
+}
+
 export function isSecondaryRoom(pathname: string): boolean {
+  // La feuille porte aussi le compte, en pied : sur `/compte`, c'est elle qui a mené là.
+  if (isAccountPath(pathname)) return true;
   return SECONDARY_NAV.some((item) => isNavItemActive(item, pathname));
 }
