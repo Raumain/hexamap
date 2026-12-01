@@ -36,6 +36,7 @@ import {
   COLLECTION,
   COLLECTION_FILTERED_EMPTY,
   COLLECTION_FILTERS,
+  COLLECTION_SORT,
   codePostalLabel,
   collectionGroupsLabel,
   collectionTotalLabel,
@@ -56,6 +57,7 @@ import {
   parseCollectionWire,
   serializeCollectionSearch,
 } from '../lib/collection-search';
+import { sortingToValue, valueToSorting } from '../lib/collection-sort';
 import { parseSearch, stringifySearch } from '../lib/search-params';
 import { useSessionState } from '../lib/session';
 
@@ -645,6 +647,27 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
     <div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-vellum/60">
         <p>{collectionTotalLabel(total)}</p>
+      </div>
+
+      <div className="mt-3 md:hidden">
+        <label
+          htmlFor="collection-sort"
+          className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60"
+        >
+          {COLLECTION_SORT.label}
+        </label>
+        <select
+          id="collection-sort"
+          value={sortingToValue(sorting)}
+          onChange={(event) => setSorting(valueToSorting(event.target.value))}
+          className={`${inputClass} mt-2 min-h-11 w-full`}
+        >
+          {COLLECTION_SORT.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div ref={listRef} className="mt-3 rounded-sheet border border-veil bg-cabinet-sunk">
