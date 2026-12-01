@@ -125,6 +125,47 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-11-27 — Le Cadastre se trie sur mobile
+
+Hotfix web, branche `main`. Le Cadastre masquait son `<thead>` sous `md` et toutes les
+cellules au-delà de la première : sur un téléphone, aucun en-tête à cliquer, donc **aucun
+tri**, alors que la colonne « Exemplaires » existait au bureau et que la ligne de
+métadonnées mobile affichait déjà « N exemplaires ». Le tri manquait, pas la donnée.
+
+**Un contrôle, pas un filtre.** Le correctif ajoute un `<select>` « Trier par » rendu
+seulement sous `md` (`md:hidden`), posé **au-dessus** du `<table>` — jamais dedans — et
+piloté par le `SortingState` unique de `CollectionTable`, dans les deux sens : `sorting`
+nourrit la valeur, la valeur nourrit `setSorting`. Le bureau garde ses en-têtes cliquables
+comme seul point d'entrée ; le select y est masqué, donc aucun doublon. Un `<label htmlFor>`
+visible accompagne le champ, cible de 44 px (`min-h-11`), jetons de la barre d'instruments
+(`bg-cabinet-sunk`, `border-veil`, `text-vellum`) : aucune couleur littérale, aucun effet.
+
+**Le contrat d'URL n'a pas bougé.** `collection-search.ts` et
+`packages/spec/src/collection-search.spec.ts` sont intacts : le tri reste un état local,
+comme le tri d'en-tête qu'il double. Les deux conversions pures vivent dans
+`apps/web/src/lib/collection-sort.ts` (`sortingToValue`, `valueToSorting`) et lisent la
+liste du menu dans `apps/web/src/content/collection.ts` (`COLLECTION_SORT`), source unique
+des valeurs : une valeur inconnue retombe sur l'ordre d'origine, jamais sur un identifiant
+de colonne inventé. Neuf cas neufs dans `packages/spec/src/collection-sort.spec.ts`.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes : lint, typecheck, base de test,
+**604 spécifications** (34 fichiers, 0 échec), mesure de charge p95 **14,6 ms** pour un
+seuil de 200 ms. Le premier passage, banc E2E encore debout, a mesuré p95 **888,5 ms** et
+échoué : c'est la contention déjà consignée (« Ce qui reste » §5), et le passage refait
+banc arrêté est vert. Banc E2E : `cadastre.spec.ts` **13 cas verts** sur `chromium` — le banc
+n'a pas de projet mobile pour ce fichier (`testMatch: /mobile\.spec\.ts/`), le cas neuf
+force donc un viewport de 390 px, comme son voisin ; le nom exact est « cadastre — le tri
+par exemplaires est atteignable sur mobile ». Il constate le select visible et le `<thead>`
+masqué, choisit « Exemplaires (décroissant) », lit les libellés « N exemplaires » des seules
+lignes montées et asserte une suite non croissante contenant au moins un groupe > 1, sans
+débordement horizontal, puis que le select est masqué à 1 280 px. Banc complet :
+**134 cas verts**, plus `seo.spec.ts` (« deux salles publiques portent des titres
+différents ») instable une fois et repassé au retry — instabilité déjà consignée le
+26 novembre, aucune métadonnée touchée ici.
+
+`DESIGN_SYSTEM.md` §8.2 gagne **une phrase** sur le mobile. Aucune migration, donc
+`.docs/02-database.md` est inchangé. Rien n'est commité, sur demande explicite du titulaire.
+
 ### 2026-11-26 — Le Palmarès montre les planches de ses tableaux (hotfix sur `main`)
 
 La salle listait les quatre lieux d'un tableau classé en texte (« Région — Île-de-France »…),

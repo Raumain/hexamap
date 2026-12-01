@@ -411,7 +411,9 @@ Un **registre**, pas une grille de cartes.
 - **Mobile** : ligne d'environ **126 px**, une seule colonne ; l'en-tête de colonnes est
   masqué et les colonnes secondaires aussi. La cellule unique montre la planche (72 px), le
   nom, `Catégorie · score pts`, la pastille de rareté et la date. **Aucun défilement
-  horizontal.**
+  horizontal.** Un sélecteur « Trier par » posé au-dessus de la liste — 44 px, même jeton
+  que le champ de recherche — offre les colonnes triables, exemplaires compris, l'en-tête
+  de table n'existant pas sur ce gabarit.
 - **Filtres** : sur mobile, la recherche passe en premier et occupe toute la largeur (avec
   une loupe), puis les onglets de catégorie, puis le sélecteur de rareté. Sur desktop,
   onglets → rareté → recherche.
