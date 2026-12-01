@@ -776,6 +776,9 @@ const SECONDARY_ROOMS: ReadonlyArray<readonly [string, string]> = [
 
 const SECONDARY_LABELS: readonly string[] = ['Les Planches', 'Mes Offres'];
 
+/** La seule affordance mobile vers `/compte` : le pied de la feuille, hors des salles. */
+const ACCOUNT_LINK = 'Mon compte';
+
 test('mobile — les salles secondaires sont atteintes en deux appuis', async ({ page }) => {
   for (const [label, path] of SECONDARY_ROOMS) {
     await page.goto('/');
@@ -846,6 +849,36 @@ test("mobile — la salle de L'Atlas s'ouvre depuis la feuille", async ({ page }
   // « Bientôt disponible » a disparu avec la salle qu'elle décrivait.
   await expect(page.getByRole('table', { name: 'Table équivalente de la carte' })).toBeVisible();
   await expect(page.getByText('Bientôt disponible')).toHaveCount(0);
+});
+
+test('mobile — « Mon compte » est atteint depuis le pied de la feuille', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+
+  await openMoreSheet(page);
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+
+  const account = sheet.getByRole('link', { name: ACCOUNT_LINK });
+  await expect(account).toBeVisible();
+
+  // Le lien vit hors de la liste des salles, mais reste une cible tactile.
+  const box = requireBox(await account.boundingBox(), 'le lien « Mon compte »');
+  expect(box.height, 'Cible tactile « Mon compte »').toBeGreaterThanOrEqual(44);
+
+  await account.click();
+
+  await expect(page).toHaveURL(/\/compte$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: ACCOUNT_LINK, exact: true }),
+  ).toBeVisible();
+
+  // La feuille se ferme en naviguant : elle ne recouvre pas la salle atteinte.
+  await expect(page.getByRole('dialog', { name: MORE_SHEET })).toBeHidden();
+
+  // C'est bien le contrôle « Plus » qui a mené là : il se lit actif sur `/compte`.
+  await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toHaveClass(
+    /text-brass/,
+  );
 });
 
 test('mobile — la feuille se ferme par Échap et rend le focus', async ({ page }) => {
