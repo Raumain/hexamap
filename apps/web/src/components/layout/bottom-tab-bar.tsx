@@ -52,7 +52,7 @@ export function BottomTabBar() {
               to={item.to}
               aria-current={active ? 'page' : undefined}
               className={[
-                'relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 transition-colors duration-150',
+                'press active:bg-cabinet-sunk relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2',
                 active ? 'text-brass' : 'text-vellum/70',
               ].join(' ')}
             >
@@ -73,7 +73,7 @@ export function BottomTabBar() {
             aria-expanded={open}
             onClick={() => (open ? close() : setOpen(true))}
             className={[
-              'relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2 transition-colors duration-150',
+              'press active:bg-cabinet-sunk relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2',
               secondaryActive ? 'text-brass' : 'text-vellum/70',
             ].join(' ')}
           >

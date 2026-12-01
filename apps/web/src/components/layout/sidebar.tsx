@@ -67,7 +67,7 @@ export function Sidebar() {
                       to={item.to}
                       aria-current={active ? 'page' : undefined}
                       className={[
-                        'group relative flex items-center gap-3 rounded-[3px] px-3 py-2.5 text-[13.5px] transition-colors duration-150',
+                        'press group relative flex items-center gap-3 rounded-[3px] px-3 py-2.5 text-[13.5px]',
                         active
                           ? 'bg-cabinet text-vellum'
                           : 'text-vellum/70 hover:bg-cabinet/60 hover:text-vellum',
@@ -97,7 +97,7 @@ export function Sidebar() {
                       to={item.to}
                       aria-current={active ? 'page' : undefined}
                       className={[
-                        'flex items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px] transition-colors duration-150',
+                        'press active:bg-cabinet-sunk flex items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px]',
                         active ? 'text-brass' : 'text-vellum/65 hover:text-vellum/80',
                       ].join(' ')}
                     >
@@ -139,7 +139,7 @@ export function Sidebar() {
                   invalidateSession();
                   await router.navigate({ to: '/login' });
                 }}
-                className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide"
+                className="press font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55 hover:text-oxide"
               >
                 Sortir
               </button>
@@ -147,7 +147,7 @@ export function Sidebar() {
             <Link
               to={ACCOUNT_NAV.to}
               aria-current={pathname === ACCOUNT_NAV.to ? 'page' : undefined}
-              className={`mt-2 inline-flex font-mono text-[9px] uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
+              className={`press mt-2 inline-flex font-mono text-[9px] uppercase tracking-[0.14em] focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
                 pathname === ACCOUNT_NAV.to ? 'text-brass' : 'text-vellum/55 hover:text-brass'
               }`}
             >
@@ -157,7 +157,7 @@ export function Sidebar() {
         ) : (
           <Link
             to="/login"
-            className="flex items-center justify-center rounded-[2px] border border-brass/50 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-brass transition-colors duration-150 hover:bg-brass/10"
+            className="press active:bg-brass/10 flex items-center justify-center rounded-[2px] border border-brass/50 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
           >
             Entrer
           </Link>

@@ -46,7 +46,7 @@ export function MoreSheet({ pathname, onClose }: MoreSheetProps) {
               type="button"
               onClick={onClose}
               aria-label={MORE_SHEET.close}
-              className="rounded-[2px] border border-veil px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+              className="press active:bg-cabinet-sunk inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-veil px-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 hover:border-brass/40 hover:text-brass"
             >
               {MORE_SHEET.close}
             </button>
@@ -62,7 +62,7 @@ export function MoreSheet({ pathname, onClose }: MoreSheetProps) {
                     onClick={onClose}
                     aria-current={active ? 'page' : undefined}
                     className={[
-                      'flex min-h-[44px] items-center gap-3 rounded-[2px] px-1 text-[13.5px] transition-colors duration-150',
+                      'press active:bg-cabinet-sunk flex min-h-[44px] items-center gap-3 rounded-[2px] px-1 text-[13.5px]',
                       active ? 'text-brass' : 'text-vellum/70',
                     ].join(' ')}
                   >
@@ -94,7 +94,7 @@ export function MoreSheet({ pathname, onClose }: MoreSheetProps) {
               onClick={onClose}
               aria-current={isAccountPath(pathname) ? 'page' : undefined}
               className={[
-                'flex min-h-[44px] items-center rounded-[2px] px-1 text-[13.5px] transition-colors duration-150',
+                'press active:bg-cabinet-sunk flex min-h-[44px] items-center rounded-[2px] px-1 text-[13.5px]',
                 isAccountPath(pathname) ? 'text-brass' : 'text-vellum/70 hover:text-brass',
               ].join(' ')}
             >
