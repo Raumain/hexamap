@@ -128,6 +128,104 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-01 — Le toucher répond
+
+Branche `feat/mobile-press`, partie de `feat/v2-atelier` (`73471e6`). Rien n'est commité : le
+découpage appartient au titulaire. Demande de départ : « ajouter des micro-interactions »,
+précisée sur mobile.
+
+**Le défaut n'était pas un manque d'animation, c'était un vocabulaire inaudible.** L'audit a
+trouvé **une seule** occurrence d'état d'appui dans tout `apps/web/src` (`active:translate-y-px`,
+`button-classes.ts:11`) et, partout ailleurs, des `hover:` — qui ne se déclenchent jamais au
+doigt. Onglets de la barre basse, lignes et pied de la feuille « Plus », rail, planches : un appui
+ne rendait donc **aucun retour** avant que la navigation ne change l'écran. **Une erreur de diagnostic, corrigée par la capture.** J'avais conclu que le solde d'écus n'avait
+aucune surface mobile, parce qu'il n'apparaît dans `sidebar.tsx` que sous `hidden md:flex`. C'est
+faux : `app-shell.tsx:32` le rend dans l'en-tête mobile (`priceLabel(user.currency ?? 0)`), et la
+capture de la feuille « Plus » à 390 px affiche bien « 0 écus » en haut à droite. Le solde est donc
+un moment d'engagement **atteignable au téléphone** ; il n'a simplement pas été traité dans cette
+tranche, faute de temps, et non faute de surface. C'est la prochaine micro-interaction évidente —
+et la relecture visuelle est ce qui a rattrapé la conclusion, pas le raisonnement.
+
+**Un seul propriétaire pour l'appui.** `.press` vit dans `@layer utilities` de `styles.css` :
+`transform 120 ms var(--ease-cabinet)` et `scale(0.985)` sur `:active`. Elle remplace
+`transition-colors duration-150` sur les éléments qui la reçoivent, donc elle transitionne aussi
+`background-color`, `border-color` et `color` à 150 ms linear — un sur-ensemble de la doctrine
+§10, et non un écart : sans cela, les fondus de survol de « Sortir », « Mon compte » et de la
+fermeture auraient disparu. Elle est appliquée aux deux onglets de `bottom-tab-bar.tsx`, aux
+lignes, au pied et à la fermeture de `more-sheet.tsx`, aux cinq éléments de `sidebar.tsx`. Le
+bouton de fermeture de la feuille, qui était `px-2 py-1` avec une encre de 9 px, passe à
+`min-h-11 min-w-11` : la cible devient 44 px, l'encre reste petite.
+
+**Le survol tactile des planches était un vrai défaut, pas un manque.** `.exhibit:hover` n'était
+pas protégé : sur un écran tactile, un appui laissait la carte **levée de 3 px**, de façon
+collante. Le bloc est désormais sous `@media (hover: hover) and (pointer: fine)`, et
+`.exhibit:active` s'enfonce (`translateY(-1px) scale(0.985)`) — avec
+`transition-duration: 120ms`, parce que les 320 ms du survol sont un soulèvement, pas un appui.
+`card-link.tsx` a été **laissé sans** `press` : la planche porte déjà son état, et deux
+`scale(0.985)` se composaient en ≈ 0,97.
+
+**La charge qui part.** `charges-meter.tsx` gagne une extinction d'un seul coup quand `charges`
+**diminue** (jamais sur une hausse, jamais sur un refetch à valeur identique) : une `ref` de la
+valeur précédente, un effet dépendant de `[charges]`, un minuteur de 260 ms nettoyé au démontage.
+Le point de conception qui a demandé une reprise : `animation-fill-mode: backwards` avec des
+images clés `opacity 0.35 → 1`, de sorte que **l'état final est l'état de repos**. Un premier jet
+en `both` obligeait à poser `opacity-[0.35]` au repos sur les puces dépensées — il assombrissait
+un composant qu'on ne demandait pas à redessiner — et retirer la classe au bout du minuteur
+produisait sinon un saut. Sous `prefers-reduced-motion`, `transform: none` et `animation: none` :
+le retour subsiste par le seul changement de fond, instantané.
+
+**Un échec ancien, corrigé plutôt que toléré (règle 9).** La passe complète du banc a laissé
+tomber *« une case révélée affiche nom, rareté et score sans chevauchement »* : le score débordait
+de **12,5 px** sous la case. Le cas est dépendant du tirage (la catégorie de la carte révélée
+varie), ce qui explique qu'il passait seul et tombait en série. Mesuré aux dimensions réelles de
+la case (planche 62 px de large, 77 px de contenu) : **Région 0, Commune 0, Rue 0, Département
+20 px** de débordement. La cause n'est pas le `CraftSeal` — les fixtures sont `TICKET`, le pied
+mesure 17,4 px avec ou sans sceau — mais **l'écu du Département** : 18 (en-tête) + 34 (écu) +
+22 (nom sur deux lignes) + 17,4 (pied) = 97 px dans 77 px.
+
+Le correctif déplace la géométrie de l'écu dans `.plate-ecu` (`styles.css`, `@layer components`,
+parce qu'un `flex` d'`@layer utilities` écraserait le `display: none`) et l'efface sous
+`@container (max-width: 80px)`. **Le seuil n'est pas 110 px**, et c'est le piège : une planche de
+120 px (La Planche, Le Cadastre) n'expose que **110 px** de conteneur à cause de son cadre de 3 px
+et de son filet de rareté, si bien qu'un seuil de 110 px tuait l'écu partout, y compris là où il
+tient. Le compte de nœuds est inchangé — le nœud reste, seul `display` bascule — donc le budget de
+18 tient par construction, et il a été **re-mesuré**, pas supposé. `.docs/01-architecture.md` §4.9
+remplace la phrase « le plancher de l'écu descend de 46 à 34 px », qui décrivait une correction
+qui ne suffisait pas.
+
+**Décision assumée :** la case garde l'écu **absent** sous 80 px plutôt qu'un écu rétréci,
+parce que le nom, le score et le sceau de rareté sont la lecture d'identité et que l'écu, lui,
+répète un code déjà porté par le pied. Le cas E2E n'a **pas** été rendu déterministe : le
+correctif vaut pour les quatre catégories, ce qui est plus fort qu'une fixture figée.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint, typecheck, base de test,
+**635 spécifications** sur 36 fichiers, 0 échec, p95 du résumé d'Atlas à **28,7 ms** pour un seuil
+de 200 ms (32,2 ms au premier passage, avant le correctif de l'écu — la porte a été rejouée sur
+l'état final, pas reprise d'un état intermédiaire). Deux cas neufs dans `packages/e2e/tests/mobile.spec.ts` (« un appui sur un onglet rend
+un retour » : `transform` non nul à l'appui, `none` au relâchement, URL inchangée ; « sous
+mouvement réduit, l'appui ne translate pas » : `transform: none` et fond modifié), verts sur
+`Pixel 7` et `iPhone 13`. `design-system.spec.ts` **14/14**, dont le budget de 18 nœuds par planche
+et l'invariant `main` sans transform après l'entrée en salle — celui que le `scale` de `.press`
+aurait pu casser. Le cas du débordement, rejoué `--repeat-each=3` sur les deux projets mobiles :
+**6/6**. `DESIGN_SYSTEM.md` §10 gagne un paragraphe sur le retour d'appui et sur la règle
+`@media (hover: hover)` ; aucune renumérotation.
+
+**Vérifié dans un navigateur (règle 10).** Cinq captures à 390 px, relues, pas seulement
+assertées. `press-rest.png` et `press-active.png`, même cadrage sur `nav[aria-label="Salles du
+cabinet"]` : au repos la barre est d'un seul tenant ; pendant l'appui, l'onglet « Cadastre » porte
+une dalle sombre (`active:bg-cabinet-sunk`) et s'enfonce légèrement — le retour se lit, il n'est
+pas confondu avec l'état actif, qui reste l'onglet « Relevé » souligné de laiton. C'est exactement
+ce qui manquait. `sheet-390.png` montre la feuille à 390 px : les neuf salles, le pied « Mon
+compte » et le bouton « Fermer » dont la boîte fait désormais 44 px sans grossir l'encre.
+`cadastre-390.png` cadre une planche Rue de 120 px : en-tête, « Spécimen », nom, « Occurrences »,
+« 100 PTS » et le sceau tiennent, aucun texte ne tombe sous 10 px, rien ne déborde.
+`releve-390.png` est en place pour le carnet de charges.
+
+**Banc complet :** **149 cas passés, 0 échec, 0 instable** — dont les deux cas qui vacillaient les
+sessions précédentes (« market — un double-appui n'achète qu'une fois » et « une case révélée
+affiche nom, rareté et score sans chevauchement »), et les deux cas neufs sur les deux projets
+mobiles.
+
 ### 2026-12-01 — L'Atelier, la salle de la fonte
 
 Branche `feat/v2-atelier`, partie de `main` (`3ba108d`). Le choix de la base n'était pas

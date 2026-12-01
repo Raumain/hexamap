@@ -436,8 +436,15 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   le sceau de rareté, et le blason quand il existe. `.plate-band` porte la hauteur du bandeau de
   vue d'une Commune — 38 % au repos, **30 %** sous 110 px, les deux valeurs dans `styles.css` et
   non en utilitaire, parce qu'un `h-[38%]` d'`@layer utilities` l'emporterait sur toute déclaration
-  de `@layer components` — et le plancher de l'écu du Département descend de **46 à 34 px** pour
-  que le pied et le sceau tiennent dans la case d'un ticket. `components/ui/cards/card-blason.tsx`
+  de `@layer components`. L'écu du Département, lui, **s'efface sous 80 px de conteneur**, un seuil
+  propre : à 62 px de large, sa boîte de 34 px, un nom de deux lignes et un pied lisible demandent
+  97 px dans une planche qui n'en offre que 77 — il débordait de 20 px sous la case (mesuré dans le
+  banc). Le seuil n'est donc **pas** celui des 110 px : une planche de 120 px (La Planche, Le
+  Cadastre) n'offre que 110 px de conteneur, à cause de son cadre de 3 px et de son filet de rareté,
+  et elle garde son écu. `.plate-ecu` porte sa géométrie dans `styles.css` (un `flex`
+  d'`@layer utilities` écraserait le `display: none` du conteneur), et son enveloppe garde son
+  `my-auto` pour coller le pied au bas de la planche.
+  `components/ui/cards/card-blason.tsx`
   est le propriétaire unique du blason d'en-tête : une géométrie `clamp(18px,18cqi,44px)`, un
   `<img>` qui ne se mêle jamais à la gravure, et un repli **silencieux** — image absente du
   volume, ou `url` nulle, rend le `fallback` de l'appelant à la place de l'image, jamais l'icône
