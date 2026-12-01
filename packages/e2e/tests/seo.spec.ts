@@ -12,10 +12,15 @@ import { noindexHead, publicHead, seoForPath } from '../../../apps/web/src/lib/s
 const TEST_ORIGIN = 'https://exemple.test';
 
 test('I-005 — deux salles publiques portent des titres différents', async ({ page }) => {
+  // Le titre est posé par un `useEffect`, après le montage de React et donc
+  // après l'événement `load` que `goto` attend : on attend qu'il soit appliqué
+  // avant de le lire, sur une condition et jamais sur une durée.
   await page.goto('/rarete');
+  await expect(page).toHaveTitle('Les raretés — Hexamap');
   const rareteTitle = await page.title();
 
   await page.goto('/mentions-legales');
+  await expect(page).toHaveTitle('Mentions légales — Hexamap');
   const legalTitle = await page.title();
 
   // La marque s'écrit de façon constante : c'est ce que Google associe à
