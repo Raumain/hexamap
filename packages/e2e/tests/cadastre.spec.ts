@@ -18,6 +18,8 @@ const ATLAS_TABLE_NAME = 'Table équivalente de la carte';
 const SEARCH_NAME = 'Recherche';
 const DEPARTEMENT_NAME = 'Département';
 const RESET_LABEL = 'Réinitialiser les filtres';
+const SORT_LABEL = 'Trier par';
+const SORT_EXEMPLAIRES_DESC = 'Exemplaires (décroissant)';
 
 const CATEGORY_LABELS = {
   region: 'Région',
@@ -341,6 +343,46 @@ test('cadastre — le code postal ne fait pas déborder la page à 390 px', asyn
       .getByRole('row', { name: /Outre-mer/ })
       .first(),
   ).toContainText(CODE_POSTAL_ABSENT);
+});
+
+test('cadastre — le tri par exemplaires est atteignable sur mobile', async ({ page }) => {
+  const userId = await sessionUserId(page.context());
+  await ensureExemplairesCards(userId);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/collection?categorie=COMMUNE');
+  await expect(collectionRows(page).first()).toBeVisible();
+
+  // Sur mobile, l'en-tête de table est masqué : le menu est le seul chemin du tri.
+  const sortSelect = page.getByLabel(SORT_LABEL);
+  await expect(sortSelect).toBeVisible();
+  await expect(collectionTable(page).locator('thead')).toBeHidden();
+
+  await sortSelect.selectOption({ label: SORT_EXEMPLAIRES_DESC });
+  await expect(sortSelect).toHaveValue('exemplaireCount:desc');
+
+  const counts = (await collectionRows(page).allInnerTexts()).flatMap((text) =>
+    Array.from(text.matchAll(/(\d+)\s+exemplaires?/g)).map((match) => Number(match[1])),
+  );
+  expect(counts.length, 'Aucun libellé « N exemplaires » rendu').toBeGreaterThan(0);
+  expect(
+    counts.some((count) => count > 1),
+    `Aucun groupe de plus d'un exemplaire : ${counts.join(' · ')}`,
+  ).toBe(true);
+  for (const [index, count] of counts.entries()) {
+    const previous = counts[index - 1];
+    if (previous === undefined) continue;
+    expect(count, `Ordre décroissant rompu : ${counts.join(' · ')}`).toBeLessThanOrEqual(previous);
+  }
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, 'Débordement horizontal à 390 px').toBeLessThanOrEqual(0);
+
+  // Sur bureau, les en-têtes de table restent le seul point d'entrée du tri.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByLabel(SORT_LABEL)).toBeHidden();
 });
 
 // Exemplaires multiples — l'identité d'une ligne du Cadastre est la carte
