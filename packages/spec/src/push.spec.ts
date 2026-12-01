@@ -38,7 +38,7 @@ const baseUrl = 'http://localhost:3000';
 const origin = 'http://localhost:5174';
 const prefix = crypto.randomUUID().slice(0, 8);
 
-const REGEN = 1_800_000;
+const REGEN = 1_200_000;
 const PUBLIC_ENDPOINT = `https://push.example.com/${prefix}-a`;
 const P256DH =
   'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM';

@@ -10,7 +10,7 @@ const baseUrl = 'http://localhost:3000';
 const origin = 'http://localhost:5174';
 const prefix = crypto.randomUUID().slice(0, 8);
 
-const REGEN = 1_800_000;
+const REGEN = 1_200_000;
 const T0 = 1_700_000_000_000;
 const RULES = { cap: 6, regenMs: REGEN };
 
@@ -456,7 +456,7 @@ describe('Carnet de charges — API', () => {
 
     const body = await chargeBody(cookie);
 
-    expect(body).toEqual({ charges: 6, cap: 6, nextChargeAt: null, regenMs: 1_800_000 });
+    expect(body).toEqual({ charges: 6, cap: 6, nextChargeAt: null, regenMs: 1_200_000 });
   });
 
   it('Archi §2.6 — GET /api/v1/charges refuse une requête sans session', async () => {
@@ -475,7 +475,7 @@ describe('Carnet de charges — API', () => {
 
     expect(body.charges).toBe(5);
     expect(body.nextChargeAt).not.toBeNull();
-    expect(body.regenMs).toBe(1_800_000);
+    expect(body.regenMs).toBe(1_200_000);
   });
 
   it('Archi §2.6 — un carnet vide refuse la génération sans créer de carte', async () => {
