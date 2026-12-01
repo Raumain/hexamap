@@ -11,6 +11,7 @@ import { compressionPlugin } from './lib/compression-plugin';
 import { authPlugin } from './middleware/auth';
 import { accountRoutes } from './routes/account';
 import { achievementRoutes } from './routes/achievements';
+import { atelierRoutes } from './routes/atelier';
 import { atlasRoutes } from './routes/atlas';
 import { blasonRoutes } from './routes/blasons';
 import { cardRoutes } from './routes/cards';
@@ -61,6 +62,7 @@ function buildProtectedRoutes(provider: PaymentProvider) {
       .use(ticketRoutes)
       .use(cardRoutes)
       .use(tableauRoutes)
+      .use(atelierRoutes)
       .use(marketRoutes)
       .use(chargeRoutes)
       .use(friendRoutes)
