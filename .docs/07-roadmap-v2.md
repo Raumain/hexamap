@@ -492,6 +492,66 @@ dernière phase de la v2, parce qu'elle réécrit le service worker.
 
 ---
 
+### Phase 44 — Le Palmarès compétitif (v2.1)
+
+**Objectif.** Le Palmarès classe des tableaux sans rien payer. La phase en fait une salle à
+**deux onglets** : **La Semaine**, le meilleur tableau **éligible** de chaque
+joueur, et **Le Jour**, la plus haute carte grattée de chaque joueur. La semaine paie en écus
+**et** en charges bonus, le jour en écus seulement, et chaque récompense dépose un badge or /
+argent / bronze sur l'objet qui l'a gagnée. Une composition couronnée reste **soumettable** mais ne
+concourt plus pendant deux semaines.
+
+**Branche.** `feat/v2-44-palmares-competitif`, partie de `v2`.
+
+**Migration.** `0025_palmares_competitif` — `tableau_compositions`, `palmares_settlements`,
+`user_badges`, `bonus_charges`, `ticket_reveals_revealed_at_idx`, recréation de
+`user_scratch_charges_empty_idx`, `currency_ledger_palmares_uniq`.
+
+**Dépendances.** Les phases 39 (Le Guichet), 41 (L'Atelier, dont le `CraftSeal` est le modèle du
+badge à un nœud) et 43 (La Sonnette, dont l'index de balayage est recréé). Le règlement suit le
+modèle d'ordonnanceur de la Sonnette.
+
+**Étapes.**
+
+- [ ] `.docs/02-database.md` d'abord (§4.13, statut **Contrat**), puis la migration `0025`.
+- [ ] `packages/shared` : `tableauSignature`, `weekLabelAt` / `addWeeks` / `currentWeekLabel` /
+      `badgePeriodLabel`.
+- [ ] API : `GET /palmares?period=week|day`, `PATCH` / `DELETE` / `POST /tableaux` avec
+      éligibilité, `bonusCharges` sur `/charges`, `badge` sur `/cards/:id` et `/players/:id`.
+- [ ] Service de règlement idempotent et ordonnanceur `palmares-scheduler.ts`
+      (`pg_try_advisory_lock(2147483044)`).
+- [ ] Web : deux onglets, podium, badges (Cartel, Palmarès, Vitrine), actions de La Planche, carnet
+      à deux seaux.
+- [ ] E2E : deux onglets, podium semé, badge sur La Vitrine, modification et suppression, charge
+      bonus, ex æquo du jour, budget de 18 nœuds inchangé.
+
+**Critères d'acceptation.**
+
+1. Une entrée par joueur, à la semaine comme au jour.
+2. Une composition couronnée en `S` est inéligible en `S` et `S+1`, éligible en `S+2`, et sa
+   couronne est personnelle à chaque joueur.
+3. Le règlement rejoué ne paie ni deux fois, ni deux badges, ni deux charges.
+4. Un badge survit à la suppression de son tableau ou de sa carte.
+5. `PALMARES_PAYOUTS_ENABLED = false` conserve les badges et coupe écus et charges.
+6. La Sonnette ne sonne pas quand `charges = 0` et `bonus_charges > 0`.
+7. Le budget de 18 nœuds par planche compacte est inchangé.
+8. `ci:check` vert et banc E2E complet vert.
+
+**Risques.**
+
+- **Emplacement du badge.** La planche Rue est déjà à 18 nœuds depuis le sceau de fonte ; le badge
+  ne descend donc pas en liste compacte. Il vit sur le Cartel (budget 26) et sur les surfaces
+  larges, sinon il faut d'abord libérer un nœud.
+- **Seuil d'entrants.** Trois tableaux d'un même joueur ne font pas un podium :
+  `PALMARES_MIN_ENTRIES` compte des joueurs distincts, et les rangs non attribués ne sont pas
+  redistribués.
+- **La boutique est déjà fermée** (`SHOP_ENABLED = false`, CGV retirée) : le robinet du Palmarès est
+  borné par la collection, jamais par un achat, et aucune récompense ne dépend d'une dépense réelle.
+
+**Statut.** En cours, non livrée. Le lot 1 (les contrats) est écrit ; les lots 2 à 6 restent à faire.
+
+---
+
 ## 5. Contrat de données à venir
 
 Aucune table n'est créée par cette planification : chaque phase met d'abord `.docs/02-database.md`
@@ -506,6 +566,7 @@ Aucune table n'est créée par cette planification : chaque phase met d'abord `.
 | `0018` | `user_cards.source` élargi à `CRAFT` | 41 |
 | `0019` | score de tableau figé ou table d'instantanés | 42 |
 | `0020` | `push_subscriptions` et préférences | 43 |
+| `0025` | Palmarès compétitif : compositions, règlements, badges, charges bonus | 44 |
 
 Les numéros sont indicatifs : `.docs/02-database.md` §1 rappelle qu'une migration livrée ne change
 plus de nom, donc le numéro réel dépend de l'ordre de livraison.
