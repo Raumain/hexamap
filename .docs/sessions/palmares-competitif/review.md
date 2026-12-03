@@ -165,3 +165,89 @@ docker compose --profile tools run --rm dev bun run typecheck
 ```
 
 `ci:check` complet appartient au lanceur ; aucun chiffre de suite complète n'est cité ici.
+
+---
+
+# Revue — Phase 44, lot 3 : la migration et le schéma
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Verdict :** prêt à
+livrer, avec **un écart de contrat documenté** (voir « Deal-breaker évité » ci-dessous).
+
+## Ce que le diff contient
+
+`packages/db/migrations/0025_palmares_competitif.ts` (neuf), `packages/db/src/schema.ts`,
+`packages/db/src/migrator.ts`, `packages/spec/src/palmares-migration.spec.ts` (neuf),
+`.docs/02-database.md` (§2 + §4.13), plus les fichiers de session. `git status` confirme
+qu'aucun fichier de `apps/`, `packages/shared/`, `packages/e2e/` ni `types.generated.ts` n'est
+touché, et qu'aucune autre spec n'est modifiée.
+
+## Deal-breaker évité — le prédicat du §4.13 ne pouvait rien contraindre
+
+Le contrat écrit `where reason like 'PALMARES:%'` et le §4.6 fixe les raisons à `PALMARES_WEEK:<YYYY-Www>`
+et `PALMARES_DAY:<YYYY-MM-DD>`. Vérifié en base :
+`'PALMARES_WEEK:2099-W12' like 'PALMARES:%'` vaut **false** — le neuvième caractère est `_`, pas
+`:`. L'index contractuel aurait donc été créé, visible dans `pg_indexes`, et **n'aurait jamais
+refusé un doublon** : l'idempotence du règlement annoncée au §4.6 serait restée décorative, et un
+rejeu de paiement aurait écrit deux lignes de grand-livre.
+
+Preuve du défaut avant correction, dans `hexamap_test_44` : deux `insert` identiques de
+`PALMARES_WEEK:2099-W12` passent, `count = 2`. La spec du lot l'a vu rouge, puis vert après
+correction du prédicat en `PALMARES\_%` (échappement du `_`), qui couvre les deux préfixes réels et
+exclut toujours `PURCHASE_REFUND:%`.
+
+**Décision assumée.** Le prédicat est corrigé, la clé et la signature de l'index ne bougent pas. Le
+bloc SQL du §4.13 reste la recopie gelée du lot 1 ; une phrase de corrigendum dans la même section
+dit ce que la migration crée réellement. Je ne réécris ni `.docs/01-architecture.md` ni §4.6 (les
+documents ne sont modifiables que pour la bascule de statut) : **le propriétaire du contrat doit
+reporter ce prédicat au §4.6 et au bloc SQL du §4.13** lors de la consolidation de la vague.
+
+## Défauts examinés et écartés
+
+- **Immigration modifiée après application locale.** `0025` a été appliquée sur la base de dev avec
+  l'ancien prédicat, puis corrigée **avant tout commit** : la migration n'est pas livrée, elle n'est
+  donc pas immuable. La base de dev a été réparée (`drop` + `create` manuel) pour que le schéma local
+  corresponde au code ; la base de test a été réparée par le rejeu (`drop … if exists` dans `up`).
+- **`drop index` + `create` dans `up`** : deux instructions non déclaratives. Idempotence d'effet
+  prouvée par le rejeu, et c'est le même motif que la recréation de `user_scratch_charges_empty_idx`
+  exigée par le brief. Coût : un verrou bref sur `currency_ledger` à chaque rejeu — acceptable.
+- **Spec et config partagée.** Le cas « un second `up` n'écrase pas » pose une valeur sentinelle
+  **dans une transaction annulée** : aucune clé du barème n'est salie pour les autres fichiers de
+  spec, alors qu'une écriture directe aurait pu faire lire 99 à un test parallèle du lot 4.
+- **Nettoyage.** `palmares_settlements` n'a pas de `user_id` : ses lignes de spec (`2099-*`) sont
+  supprimées explicitement ; tout le reste tombe par cascade depuis `"user"`.
+- **Casts.** Un seul `as unknown as` sur `trx`, pour le paramètre de type fantôme de `up` — même
+  justification que le précédent de `palmares.spec.ts`.
+- **`types.generated.ts`** : intact, vérifié par `git status`. Il est généré.
+- **Notices PostgreSQL** (`42P07`, `42701`) sur chaque rejeu : ce sont les `if not exists` qui
+  parlent. Cosmétique, aucune écriture. Non corrigé.
+
+## Suggestion (hors périmètre de ce lot)
+
+`.docs/02-database.md` §6 garde des commentaires « Contrat `0025` » au-dessus des trois interfaces
+et de `bonus_charges` ; ils sont désormais historiques. Non touchés, la seule écriture autorisée
+étant la bascule de statut.
+
+## Vérifications réellement exécutées
+
+```
+docker compose --profile tools run --rm dev bun run db:migrate
+  → [db] migration 0025_palmares_competitif appliquée
+docker compose --profile tools run --rm dev bun run db:migrate
+  → aucune migration appliquée (rejeu sans effet)
+
+docker compose --profile tools run --rm -e DATABASE_URL=…/hexamap_test_44 \
+  dev bun test packages/spec/src/palmares-migration.spec.ts
+  → 14 pass, 0 fail, 38 expect() calls
+
+docker compose --profile tools run --rm dev bun run lint
+  → biome check . : Checked 395 files. No fixes applied.
+docker compose --profile tools run --rm dev bun run typecheck
+  → tsc --noEmit vert sur les six workspaces.
+```
+
+`ci:check` complet : voir le journal (chiffres reportés tels quels, jamais supposés).
+
+```
+ci:check (5/5) → 700 spécifications, 41 fichiers, 0 échec, 4 597 assertions ;
+                 mesure de charge p95 31,6 ms pour un seuil de 200 ms.
+```

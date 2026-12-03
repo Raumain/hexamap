@@ -159,3 +159,100 @@ de suite complète n'est cité ici.
 Le lot 3 (migration `0025`, `schema.ts`, `migrator.ts`) peut s'appuyer sur `tableauSignature` et
 `compositionEligible` ; le lot 4 les branche dans l'API et le règlement, le lot 5 rend
 `badgePeriodLabel` et les libellés, le lot 6 couvre le banc.
+
+---
+
+# Journal — Phase 44, lot 3 : la migration et le schéma
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` ·
+**Migration :** `0025_palmares_competitif` · **Spec neuve :** `palmares-migration.spec.ts`
+
+## Ce qui est livré
+
+- **`packages/db/migrations/0025_palmares_competitif.ts`** — le schéma du §4.13 :
+  - `tableau_compositions`, clé `(user_id, signature)`, référence `"user"` et **jamais** `tableaux`,
+    `CHECK` de format sur `last_crowned_period`, index d'élagage `tableau_compositions_prune_idx` ;
+  - `palmares_settlements`, clé `(period_kind, period_label)`, `CHECK` du type et du format de
+    chaque libellé ;
+  - `user_badges`, clé `(user_id, period_kind, period_label)`, `CHECK` des trois métaux, les deux
+    sources en `on delete set null`, index `user_badges_user_idx` ;
+  - `ticket_reveals_revealed_at_idx` sur `(revealed_at) include (card_user_id, ticket_id)` ;
+  - `bonus_charges smallint not null default 0 check (bonus_charges >= 0)` en SQL brut ;
+  - `user_scratch_charges_empty_idx` recréé sous `charges = 0 and bonus_charges = 0` ;
+  - `currency_ledger_palmares_uniq`, unique et partiel sur les raisons `PALMARES_*` ;
+  - les neuf clés du barème, en `insert … on conflict (key) do nothing`.
+  `down` défait tout dans l'ordre inverse, rend l'index de La Sonnette à `charges = 0` et ne réécrit
+  aucune ligne préexistante.
+- **`packages/db/src/schema.ts`** — `bonus_charges: Generated<number>`, `PalmaresPeriodKind`,
+  `BadgeKey`, les trois interfaces et les trois entrées `Database`, toutes ajoutées **en fin** de
+  leur bloc. Miroir exact du §6.
+- **`packages/db/src/migrator.ts`** — `import` et clé `'0025_palmares_competitif'` **en fin de
+  liste**.
+- **`packages/spec/src/palmares-migration.spec.ts`** — 14 cas, 38 assertions : rejouabilité (`up`
+  appelé deux fois), contraintes de clés et de `CHECK`, prédicats d'index lus dans `pg_indexes`,
+  unicité du grand-livre et non-blocage des remboursements, barème exact, non-écrasement d'une clé
+  existante.
+- **`.docs/02-database.md`** — §2 : trois lignes passées de **Contrat** à **Migrée (2026-12-03)** ;
+  §4.13 : statut « Migrée » et corrigendum de prédicat.
+
+## Spec d'abord, et vu rouge
+
+La spec a été écrite **avant** la migration et lancée : `Cannot find module
+'../../db/migrations/0025_palmares_competitif'`, 0 pass, 1 fail. C'est bien l'absence de l'objet
+attendu qui échouait. Puis la spec a trouvé un **vrai défaut de contrat** (ci-dessous), vu rouge à
+`n’écrit qu’une prime de Palmarès par joueur et par période` (`Received: "ACCEPTE"`).
+
+## La contradiction du contrat, tranchée et signalée
+
+Le §4.13 prédique l'index sur `reason like 'PALMARES:%'`, alors que le §4.6 définit les deux raisons
+`PALMARES_WEEK:<YYYY-Www>` et `PALMARES_DAY:<YYYY-MM-DD>`. Mesuré en base :
+`'PALMARES_WEEK:2099-W12' like 'PALMARES:%'` → **false**, et deux insertions identiques passent
+(`count = 2`). L'index contractuel n'aurait donc jamais rien contraint : l'idempotence du règlement
+aurait été décorative, et un rejeu de paiement aurait écrit deux lignes.
+
+Décision : le prédicat est **`PALMARES\_%`** (échappement du `_`) — il couvre les deux préfixes
+réels, exclut toujours `PURCHASE_REFUND:%`, et ne change ni la clé ni la signature de l'index. Le
+bloc SQL du §4.13 reste la recopie gelée du lot 1 ; une phrase de corrigendum dans §4.13 dit ce que
+la migration crée. **Ce n'est pas un changement silencieux** : c'est consigné dans `review.md`, ici,
+et dans le rapport de session. Le propriétaire du contrat doit reporter le prédicat au §4.6 et au
+bloc SQL du §4.13.
+
+## Décisions et écarts
+
+- **La migration a été corrigée avant d'être livrée.** Appliquée une première fois sur la base de dev
+  avec l'ancien prédicat, elle a été modifiée **avant tout commit** : elle n'est donc pas une
+  migration livrée, et son immuabilité n'est pas en cause. La base de dev a été réparée à la main
+  (`drop` + `create` de l'index), la base de test l'a été par le rejeu (`drop … if exists` dans
+  `up`).
+- **`drop index` + `create unique index`** pour l'unicité du grand-livre : le brief exige un index
+  unique partiel ; le couple est idempotent d'effet et rend un rejeu auto-réparateur, au prix d'un
+  verrou bref sur `currency_ledger`.
+- **Le cas « la config ne s'écrase pas » passe par une transaction annulée** : une valeur sentinelle
+  est posée, `up` est rejoué, la valeur est relue à 99, puis `rollback`. Aucune clé partagée n'est
+  laissée modifiée pour les fichiers de spec des lots 4 à 6.
+- **`bonus_charges` en SQL brut** : Kysely 0.29 n'expose pas `addColumn().ifNotExists()`.
+- **Aucune dépendance nouvelle, aucun autre fichier de spec, aucun fichier de `apps/`, de
+  `packages/shared/` ni de `packages/e2e/`.** `types.generated.ts` est intact.
+
+## Vérifications (Docker uniquement)
+
+```
+bun run db:migrate (1er)  → [db] migration 0025_palmares_competitif appliquée
+bun run db:migrate (2e)   → aucune migration appliquée
+
+bun test packages/spec/src/palmares-migration.spec.ts
+  → 14 pass, 0 fail, 38 expect() calls
+
+bun run lint              → Checked 395 files. No fixes applied.
+bun run typecheck         → tsc --noEmit vert sur les six workspaces.
+
+ci:check complet (TEST_DATABASE_URL=…/hexamap_test_44, préparation « 25 migrations, dans
+l'ordre ») → 5/5 vert : 700 spécifications sur 41 fichiers, 0 échec, 4 597 assertions, et la
+mesure de charge à p95 31,6 ms pour un seuil de 200 ms.
+```
+
+## Suite
+
+Le lot 4 branche le service et le règlement (il lira `bonus_charges` et écrira les raisons
+`PALMARES_WEEK:`/`PALMARES_DAY:` que l'index contraint), le lot 5 rend les badges, le lot 6 couvre
+le banc.

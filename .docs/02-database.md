@@ -47,9 +47,9 @@
 | Colonne `code_postal` et index `ref_communes_code_postal_idx` sur `ref_communes` | **Migrée** (2026-11-25) | `packages/db/migrations/0022_postal_code.ts` |
 | `SCRATCH_REGEN_MS` porté à 20 minutes dans `game_config` | **Migrée** (2026-12-01) | `packages/db/migrations/0023_scratch_regen.ts` |
 | Réécriture de `orphan_user_cards()` (comparateur numérique) | **Migrée** (2026-12-01) | `packages/db/migrations/0024_orphan_scan.ts` |
-| `tableau_compositions`, `palmares_settlements`, `user_badges` | **Contrat** | `packages/db/migrations/0025_palmares_competitif.ts` |
-| Colonne `bonus_charges` sur `user_scratch_charges` | **Contrat** | `packages/db/migrations/0025_palmares_competitif.ts` |
-| Index `ticket_reveals_revealed_at_idx`, `currency_ledger_palmares_uniq`, recréation de `user_scratch_charges_empty_idx` | **Contrat** | `packages/db/migrations/0025_palmares_competitif.ts` |
+| `tableau_compositions`, `palmares_settlements`, `user_badges` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
+| Colonne `bonus_charges` sur `user_scratch_charges` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
+| Index `ticket_reveals_revealed_at_idx`, `currency_ledger_palmares_uniq`, recréation de `user_scratch_charges_empty_idx` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -688,11 +688,18 @@ create table if not exists push_preferences (
 - **Rien n'est jamais poussé hors du retour de charge.** Une vente, une médaille ou une
   offre de troc restent dans Le Guichet : la poussée ne double pas la salle.
 
-### 4.13 Palmarès compétitif (contrat `0025`)
+### 4.13 Palmarès compétitif (migration `0025`)
 
-> **Statut Contrat.** Ce DDL est figé et fait foi, mais `0025_palmares_competitif` n'existe pas
-> encore : aucune de ces tables ni colonne ne se lit en runtime. Le lot 3 écrit la migration ;
-> `.docs/13-palmares-competitif.md` §7 est la conception dont ce bloc est la recopie.
+> **Statut : Migrée (2026-12-03).** `0025_palmares_competitif` applique ce DDL : les trois tables,
+> la colonne `bonus_charges`, les index et les neuf clés `PALMARES_*` existent en base, et le `up`
+> est rejouable (il est appelé deux fois par `packages/spec/src/palmares-migration.spec.ts`).
+> **Corrigendum de prédicat.** L'index `currency_ledger_palmares_uniq` est **créé** avec
+> `where reason like 'PALMARES\_%'`, et non `'PALMARES:%'` : le §4.6 fixe les raisons à
+> `PALMARES_WEEK:<YYYY-Www>` et `PALMARES_DAY:<YYYY-MM-DD>`, que `'PALMARES:%'` ne peut jamais
+> correspondre (le neuvième caractère est `_`, pas `:`). L'index contractuel n'aurait rien contraint,
+> et l'idempotence du règlement qu'il porte serait restée décorative. L'écart est consigné dans
+> `.docs/sessions/palmares-competitif/review.md`. Le bloc SQL ci-dessous reste la recopie gelée du
+> contrat du lot 1 ; c'est la phrase ci-dessus qui fait foi pour le prédicat.
 
 ```sql
 -- Registre des compositions, PAR JOUEUR. Référence "user", JAMAIS tableaux :

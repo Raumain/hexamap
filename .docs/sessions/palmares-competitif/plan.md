@@ -139,3 +139,81 @@ l'avoir vu passer.
 - **Aucune dépendance nouvelle**, aucune lecture d'environnement, de base, de réseau ni de
   système de fichiers dans `packages/shared`.
 - **Pas de push, pas de PR** : le lot l'interdit explicitement ; le lanceur accumule la phase.
+
+---
+
+# Plan — Phase 44, lot 3 : la migration et le schéma
+
+> Branche `feat/v2-44-palmares-competitif`, base `v2`, même worktree que les lots 1 et 2.
+> **Une seule migration : `0025_palmares_competitif`.** Aucun fichier de `apps/`, de
+> `packages/shared/`, de `packages/e2e/` ; aucun fichier de `packages/spec/` hors
+> `palmares-migration.spec.ts`. Le contrat est `.docs/02-database.md` §4.13 (lot 1), complété par
+> §4.1 (les neuf clés `PALMARES_*`) et §7.1 (invariants).
+
+## Objectif
+
+Poser le schéma du Palmarès compétitif — trois tables, un second seau de charges, deux index, une
+unicité de grand-livre et neuf clés de barème — sans aucune route et aucun composant. Rien ne doit
+être lisible en runtime avant ce lot ; après lui, tout le contrat du §4.13 est **Migré**.
+
+## Fichiers touchés
+
+| Fichier | Nature |
+| :--- | :--- |
+| `packages/spec/src/palmares-migration.spec.ts` | **neuf** — écrit avant la migration, vu rouge |
+| `packages/db/migrations/0025_palmares_competitif.ts` | **neuf** — `up` idempotent, `down` inverse |
+| `packages/db/src/migrator.ts` | `import` + clé **en fin de liste** |
+| `packages/db/src/schema.ts` | `bonus_charges`, trois interfaces et trois entrées `Database` **en fin de bloc** |
+| `.docs/02-database.md` | §2 : Contrat → **Migrée** ; §4.13 : « appliquée » |
+| `.docs/sessions/palmares-competitif/` | `plan.md`, `review.md`, `journal.md` (sections lot 3) |
+
+`packages/db/src/types.generated.ts` reste **intact** : il est généré.
+
+## Ordre des étapes
+
+1. **Spec d'abord** — `palmares-migration.spec.ts` importe `../../db/migrations/0025_…` : lancée
+   avant la migration, elle échoue sur le module absent. C'est le rouge attendu.
+2. **`0025_palmares_competitif.ts`** — dans l'ordre du brief :
+   `tableau_compositions` (+ index d'élagage), `palmares_settlements`, `user_badges` (+ index
+   joueur), `ticket_reveals_revealed_at_idx`, `bonus_charges` en SQL brut (`add column if not
+   exists`), recréation de `user_scratch_charges_empty_idx` sous
+   `charges = 0 and bonus_charges = 0`, `currency_ledger_palmares_uniq` partiel sur
+   `PALMARES:%`, puis les neuf clés `PALMARES_*` en `insert … on conflict (key) do nothing`.
+   `down` : ordre strictement inverse, sans réécrire une ligne préexistante.
+3. **`schema.ts`** — miroir exact du §6 : `bonus_charges: Generated<number>`, `PalmaresPeriodKind`,
+   `BadgeKey`, `TableauCompositionTable`, `PalmaresSettlementTable`, `UserBadgeTable`, entrées
+   `Database` en fin de liste.
+4. **`migrator.ts`** — `import * as palmares from '../migrations/0025_palmares_competitif'` et
+   `'0025_palmares_competitif': palmares` après `0024`.
+5. **`db:migrate` deux fois** — la seconde n'applique rien.
+6. **`.docs/02-database.md`** — bascule de statut **après** migration et spec vertes.
+
+## Vérification (Docker uniquement)
+
+```sh
+docker compose --profile tools run --rm dev bun run db:migrate   # applique 0025
+docker compose --profile tools run --rm dev bun run db:migrate   # n'applique rien
+docker compose --profile tools run --rm dev bun run lint
+docker compose --profile tools run --rm dev bun run typecheck
+docker compose --profile tools run --rm \
+  -e DATABASE_URL='postgres://hexamap:hexamap@db:5432/hexamap_test_44' \
+  dev bun test packages/spec/src/palmares-migration.spec.ts
+```
+
+`ci:check` complet appartient au lanceur, en fin de phase : aucun chiffre de suite entière n'est
+cité ici.
+
+## Points de vigilance
+
+- **Rejouabilité réelle, pas déclarative.** `drop index if exists` + recréation est la seule
+  instruction non `if not exists` : elle est idempotente dans son effet, pas dans son écriture.
+  La spec appelle `up()` deux fois, sans jamais toucher `kysely_migration`.
+- **`currency_ledger_palmares_uniq` ne doit pas couvrir `PURCHASE_REFUND:%`** : le prédicat est
+  `reason like 'PALMARES:%'`, et la spec prouve qu'un remboursement en double passe.
+- **Les clés de barème ne s'écrasent pas** : preuve dans une transaction annulée (valeur sentinelle
+  99, `up()` rejoué, valeur relue, rollback), pour ne jamais salir la config partagée des autres
+  fichiers de spec.
+- **`user_scratch_charges_empty_idx` doit lister `bonus_charges = 0`** : lu dans `pg_indexes`,
+  pas supposé.
+- **Aucune autre migration, aucun autre fichier de spec.** Le lot 3 est le seul propriétaire de
+  `0025`.
