@@ -171,7 +171,8 @@ const ROUTE_SEO: Record<string, RouteSeo> = {
   },
   '/palmares': {
     title: 'Le Palmarès — Hexamap',
-    description: 'Les meilleurs tableaux de la semaine.',
+    description:
+      'Les meilleurs tableaux de la semaine, et la plus haute carte grattée de chaque jour.',
     indexed: false,
   },
   '/boutique': {
