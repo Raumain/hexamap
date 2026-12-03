@@ -194,6 +194,8 @@ export interface UserScratchChargeTable {
   user_id: string;
   charges: number;
   last_regen_at: Generated<Date>;
+  /** Second seau : hors plafond, hors régénération, consommé avant `charges` (base §4.7). */
+  bonus_charges: Generated<number>;
 }
 
 export interface UserAchievementTable {
@@ -283,6 +285,38 @@ export interface PushPreferencesTable {
   updated_at: Generated<Date>;
 }
 
+export type PalmaresPeriodKind = 'WEEK' | 'DAY';
+export type BadgeKey = 'OR' | 'ARGENT' | 'BRONZE';
+
+/** Registre des compositions, par joueur : la couronne est personnelle et survit au tableau. */
+export interface TableauCompositionTable {
+  user_id: string;
+  signature: string;
+  composition: unknown;
+  first_submitted_at: Generated<Date>;
+  last_submitted_at: Generated<Date>;
+  last_crowned_period: string | null;
+}
+
+/** Idempotence du règlement, palmarès des périodes closes, source des badges. */
+export interface PalmaresSettlementTable {
+  period_kind: PalmaresPeriodKind;
+  period_label: string;
+  settled_at: Generated<Date>;
+  winners: unknown;
+}
+
+/** Un badge par joueur et par période ; il survit à la suppression de son objet. */
+export interface UserBadgeTable {
+  user_id: string;
+  period_kind: PalmaresPeriodKind;
+  period_label: string;
+  badge_key: BadgeKey;
+  source_tableau_id: string | null;
+  source_card_id: string | null;
+  earned_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -310,4 +344,7 @@ export interface Database {
   trade_offers: TradeOfferTable;
   push_subscriptions: PushSubscriptionTable;
   push_preferences: PushPreferencesTable;
+  tableau_compositions: TableauCompositionTable;
+  palmares_settlements: PalmaresSettlementTable;
+  user_badges: UserBadgeTable;
 }
