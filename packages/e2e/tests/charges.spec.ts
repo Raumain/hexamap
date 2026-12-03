@@ -103,7 +103,13 @@ test('carnet — à zéro charge le bouton est désarmé et le motif affiché', 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ charges: 0, cap: 6, nextChargeAt, regenMs: 1_200_000 }),
+      body: JSON.stringify({
+        charges: 0,
+        bonusCharges: 0,
+        cap: 6,
+        nextChargeAt,
+        regenMs: 1_200_000,
+      }),
     });
   });
 
@@ -126,7 +132,13 @@ test('carnet — le compte à rebours crédite sans nouvelle requête', async ({
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ charges: 0, cap: 6, nextChargeAt, regenMs: 1_200_000 }),
+      body: JSON.stringify({
+        charges: 0,
+        bonusCharges: 0,
+        cap: 6,
+        nextChargeAt,
+        regenMs: 1_200_000,
+      }),
     });
   });
 
