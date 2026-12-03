@@ -7,6 +7,7 @@ import { TextField } from '../components/text-field';
 import { ProposeTrade } from '../components/trade/propose-trade';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
+import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { CARD_DETAIL, CARD_SOURCE_LABELS, editionNote, stateLabel } from '../content/card-detail';
@@ -255,6 +256,20 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
             {dateFormatter.format(new Date(card.acquiredAt))}
           </span>
         </CartelRow>
+
+        {card.badge !== null ? (
+          <CartelRow label={CARD_DETAIL.badgeLabel}>
+            <span className="inline-flex items-baseline gap-2">
+              <PalmaresBadge
+                metal={card.badge.key}
+                periodKind={card.badge.periodKind}
+                periodLabel={card.badge.periodLabel}
+                size={20}
+              />
+              <span className="text-[14px] text-ink-soft">{card.badge.label}</span>
+            </span>
+          </CartelRow>
+        ) : null}
 
         <CartelRow label={CARD_DETAIL.sourceLabel}>
           <span className="text-[14px] text-ink-soft">{CARD_SOURCE_LABELS[card.source]}</span>

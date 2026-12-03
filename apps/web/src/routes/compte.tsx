@@ -7,12 +7,14 @@ import { FormError } from '../components/form-error';
 import { PushOptin } from '../components/push/push-optin';
 import { TextField } from '../components/text-field';
 import { outlineButtonClass } from '../components/ui/button-classes';
+import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   ACCOUNT_BIO_MAX_LENGTH,
   ACCOUNT_PASSWORD_MIN_LENGTH,
   ACCOUNT_ROOM,
 } from '../content/account';
+import { BADGE_METAL_ORDER, badgeKindLabel, badgeMetalLabel } from '../content/player-profile';
 import { PUSH_ROOM } from '../content/push';
 import {
   accountCapabilitiesQueryOptions,
@@ -26,6 +28,7 @@ import {
   updatePseudo,
 } from '../lib/account';
 import type { SessionUser } from '../lib/auth';
+import { playerProfileErrorMessage, playerProfileQueryOptions } from '../lib/player-profile';
 import { useInvalidateSession, useSessionState } from '../lib/session';
 
 export const Route = createFileRoute('/compte')({
@@ -89,6 +92,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
         <EmailSection user={user} />
         <PasswordSection />
         <ProfileSection />
+        <BadgesSection userId={user.id} />
         <AccountSection title={PUSH_ROOM.title} description={PUSH_ROOM.description}>
           <PushOptin />
         </AccountSection>
@@ -403,6 +407,64 @@ function ProfileSection() {
 interface ProfileFormProps {
   bio: string | null;
   profilePublic: boolean;
+}
+
+/**
+ * Les badges du Palmarès arrivent dans le même payload que la vitrine : aucune
+ * requête dédiée n'est tirée ici, et le métal est toujours nommé — la pastille
+ * seule ne se lit pas.
+ */
+function BadgesSection({ userId }: { userId: string }) {
+  const query = useQuery(playerProfileQueryOptions(userId));
+
+  return (
+    <AccountSection title={ACCOUNT_ROOM.badges.title} description={ACCOUNT_ROOM.badges.description}>
+      {query.isPending ? (
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
+          {ACCOUNT_ROOM.badges.loading}
+        </p>
+      ) : query.isError ? (
+        <FormError message={playerProfileErrorMessage(query.error)} />
+      ) : query.data.badges.length === 0 ? (
+        <p className="font-display italic text-vellum/60">{ACCOUNT_ROOM.badges.empty}</p>
+      ) : (
+        <div className="space-y-5">
+          {BADGE_METAL_ORDER.map((metal) => {
+            const badges = query.data.badges.filter((badge) => badge.key === metal);
+            if (badges.length === 0) return null;
+
+            return (
+              <div key={metal} className="space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+                  {badgeMetalLabel(metal)} · {badges.length}
+                </p>
+                <ul className="space-y-2">
+                  {badges.map((badge) => (
+                    <li
+                      key={`${badge.periodKind}:${badge.periodLabel}`}
+                      className="flex items-center gap-3"
+                    >
+                      <PalmaresBadge
+                        metal={badge.key}
+                        periodKind={badge.periodKind}
+                        periodLabel={badge.periodLabel}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[14px] text-vellum">
+                        {badgeMetalLabel(badge.key)} · {badge.label}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                        {badgeKindLabel(badge.periodKind)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </AccountSection>
+  );
 }
 
 function ProfileForm({ bio, profilePublic }: ProfileFormProps) {

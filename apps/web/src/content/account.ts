@@ -66,6 +66,14 @@ export const ACCOUNT_ROOM = {
     submit: 'Enregistrer la vitrine',
     success: 'Votre vitrine est à jour.',
   },
+  badges: {
+    title: 'Badges de concours',
+    description: 'Les podiums du Palmarès, groupés par métal.',
+    loading: 'Chargement de vos badges…',
+    error: 'Impossible de charger vos badges.',
+    empty:
+      'Aucun badge de concours pour le moment. Le Palmarès récompense chaque semaine et chaque jour.',
+  },
   export: {
     title: 'Vos données',
     description:
