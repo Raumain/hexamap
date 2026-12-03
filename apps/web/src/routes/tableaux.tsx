@@ -7,6 +7,7 @@ import { FormError } from '../components/form-error';
 import { AlignmentLinkList } from '../components/tableau/alignment-connector';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { OverlayPortal } from '../components/ui/overlay-portal';
+import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
@@ -261,6 +262,14 @@ function TableauCard({
               <h2 className="truncate font-display text-lg text-vellum">
                 {tableau.name || TABLEAUX_LIST.unnamed}
               </h2>
+              {tableau.badge !== null ? (
+                <PalmaresBadge
+                  metal={tableau.badge.key}
+                  periodKind={tableau.badge.periodKind}
+                  periodLabel={tableau.badge.periodLabel}
+                  size={20}
+                />
+              ) : null}
               <span aria-hidden="true" className="flex shrink-0 items-center gap-1 text-brass/75">
                 {TABLEAU_SLOTS.map((slot) => (
                   <svg

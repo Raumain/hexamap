@@ -16,6 +16,7 @@ export const CARD_DETAIL = {
   refLabel: 'Référence',
   acquiredLabel: 'Acquise le',
   badgeLabel: 'Distinction',
+  distinctionsTitle: 'Distinctions',
   sourceLabel: 'Provenance',
   stateLabel: 'État',
   exemplairesLabel: 'Exemplaires',

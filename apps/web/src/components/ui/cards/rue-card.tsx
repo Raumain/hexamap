@@ -1,8 +1,9 @@
 import type { Rarity } from '@hexamap/shared';
 import { CATEGORY_META } from '../../../lib/category-theme';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
+import { PALMARES_BADGE_COMPACT_SIZE, PalmaresBadge } from '../palmares-badge';
 import { RaritySeal } from '../rarity-seal';
-import { type CardSource, cardShellProps, formatNumber } from './card-shell';
+import { type CardBadgeProp, type CardSource, cardShellProps, formatNumber } from './card-shell';
 import { CraftSeal } from './craft-seal';
 
 export interface RueCardProps {
@@ -15,6 +16,7 @@ export interface RueCardProps {
   decorative: boolean;
   className?: string;
   source?: CardSource;
+  badge: CardBadgeProp | null;
 }
 
 /** Planche « Rue » — le spécimen typographique (DESIGN_SYSTEM.md §7.2). */
@@ -27,6 +29,7 @@ export function RueCard({
   decorative,
   className,
   source,
+  badge,
 }: RueCardProps) {
   const theme = RARITY_THEME[rarity];
   const shell = cardShellProps({ rarity, locked, decorative, className, source });
@@ -47,6 +50,7 @@ export function RueCard({
     </svg>
   );
 
+  // Variante decorative : aucune marque de concours — miniature aria-hidden, sans pied.
   if (decorative) {
     return (
       <article {...shell}>
@@ -113,6 +117,15 @@ export function RueCard({
             </span>
           </span>
           {source === 'CRAFT' ? <CraftSeal className="ms-auto" /> : null}
+          {badge !== null ? (
+            <PalmaresBadge
+              metal={badge.key}
+              periodKind={badge.periodKind}
+              periodLabel={badge.periodLabel}
+              size={PALMARES_BADGE_COMPACT_SIZE}
+              className="ms-auto"
+            />
+          ) : null}
           <RaritySeal rarity={rarity} />
         </footer>
       </div>

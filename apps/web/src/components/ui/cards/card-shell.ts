@@ -1,4 +1,4 @@
-import type { Rarity } from '@hexamap/shared';
+import type { PalmaresBadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/shared';
 import type { CSSProperties } from 'react';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 
@@ -8,6 +8,18 @@ import { RARITY_THEME } from '../../../lib/rarity-theme';
  * `@hexamap/db`. Il ne sert qu'à poser `data-source` et à choisir la marque de fonte.
  */
 export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
+
+/**
+ * Le badge de concours d'une planche, tel que l'API le rend sur chaque carte.
+ * `label` n'est pas repris : `PalmaresBadge` le recompose depuis `periodKind` et
+ * `periodLabel`, et une planche ne porte **qu'un** badge (le plus prestigieux,
+ * puis le plus récent — l'API le garantit).
+ */
+export interface CardBadgeProp {
+  key: PalmaresBadgeKey;
+  periodKind: PalmaresPeriodKind;
+  periodLabel: string;
+}
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
 

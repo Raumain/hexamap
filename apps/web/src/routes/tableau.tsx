@@ -464,6 +464,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
             blasonCredit={card.blasonCredit}
             locked={card.locked}
             variant="compact"
+            badge={card.badge}
             className="w-[132px] shrink-0"
           />
         </CardLink>

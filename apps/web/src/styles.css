@@ -339,7 +339,10 @@
 
   /* Le badge de concours (DESIGN_SYSTEM.md §7.7) : une pastille sombre teintée
      du métal et son hexagone plein, en `::before`. Un seul nœud DOM, comme le
-     sceau de fonte ; aucune planche compacte ne le porte. */
+     sceau de fonte. Il descend sur la planche compacte (pied, avant le sceau de
+     rareté) et **reste visible sous 110 px** : c'est une marque graphique, pas du
+     texte — sans classe `.plate-optional`, il n'est jamais emporté par le régime
+     de repli, et il ne porte aucun texte (la période vit dans `aria-label`). */
   .palmares-badge {
     display: inline-flex;
     align-items: center;

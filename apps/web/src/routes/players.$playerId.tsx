@@ -267,6 +267,7 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
                       refCode={slot.refCode}
                       blasonUrl={slot.blasonUrl}
                       variant="compact"
+                      badge={slot.badge}
                       className="w-full"
                     />
                   )}

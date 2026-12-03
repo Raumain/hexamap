@@ -2,8 +2,15 @@ import type { Category, Rarity } from '@hexamap/shared';
 import { CATEGORY_META } from '../../../lib/category-theme';
 import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
+import { PalmaresBadge } from '../palmares-badge';
 import { RaritySeal } from '../rarity-seal';
-import { type CardSource, cardShellProps, formatNumber, formatPopulation } from './card-shell';
+import {
+  type CardBadgeProp,
+  type CardSource,
+  cardShellProps,
+  formatNumber,
+  formatPopulation,
+} from './card-shell';
 import { CraftSeal } from './craft-seal';
 
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
@@ -23,6 +30,8 @@ export interface DetailedPlateProps {
   locked?: boolean;
   className?: string;
   source?: CardSource;
+  /** Le badge de concours le plus prestigieux, rendu dans le pied (un seul nœud). */
+  badge?: CardBadgeProp | null;
 }
 
 /**
@@ -48,6 +57,7 @@ export function DetailedPlate({
   locked = false,
   className,
   source,
+  badge = null,
 }: DetailedPlateProps) {
   const label = refCode ?? '—';
   const theme = RARITY_THEME[rarity];
@@ -257,6 +267,14 @@ export function DetailedPlate({
           </span>
           <span className="flex items-center gap-[6%]">
             {source === 'CRAFT' ? <CraftSeal /> : null}
+            {badge !== null ? (
+              <PalmaresBadge
+                metal={badge.key}
+                periodKind={badge.periodKind}
+                periodLabel={badge.periodLabel}
+                size={22}
+              />
+            ) : null}
             <RaritySeal rarity={rarity} />
             <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
               {theme.label}

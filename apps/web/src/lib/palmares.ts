@@ -1,4 +1,4 @@
-import type { Category, Rarity } from '@hexamap/shared';
+import type { Category, PalmaresBadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
@@ -43,6 +43,8 @@ export interface PalmaresCard {
   score: number;
   blasonUrl: string | null;
   blasonCredit: string | null;
+  /** Le badge que porte la carte — celui qui se lit sur sa planche. */
+  badge: { key: PalmaresBadgeKey; periodKind: PalmaresPeriodKind; periodLabel: string } | null;
 }
 
 /** L'échelle demandée : `week` classe les tableaux, `day` les cartes grattées. */

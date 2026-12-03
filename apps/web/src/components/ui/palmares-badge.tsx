@@ -12,6 +12,13 @@ interface PalmaresBadgeProps {
 }
 
 /**
+ * La taille du badge dans le pied d'une planche compacte : alignée sur le sceau
+ * de rareté (`clamp(15px, 7.5cqi, 22px)`) pour ne pas écraser le score sur une
+ * planche de 120 px. Le défaut (20 px) reste celui des surfaces larges.
+ */
+export const PALMARES_BADGE_COMPACT_SIZE = 15;
+
+/**
  * Le badge de concours (DESIGN_SYSTEM.md §7.7) — une pastille teintée du métal et
  * son hexagone plein. Un seul nœud DOM : l'hexagone est un `::before`
  * (`.palmares-badge` de `styles.css`). Distinct du sceau de rareté et du sceau de

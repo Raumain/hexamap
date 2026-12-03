@@ -429,6 +429,7 @@ function PalmaresPlate({ card, linked }: { card: PalmaresCard; linked: boolean }
       blasonUrl={card.blasonUrl}
       blasonCredit={card.blasonCredit}
       variant="compact"
+      badge={card.badge}
       className={PLATE_WIDTH}
     />
   );
