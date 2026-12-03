@@ -8,6 +8,7 @@ import { FormError } from '../components/form-error';
 import type { TableauSelection } from '../components/tableau/combo-board';
 import { MultiplierPanel } from '../components/tableau/multiplier-panel';
 import { TextField } from '../components/text-field';
+import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
 import { OverlayPortal } from '../components/ui/overlay-portal';
@@ -17,6 +18,7 @@ import { exemplairesMark } from '../content/collection';
 import {
   compatibilityReason,
   drawerTitleLabel,
+  eligibilityLockedLabel,
   multiplierLabel,
   removeCardAria,
   resultsLabel,
@@ -34,11 +36,15 @@ import { useSessionState } from '../lib/session';
 import { tableauDrawerRows } from '../lib/tableau-drawer';
 import {
   type CreatedTableau,
+  type CreateTableauInput,
   createTableau,
+  type TableauListItem,
   tableauCandidatesQueryOptions,
   tableauErrorMessage,
   tableauPreviewQueryOptions,
   tableauxListQueryKey,
+  tableauxQueryOptions,
+  updateTableau,
 } from '../lib/tableaux';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
@@ -68,11 +74,18 @@ const SLOT_META: Record<TableauSlot, CategoryMeta> = {
 const NO_COMPATIBLE_IDS: readonly string[] = [];
 
 export const Route = createFileRoute('/tableau')({
+  // Le champ est **facultatif** : composer une planche neuve n'a pas d'identifiant,
+  // et les liens vers `/tableau` n'ont donc rien à transporter.
+  validateSearch: (search: Record<string, unknown>): { tableau?: string } => ({
+    tableau:
+      typeof search.tableau === 'string' && search.tableau.length > 0 ? search.tableau : undefined,
+  }),
   component: TableauPage,
 });
 
 function TableauPage() {
   const session = useSessionState();
+  const { tableau: editingId } = Route.useSearch();
 
   return (
     <section className="space-y-10">
@@ -94,14 +107,38 @@ function TableauPage() {
       ) : session.status === 'anonymous' ? (
         <Navigate to="/login" />
       ) : (
-        <TableauBody />
+        <TableauBody editingId={editingId} />
       )}
     </section>
   );
 }
 
-function TableauBody() {
+const SLOT_TO_CARDS_KEY = {
+  REGION: 'region',
+  DEPARTEMENT: 'departement',
+  COMMUNE: 'commune',
+  RUE: 'rue',
+} as const;
+
+/** Sélection initiale d'une édition : chaque carte de slot rapprochée par identifiant. */
+function selectionFromTableau(tableau: TableauListItem, items: CollectionCard[]): Selection {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const selection: Selection = {};
+  for (const slot of TABLEAU_SLOTS) {
+    const slotCard = tableau.cards[SLOT_TO_CARDS_KEY[slot]];
+    if (!slotCard) continue;
+    const owned = byId.get(slotCard.id);
+    if (owned !== undefined) selection[slot] = owned;
+  }
+  return selection;
+}
+
+function TableauBody({ editingId }: { editingId?: string }) {
   const collectionQuery = useQuery(collectionQueryOptions);
+  const tableauxQuery = useQuery({
+    ...tableauxQueryOptions,
+    enabled: editingId !== undefined,
+  });
 
   if (collectionQuery.isPending) {
     return (
@@ -122,6 +159,53 @@ function TableauBody() {
 
   const items = collectionQuery.data?.items ?? [];
 
+  if (editingId !== undefined) {
+    if (tableauxQuery.isPending) {
+      return (
+        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          {TABLEAUX_LIST.loading}
+        </p>
+      );
+    }
+
+    if (tableauxQuery.isError) {
+      return (
+        <div className="space-y-4 rounded-sheet border border-oxide/40 bg-cabinet-raised p-6">
+          <FormError message={tableauErrorMessage(tableauxQuery.error)} />
+          <button
+            type="button"
+            onClick={() => void tableauxQuery.refetch()}
+            className={outlineButtonClass}
+          >
+            {TABLEAUX_LIST.retry}
+          </button>
+        </div>
+      );
+    }
+
+    const existing = tableauxQuery.data?.items.find((item) => item.id === editingId) ?? null;
+
+    if (existing === null) {
+      return (
+        <div className="rounded-sheet border border-veil bg-cabinet-raised p-10 text-center">
+          <h2 className="font-display text-xl text-vellum">{TABLEAUX_LIST.notFoundTitle}</h2>
+          <p className="mt-2 text-sm text-vellum/65">{TABLEAUX_LIST.notFoundDescription}</p>
+          <Link to="/tableaux" className={`${outlineButtonClass} mt-6`}>
+            {TABLEAUX_LIST.viewList}
+          </Link>
+        </div>
+      );
+    }
+
+    return (
+      <TableauBuilder
+        key={existing.id}
+        items={items}
+        editing={{ tableau: existing, selection: selectionFromTableau(existing, items) }}
+      />
+    );
+  }
+
   if (items.length === 0) {
     return (
       <div className="rounded-sheet border border-veil bg-cabinet-raised p-10 text-center">
@@ -134,10 +218,17 @@ function TableauBody() {
   return <TableauBuilder items={items} />;
 }
 
-function TableauBuilder({ items }: { items: CollectionCard[] }) {
-  const [selection, setSelection] = useState<Selection>({});
+function TableauBuilder({
+  items,
+  editing,
+}: {
+  items: CollectionCard[];
+  editing?: { tableau: TableauListItem; selection: Selection };
+}) {
+  const existing = editing?.tableau ?? null;
+  const [selection, setSelection] = useState<Selection>(editing?.selection ?? {});
   const [openSlot, setOpenSlot] = useState<TableauSlot | null>(null);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(existing?.name ?? '');
   const [created, setCreated] = useState<CreatedTableau | null>(null);
 
   const preview = useQuery(tableauPreviewQueryOptions(selection));
@@ -160,11 +251,12 @@ function TableauBuilder({ items }: { items: CollectionCard[] }) {
 
   const queryClient = useQueryClient();
 
-  const createMutation = useMutation({
-    mutationFn: createTableau,
+  const saveMutation = useMutation({
+    mutationFn: (input: CreateTableauInput) =>
+      existing ? updateTableau(existing.id, input) : createTableau(input),
     onSuccess: (data) => {
       setCreated(data);
-      queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
+      void queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
     },
   });
 
@@ -193,7 +285,7 @@ function TableauBuilder({ items }: { items: CollectionCard[] }) {
     const commune = selection.COMMUNE;
     const rue = selection.RUE;
     if (!region || !departement || !commune || !rue) return;
-    createMutation.mutate({
+    saveMutation.mutate({
       name: name.trim() || undefined,
       regionCardId: region.id,
       departementCardId: departement.id,
@@ -209,6 +301,14 @@ function TableauBuilder({ items }: { items: CollectionCard[] }) {
   return (
     <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
       <div className="min-w-0 space-y-6">
+        {existing ? (
+          <header className="rounded-sheet border border-brass/30 bg-cabinet-raised p-4 md:p-6">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass/80">
+              {TABLEAU.editingEyebrow}
+            </p>
+            <h2 className="mt-2 font-display text-2xl text-vellum">{TABLEAU.editingTitle}</h2>
+          </header>
+        ) : null}
         <div className="rounded-sheet border border-veil bg-cabinet-raised p-4 md:p-6">
           <div className="flex flex-col gap-0">
             {TABLEAU_SLOTS.map((slot, index) => {
@@ -245,14 +345,14 @@ function TableauBuilder({ items }: { items: CollectionCard[] }) {
           <button
             type="button"
             onClick={handleSave}
-            disabled={!complete || createMutation.isPending}
-            aria-busy={createMutation.isPending || undefined}
+            disabled={!complete || saveMutation.isPending}
+            aria-busy={saveMutation.isPending || undefined}
             className="inline-flex w-full items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {createMutation.isPending ? 'Enregistrement…' : TABLEAU.save}
+            {saveMutation.isPending ? 'Enregistrement…' : existing ? TABLEAU.update : TABLEAU.save}
           </button>
           <FormError
-            message={createMutation.isError ? tableauErrorMessage(createMutation.error) : null}
+            message={saveMutation.isError ? tableauErrorMessage(saveMutation.error) : null}
           />
         </section>
 
@@ -651,6 +751,17 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
       </p>
       <h2 className="mt-3 font-display text-2xl text-ink">{TABLEAU.successTitle}</h2>
       <p className="mt-2 font-display text-lg italic text-ink-soft">{tableau.name}</p>
+
+      {!tableau.eligibility.eligible && tableau.eligibility.retryFromPeriod ? (
+        <div className="mx-auto mt-5 max-w-md rounded-[2px] border border-oxide/40 bg-oxide/10 p-4 text-left">
+          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-oxide">
+            {TABLEAU.lockedTitle}
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            {eligibilityLockedLabel(tableau.eligibility.retryFromPeriod)}
+          </p>
+        </div>
+      ) : null}
 
       <dl className="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-4">
         <div className="rounded-[2px] border border-ink/12 p-4">

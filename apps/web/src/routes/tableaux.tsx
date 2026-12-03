@@ -1,13 +1,18 @@
 import type { TableauSlot } from '@hexamap/shared';
 import { TABLEAU_SLOT_LABELS, TABLEAU_SLOTS } from '@hexamap/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { FormError } from '../components/form-error';
 import { AlignmentLinkList } from '../components/tableau/alignment-connector';
+import { outlineButtonClass } from '../components/ui/button-classes';
+import { OverlayPortal } from '../components/ui/overlay-portal';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
+  deleteTableauAria,
+  editTableauAria,
+  eligibilityLockedLabel,
   linksLabel,
   MULTIPLIER_TIERS,
   multiplierLabel,
@@ -18,7 +23,13 @@ import {
 import { CATEGORY_LABELS } from '../content/tickets';
 import { CATEGORY_META, type CategoryMeta } from '../lib/category-theme';
 import { useSessionState } from '../lib/session';
-import { type TableauListItem, tableauErrorMessage, tableauxQueryOptions } from '../lib/tableaux';
+import {
+  deleteTableau,
+  type TableauListItem,
+  tableauErrorMessage,
+  tableauxListQueryKey,
+  tableauxQueryOptions,
+} from '../lib/tableaux';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const dateFormatter = new Intl.DateTimeFormat('fr-FR');
@@ -65,6 +76,7 @@ function TableauxPage() {
         <div className="brass-rule mt-5 w-24" />
         <Link
           to="/tableau"
+          search={{}}
           className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAUX_LIST.create}
@@ -121,6 +133,7 @@ function TableauxBody() {
         <p className="mt-2 text-sm text-vellum/65">{TABLEAUX_LIST.emptyDescription}</p>
         <Link
           to="/tableau"
+          search={{}}
           className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAUX_LIST.viewBuilder}
@@ -134,6 +147,16 @@ function TableauxBody() {
 
 function TableauxList({ items }: { items: TableauListItem[] }) {
   const [sortKey, setSortKey] = useState<SortKey>('score');
+  const [toDelete, setToDelete] = useState<TableauListItem | null>(null);
+  const queryClient = useQueryClient();
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteTableau(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
+      setToDelete(null);
+    },
+  });
 
   const sorted = useMemo(() => {
     const list = [...items];
@@ -182,17 +205,44 @@ function TableauxList({ items }: { items: TableauListItem[] }) {
 
       <ul className="space-y-3">
         {sorted.map((tableau, index) => (
-          <TableauCard key={tableau.id} tableau={tableau} rank={index + 1} />
+          <TableauCard
+            key={tableau.id}
+            tableau={tableau}
+            rank={index + 1}
+            onDelete={() => {
+              deleteMutation.reset();
+              setToDelete(tableau);
+            }}
+          />
         ))}
       </ul>
+
+      {toDelete === null ? null : (
+        <ConfirmDeleteDialog
+          tableau={toDelete}
+          pending={deleteMutation.isPending}
+          error={deleteMutation.isError ? deleteMutation.error : null}
+          onConfirm={() => deleteMutation.mutate(toDelete.id)}
+          onClose={() => setToDelete(null)}
+        />
+      )}
     </div>
   );
 }
 
-function TableauCard({ tableau, rank }: { tableau: TableauListItem; rank: number }) {
+function TableauCard({
+  tableau,
+  rank,
+  onDelete,
+}: {
+  tableau: TableauListItem;
+  rank: number;
+  onDelete: () => void;
+}) {
   const links = tableau.alignment.links;
   const tier = MULTIPLIER_TIERS[links] ?? MULTIPLIER_TIERS[0];
   const isFirst = rank === 1;
+  const displayName = tableau.name || TABLEAUX_LIST.unnamed;
 
   return (
     <li className="rounded-sheet border border-veil bg-cabinet-raised p-4 transition-colors duration-150 hover:border-brass/40">
@@ -260,12 +310,36 @@ function TableauCard({ tableau, rank }: { tableau: TableauListItem; rank: number
             {TABLEAUX_LIST.incomplete}
           </span>
         )}
+        {!tableau.eligibility.eligible && tableau.eligibility.retryFromPeriod ? (
+          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+            {eligibilityLockedLabel(tableau.eligibility.retryFromPeriod)}
+          </span>
+        ) : null}
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {TABLEAU_SLOTS.map((slot) => (
           <SlotCard key={slot} slot={slot} card={tableau.cards[SLOT_TO_CARDS_KEY[slot]]} />
         ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Link
+          to="/tableau"
+          search={{ tableau: tableau.id }}
+          aria-label={editTableauAria(displayName)}
+          className={outlineButtonClass}
+        >
+          {TABLEAUX_LIST.edit}
+        </Link>
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={deleteTableauAria(displayName)}
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-oxide transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {TABLEAUX_LIST.delete}
+        </button>
       </div>
 
       <div className="mt-4 border-t border-veil pt-3">
@@ -308,5 +382,89 @@ function SlotCard({ slot, card }: SlotCardProps) {
         </p>
       )}
     </div>
+  );
+}
+
+interface ConfirmDeleteDialogProps {
+  tableau: TableauListItem;
+  pending: boolean;
+  error: unknown;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+function ConfirmDeleteDialog({
+  tableau,
+  pending,
+  error,
+  onConfirm,
+  onClose,
+}: ConfirmDeleteDialogProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !pending) onClose();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [pending, onClose]);
+
+  return (
+    <OverlayPortal>
+      <div className="fixed inset-0 z-50" role="presentation">
+        <div
+          className="absolute inset-0 bg-cabinet/80"
+          aria-hidden="true"
+          onClick={() => {
+            if (!pending) onClose();
+          }}
+        />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={descriptionId}
+          className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-md -translate-y-1/2 rounded-sheet border border-veil bg-cabinet-raised p-6 shadow-lifted"
+        >
+          <h2 id={titleId} className="font-display text-xl text-vellum">
+            {TABLEAUX_LIST.deleteTitle}
+          </h2>
+          <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-vellum/70">
+            {TABLEAUX_LIST.deleteDescription}
+          </p>
+          <p className="mt-3 font-display text-lg text-vellum">
+            {tableau.name || TABLEAUX_LIST.unnamed}
+          </p>
+
+          {error === null ? null : (
+            <div className="mt-4">
+              <FormError message={tableauErrorMessage(error)} />
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={pending}
+              className={outlineButtonClass}
+            >
+              {TABLEAUX_LIST.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={pending}
+              aria-busy={pending || undefined}
+              className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 bg-oxide/15 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-oxide transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {pending ? TABLEAUX_LIST.deletePending : TABLEAUX_LIST.deleteConfirm}
+            </button>
+          </div>
+        </div>
+      </div>
+    </OverlayPortal>
   );
 }

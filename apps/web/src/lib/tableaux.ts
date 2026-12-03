@@ -67,10 +67,16 @@ export interface TableauSlotCard {
   slot: TableauSlot;
 }
 
+export interface TableauEligibility {
+  eligible: boolean;
+  retryFromPeriod: string | null;
+}
+
 export interface CreatedTableau {
   id: string;
   name: string;
   createdAt: string;
+  eligibility: TableauEligibility;
   cards: {
     region: TableauSlotCard;
     departement: TableauSlotCard;
@@ -232,6 +238,31 @@ export async function createTableau(input: CreateTableauInput): Promise<CreatedT
   throwTableauError(data);
 }
 
+export interface UpdateTableauInput {
+  name?: string;
+  regionCardId?: string;
+  departementCardId?: string;
+  communeCardId?: string;
+  rueCardId?: string;
+}
+
+export async function updateTableau(
+  id: string,
+  input: UpdateTableauInput,
+): Promise<CreatedTableau> {
+  const { data, error } = await api.api.v1.tableaux({ id }).patch(input);
+  if (error) throwTableauError(error);
+  if (data && typeof data === 'object' && 'tableau' in data) {
+    return data.tableau;
+  }
+  throwTableauError(data);
+}
+
+export async function deleteTableau(id: string): Promise<void> {
+  const { error } = await api.api.v1.tableaux({ id }).delete();
+  if (error) throwTableauError(error);
+}
+
 export function tableauErrorMessage(error: unknown): string {
   if (error instanceof TableauApiError) {
     switch (error.code) {
@@ -239,6 +270,8 @@ export function tableauErrorMessage(error: unknown): string {
         return 'Vous ne possédez plus ces cartes ou elles sont verrouillées.';
       case 'INVALID_CARD_SET':
         return 'Cette combinaison de cartes est invalide.';
+      case 'TABLEAU_NOT_FOUND':
+        return 'Ce tableau n’existe plus.';
       default:
         break;
     }

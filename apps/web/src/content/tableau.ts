@@ -37,10 +37,14 @@ export const TABLEAU = {
   nameLabel: 'Nom du tableau (optionnel)',
   namePlaceholder: 'Mon combo régional…',
   save: 'Enregistrer le tableau',
+  update: 'Enregistrer les modifications',
   recalculating: 'Recalcul…',
   successEyebrow: 'Tableau enregistré',
   successTitle: 'Votre tableau est prêt !',
   createAnother: 'Créer un autre tableau',
+  editingEyebrow: 'Tableau existant',
+  editingTitle: 'Modifier votre tableau',
+  lockedTitle: 'Composition couronnée',
 } as const;
 
 export interface MultiplierTier {
@@ -150,7 +154,30 @@ export const TABLEAUX_LIST = {
   linksTitle: 'Liens géographiques',
   linkValid: 'Lien validé',
   linkInvalid: 'Lien non validé',
+  edit: 'Modifier',
+  delete: 'Supprimer',
+  deleteTitle: 'Supprimer ce tableau ?',
+  deleteDescription:
+    'Le tableau sera retiré de vos planches. Sa couronne et son badge restent acquis.',
+  deleteConfirm: 'Supprimer',
+  deletePending: 'Suppression…',
+  cancel: 'Annuler',
+  notFoundTitle: 'Tableau introuvable',
+  notFoundDescription: 'Ce tableau ne figure plus dans vos planches.',
 } as const;
+
+export function editTableauAria(name: string): string {
+  return `Modifier le tableau ${name}`;
+}
+
+export function deleteTableauAria(name: string): string {
+  return `Supprimer le tableau ${name}`;
+}
+
+/** Le libellé de période vient du serveur : aucune arithmétique de date ici. */
+export function eligibilityLockedLabel(retryFromPeriod: string): string {
+  return `Composition couronnée — éligible à partir de la semaine ${retryFromPeriod}`;
+}
 
 export function rankLabel(rank: number): string {
   return `#${rank}`;
