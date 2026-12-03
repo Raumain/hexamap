@@ -66,3 +66,76 @@ Aucun autre fichier. `.docs/13-palmares-competitif.md`, `.docs/03-active-task.md
 - **Chemins de session** : le brief cite tour à tour `44-1-contrats/` et `palmares-competitif/` ;
   les paramètres de session (autorité d'exécution) imposent `palmares-competitif/`, qui est aussi
   le répertoire partagé des six lots. C'est celui-là qui est écrit.
+
+---
+
+# Plan — Phase 44, lot 2 : le domaine partagé et ses specs pures
+
+> Branche `feat/v2-44-palmares-competitif`, base `v2`, même worktree que le lot 1 (dont les
+> commits sont déjà là). **Aucune migration**, aucun fichier de `apps/`, `packages/db/`,
+> `packages/e2e/`. Le contrat vient de `.docs/13-palmares-competitif.md` §4.1, §4.4, §4.5 et §11
+> (document de conception, lu depuis l'arbre principal : il n'est pas versionné dans ce worktree).
+
+## Objectif
+
+Poser les quatre fonctions pures sur lesquelles reposent les lots 3 à 6 — arithmétique des
+semaines ISO, signature canonique d'une composition, prédicat de verrou, libellés de badge — avec
+leurs specs **écrites et vues rouges avant le code**.
+
+## Fichiers touchés
+
+| Fichier | Nature |
+| :--- | :--- |
+| `packages/spec/src/palmares-domain.spec.ts` | neuf — arithmétique ISO et verrou |
+| `packages/spec/src/tableau-signature.spec.ts` | neuf — forme canonique |
+| `packages/spec/src/badges.spec.ts` | neuf — clés, libellés, périodes |
+| `packages/shared/src/palmares.ts` | ajout de `weekLabelAt`, `addWeeks`, `currentWeekLabel`, `compositionEligible` |
+| `packages/shared/src/tableau-signature.ts` | neuf |
+| `packages/shared/src/badges.ts` | neuf |
+| `packages/shared/src/index.ts` | deux réexports, en ordre alphabétique |
+| `.docs/sessions/palmares-competitif/` | `plan.md`, `review.md`, `journal.md` (sections lot 2) |
+
+`packages/spec/src/palmares.spec.ts` reste **intact** (ses cas de bornes et son refus de
+`2027-W53` restent verts tels quels).
+
+## Ordre des étapes
+
+1. **Specs d'abord** — les trois fichiers neufs de `packages/spec/src`, importés depuis
+   `@hexamap/shared` ; les lancer et **constater l'échec** (fonctions absentes).
+2. **`packages/shared/src/palmares.ts`** — conserver `isoWeekOf`, `isoWeekRange`, `isoWeekLabel`
+   sans changement ; ajouter les quatre fonctions. Toute entrée invalide (`2027-W53`, libellé
+   malformé, `weeks` non entier) est **refusée** par `RangeError`, jamais repliée.
+3. **`packages/shared/src/tableau-signature.ts`** — quatre jetons dans l'ordre
+   `REGION|DEPARTEMENT|COMMUNE|RUE`, `CATEGORIE:ref_code:rareté`, `-` pour un emplacement vide ;
+   aucune trace de `id`, de score, de nom ni de joueur.
+4. **`packages/shared/src/badges.ts`** — `PALMARES_BADGE_KEYS`, `PALMARES_BADGE_LABELS`,
+   `PALMARES_PERIOD_KINDS`, `badgePeriodLabel` (`S12 2027`, `04/12/2026`, invalide rendu tel quel).
+5. **`packages/shared/src/index.ts`** — réexports.
+6. **Rejouer les specs neuves**, vertes ; rejouer `palmares.spec.ts` (intégration) pour prouver
+   que `weekBounds` et le refus de `2027-W53` n'ont pas bougé.
+
+## Vérification (Docker uniquement)
+
+```sh
+docker compose --profile tools run --rm dev bun run lint
+docker compose --profile tools run --rm dev bun run typecheck
+docker compose --profile tools run --rm dev bun test \
+  packages/spec/src/palmares-domain.spec.ts \
+  packages/spec/src/tableau-signature.spec.ts \
+  packages/spec/src/badges.spec.ts
+docker compose --profile tools run --rm dev bun test packages/spec/src/palmares.spec.ts
+```
+
+`ci:check` complet appartient au lanceur, en fin de phase ; aucun chiffre ne sera cité sans
+l'avoir vu passer.
+
+## Points de vigilance
+
+- **`compositionEligible` compte en semaines, pas en jours** : `retryFromPeriod` vaut
+  `addWeeks(lastCrowned, lockWeeks)`, donc `S+2` pour `lockWeeks = 2` ; la comparaison de
+  libellés de largeur fixe y est chronologique.
+- **`lockWeeks < 2` lève `RangeError`** : la règle « une semaine d'écart » ne doit pas
+  disparaître par réglage silencieux. Le service du lot 4 traduira la config invalide.
+- **Aucune dépendance nouvelle**, aucune lecture d'environnement, de base, de réseau ni de
+  système de fichiers dans `packages/shared`.
+- **Pas de push, pas de PR** : le lot l'interdit explicitement ; le lanceur accumule la phase.

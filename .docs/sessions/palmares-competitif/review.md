@@ -81,3 +81,87 @@ docker compose --profile tools run --rm dev bun run typecheck
 
 Aucune spécification n'est jouée par ce lot : `ci:check` complet appartient au lanceur, en fin de
 phase. Aucun chiffre de spécifications n'est donc cité ici — il n'a pas été mesuré.
+
+---
+
+# Revue — Phase 44, lot 2 (le domaine partagé)
+
+> Relecture hostile du diff, faite après les specs, `lint` et `typecheck`. Verdict : **prêt à
+> livrer**.
+
+## Contrôle du périmètre
+
+Fichiers touchés :
+
+```
+packages/shared/src/palmares.ts            (ajout de 4 fonctions, existant intact)
+packages/shared/src/tableau-signature.ts   (neuf)
+packages/shared/src/badges.ts              (neuf)
+packages/shared/src/index.ts               (2 réexports)
+packages/spec/src/palmares-domain.spec.ts  (neuf)
+packages/spec/src/tableau-signature.spec.ts (neuf)
+packages/spec/src/badges.spec.ts           (neuf)
+.docs/sessions/palmares-competitif/        (plan, revue, journal)
+```
+
+Aucun fichier de `apps/`, `packages/db/`, `packages/e2e/`, aucune migration, aucun
+`packages/spec/src/palmares.spec.ts` modifié. Aucune dépendance ajoutée.
+
+## Critères d'acceptation
+
+| # | Critère | État |
+| :--- | :--- | :--- |
+| 1 | `weekBounds` et le refus de `2027-W53` intacts | **Tenu** — `isoWeekOf`, `isoWeekRange`, `isoWeekLabel` non modifiés ; `palmares.spec.ts` rejoué, 19/19 vert. |
+| 2 | `weekLabelAt`, `addWeeks`, `currentWeekLabel`, `compositionEligible` purs | **Tenu** — aucun import de base, réseau, environnement ni système de fichiers. |
+| 3 | `tableauSignature` stable sur l'ordre et les doublons, ignore les identifiants | **Tenu** — quatre permutations, doublon d'entrée, copies à `id`/score différents dans la spec. |
+| 4 | `PALMARES_BADGE_KEYS`, libellés et `badgePeriodLabel` | **Tenu** — `S12 2027`, `04/12/2026`, zéro-padding, invalide rendu tel quel. |
+| 5 | Specs neuves vertes | **Tenu** — 42 cas, 185 assertions, 0 échec. |
+| 6 | `lint` et `typecheck` verts | **Tenu** — 393 fichiers, 0 erreur ; six workspaces. |
+| 7 | Au moins un commit | **Tenu**. |
+
+## Défauts trouvés en relecture
+
+Aucun *deal-breaker*. Deux points corrigés **pendant** la relecture, avant commit :
+
+- **Débordement de calendrier dans `addWeeks`.** `weeks = Number.MAX_SAFE_INTEGER` produisait un
+  `Date` invalide, donc `isoWeekOf` rendait `NaN` et le libellé `NaN-WNaN` — un repli silencieux,
+  exactement ce que le contrat interdit. `Number.isNaN(target.getTime())` lève désormais
+  `RangeError`, et un cas de spec le verrouille.
+- **Le test des 26 semaines attendait `2027-W19`.** L'attendu était faux : 2027 n'a pas de
+  `2027-W01` au 1er janvier (cette semaine appartient à `2026-W53`), donc 26 semaines depuis
+  `2026-W45` finissent en `2027-W18`. Le calcul est cohérent avec les bornes existantes de
+  `palmares.spec.ts` (`2026-W53` = 28/12/2026 → 04/01/2027). L'attendu a été corrigé sur mon
+  propre cas neuf ; aucune assertion existante n'a été touchée.
+
+Suggestions, non bloquantes :
+
+- **`compositionEligible` valide aussi la semaine courante** (malformée ou inexistante →
+  `RangeError`), au-delà du seul `lockWeeks < 2` demandé. Une comparaison de chaînes sur une
+  entrée invalide déciderait d'un verrou au hasard ; refuser est plus sûr.
+- **`badgePeriodLabel` refuse une semaine ou une date inexistante** (`2027-W53`, `2026-02-31`)
+  en rendant la chaîne reçue. Le brief parle d'« entrée invalide » ; j'y inclus l'inexistence,
+  pour ne jamais afficher une période qui n'a pas eu lieu.
+- **Deux cartes de même catégorie dans l'entrée** : le jeton lexicographiquement le plus petit
+  l'emporte, ce qui garde la sortie indépendante de l'ordre. Les tableaux réels ont quatre
+  catégories distinctes ; c'est une garde, pas un cas d'usage.
+
+## Vérifications réellement exécutées
+
+```
+docker compose --profile tools run --rm dev bun test \
+  packages/spec/src/palmares-domain.spec.ts \
+  packages/spec/src/tableau-signature.spec.ts \
+  packages/spec/src/badges.spec.ts
+  → 42 pass, 0 fail, 185 expect() calls, 3 fichiers.
+
+docker compose --profile tools run --rm dev bun test packages/spec/src/palmares.spec.ts
+  → 19 pass, 0 fail, 133 expect() calls.
+
+docker compose --profile tools run --rm dev bun run lint
+  → biome check . : Checked 393 files. No fixes applied.
+
+docker compose --profile tools run --rm dev bun run typecheck
+  → tsc --noEmit vert sur les six workspaces (tsr generate + tsconfig.sw.json compris).
+```
+
+`ci:check` complet appartient au lanceur ; aucun chiffre de suite complète n'est cité ici.

@@ -72,3 +72,90 @@ n'en cite aucun chiffre.
 Les lots 2 (specs), 3 (migration `0025` + `schema.ts` + `migrator.ts`), 4 (API et règlement),
 5 (web) et 6 (E2E et consolidation) s'appuient sur ce contrat. Rien n'est poussé et aucune PR n'est
 ouverte par ce lot : le lanceur accumule la phase.
+
+---
+
+# Journal — Phase 44, lot 2 : le domaine partagé et ses specs pures
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` ·
+**Migration :** aucune · **Commit de code :** `cacdcae`
+
+## Ce qui est livré
+
+- **`packages/shared/src/palmares.ts`** — l'existant (`isoWeekOf`, `isoWeekRange`, `isoWeekLabel`)
+  est intact ; quatre fonctions pures s'ajoutent :
+  - `weekLabelAt(date)` : libellé ISO de la semaine, en UTC ;
+  - `addWeeks(label, weeks)` : arithmétique sur le lundi 00:00:00.000 UTC puis reprojection, donc
+    la semaine produite existe toujours ; libellé malformé, semaine inexistante (`2027-W53`),
+    nombre non entier ou dépassement de calendrier lèvent `RangeError` ;
+  - `currentWeekLabel(now = new Date())` ;
+  - `compositionEligible(lastCrowned, current, lockWeeks)` : sans couronne, éligible et
+    `retryFromPeriod = null` ; sinon `retryFromPeriod = addWeeks(couronne, lockWeeks)` et
+    comparaison de libellés de largeur fixe. `lockWeeks < 2` (ou non entier) lève `RangeError`.
+    La semaine courante est validée de la même façon : une entrée invalide ne décide pas d'un
+    verrou au hasard.
+- **`packages/shared/src/tableau-signature.ts`** — `tableauSignature(cards)` : quatre jetons
+  `CATEGORIE:ref_code:rareté` dans l'ordre `REGION|DEPARTEMENT|COMMUNE|RUE`, `-` pour un
+  emplacement vide. L'ordre d'entrée est sans effet, les doublons ne créent pas de cinquième
+  jeton, et `id`, score, nom et joueur n'apparaissent jamais. Elle réutilise `TABLEAU_SLOTS`,
+  l'ordre d'emplacements déjà canonique de `tableau.ts` — aucun second ordre écrit à la main.
+- **`packages/shared/src/badges.ts`** — `PALMARES_BADGE_KEYS` (`OR`, `ARGENT`, `BRONZE`),
+  `PALMARES_BADGE_LABELS` (`Or`, `Argent`, `Bronze`), `PALMARES_PERIOD_KINDS` (`WEEK`, `DAY`) et
+  `badgePeriodLabel` : `2027-W12` → `S12 2027`, `2026-12-04` → `04/12/2026`, zéro-padding
+  conservé. Une entrée malformée **ou inexistante** (`2027-W53`, `2026-02-31`) rend la chaîne
+  reçue, sans exception.
+- **Réexports** dans `packages/shared/src/index.ts`, en ordre alphabétique.
+- **Trois fichiers de spec neufs** : `palmares-domain.spec.ts`, `tableau-signature.spec.ts`,
+  `badges.spec.ts` — 42 cas, 185 assertions.
+
+## Spec d'abord, et vu rouge
+
+Les trois specs ont été écrites avant le code et lancées : 3 fichiers en échec, avec
+`SyntaxError: Export named 'addWeeks' | 'tableauSignature' | 'PALMARES_BADGE_KEYS' not found in
+module '/app/packages/shared/src/index.ts'`. C'est bien l'absence des fonctions qui échouait, pas
+un défaut de syntaxe des tests. Le code a ensuite été écrit jusqu'au vert.
+
+## Décisions et écarts
+
+- **`.docs/13-palmares-competitif.md` n'est pas versionné dans ce worktree.** Le brief le demande
+  en lecture ; il a été lu depuis l'arbre principal
+  (`/home/raumain/Documents/code/scratch-game/hexamap/.docs/13-palmares-competitif.md`). Le
+  contrat de données, lui, est bien dans `.docs/02-database.md` §4.1, §4.6 et §4.13.
+- **`badgePeriodLabel` refuse aussi l'inexistence.** Le brief parle d'« entrée invalide » ; j'y
+  inclus `2027-W53` et `2026-02-31`, pour qu'un badge n'affiche jamais une période qui n'a pas eu
+  lieu. La fonction ne lève jamais.
+- **Un attendu de mon propre cas neuf était faux.** Le test « 26 semaines d'affilée » attendait
+  `2027-W19` ; la 26e semaine depuis `2026-W45` est `2027-W18`, parce que le 1er janvier 2027
+  appartient à `2026-W53` (borne déjà assertée par `palmares.spec.ts`). L'attendu a été corrigé
+  sur ce cas neuf ; aucune assertion existante n'a été touchée.
+- **Débordement corrigé en relecture.** `addWeeks` avec `Number.MAX_SAFE_INTEGER` produisait
+  `NaN-WNaN` ; il lève désormais `RangeError`, et un cas le verrouille.
+- **Aucune dépendance nouvelle.** `packages/shared` reste pur : aucun accès base, réseau,
+  environnement ou système de fichiers.
+- **Pas de push, pas de PR.** Le brief du lot l'interdit explicitement ; le lanceur accumule la
+  phase. La branche reste locale.
+
+## Vérifications (Docker uniquement)
+
+```
+bun test palmares-domain.spec.ts tableau-signature.spec.ts badges.spec.ts
+  → 42 pass, 0 fail, 185 expect() calls, 3 fichiers.
+
+bun test packages/spec/src/palmares.spec.ts
+  → 19 pass, 0 fail, 133 expect() calls (bornes ISO, refus de 2027-W53, intégration intactes).
+
+bun run lint
+  → biome check . : Checked 393 files. No fixes applied.
+
+bun run typecheck
+  → tsc --noEmit vert sur les six workspaces (tsr generate + tsconfig.sw.json compris).
+```
+
+`ci:check` complet et la suite entière appartiennent au lanceur, en fin de phase : aucun chiffre
+de suite complète n'est cité ici.
+
+## Suite
+
+Le lot 3 (migration `0025`, `schema.ts`, `migrator.ts`) peut s'appuyer sur `tableauSignature` et
+`compositionEligible` ; le lot 4 les branche dans l'API et le règlement, le lot 5 rend
+`badgePeriodLabel` et les libellés, le lot 6 couvre le banc.
