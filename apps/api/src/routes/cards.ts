@@ -2,7 +2,7 @@ import { CATEGORY, RARITY } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { authPlugin } from '../middleware/auth';
-import { loadCardBadge, resolveCardDetail } from '../services/card-detail';
+import { loadCardBadgeList, loadCardBadges, resolveCardDetail } from '../services/card-detail';
 import {
   cardNomKey,
   resolveCardAssets,
@@ -26,6 +26,16 @@ const categorySchema = t.Union([
   t.Literal('RUE'),
 ]);
 
+export const badgeSchema = t.Object(
+  {
+    key: t.Union([t.Literal('OR'), t.Literal('ARGENT'), t.Literal('BRONZE')]),
+    periodKind: t.Union([t.Literal('WEEK'), t.Literal('DAY')]),
+    periodLabel: t.String(),
+    label: t.String(),
+  },
+  { additionalProperties: false },
+);
+
 const cardSchema = t.Object(
   {
     id: t.String(),
@@ -45,6 +55,7 @@ const cardSchema = t.Object(
       t.Literal('CRAFT'),
     ]),
     locked: t.Boolean(),
+    badge: t.Union([badgeSchema, t.Null()]),
   },
   { additionalProperties: false },
 );
@@ -103,16 +114,6 @@ const listingSummarySchema = t.Object(
   { additionalProperties: false },
 );
 
-const badgeSchema = t.Object(
-  {
-    key: t.Union([t.Literal('OR'), t.Literal('ARGENT'), t.Literal('BRONZE')]),
-    periodKind: t.Union([t.Literal('WEEK'), t.Literal('DAY')]),
-    periodLabel: t.String(),
-    label: t.String(),
-  },
-  { additionalProperties: false },
-);
-
 const cardDetailSchema = t.Object(
   {
     card: t.Object(
@@ -137,6 +138,7 @@ const cardDetailSchema = t.Object(
         detail: detailSchema,
         listing: t.Union([listingSummarySchema, t.Null()]),
         badge: t.Union([badgeSchema, t.Null()]),
+        badges: t.Array(badgeSchema),
       },
       { additionalProperties: false },
     ),
@@ -190,6 +192,11 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       const assets = await resolveCardAssets(db, rows);
       // Une seule requête de plus, et seulement s'il y a des communes dans la page.
       const postalCodes = await resolveCardPostalCodes(db, rows);
+      // Les badges de toute la page se lisent en un appel : jamais une requête par carte.
+      const badges = await loadCardBadges(
+        db,
+        rows.map((r) => r.id),
+      );
 
       const items = rows.map((r) => {
         const asset = assets.get(cardNomKey(r.category, r.ref_code));
@@ -209,6 +216,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           acquiredAt: r.acquired_at.toISOString(),
           source: r.source,
           locked: r.locked,
+          badge: badges.get(r.id) ?? null,
         };
       });
 
@@ -324,7 +332,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       const refs = [{ category: card.category, ref_code: card.ref_code }];
       const key = cardNomKey(card.category, card.ref_code);
 
-      const [owner, detail, noms, assets, badge] = await Promise.all([
+      const [owner, detail, noms, assets, badges] = await Promise.all([
         db
           .selectFrom('user')
           .select(['id', 'pseudo'])
@@ -333,7 +341,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
         resolveCardDetail(db, card.category, card.ref_code),
         resolveCardNoms(db, refs),
         resolveCardAssets(db, refs),
-        loadCardBadge(db, card.id),
+        loadCardBadgeList(db, card.id),
       ]);
 
       const asset = assets.get(key);
@@ -361,7 +369,8 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
                 createdAt: listing.created_at.toISOString(),
               }
             : null,
-          badge,
+          badge: badges[0] ?? null,
+          badges,
         },
       };
     },

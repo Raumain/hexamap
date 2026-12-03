@@ -9,6 +9,7 @@ import {
   type TableauGeography,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { type CardBadge, loadCardBadges } from './card-detail';
 import { blasonOf, type Executor } from './draw';
 
 /** Relation du lecteur avec le joueur affiché ; `null` quand les amitiés ne sont pas migrées. */
@@ -27,6 +28,7 @@ export interface PlayerBestTableauSlot {
   score: number;
   nom: string;
   blasonUrl: string | null;
+  badge: CardBadge | null;
 }
 
 /** Quatre positions, dans l'ordre `REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`. */
@@ -334,6 +336,7 @@ function buildGeography(cards: SelectedCards, refs: GeographyRefs): TableauGeogr
 
 interface TableauSlotRow {
   slot_index: number;
+  card_id: string | null;
   ref_code: string | null;
   rarity: string | null;
   score: number | null;
@@ -367,6 +370,7 @@ async function loadBestTableauSlots(
     )
     select
       ss.slot_index as slot_index,
+      uc.id as card_id,
       uc.ref_code as ref_code,
       uc.rarity as rarity,
       uc.score as score,
@@ -389,6 +393,12 @@ async function loadBestTableauSlots(
   `.execute(exec);
 
   const rowsBySlot = new Map(result.rows.map((row) => [row.slot_index, row] as const));
+
+  // Les badges des quatre planches en un seul appel : jamais une requête par slot.
+  const badges = await loadCardBadges(
+    exec,
+    result.rows.map((row) => row.card_id).filter((id): id is string => id !== null),
+  );
 
   const slotAt = (index: 0 | 1 | 2 | 3): PlayerBestTableauSlot | null => {
     const row = rowsBySlot.get(index);
@@ -413,6 +423,7 @@ async function loadBestTableauSlots(
         contour_url: row.contour_url,
         blason_credit: row.blason_credit,
       }).blasonUrl,
+      badge: row.card_id === null ? null : (badges.get(row.card_id) ?? null),
     };
   };
 

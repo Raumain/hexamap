@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { auth } from '../auth';
 import { db } from '../db';
 import { loadPlayerProfile } from '../services/profile';
+import { badgeSchema as cardBadgeSchema } from './cards';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
@@ -27,6 +28,7 @@ const bestTableauSlotSchema = t.Object(
     score: t.Integer(),
     nom: t.String(),
     blasonUrl: t.Union([t.String(), t.Null()]),
+    badge: t.Union([cardBadgeSchema, t.Null()]),
   },
   { additionalProperties: false },
 );

@@ -11,6 +11,7 @@ import {
 } from '@hexamap/shared';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
+import { type CardBadge, loadCardBadges } from './card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
 import type { Executor } from './draw';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
@@ -25,6 +26,7 @@ export interface PalmaresCard {
   score: number;
   blasonUrl: string | null;
   blasonCredit: string | null;
+  badge: CardBadge | null;
 }
 
 export interface PalmaresEntry {
@@ -164,6 +166,7 @@ function toPalmaresCard(
   row: WeekCardRow,
   noms: Map<string, string>,
   assets: Map<string, { blasonUrl: string | null; blasonCredit: string | null }>,
+  badges: Map<string, CardBadge>,
 ): PalmaresCard {
   const key = cardNomKey(row.category, row.ref_code);
   const asset = assets.get(key);
@@ -178,6 +181,7 @@ function toPalmaresCard(
     score: row.score,
     blasonUrl: asset?.blasonUrl ?? null,
     blasonCredit: asset?.blasonCredit ?? null,
+    badge: badges.get(row.id) ?? null,
   };
 }
 
@@ -403,6 +407,10 @@ export async function loadPalmares(
   const noms = await resolveCardNoms(db, cardRows);
   // Les blasons de toute la page se résolvent en un appel : jamais une requête par entrée.
   const assets = await resolveCardAssets(db, cardRows);
+  const badges = await loadCardBadges(
+    db,
+    cardRows.map((card) => card.id),
+  );
 
   const items: PalmaresEntry[] = collection.entries.map((entry, index) => ({
     rank: index + 1,
@@ -418,7 +426,7 @@ export async function loadPalmares(
     },
     cards: TABLEAU_SLOTS.flatMap((slot) => {
       const card = entry.cardsBySlot[slot];
-      return card === null ? [] : [toPalmaresCard(card, noms, assets)];
+      return card === null ? [] : [toPalmaresCard(card, noms, assets, badges)];
     }),
     card: null,
   }));
@@ -450,9 +458,13 @@ export async function loadPalmaresDay(
   const cardRows = winners.map((entry) => entry.card);
   const noms = await resolveCardNoms(db, cardRows);
   const assets = await resolveCardAssets(db, cardRows);
+  const badges = await loadCardBadges(
+    db,
+    cardRows.map((card) => card.id),
+  );
 
   const items: PalmaresEntry[] = winners.map((entry) => {
-    const card = toPalmaresCard(entry.card, noms, assets);
+    const card = toPalmaresCard(entry.card, noms, assets, badges);
     return {
       // Une entrée du jour n'est pas un tableau : la source est la carte, portée
       // à part. `tableauId` reste vide plutôt que de mentir sur l'objet gagnant.

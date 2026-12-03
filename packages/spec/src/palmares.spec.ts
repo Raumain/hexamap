@@ -60,7 +60,12 @@ interface PalmaresItem {
   createdAt: string;
   yours: boolean;
   player: { id: string; pseudo: string; profilePublic: boolean };
-  cards: { cardId: string; category: Category; nom: string }[];
+  cards: {
+    cardId: string;
+    category: Category;
+    nom: string;
+    badge: { key: string; periodKind: string; periodLabel: string; label: string } | null;
+  }[];
 }
 
 interface PalmaresBody {
@@ -561,6 +566,44 @@ describe('Phase 42 — le classement du Palmarès', () => {
       const res = await getPalmares(cookie, `?limit=${limit}`);
       expect(res.status).toBe(422);
     }
+  });
+
+  it('Archi §2.5 — les cartes d’un tableau classé portent leur badge', async () => {
+    const { cookie, userId } = await signUp();
+    const cards = await insertCardSet(userId, {
+      region: 260,
+      departement: 480,
+      commune: 980,
+      rue: 1080,
+    });
+    const tableau = await submitTableau(cookie, cards, 'Badge de carte');
+
+    await db
+      .insertInto('user_badges')
+      .values({
+        user_id: userId,
+        period_kind: 'WEEK',
+        period_label: '2026-W49',
+        badge_key: 'OR',
+        source_card_id: cards.commune,
+      })
+      .execute();
+
+    // La page entière, sans limite de classement qui pourrait écarter l'entrée.
+    const body = await readPalmares(await getPalmares(cookie, '?limit=100'));
+    const item = body.items.find((entry) => entry.tableauId === tableau.id);
+    if (item === undefined) {
+      throw new Error('attendu le tableau classé dans la page');
+    }
+
+    const communeCard = item.cards.find((card) => card.cardId === cards.commune);
+    expect(communeCard?.badge?.key).toBe('OR');
+    expect(communeCard?.badge?.periodKind).toBe('WEEK');
+    expect(communeCard?.badge?.periodLabel).toBe('2026-W49');
+    expect(communeCard?.badge?.label).toBe('S49 2026');
+
+    const rueCard = item.cards.find((card) => card.cardId === cards.rue);
+    expect(rueCard?.badge).toBeNull();
   });
 });
 

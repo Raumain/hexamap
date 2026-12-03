@@ -83,6 +83,12 @@ interface TableauListItem {
   complete: boolean;
   total: number;
   alignment: AlignmentBody;
+  badge: {
+    key: string;
+    periodKind: string;
+    periodLabel: string;
+    label: string;
+  } | null;
   cards: {
     region: TableauSlotCard | null;
     departement: TableauSlotCard | null;
@@ -720,6 +726,50 @@ describe('Phase 8 — tableaux (GDD §3.C / architecture §2.5)', () => {
     expect(item.cards.departement).toBeNull();
     expect(item.cards.commune).toBeNull();
     expect(item.cards.rue).toBeNull();
+  });
+
+  it('Archi §2.5 — un tableau couronné rend son badge de semaine, un autre rend null', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+
+    const crownedRes = await postTableau(cookie, set, 'Tableau couronné');
+    expect(crownedRes.status).toBe(201);
+    const crowned = (await crownedRes.json()) as { tableau: CreatedTableau };
+
+    const plainRes = await postTableau(cookie, set, 'Tableau sans badge');
+    expect(plainRes.status).toBe(201);
+    const plain = (await plainRes.json()) as { tableau: CreatedTableau };
+
+    await db
+      .insertInto('user_badges')
+      .values({
+        user_id: userId,
+        period_kind: 'WEEK',
+        period_label: '2026-W49',
+        badge_key: 'OR',
+        source_tableau_id: crowned.tableau.id,
+      })
+      .execute();
+
+    const res = await authFetch('/api/v1/tableaux', {}, cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { items: TableauListItem[] };
+    expect(body.items).toHaveLength(2);
+
+    const byId = new Map(body.items.map((item) => [item.id, item]));
+    const crownedItem = byId.get(crowned.tableau.id);
+    const plainItem = byId.get(plain.tableau.id);
+    if (crownedItem === undefined || plainItem === undefined) {
+      throw new Error('attendu les deux tableaux dans la liste');
+    }
+
+    expect(crownedItem.badge).not.toBeNull();
+    expect(crownedItem.badge?.key).toBe('OR');
+    expect(crownedItem.badge?.periodKind).toBe('WEEK');
+    expect(crownedItem.badge?.periodLabel).toBe('2026-W49');
+    expect(crownedItem.badge?.label).toBe('S49 2026');
+
+    expect(plainItem.badge).toBeNull();
   });
 });
 

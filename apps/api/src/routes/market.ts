@@ -3,6 +3,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
+import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import {
   type CardAssets,
   cardNomKey,
@@ -12,6 +13,7 @@ import {
 } from '../services/draw';
 import { emitNotification } from '../services/notifications';
 import { expireOffersForUser, findOpenOfferForCard } from '../services/trade';
+import { badgeSchema } from './cards';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
@@ -46,6 +48,7 @@ const marketCardSchema = t.Object(
     blasonCredit: t.Union([t.String(), t.Null()]),
     rarity: raritySchema,
     score: t.Integer(),
+    badge: t.Union([badgeSchema, t.Null()]),
   },
   { additionalProperties: false },
 );
@@ -105,7 +108,12 @@ const LISTING_SELECT = [
 ] as const;
 
 /** Projette une ligne jointe vers la forme publique `listingSchema`. */
-function toListing(row: ListingRow, nom: string, assets: Map<string, CardAssets>) {
+function toListing(
+  row: ListingRow,
+  nom: string,
+  assets: Map<string, CardAssets>,
+  badge: CardBadge | null,
+) {
   const asset = assets.get(cardNomKey(row.cardCategory, row.cardRefCode));
   return {
     id: row.id,
@@ -124,6 +132,7 @@ function toListing(row: ListingRow, nom: string, assets: Map<string, CardAssets>
       blasonCredit: asset?.blasonCredit ?? null,
       rarity: row.cardRarity,
       score: row.cardScore,
+      badge,
     },
   };
 }
@@ -143,8 +152,14 @@ async function fetchListing(exec: Executor, listingId: string) {
   const entries = [{ category: row.cardCategory, ref_code: row.cardRefCode }];
   const noms = await resolveCardNoms(exec, entries);
   const assets = await resolveCardAssets(exec, entries);
+  const badges = await loadCardBadges(exec, [row.cardId]);
 
-  return toListing(row, noms.get(cardNomKey(row.cardCategory, row.cardRefCode)) ?? '', assets);
+  return toListing(
+    row,
+    noms.get(cardNomKey(row.cardCategory, row.cardRefCode)) ?? '',
+    assets,
+    badges.get(row.cardId) ?? null,
+  );
 }
 
 interface ListFilters {
@@ -196,10 +211,20 @@ async function queryListings(exec: Executor, filters: ListFilters) {
   const entries = rows.map((r) => ({ category: r.cardCategory, ref_code: r.cardRefCode }));
   const noms = await resolveCardNoms(exec, entries);
   const assets = await resolveCardAssets(exec, entries);
+  // Un seul appel pour les badges de toute la page : jamais une requête par annonce.
+  const badges = await loadCardBadges(
+    exec,
+    rows.map((r) => r.cardId),
+  );
 
   return {
     items: rows.map((r) =>
-      toListing(r, noms.get(cardNomKey(r.cardCategory, r.cardRefCode)) ?? '', assets),
+      toListing(
+        r,
+        noms.get(cardNomKey(r.cardCategory, r.cardRefCode)) ?? '',
+        assets,
+        badges.get(r.cardId) ?? null,
+      ),
     ),
     total: Number(countRow.total),
   };

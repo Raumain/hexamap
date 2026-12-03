@@ -1,4 +1,5 @@
 import {
+  badgePeriodLabel,
   type CommuneOdonymeRef,
   currentWeekLabel,
   evaluateTableau,
@@ -11,6 +12,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
+import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from '../services/config';
 import { cardNomKey, resolveCardNoms } from '../services/draw';
 import {
@@ -23,6 +25,7 @@ import {
   type SelectedCards,
   signatureOfSelected,
 } from '../services/tableaux';
+import { badgeSchema } from './cards';
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
@@ -71,8 +74,13 @@ const tableauCardSchema = t.Object(
   { additionalProperties: false },
 );
 
-/** Slot d'un tableau listé : une carte résolue, ou null si le slot est vide. */
-const nullableSlotCardSchema = t.Union([tableauCardSchema, t.Null()]);
+/** Carte d'un tableau listé : sa planche, plus le badge de concours qu'elle porte. */
+const listedSlotCardSchema = t.Object(
+  { ...tableauCardSchema.properties, badge: t.Union([badgeSchema, t.Null()]) },
+  { additionalProperties: false },
+);
+
+const nullableListedSlotCardSchema = t.Union([listedSlotCardSchema, t.Null()]);
 
 const linkResultSchema = t.Object(
   { key: linkKeySchema, valid: t.Boolean(), label: t.String() },
@@ -149,6 +157,16 @@ function toSlotCard(noms: Map<string, string>, slot: TableauSlot, card: CardRow)
     locked: card.locked,
     slot,
   };
+}
+
+/** Une carte de tableau listé : la planche et son badge, jamais un tableau de badges. */
+function toListedSlotCard(
+  noms: Map<string, string>,
+  slot: TableauSlot,
+  card: CardRow,
+  badge: CardBadge | null,
+) {
+  return { ...toSlotCard(noms, slot, card), badge };
 }
 
 /** Vérifie que chaque carte non nulle correspond à la catégorie de son slot. */
@@ -497,6 +515,34 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         return { items: [] };
       }
 
+      // Une seule lecture des badges de semaine pour toute la liste : la carte
+      // `(user_id, period_kind)` borne le parcours, la Map évite un N+1.
+      const badgeRows = await db
+        .selectFrom('user_badges')
+        .select(['source_tableau_id', 'badge_key', 'period_kind', 'period_label'])
+        .where('user_id', '=', user.id)
+        .where('period_kind', '=', 'WEEK')
+        .where(
+          'source_tableau_id',
+          'in',
+          tableaux.map((tableau) => tableau.id),
+        )
+        .orderBy('earned_at', 'desc')
+        .execute();
+
+      const badgesByTableau = new Map<string, CardBadge>();
+      for (const row of badgeRows) {
+        if (row.source_tableau_id === null || badgesByTableau.has(row.source_tableau_id)) {
+          continue;
+        }
+        badgesByTableau.set(row.source_tableau_id, {
+          key: row.badge_key,
+          periodKind: row.period_kind,
+          periodLabel: row.period_label,
+          label: badgePeriodLabel(row.period_kind, row.period_label),
+        });
+      }
+
       // Une seule requête `user_cards` pour toutes les cartes référencées
       // (revérifie la possession : une FK ne garantit pas l'appartenance).
       const cardIds = tableaux
@@ -519,6 +565,11 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
               .execute();
       const cardsById = new Map(cardRows.map((row) => [row.id, row]));
       const noms = await resolveCardNoms(db, cardRows);
+      // Les badges des cartes de toute la liste se lisent en un appel, comme les noms.
+      const cardBadges = await loadCardBadges(
+        db,
+        cardRows.map((row) => row.id),
+      );
 
       // Résolution des référentiels en 4 requêtes max, puis index en Map O(1).
       const regionCodes = cardRows
@@ -641,13 +692,35 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         total: tableau.score,
         alignment: evaluation.alignment,
         eligibility,
+        badge: badgesByTableau.get(tableau.id) ?? null,
         cards: {
-          region: cards.region ? toSlotCard(noms, 'REGION', cards.region) : null,
-          departement: cards.departement
-            ? toSlotCard(noms, 'DEPARTEMENT', cards.departement)
+          region: cards.region
+            ? toListedSlotCard(
+                noms,
+                'REGION',
+                cards.region,
+                cardBadges.get(cards.region.id) ?? null,
+              )
             : null,
-          commune: cards.commune ? toSlotCard(noms, 'COMMUNE', cards.commune) : null,
-          rue: cards.rue ? toSlotCard(noms, 'RUE', cards.rue) : null,
+          departement: cards.departement
+            ? toListedSlotCard(
+                noms,
+                'DEPARTEMENT',
+                cards.departement,
+                cardBadges.get(cards.departement.id) ?? null,
+              )
+            : null,
+          commune: cards.commune
+            ? toListedSlotCard(
+                noms,
+                'COMMUNE',
+                cards.commune,
+                cardBadges.get(cards.commune.id) ?? null,
+              )
+            : null,
+          rue: cards.rue
+            ? toListedSlotCard(noms, 'RUE', cards.rue, cardBadges.get(cards.rue.id) ?? null)
+            : null,
         },
       }));
 
@@ -667,12 +740,13 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
                   total: t.Integer(),
                   alignment: alignmentSchema,
                   eligibility: eligibilitySchema,
+                  badge: t.Union([badgeSchema, t.Null()]),
                   cards: t.Object(
                     {
-                      region: nullableSlotCardSchema,
-                      departement: nullableSlotCardSchema,
-                      commune: nullableSlotCardSchema,
-                      rue: nullableSlotCardSchema,
+                      region: nullableListedSlotCardSchema,
+                      departement: nullableListedSlotCardSchema,
+                      commune: nullableListedSlotCardSchema,
+                      rue: nullableListedSlotCardSchema,
                     },
                     { additionalProperties: false },
                   ),

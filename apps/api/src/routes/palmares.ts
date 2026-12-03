@@ -3,6 +3,7 @@ import { Elysia, t } from 'elysia';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { loadPalmares, loadPalmaresDay } from '../services/palmares';
+import { badgeSchema } from './cards';
 
 const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
@@ -37,6 +38,7 @@ const palmaresCardSchema = t.Object(
     score: t.Integer(),
     blasonUrl: t.Union([t.String(), t.Null()]),
     blasonCredit: t.Union([t.String(), t.Null()]),
+    badge: t.Union([badgeSchema, t.Null()]),
   },
   { additionalProperties: false },
 );
