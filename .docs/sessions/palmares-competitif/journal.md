@@ -334,3 +334,116 @@ bun test packages/spec/src (suite complète)
 
 Le lot 5 rend les deux onglets, le carnet bonus et les badges dans le web ; le lot 6 couvre le
 banc E2E. Le contrat du présent lot est figé par les deux fichiers de spec neufs.
+
+# Journal — Phase 44, lot 5 : le web
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` ·
+**Migration :** aucune · **Lot :** 5/6
+
+## Ce qui est livré
+
+- **Le Palmarès à deux onglets.** `?period=week|day`, `week` par défaut, dans l'URL et non dans
+  un état React : le retour arrière ramène à l'onglet précédent. `role="tablist"`, `aria-selected`,
+  flèches gauche/droite, `Home`/`End`, panneaux `role="tabpanel"` liés par `aria-labelledby`.
+  La Semaine rend un podium des trois premiers puis la liste complète, une entrée par joueur,
+  dans l'ordre exact du serveur ; Le Jour rend tous les ex æquo du sommet, chacun avec sa planche
+  et son badge or. Aucun tri, aucun score recalculé.
+- **`PalmaresBadge`** — un seul nœud DOM, `role="img"`, hexagone en `::before`, libellé
+  « Or — S12 2027 » construit par `badgePeriodLabel`. Trois jetons neufs `--color-medal-*`,
+  distincts des six métaux de rareté.
+- **La Planche modifiable.** `/tableau?tableau=<id>` recharge les quatre cartes de la collection
+  et enregistre par `PATCH` ; chaque ligne des Planches porte **Modifier** et **Supprimer**, la
+  suppression passant par une confirmation (`DELETE`, invalidation TanStack). Le tiroir de
+  remplacement continue d'appeler `GET /tableaux/candidates` : aucune règle de compatibilité
+  côté navigateur. Une composition couronnée affiche `retryFromPeriod` tel quel.
+- **Le carnet à deux seaux.** `bonusCharges` est rendu à part, en pions hexagonaux, sans compte à
+  rebours ; le texte donne la somme des deux seaux. `nextChargeAt` ne décrit que le seau normal.
+- **Les badges ailleurs.** Le Compte, La Vitrine et Le Cartel les groupent par métal (Or, Argent,
+  Bronze), avec la période écrite à côté du badge — jamais la couleur seule.
+- **`DESIGN_SYSTEM.md`** : §7.7 (badge de concours) et §8.11 (Le Palmarès), en fin de section,
+  sans renumérotation.
+
+## Écarts assumés
+
+- **Les actions de La Planche vivent sur Les Planches.** `/tableau` ne liste aucun tableau : la
+  suppression et le lien d'édition sont donc posés sur chaque ligne de `/tableaux`, et le mode
+  édition est porté par `/tableau?tableau=<id>`. Un seul modèle de composition, deux portes.
+- **`/compte` lit ses badges par `GET /players/:id` sur son propre identifiant** : le serveur
+  laisse un joueur lire sa vitrine même privée, et aucun contrat de compte ne porte les badges.
+  Une seule requête, aucune surface d'API nouvelle.
+- **Le badge ne descend pas dans les listes de planches** : la Rue est à 18 nœuds. Il vit sur Le
+  Cartel (26), Le Palmarès et La Vitrine.
+
+## Vérifications (Docker et navigateur)
+
+```
+bun run lint       → 400 fichiers, aucun correctif.
+bun run typecheck  → six workspaces verts, dont apps/web et le programme du service worker.
+bun run build      → build API, build web, service worker, 72 entrées de précache.
+```
+
+**Passe navigateur (règle 10).** Le worktree n'était pas servi par la pile de la session
+principale — celle-ci monte un autre arbre. Une pile de dev dédiée a donc été montée pour ce
+worktree (`localhost:5274` pour Vite, API sur `localhost:3310`, même base de développement), et
+Playwright a piloté un vrai navigateur. Onze captures à 1280 et 390 px :
+`palmares-week-1280/390`, `palmares-day-1280/390`, `tableaux-1280`, `tableaux-delete-390`,
+`tableau-edit-1280/390`, `compte-badges-1280`, `cartel-badge-1280`, `vitrine-badges-1280`, plus
+le carnet bonus et deux zooms de badge. **Zéro débordement horizontal** sur chaque page mesurée
+(`documentElement.scrollWidth - clientWidth === 0`).
+
+**Ce que les captures montrent, et qui n'est pas assertable autrement.**
+
+- **Les deux onglets se lisent.** À 1280 px, « LA SEMAINE » est frappé en laiton plein, « LE JOUR »
+  reste en encre ; à 390 px, la même barre tient sur une ligne. Le clic pousse `?period=day`, le
+  retour arrière revient à la Semaine, et la flèche droite suit — vérifié par le DOM
+  (`aria-selected`), pas seulement à l'œil.
+- **Le podium de la semaine** occupe trois cartons à 1280 px et une colonne à 390 px ; chaque
+  carton porte son badge de métal, le rang, le pseudo et le score. La liste complète reprend les
+  mêmes entrées dans l'ordre du serveur, le badge n'apparaissant que sur les trois premières.
+- **Le jour** affiche « JEUDI 3 DÉCEMBRE 2026 », « 1 JOUEUR AU SOMMET », le badge or, le pseudo et
+  la planche à 120 px. Rien ne déborde, et la planche reste lisible (nom, score, sceau).
+- **Le badge est un vrai objet, pas un point.** `captures/badge-or-zoom.png` et
+  `captures/badge-day-zoom.png` (×4) montrent la pastille sombre, son anneau de métal et
+  l'hexagone plein : l'or se lit sur la pièce **et** sur le vélin du Cartel (`cartel-badge-1280`),
+  où la ligne « Distinction » porte « Or — 03/12/2026 ».
+- **Le carnet distingue les deux seaux.** `captures/charges-bonus.png` : six puces rondes puis,
+  sous un filet, trois pions hexagonaux et « 3 charges bonus » ; le texte de tête dit
+  « 9 charges au total ». Aucun compte à rebours sur la ligne bonus. À 390 px, les deux lignes
+  tiennent sans repli moche (`captures/charges-bonus-390.png`).
+- **La Planche s'édite.** `tableau-edit-1280` montre « TABLEAU EXISTANT / Modifier votre tableau »,
+  les quatre cartes préchargées, le nom rempli et « ENREGISTRER LES MODIFICATIONS ». Le clic sur
+  ce bouton a été joué : panneau de succès, même identifiant, même total. `tableaux-1280` montre
+  **MODIFIER** et **SUPPRIMER** sous chaque planche ; `captures/tableaux-delete-390.png` montre la
+  confirmation (« Supprimer ce tableau ? », « Annuler », « Supprimer »). Le `DELETE` joué retire
+  bien le tableau de l'API.
+- **Les badges sont groupés par métal** sur Le Compte (`OR · 2`, `ARGENT · 1`) et sur La Vitrine,
+  chaque ligne écrivant le métal et la période, jamais la couleur seule.
+
+Les captures pleine grandeur vivent dans `/tmp/opencode/shots/` (hors dépôt, volume de session) ;
+les cinq preuves compactes sont versionnées dans `.docs/sessions/palmares-competitif/captures/`.
+
+## Ce que la passe navigateur a rattrapé
+
+Deux défauts qu'aucun `typecheck` n'aurait vus, et c'est la justification de la règle 10.
+
+1. **`day` arrivait en `Date`.** `@elysia/eden` ranime les chaînes ISO au décodage ; le contrat
+   déclare pourtant `day: string`. L'onglet du jour levait « Objects are not valid as a React
+   child ». Correctif unique et global : `parseDate: false` dans `lib/api.ts`, qui aligne le
+   runtime sur les types. Les six workspaces restent verts et les sept salles touchées rendent.
+2. **Le second seau affichait le bonus deux fois** (« 9 charges · 3 charges bonus » puis
+   « 3 charges bonus »). Le libellé de tête ne donne plus que la somme.
+
+## État de la base de développement
+
+La passe navigateur a semé un joueur de démonstration (`visu-…`), quatre cartes copiées d'un
+tableau de démonstration et trois badges, puis a supprimé le tableau de ce joueur par l'action
+« Supprimer » (c'était la preuve). Les dates des tableaux « Démo — » ont été avancées à la semaine
+courante pour obtenir un podium, et quelques révélations ont été datées du jour pour l'onglet Le
+Jour. Base de développement uniquement, aucune migration, aucun impact sur la base de test ni sur
+la base E2E. `.docs/03-active-task.md` n'a pas été modifié.
+
+## Suite
+
+Le lot 6 couvre le banc E2E : deux onglets, podium semé, badge sur La Vitrine, modification et
+suppression, charge bonus, ex æquo du jour et budget de 18 nœuds. `ci:check` et le banc appartiennent
+au lanceur et au lot 6, pas à ce lot.

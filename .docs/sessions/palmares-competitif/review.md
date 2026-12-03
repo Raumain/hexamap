@@ -340,3 +340,98 @@ bun test packages/spec/src   (suite complète, après le gros du lot)
 
 [palmares] battement au repos : 4,7 ms isolé, 0,9–1,1 ms en suite complète.
 ```
+
+---
+
+# Revue — Phase 44, lot 5 (le web)
+
+> Relecture hostile du diff après `lint`, `typecheck` et `build` verts, et après une passe
+> navigateur réelle (Playwright sur une pile de dev montée pour ce worktree). Verdict :
+> **prêt à livrer**, les cinq défauts trouvés en cours de route ont été corrigés avant la
+> relecture finale.
+
+## Contrôle du périmètre
+
+`git status` des fichiers touchés : uniquement `apps/web/src/**`, `DESIGN_SYSTEM.md` et
+`.docs/sessions/palmares-competitif/`. **Aucun** fichier de `apps/api`, `packages/db`,
+`packages/shared`, `packages/spec`, `packages/e2e` (les scripts de capture ont été supprimés
+après usage), aucune migration, `.docs/03-active-task.md` et `ROADMAP.md` intacts,
+`routeTree.gen.ts` non modifié à la main.
+
+## Critères d'acceptation
+
+| # | Critère | État |
+| :--- | :--- | :--- |
+| 1 | Deux onglets accessibles, reflétés dans l'URL | **Tenu** — `?period=week|day`, `role="tablist"`, `aria-selected`, `aria-controls`, flèches + Home/End ; clic → URL, retour arrière → onglet précédent (vérifié au navigateur). |
+| 2 | Podium de la semaine et tous les premiers du jour, sans tri navigateur | **Tenu** — `items.slice(0,3)` pour la mise en scène, `<ol>` complet dans l'ordre du serveur ; le jour rend tous les `items` (tous `rank: 1`). Aucun `sort`. |
+| 3 | `PalmaresBadge` à un seul nœud, nommé, trois jetons dans `styles.css` | **Tenu** — un `<span role="img">`, hexagone en `::before`, `aria-label` « Or — S49 2026 » / « Or — 03/12/2026 » vérifié dans le DOM ; `--color-medal-or|argent|bronze` déclarés une fois. |
+| 4 | Modifier / supprimer, confirmation, `/tableaux/candidates` réutilisé | **Tenu** — `PATCH` depuis `/tableau?tableau=<id>`, `DELETE` confirmé depuis `/tableaux`, invalidation `tableauxListQueryKey` ; le tiroir n'a pas changé d'appel. |
+| 5 | Composition verrouillée affiche sa semaine de retour, sans calcul local | **Tenu** — `retryFromPeriod` interpolé tel quel (`eligibilityLockedLabel`), jamais recalculé. |
+| 6 | Le carnet distingue le seau bonus, sans compte à rebours | **Tenu** — second groupe de pions hexagonaux, « 9 charges au total » + « 3 charges bonus », pas de `role="timer"` sur le bonus. |
+| 7 | Compte et Vitrine affichent les badges groupés par métal | **Tenu** — groupes Or/Argent/Bronze dans l'ordre fixe, groupes vides omis, métal écrit. |
+| 8 | Aucune planche compacte ne gagne de nœud | **Tenu par construction** — le badge n'est monté que sur Le Palmarès, Le Cartel, Le Compte, La Vitrine ; aucune planche compacte n'a été modifiée (les quatre gabarits sont inchangés). |
+| 9 | `lint` et `typecheck` verts, rendu regardé au navigateur | **Tenu** — voir les mesures ; 11 captures, 0 débordement horizontal. |
+| 10 | Au moins un commit | **Tenu** — voir le journal. |
+
+## Défauts trouvés et corrigés (avant la relecture finale)
+
+1. **`Date` au lieu de chaînes — bloquant, corrigé.** `@elysia/eden` convertit au décodage les
+   chaînes qui ressemblent à une date. `palmares.day` (`2026-12-03`) arrivait donc en `Date`
+   dans le navigateur : `palmaresDayLabel` ne reconnaissait plus son entrée et rendait l'objet,
+   ce qui levait « Objects are not valid as a React child ». Le même piège cassait le libellé
+   `periodLabel` d'un badge quotidien. **Correctif : `parseDate: false`** sur le client Eden
+   (`lib/api.ts`) — le contrat déclare des chaînes ISO, le client les garde, et `new Date(...)`
+   n'est appelé qu'aux points qui en ont besoin. Aucune surface ne lisait un `Date` implicite :
+   toutes les occurrences passent déjà par `new Date(...)`.
+2. **Liens vers `/tableau` sans `search` — bloquant, corrigé.** `validateSearch` rend le champ
+   obligatoire pour le routeur ; les deux `Link` de `/tableaux` ne le fournissaient pas
+   (`TS2741`). Le champ est désormais **facultatif** (`{ tableau?: string }`) et les liens
+   passent `search={{}}`.
+3. **Le total du carnet répétait le bonus — corrigé.** La première version affichait
+   « 9 charges · 3 charges bonus » **et** une seconde ligne « 3 charges bonus ». Le libellé
+   donne maintenant la somme seule (« 9 charges au total »), le détail vivant sur sa ligne.
+4. **Le bronze échouait au contraste — corrigé.** `#8a5a34` sur la pastille teintée donnait
+   **2,81:1** pour l'hexagone, sous le 3:1 d'un glyphe porteur de sens. `#a06a3c` donne
+   **3,48:1** hexagone/pastille et **3,70:1** métal/vélin. L'or et l'argent étaient au-dessus.
+5. **Deux helpers morts — supprimés.** `palmaresWeekCountLabel` et `eligibilityEligibleLabel`
+   n'avaient aucun appelant.
+
+## Points examinés et jugés non bloquants
+
+- **Les actions vivent sur `/tableaux`, pas sur `/tableau`.** `/tableau` ne liste aucun tableau :
+  le mode édition est porté par `?tableau=<id>` et les actions par chaque ligne des Planches.
+  C'est le seul découpage cohérent avec les deux salles existantes.
+- **Le badge du podium et celui de la ligne 1 portent le même `aria-label`** (« Or — S49 2026 ») :
+  deux contextes distincts, aucune information dupliquée à l'oreille dans une même région.
+- **`/compte` interroge `GET /players/:id` sur son propre identifiant.** Le serveur laisse un
+  joueur lire sa vitrine même privée ; aucun contrat de compte ne porte les badges, et ce lot
+  n'a pas le droit d'en ajouter un.
+- **`parseDate: false` est un changement global** du client Eden. Il aligne le runtime sur les
+  types déclarés et supprime une classe entière de bugs ; il est vérifié par `typecheck`, par le
+  rendu des sept salles touchées et par la relecture de chaque usage de date.
+- **Le seau bonus n'est pas plafonné** : le rendu ne dessine que `bonusCharges` pions, sans
+  `cap` ; un gain de 12 charges affiche 12 hexagones et la ligne le dit.
+- **`aria-live` du compte à rebours inchangé** (`off`) : le carnet ne parle pas à chaque tic.
+
+## Vérifications
+
+```
+bun run lint       → 400 fichiers, aucun correctif.
+bun run typecheck  → six workspaces verts (dont apps/web et le programme du service worker).
+bun run build      → build API, build web, service worker ; 72 entrées de précache.
+```
+
+Passe navigateur (Playwright, pile de dev montée sur ce worktree, `http://localhost:5274`) :
+onze captures à 1280 et 390 px — `palmares-week-1280/390`, `palmares-day-1280/390`,
+`tableaux-1280`, `tableaux-delete-390`, `tableau-edit-1280/390`, `compte-badges-1280`,
+`cartel-badge-1280`, `vitrine-badges-1280`, plus le carnet bonus et deux zooms de badge.
+**Zéro débordement horizontal** sur chaque page mesurée. Interactions vérifiées en plus :
+clic d'onglet → `?period=day`, retour arrière → onglet Semaine, flèche droite → Jour ;
+`PATCH` depuis La Planche → panneau de succès ; `DELETE` confirmé → le tableau disparaît de
+l'API et de la liste.
+
+## Verdict
+
+**Prêt à livrer.** Aucun défaut *deal-breaker* restant. Réserve unique : le banc E2E complet et
+`ci:check` appartiennent au lanceur (lot 6), et la base de développement a été servie par une
+pile dédiée à ce worktree, pas par la pile de la session principale.

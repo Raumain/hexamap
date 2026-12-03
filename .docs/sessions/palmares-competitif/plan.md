@@ -288,3 +288,73 @@ docker compose --profile tools run --rm -e TEST_DATABASE_URL=…/hexamap_test_44
 - **L'ordonnanceur n'est jamais monté par `app.ts`**, sinon chaque spec ferait tourner une horloge.
 - **La Sonnette** exige le prédicat `bonus_charges = 0` dans la requête elle-même : un index
   partiel ne filtre pas les lignes, il ne fait qu'accélérer la lecture.
+
+---
+
+# Plan — Phase 44, lot 5 : le web
+
+**Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` · **Migration :** aucune ·
+**Lot :** 5/6
+
+## Objectif
+
+Ouvrir Le Palmarès aux deux onglets, poser le badge de concours à un seul nœud, rendre un tableau
+modifiable et supprimable, montrer le seau bonus du carnet et grouper les badges sur Le Compte et
+La Vitrine. Aucun fichier d'API, de base, de spec ou de banc : ce lot consomme le contrat figé par
+les lots 2 à 4.
+
+## Fichiers touchés
+
+| Fichier | Nature |
+| :--- | :--- |
+| `apps/web/src/routes/palmares.tsx` | deux onglets, podium, jour |
+| `apps/web/src/lib/palmares.ts` | `period`, forme de réponse du lot 4, type de badge |
+| `apps/web/src/content/palmares.ts` | libellés des onglets, du podium et du jour |
+| `apps/web/src/components/ui/palmares-badge.tsx` | neuf — un seul nœud |
+| `apps/web/src/styles.css` | trois jetons `--color-medal-*`, `.palmares-badge` |
+| `apps/web/src/routes/tableau.tsx` | mode édition (`?tableau=<id>`), `PATCH` |
+| `apps/web/src/routes/tableaux.tsx` | actions Modifier / Supprimer, confirmation |
+| `apps/web/src/lib/tableaux.ts` | `updateTableau`, `deleteTableau`, badge d'éligibilité |
+| `apps/web/src/components/charges-meter.tsx` | second seau, sans compte à rebours |
+| `apps/web/src/routes/compte.tsx` | badges groupés par métal |
+| `apps/web/src/routes/players.$playerId.tsx` | badges groupés par métal |
+| `DESIGN_SYSTEM.md` | nomenclature des onglets et du badge, en fin de section |
+
+## Ordre des étapes
+
+1. **Le badge d'abord.** `styles.css` : trois jetons à la fin du groupe des couleurs, puis
+   `.palmares-badge` en `@layer components` (hexagone en `::before`, `display: grid` pour résister
+   aux utilitaires). `palmares-badge.tsx` : un seul nœud, `role="img"`, `aria-label` fourni par
+   `badgePeriodLabel`.
+2. **Le type de badge dans le client.** Vérifier que `apps/web/src/lib/palmares.ts` et
+   `lib/player-profile.ts` portent les champs du lot 4 (`period`, `day`, `card`, `badges`,
+   `retryFromPeriod`) ; sinon les ajouter sans toucher à l'API.
+3. **Le Palmarès.** Onglets accessibles dans l'URL (`?period=week|day`) par `validateSearch`,
+   podium des trois premiers (semaine) / toutes les entrées du jour, une par joueur, sans tri.
+4. **La Planche et Les Planches.** Mode édition par `?tableau=<id>` (préchargement des quatre
+   cartes, `PATCH`), suppression avec confirmation (`DELETE`), invalidation TanStack.
+   `/tableaux/candidates` reste l'unique source de compatibilité.
+5. **Le carnet.** `bonusCharges` rendu comme un second seau, distinct, sans décompte.
+6. **Le Compte et La Vitrine.** Badges groupés par métal, période écrite par `badgePeriodLabel`.
+7. **`DESIGN_SYSTEM.md`** : deux onglets et badge, en fin de §8.
+8. **Vérification navigateur** puis commits par surface.
+
+## Vérification
+
+```sh
+docker compose --profile tools run --rm dev bun run lint
+docker compose --profile tools run --rm dev bun run typecheck
+docker compose --profile tools run --rm dev bun run build
+```
+
+Captures à 1280 px et 390 px, en clair et en sombre, des deux onglets, du podium, du badge, des
+actions de La Planche et du carnet bonus. `ci:check` et le banc E2E appartiennent au lanceur et au
+lot 6.
+
+## Points de vigilance
+
+- **Aucun recalcul** : rang, score, multiplicateur et éligibilité viennent du serveur.
+- **Aucun badge sur la planche compacte** : la Rue est déjà à 18 nœuds.
+- **Le badge compte un nœud**, l'hexagone est un `::before`.
+- **L'onglet vit dans l'URL** et le retour arrière doit fonctionner.
+- **Le seau bonus n'a pas de compte à rebours** : `nextChargeAt` ne décrit que le seau normal.
