@@ -684,6 +684,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           { additionalProperties: false },
         ),
         401: errorSchema,
+        503: errorSchema,
       },
     },
   )
@@ -804,6 +805,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         400: errorSchema,
         401: errorSchema,
         403: errorSchema,
+        503: errorSchema,
       },
     },
   )
@@ -966,6 +968,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         401: errorSchema,
         403: errorSchema,
         404: errorSchema,
+        503: errorSchema,
       },
     },
   )

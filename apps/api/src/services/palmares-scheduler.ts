@@ -82,9 +82,15 @@ export async function runPalmaresSweep(deps: PalmaresSweepDeps): Promise<Palmare
         if (known.has(`WEEK:${label}`)) {
           continue;
         }
-        const outcome = await settleWeek(deps.db, label, now);
-        if (outcome.settled) {
-          weeksSettled += 1;
+        try {
+          const outcome = await settleWeek(deps.db, label, now);
+          if (outcome.settled) {
+            weeksSettled += 1;
+          }
+        } catch (error) {
+          // Une période en échec ne doit pas affamer les suivantes : le battement
+          // suivant la retentera, et le verrou est rendu dans le `finally`.
+          console.error(`[palmares] semaine non réglée ${label}`, error);
         }
       }
 
@@ -95,9 +101,13 @@ export async function runPalmaresSweep(deps: PalmaresSweepDeps): Promise<Palmare
         if (label === today || known.has(`DAY:${label}`)) {
           continue;
         }
-        const outcome = await settleDay(deps.db, label, now);
-        if (outcome.settled) {
-          daysSettled += 1;
+        try {
+          const outcome = await settleDay(deps.db, label, now);
+          if (outcome.settled) {
+            daysSettled += 1;
+          }
+        } catch (error) {
+          console.error(`[palmares] jour non réglé ${label}`, error);
         }
       }
 
