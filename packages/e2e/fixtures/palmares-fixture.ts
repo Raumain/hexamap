@@ -273,9 +273,27 @@ try {
         ref_code: DAY_COMMUNE_CODE,
         rarity: 'MYTHIQUE',
         score: DAY_SCORE,
+        // Fusion + badge : la carte gagnante porte déjà son sceau de concours,
+        // elle porte aussi la marque de fonte (deux sceaux dans le même pied).
+        source: 'CRAFT',
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+
+    // Le badge du jour est posé sur la carte elle-même (`source_card_id`) : c'est
+    // lui qui descend sur la planche du gagnant, pas seulement dans la feuille.
+    await db
+      .insertInto('user_badges')
+      .values({
+        user_id: player.id,
+        period_kind: 'DAY',
+        period_label: dayLabel,
+        badge_key: 'OR',
+        source_tableau_id: null,
+        source_card_id: card.id,
+        earned_at: now,
+      })
+      .execute();
 
     const ticket = await db
       .insertInto('tickets')

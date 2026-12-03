@@ -378,8 +378,8 @@ test('palmarès compétitif — le jour réunit les ex æquo du sommet', async (
     ).toBeVisible();
   }
 
-  // Les planches du jour restent des planches ordinaires : le badge du concours
-  // vit à côté d'elles, jamais dedans, et le budget de 18 nœuds s'y applique.
+  // Le badge du concours descend sur la planche du gagnant : le budget s'élargit
+  // d'un seul nœud (le sceau), donc ≤ 19 sur une planche badgée, ≤ 18 sinon.
   const counts = await list.locator('article.exhibit').evaluateAll((elements) =>
     elements.map((element) => {
       const descendants = element.querySelectorAll('*').length;
@@ -387,12 +387,19 @@ test('palmarès compétitif — le jour réunit les ex æquo du sommet', async (
       return {
         name: (element.querySelector('h3')?.textContent ?? '').trim(),
         nodes: descendants + 1 - svgInternals,
+        badged: element.querySelector('.palmares-badge') !== null,
+        crafted: element.querySelector('.craft-seal') !== null,
       };
     }),
   );
   expect(counts.length).toBeGreaterThanOrEqual(2);
+  // Budget §4.9 : ≤ 18 ordinaire, ≤ 19 badgée, ≤ 20 badgée + marque de fonte.
   for (const plate of counts) {
-    expect(plate.nodes, `planche « ${plate.name} » : ${plate.nodes} nœuds`).toBeLessThanOrEqual(18);
+    const limit = plate.badged ? (plate.crafted ? 20 : 19) : 18;
+    expect(
+      plate.nodes,
+      `planche « ${plate.name} » : ${plate.nodes} nœuds (limite ${limit})`,
+    ).toBeLessThanOrEqual(limit);
   }
 
   await test.info().attach('palmares-jour', {
@@ -401,9 +408,10 @@ test('palmarès compétitif — le jour réunit les ex æquo du sommet', async (
   });
 });
 
-test('palmarès compétitif — le badge est sur La Vitrine, jamais sur une planche compacte', async ({
+test('palmarès compétitif — le badge se lit sur la planche du gagnant du jour', async ({
   page,
 }) => {
+  // La feuille des badges reste la surface nominative de la semaine.
   await page.goto('/players/e2e-podium-or');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
@@ -414,31 +422,51 @@ test('palmarès compétitif — le badge est sur La Vitrine, jamais sur une plan
     .last();
   await expect(badges, 'la feuille des badges doit être montée').toBeVisible();
 
-  const weekLabel = currentWeekLabel();
-  const period = badgePeriodLabel('WEEK', weekLabel);
+  const weekPeriod = badgePeriodLabel('WEEK', currentWeekLabel());
   await expect(badges.locator('[data-metal]').first()).toHaveAttribute(
     'aria-label',
-    `Or — ${period}`,
+    `Or — ${weekPeriod}`,
   );
-  await expect(badges.getByText(`Or · ${period}`)).toBeVisible();
 
-  // Aucun badge descendu dans une planche compacte : la planche Rue est déjà à
-  // 18 nœuds, et le budget est verrouillé par le banc.
-  for (const plate of await compactPlates(page).all()) {
-    await expect(plate.locator('[data-metal]')).toHaveCount(0);
-  }
+  // Revirement assumé de la phase : le badge descend sur la planche du gagnant
+  // du jour. Une planche = un sceau, et il porte la période de sa carte.
+  const day = await readPalmares(page, 'day');
+  expect(day.day, 'la réponse du jour doit porter sa date').not.toBeNull();
+  const dayPeriod = badgePeriodLabel('DAY', day.day ?? '');
 
-  await page.goto('/collection');
+  await page.goto('/palmares?period=day');
+  await expect(page.getByRole('heading', { name: 'Le sommet du jour' })).toBeVisible();
+
+  const list = page
+    .locator('section', {
+      has: page.getByRole('heading', { name: 'Le sommet du jour' }),
+    })
+    .last();
+  const winner = list.locator('ol > li', { has: page.getByText('e2e-podium-or', { exact: true }) });
+  await expect(winner, 'le gagnant du jour doit être listé').toHaveCount(1);
+
+  const winnerPlate = winner.locator('article.exhibit').first();
+  await expect(winnerPlate).toBeVisible();
   await expect(
-    page.getByRole('table', { name: 'Liste des cartes de votre collection' }),
-  ).toBeVisible();
-  const plates = compactPlates(page);
-  expect(await plates.count()).toBeGreaterThan(0);
-  for (const plate of await plates.all()) {
-    await expect(plate.locator('[data-metal]')).toHaveCount(0);
+    winnerPlate.locator('.palmares-badge'),
+    'la planche du gagnant doit porter son badge',
+  ).toHaveCount(1);
+  await expect(winnerPlate.locator('.palmares-badge')).toHaveAttribute(
+    'aria-label',
+    `Or — ${dayPeriod}`,
+  );
+
+  // Une planche ordinaire, sans distinction, n'en porte aucun — le budget
+  // reprend à 18 nœuds et la preuve est le comptage de nœuds plus haut.
+  await page.goto('/palmares?period=week');
+  await expect(page.getByRole('heading', { name: 'Podium de la semaine' })).toBeVisible();
+  const weekPlates = compactPlates(page);
+  expect(await weekPlates.count()).toBeGreaterThan(0);
+  for (const plate of await weekPlates.all()) {
+    await expect(plate.locator('.palmares-badge')).toHaveCount(0);
   }
 
-  await test.info().attach('vitrine-badge', {
+  await test.info().attach('palmares-planche-badge', {
     body: await page.screenshot(),
     contentType: 'image/png',
   });
@@ -740,4 +768,150 @@ test('palmarès compétitif — le seau bonus est distinct et se consomme avant'
 
   const restored = await readCharges(page);
   expect(restored.bonusCharges, 'le carnet est rendu à son état de repos').toBe(0);
+});
+
+test('palmarès compétitif — une planche Rue fondue et badgée tient dans le budget', async ({
+  page,
+}) => {
+  // Le cas le plus serré du produit : la Rue est la planche la plus dense, et
+  // elle porte ici **deux** distinctions (le sceau de fonte de L'Atelier et le
+  // badge du Palmarès). On mesure les trois états côte à côte sur la même rue,
+  // plutôt que de supposer l'écart : ≤ 18 ordinaire, ≤ 19 badgée, ≤ 20 les deux.
+  const userId = await currentUserId(page);
+  const odonyme = await db
+    .selectFrom('ref_odonymes')
+    .select(['id', 'nom_affichage'])
+    .where('nom_normalise', '=', 'e2e-rue-inhabituelle-0')
+    .executeTakeFirstOrThrow();
+
+  const dayLabels = ['2020-01-01', '2020-01-02'] as const;
+  // Un retry ne doit pas retrouver les badges de mesure : ils sont signés par
+  // leur période (jours fictifs, jamais ceux du banc).
+  await db
+    .deleteFrom('user_badges')
+    .where('user_id', '=', userId)
+    .where('period_kind', '=', 'DAY')
+    .where('period_label', 'in', [...dayLabels])
+    .execute();
+
+  const plain = await db
+    .insertInto('user_cards')
+    .values({
+      user_id: userId,
+      category: 'RUE',
+      ref_code: odonyme.id,
+      rarity: 'MYTHIQUE',
+      score: 1,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  const badged = await db
+    .insertInto('user_cards')
+    .values({
+      user_id: userId,
+      category: 'RUE',
+      ref_code: odonyme.id,
+      rarity: 'INHABITUELLE',
+      score: 2,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  const crafted = await db
+    .insertInto('user_cards')
+    .values({
+      user_id: userId,
+      category: 'RUE',
+      ref_code: odonyme.id,
+      rarity: 'RARE',
+      score: 3,
+      source: 'CRAFT',
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  await db
+    .insertInto('user_badges')
+    .values([
+      {
+        user_id: userId,
+        period_kind: 'DAY',
+        period_label: dayLabels[0],
+        badge_key: 'OR',
+        source_card_id: badged.id,
+      },
+      {
+        user_id: userId,
+        period_kind: 'DAY',
+        period_label: dayLabels[1],
+        badge_key: 'OR',
+        source_card_id: crafted.id,
+      },
+    ])
+    .execute();
+
+  await page.goto(`/collection?q=${encodeURIComponent(odonyme.nom_affichage)}`);
+
+  // Le Cadastre charge sa table après le rendu de la route : attendre la planche
+  // fondue évite de compter une page encore vide.
+  const craftPlate = page.locator('article.exhibit[data-source="CRAFT"]').first();
+  await expect(craftPlate).toBeVisible();
+
+  const plates = await page
+    .locator('article.exhibit:not([aria-hidden="true"])')
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const descendants = element.querySelectorAll('*').length;
+        const svgInternals = element.querySelectorAll('svg *').length;
+        return {
+          nodes: descendants + 1 - svgInternals,
+          badged: element.querySelector('.palmares-badge') !== null,
+          crafted: element.querySelector('.craft-seal') !== null,
+        };
+      }),
+    );
+
+  const plainPlate = plates.find((plate) => !plate.badged && !plate.crafted);
+  const badgedPlate = plates.find((plate) => plate.badged && !plate.crafted);
+  const craftedPlate = plates.find((plate) => plate.crafted);
+
+  expect(plainPlate, 'la planche de référence doit être rendue').toBeDefined();
+  expect(badgedPlate, 'la planche badgée doit être rendue').toBeDefined();
+  expect(craftedPlate, 'la planche fondue doit être rendue').toBeDefined();
+  expect(craftedPlate?.badged, 'la planche fondue porte aussi son badge').toBe(true);
+
+  console.log(
+    `[e2e] nœuds Rue — ordinaire ${plainPlate?.nodes}, badgée ${badgedPlate?.nodes}, ` +
+      `fondue+badgée ${craftedPlate?.nodes}`,
+  );
+
+  await expect(craftPlate.locator('.craft-seal')).toHaveCount(1);
+  await expect(craftPlate.locator('.palmares-badge')).toHaveCount(1);
+  await expect(craftPlate.locator('[data-metal]')).toHaveAttribute(
+    'aria-label',
+    `Or — ${badgePeriodLabel('DAY', dayLabels[1])}`,
+  );
+
+  expect(plainPlate?.nodes ?? 99, 'une planche ordinaire tient en 18 nœuds').toBeLessThanOrEqual(
+    18,
+  );
+  expect(badgedPlate?.nodes ?? 99, 'une planche badgée tient en 19 nœuds').toBeLessThanOrEqual(19);
+  expect(
+    craftedPlate?.nodes ?? 99,
+    'une planche fondue et badgée tient en 20 nœuds',
+  ).toBeLessThanOrEqual(20);
+
+  // Nettoyage : les cartes et badges de mesure ne survivent pas au cas.
+  await db
+    .deleteFrom('user_badges')
+    .where('user_id', '=', userId)
+    .where('period_kind', '=', 'DAY')
+    .where('period_label', 'in', [...dayLabels])
+    .execute();
+  await db
+    .deleteFrom('user_cards')
+    .where('user_id', '=', userId)
+    .where('id', 'in', [plain.id, badged.id, crafted.id])
+    .execute();
 });
