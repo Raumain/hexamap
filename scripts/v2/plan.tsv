@@ -1,7 +1,13 @@
 # Plan de la v2 — une ligne par phase, exécutée par `scripts/v2/run.sh`.
-# Colonnes : wave<TAB>phase<TAB>slug<TAB>branche<TAB>migration<TAB>statut
+# Colonnes : wave<TAB>phase<TAB>slug<TAB>branche<TAB>migration<TAB>statut<TAB>etapes
 #
-# Le lanceur lit SIX champs exactement : une septième colonne décalerait `statut`.
+# `etapes` est une SEPTIÈME colonne optionnelle : le nombre de sessions successives que la
+# phase se joue, dans le même worktree et sur la même branche (1 quand la colonne est absente
+# ou vide). Les lignes à six colonnes restent valides et inchangées : une phase sans `etapes`
+# lit `prompts/<phase>.md` et journalise `session-<phase>-<slug>.log`. Une phase à plusieurs
+# sous-étapes lit `prompts/<phase>-<n>.md`, journalise `session-<phase>-<n>-<slug>.log`, et
+# chaque sous-étape doit commiter au moins une fois — sinon la phase s'arrête.
+#
 # Une vague joue ses phases par lots de `--parallel`, et tous ses lots s'accumulent dans
 # la même branche `feat/v2-wave-<n>`.
 #
@@ -27,3 +33,4 @@
 6	41	atelier	feat/v2-41-atelier	0018_card_source	ready
 7	42	palmares	feat/v2-42-palmares	0019_tableau_score	ready
 8	43	sonnette	feat/v2-43-sonnette	0020_push	ready
+9	44	palmares-competitif	feat/v2-44-palmares-competitif	0025_palmares_competitif	ready	6
