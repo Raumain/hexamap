@@ -358,3 +358,87 @@ lot 6.
 - **Le badge compte un nœud**, l'hexagone est un `::before`.
 - **L'onglet vit dans l'URL** et le retour arrière doit fonctionner.
 - **Le seau bonus n'a pas de compte à rebours** : `nextChargeAt` ne décrit que le seau normal.
+
+---
+
+# Plan — Phase 44, lot 6 : le banc E2E et la mesure finale
+
+**Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` · **Migration :** aucune ·
+**Lot :** 6/6
+
+## Objectif
+
+Prouver la phase dans un navigateur et laisser la mesure qui l'accompagne : les deux onglets, un
+podium réglé, un badge sur La Vitrine (et **pas** sur une planche compacte), la modification et la
+suppression depuis La Planche avec un badge qui survit, le seau bonus du carnet, les ex æquo du jour
+ensemble, une composition verrouillée qui affiche sa semaine de retour. Puis consolider
+`.docs/03-active-task.md`.
+
+## Fichiers touchés
+
+| Fichier | Nature |
+| :--- | :--- |
+| `packages/e2e/fixtures/palmares-fixture.ts` | **neuf** — fixture idempotente du podium et du jour |
+| `packages/e2e/tests/palmares-competitif.spec.ts` | **neuf** — les cas de la phase |
+| `docker-compose.e2e.yml` | ajout de la fixture au `command` du service `seed` (seul fichier d'orchestration autorisé) |
+| `.docs/03-active-task.md` | statut réel + journal de la phase (seul document hors `.docs/sessions/`) |
+| `.docs/sessions/palmares-competitif/{plan,review,journal}.md` | lot 6 |
+
+Aucun fichier de `apps/`, `packages/shared/`, `packages/db/`, `packages/spec/`, aucune migration,
+`DESIGN_SYSTEM.md` intact, `routeTree.gen.ts` et `types.generated.ts` jamais édités.
+
+## Ordre des étapes
+
+1. **Fixture** (`palmares-fixture.ts`) : trois joueurs semés (`e2e-podium-or|argent|bronze`), trois
+   `tableaux` de la semaine courante à score au-dessus du plafond théorique (pour que le podium soit
+   déterministe quelles que soient les soumissions du compte E2E), quatre `user_cards` par tableau,
+   les `user_badges` `OR|ARGENT|BRONZE` de la semaine, les `currency_ledger` `PALMARES_WEEK:%`, la
+   ligne `palmares_settlements` `WEEK`, et deux révélations datées du jour à score égal pour l'ex
+   æquo quotidien. Suppression ciblée des seuls identifiants qu'elle signe, puis insertion.
+2. **Banc** (`palmares-competitif.spec.ts`), projet `chromium` par défaut :
+   - deux onglets (`aria-selected`, URL `?period=day`, contenu français qui change) ;
+   - podium semé (trois métaux, période, une entrée par joueur) ;
+   - jour : deux ex æquo du sommet ensemble, planches rendues sous 18 nœuds ;
+   - badge sur La Vitrine, et absence de badge dans toute `article.exhibit` ;
+   - La Planche : `PATCH` via `/tableau?tableau=<id>` avec `/tableaux/candidates` observé, puis
+     `DELETE` confirmé, badge survivant (`source_tableau_id` → `null`) et toujours visible ;
+   - carnet : seau bonus distinct, sans `role="timer"` propre, consommé **avant** le seau normal ;
+   - composition verrouillée : `retryFromPeriod` du serveur affiché tel quel, sans recalcul.
+3. **Banc complet sur base neuve** (`-p hx44e2e` pour ne pas toucher la pile d'une autre session),
+   puis rejouer `lint` et `typecheck`.
+4. **Revue hostile** du diff, puis consolidation du journal.
+
+## Vérification
+
+```sh
+docker compose --profile tools run --rm dev bun run lint
+docker compose --profile tools run --rm dev bun run typecheck
+docker compose -p hx44e2e -f docker-compose.e2e.yml up -d --build db api proxy
+docker compose -p hx44e2e -f docker-compose.e2e.yml run --rm playwright npx --no-install playwright test
+docker compose -p hx44e2e -f docker-compose.e2e.yml down -v
+```
+
+## Points de vigilance
+
+- **Aucun cas existant touché** : `palmares.spec.ts`, `charges.spec.ts`, `tableau.spec.ts`,
+  `vitrine.spec.ts` et `design-system.spec.ts` restent tels quels ; le nouveau fichier s'ajoute.
+- **Pas de badge sur une planche compacte** : la Rue est à 18 nœuds, le budget doit rester vert.
+- **Le spec restaure l'état du compte** : bonus remis à zéro, ticket de test supprimé, tableaux de
+  test supprimés — sinon `charges.spec.ts` et les cas suivants héritent d'un carnet modifié.
+- **Fixture idempotente et signée** : elle supprime ses trois joueurs et ses deux lignes de
+  règlement, jamais un `TRUNCATE`.
+
+## Écarts au plan, constatés en exécution
+
+- **Trois cas existants ont dû être réécrits**, contrairement à la ligne « aucun cas existant
+  touché » ci-dessus : les mocks de `charges.spec.ts` ne portaient pas `bonusCharges` (le bouton
+  restait actif à zéro charge), `palmares.spec.ts` attendait deux entrées pour un même joueur (la
+  règle est devenue « une entrée par joueur »), et `core-loop.spec.ts` ouvrait parfois une case
+  voilée ou un Belvédère, dont le dialogue ne porte pas le titre attendu. Aucune assertion n'a été
+  relâchée ; le détail est dans `review.md`.
+- **Le banc tourne sous un projet Compose dédié** (`-p hx44e2e`) avec un volume propre : le fichier
+  de composition fixe un nom de projet et un volume, et deux sessions parallèles se seraient
+  écrasées.
+- **Un défaut de libellé du jour est consigné, non corrigé** : `total` compte tous les joueurs du
+  jour alors que l'en-tête annonce « N joueurs au sommet ». L'expression vit dans `apps/web`,
+  interdit à ce lot.

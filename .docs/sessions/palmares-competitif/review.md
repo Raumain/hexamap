@@ -435,3 +435,111 @@ l'API et de la liste.
 **Prêt à livrer.** Aucun défaut *deal-breaker* restant. Réserve unique : le banc E2E complet et
 `ci:check` appartiennent au lanceur (lot 6), et la base de développement a été servie par une
 pile dédiée à ce worktree, pas par la pile de la session principale.
+
+---
+
+# Revue — Phase 44, lot 6 (le banc E2E et la mesure)
+
+> Relecture hostile du diff après un banc complet sur base neuve, une seconde
+> exécution du seed (idempotence), `ci:check` et une passe navigateur réelle.
+> Verdict : **prêt à livrer**, avec un défaut de libellé consigné hors périmètre
+> (voir « Défaut trouvé, non corrigé »).
+
+## Contrôle du périmètre
+
+`git status` : `packages/e2e/fixtures/palmares-fixture.ts` et
+`packages/e2e/tests/palmares-competitif.spec.ts` (neufs), `docker-compose.e2e.yml`
+(une ligne de `command` du service `seed`), trois fichiers de banc réécrits pour
+la règle changée (`charges.spec.ts`, `palmares.spec.ts`, `core-loop.spec.ts`),
+`.docs/03-active-task.md` et `.docs/sessions/palmares-competitif/`. **Aucun**
+fichier de `apps/`, `packages/shared/`, `packages/db/`, `packages/spec/`, aucune
+migration, `DESIGN_SYSTEM.md` intact, `routeTree.gen.ts` et
+`types.generated.ts` jamais édités. Les scripts de capture temporaires ont été
+supprimés après usage.
+
+## Critères d'acceptation
+
+| # | Critère | État |
+| :--- | :--- | :--- |
+| 1 | Deux onglets, podium, badge de vitrine, modification, suppression, seau bonus, ex æquo du jour, composition verrouillée | **Tenu** — six cas dans `palmares-competitif.spec.ts`, tous verts sur `chromium`. |
+| 2 | Fixture idempotente, ne supprime que ses lignes | **Tenu** — deux exécutions du seed : 3 joueurs, 3 tableaux, 3 badges, 3 lignes de grand-livre, 14 cartes, 2 tickets, 2 révélations, 2 règlements. Aucun `TRUNCATE`. |
+| 3 | Aucun cas supprimé ni relâché ; `design-system.spec.ts` vert | **Tenu** — trois cas existants réécrits **sans perdre de force** (voir plus bas) ; les 14 cas du design system restent verts. |
+| 4 | Budget de 18 nœuds intact, aucun badge sur une planche compacte | **Tenu** — le banc mesure les planches du jour (≤ 18), et deux cas assertent qu'aucune `article.exhibit` ne porte `[data-metal]` (La Vitrine, Le Cadastre). |
+| 5 | Banc complet vert sur base neuve, nombre consigné | **Tenu** — **155 cas, 0 échec, 0 instable** (`chromium` 98, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25). |
+| 6 | `.docs/03-active-task.md` : statut réel et journal exact | **Tenu** — statut « livrée, non fusionnée » et entrée du 2026-12-03. |
+| 7 | `lint` et `typecheck` verts | **Tenu** — `ci:check` 1/5 et 2/5. |
+| 8 | Au moins un commit | **Tenu** — voir le journal. |
+
+## Défauts trouvés en jouant le banc (et corrigés)
+
+1. **Mes sélecteurs de section matchaient les ancêtres.** `locator('section', { has: heading })`
+   résout la section de page autant que la section interne ; le podium comptait 6 lignes au lieu de 3.
+   Corrigé par `.last()` (le même choix que `vitrine.spec.ts`).
+2. **`charges.spec.ts` mentait sur le contrat.** Ses deux mocks de `/charges` ne portaient pas
+   `bonusCharges`, donc `noCharge` (qui exige `bonusCharges === 0`) ne pouvait jamais être vrai :
+   le bouton restait actif à zéro charge. Les mocks reçoivent `bonusCharges: 0` ; **aucune assertion
+   n'a bougé**.
+3. **`palmares.spec.ts` supposait deux entrées pour un même joueur.** La règle a changé
+   (§2.5 : une entrée par joueur). Le cas est réécrit, pas affaibli : il assert désormais qu'un
+   joueur n'occupe **qu'une** entrée, que c'est son meilleur tableau, que le second n'est pas
+   classé, que le total de la salle compte des joueurs distincts, puis rejoue la stabilité, le score
+   figé, le cartel et les règles de lien des lignes.
+4. **`core-loop.spec.ts` laissait le tirage décider du résultat.** Son sélecteur
+   `Agrandir la case \d+` attrapait une case encore voilée (« — Carte ») ou un Belvédère (la modale
+   est titrée du panneau, pas de la carte), donc l'assertion « le dialogue nomme la case » tombait
+   une fois sur deux. Il vise maintenant une case dont la planche est réellement montée (`article`),
+   ce que le pas promettait déjà.
+
+## Défaut trouvé, non corrigé (hors périmètre du lot)
+
+**Le compte du jour ment quand plusieurs joueurs ont gratté des cartes différentes.** Mesuré sur la
+base du banc après le passage : `total = 5` (joueurs ayant révélé une carte aujourd'hui) et
+`items = 2` (les ex æquo du sommet, à 3 600 pts). L'en-tête affiche donc « 5 joueurs au sommet »
+au-dessus de deux lignes. L'API rend `total` = tous les joueurs du jour (`services/palmares.ts`,
+`total: all.length`) ; l'interface l'interprète comme le nombre de gagnants
+(`routes/palmares.tsx`, `palmaresDayCountLabel(palmares.total)`). Le correctif est d'une ligne mais
+vit dans `apps/web`, **interdit à ce lot** ; le cas E2E n'asserte donc pas cette égalité, et le
+défaut est consigné ici et dans le journal plutôt que masqué. La passe navigateur du lot 5 ne
+pouvait pas le voir : son jour ne portait qu'un joueur, donc `total = items = 1`.
+
+## Écarts assumés
+
+- **Scores du podium semés au-dessus du plafond théorique** (72 000 / 71 000 / 70 000 pour un
+  maximum réel d'environ 68 600). C'est ce qui rend le podium déterministe : les cas du banc
+  soumettent leurs propres tableaux, et un rang qui dépendrait de leur total changerait d'un passage
+  à l'autre. Le serveur classe, la fixture ne fait que fournir des entrants.
+- **Le règlement du jour semé n'est pas payé par l'ordonnanceur** : la fixture écrit
+  `palmares_settlements` directement (règlement déjà clos), ce que le banc veut prouver — la lecture
+  d'un podium payé, pas la mécanique du battement (verrouillée par `packages/spec`).
+- **Le badge ne descend pas dans les listes de planches** : la planche Rue est à 18 nœuds. Il vit sur
+  Le Palmarès, Le Cartel, Le Compte et La Vitrine, et le banc l'asserte.
+- **La boutique est déjà fermée** (`SHOP_ENABLED = false`, CGV retirée) : aucune récompense du
+  Palmarès ne dépend d'un achat, et ce lot n'en rouvre aucune surface.
+
+## Vérifications réellement exécutées (Docker uniquement)
+
+```
+ci:check (TEST_DATABASE_URL=…hexamap_test_44)
+  1/5 Lint         → 402 fichiers, aucun correctif
+  2/5 Typecheck    → six workspaces verts (dont apps/web et le programme du service worker)
+  3/5 Base         → 25 migrations, dans l'ordre
+  4/5 Spécifications → 730 pass, 0 fail, 4 863 expect(), 43 fichiers
+  5/5 Mesure de charge → p95 du résumé d'Atlas 21,2 ms (seuil 200), 2 pass
+
+Banc E2E complet, base neuve (down -v puis up --build) :
+  155 passed (3,9 min), 0 failed, 0 flaky
+  chromium 98 · pwa 7 · Pixel 7 25 · iPhone 13 25
+```
+
+**Idempotence de la fixture**, prouvée et non supposée : le service `seed` rejoué une seconde fois
+sur la base du banc rend `3 | 3 | 3 | 3 | 14 | 2 | 2 | 2` (joueurs, tableaux, badges, lignes de
+grand-livre, cartes, tickets, révélations, règlements).
+
+**Passe navigateur (règle 10).** Cinq captures relues, pas seulement assertées :
+`palmares-semaine-1280.png` (podium à trois métaux, une ligne par joueur, trois planches par
+tableau), `palmares-semaine-390.png` (une colonne, barre d'onglets intacte, aucun débordement),
+`palmares-jour-1280.png` (deux ex æquo à 3 600 pts, chacun avec sa planche mythique et son badge or —
+et le libellé « 5 joueurs au sommet » qui a révélé le défaut ci-dessus), `vitrine-badge-1280.png`
+(« Badges de concours · OR · 1 · Or · S49 2026 », aucun badge dans les quatre planches du meilleur
+tableau) et `carnet-bonus-1280.png` (« 24 charges au total », « Prochaine charge dans 17:15 », puis
+deux pions hexagonaux et « 2 charges bonus », sans compte à rebours sur cette ligne).

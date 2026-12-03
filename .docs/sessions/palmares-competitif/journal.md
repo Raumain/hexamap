@@ -447,3 +447,98 @@ la base E2E. `.docs/03-active-task.md` n'a pas été modifié.
 Le lot 6 couvre le banc E2E : deux onglets, podium semé, badge sur La Vitrine, modification et
 suppression, charge bonus, ex æquo du jour et budget de 18 nœuds. `ci:check` et le banc appartiennent
 au lanceur et au lot 6, pas à ce lot.
+
+---
+
+# Journal — Phase 44, lot 6 : le banc E2E et la mesure finale
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` ·
+**Migration :** aucune · **Lot :** 6/6
+
+## Ce qui est livré
+
+- **`packages/e2e/fixtures/palmares-fixture.ts`** — un podium de semaine **déjà réglé** et une
+  égalité au sommet du jour, semés en SQL après le référentiel (service `seed`). Trois joueurs
+  stables (`e2e-podium-or|argent|bronze`), trois `tableaux` de la semaine courante, leurs
+  `user_badges`, trois lignes `currency_ledger PALMARES_WEEK:%`, la ligne `palmares_settlements`
+  `WEEK`, deux cartes au **même score** révélées aujourd'hui, et la ligne `DAY` correspondante.
+  Suppression ciblée de ses seuls identifiants puis insertion — **aucun `TRUNCATE`**.
+- **`packages/e2e/tests/palmares-competitif.spec.ts`** — six cas : les deux onglets (URL, ARIA,
+  retour arrière), le podium et l'entrée unique par joueur, l'ex æquo du jour (deux planches au
+  sommet, budget de 18 nœuds), le badge sur La Vitrine et son absence de toute planche compacte,
+  la modification (`PATCH`, `/tableaux/candidates` observé, score refigé) puis la suppression
+  confirmée avec un badge qui survit, la composition couronnée qui affiche la semaine de retour du
+  serveur, et le seau bonus (distinct, sans `role="timer"`, consommé **avant** le seau normal).
+- **`docker-compose.e2e.yml`** — la fixture est ajoutée à la chaîne du service `seed`, après
+  `market-fixture`.
+- **Trois cas de banc réécrits pour la règle changée** (voir la revue) : `charges.spec.ts` (mocks
+  alignés sur `bonusCharges`), `palmares.spec.ts` (une entrée par joueur, sans perte de force),
+  `core-loop.spec.ts` (le dialogue nomme une case **révélée**, plus une case voilée ou un panneau).
+- **`.docs/03-active-task.md`** — statut réel de la phase 44 et entrée de journal du jour.
+
+## Mesures exactes
+
+```
+ci:check (Docker, TEST_DATABASE_URL=…hexamap_test_44)
+  1/5 Lint           → 402 fichiers, aucun correctif
+  2/5 Typecheck      → six workspaces verts
+  3/5 Base de test   → 25 migrations, dans l'ordre
+  4/5 Spécifications → 730 pass, 0 fail, 4 863 expect(), 43 fichiers
+  5/5 Mesure de charge → p95 du résumé d'Atlas 21,2 ms (seuil 200 ms), 2 pass
+
+Banc E2E complet, base neuve :
+  155 passed (3,9 min), 0 failed, 0 flaky
+  chromium 98 · pwa 7 · Pixel 7 25 · iPhone 13 25
+```
+
+Le banc a été joué avec `-p hx44e2e` et un volume dédié (`/tmp/opencode/hx44e2e.override.yml`) pour
+ne pas toucher la pile E2E d'une autre session : le fichier de composition porte un nom de projet et
+un volume fixes.
+
+**Idempotence prouvée.** Le service `seed` rejoué une seconde fois sur la base du banc : 3 joueurs,
+3 tableaux, 3 badges, 3 lignes de grand-livre, 14 cartes, 2 tickets, 2 révélations, 2 règlements —
+aucun doublon.
+
+## Ce que le banc a rattrapé
+
+Cinq défauts, dont quatre dans le banc lui-même et un dans le produit (détaillés dans `review.md`) :
+
+1. mes sélecteurs de section matchaient les ancêtres (podium compté à 6) ;
+2. `charges.spec.ts` ne portait pas `bonusCharges` dans ses mocks, donc le bouton « Obtenir un
+   ticket » restait actif à zéro charge — un vrai défaut de fixture révélé par le second seau ;
+3. `palmares.spec.ts` attendait deux entrées pour un même joueur, ce que la phase 44 interdit ;
+4. `core-loop.spec.ts` laissait le tirage décider du résultat (case voilée ou Belvédère) ;
+5. **« N joueurs au sommet » compte tous les joueurs du jour, pas les ex æquo.** Mesuré : `total = 5`,
+   `items = 2`. Le correctif est d'une ligne mais vit dans `apps/web`, interdit à ce lot ; il est
+   consigné, non masqué.
+
+## Écarts assumés
+
+- Scores du podium semés au-dessus du plafond réel (72 000 / 71 000 / 70 000 pour ≈ 68 600) : c'est
+  ce qui rend le podium déterministe face aux tableaux que le banc soumet lui-même.
+- Le règlement semé est écrit directement dans `palmares_settlements` : le cas prouve la **lecture**
+  d'un podium payé, pas le battement de l'ordonnanceur (verrouillé par `packages/spec`).
+- Le badge ne descend pas dans les planches compactes (la Rue est à 18 nœuds) ; il vit sur Le
+  Palmarès, Le Cartel, Le Compte et La Vitrine.
+- La boutique est déjà fermée : aucune récompense du Palmarès ne dépend d'un achat.
+
+## Passe navigateur (règle 10)
+
+Cinq captures relues dans `.docs/sessions/palmares-competitif/captures/` :
+
+- `palmares-semaine-1280.png` — trois cartons de podium (or, argent, bronze), une ligne par joueur,
+  trois planches par tableau, `3 TABLEAUX CLASSÉS`, semaine `2026-W49`.
+- `palmares-semaine-390.png` — une seule colonne, la barre d'onglets reste visible, aucun
+  débordement horizontal.
+- `palmares-jour-1280.png` — deux ex æquo à 3 600 pts, planche mythique et badge or chacun ;
+  c'est aussi la capture qui a révélé « 5 joueurs au sommet » sur deux lignes.
+- `vitrine-badge-1280.png` — « Badges de concours · OR · 1 · Or · S49 2026 », et **aucun** badge dans
+  les quatre planches du meilleur tableau.
+- `carnet-bonus-1280.png` — « 24 charges au total », « Prochaine charge dans 17:15 », puis deux pions
+  hexagonaux et « 2 charges bonus », sans compte à rebours sur la ligne bonus.
+
+## Suite
+
+La phase 44 est complète sur sa branche : six lots, `0025_palmares_competitif`, `ci:check` vert, banc
+E2E vert sur base neuve. Elle n'est **pas fusionnée** ; la PR de phase appartient au lanceur, qui
+accumule la vague.

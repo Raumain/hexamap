@@ -15,10 +15,14 @@
   request ouverte. Les huit vagues sont fusionnées (#71, #72, #76, #77, #78) ou fermées avec
   explication (#73, #74, #75, dont le contenu est arrivé par `feat/v2-wave-8`).
 - **Priorité** : P1
-- **Mis à jour** : 2026-11-22
+- **Mis à jour** : 2026-12-03
 - **Branche** : `v2` — c'est elle qui porte la v2 ; `main` n'a rien reçu
 - **Accumulation** : `feat/v2-wave-1` … `feat/v2-wave-8` ; `feat/v2-wave-8` porte les douze
   phases et a été fusionnée dans `v2` (`ca0d0d0`)
+- **Phase 44 (v2.1)** : Le Palmarès compétitif est **livré sur
+  `feat/v2-44-palmares-competitif`, non fusionné** — six lots, migration `0025_palmares_competitif`,
+  `ci:check` vert (730 spécifications, 43 fichiers) et banc E2E complet vert (155 cas, base neuve).
+  La PR de phase appartient au lanceur.
 
 ## Objectif
 
@@ -48,6 +52,27 @@ comparaison inter-joueurs, chat, SSE et websockets.
 
 Les douze pull requests sont **en brouillon**. Seule #59 cible `v2` ; les onze autres ciblent la
 branche d'accumulation de leur vague parente, dans l'ordre des vagues. Aucune n'a été fusionnée.
+
+## Phase 44 — Le Palmarès compétitif (v2.1)
+
+**Statut : livrée sur `feat/v2-44-palmares-competitif`, non fusionnée.** La phase ajoute une salle
+à deux onglets (La Semaine, Le Jour), la couronne de composition personnelle et inéligible deux
+semaines, les badges or/argent/bronze posés sur l'objet gagné, le règlement idempotent (écus et
+charges bonus) et le second seau de charges.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le contrat | `.docs/02-database.md` §4.13, `.docs/01-architecture.md` §2.5/§2.6/§2.8, `.docs/07-roadmap-v2.md` |
+| 2 | le domaine et ses specs pures | `packages/shared/src/palmares.ts`, `tableau-signature.ts`, `badges.ts`, specs |
+| 3 | la migration | `0025_palmares_competitif`, `packages/db/src/schema.ts`, `migrator.ts` |
+| 4 | l'API et le règlement | `routes/palmares.ts`, `services/palmares*.ts`, charges bonus, badges |
+| 5 | le web | deux onglets, `PalmaresBadge`, La Planche modifiable, carnet à deux seaux |
+| 6 | le banc E2E et la mesure | `packages/e2e/fixtures/palmares-fixture.ts`, `tests/palmares-competitif.spec.ts` |
+
+Mesures du lot 6, dans Docker : `ci:check` vert (**730 spécifications**, 43 fichiers, 0 échec ;
+p95 du résumé d'Atlas 21,2 ms) et banc E2E complet vert sur base neuve (**155 cas** : `chromium` 98,
+`pwa` 7, `Pixel 7` 25, `iPhone 13` 25), 0 échec, 0 instable. Détail, écarts et défaut consigné dans
+`.docs/sessions/palmares-competitif/{plan,review,journal}.md`.
 
 ## Preuves par vague
 
@@ -127,6 +152,70 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-03 — Phase 44, Le Palmarès compétitif (lots 1 à 6)
+
+Branche `feat/v2-44-palmares-competitif`, partie de `v2`. Six lots, une migration
+(`0025_palmares_competitif`), aucune modification de `main`. Le lot 6 clôt la phase par le banc E2E
+et la mesure ; les cinq premiers ont écrit le contrat, le domaine, la migration, l'API et le web.
+
+**Ce que la phase livre.** Le Palmarès à deux onglets (`?period=week|day`) : la semaine classe **une
+entrée par joueur** (son meilleur tableau éligible), le jour rend **tous les ex æquo** du sommet avec
+leur planche. Une composition couronnée est inéligible en `S` et `S+1`, de retour en `S+2`, et la
+couronne est **personnelle** (`(user_id, signature)`). Le règlement est idempotent
+(`palmares_settlements`, `currency_ledger_palmares_uniq`) et paie 60/30/10 écus, 3 et 1 charges
+bonus, 10 écus par premier du jour ; `PALMARES_PAYOUTS_ENABLED = false` garde les badges et coupe
+écus et charges. Les badges or/argent/bronze sont posés sur l'objet (tableau ou carte), survivent à
+sa suppression et vivent sur Le Palmarès, Le Cartel, Le Compte et La Vitrine — **jamais** dans une
+planche compacte. Le carnet gagne un second seau (`bonus_charges`) hors plafond, hors régénération,
+consommé en premier, et La Sonnette ne sonne plus sur un carnet qui peut encore gratter.
+
+**Le lot 6.** `packages/e2e/fixtures/palmares-fixture.ts` sème un podium de semaine déjà réglé
+(trois joueurs stables, tableaux, badges, grand-livre, règlement) et une égalité au sommet du jour,
+en SQL, après le référentiel — suppression ciblée de ses seuls identifiants, aucun `TRUNCATE`.
+`packages/e2e/tests/palmares-competitif.spec.ts` couvre les deux onglets (URL et retour arrière), le
+podium et l'entrée unique, l'ex æquo du jour (deux planches, budget de 18 nœuds), le badge sur La
+Vitrine et son absence de toute planche compacte, la modification (`PATCH`, `/tableaux/candidates`
+observé, score refigé) puis la suppression confirmée avec un badge qui survit, la composition
+couronnée qui affiche `retryFromPeriod` tel quel, et le seau bonus (distinct, sans compte à rebours,
+consommé avant).
+
+**Trois cas de banc réécrits, aucun relâché.** `charges.spec.ts` reçoit `bonusCharges: 0` dans ses
+mocks (le second seau les rendait faux, sans toucher une assertion) ; `palmares.spec.ts` passe de
+« deux tableaux, deux rangs » à « une entrée par joueur » en conservant la stabilité, le score figé,
+le cartel et les règles de lien ; `core-loop.spec.ts` ouvre une case **révélée** (le tirage décidait
+du résultat : une case voilée ou un Belvédère ne portent pas le titre attendu).
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 402 fichiers, typecheck six
+workspaces, base de test 25 migrations, **730 spécifications** sur 43 fichiers (0 échec, 4 863
+`expect()`), p95 du résumé d'Atlas **21,2 ms** pour un seuil de 200 ms. Banc E2E complet sur base
+neuve (`down -v` puis `up -d --build`) : **155 cas, 0 échec, 0 instable** — `chromium` 98, `pwa` 7,
+`Pixel 7` 25, `iPhone 13` 25. Le service `seed` rejoué une seconde fois ne duplique rien (3 joueurs,
+3 tableaux, 3 badges, 3 lignes de grand-livre, 14 cartes, 2 tickets, 2 révélations, 2 règlements).
+
+**Écarts assumés.** Les scores du podium sont semés au-dessus du plafond réel (72 000 / 71 000 /
+70 000 pour ≈ 68 600) afin que le podium ne dépende pas des tableaux que le banc soumet lui-même.
+Le règlement semé est écrit directement dans `palmares_settlements` : le cas prouve la lecture d'un
+podium payé, pas le battement de l'ordonnanceur (verrouillé par `packages/spec`). Le badge ne descend
+pas dans les listes de planches (la Rue est à 18 nœuds). La boutique est déjà fermée : aucune
+récompense du Palmarès ne dépend d'un achat.
+
+**Défaut consigné, non corrigé (hors périmètre du lot 6).** L'en-tête du jour dit « N joueurs au
+sommet » alors que `total` compte **tous** les joueurs ayant gratté aujourd'hui : mesuré `total = 5`
+pour `items = 2`. L'expression fautive vit dans `apps/web` (`palmaresDayCountLabel(palmares.total)`),
+interdit à ce lot ; le cas E2E n'asserte donc pas cette égalité et le défaut est écrit dans
+`review.md` plutôt que masqué.
+
+**Captures relues (règle 10)**, dans `.docs/sessions/palmares-competitif/captures/` :
+`palmares-semaine-1280.png`, `palmares-semaine-390.png`, `palmares-jour-1280.png`,
+`vitrine-badge-1280.png`, `carnet-bonus-1280.png`. Le podium à trois métaux, la colonne mobile sans
+débordement, les deux ex æquo à 3 600 pts avec leur planche, « Or · S49 2026 » sur la vitrine sans
+badge dans les planches, et le carnet « 24 charges au total » + « 2 charges bonus » sans compte à
+rebours se lisent sur les images. `palmares-jour-1280.png` est aussi ce qui a révélé le défaut
+ci-dessus.
+
+**Suite.** La phase est complète sur sa branche, non fusionnée ; la PR de phase appartient au
+lanceur, qui accumule la vague.
 
 ### 2026-12-01 — Le toucher répond
 
