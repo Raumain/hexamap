@@ -177,15 +177,27 @@ L'abus n'était donc pas l'aller-retour (rien à supprimer) mais la **création 
   fois juste (un joueur n'a qu'une entrée par période) et **idempotent** (un règlement rejoué ne
   frappe pas deux fois).
 - **Surfaces** : la ligne du Palmarès, le **Cartel** de la carte gagnante, la ligne du tableau dans
-  La Planche, et la vitrine publique. **Pas sur la planche compacte** : le budget de 18 nœuds par
-  planche est un invariant verrouillé par le banc et la planche Rue est déjà à 18 depuis le sceau de
-  fonte de la phase 41 ; le sceau du badge vit donc sur le Cartel (budget 26). Un badge qui devrait
-  descendre en liste compacte devrait d'abord libérer un nœud, comme le sceau de fonte l'a fait.
+  La Planche, la vitrine publique, et **la planche compacte elle-même**. C'est un revirement assumé
+  de la phase : le badge vivait à côté des planches, jamais dessus, parce que le budget de 18 nœuds
+  était plein (la planche Rue l'atteint depuis le sceau de fonte de la phase 41). Une carte
+  distinguée doit pourtant se repérer **d'un coup d'œil** dans Le Cadastre et Le Comptoir — c'est un
+  argument de revente —, donc le budget s'élargit d'exactement **un nœud** pour une planche badgée
+  (`≤ 19`, §4.9 de `.docs/01-architecture.md`). Le sceau reste **unique** : `PalmaresBadge` est un
+  seul `span`, dans le pied, avant le sceau de rareté, et une carte ne porte qu'un badge. Il reste
+  **visible sous 110 px** (marque graphique, pas du texte, donc hors du régime `.plate-optional`),
+  n'introduit **aucun texte sous 10 px** (sa période vit dans `aria-label`), et **la variante
+  `decorative` ne le rend pas** (miniature `aria-hidden`, sans pied).
 - **Un nœud, un seul** : `PalmaresBadge` est modelé sur `CraftSeal` — pastille colorée,
   `role="img"`, `aria-label`, hexagone en `::before`.
 - **Trois jetons neufs** `--color-medal-or`, `--color-medal-argent`, `--color-medal-bronze` dans
   `apps/web/src/styles.css`, seul propriétaire. Aucune couleur littérale, et surtout **pas** les
   métaux de rareté : un sceau de rareté et un badge de concours ne doivent pas se confondre.
+- **Le Cartel liste tout le palmarès, la planche n'en montre qu'un.** `GET /cards/:id` rend
+  `badges: CardBadge[]` (trié prestance puis récence) en plus de `badge` (= `badges[0]`). Le
+  Cartel en fait une section « Distinctions » qui nomme **chaque** badge de la carte (« Or ·
+  S46 2026 », « Argent · 12/11/2026 »), parce qu'une carte peut en cumuler plusieurs au fil des
+  semaines. La planche — détaillée comme compacte — n'en porte qu'**un**, le premier, le plus
+  prestigieux : le budget se compte en nœuds, et un second badge ne s'ajoute pas.
 
 ### 4.5 Le score est figé à chaque écriture
 

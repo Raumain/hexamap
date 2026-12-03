@@ -368,7 +368,8 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   de façon **déterministe depuis le code INSEE** : aucun aléatoire au rendu, aucun état React.
   Deux communes différentes ne produisent jamais la même vue.
 - **Deux compositions, un seul vocabulaire.** Les listes rendent la planche fluide de
-  `Card.tsx` — quatre gabarits, budget de ≤ 18 nœuds non-SVG, `variant="compact"` par défaut.
+  `Card.tsx` — quatre gabarits, budget de ≤ 18 nœuds non-SVG (≤ 19 pour une planche qui
+  porte un badge de concours), `variant="compact"` par défaut.
   Le Cartel (`routes/card.$cardId.tsx`, unique site d'appel de `variant="detailed"`) rend
   `components/ui/cards/detailed-plate.tsx`, une composition en quatre zones : en-tête
   (catégorie + référence), bande de gravure **réservée**, cartouche (sceau + lecture), pied.
@@ -376,11 +377,15 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   n'est employé** : le serveur replie `contour_url` dans `blasonUrl` (`blasonOf`), donc un
   blason est souvent un contour transparent, qui posé sur la gravure se confondrait avec elle.
   Budget propre ≤ 26 nœuds non-SVG ; mêmes jetons, même rareté, même domaine.
-- **Budget DOM : ≤ 18 nœuds non-SVG par planche**, racine incluse, les enfants internes d'un
-  `<svg>` exclus. Les gravures ajoutent de la richesse sans coûter de nœuds ; les ornements
-  passent par `::before`/`::after`. `packages/e2e/tests/design-system.spec.ts` applique ce
-  budget, vérifie les quatre gravures distinctes, le déterminisme de la vignette et le
-  multiplicateur piloté par le serveur.
+- **Budget DOM : ≤ 18 nœuds non-SVG pour une planche ordinaire, ≤ 19 pour une planche qui
+  porte un badge de concours, ≤ 20 pour une planche qui porte un badge et la marque de fonte**,
+  racine incluse, les enfants internes d'un `<svg>` exclus. Une distinction vaut **un** nœud, et
+  jamais davantage : le badge coûte un nœud (son hexagone est un `::before`), et la planche
+  compacte ne rend qu'**un** badge — le plus prestigieux, puis le plus récent, ce que l'API
+  garantit. Les gravures ajoutent de la richesse sans coûter de
+  nœuds ; les ornements passent par `::before`/`::after`.
+  `packages/e2e/tests/design-system.spec.ts` applique ce budget, vérifie les quatre gravures
+  distinctes, le déterminisme de la vignette et le multiplicateur piloté par le serveur.
 - **La coquille est unique.** `apps/web/src/components/layout/app-shell.tsx` monte
   `sidebar.tsx` (rail desktop, à partir de `md:`), `bottom-tab-bar.tsx` (onglets mobiles)
   et `more-sheet.tsx` (feuille des salles secondaires, ouverte par le cinquième contrôle),
