@@ -47,6 +47,9 @@
 | Colonne `code_postal` et index `ref_communes_code_postal_idx` sur `ref_communes` | **Migrée** (2026-11-25) | `packages/db/migrations/0022_postal_code.ts` |
 | `SCRATCH_REGEN_MS` porté à 20 minutes dans `game_config` | **Migrée** (2026-12-01) | `packages/db/migrations/0023_scratch_regen.ts` |
 | Réécriture de `orphan_user_cards()` (comparateur numérique) | **Migrée** (2026-12-01) | `packages/db/migrations/0024_orphan_scan.ts` |
+| `tableau_compositions`, `palmares_settlements`, `user_badges` | **Contrat** | `packages/db/migrations/0025_palmares_competitif.ts` |
+| Colonne `bonus_charges` sur `user_scratch_charges` | **Contrat** | `packages/db/migrations/0025_palmares_competitif.ts` |
+| Index `ticket_reveals_revealed_at_idx`, `currency_ledger_palmares_uniq`, recréation de `user_scratch_charges_empty_idx` | **Contrat** | `packages/db/migrations/0025_palmares_competitif.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -160,6 +163,21 @@ un défaut silencieux dans le code) :
 | `FRIEND_REQUEST_REOPEN_MS` | number | `604800000` | Délai avant de rouvrir une demande déclinée (7 j) |
 | `ACHIEVEMENT_PAYOUTS_ENABLED` | boolean | `true` | Interrupteur du robinet d'écus, sans migration |
 | `SHOP_DAILY_PURCHASE_CAP` | number | `12000` | Plafond d'écus achetés par jour et par compte |
+| `PALMARES_PAYOUTS_ENABLED` | boolean | `true` | Interrupteur des primes du Palmarès (écus **et** charges), sans migration |
+| `PALMARES_WEEKLY_ECUS_1` | number | `60` | Prime en écus du premier de la semaine |
+| `PALMARES_WEEKLY_ECUS_2` | number | `30` | Prime en écus du deuxième de la semaine |
+| `PALMARES_WEEKLY_ECUS_3` | number | `10` | Prime en écus du troisième de la semaine |
+| `PALMARES_WEEKLY_CHARGES_1` | number | `3` | Charges bonus du premier de la semaine |
+| `PALMARES_WEEKLY_CHARGES_2` | number | `1` | Charges bonus du deuxième de la semaine |
+| `PALMARES_DAILY_ECUS` | number | `10` | Montant versé à **chaque** premier du jour |
+| `PALMARES_MIN_ENTRIES` | number | `3` | Joueurs distincts exigés pour payer la semaine |
+| `PALMARES_COMPOSITION_LOCK_WEEKS` | number | `2` | Semaines d'inéligibilité, semaine couronnée incluse (⇒ une semaine d'écart) |
+
+Les neuf clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
+de défaut silencieux dans le code. Leurs montants vivent ici et non dans `packages/shared` — le
+catalogue des médailles est fermé et versionné, un barème de concours se règle sans migration.
+`PALMARES_COMPOSITION_LOCK_WEEKS` vaut **au moins `2`**, vérifié par la spec : en dessous, la règle
+« une semaine d'écart » disparaîtrait par simple réglage.
 
 `ACHIEVEMENT_PAYOUTS_ENABLED` existe pour un seul scénario : une faille de farming découverte
 en production. Le passer à `false` doit arrêter les primes **sans** retirer les médailles déjà
@@ -246,6 +264,14 @@ interface TicketCard {
 }
 ```
 
+- **L'index des révélations sert le classement quotidien.** `ticket_reveals` n'a que sa clé
+  primaire `(ticket_id, cell_index)` : lire « les meilleures cartes grattées entre `J` et `J+1` »
+  balaierait la table entière. Le contrat `0025` ajoute donc
+  `ticket_reveals_revealed_at_idx on ticket_reveals (revealed_at) include (card_user_id, ticket_id)`
+  (DDL au §4.13). Le classement quotidien lit les **révélations**, jamais `user_cards.acquired_at` :
+  un achat au marché transfère `user_cards.user_id` sans réécrire `acquired_at` ni la révélation,
+  si bien que la seule révélation nomme l'auteur vrai du grattage.
+
 ### 4.4 Tableaux
 
 ```sql
@@ -318,6 +344,8 @@ create index currency_ledger_user_idx on currency_ledger (user_id, created_at de
 | `ACHIEVEMENT:<key>` | prime d'une médaille, une seule fois par clé | positif |
 | `PURCHASE:<provider_ref>` | achat d'écus par un moyen de paiement (phase 30) | positif |
 | `PURCHASE_REFUND:<provider_ref>` | remboursement d'un achat, contrepartie négative (phase 30) | négatif |
+| `PALMARES_WEEK:<YYYY-Www>` | prime hebdomadaire du Palmarès (phase 44), une par joueur et par semaine | positif |
+| `PALMARES_DAY:<YYYY-MM-DD>` | prime quotidienne du Palmarès (phase 44), une par joueur et par jour | positif |
 
 `provider_ref` est, **pour les deux motifs**, l'identifiant de session Checkout Stripe
 (`session.id`) : le remboursement porte donc la même référence que le crédit, ce qui rend la
@@ -338,6 +366,14 @@ create unique index if not exists currency_ledger_purchase_uniq
 
 L'écriture est un `insert … on conflict do nothing` : un rejeu ne paie pas. L'index ne couvre pas
 `PURCHASE_REFUND:%`, qu'un remboursement doit pouvoir écrire sans être bloqué.
+
+**Les deux motifs du Palmarès (phase 44).** `PALMARES_WEEK:<YYYY-Www>` paie le podium
+hebdomadaire et `PALMARES_DAY:<YYYY-MM-DD>` chaque premier du jour ; les deux sont **positifs** et
+écrits par le règlement du Palmarès. Un joueur ne touche qu'une prime par période et par type, donc
+l'unicité `(user_id, reason)` suffit, portée par l'index partiel `currency_ledger_palmares_uniq`
+(`where reason like 'PALMARES:%'`, DDL au §4.13). Les deux préfixes ne se confondent jamais : le
+libellé de semaine (`YYYY-Www`) et la date (`YYYY-MM-DD`) sont de formes distinctes, et un règlement
+rejoué n'écrit qu'une ligne.
 
 ### 4.7 Carnet de charges
 
@@ -374,6 +410,15 @@ create table user_scratch_charges (
   en sont exclues, et un battement à vide ne lit aucune ligne de cette table. Le
   balayage conduit ensuite la jointure vers `push_subscriptions` par `user_id`, servie
   par `push_subscriptions_user_idx`. Aucune colonne nouvelle : l'index seul est ajouté.
+- **Le second seau `bonus_charges` (contrat `0025`, §4.13).** Le Palmarès crédite des charges
+  **hors plafond et hors régénération** dans `user_scratch_charges.bonus_charges` (`smallint`,
+  `default 0`, `check (bonus_charges >= 0)`) : un gagnant déjà plein reçoit tout de même ses
+  charges, et six charges normales plus trois bonus font neuf grattages. Le seau bonus se consomme
+  **avant** le seau normal, n'a **aucun** compte à rebours (`nextChargeAt` ne décrit que le seau
+  normal), et n'est jamais plafonné — un plafond tronquerait une récompense en silence. La
+  migration recrée `user_scratch_charges_empty_idx` avec le prédicat **`charges = 0 and
+  bonus_charges = 0`** : La Sonnette ne doit pas sonner sur un carnet qui peut encore gratter.
+  Le DDL complet est au §4.13 ; la colonne reste **Contrat** jusqu'à `0025`.
 
 ### 4.8 Médailles
 
@@ -642,6 +687,108 @@ create table if not exists push_preferences (
   aucune n'est un réglage de jeu qu'un écran d'administration modifierait.
 - **Rien n'est jamais poussé hors du retour de charge.** Une vente, une médaille ou une
   offre de troc restent dans Le Guichet : la poussée ne double pas la salle.
+
+### 4.13 Palmarès compétitif (contrat `0025`)
+
+> **Statut Contrat.** Ce DDL est figé et fait foi, mais `0025_palmares_competitif` n'existe pas
+> encore : aucune de ces tables ni colonne ne se lit en runtime. Le lot 3 écrit la migration ;
+> `.docs/13-palmares-competitif.md` §7 est la conception dont ce bloc est la recopie.
+
+```sql
+-- Registre des compositions, PAR JOUEUR. Référence "user", JAMAIS tableaux :
+-- c'est ce qui rend la suppression d'un tableau inoffensive. La clé inclut
+-- user_id : deux joueurs sur la même composition sont deux lignes indépendantes.
+create table if not exists tableau_compositions (
+  user_id text not null references "user" ("id") on delete cascade,
+  signature text not null,
+  composition jsonb not null,
+  first_submitted_at timestamptz not null default now(),
+  last_submitted_at timestamptz not null default now(),
+  last_crowned_period text,
+  primary key (user_id, signature),
+  check (last_crowned_period is null or last_crowned_period ~ '^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$')
+);
+
+create index if not exists tableau_compositions_prune_idx
+  on tableau_compositions (last_submitted_at);
+
+-- Idempotence du règlement, palmarès des périodes closes, source des badges.
+create table if not exists palmares_settlements (
+  period_kind text not null check (period_kind in ('WEEK', 'DAY')),
+  period_label text not null,
+  settled_at timestamptz not null default now(),
+  winners jsonb not null,
+  primary key (period_kind, period_label),
+  check (
+    (period_kind = 'WEEK' and period_label ~ '^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$')
+    or (period_kind = 'DAY' and period_label ~ '^[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])$')
+  )
+);
+
+-- Un badge par joueur et par période : la clé EST l'idempotence du trophée.
+create table if not exists user_badges (
+  user_id text not null references "user" ("id") on delete cascade,
+  period_kind text not null check (period_kind in ('WEEK', 'DAY')),
+  period_label text not null,
+  badge_key text not null check (badge_key in ('OR', 'ARGENT', 'BRONZE')),
+  source_tableau_id uuid references tableaux (id) on delete set null,
+  source_card_id uuid references user_cards (id) on delete set null,
+  earned_at timestamptz not null default now(),
+  primary key (user_id, period_kind, period_label)
+);
+
+create index if not exists user_badges_user_idx
+  on user_badges (user_id, earned_at desc);
+
+-- Le classement quotidien lit les révélations, pas les acquisitions.
+create index if not exists ticket_reveals_revealed_at_idx
+  on ticket_reveals (revealed_at) include (card_user_id, ticket_id);
+
+-- Charge bonus : hors plafond, hors régénération, consommée en premier.
+alter table user_scratch_charges
+  add column if not exists bonus_charges smallint not null default 0
+  check (bonus_charges >= 0);
+
+-- La Sonnette ne sonne plus sur un carnet qui a une charge bonus.
+drop index if exists user_scratch_charges_empty_idx;
+create index if not exists user_scratch_charges_empty_idx
+  on user_scratch_charges (last_regen_at) where charges = 0 and bonus_charges = 0;
+
+-- Idempotence du paiement, sur le modèle de currency_ledger_purchase_uniq.
+create unique index if not exists currency_ledger_palmares_uniq
+  on currency_ledger (user_id, reason)
+  where reason like 'PALMARES:%';
+```
+
+- **La couronne est strictement personnelle.** `tableau_compositions` a pour clé
+  `(user_id, signature)` : deux joueurs qui soumettent la même composition sont deux lignes
+  indépendantes, tous deux éligibles, et l'un ne prive jamais l'autre. Toute lecture est filtrée
+  par `user_id`. La `signature` est le quadruplet `(catégorie, ref_code, rareté)` des quatre
+  emplacements, produit par la fonction pure `tableauSignature` de `packages/shared` ; elle
+  **ignore** `user_cards.id`, si bien qu'un doublon ne permet pas de rejouer un combo.
+- **Toute soumission enregistre sa composition** (`insert … on conflict (user_id, signature) do
+  update`). L'upsert déduplique : le registre grandit en compositions distinctes **par joueur**,
+  jamais en soumissions. La couronne survit à la suppression du tableau parce que la table
+  référence `"user"`, jamais `tableaux`.
+- **L'inéligibilité est calculée hors SQL.** Une composition couronnée en semaine `S` est
+  inéligible en `S` et `S+1`, donc de retour en `S+2`. Le prédicat
+  `last_crowned_period <= libelléDe(S − 2 semaines)` est porté par
+  `packages/shared/src/palmares.ts` : l'arithmétique de semaine ISO n'est pas une opération de
+  base de données, et `2027-W53` n'existe pas. Les libellés `YYYY-Www` ont une largeur fixe, donc
+  la comparaison de chaînes y est chronologique. Le règlement est le **seul** écrivain de
+  `last_crowned_period`.
+- **Le règlement est idempotent.** `palmares_settlements (period_kind, period_label)` est la clé
+  qui ferme une période : l'insertion se fait `on conflict do nothing`, et si aucune ligne n'a été
+  insérée, la période est déjà réglée. Le paiement, les charges et les badges s'écrivent dans la
+  même transaction que cette insertion, et `currency_ledger_palmares_uniq` est la seconde garde
+  sur le grand-livre.
+- **Le badge survit à son objet.** `source_tableau_id` et `source_card_id` sont en
+  `on delete set null` : supprimer le tableau ou la carte ne retire ni le métal ni le libellé de
+  période. `badge_key` porte un `CHECK` — les trois métaux d'un podium ne s'élargissent pas,
+  contrairement à `notifications.kind`.
+- **Les deux motifs de grand-livre sont au §4.6** (`PALMARES_WEEK:<YYYY-Www>`,
+  `PALMARES_DAY:<YYYY-MM-DD>`, tous deux positifs) et les neuf clés du barème au §4.1. Les
+  montants ne vivent jamais dans `packages/shared`.
 
 ---
 
@@ -971,6 +1118,8 @@ export interface UserScratchChargeTable {
   user_id: string;
   charges: number;
   last_regen_at: Generated<Date>;
+  /** Contrat `0025` — seau bonus : hors plafond, hors régénération, consommé avant `charges`. */
+  bonus_charges: Generated<number>;
 }
 
 export interface UserAchievementTable {
@@ -1101,6 +1250,38 @@ export interface PushPreferencesTable {
   updated_at: Generated<Date>;
 }
 
+export type PalmaresPeriodKind = 'WEEK' | 'DAY';
+export type BadgeKey = 'OR' | 'ARGENT' | 'BRONZE';
+
+/** Contrat `0025` — registre des compositions, par joueur. */
+export interface TableauCompositionTable {
+  user_id: string;
+  signature: string;
+  composition: unknown;
+  first_submitted_at: Generated<Date>;
+  last_submitted_at: Generated<Date>;
+  last_crowned_period: string | null;
+}
+
+/** Contrat `0025` — idempotence du règlement et palmarès des périodes closes. */
+export interface PalmaresSettlementTable {
+  period_kind: PalmaresPeriodKind;
+  period_label: string;
+  settled_at: Generated<Date>;
+  winners: unknown;
+}
+
+/** Contrat `0025` — un badge par joueur et par période. */
+export interface UserBadgeTable {
+  user_id: string;
+  period_kind: PalmaresPeriodKind;
+  period_label: string;
+  badge_key: BadgeKey;
+  source_tableau_id: string | null;
+  source_card_id: string | null;
+  earned_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -1127,6 +1308,9 @@ export interface Database {
   push_subscriptions: PushSubscriptionTable;
   push_preferences: PushPreferencesTable;
   notifications: NotificationTable;
+  tableau_compositions: TableauCompositionTable;
+  palmares_settlements: PalmaresSettlementTable;
+  user_badges: UserBadgeTable;
 }
 ```
 
@@ -1141,11 +1325,13 @@ export interface Database {
 - Un utilisateur a au plus **un ticket `ACTIVE`** (index unique partiel).
 - `treasure_index ∈ [0, 15]`.
 - `distance = |L1 - L2| + |C1 - C2| ∈ [0, 6]`.
-- **Le score d'un tableau est figé à la soumission** dans `tableaux.score` et n'est **jamais**
-  recalculé : ni le classement, ni une route de modification ne le réécrivent.
-- **Le classement hebdomadaire est ordonné `score desc, created_at asc, id asc`**, en SQL, en une
-  seule implémentation serveur. Le rang est la position 1..N : le départage étant total, aucun ex
-  æquo n'est partagé et le navigateur ne trie jamais.
+- **Le score d'un tableau est figé à chaque écriture** dans `tableaux.score` : `POST` **et**
+  `PATCH` appellent `evaluateTableau` une seule fois, dans leur transaction. Aucune lecture ne
+  recalcule ce total, et la période reste portée par `created_at` — une modification ne déplace pas
+  un tableau d'une semaine à l'autre.
+- **Le classement hebdomadaire retient une entrée par joueur**, son meilleur tableau **éligible**
+  de la semaine, ordonné `score desc, created_at asc, id asc`, en SQL, en une seule implémentation
+  serveur. Le rang est la position 1..N et le navigateur ne trie jamais.
 - **La semaine est la semaine ISO 8601** (lundi 00:00:00.000 UTC → lundi suivant exclu) calculée
   depuis `tableaux.created_at`. Une semaine inexistante (`2027-W53`) est refusée, jamais repliée
   sur la semaine 1 de l'année suivante.
@@ -1211,6 +1397,25 @@ export interface Database {
 - `view_box` appartient au **groupe** (le DROM) et se recopie à l'identique sur la région, son département et ses communes ; un `view_box` dérivé par entité empêcherait les communes de s'assembler.
 - Toute ligne métropolitaine garde `view_box = '0 0 1000 1000'` ; le backfill d'outre-mer ne l'écrit jamais.
 - `path_d` est exprimé dans le repère de `view_box` de sa ligne, et n'est jamais recalculé au runtime.
+- **La couronne d'une composition est personnelle** : `tableau_compositions` est clé par
+  `(user_id, signature)`. Deux joueurs sur la même composition sont deux lignes indépendantes,
+  tous deux éligibles ; aucune lecture ne mélange les joueurs, et supprimer le tableau ne libère
+  pas sa couronne.
+- **Une entrée par joueur au classement**, à la semaine comme au jour : la déduplication précède le
+  rang, et un joueur ne peut pas occuper deux places avec deux tableaux ou deux cartes.
+- **Tous les ex æquo du sommet du jour sont premiers** et touchent chacun `PALMARES_DAILY_ECUS` en
+  entier ; il n'existe ni rang 2 ni rang 3 quotidiens.
+- **Le badge est unique par `(user_id, period_kind, period_label)`** : la clé primaire porte
+  l'idempotence du trophée, et un règlement rejoué ne frappe pas deux fois.
+- **Le règlement d'une période est idempotent** : l'insertion de `palmares_settlements`
+  `(period_kind, period_label)` en `on conflict do nothing` ferme la période, et
+  `currency_ledger_palmares_uniq` garantit qu'une prime n'est écrite qu'une fois.
+- **Le seau bonus n'a aucun plafond et ne se régénère jamais** : `bonus_charges` est consommé avant
+  `charges`, il ne participe pas à `nextChargeAt`, et `user_scratch_charges_empty_idx` n'indexe que
+  les carnets où `charges = 0 and bonus_charges = 0` — La Sonnette ne sonne pas sur un carnet qui
+  peut encore gratter.
+- **Un badge survit à la suppression de son objet** : `source_tableau_id` et `source_card_id` sont
+  en `on delete set null`, donc le métal et la période restent lisibles sans lien mort.
 
 ### 7.2 Tirage d'une carte d'un palier
 
