@@ -217,3 +217,74 @@ cité ici.
   pas supposé.
 - **Aucune autre migration, aucun autre fichier de spec.** Le lot 3 est le seul propriétaire de
   `0025`.
+
+---
+
+# Plan — Phase 44, lot 4 : l'API du Palmarès compétitif
+
+> Branche `feat/v2-44-palmares-competitif`, base `v2`, même worktree que les lots 1 à 3.
+> **Aucune migration.** Aucun fichier de `packages/shared/`, `packages/db/`, `apps/web/`,
+> `packages/e2e/` ni de `.docs/` hors ce dossier. Le contrat est `.docs/02-database.md` §4.13
+> (migré) et `.docs/13-palmares-competitif.md` §4 à §10.
+
+## Objectif
+
+Brancher le contrat dans l'API : classement hebdomadaire **une entrée par joueur** avec couronne
+personnelle, classement quotidien **tous les premiers**, règlement idempotent et révocable, second
+seau de charges consommé avant le normal, et les surfaces de lecture (badge du Cartel, badges de la
+vitrine, carnet).
+
+## Fichiers touchés
+
+| Fichier | Nature |
+| :--- | :--- |
+| `packages/spec/src/palmares-competitif.spec.ts` | **neuf** — écrit avant le code, vu rouge |
+| `packages/spec/src/charges-bonus.spec.ts` | **neuf** — écrit avant le code, vu rouge |
+| `packages/spec/src/charges.spec.ts` | un `toEqual` mis à jour (`bonusCharges`) |
+| `apps/api/src/services/config.ts` | `readPalmaresConfig` (les neuf clés) |
+| `apps/api/src/services/tableaux.ts` | `registerComposition`, `compositionCrowns`, `tableauEligibility` |
+| `apps/api/src/routes/tableaux.ts` | `PATCH`, `DELETE`, `eligibility` sur `POST`/`GET`, total figé |
+| `apps/api/src/services/palmares.ts` | une entrée par joueur, éligibilité, `period=day` |
+| `apps/api/src/routes/palmares.ts` | `?period=week|day`, schémas fermés |
+| `apps/api/src/services/palmares-settlement.ts` | **neuf** — règlement purement idempotent |
+| `apps/api/src/services/palmares-scheduler.ts` | **neuf** — battement 60 s, clé `2147483044` |
+| `apps/api/src/index.ts` | démarrage/arrêt du nouvel ordonnanceur |
+| `apps/api/src/services/charges.ts` | `bonusCharges`, `creditBonusCharges`, consommation bonus |
+| `apps/api/src/routes/charges.ts` | `bonusCharges` dans la réponse |
+| `apps/api/src/services/push.ts` | candidat filtré sur `bonus_charges = 0` |
+| `apps/api/src/routes/cards.ts` | `badge` sur la fiche |
+| `apps/api/src/services/profile.ts` + `routes/players.ts` | badges groupés par métal |
+
+## Ordre des étapes
+
+1. **Specs d'abord** — `charges-bonus.spec.ts` et `palmares-competitif.spec.ts`, lancées avant
+   tout code : elles échouent sur l'absence des fonctions et des routes. `charges.spec.ts` est
+   corrigé quand le champ ajouté rend son `toEqual` faux.
+2. **Domaines serveur** — `readPalmaresConfig`, `registerComposition`/`tableauEligibility`.
+3. **Routes tableaux** — `POST` (composition + `eligibility`), `PATCH` (refige le score),
+   `DELETE` (204, laisse la couronne), `GET` (score figé + `eligibility`).
+4. **Lecture du Palmarès** — semaine dédupliquée par joueur, jour par `ticket_reveals`.
+5. **Règlement** — `palmares-settlement.ts`, puis `palmares-scheduler.ts` monté par `index.ts`.
+6. **Charges bonus** — service, route, ordonnanceur de La Sonnette.
+7. **Surfaces** — `badge` du Cartel, badges de la vitrine.
+
+## Vérification (Docker uniquement)
+
+```sh
+docker compose --profile tools run --rm dev bun run lint
+docker compose --profile tools run --rm dev bun run typecheck
+docker compose --profile tools run --rm -e TEST_DATABASE_URL=…/hexamap_test_44 dev bun test \
+  packages/spec/src/palmares-competitif.spec.ts packages/spec/src/charges-bonus.spec.ts \
+  packages/spec/src/palmares.spec.ts packages/spec/src/tableaux.spec.ts \
+  packages/spec/src/charges.spec.ts packages/spec/src/cards.spec.ts \
+  packages/spec/src/profile.spec.ts
+```
+
+## Points de vigilance
+
+- **La couronne est personnelle** : toute lecture de `tableau_compositions` filtre `user_id`.
+- **Aucun `409 COMPOSITION_LOCKED`** : la resoumission répond `201` avec `eligible: false`.
+- **Le score figé est la seule source du total** : `GET /tableaux` ne recalcule plus.
+- **L'ordonnanceur n'est jamais monté par `app.ts`**, sinon chaque spec ferait tourner une horloge.
+- **La Sonnette** exige le prédicat `bonus_charges = 0` dans la requête elle-même : un index
+  partiel ne filtre pas les lignes, il ne fait qu'accélérer la lecture.

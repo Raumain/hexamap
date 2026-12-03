@@ -251,3 +251,92 @@ docker compose --profile tools run --rm dev bun run typecheck
 ci:check (5/5) → 700 spécifications, 41 fichiers, 0 échec, 4 597 assertions ;
                  mesure de charge p95 31,6 ms pour un seuil de 200 ms.
 ```
+
+---
+
+# Revue — Phase 44, lot 4 : l'API du Palmarès compétitif
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Verdict :** prêt à
+livrer, avec les écarts assumés ci-dessous.
+
+## Ce que le diff contient
+
+Uniquement `apps/api/src/` (routes `tableaux`, `palmares`, `charges`, `cards`, `players` ;
+services `tableaux`, `palmares`, `palmares-settlement` (neuf), `palmares-scheduler` (neuf),
+`charges`, `config`, `card-detail`, `profile`, `push` ; `index.ts`) et `packages/spec/src/`
+(`palmares-competitif.spec.ts` et `charges-bonus.spec.ts` neufs, un `toEqual` de `charges.spec.ts`).
+**Aucune migration, aucun fichier de `packages/shared/`, `packages/db/`, `apps/web/`,
+`packages/e2e/`, ni de `.docs/` hors ce dossier.** Aucune dépendance ajoutée.
+
+## Défauts trouvés en relecture, puis corrigés
+
+1. **`GET /palmares` en union de réponses cassait le typecheck web.** Eden inférait
+   `Week | Day`, et `apps/web/src/lib/palmares.ts` attend le type hebdomadaire. Modifier le web est
+   interdit : la réponse est donc **une seule forme** où `week`/`weekStart`/`weekEnd` sont
+   toujours présents (un jour appartient à une semaine ISO), et `day`/`dayStart`/`dayEnd` valent
+   `null` hors du mode jour. Les entrées portent `card` (`null` à la semaine). Aucun fichier web
+   touché, typecheck vert.
+2. **La Sonnette aurait sonné malgré un bonus.** Un index partiel **ne filtre pas** les lignes ;
+   il les accélère. La requête de `services/push.ts` ne testait que `charges = 0` : elle a donc
+   reçu le prédicat `bonus_charges = 0`, et le commentaire dit maintenant pourquoi l'index ne
+   suffit pas. Le cas de spec mesure l'abonnement, jamais le nombre global de candidats (la suite
+   tourne en parallèle d'autres fichiers).
+3. **`last_submitted_at < ${now} - interval '12 months'` levait `42883`** (paramètre non typé) :
+   le paramètre porte un `::timestamptz`.
+4. **Les fixtures de révélation percuttaient `tickets_one_active_per_user`** : un ticket
+   `EXHAUSTED` par révélation, et le commentaire le dit.
+5. **L'ordonnanceur supposait des périodes non réglées à la première exécution.** Après un premier
+   passage, la seconde exécution du fichier ne réglait plus rien et le cas échouait. L'assertion
+   vérifie désormais que les périodes de la fenêtre **sont** réglées (idempotent entre exécutions)
+   et que le second battement n'écrit rien.
+6. **Une période en échec affamait les suivantes.** Chaque `settleWeek`/`settleDay` du balayage est
+   enveloppé d'un `try/catch` qui journalise et continue ; le verrou est rendu dans le `finally`.
+7. **`GET /tableaux`, `POST` et `PATCH` peuvent lire un barème absent** : le `503` est déclaré au
+   schéma de réponse, et la lecture de configuration est traduite en `HttpError` sur la liste.
+
+## Écarts assumés
+
+- **`eligibility` est imbriquée dans le tableau**, pour `POST`, `PATCH` et chaque ligne de
+  `GET /tableaux` — pas à la racine de la réponse. C'est la forme qui se lit sans ambiguïté
+  (`tableau.eligibility`) et qui garde un seul objet décrit au schéma.
+- **Le classement de la semaine scanne tous les tableaux de la semaine demandée.** La signature
+  d'une composition ne peut pas être exprimée en SQL sans recopier la forme canonique de
+  `tableauSignature` (interdit par le contrat) : l'éligibilité se calcule en TypeScript, après une
+  lecture ordonnée unique. Le coût est borné par l'activité de la semaine, pas par l'historique.
+- **`period=day` ignore `year`/`week`** s'ils sont fournis. Aucun cas ne le demande ; le jour est
+  toujours « aujourd'hui UTC », et le service accepte une horloge injectée pour les specs.
+- **Le total du jour est le nombre de joueurs ayant révélé**, pas le nombre de gagnants : les
+  `items` ne portent que les ex æquo du sommet.
+- **Une période passée vide est close** (`winners: []`) : c'est ce que veut dire « boucler sur les
+  périodes non réglées », et cela n'écrit ni écu, ni charge, ni badge.
+- **`creditBonusCharges` crée la ligne du carnet si elle manque** (charges de départ), comme toute
+  première lecture ; il n'écrit jamais dans le seau normal d'une ligne existante.
+
+## Points examinés et jugés non bloquants
+
+- **Deux gardes d'idempotence** : `palmares_settlements` (insertion en `on conflict do nothing`,
+  0 ligne ⇒ sortie) et `currency_ledger` (insertion `on conflict do nothing` sans cible, qui couvre
+  l'index partiel `PALMARES_%`). Les badges sont protégés par leur clé primaire.
+- **Couronne** : seul le règlement écrit `last_crowned_period`, et l'`upsert` de composition ne
+  touche ni `first_submitted_at` ni la couronne.
+- **`PATCH`** exige les quatre cartes au final, refuse `403 CARD_NOT_OWNED` (verrou inclus) et
+  refige le score dans la transaction ; `DELETE` répond `404` sur le tableau d'un autre.
+- **Ordre des charges** : bonus débité sous `FOR UPDATE`, sans toucher `last_regen_at` ; la
+  régénération normale est persistée à part.
+- **Aucune exposition nouvelle** : `grid`, `treasure_index`, solde et cartes d'un tiers restent
+  hors des réponses ; le badge d'une carte suit la visibilité de la carte.
+
+## Vérifications réellement exécutées (Docker uniquement)
+
+```
+bun run lint       → biome check . : 399 fichiers, aucun correctif.
+bun run typecheck  → six workspaces, tsc --noEmit vert (dont web et sw).
+
+bun test <les 7 fichiers du brief>
+  → 118 pass, 0 fail, 867 expect() calls, 7 fichiers.
+
+bun test packages/spec/src   (suite complète, après le gros du lot)
+  → 730 pass, 0 fail, 4 854 expect() calls, 43 fichiers.
+
+[palmares] battement au repos : 4,7 ms isolé, 0,9–1,1 ms en suite complète.
+```

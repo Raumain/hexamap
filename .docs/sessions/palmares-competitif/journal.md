@@ -256,3 +256,81 @@ mesure de charge à p95 31,6 ms pour un seuil de 200 ms.
 Le lot 4 branche le service et le règlement (il lira `bonus_charges` et écrira les raisons
 `PALMARES_WEEK:`/`PALMARES_DAY:` que l'index contraint), le lot 5 rend les badges, le lot 6 couvre
 le banc.
+
+---
+
+# Journal — Phase 44, lot 4 : l'API du Palmarès compétitif
+
+**Date :** 2026-12-03 · **Branche :** `feat/v2-44-palmares-competitif` · **Base :** `v2` ·
+**Migration :** aucune · **Specs neuves :** `palmares-competitif.spec.ts`, `charges-bonus.spec.ts`
+
+## Ce qui est livré
+
+- **`POST /tableaux`** enregistre la composition du joueur (`tableauSignature`, `upsert` qui ne
+  touche ni `first_submitted_at` ni la couronne) et rend `eligibility`. Une composition verrouillée
+  est **acceptée** (`201`, `eligible: false`) : aucun `409 COMPOSITION_LOCKED`.
+- **`PATCH /tableaux/:id`** remplace des cartes, revérifie la propriété (`403 CARD_NOT_OWNED`),
+  **refige** `tableaux.score` par `evaluateTableau` une seule fois, réenregistre la composition et
+  rend la même `eligibility` ; la période reste `created_at`. **`DELETE`** répond `204` et laisse
+  intactes la couronne et le badge.
+- **`GET /tableaux`** lit le total depuis la colonne figée `tableaux.score` (**dette §10.1**) et
+  porte `eligibility` par ligne (**dette §10.2**).
+- **`GET /palmares?period=week|day`** : une entrée par joueur à la semaine, meilleur tableau
+  éligible, `ORDER BY score desc, created_at asc, id asc`, total `count(distinct user_id)` ; le
+  jour est lu par `ticket_reveals` (jamais `acquired_at`), une entrée par joueur, **tous les ex
+  æquo du sommet** rendus avec leur planche.
+- **`services/palmares-settlement.ts`** : `settleWeek` et `settleDay`, transaction unique,
+  idempotence par `palmares_settlements` puis par `currency_ledger_palmares_uniq`, seuil
+  `PALMARES_MIN_ENTRIES`, badges `OR`/`ARGENT`/`BRONZE`, couronne écrite par le seul règlement,
+  `PALMARES_PAYOUTS_ENABLED = false` qui garde les badges et coupe écus et charges.
+- **`services/palmares-scheduler.ts`** : battement 60 s sous `pg_try_advisory_lock(2147483044)`,
+  rattrapage borné à 26 semaines et 7 jours, période en cours ignorée, semaine inexistante sautée,
+  élagage des compositions de plus de douze mois. Démarré par `index.ts` seul.
+- **Charges bonus** : `creditBonusCharges` (seul écrivain, aucun plafond), consommation avant le
+  seau normal sans réarmer `last_regen_at`, `nextChargeAt` insensible au bonus, `bonusCharges` dans
+  `GET /charges`. La Sonnette porte désormais le prédicat `bonus_charges = 0`.
+- **Surfaces** : `badge` sur `GET /cards/:id`, `badges` (triés par métal) sur `GET /players/:id`.
+
+## Spec d'abord, et vu rouge
+
+Les deux fichiers neufs ont été écrits avant le code et lancés : `Export named
+'creditBonusCharges' not found` et `Cannot find module '@hexamap/api/services/palmares-settlement'`,
+0 pass, 2 fichiers en échec. Puis chaque défaut est apparu rouge avant d'être corrigé (voir la
+revue) : union de réponse incompatible avec le web, index partiel qui ne filtre pas, opérateur SQL
+`timestamptz < interval`, collision `tickets_one_active_per_user`, ordonnanceur relancé sur des
+périodes déjà closes.
+
+## Décisions et écarts
+
+- **Réponse unique du Palmarès.** Une union TypeBox cassait `apps/web/src/lib/palmares.ts`, et le
+  lot n'a pas le droit de toucher le web. La réponse garde donc `week`/`weekStart`/`weekEnd`
+  toujours présents (un jour appartient à une semaine ISO) et ajoute `day`/`dayStart`/`dayEnd`
+  nullable. Les entrées de jour portent `card` ; celles de semaine `card: null`.
+- **`eligibility` est imbriquée dans le tableau**, pas à la racine. Documenté dans la revue.
+- **La signature ne s'écrit jamais en SQL.** Le classement de semaine lit une fois puis filtre en
+  TypeScript avec `compositionEligible`, par joueur : le coût est borné par l'activité de la
+  semaine, et la forme canonique reste celle de `packages/shared`.
+- **`tableauSignature` est réutilisée** par le service de règlement pour retrouver la composition
+  à couronner ; aucun format de signature n'est recopié.
+- **Aucune dépendance, aucun fichier interdit, aucune migration.** `charges.spec.ts` n'a changé que
+  son `toEqual`, devenu faux par l'ajout de `bonusCharges` ; aucune assertion n'a été relâchée.
+
+## Vérifications (Docker uniquement)
+
+```
+bun run lint       → 399 fichiers, aucun correctif.
+bun run typecheck  → six workspaces verts, dont apps/web et le programme du service worker.
+
+bun test <les 7 fichiers du brief>
+  → 118 pass, 0 fail, 867 expect() calls.
+
+bun test packages/spec/src (suite complète)
+  → 730 pass, 0 fail, 4 854 expect() calls, 43 fichiers.
+
+[palmares] battement au repos : 4,7 ms isolé, 0,9–1,1 ms en suite complète.
+```
+
+## Suite
+
+Le lot 5 rend les deux onglets, le carnet bonus et les badges dans le web ; le lot 6 couvre le
+banc E2E. Le contrat du présent lot est figé par les deux fichiers de spec neufs.
