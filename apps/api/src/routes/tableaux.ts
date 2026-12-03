@@ -1,5 +1,6 @@
 import {
   type CommuneOdonymeRef,
+  currentWeekLabel,
   evaluateTableau,
   hasConstrainingSelection,
   slotMatchesCategory,
@@ -10,12 +11,17 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
+import { type PalmaresConfig, readPalmaresConfig } from '../services/config';
 import { cardNomKey, resolveCardNoms } from '../services/draw';
 import {
   buildTableauGeography,
   type CardRow,
+  eligibilityOf,
+  loadCompositionCrowns,
+  registerComposition,
   resolveGeography,
   type SelectedCards,
+  signatureOfSelected,
 } from '../services/tableaux';
 
 const raritySchema = t.Union([
@@ -99,6 +105,35 @@ const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
+
+const eligibilitySchema = t.Object(
+  { eligible: t.Boolean(), retryFromPeriod: t.Union([t.String(), t.Null()]) },
+  { additionalProperties: false },
+);
+
+/** Un tableau écrit : le score figé et l'éligibilité de sa composition. */
+const tableauSchema = t.Object(
+  {
+    id: t.String(),
+    name: t.String(),
+    createdAt: t.String(),
+    cards: t.Object(
+      {
+        region: tableauCardSchema,
+        departement: tableauCardSchema,
+        commune: tableauCardSchema,
+        rue: tableauCardSchema,
+      },
+      { additionalProperties: false },
+    ),
+    alignment: alignmentSchema,
+    total: t.Integer(),
+    eligibility: eligibilitySchema,
+  },
+  { additionalProperties: false },
+);
+
+const tableauResponseSchema = t.Object({ tableau: tableauSchema }, { additionalProperties: false });
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
@@ -447,6 +482,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           'id',
           'name',
           'created_at',
+          'score',
           'region_card_id',
           'departement_card_id',
           'commune_card_id',
@@ -534,6 +570,19 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         odonymeByCommune.set(row.code_insee, list);
       }
 
+      let palmaresConfig: PalmaresConfig;
+      try {
+        palmaresConfig = await readPalmaresConfig(db);
+      } catch (error) {
+        if (error instanceof HttpError) {
+          set.status = error.status;
+          return { code: error.code, message: error.message };
+        }
+        throw error;
+      }
+      const crowns = await loadCompositionCrowns(db, user.id);
+      const targetWeek = currentWeekLabel();
+
       const enriched = tableaux.map((tableau) => {
         const cards: SelectedCards = {
           region: tableau.region_card_id ? (cardsById.get(tableau.region_card_id) ?? null) : null,
@@ -567,23 +616,31 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           cards.departement !== null &&
           cards.commune !== null &&
           cards.rue !== null;
+        const signature = signatureOfSelected(cards);
+        const eligibility = eligibilityOf(
+          crowns.get(signature) ?? null,
+          targetWeek,
+          palmaresConfig,
+        );
 
-        return { tableau, cards, evaluation, complete };
+        return { tableau, cards, evaluation, complete, eligibility };
       });
 
+      // Le total vient de la colonne **figée** à l'écriture : aucune lecture ne recalcule.
       enriched.sort(
         (a, b) =>
-          b.evaluation.total - a.evaluation.total ||
+          b.tableau.score - a.tableau.score ||
           b.tableau.created_at.getTime() - a.tableau.created_at.getTime(),
       );
 
-      const items = enriched.map(({ tableau, cards, evaluation, complete }) => ({
+      const items = enriched.map(({ tableau, cards, evaluation, complete, eligibility }) => ({
         id: tableau.id,
         name: tableau.name,
         createdAt: tableau.created_at.toISOString(),
         complete,
-        total: evaluation.total,
+        total: tableau.score,
         alignment: evaluation.alignment,
+        eligibility,
         cards: {
           region: cards.region ? toSlotCard(noms, 'REGION', cards.region) : null,
           departement: cards.departement
@@ -609,6 +666,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
                   complete: t.Boolean(),
                   total: t.Integer(),
                   alignment: alignmentSchema,
+                  eligibility: eligibilitySchema,
                   cards: t.Object(
                     {
                       region: nullableSlotCardSchema,
@@ -705,6 +763,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
             .executeTakeFirstOrThrow();
 
           const noms = await resolveCardNoms(trx, owned);
+          const eligibility = await registerComposition(trx, user.id, cards);
 
           return {
             id: inserted.id,
@@ -718,6 +777,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
             },
             alignment: evaluation.alignment,
             total: evaluation.total,
+            eligibility,
           };
         });
 
@@ -740,33 +800,207 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         rueCardId: t.String({ format: 'uuid' }),
       }),
       response: {
-        201: t.Object(
-          {
-            tableau: t.Object(
-              {
-                id: t.String(),
-                name: t.String(),
-                createdAt: t.String(),
-                cards: t.Object(
-                  {
-                    region: tableauCardSchema,
-                    departement: tableauCardSchema,
-                    commune: tableauCardSchema,
-                    rue: tableauCardSchema,
-                  },
-                  { additionalProperties: false },
-                ),
-                alignment: alignmentSchema,
-                total: t.Integer(),
-              },
-              { additionalProperties: false },
-            ),
-          },
-          { additionalProperties: false },
-        ),
+        201: tableauResponseSchema,
         400: errorSchema,
         401: errorSchema,
         403: errorSchema,
+      },
+    },
+  )
+  .patch(
+    '/:id',
+    async ({ user, params, body, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+
+      try {
+        const result = await db.transaction().execute(async (trx) => {
+          const existing = await trx
+            .selectFrom('tableaux')
+            .select([
+              'id',
+              'name',
+              'region_card_id',
+              'departement_card_id',
+              'commune_card_id',
+              'rue_card_id',
+            ])
+            .where('id', '=', params.id)
+            .where('user_id', '=', user.id)
+            .forUpdate()
+            .executeTakeFirst();
+
+          if (!existing) {
+            throw new HttpError(404, 'TABLEAU_NOT_FOUND', 'Tableau introuvable.');
+          }
+
+          if (
+            body.name === undefined &&
+            body.regionCardId === undefined &&
+            body.departementCardId === undefined &&
+            body.communeCardId === undefined &&
+            body.rueCardId === undefined
+          ) {
+            throw new HttpError(400, 'INVALID_CARD_SET', 'Aucune modification fournie.');
+          }
+
+          const regionCardId = body.regionCardId ?? existing.region_card_id;
+          const departementCardId = body.departementCardId ?? existing.departement_card_id;
+          const communeCardId = body.communeCardId ?? existing.commune_card_id;
+          const rueCardId = body.rueCardId ?? existing.rue_card_id;
+
+          if (
+            regionCardId === null ||
+            departementCardId === null ||
+            communeCardId === null ||
+            rueCardId === null
+          ) {
+            throw new HttpError(
+              400,
+              'INVALID_CARD_SET',
+              'Les quatre cartes doivent être fournies.',
+            );
+          }
+
+          const cardIds = [regionCardId, departementCardId, communeCardId, rueCardId];
+          if (new Set(cardIds).size !== 4) {
+            throw new HttpError(
+              400,
+              'INVALID_CARD_SET',
+              'Les quatre cartes doivent être distinctes.',
+            );
+          }
+
+          const owned = await trx
+            .selectFrom('user_cards')
+            .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+            .where('id', 'in', cardIds)
+            .where('user_id', '=', user.id)
+            .where('locked', '=', false)
+            .forUpdate()
+            .execute();
+
+          if (owned.length !== 4) {
+            throw new HttpError(
+              403,
+              'CARD_NOT_OWNED',
+              'Vous ne possédez pas toutes ces cartes ou elles sont verrouillées.',
+            );
+          }
+
+          const byId = new Map(owned.map((row) => [row.id, row]));
+          const cards: SelectedCards = {
+            region: byId.get(regionCardId) ?? null,
+            departement: byId.get(departementCardId) ?? null,
+            commune: byId.get(communeCardId) ?? null,
+            rue: byId.get(rueCardId) ?? null,
+          };
+
+          assertSlotsMatch(cards);
+
+          const geography = await resolveGeography(trx, cards);
+          const scores = {
+            region: cards.region?.score ?? 0,
+            departement: cards.departement?.score ?? 0,
+            commune: cards.commune?.score ?? 0,
+            rue: cards.rue?.score ?? 0,
+          };
+          const evaluation = evaluateTableau(scores, geography);
+
+          const updated = await trx
+            .updateTable('tableaux')
+            .set({
+              name: body.name?.trim() || existing.name,
+              region_card_id: regionCardId,
+              departement_card_id: departementCardId,
+              commune_card_id: communeCardId,
+              rue_card_id: rueCardId,
+              score: evaluation.total,
+            })
+            .where('id', '=', existing.id)
+            .returning(['id', 'name', 'created_at'])
+            .executeTakeFirstOrThrow();
+
+          const noms = await resolveCardNoms(trx, owned);
+          const eligibility = await registerComposition(trx, user.id, cards);
+
+          return {
+            id: updated.id,
+            name: updated.name,
+            createdAt: updated.created_at.toISOString(),
+            cards: {
+              region: toSlotCard(noms, 'REGION', cards.region as CardRow),
+              departement: toSlotCard(noms, 'DEPARTEMENT', cards.departement as CardRow),
+              commune: toSlotCard(noms, 'COMMUNE', cards.commune as CardRow),
+              rue: toSlotCard(noms, 'RUE', cards.rue as CardRow),
+            },
+            alignment: evaluation.alignment,
+            total: evaluation.total,
+            eligibility,
+          };
+        });
+
+        return { tableau: result };
+      } catch (error) {
+        if (error instanceof HttpError) {
+          set.status = error.status;
+          return { code: error.code, message: error.message };
+        }
+        throw error;
+      }
+    },
+    {
+      params: t.Object({ id: t.String({ format: 'uuid' }) }),
+      body: t.Object({
+        name: t.Optional(t.String({ minLength: 1, maxLength: 80 })),
+        regionCardId: t.Optional(t.String({ format: 'uuid' })),
+        departementCardId: t.Optional(t.String({ format: 'uuid' })),
+        communeCardId: t.Optional(t.String({ format: 'uuid' })),
+        rueCardId: t.Optional(t.String({ format: 'uuid' })),
+      }),
+      response: {
+        200: tableauResponseSchema,
+        400: errorSchema,
+        401: errorSchema,
+        403: errorSchema,
+        404: errorSchema,
+      },
+    },
+  )
+  .delete(
+    '/:id',
+    async ({ user, params, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+
+      const removed = await db
+        .deleteFrom('tableaux')
+        .where('id', '=', params.id)
+        .where('user_id', '=', user.id)
+        .returning('id')
+        .executeTakeFirst();
+
+      if (!removed) {
+        set.status = 404;
+        return { code: 'TABLEAU_NOT_FOUND', message: 'Tableau introuvable.' };
+      }
+
+      // Ni la composition ni le badge ne sont effacés : la couronne et le trophée
+      // survivent à la suppression du tableau (`tableau_compositions` référence
+      // `user`, `user_badges.source_tableau_id` passe à `null`).
+      set.status = 204;
+      return;
+    },
+    {
+      params: t.Object({ id: t.String({ format: 'uuid' }) }),
+      response: {
+        204: t.Void(),
+        401: errorSchema,
+        404: errorSchema,
       },
     },
   );

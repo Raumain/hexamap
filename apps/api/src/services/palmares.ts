@@ -6,10 +6,15 @@ import {
   isoWeekRange,
   TABLEAU_SLOTS,
   type TableauSlot,
+  tableauSignature,
+  utcDay,
 } from '@hexamap/shared';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
+import { type PalmaresConfig, readPalmaresConfig } from './config';
+import type { Executor } from './draw';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
+import { eligibilityOf } from './tableaux';
 
 export interface PalmaresCard {
   cardId: string;
@@ -31,12 +36,22 @@ export interface PalmaresEntry {
   yours: boolean;
   player: { id: string; pseudo: string; profilePublic: boolean };
   cards: PalmaresCard[];
+  card: PalmaresCard | null;
 }
 
+/**
+ * La réponse du Palmarès, à deux échelles. `week` et ses bornes sont **toujours**
+ * présentes : un jour appartient à une semaine ISO. `day` et ses bornes ne le sont
+ * que pour `period=day`, et une entrée de semaine porte `card: null`.
+ */
 export interface Palmares {
+  period: 'week' | 'day';
   week: string;
   weekStart: string;
   weekEnd: string;
+  day: string | null;
+  dayStart: string | null;
+  dayEnd: string | null;
   current: boolean;
   total: number;
   items: PalmaresEntry[];
@@ -44,7 +59,7 @@ export interface Palmares {
 
 type SlotColumn = 'region_card_id' | 'departement_card_id' | 'commune_card_id' | 'rue_card_id';
 
-interface PalmaresRow {
+interface WeekRow {
   id: string;
   name: string;
   score: number;
@@ -59,6 +74,48 @@ interface PalmaresRow {
   profile_public: boolean | null;
 }
 
+export interface WeekCardRow {
+  id: string;
+  category: CardCategory;
+  ref_code: string;
+  rarity: Rarity;
+  score: number;
+}
+
+export interface WeekEntry {
+  tableauId: string;
+  name: string;
+  score: number;
+  createdAt: Date;
+  userId: string;
+  pseudo: string;
+  profilePublic: boolean;
+  cardsBySlot: Record<TableauSlot, WeekCardRow | null>;
+}
+
+export interface WeekCollection {
+  label: string;
+  range: { start: Date; end: Date };
+  entries: WeekEntry[];
+  total: number;
+}
+
+export interface DayEntry {
+  userId: string;
+  pseudo: string;
+  profilePublic: boolean;
+  score: number;
+  card: WeekCardRow;
+  revealedAt: Date;
+}
+
+export interface DayCollection {
+  label: string;
+  range: { start: Date; end: Date };
+  entries: DayEntry[];
+  total: number;
+}
+
 const SLOT_COLUMNS: Record<TableauSlot, SlotColumn> = {
   REGION: 'region_card_id',
   DEPARTEMENT: 'departement_card_id',
@@ -66,42 +123,95 @@ const SLOT_COLUMNS: Record<TableauSlot, SlotColumn> = {
   RUE: 'rue_card_id',
 };
 
-function cardIdOfSlot(row: PalmaresRow, slot: TableauSlot): string | null {
-  return row[SLOT_COLUMNS[slot]];
+const WEEK_LABEL_PATTERN = /^(\d{4})-W(\d{2})$/;
+const DAY_LABEL_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Bornes d'une semaine ISO depuis son libellé ; une semaine inexistante est refusée. */
+function weekRangeOfLabel(label: string): { start: Date; end: Date } {
+  const match = WEEK_LABEL_PATTERN.exec(label);
+  if (match === null) {
+    throw new RangeError(`libellé de semaine invalide « ${label} »`);
+  }
+  const range = isoWeekRange({ year: Number(match[1]), week: Number(match[2]) });
+  if (range === null) {
+    throw new RangeError(`la semaine « ${label} » n’existe pas`);
+  }
+  return range;
+}
+
+/** Bornes d'un jour UTC depuis son libellé `YYYY-MM-DD`. */
+function dayRangeOfLabel(label: string): { start: Date; end: Date } {
+  const match = DAY_LABEL_PATTERN.exec(label);
+  if (match === null) {
+    throw new RangeError(`libellé de jour invalide « ${label} »`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const start = new Date(Date.UTC(year, month - 1, day));
+  if (
+    start.getUTCFullYear() !== year ||
+    start.getUTCMonth() !== month - 1 ||
+    start.getUTCDate() !== day
+  ) {
+    throw new RangeError(`le jour « ${label} » n’existe pas`);
+  }
+  return { start, end: new Date(start.getTime() + 86_400_000) };
+}
+
+/** La planche d'une carte, résolue en lot par l'appelant. */
+function toPalmaresCard(
+  row: WeekCardRow,
+  noms: Map<string, string>,
+  assets: Map<string, { blasonUrl: string | null; blasonCredit: string | null }>,
+): PalmaresCard {
+  const key = cardNomKey(row.category, row.ref_code);
+  const asset = assets.get(key);
+  return {
+    cardId: row.id,
+    category: row.category,
+    refCode: row.ref_code,
+    // Un référentiel incomplet ne rend jamais un libellé vide : le code de
+    // référence est laid mais cliquable et identifiable (symptôme de BUG-002).
+    nom: noms.get(key) ?? row.ref_code,
+    rarity: row.rarity,
+    score: row.score,
+    blasonUrl: asset?.blasonUrl ?? null,
+    blasonCredit: asset?.blasonCredit ?? null,
+  };
+}
+
+async function loadCardRows(exec: Executor, ids: string[]): Promise<Map<string, WeekCardRow>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const rows = await exec
+    .selectFrom('user_cards')
+    .select(['id', 'category', 'ref_code', 'rarity', 'score'])
+    .where('id', 'in', ids)
+    .execute();
+  return new Map(rows.map((row) => [row.id, row as WeekCardRow]));
 }
 
 /**
- * Le classement d'une semaine ISO. **La seule implémentation du rang** : le score
- * est lu tel qu'il a été figé à la soumission, jamais recalculé, et le départage
- * (score desc, `created_at` asc, `id` asc) est un unique `ORDER BY` serveur.
+ * Collecte le classement d'une semaine ISO. **Une entrée par joueur** : son
+ * meilleur tableau **éligible**, dans l'ordre `score desc, created_at asc, id asc`
+ * (un seul `ORDER BY` serveur). Les compositions couronnées dans la fenêtre de
+ * verrou sont écartées, joueur par joueur — la couronne est personnelle.
  *
- * L'horloge est résolue **une seule fois** : sans cela, une requête à cheval sur
- * le passage dimanche → lundi pouvait annoncer la semaine 47 avec `current: false`.
- *
- * `player.profilePublic` vient de `user_profiles` ; la ligne est créée
- * paresseusement et `profile_public` vaut `true` par défaut, donc une ligne
- * absente rend `true` (`.docs/02-database.md` §4.9). Une vitrine privée répond
- * 404 (`.docs/01-architecture.md` §2.9) : la salle ne doit pas offrir un lien mort.
+ * `limit` ne borne que les entrées rendues, jamais le total : celui-ci compte des
+ * **joueurs distincts**.
  */
-export async function loadPalmares(
-  isoWeek: IsoWeek | null,
+export async function collectWeekEntries(
+  exec: Executor,
+  label: string,
   limit: number,
-  viewerId: string,
-  now?: Date,
-): Promise<Palmares> {
-  const instant = now ?? new Date();
-  const target = isoWeek ?? isoWeekOf(instant);
+  config?: PalmaresConfig,
+): Promise<WeekCollection> {
+  const range = weekRangeOfLabel(label);
+  const palmaresConfig = config ?? (await readPalmaresConfig(exec));
 
-  const range = isoWeekRange(target);
-  if (range === null) {
-    throw new HttpError(
-      400,
-      'PALMARES_INVALID_WEEK',
-      `La semaine ${isoWeekLabel(target)} n'existe pas.`,
-    );
-  }
-
-  const rows: PalmaresRow[] = await db
+  const rows: WeekRow[] = await exec
     .selectFrom('tableaux')
     .innerJoin('user', 'user.id', 'tableaux.user_id')
     .leftJoin('user_profiles', 'user_profiles.user_id', 'tableaux.user_id')
@@ -124,83 +234,260 @@ export async function loadPalmares(
     .orderBy('tableaux.score', 'desc')
     .orderBy('tableaux.created_at', 'asc')
     .orderBy('tableaux.id', 'asc')
-    .limit(limit)
     .execute();
 
-  const counted = await db
-    .selectFrom('tableaux')
-    .select(db.fn.countAll().as('total'))
-    .where('created_at', '>=', range.start)
-    .where('created_at', '<', range.end)
-    .executeTakeFirstOrThrow();
-  const total = Number(counted.total);
+  const cardIds = rows.flatMap((row) =>
+    TABLEAU_SLOTS.flatMap((slot) => {
+      const id = row[SLOT_COLUMNS[slot]];
+      return id === null ? [] : [id];
+    }),
+  );
+  const cardsById = await loadCardRows(exec, [...new Set(cardIds)]);
 
-  const cardIds: string[] = [];
-  for (const row of rows) {
-    for (const slot of TABLEAU_SLOTS) {
-      const cardId = cardIdOfSlot(row, slot);
-      if (cardId !== null) cardIds.push(cardId);
+  const userIds = [...new Set(rows.map((row) => row.user_id))];
+  const crowns = new Map<string, string>();
+  if (userIds.length > 0) {
+    const crownRows = await exec
+      .selectFrom('tableau_compositions')
+      .select(['user_id', 'signature', 'last_crowned_period'])
+      .where('user_id', 'in', userIds)
+      .where('last_crowned_period', 'is not', null)
+      .execute();
+    for (const row of crownRows) {
+      if (row.last_crowned_period !== null) {
+        crowns.set(`${row.user_id}\u0000${row.signature}`, row.last_crowned_period);
+      }
     }
   }
 
-  const cardRows =
-    cardIds.length === 0
-      ? []
-      : await db
-          .selectFrom('user_cards')
-          .select(['id', 'category', 'ref_code', 'rarity', 'score'])
-          .where('id', 'in', cardIds)
-          .execute();
-  const cardsById = new Map(cardRows.map((card) => [card.id, card]));
+  const seen = new Set<string>();
+  const entries: WeekEntry[] = [];
+
+  for (const row of rows) {
+    if (seen.has(row.user_id)) {
+      continue;
+    }
+
+    const cardsBySlot = {} as Record<TableauSlot, WeekCardRow | null>;
+    for (const slot of TABLEAU_SLOTS) {
+      const id = row[SLOT_COLUMNS[slot]];
+      cardsBySlot[slot] = id === null ? null : (cardsById.get(id) ?? null);
+    }
+    const signature = tableauSignature(TABLEAU_SLOTS.map((slot) => cardsBySlot[slot]));
+    const crown = crowns.get(`${row.user_id}\u0000${signature}`) ?? null;
+    const eligibility = eligibilityOf(crown, label, palmaresConfig);
+    if (!eligibility.eligible) {
+      continue;
+    }
+
+    seen.add(row.user_id);
+    if (entries.length >= limit) {
+      continue;
+    }
+    entries.push({
+      tableauId: row.id,
+      name: row.name,
+      score: row.score,
+      createdAt: row.created_at,
+      userId: row.user_id,
+      pseudo: row.pseudo ?? row.user_name,
+      profilePublic: row.profile_public ?? true,
+      cardsBySlot,
+    });
+  }
+
+  return { label, range, entries, total: seen.size };
+}
+
+/**
+ * Collecte le classement d'un jour UTC, lu par `ticket_reveals` — jamais par
+ * `user_cards.acquired_at` : un achat au marché transfère la carte sans réécrire
+ * la révélation, qui seule nomme l'auteur vrai du grattage.
+ *
+ * Une entrée par joueur (sa meilleure carte), puis **tous les ex æquo du sommet**
+ * sont retenus : ils sont tous premiers.
+ */
+export async function collectDayEntries(exec: Executor, label: string): Promise<DayCollection> {
+  const range = dayRangeOfLabel(label);
+
+  const rows = await exec
+    .selectFrom('ticket_reveals as r')
+    .innerJoin('tickets as t', 't.id', 'r.ticket_id')
+    .innerJoin('user_cards as c', 'c.id', 'r.card_user_id')
+    .innerJoin('user as u', 'u.id', 't.user_id')
+    .leftJoin('user_profiles as p', 'p.user_id', 't.user_id')
+    .select([
+      't.user_id as user_id',
+      'u.pseudo as pseudo',
+      'u.name as user_name',
+      'p.profile_public as profile_public',
+      'c.id as card_id',
+      'c.category as category',
+      'c.ref_code as ref_code',
+      'c.rarity as rarity',
+      'c.score as score',
+      'r.revealed_at as revealed_at',
+    ])
+    .where('r.revealed_at', '>=', range.start)
+    .where('r.revealed_at', '<', range.end)
+    .where('r.card_user_id', 'is not', null)
+    .orderBy('c.score', 'desc')
+    .orderBy('r.revealed_at', 'asc')
+    .orderBy('c.id', 'asc')
+    .execute();
+
+  const best = new Map<string, DayEntry>();
+  for (const row of rows) {
+    if (best.has(row.user_id)) {
+      continue;
+    }
+    best.set(row.user_id, {
+      userId: row.user_id,
+      pseudo: row.pseudo ?? row.user_name,
+      profilePublic: row.profile_public ?? true,
+      score: row.score,
+      card: {
+        id: row.card_id,
+        category: row.category,
+        ref_code: row.ref_code,
+        rarity: row.rarity,
+        score: row.score,
+      },
+      revealedAt: row.revealed_at,
+    });
+  }
+
+  const all = [...best.values()];
+  const top = all.length === 0 ? 0 : Math.max(...all.map((entry) => entry.score));
+  const entries = all.filter((entry) => entry.score === top);
+
+  return { label, range, entries, total: all.length };
+}
+
+/**
+ * Le classement d'une semaine ISO, servi depuis `tableaux.score` figé. **La seule
+ * implémentation du rang** : le score est lu tel qu'il a été écrit, jamais
+ * recalculé, et le départage est un unique `ORDER BY` serveur.
+ *
+ * L'horloge est résolue **une seule fois** : sans cela, une requête à cheval sur
+ * le passage dimanche → lundi pouvait annoncer la semaine 47 avec `current: false`.
+ */
+export async function loadPalmares(
+  isoWeek: IsoWeek | null,
+  limit: number,
+  viewerId: string,
+  now?: Date,
+): Promise<Palmares> {
+  const instant = now ?? new Date();
+  const target = isoWeek ?? isoWeekOf(instant);
+  const label = isoWeekLabel(target);
+
+  const range = isoWeekRange(target);
+  if (range === null) {
+    throw new HttpError(400, 'PALMARES_INVALID_WEEK', `La semaine ${label} n'existe pas.`);
+  }
+
+  const collection = await collectWeekEntries(db, label, limit);
+
+  const cardRows: WeekCardRow[] = [];
+  const seenCards = new Set<string>();
+  for (const entry of collection.entries) {
+    for (const slot of TABLEAU_SLOTS) {
+      const card = entry.cardsBySlot[slot];
+      if (card !== null && !seenCards.has(card.id)) {
+        seenCards.add(card.id);
+        cardRows.push(card);
+      }
+    }
+  }
   const noms = await resolveCardNoms(db, cardRows);
   // Les blasons de toute la page se résolvent en un appel : jamais une requête par entrée.
   const assets = await resolveCardAssets(db, cardRows);
 
-  const items: PalmaresEntry[] = rows.map((row, index) => {
-    const cards: PalmaresCard[] = [];
-    for (const slot of TABLEAU_SLOTS) {
-      const cardId = cardIdOfSlot(row, slot);
-      if (cardId === null) continue;
-      const card = cardsById.get(cardId);
-      if (card === undefined) continue;
-      const key = cardNomKey(card.category, card.ref_code);
-      const asset = assets.get(key);
-      cards.push({
-        cardId: card.id,
-        category: card.category,
-        refCode: card.ref_code,
-        // Un référentiel incomplet ne rend jamais un libellé vide : le code de
-        // référence est laid mais cliquable et identifiable (symptôme de BUG-002).
-        nom: noms.get(key) ?? card.ref_code,
-        rarity: card.rarity,
-        score: card.score,
-        blasonUrl: asset?.blasonUrl ?? null,
-        blasonCredit: asset?.blasonCredit ?? null,
-      });
-    }
+  const items: PalmaresEntry[] = collection.entries.map((entry, index) => ({
+    rank: index + 1,
+    tableauId: entry.tableauId,
+    name: entry.name,
+    score: entry.score,
+    createdAt: entry.createdAt.toISOString(),
+    yours: entry.userId === viewerId,
+    player: {
+      id: entry.userId,
+      pseudo: entry.pseudo,
+      profilePublic: entry.profilePublic,
+    },
+    cards: TABLEAU_SLOTS.flatMap((slot) => {
+      const card = entry.cardsBySlot[slot];
+      return card === null ? [] : [toPalmaresCard(card, noms, assets)];
+    }),
+    card: null,
+  }));
 
+  return {
+    period: 'week',
+    week: label,
+    weekStart: range.start.toISOString(),
+    weekEnd: range.end.toISOString(),
+    day: null,
+    dayStart: null,
+    dayEnd: null,
+    current: isoWeekLabel(isoWeekOf(instant)) === label,
+    total: collection.total,
+    items,
+  };
+}
+
+/** Le classement du jour UTC, tous les ex æquo du sommet rendus. */
+export async function loadPalmaresDay(
+  now: Date,
+  limit: number,
+  viewerId: string,
+): Promise<Palmares> {
+  const label = utcDay(now);
+  const collection = await collectDayEntries(db, label);
+  const winners = collection.entries.slice(0, limit);
+
+  const cardRows = winners.map((entry) => entry.card);
+  const noms = await resolveCardNoms(db, cardRows);
+  const assets = await resolveCardAssets(db, cardRows);
+
+  const items: PalmaresEntry[] = winners.map((entry) => {
+    const card = toPalmaresCard(entry.card, noms, assets);
     return {
-      rank: index + 1,
-      tableauId: row.id,
-      name: row.name,
-      score: row.score,
-      createdAt: row.created_at.toISOString(),
-      yours: row.user_id === viewerId,
+      // Une entrée du jour n'est pas un tableau : la source est la carte, portée
+      // à part. `tableauId` reste vide plutôt que de mentir sur l'objet gagnant.
+      rank: 1,
+      tableauId: '',
+      name: card.nom,
+      score: entry.score,
+      createdAt: entry.revealedAt.toISOString(),
+      yours: entry.userId === viewerId,
       player: {
-        id: row.user_id,
-        pseudo: row.pseudo ?? row.user_name,
-        profilePublic: row.profile_public ?? true,
+        id: entry.userId,
+        pseudo: entry.pseudo,
+        profilePublic: entry.profilePublic,
       },
-      cards,
+      cards: [card],
+      card,
     };
   });
 
+  const week = isoWeekOf(collection.range.start);
+  const weekRange = isoWeekRange(week);
+  if (weekRange === null) {
+    throw new Error('le jour rendu appartient toujours à une semaine ISO');
+  }
+
   return {
-    week: isoWeekLabel(target),
-    weekStart: range.start.toISOString(),
-    weekEnd: range.end.toISOString(),
-    current: isoWeekLabel(isoWeekOf(instant)) === isoWeekLabel(target),
-    total,
+    period: 'day',
+    week: isoWeekLabel(week),
+    weekStart: weekRange.start.toISOString(),
+    weekEnd: weekRange.end.toISOString(),
+    day: label,
+    dayStart: collection.range.start.toISOString(),
+    dayEnd: collection.range.end.toISOString(),
+    current: utcDay(now) === label,
+    total: collection.total,
     items,
   };
 }

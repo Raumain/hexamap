@@ -1,4 +1,5 @@
-import type { CardCategory } from '@hexamap/db';
+import type { BadgeKey, CardCategory, PalmaresPeriodKind } from '@hexamap/db';
+import { badgePeriodLabel } from '@hexamap/shared';
 import type { Executor } from './draw';
 
 /** Fiche détaillée d'une carte : tout ce que la page de détail affiche en plus de la carte. */
@@ -108,4 +109,37 @@ export async function resolveCardDetail(
   } catch {
     return { ...EMPTY_CARD_DETAIL };
   }
+}
+
+/** Le badge de concours porté par une carte gagnante du jour, pour le Cartel. */
+export interface CardBadge {
+  key: BadgeKey;
+  periodKind: PalmaresPeriodKind;
+  periodLabel: string;
+  label: string;
+}
+
+/**
+ * Lit le badge posé sur une carte. `source_card_id` est en `on delete set null`,
+ * donc un badge survit à la disparition de la carte ; une carte n'en porte au
+ * plus un (la clé du trophée est par joueur et par période).
+ */
+export async function loadCardBadge(exec: Executor, cardId: string): Promise<CardBadge | null> {
+  const row = await exec
+    .selectFrom('user_badges')
+    .select(['badge_key', 'period_kind', 'period_label'])
+    .where('source_card_id', '=', cardId)
+    .orderBy('earned_at', 'desc')
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+
+  return {
+    key: row.badge_key,
+    periodKind: row.period_kind,
+    periodLabel: row.period_label,
+    label: badgePeriodLabel(row.period_kind, row.period_label),
+  };
 }

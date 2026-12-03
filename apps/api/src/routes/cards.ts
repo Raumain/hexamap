@@ -2,7 +2,7 @@ import { CATEGORY, RARITY } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { authPlugin } from '../middleware/auth';
-import { resolveCardDetail } from '../services/card-detail';
+import { loadCardBadge, resolveCardDetail } from '../services/card-detail';
 import {
   cardNomKey,
   resolveCardAssets,
@@ -103,6 +103,16 @@ const listingSummarySchema = t.Object(
   { additionalProperties: false },
 );
 
+const badgeSchema = t.Object(
+  {
+    key: t.Union([t.Literal('OR'), t.Literal('ARGENT'), t.Literal('BRONZE')]),
+    periodKind: t.Union([t.Literal('WEEK'), t.Literal('DAY')]),
+    periodLabel: t.String(),
+    label: t.String(),
+  },
+  { additionalProperties: false },
+);
+
 const cardDetailSchema = t.Object(
   {
     card: t.Object(
@@ -126,6 +136,7 @@ const cardDetailSchema = t.Object(
         owner: ownerSchema,
         detail: detailSchema,
         listing: t.Union([listingSummarySchema, t.Null()]),
+        badge: t.Union([badgeSchema, t.Null()]),
       },
       { additionalProperties: false },
     ),
@@ -313,7 +324,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       const refs = [{ category: card.category, ref_code: card.ref_code }];
       const key = cardNomKey(card.category, card.ref_code);
 
-      const [owner, detail, noms, assets] = await Promise.all([
+      const [owner, detail, noms, assets, badge] = await Promise.all([
         db
           .selectFrom('user')
           .select(['id', 'pseudo'])
@@ -322,6 +333,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
         resolveCardDetail(db, card.category, card.ref_code),
         resolveCardNoms(db, refs),
         resolveCardAssets(db, refs),
+        loadCardBadge(db, card.id),
       ]);
 
       const asset = assets.get(key);
@@ -349,6 +361,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
                 createdAt: listing.created_at.toISOString(),
               }
             : null,
+          badge,
         },
       };
     },

@@ -1,5 +1,6 @@
-import type { CardCategory } from '@hexamap/db';
+import type { BadgeKey, CardCategory, PalmaresPeriodKind } from '@hexamap/db';
 import {
+  badgePeriodLabel,
   type CommuneOdonymeRef,
   evaluateTableau,
   RARITY_LABELS,
@@ -63,9 +64,21 @@ export interface PlayerProfile {
   completeness: ProfileCompleteness[];
   bestTableau: PlayerBestTableau | null;
   achievements: string[];
+  badges: PlayerBadge[];
   openListings: number;
   friendCount: number;
   friendState: FriendState;
+}
+
+/** Un badge de concours, trié par métal puis par date. */
+export interface PlayerBadge {
+  key: BadgeKey;
+  periodKind: PalmaresPeriodKind;
+  periodLabel: string;
+  label: string;
+  earnedAt: string;
+  tableauId: string | null;
+  cardId: string | null;
 }
 
 /** Totaux de référence d'une édition ; communes et rues sont comptées en base. */
@@ -241,6 +254,45 @@ async function loadAchievements(exec: Executor, playerId: string): Promise<strin
     order by unlocked_at asc
   `.execute(exec);
   return result.rows.map((row) => row.achievement_key);
+}
+
+const BADGE_ORDER: Record<BadgeKey, number> = { OR: 0, ARGENT: 1, BRONZE: 2 };
+
+/**
+ * Les badges de concours du joueur, groupés par métal puis du plus récent au plus
+ * ancien. Le badge porte sa période (`S12 2027`, `04/12/2026`) et ses deux
+ * sources optionnelles : un badge survit à la suppression de son objet, donc les
+ * deux identifiants peuvent être `null`.
+ */
+async function loadBadges(exec: Executor, playerId: string): Promise<PlayerBadge[]> {
+  const rows = await exec
+    .selectFrom('user_badges')
+    .select([
+      'badge_key',
+      'period_kind',
+      'period_label',
+      'earned_at',
+      'source_tableau_id',
+      'source_card_id',
+    ])
+    .where('user_id', '=', playerId)
+    .execute();
+
+  return rows
+    .sort(
+      (a, b) =>
+        BADGE_ORDER[a.badge_key] - BADGE_ORDER[b.badge_key] ||
+        b.earned_at.getTime() - a.earned_at.getTime(),
+    )
+    .map((row) => ({
+      key: row.badge_key,
+      periodKind: row.period_kind,
+      periodLabel: row.period_label,
+      label: badgePeriodLabel(row.period_kind, row.period_label),
+      earnedAt: row.earned_at.toISOString(),
+      tableauId: row.source_tableau_id,
+      cardId: row.source_card_id,
+    }));
 }
 
 interface CardRow {
@@ -606,9 +658,10 @@ export async function loadPlayerProfile(
     return { category, owned, total };
   });
 
-  const [bestTableau, achievements, friendCount, friendState] = await Promise.all([
+  const [bestTableau, achievements, badges, friendCount, friendState] = await Promise.all([
     loadBestTableau(exec, playerId),
     loadAchievements(exec, playerId),
+    loadBadges(exec, playerId),
     loadFriendCount(exec, playerId),
     loadFriendState(exec, viewerId, playerId),
   ]);
@@ -625,6 +678,7 @@ export async function loadPlayerProfile(
     completeness,
     bestTableau,
     achievements,
+    badges,
     openListings: Number(openListingsRow?.count ?? 0),
     friendCount,
     friendState,

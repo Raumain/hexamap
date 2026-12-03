@@ -1,5 +1,6 @@
 import { app } from './app';
 import { env } from './env';
+import { startPalmaresScheduler } from './services/palmares-scheduler';
 import { startPushScheduler } from './services/push-scheduler';
 
 app.listen(env.PORT);
@@ -10,8 +11,14 @@ app.listen(env.PORT);
 // horloge.
 const scheduler = startPushScheduler();
 
+// Le Palmarès : le second travail périodique, sous sa propre clé de verrou
+// (`2_147_483_044`, La Sonnette garde `2_147_483_043`). Même règle : jamais
+// depuis `app.ts`.
+const palmaresScheduler = startPalmaresScheduler();
+
 function shutdown(): void {
   scheduler?.stop();
+  palmaresScheduler.stop();
 }
 
 process.on('SIGTERM', shutdown);

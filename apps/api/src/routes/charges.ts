@@ -14,6 +14,7 @@ const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 const chargeSnapshotSchema = t.Object(
   {
     charges: t.Integer(),
+    bonusCharges: t.Integer(),
     cap: t.Integer(),
     nextChargeAt: t.Union([t.String(), t.Null()]),
     regenMs: t.Integer(),
@@ -35,6 +36,7 @@ export const chargeRoutes = new Elysia({ name: 'routes.charges', prefix: '/charg
         const charges = await readCharges(db, user.id);
         return {
           charges: charges.charges,
+          bonusCharges: charges.bonusCharges,
           cap: charges.cap,
           nextChargeAt: charges.nextChargeAt === null ? null : charges.nextChargeAt.toISOString(),
           regenMs: charges.regenMs,

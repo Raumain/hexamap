@@ -24,6 +24,13 @@ function requireNumber(value: unknown): number {
   return value;
 }
 
+function requireBoolean(value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw configMissing();
+  }
+  return value;
+}
+
 /** Lit la configuration du carnet. Aucune valeur par défaut, aucun cache. */
 export async function readScratchConfig(exec: Executor): Promise<ScratchConfig> {
   const rows = await exec
@@ -54,4 +61,57 @@ export async function readShopConfig(exec: Executor): Promise<ShopConfig> {
     .executeTakeFirst();
 
   return { dailyPurchaseCap: requireNumber(row?.value) };
+}
+
+/**
+ * Le barème du Palmarès (`.docs/02-database.md` §4.1). Les neuf clés sont
+ * exigées : un montant absent est une erreur explicite, jamais un défaut
+ * silencieux dans le code. Les montants vivent en base parce qu'un concours se
+ * règle sans migration.
+ */
+export interface PalmaresConfig {
+  payoutsEnabled: boolean;
+  weeklyEcus: readonly [number, number, number];
+  weeklyCharges: readonly [number, number];
+  dailyEcus: number;
+  minEntries: number;
+  compositionLockWeeks: number;
+}
+
+const PALMARES_KEYS = [
+  'PALMARES_PAYOUTS_ENABLED',
+  'PALMARES_WEEKLY_ECUS_1',
+  'PALMARES_WEEKLY_ECUS_2',
+  'PALMARES_WEEKLY_ECUS_3',
+  'PALMARES_WEEKLY_CHARGES_1',
+  'PALMARES_WEEKLY_CHARGES_2',
+  'PALMARES_DAILY_ECUS',
+  'PALMARES_MIN_ENTRIES',
+  'PALMARES_COMPOSITION_LOCK_WEEKS',
+];
+
+/** Lit le barème du Palmarès. Aucune valeur par défaut, aucun cache. */
+export async function readPalmaresConfig(exec: Executor): Promise<PalmaresConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', PALMARES_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    payoutsEnabled: requireBoolean(values.get('PALMARES_PAYOUTS_ENABLED')),
+    weeklyEcus: [
+      requireNumber(values.get('PALMARES_WEEKLY_ECUS_1')),
+      requireNumber(values.get('PALMARES_WEEKLY_ECUS_2')),
+      requireNumber(values.get('PALMARES_WEEKLY_ECUS_3')),
+    ],
+    weeklyCharges: [
+      requireNumber(values.get('PALMARES_WEEKLY_CHARGES_1')),
+      requireNumber(values.get('PALMARES_WEEKLY_CHARGES_2')),
+    ],
+    dailyEcus: requireNumber(values.get('PALMARES_DAILY_ECUS')),
+    minEntries: requireNumber(values.get('PALMARES_MIN_ENTRIES')),
+    compositionLockWeeks: requireNumber(values.get('PALMARES_COMPOSITION_LOCK_WEEKS')),
+  };
 }

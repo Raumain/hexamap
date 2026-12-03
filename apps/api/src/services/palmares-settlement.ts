@@ -1,0 +1,259 @@
+import { TABLEAU_SLOTS, tableauSignature } from '@hexamap/shared';
+import { Kysely, sql } from 'kysely';
+import { creditBonusCharges } from './charges';
+import { readPalmaresConfig } from './config';
+import type { Executor } from './draw';
+import { collectDayEntries, collectWeekEntries, type DayEntry, type WeekEntry } from './palmares';
+
+/** Clé du grand-livre d'une prime hebdomadaire. */
+function weekReason(label: string): string {
+  return `PALMARES_WEEK:${label}`;
+}
+
+/** Clé du grand-livre d'une prime quotidienne. */
+function dayReason(label: string): string {
+  return `PALMARES_DAY:${label}`;
+}
+
+export interface SettlementOutcome {
+  /** `false` quand la période était déjà close : aucun paiement n'a été rejoué. */
+  settled: boolean;
+  kind: 'WEEK' | 'DAY';
+  label: string;
+  /** Nombre de gagnants effectivement récompensés (badge attribué). */
+  winners: number;
+}
+
+interface WeekWinner {
+  rank: number;
+  userId: string;
+  tableauId: string;
+  score: number;
+  signature: string;
+}
+
+function weekWinnersOf(entries: WeekEntry[], count: number): WeekWinner[] {
+  return entries.slice(0, count).map((entry, index) => ({
+    rank: index + 1,
+    userId: entry.userId,
+    tableauId: entry.tableauId,
+    score: entry.score,
+    signature: signatureOfEntry(entry),
+  }));
+}
+
+/** La signature d'une entrée de semaine, par la fonction partagée. */
+function signatureOfEntry(entry: WeekEntry): string {
+  return tableauSignature(TABLEAU_SLOTS.map((slot) => entry.cardsBySlot[slot]));
+}
+
+/**
+ * Écrit la prime d'un joueur. `on conflict do nothing` sans cible couvre
+ * l'index partiel `currency_ledger_palmares_uniq` comme les autres contraintes :
+ * un rejeu n'écrit rien, et la seconde garde du règlement tient.
+ */
+async function payLedger(
+  exec: Executor,
+  userId: string,
+  delta: number,
+  reason: string,
+): Promise<void> {
+  if (delta === 0) {
+    return;
+  }
+  await exec
+    .insertInto('currency_ledger')
+    .values({ user_id: userId, delta, reason })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+}
+
+async function alreadySettled(
+  exec: Executor,
+  kind: 'WEEK' | 'DAY',
+  label: string,
+): Promise<boolean> {
+  const row = await exec
+    .selectFrom('palmares_settlements')
+    .select('period_label')
+    .where('period_kind', '=', kind)
+    .where('period_label', '=', label)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+/**
+ * Ferme une semaine. **Transaction unique** : l'insertion de
+ * `palmares_settlements` est la première garde d'idempotence ; si elle n'insère
+ * rien, la période est déjà réglée et l'on sort. Le paiement, les charges, les
+ * badges et la couronne s'écrivent dans la même transaction.
+ *
+ * Sous `PALMARES_MIN_ENTRIES` **joueurs distincts**, la semaine est close sans
+ * paiement ni badge. Les rangs non attribués ne sont pas redistribués.
+ */
+async function settleWeekInside(
+  exec: Executor,
+  label: string,
+  now: Date,
+): Promise<SettlementOutcome> {
+  if (await alreadySettled(exec, 'WEEK', label)) {
+    return { settled: false, kind: 'WEEK', label, winners: 0 };
+  }
+
+  const config = await readConfigFrom(exec);
+  const collection = await collectWeekEntries(exec, label, Number.POSITIVE_INFINITY, config);
+  const winners = collection.total >= config.minEntries ? weekWinnersOf(collection.entries, 3) : [];
+
+  const payload = winners.map((winner) => ({
+    rank: winner.rank,
+    userId: winner.userId,
+    tableauId: winner.tableauId,
+    score: winner.score,
+  }));
+
+  const inserted = await exec
+    .insertInto('palmares_settlements')
+    .values({ period_kind: 'WEEK', period_label: label, winners: payload })
+    .onConflict((oc) => oc.doNothing())
+    .returning('period_label')
+    .executeTakeFirst();
+
+  if (!inserted) {
+    return { settled: false, kind: 'WEEK', label, winners: 0 };
+  }
+
+  const badgeKeys = ['OR', 'ARGENT', 'BRONZE'] as const;
+  for (const winner of winners) {
+    const ecus = config.weeklyEcus[winner.rank - 1] ?? 0;
+    const charges = config.weeklyCharges[winner.rank - 1] ?? 0;
+
+    if (config.payoutsEnabled) {
+      await payLedger(exec, winner.userId, ecus, weekReason(label));
+      await creditBonusCharges(exec, winner.userId, charges, now);
+    }
+
+    await exec
+      .insertInto('user_badges')
+      .values({
+        user_id: winner.userId,
+        period_kind: 'WEEK',
+        period_label: label,
+        badge_key: badgeKeys[winner.rank - 1] ?? 'BRONZE',
+        source_tableau_id: winner.tableauId,
+        source_card_id: null,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+
+    // Le règlement est le **seul** écrivain de la couronne.
+    await exec
+      .updateTable('tableau_compositions')
+      .set({ last_crowned_period: label })
+      .where('user_id', '=', winner.userId)
+      .where('signature', '=', winner.signature)
+      .execute();
+  }
+
+  return { settled: true, kind: 'WEEK', label, winners: winners.length };
+}
+
+/**
+ * Ferme un jour UTC : **tous** les ex æquo du sommet touchent
+ * `PALMARES_DAILY_ECUS` en entier, sans charge, et reçoivent l'or seulement.
+ */
+async function settleDayInside(
+  exec: Executor,
+  label: string,
+  _now: Date,
+): Promise<SettlementOutcome> {
+  if (await alreadySettled(exec, 'DAY', label)) {
+    return { settled: false, kind: 'DAY', label, winners: 0 };
+  }
+
+  const config = await readConfigFrom(exec);
+  const collection = await collectDayEntries(exec, label);
+  const winners: DayEntry[] = collection.entries;
+
+  const payload = winners.map((winner) => ({
+    rank: 1,
+    userId: winner.userId,
+    cardId: winner.card.id,
+    score: winner.score,
+  }));
+
+  const inserted = await exec
+    .insertInto('palmares_settlements')
+    .values({ period_kind: 'DAY', period_label: label, winners: payload })
+    .onConflict((oc) => oc.doNothing())
+    .returning('period_label')
+    .executeTakeFirst();
+
+  if (!inserted) {
+    return { settled: false, kind: 'DAY', label, winners: 0 };
+  }
+
+  for (const winner of winners) {
+    if (config.payoutsEnabled) {
+      await payLedger(exec, winner.userId, config.dailyEcus, dayReason(label));
+    }
+
+    await exec
+      .insertInto('user_badges')
+      .values({
+        user_id: winner.userId,
+        period_kind: 'DAY',
+        period_label: label,
+        badge_key: 'OR',
+        source_tableau_id: null,
+        source_card_id: winner.card.id,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  }
+
+  return { settled: true, kind: 'DAY', label, winners: winners.length };
+}
+
+/** Lit le barème — une lecture par période réglée, jamais de cache. */
+async function readConfigFrom(exec: Executor) {
+  return readPalmaresConfig(exec);
+}
+
+/**
+ * Ferme une semaine, dans sa propre transaction quand l'appelant passe l'instance
+ * Kysely. Un appelant déjà en transaction lui passe son `trx`.
+ */
+export async function settleWeek(
+  exec: Executor,
+  label: string,
+  now: Date = new Date(),
+): Promise<SettlementOutcome> {
+  if (exec instanceof Kysely) {
+    return exec.transaction().execute((trx) => settleWeekInside(trx, label, now));
+  }
+  return settleWeekInside(exec, label, now);
+}
+
+/** Ferme un jour UTC, avec la même règle de transaction que `settleWeek`. */
+export async function settleDay(
+  exec: Executor,
+  label: string,
+  now: Date = new Date(),
+): Promise<SettlementOutcome> {
+  if (exec instanceof Kysely) {
+    return exec.transaction().execute((trx) => settleDayInside(trx, label, now));
+  }
+  return settleDayInside(exec, label, now);
+}
+
+/**
+ * Élague les compositions froides : douze mois sans soumission. Idempotent, et
+ * sans effet sur l'éligibilité — le verrou ne porte que sur deux semaines.
+ */
+export async function pruneColdCompositions(exec: Executor, now: Date): Promise<number> {
+  const result = await exec
+    .deleteFrom('tableau_compositions')
+    .where(sql<boolean>`last_submitted_at < ${now}::timestamptz - interval '12 months'`)
+    .executeTakeFirst();
+  return Number(result.numDeletedRows);
+}

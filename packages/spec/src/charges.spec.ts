@@ -16,6 +16,7 @@ const RULES = { cap: 6, regenMs: REGEN };
 
 interface ChargeBody {
   charges: number;
+  bonusCharges: number;
   cap: number;
   nextChargeAt: string | null;
   regenMs: number;
@@ -456,7 +457,13 @@ describe('Carnet de charges — API', () => {
 
     const body = await chargeBody(cookie);
 
-    expect(body).toEqual({ charges: 6, cap: 6, nextChargeAt: null, regenMs: 1_200_000 });
+    expect(body).toEqual({
+      charges: 6,
+      bonusCharges: 0,
+      cap: 6,
+      nextChargeAt: null,
+      regenMs: 1_200_000,
+    });
   });
 
   it('Archi §2.6 — GET /api/v1/charges refuse une requête sans session', async () => {
