@@ -19,6 +19,11 @@
 # worktree, Compose dériverait sinon le nom du projet du nom du dossier, créerait une pile
 # neuve et un `db` vide. `COMPOSE_PROJECT_NAME` n'est jamais exportée : elle écraserait le
 # `name:` d'un fichier compose, et le banc e2e en porte un.
+#
+# Une phase peut se jouer en PLUSIEURS sessions successives (colonne `etapes` du plan) : les
+# sous-étapes partagent le worktree et la branche, donc chacune hérite des commits de la
+# précédente. Elles sont séquentielles — `--parallel` ne concerne que les phases —, et la porte
+# `ci:check` reste unique, après la dernière.
 
 set -Eeuo pipefail
 
@@ -32,6 +37,10 @@ COMPOSE_PROJECT=${COMPOSE_PROJECT:-$(basename "$ROOT" | tr '[:upper:]' '[:lower:
 BASE=${BASE:-main}
 WT_ROOT=${WT_ROOT:-$ROOT/../hexamap-agents}
 LOGDIR=${LOGDIR:-$ROOT/../hexamap-agents-logs}
+# Le tableau de bord ne lit que ce fichier d'état, écrit en append par `emit_state`.
+STATE_FILE=${STATE_FILE:-"$LOGDIR/state.tsv"}
+DASHBOARD=${DASHBOARD:-1}
+DASHBOARD_PORT=${DASHBOARD_PORT:-7777}
 MAX_PARALLEL=${MAX_PARALLEL:-2}
 SESSION_TIMEOUT=${SESSION_TIMEOUT:-10800}
 PG_USER=${POSTGRES_USER:-hexamap}
@@ -47,6 +56,7 @@ PR=0
 E2E=0
 ONLY_WAVE=""
 ONLY_PHASE=""
+DASHBOARD_PID=""
 
 log()  { printf '[hexamap] %s\n' "$*"; }
 warn() { printf '[hexamap] ⚠ %s\n' "$*" >&2; }
@@ -67,6 +77,7 @@ Usage : scripts/agents/run.sh [options]
   --e2e           Joue le banc Playwright sur la branche d'accumulation de chaque vague,
                   après `ci:check` et avant le push (défaut : désactivée)
   --dry-run       Affiche les commandes sans rien lancer
+  --no-dashboard  Ne démarre pas le tableau de bord (défaut : http://127.0.0.1:7777)
   --keep          Conserve les worktrees après exécution
   --allow-dirty   Autorise un arbre de travail non propre
   --no-auto       N'ajoute pas `opencode run --auto` (approbations manuelles)
@@ -74,7 +85,10 @@ Usage : scripts/agents/run.sh [options]
   -h, --help      Ce texte
 
 Variables : BASE, PLAN, PROMPTS, WAVE_PREFIX, WT_ROOT, LOGDIR, MAX_PARALLEL, SESSION_TIMEOUT,
-            COMPOSE_PROJECT.
+            COMPOSE_PROJECT, STATE_FILE, DASHBOARD_PORT.
+
+Le plan admet une 7e colonne optionnelle `etapes` : le nombre de sessions successives que la
+phase se joue, dans le même worktree et sur la même branche (1 si la colonne est absente).
 TXT
 }
 
@@ -87,6 +101,7 @@ while [ $# -gt 0 ]; do
     --pr)          PR=1; shift ;;
     --e2e)         E2E=1; shift ;;
     --dry-run)     DRY_RUN=1; shift ;;
+    --no-dashboard) DASHBOARD=0; shift ;;
     --keep)        KEEP=1; shift ;;
     --allow-dirty) ALLOW_DIRTY=1; shift ;;
     --no-auto)     AUTO=0; shift ;;
@@ -100,6 +115,68 @@ dc() { docker compose -p "$COMPOSE_PROJECT" "$@" </dev/null; }
 wave_branch()   { printf '%s-%s' "${WAVE_PREFIX:-agents/wave}" "$1"; }
 # La vague 1 part de BASE ; les suivantes partent de l'accumulation précédente.
 parent_branch() { if [ "$1" -eq 1 ]; then printf '%s' "$BASE"; else wave_branch "$(( $1 - 1 ))"; fi; }
+
+# ---------------------------------------------------------------- état et tableau de bord
+
+# Le state.tsv est un journal d'ajout pur : une ligne par transition, jamais de réécriture.
+# `step` vaut un entier, ou `gate` / `pr` pour les événements de phase. Le détail ne peut
+# contenir ni tabulation ni saut de ligne, sinon une seule transition compterait pour deux
+# lignes et le tableau de bord lirait une colonne décalée.
+emit_state() {
+  local phase=$1 step=$2 status=$3 detail=${4:-}
+  [ -n "${STATE_FILE:-}" ] || return 0
+  mkdir -p "$(dirname -- "$STATE_FILE")" 2>/dev/null || true
+  detail=$(printf '%s' "$detail" | tr '\t\r\n' '   ')
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$phase" "$step" "$status" "$detail" \
+    >>"$STATE_FILE" 2>/dev/null || true
+}
+
+# Le tableau de bord est un confort, jamais une condition de succès : un port occupé, un
+# `dashboard.ts` absent ou un `bun` introuvable se disent en `warn` et le run continue.
+# On n'attend jamais qu'il soit prêt, et `--dry-run` n'en démarre aucun.
+start_dashboard() {
+  [ "$DASHBOARD" -eq 1 ] || return 0
+  [ "$DRY_RUN" -eq 0 ] || return 0
+  local script="$SCRIPT_DIR/dashboard.ts"
+  if [ ! -f "$script" ]; then
+    warn "tableau de bord absent ($script) : on continue sans lui"
+    return 0
+  fi
+  if ! command -v bun >/dev/null 2>&1; then
+    warn "bun absent : tableau de bord désactivé"
+    return 0
+  fi
+  STATE_FILE="$STATE_FILE" DASHBOARD_PORT="$DASHBOARD_PORT" \
+    bun "$script" >>"$LOGDIR/dashboard.log" 2>&1 &
+  DASHBOARD_PID=$!
+  # `bun` échoue vite sur un port occupé : sans cette courte attente, on annoncerait
+  # l'URL d'un serveur mort — ou, pire, d'un autre processus déjà à l'écoute.
+  sleep 0.4
+  if ! kill -0 "$DASHBOARD_PID" 2>/dev/null; then
+    warn "tableau de bord indisponible (port $DASHBOARD_PORT occupé ?) — voir $LOGDIR/dashboard.log"
+    DASHBOARD_PID=""
+    return 0
+  fi
+  log "tableau de bord : http://127.0.0.1:$DASHBOARD_PORT (état : $STATE_FILE)"
+}
+
+stop_dashboard() {
+  [ -n "${DASHBOARD_PID:-}" ] || return 0
+  if kill -0 "$DASHBOARD_PID" 2>/dev/null; then
+    kill "$DASHBOARD_PID" 2>/dev/null || true
+    wait "$DASHBOARD_PID" 2>/dev/null || true
+  fi
+  DASHBOARD_PID=""
+}
+
+# Le trap EXIT rend toujours le code de sortie qu'il a reçu : un tableau de bord tué ne
+# masque ni un échec de porte ni une interruption.
+on_exit() {
+  local rc=$?
+  stop_dashboard || true
+  trap - EXIT
+  exit "$rc"
+}
 
 # ---------------------------------------------------------------- préalables
 
@@ -238,22 +315,25 @@ prepare_worktree() {
 # ---------------------------------------------------------------- prompt
 
 substitute() {
-  local file=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6
+  local file=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6 step=$7 steps=$8
   sed -e "s|{{SLUG}}|$slug|g" \
       -e "s|{{BRANCH}}|$branch|g" \
       -e "s|{{MIGRATION}}|$migration|g" \
       -e "s|{{TEST_DB_URL}}|$(db_url "$test_db")|g" \
       -e "s|{{PARENT}}|$parent|g" \
+      -e "s|{{STEP}}|$step|g" \
+      -e "s|{{STEPS}}|$steps|g" \
       "$file"
 }
 
 build_prompt() {
-  local phase=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6 out=$7
+  local phase=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6 out=$7 brief=$8
+  local step=$9 steps=${10}
 
   {
-    substitute "$PROMPTS/_commun.md" "$slug" "$branch" "$migration" "$test_db" "$parent"
+    substitute "$PROMPTS/_commun.md" "$slug" "$branch" "$migration" "$test_db" "$parent" "$step" "$steps"
     printf '\n---\n\n'
-    substitute "$PROMPTS/$phase.md" "$slug" "$branch" "$migration" "$test_db" "$parent"
+    substitute "$brief" "$slug" "$branch" "$migration" "$test_db" "$parent" "$step" "$steps"
     cat <<PARAMS
 
 ---
@@ -267,6 +347,15 @@ build_prompt() {
 - Base de test : \`$(db_url "$test_db")\`
 - Worktree : \`$(worktree_path "$phase")\` — tu y es déjà, ne sors pas.
 - Journal, plan, revue : \`.docs/sessions/$slug/\`
+PARAMS
+    if [ "$steps" -gt 1 ]; then
+      cat <<PARAMS
+- **Sous-étape $step sur $steps** : même worktree et même branche que les précédentes, dont les
+  commits sont déjà là. Ne réinitialise rien, ne recrée pas la branche, et commite au moins une
+  fois avant de rendre la main : une sous-étape sans commit arrête la phase.
+PARAMS
+    fi
+    cat <<PARAMS
 
 Rappel : \`main\` est en lecture seule, et \`.docs/03-active-task.md\` n'est pas à toi.
 PARAMS
@@ -275,26 +364,62 @@ PARAMS
 
 # ---------------------------------------------------------------- session
 
-launch() {
-  local phase=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6
-  local wt prompt logfile
+step_logfile() {
+  local phase=$1 slug=$2 step=$3 steps=$4
+  if [ "$steps" -gt 1 ]; then
+    printf '%s/session-%s-%s-%s.log' "$LOGDIR" "$phase" "$step" "$slug"
+  else
+    printf '%s/session-%s-%s.log' "$LOGDIR" "$phase" "$slug"
+  fi
+}
+
+# Une sous-étape = une session, dans le worktree et sur la branche de la phase. Les sous-étapes
+# sont STRICTEMENT séquentielles : la seconde relit les commits de la première, et un échec
+# arrête la phase avant la suivante.
+run_step() {
+  local phase=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6 step=$7 steps=$8 before=$9
+  local wt prompt logfile title brief what
   wt=$(worktree_path "$phase")
-  prompt="$LOGDIR/prompt-$phase-$slug.md"
-  logfile="$LOGDIR/session-$phase-$slug.log"
+  logfile=$(step_logfile "$phase" "$slug" "$step" "$steps")
 
-  build_prompt "$phase" "$slug" "$branch" "$migration" "$test_db" "$parent" "$prompt"
+  if [ "$steps" -gt 1 ]; then
+    prompt="$LOGDIR/prompt-$phase-$step-$slug.md"
+    title="Hexamap · phase $phase · $slug · $step/$steps"
+    brief="$PROMPTS/$phase-$step.md"
+    what="phase $phase, sous-étape $step/$steps"
+  else
+    prompt="$LOGDIR/prompt-$phase-$slug.md"
+    title="Hexamap · phase $phase · $slug"
+    brief="$PROMPTS/$phase.md"
+    what="phase $phase"
+  fi
 
-  local -a args=(run --archived --title "Hexamap · phase $phase · $slug")
+  local -a args=(run --archived --title "$title")
   if [ "$AUTO" -eq 1 ]; then
     args+=(--auto)
   fi
+
+  # Un brief absent est une erreur de plan, pas un incident de session : on nomme le chemin
+  # attendu. En `--dry-run` on l'annonce sans s'arrêter, pour que le plan s'affiche entier même
+  # quand ses briefs ne sont pas encore écrits.
+  if [ ! -f "$brief" ]; then
+    if [ "$DRY_RUN" -eq 0 ]; then
+      warn "$what : brief introuvable, chemin attendu : $brief"
+      return 1
+    fi
+    warn "$what : brief absent, prompt non composé ($brief)"
+    log "[dry-run] (cd $wt && opencode ${args[*]} \"\$(cat $prompt)\") > $logfile"
+    return 0
+  fi
+
+  build_prompt "$phase" "$slug" "$branch" "$migration" "$test_db" "$parent" "$prompt" "$brief" "$step" "$steps"
 
   if [ "$DRY_RUN" -eq 1 ]; then
     log "[dry-run] (cd $wt && opencode ${args[*]} \"\$(cat $prompt)\") > $logfile"
     return 0
   fi
 
-  log "session $phase ($slug) → $logfile"
+  log "session $what ($slug) → $logfile"
   ( cd "$wt" && timeout "$SESSION_TIMEOUT" opencode "${args[@]}" "$(cat "$prompt")" ) \
     >"$logfile" 2>&1
 
@@ -302,11 +427,15 @@ launch() {
   # s'achève, y compris quand l'agent vient de déléguer à un sous-agent et attend son verdict.
   # La phase 35 de la vague 4 s'est arrêtée ainsi, branche strictement inchangée ; `ci:check`
   # étant vert sur une branche vide, la porte la validait et la vague perdait L'Atlas sans un
-  # mot. On refuse donc une phase qui n'a produit aucun commit au-delà de sa base.
-  local commits
-  commits=$(git -C "$ROOT" rev-list --count "$parent..$branch" 2>/dev/null || printf '0')
-  if [ "${commits:-0}" -eq 0 ]; then
-    warn "phase $phase : aucun commit au-delà de $parent — la session n'a rien livré"
+  # mot. On refuse donc une sous-étape qui n'a produit aucun commit depuis son départ.
+  local after
+  after=$(git -C "$ROOT" rev-list --count "$parent..$branch" 2>/dev/null || printf '0')
+  if [ "${after:-0}" -le "${before:-0}" ]; then
+    if [ "$steps" -gt 1 ]; then
+      warn "$what : la sous-étape $step n'a produit aucun commit au-delà de $parent"
+    else
+      warn "phase $phase : aucun commit au-delà de $parent — la session n'a rien livré"
+    fi
     return 1
   fi
 
@@ -317,12 +446,36 @@ launch() {
   local dirty
   dirty=$(git -C "$wt" status --porcelain 2>/dev/null || true)
   if [ -n "$dirty" ]; then
-    warn "phase $phase : worktree non propre, ce travail serait perdu à la fusion :"
+    warn "$what : worktree non propre, ce travail serait perdu à la fusion :"
     printf '%s\n' "$dirty" >&2
     return 1
   fi
 
-  log "phase $phase : $commits commit(s) au-delà de $parent, worktree propre"
+  log "$what : $after commit(s) au-delà de $parent, worktree propre"
+}
+
+# La phase se joue en `etapes` sessions successives ; chaque sous-étape hérite des commits de la
+# précédente. La porte `ci:check` reste UNE SEULE fois, après la dernière : elle vit dans `main`.
+launch() {
+  local phase=$1 slug=$2 branch=$3 migration=$4 test_db=$5 parent=$6 etapes=$7
+  local step before logfile
+
+  for step in $(seq 1 "$etapes"); do
+    logfile=$(step_logfile "$phase" "$slug" "$step" "$etapes")
+    before=$(git -C "$ROOT" rev-list --count "$parent..$branch" 2>/dev/null || printf '0')
+    if [ "$DRY_RUN" -eq 0 ]; then
+      emit_state "$phase" "$step" running "sous-étape $step/$etapes branch=$branch slug=$slug log=$logfile"
+    fi
+    if ! run_step "$phase" "$slug" "$branch" "$migration" "$test_db" "$parent" \
+         "$step" "$etapes" "${before:-0}"; then
+      emit_state "$phase" "$step" failed "sous-étape $step/$etapes branch=$branch slug=$slug log=$logfile"
+      return 1
+    fi
+    if [ "$DRY_RUN" -eq 0 ]; then
+      emit_state "$phase" "$step" done "sous-étape $step/$etapes branch=$branch slug=$slug log=$logfile"
+    fi
+  done
+  return 0
 }
 
 # ---------------------------------------------------------------- PR de phase
@@ -351,6 +504,7 @@ ensure_pr() {
     log "PR brouillon ouverte : $branch → $parent"
   else
     warn "création de la PR impossible pour $branch (voir $LOGDIR/pr.log)"
+    return 1
   fi
 }
 
@@ -436,8 +590,15 @@ build_wave() {
   # il tourne donc une fois par vague, sur la branche d'accumulation, et avant le push.
   if [ "$E2E" -eq 1 ]; then
     log "banc e2e sur $branch"
+    # Deux pannes déjà vues, et la même cause : un banc non hermétique.
+    # 1. Une pile laissée par une session précédente garde ses conteneurs et son volume ;
+    #    `up -d --build` ne recrée pas un conteneur déjà démarré, donc l'API se dit saine
+    #    sur un schéma périmé et le seed échoue sur une table absente.
+    # 2. `seed` n'était pas dans la liste `--build` : il tournait sur une image antérieure
+    #    au commit de la phase, et ne voyait donc pas les fixtures ajoutées.
+    ( cd "$wt" && docker compose -f docker-compose.e2e.yml down -v --remove-orphans ) >/dev/null 2>&1 || true
     if ! ( cd "$wt" \
-             && docker compose -f docker-compose.e2e.yml up -d --build db api proxy \
+             && docker compose -f docker-compose.e2e.yml up -d --build db api proxy seed \
              && docker compose -f docker-compose.e2e.yml run --rm playwright \
                   npx --no-install playwright test ); then
       warn "banc e2e en échec sur $branch : la vague n'est pas accumulée."
@@ -527,10 +688,11 @@ main() {
   local -A seen=()
   local -A seen_wave=()
   local wave phase slug branch migration status
+  local etapes step
   local row
 
   for row in "${rows[@]}"; do
-    IFS=$'\t' read -r wave phase slug branch migration status <<<"$row"
+    IFS=$'\t' read -r wave phase slug branch migration status etapes <<<"$row"
     case "$wave" in ''|'#'*) continue ;; esac
     if [ -n "$ONLY_WAVE" ] && [ "$wave" != "$ONLY_WAVE" ]; then continue; fi
     if [ -n "$ONLY_PHASE" ] && [ "$phase" != "$ONLY_PHASE" ]; then continue; fi
@@ -541,6 +703,17 @@ main() {
       continue
     fi
 
+    # La 7e colonne est optionnelle : absente, vide ou non numérique, elle vaut 1 — le
+    # comportement d'avant les sous-étapes. Un plan à six colonnes reste donc valide.
+    case "${etapes:-}" in
+      '') etapes=1 ;;
+      *[!0-9]*) warn "phase $phase : colonne etapes invalide ('$etapes'), 1 par défaut"; etapes=1 ;;
+      *) if [ "$etapes" -lt 1 ]; then
+           warn "phase $phase : colonne etapes vaut $etapes, 1 par défaut"
+           etapes=1
+         fi ;;
+    esac
+
     if [ -n "${seen[$phase]:-}" ]; then continue; fi
     seen[$phase]=1
 
@@ -548,16 +721,27 @@ main() {
       seen_wave[$wave]=1
       waves+=("$wave")
     fi
-    wave_rows[$wave]+="$phase"$'\t'"$slug"$'\t'"$branch"$'\t'"$migration"$'\n'
+    wave_rows[$wave]+="$phase"$'\t'"$slug"$'\t'"$branch"$'\t'"$migration"$'\t'"$etapes"$'\n'
+
+    # Tout le plan part en `queued` d'un coup : le tableau de bord montre ce qui reste à faire,
+    # pas seulement ce qui a commencé. `--dry-run` ne laisse aucune trace, pas même celle-là.
+    if [ "$DRY_RUN" -eq 0 ]; then
+      for step in $(seq 1 "$etapes"); do
+        emit_state "$phase" "$step" queued "branch=$branch slug=$slug"
+      done
+    fi
   done
+
+  start_dashboard
 
   local aborted=0 w
   for w in "${waves[@]}"; do
-    local -a phases=() slugs=() branches=() migrations=()
-    while IFS=$'\t' read -r phase slug branch migration; do
+    local -a phases=() slugs=() branches=() migrations=() steps=()
+    while IFS=$'\t' read -r phase slug branch migration etapes; do
       [ -n "$phase" ] || continue
       phases+=("$phase"); slugs+=("$slug")
       branches+=("$branch"); migrations+=("$migration")
+      steps+=("${etapes:-1}")
     done <<<"${wave_rows[$w]}"
 
     local parent
@@ -569,29 +753,31 @@ main() {
     local total=${#phases[@]} offset=0 batch_no=0 rc i end reset
     while [ "$offset" -lt "$total" ]; do
       batch_no=$(( batch_no + 1 ))
-      local -a batch=() batch_slugs=() batch_branches=() batch_migrations=()
+      local -a batch=() batch_slugs=() batch_branches=() batch_migrations=() batch_steps=()
       end=$(( offset + MAX_PARALLEL ))
       if [ "$end" -gt "$total" ]; then end=$total; fi
       for (( i = offset; i < end; i++ )); do
         batch+=("${phases[$i]}"); batch_slugs+=("${slugs[$i]}")
         batch_branches+=("${branches[$i]}"); batch_migrations+=("${migrations[$i]}")
+        batch_steps+=("${steps[$i]}")
       done
       offset=$end
 
       log "vague $w, lot $batch_no : ${batch[*]} — base $parent (parallèle max $MAX_PARALLEL)"
 
       local -a pids=()
-      local p s b m
+      local p s b m n
       for i in "${!batch[@]}"; do
         p=${batch[$i]}; s=${batch_slugs[$i]}
         b=${batch_branches[$i]}; m=${batch_migrations[$i]}
+        n=${batch_steps[$i]}
         ensure_db "hexamap_test_$p"
         prepare_worktree "$p" "$b" "$parent"
         if [ "$DRY_RUN" -eq 0 ]; then
-          launch "$p" "$s" "$b" "$m" "hexamap_test_$p" "$parent" &
+          launch "$p" "$s" "$b" "$m" "hexamap_test_$p" "$parent" "$n" &
           pids+=("$!")
         else
-          launch "$p" "$s" "$b" "$m" "hexamap_test_$p" "$parent"
+          launch "$p" "$s" "$b" "$m" "hexamap_test_$p" "$parent" "$n"
           pids+=("0")
         fi
       done
@@ -605,7 +791,18 @@ main() {
         if wait "${pids[$i]}"; then
           results+=("phase ${batch[$i]}|session ok")
           if [ "$PR" -eq 1 ]; then
-            ensure_pr "${batch[$i]}" "${batch_slugs[$i]}" "${batch_branches[$i]}" "$parent"
+            if [ "$DRY_RUN" -eq 0 ]; then
+              emit_state "${batch[$i]}" pr running "branch=${batch_branches[$i]} base=$parent"
+            fi
+            if ensure_pr "${batch[$i]}" "${batch_slugs[$i]}" "${batch_branches[$i]}" "$parent"; then
+              if [ "$DRY_RUN" -eq 0 ]; then
+                emit_state "${batch[$i]}" pr done "branch=${batch_branches[$i]} base=$parent"
+              fi
+            else
+              if [ "$DRY_RUN" -eq 0 ]; then
+                emit_state "${batch[$i]}" pr failed "branch=${batch_branches[$i]} base=$parent"
+              fi
+            fi
           fi
         else
           results+=("phase ${batch[$i]}|session en échec")
@@ -625,12 +822,15 @@ main() {
             continue
           fi
           log "porte ci:check sur la phase $p (base de test hexamap_test_$p)"
+          emit_state "$p" gate running "base de test hexamap_test_$p"
           if ( cd "$(worktree_path "$p")" \
                  && dc --profile tools run --rm \
                       -e "TEST_DATABASE_URL=$(db_url "hexamap_test_$p")" \
                       dev bun run ci:check ); then
+            emit_state "$p" gate done "ci:check vert"
             results+=("porte $p|ok")
           else
+            emit_state "$p" gate failed "ci:check en échec"
             warn "porte ci:check en échec sur la phase $p : la chaîne s'arrête, rien n'est accumulé."
             results+=("porte $p|échec")
             rc=1
@@ -666,5 +866,6 @@ main() {
   cleanup
 }
 
+trap on_exit EXIT
 trap 'die "interrompu"' INT TERM
 main "$@"
