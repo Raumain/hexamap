@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
-import type { Category } from '@hexamap/shared';
+import { badgePeriodLabel, type Category } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -53,6 +53,25 @@ interface CardBody {
   owner: { id: string; pseudo: string | null };
   detail: CardDetailBody;
   listing: { id: string; price: number; status: string; createdAt: string } | null;
+  badge: CardBadgeBody | null;
+  badges: CardBadgeBody[];
+}
+
+interface CardBadgeBody {
+  key: 'OR' | 'ARGENT' | 'BRONZE';
+  periodKind: 'WEEK' | 'DAY';
+  periodLabel: string;
+  label: string;
+}
+
+interface ListedCardBody {
+  id: string;
+  badge: {
+    key: string;
+    periodKind: string;
+    periodLabel: string;
+    label: string;
+  } | null;
 }
 
 function extractSessionCookie(response: Response): string {
@@ -185,6 +204,27 @@ async function insertOpenListing(sellerId: string, cardId: string, price: number
   return row.id;
 }
 
+async function insertBadge(
+  userId: string,
+  cardId: string,
+  badgeKey: 'OR' | 'ARGENT' | 'BRONZE',
+  periodKind: 'WEEK' | 'DAY',
+  periodLabel: string,
+  earnedAt?: Date,
+): Promise<void> {
+  await db
+    .insertInto('user_badges')
+    .values({
+      user_id: userId,
+      period_kind: periodKind,
+      period_label: periodLabel,
+      badge_key: badgeKey,
+      source_card_id: cardId,
+      ...(earnedAt === undefined ? {} : { earned_at: earnedAt }),
+    })
+    .execute();
+}
+
 beforeAll(async () => {
   await runMigrations(db);
   await seedReference();
@@ -315,5 +355,133 @@ describe('Phase 15 — fiche de carte (GDD §2.1 / Archi §4.2)', () => {
     expect(card.listing?.status).toBe('OPEN');
     expect(typeof card.listing?.createdAt).toBe('string');
     expect(card.detail.population).toBe(seeded.communePopulation);
+  });
+
+  it('Archi §2.5 — GET /cards rend le badge d’une carte badgée et null sans badge', async () => {
+    const { cookie, userId } = await signUp();
+    const badgedCardId = await insertCard(userId, 'COMMUNE', 1_600);
+    const plainCardId = await insertCard(userId, 'RUE', 3_000);
+    await insertBadge(userId, badgedCardId, 'OR', 'WEEK', '2026-W49');
+
+    const res = await authFetch('/api/v1/cards', {}, cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { items: ListedCardBody[] };
+    const byId = new Map(body.items.map((item) => [item.id, item]));
+
+    const badged = byId.get(badgedCardId);
+    expect(badged?.badge?.key).toBe('OR');
+    expect(badged?.badge?.periodKind).toBe('WEEK');
+    expect(badged?.badge?.periodLabel).toBe('2026-W49');
+    expect(badged?.badge?.label).toBe('S49 2026');
+    expect(byId.get(plainCardId)?.badge).toBeNull();
+  });
+
+  it('Archi §2.5 — une carte à plusieurs badges n’en rend qu’un, le plus prestigieux', async () => {
+    const { cookie, userId } = await signUp();
+    const cardId = await insertCard(userId, 'COMMUNE', 1_600);
+    // L'OR est plus ancien que le BRONZE : la prestance l'emporte sur la date.
+    await insertBadge(userId, cardId, 'OR', 'WEEK', '2026-W49', new Date('2026-12-01T00:00:00Z'));
+    await insertBadge(
+      userId,
+      cardId,
+      'BRONZE',
+      'DAY',
+      '2026-12-03',
+      new Date('2026-12-03T00:00:00Z'),
+    );
+
+    const res = await authFetch('/api/v1/cards', {}, cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { items: ListedCardBody[] };
+    const item = body.items.find((entry) => entry.id === cardId);
+    expect(item?.badge).toEqual({
+      key: 'OR',
+      periodKind: 'WEEK',
+      periodLabel: '2026-W49',
+      label: 'S49 2026',
+    });
+  });
+
+  it('Archi §2.5 — GET /cards/:id rend tous les badges, la prestance avant la date', async () => {
+    const { cookie, userId } = await signUp();
+    const cardId = await insertCard(userId, 'COMMUNE', 1_600);
+    // L'OR est le plus ancien : il doit néanmoins passer devant l'ARGENT et le BRONZE.
+    await insertBadge(userId, cardId, 'OR', 'WEEK', '2026-W49', new Date('2026-11-01T00:00:00Z'));
+    await insertBadge(
+      userId,
+      cardId,
+      'ARGENT',
+      'WEEK',
+      '2026-W50',
+      new Date('2026-12-01T00:00:00Z'),
+    );
+    await insertBadge(
+      userId,
+      cardId,
+      'BRONZE',
+      'DAY',
+      '2026-12-03',
+      new Date('2026-12-03T00:00:00Z'),
+    );
+
+    const res = await authFetch(`/api/v1/cards/${cardId}`, {}, cookie);
+    expect(res.status).toBe(200);
+    const { card } = (await res.json()) as { card: CardBody };
+
+    expect(card.badges.map((badge) => badge.key)).toEqual(['OR', 'ARGENT', 'BRONZE']);
+    expect(card.badges.map((badge) => badge.periodLabel)).toEqual([
+      '2026-W49',
+      '2026-W50',
+      '2026-12-03',
+    ]);
+    expect(card.badges.map((badge) => badge.label)).toEqual([
+      badgePeriodLabel('WEEK', '2026-W49'),
+      badgePeriodLabel('WEEK', '2026-W50'),
+      badgePeriodLabel('DAY', '2026-12-03'),
+    ]);
+    // `badge` reste le premier de la liste, à l'identique.
+    expect(card.badge).toEqual(card.badges[0] ?? null);
+    expect(card.badge?.key).toBe('OR');
+  });
+
+  it('Archi §2.5 — une carte sans badge rend une liste vide, jamais null', async () => {
+    const { cookie, userId } = await signUp();
+    const cardId = await insertCard(userId, 'RUE', 3_000);
+
+    const res = await authFetch(`/api/v1/cards/${cardId}`, {}, cookie);
+    expect(res.status).toBe(200);
+    const { card } = (await res.json()) as { card: CardBody };
+
+    expect(card.badges).toEqual([]);
+    expect(card.badge).toBeNull();
+  });
+
+  it('Archi §2.5 — deux fois le même métal rend les deux, la plus récente d’abord', async () => {
+    const { cookie, userId } = await signUp();
+    const cardId = await insertCard(userId, 'COMMUNE', 1_600);
+    await insertBadge(
+      userId,
+      cardId,
+      'ARGENT',
+      'WEEK',
+      '2026-W47',
+      new Date('2026-11-18T00:00:00Z'),
+    );
+    await insertBadge(
+      userId,
+      cardId,
+      'ARGENT',
+      'WEEK',
+      '2026-W50',
+      new Date('2026-12-09T00:00:00Z'),
+    );
+
+    const res = await authFetch(`/api/v1/cards/${cardId}`, {}, cookie);
+    expect(res.status).toBe(200);
+    const { card } = (await res.json()) as { card: CardBody };
+
+    expect(card.badges.map((badge) => badge.key)).toEqual(['ARGENT', 'ARGENT']);
+    expect(card.badges.map((badge) => badge.periodLabel)).toEqual(['2026-W50', '2026-W47']);
+    expect(card.badge).toEqual(card.badges[0] ?? null);
   });
 });

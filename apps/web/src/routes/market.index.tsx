@@ -279,6 +279,7 @@ function ListingCard({ listing, isOwn, buyPending, onBuy }: ListingCardProps) {
             blasonUrl={listing.card.blasonUrl}
             blasonCredit={listing.card.blasonCredit}
             variant="compact"
+            badge={listing.card.badge}
             className="w-[132px] shrink-0"
           />
         </CardLink>

@@ -403,6 +403,24 @@ reste lisible.
 Il n'apparaît **jamais** sur une carte ordinaire : `source === 'CRAFT'` est la seule porte, et
 `data-source` reste posé pour les tests.
 
+### 7.7 Le badge de concours
+
+Le **badge du Palmarès** dit qu'une planche a gagné une période : or, argent ou bronze, et la
+période qui l'a couronnée. Il ne dit rien de la rareté et ne la remplace jamais.
+
+- **Trois métaux à part.** `--color-medal-or`, `--color-medal-argent` et `--color-medal-bronze`
+  vivent dans `@theme` (`apps/web/src/styles.css`) et **ne réutilisent pas** les six métaux de
+  rareté du §7.3 : un badge de concours et un sceau de rareté ne se confondent pas. Aucune
+  couleur littérale dans le composant.
+- **Un seul nœud DOM.** `apps/web/src/components/ui/palmares-badge.tsx` rend un unique `<span>`
+  `role="img"`, dont l'hexagone est un `::before` (`.palmares-badge`). Il porte un
+  `aria-label` complet — « Or — S12 2027 », « Argent — 04/12/2026 » — construit par
+  `badgePeriodLabel` de `packages/shared/src/badges.ts`, jamais par un calcul de date local.
+- **La couleur ne porte jamais l'information seule.** Le métal est toujours doublé du libellé
+  écrit à côté, ou de l'`aria-label` quand le badge est isolé.
+- **Jamais sur une planche compacte.** La planche Rue est déjà à 18 nœuds (§7.5) : le badge vit
+  sur Le Cartel (budget 26), Le Palmarès et La Vitrine, jamais dans une liste de planches.
+
 ---
 
 ## 8. Écrans
@@ -629,6 +647,29 @@ peuvent donner une carte neuve, et n'y fait qu'un geste — fondre.
   « 7 fusibles » demanderait un appel de plus ou une seconde implémentation de la règle de groupe.
 - Aucune couleur littérale, aucun `filter`/`backdrop-filter`/`mix-blend-mode` ; la marque de fonte
   (§7) est portée par la planche elle-même, pas par la salle.
+
+### 8.11 Le Palmarès — `/palmares`
+
+Le **classement du cabinet**, à deux échelles dans une seule salle. La ligne de conduite est
+unique : **le serveur classe, la salle affiche** — rang, score, multiplicateur et éligibilité
+viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
+
+- **Deux onglets, `La Semaine` et `Le Jour`**, dans un `role="tablist"` avec `aria-selected`, et
+  les flèches gauche/droite au clavier. L'onglet vit dans l'URL (`?period=week|day`, `week` par
+  défaut) : une adresse partageable, un retour arrière correct, et le panneau porte
+  `role="tabpanel"` et son `aria-labelledby`.
+- **La Semaine** : un **podium** des trois premiers — or, argent, bronze, chacun sur son carton —
+  puis la liste complète des entrées, **une par joueur**, dans l'ordre exact rendu par l'API. Le
+  podium met en scène la même donnée, il ne la recompose pas.
+- **Le Jour** : toutes les entrées du sommet, **toutes premières**, chacune avec sa planche
+  (120 px sur mobile, 140 px à partir de `md`) et son badge or. Le jour paie tous les ex æquo,
+  il n'existe ni second ni troisième quotidien.
+- **Le badge de la période** (§7.7) porte le métal du rang et sa période : `S12 2027` pour une
+  semaine, `04/12/2026` pour un jour. Un rang supérieur à trois n'en porte pas.
+- **Aucune vitrine morte.** Le pseudo n'est un lien vers `/players/$playerId` que lorsque
+  `profilePublic` est vrai ; une vitrine privée répond `404` par dessein (§2.9).
+- États de chargement, d'erreur (avec « Réessayer ») et de liste vide, en français, distingués par
+  échelle : « Aucun tableau classé cette semaine » n'est pas « Aucune carte grattée aujourd'hui ».
 
 ---
 

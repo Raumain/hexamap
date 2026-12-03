@@ -4,8 +4,14 @@ import type { ReactNode } from 'react';
 import { useSeoHead } from '../components/seo-head';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
+import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
-import { bestTableauLinksLabel, PLAYER_PROFILE } from '../content/player-profile';
+import {
+  BADGE_METAL_ORDER,
+  badgeMetalLabel,
+  bestTableauLinksLabel,
+  PLAYER_PROFILE,
+} from '../content/player-profile';
 import { CATEGORY_LABELS } from '../content/tickets';
 import {
   type PlayerProfile,
@@ -140,6 +146,8 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
 
       <MedalsSheet player={player} />
 
+      <BadgesSheet player={player} />
+
       {friendState !== null && friendState !== 'SELF' ? (
         <FriendControl state={friendState} />
       ) : null}
@@ -259,6 +267,7 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
                       refCode={slot.refCode}
                       blasonUrl={slot.blasonUrl}
                       variant="compact"
+                      badge={slot.badge}
                       className="w-full"
                     />
                   )}
@@ -288,6 +297,52 @@ function MedalsSheet({ player }: { player: PlayerProfile }) {
             </li>
           ))}
         </ul>
+      )}
+    </Sheet>
+  );
+}
+
+/**
+ * Les badges sont publics par contrat (`.docs/02-database.md` §4.13) : la salle
+ * les nomme, et n'ajoute jamais une adresse, un solde ou un état de verrou.
+ */
+function BadgesSheet({ player }: { player: PlayerProfile }) {
+  return (
+    <Sheet title={PLAYER_PROFILE.badgesTitle}>
+      {player.badges.length === 0 ? (
+        <p className="mt-4 font-display italic text-vellum/60">{PLAYER_PROFILE.badgesEmpty}</p>
+      ) : (
+        <div className="mt-5 space-y-5">
+          {BADGE_METAL_ORDER.map((metal) => {
+            const badges = player.badges.filter((badge) => badge.key === metal);
+            if (badges.length === 0) return null;
+
+            return (
+              <div key={metal} className="space-y-2">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+                  {badgeMetalLabel(metal)} · {badges.length}
+                </p>
+                <ul className="space-y-2">
+                  {badges.map((badge) => (
+                    <li
+                      key={`${badge.periodKind}:${badge.periodLabel}`}
+                      className="flex items-center gap-3"
+                    >
+                      <PalmaresBadge
+                        metal={badge.key}
+                        periodKind={badge.periodKind}
+                        periodLabel={badge.periodLabel}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm text-vellum">
+                        {badgeMetalLabel(badge.key)} · {badge.label}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
       )}
     </Sheet>
   );

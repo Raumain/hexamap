@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { auth } from '../auth';
 import { db } from '../db';
 import { loadPlayerProfile } from '../services/profile';
+import { badgeSchema as cardBadgeSchema } from './cards';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
@@ -27,6 +28,7 @@ const bestTableauSlotSchema = t.Object(
     score: t.Integer(),
     nom: t.String(),
     blasonUrl: t.Union([t.String(), t.Null()]),
+    badge: t.Union([cardBadgeSchema, t.Null()]),
   },
   { additionalProperties: false },
 );
@@ -71,6 +73,19 @@ const friendStateSchema = t.Union([
   t.Null(),
 ]);
 
+const badgeSchema = t.Object(
+  {
+    key: t.Union([t.Literal('OR'), t.Literal('ARGENT'), t.Literal('BRONZE')]),
+    periodKind: t.Union([t.Literal('WEEK'), t.Literal('DAY')]),
+    periodLabel: t.String(),
+    label: t.String(),
+    earnedAt: t.String(),
+    tableauId: t.Union([t.String(), t.Null()]),
+    cardId: t.Union([t.String(), t.Null()]),
+  },
+  { additionalProperties: false },
+);
+
 const playerSchema = t.Object(
   {
     id: t.String(),
@@ -82,6 +97,7 @@ const playerSchema = t.Object(
     completeness: t.Array(completenessSchema),
     bestTableau: t.Union([bestTableauSchema, t.Null()]),
     achievements: t.Array(t.String()),
+    badges: t.Array(badgeSchema),
     openListings: t.Integer(),
     friendCount: t.Integer(),
     friendState: friendStateSchema,

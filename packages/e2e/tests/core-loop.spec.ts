@@ -93,7 +93,18 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     };
     page.on('request', recordRequest);
 
-    const opener = page.getByRole('button', { name: /^Agrandir la case \d+/ }).first();
+    // Seules les cases **révélées d'une carte** portent le nom de leur carte :
+    // une case voilée s'annonce « — Carte » et sa modale n'a pas de titre de
+    // planche ; un panneau (Belvédère) porte le nom de la carte qu'il dévoile
+    // mais ouvre une modale titrée du panneau. Le pas s'appelle « case révélée »
+    // et le dialogue doit nommer la même case : on choisit donc une case dont la
+    // planche est réellement montée dans la grille (`article`), et le tirage
+    // cesse de décider du résultat.
+    const board = page.getByRole('group', { name: 'Grille du ticket' });
+    const opener = board
+      .locator('div:has(> button[aria-haspopup="dialog"]):has(article)')
+      .locator('> button[aria-haspopup="dialog"]')
+      .first();
     // Le tirage peut révéler la Pépite : sa modale s'ouvre au-dessus de la
     // grille et intercepterait le clic. Le joueur la referme ; le cas fait de
     // même, sans quitter la salle. Sans cette garde, le parcours dépendait du

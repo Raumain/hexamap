@@ -102,6 +102,7 @@ const columns = columnHelper.columns([
               locked={card.locked}
               variant="compact"
               source={card.source}
+              badge={card.badge}
               className="w-[120px] shrink-0 md:w-[140px]"
             />
           </CardLink>

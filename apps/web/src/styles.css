@@ -48,6 +48,13 @@
   --color-warn: #c98a3a;
   --color-danger: #b4463a;
 
+  /* ── Médailles de concours ────────────────────────────────────────────── */
+  /* Trois métaux distincts de ceux de rareté : un badge de concours ne se
+     confond jamais avec un sceau de rareté. */
+  --color-medal-or: #d9b23f;
+  --color-medal-argent: #c3ccd2;
+  --color-medal-bronze: #a06a3c;
+
   /* ── Typographie ──────────────────────────────────────────────────────── */
   --font-display: "Fraunces", "Iowan Old Style", Palatino, Georgia, serif;
   --font-sans: "Instrument Sans", "Inter", system-ui, sans-serif;
@@ -330,6 +337,42 @@
     opacity: 0.9;
   }
 
+  /* Le badge de concours (DESIGN_SYSTEM.md §7.7) : une pastille sombre teintée
+     du métal et son hexagone plein, en `::before`. Un seul nœud DOM, comme le
+     sceau de fonte. Il descend sur la planche compacte (pied, avant le sceau de
+     rareté) et **reste visible sous 110 px** : c'est une marque graphique, pas du
+     texte — sans classe `.plate-optional`, il n'est jamais emporté par le régime
+     de repli, et il ne porte aucun texte (la période vit dans `aria-label`). */
+  .palmares-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background-color: color-mix(in oklab, var(--palmares-badge-metal) 18%, var(--color-cabinet));
+    box-shadow: inset 0 0 0 1px
+      color-mix(in oklab, var(--palmares-badge-metal) 55%, var(--color-cabinet));
+  }
+
+  .palmares-badge::before {
+    content: "";
+    width: 64%;
+    height: 64%;
+    background-color: var(--palmares-badge-metal);
+    clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  }
+
+  .palmares-badge[data-metal="OR"] {
+    --palmares-badge-metal: var(--color-medal-or);
+  }
+
+  .palmares-badge[data-metal="ARGENT"] {
+    --palmares-badge-metal: var(--color-medal-argent);
+  }
+
+  .palmares-badge[data-metal="BRONZE"] {
+    --palmares-badge-metal: var(--color-medal-bronze);
+  }
+
   /* Le filet sous le nom d'une Rue, passé en pseudo-élément : c'est le nœud
      rendu au budget pour que le sceau de fonte tienne dans les 18. Position et
      couleur identiques à l'ancien `mt-[4%] h-px w-[34%] bg-ink/30`. */
@@ -400,6 +443,12 @@
      classe au bout du minuteur ne produit donc aucun saut. */
   .charge-out {
     animation: charge-out 260ms var(--ease-cabinet) backwards;
+  }
+
+  /* Le pion d'une charge bonus : un hexagone, jamais confondu avec une puce du
+     plafond. Aucune couleur propre — le fond vient du jeton de la puce. */
+  .charge-bonus {
+    clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
   }
 
   .sheen {

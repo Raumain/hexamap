@@ -117,3 +117,13 @@ export const CHARGES = {
 export function chargesLabel(count: number, cap: number): string {
   return count === 1 ? `1 charge sur ${cap}` : `${count} charges sur ${cap}`;
 }
+
+/** Le total du carnet est la somme des deux seaux ; le détail bonus a sa propre ligne. */
+export function chargesSummaryLabel(charges: number, bonus: number): string {
+  const total = charges + bonus;
+  return total === 1 ? '1 charge au total' : `${total} charges au total`;
+}
+
+export function bonusChargesLabel(count: number): string {
+  return count === 1 ? '1 charge bonus' : `${count} charges bonus`;
+}

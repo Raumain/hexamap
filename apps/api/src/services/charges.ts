@@ -5,7 +5,10 @@ import { readScratchConfig, type ScratchConfig } from './config';
 import type { Executor } from './draw';
 
 export interface ChargeSnapshot {
+  /** Seau normal, plafonné et régénéré. */
   charges: number;
+  /** Second seau, hors plafond et hors régénération, consommé en premier. */
+  bonusCharges: number;
   cap: number;
   nextChargeAt: Date | null;
   regenMs: number;
@@ -14,6 +17,7 @@ export interface ChargeSnapshot {
 interface DerivedLedger {
   config: ScratchConfig;
   storedCharges: number;
+  storedBonusCharges: number;
   storedLastRegenAt: number;
   balance: ChargeBalance;
 }
@@ -31,9 +35,14 @@ function rulesOf(config: ScratchConfig): ChargeRules {
 }
 
 /** Convertit un solde pur en instant `Date` : seule frontière `number` ↔ `Date` du service. */
-function snapshot(config: ScratchConfig, balance: ChargeBalance): ChargeSnapshot {
+function snapshot(
+  config: ScratchConfig,
+  balance: ChargeBalance,
+  bonusCharges: number,
+): ChargeSnapshot {
   return {
     charges: balance.charges,
+    bonusCharges,
     cap: config.cap,
     nextChargeAt: balance.nextChargeAt === null ? null : new Date(balance.nextChargeAt),
     regenMs: config.regenMs,
@@ -41,12 +50,15 @@ function snapshot(config: ScratchConfig, balance: ChargeBalance): ChargeSnapshot
 }
 
 /**
- * Crée la ligne du carnet si elle manque, puis la verrouille. La ligne est
- * paresseuse : l'inscription ne crée rien, la première lecture s'en charge.
+ * Crée la ligne du carnet si elle manque. Elle est paresseuse : l'inscription ne
+ * crée rien, la première lecture ou le premier crédit s'en charge.
  */
-async function lockLedger(exec: Executor, userId: string, now: Date): Promise<DerivedLedger> {
-  const config = await readScratchConfig(exec);
-
+async function ensureLedgerRow(
+  exec: Executor,
+  userId: string,
+  config: ScratchConfig,
+  now: Date,
+): Promise<void> {
   await exec
     .insertInto('user_scratch_charges')
     .values({
@@ -56,10 +68,17 @@ async function lockLedger(exec: Executor, userId: string, now: Date): Promise<De
     })
     .onConflict((oc) => oc.column('user_id').doNothing())
     .execute();
+}
+
+/** Crée la ligne du carnet si elle manque, puis la verrouille. */
+async function lockLedger(exec: Executor, userId: string, now: Date): Promise<DerivedLedger> {
+  const config = await readScratchConfig(exec);
+
+  await ensureLedgerRow(exec, userId, config, now);
 
   const row = await exec
     .selectFrom('user_scratch_charges')
-    .select(['charges', 'last_regen_at'])
+    .select(['charges', 'bonus_charges', 'last_regen_at'])
     .where('user_id', '=', userId)
     .forUpdate()
     .executeTakeFirstOrThrow();
@@ -71,7 +90,13 @@ async function lockLedger(exec: Executor, userId: string, now: Date): Promise<De
     now.getTime(),
   );
 
-  return { config, storedCharges: row.charges, storedLastRegenAt, balance };
+  return {
+    config,
+    storedCharges: row.charges,
+    storedBonusCharges: row.bonus_charges,
+    storedLastRegenAt,
+    balance,
+  };
 }
 
 async function persistLedger(
@@ -99,7 +124,7 @@ async function readInside(exec: Executor, userId: string, now: Date): Promise<Ch
     await persistLedger(exec, userId, balance.charges, balance.lastRegenAt);
   }
 
-  return snapshot(derived.config, balance);
+  return snapshot(derived.config, balance, derived.storedBonusCharges);
 }
 
 /** Lit le carnet. Ouvre sa propre transaction quand on lui passe l'instance Kysely. */
@@ -117,6 +142,9 @@ export async function readCharges(
 /**
  * Dépense une charge sous le verrou de la ligne. À appeler **dans** la
  * transaction de la génération : un refus ultérieur annule la dépense.
+ *
+ * Le second seau est consommé **avant** le normal, et le consommer ne réarme
+ * jamais `last_regen_at` : seule une dépense normale arme un compte à rebours.
  */
 export async function consumeCharge(
   exec: Executor,
@@ -124,6 +152,26 @@ export async function consumeCharge(
   now: Date = new Date(),
 ): Promise<ChargeSnapshot> {
   const derived = await lockLedger(exec, userId, now);
+
+  if (derived.storedBonusCharges > 0) {
+    // Le seau normal continue de se régénérer normalement ; on persiste son état
+    // dérivé sans jamais le diminuer, puis on retire une charge bonus.
+    if (
+      derived.balance.charges !== derived.storedCharges ||
+      derived.balance.lastRegenAt !== derived.storedLastRegenAt
+    ) {
+      await persistLedger(exec, userId, derived.balance.charges, derived.balance.lastRegenAt);
+    }
+
+    const remaining = derived.storedBonusCharges - 1;
+    await exec
+      .updateTable('user_scratch_charges')
+      .set({ bonus_charges: remaining })
+      .where('user_id', '=', userId)
+      .execute();
+
+    return snapshot(derived.config, derived.balance, remaining);
+  }
 
   if (derived.balance.charges <= 0) {
     throw noChargeLeft();
@@ -139,5 +187,32 @@ export async function consumeCharge(
 
   await persistLedger(exec, userId, spent.charges, spent.lastRegenAt);
 
-  return snapshot(derived.config, spent);
+  return snapshot(derived.config, spent, derived.storedBonusCharges);
+}
+
+/**
+ * Crédite `n` charges bonus. **Seul écrivain** du second seau : aucun plafond,
+ * aucune régénération. Un gagnant déjà à six charges normales reçoit bien ses
+ * trois bonus, soit neuf grattages disponibles.
+ *
+ * Fonctionne dans la transaction du règlement comme sur l'instance Kysely.
+ */
+export async function creditBonusCharges(
+  exec: Executor,
+  userId: string,
+  n: number,
+  now: Date = new Date(),
+): Promise<void> {
+  if (!Number.isInteger(n) || n <= 0) {
+    return;
+  }
+
+  const config = await readScratchConfig(exec);
+  await ensureLedgerRow(exec, userId, config, now);
+
+  await exec
+    .updateTable('user_scratch_charges')
+    .set((eb) => ({ bonus_charges: eb('bonus_charges', '+', n) }))
+    .where('user_id', '=', userId)
+    .execute();
 }

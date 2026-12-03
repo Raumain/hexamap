@@ -8,4 +8,10 @@ const apiBaseUrl = import.meta.env.VITE_API_URL || window.location.origin;
 
 export const api = treaty<App>(apiBaseUrl, {
   fetch: { credentials: 'include' },
+  // Le contrat déclare des chaînes ISO (`tableaux.score`, `palmares.day`…).
+  // Eden les convertirait sinon en `Date` au décodage, et `day` — « 2026-12-03 » —
+  // est une **date sans heure** : une `Date` rendue telle quelle casse le rendu
+  // et `badgePeriodLabel` ne reconnaît plus son libellé. Le client garde donc les
+  // chaînes du contrat, et `new Date(...)` aux points qui en ont besoin.
+  parseDate: false,
 });

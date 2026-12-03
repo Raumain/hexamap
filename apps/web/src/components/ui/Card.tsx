@@ -1,6 +1,6 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { memo } from 'react';
-import type { CardSource } from './cards/card-shell';
+import type { CardBadgeProp, CardSource } from './cards/card-shell';
 import { CommuneCard } from './cards/commune-card';
 import { DepartementCard } from './cards/departement-card';
 import { DetailedPlate } from './cards/detailed-plate';
@@ -24,6 +24,7 @@ export interface CardProps {
   decorative?: boolean;
   className?: string;
   source?: CardSource;
+  badge?: CardBadgeProp | null;
 }
 
 function CardBase({
@@ -43,8 +44,11 @@ function CardBase({
   decorative = false,
   className,
   source,
+  badge = null,
 }: CardProps) {
   // Le Cartel rend une composition distincte, jamais une planche agrandie.
+  // Il porte le sceau du badge le plus prestigieux sur la planche ; la feuille
+  // du Cartel liste, elle, tout le palmarès de la carte.
   if (variant === 'detailed') {
     return (
       <DetailedPlate
@@ -62,6 +66,7 @@ function CardBase({
         locked={locked}
         className={className}
         source={source}
+        badge={badge}
       />
     );
   }
@@ -76,6 +81,7 @@ function CardBase({
     decorative,
     className,
     source,
+    badge,
   };
 
   if (type === 'REGION') return <RegionCard {...shared} blasonUrl={blasonUrl} />;

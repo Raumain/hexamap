@@ -1,4 +1,10 @@
-import { craftGroupKey, groupExemplaires, RARITY_LABELS } from '@hexamap/shared';
+import {
+  badgePeriodLabel,
+  craftGroupKey,
+  groupExemplaires,
+  PALMARES_BADGE_LABELS,
+  RARITY_LABELS,
+} from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -7,6 +13,7 @@ import { TextField } from '../components/text-field';
 import { ProposeTrade } from '../components/trade/propose-trade';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
+import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { CARD_DETAIL, CARD_SOURCE_LABELS, editionNote, stateLabel } from '../content/card-detail';
@@ -147,6 +154,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
         <div className="min-w-0 space-y-6">
           <CartelSheet card={card} exemplaireCount={exemplaireCount} />
+          <DistinctionsSheet badges={card.badges} />
           <PlaceSheet card={card} />
           <ReservesSheet />
           <OfferSheet card={card} isOwn={isOwn} />
@@ -185,6 +193,7 @@ function CardMount({ card }: { card: CardDetail }) {
           locked={card.locked}
           variant="detailed"
           source={card.source}
+          badge={card.badges[0] ?? null}
         />
       </div>
       <div className="relative mt-6 flex items-center justify-center gap-3">
@@ -278,6 +287,37 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
           </Link>
         </p>
       ) : null}
+    </section>
+  );
+}
+
+function DistinctionsSheet({ badges }: { badges: CardDetail['badges'] }) {
+  if (badges.length === 0) return null;
+
+  return (
+    <section className="vellum rounded-sheet p-6 md:p-8">
+      <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+        {CARD_DETAIL.distinctionsTitle}
+      </h2>
+      <ul className="mt-4 space-y-3">
+        {badges.map((badge) => (
+          <li
+            key={`${badge.periodKind}:${badge.periodLabel}:${badge.key}`}
+            className="flex items-center gap-3"
+          >
+            <PalmaresBadge
+              metal={badge.key}
+              periodKind={badge.periodKind}
+              periodLabel={badge.periodLabel}
+              size={22}
+            />
+            <span className="text-[14px] text-ink-soft">
+              {PALMARES_BADGE_LABELS[badge.key]} ·{' '}
+              {badgePeriodLabel(badge.periodKind, badge.periodLabel)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

@@ -73,10 +73,33 @@ interface PalmaresBody {
   items: PalmaresItem[];
 }
 
-/** Les deux lignes témoins de la salle, relues à l'identique après rechargement. */
-interface DisplayedRows {
-  aligned: string;
-  disperse: string;
+/** La feuille « Classement de la semaine » : la section la plus interne qui la porte. */
+function weekList(page: Page) {
+  return page
+    .locator('section', { has: page.getByRole('heading', { name: 'Classement de la semaine' }) })
+    .last();
+}
+
+/**
+ * La salle rend **une entrée par joueur** (`.docs/01-architecture.md` §2.5) :
+ * le meilleur tableau éligible du joueur, pas ses deux soumissions. La ligne
+ * témoin est donc l'alignée, et la dispersée ne doit apparaître nulle part.
+ */
+async function displayedRow(page: Page, totalAligne: number): Promise<string> {
+  const rows = await weekList(page).locator('ol > li').allInnerTexts();
+  const index = rowIndex(rows, ALIGNE);
+
+  expect(
+    await page.getByText(DISPERSE, { exact: true }).count(),
+    'la salle ne doit pas classer deux tableaux du même joueur',
+  ).toBe(0);
+
+  const aligned = rows[index] ?? '';
+  expect(compact(aligned), 'la ligne du joueur doit porter le score de la soumission').toContain(
+    String(totalAligne),
+  );
+
+  return aligned;
 }
 
 interface SubmitInput {
@@ -152,15 +175,16 @@ function assertRanking(body: PalmaresBody): void {
   });
 }
 
-function itemOf(body: PalmaresBody, tableauId: string, label: string): PalmaresItem {
-  const found = body.items.find((item) => item.tableauId === tableauId);
-  expect(found, `${label} absent du classement de la semaine`).toBeDefined();
+/** Identifiant du joueur courant, lu sur la session Better Auth. */
+async function currentUserId(page: Page): Promise<string> {
+  const response = await page.request.get('/api/auth/get-session');
+  expect(response.status(), 'la session du compte E2E doit être lisible').toBe(200);
 
-  if (found === undefined) {
-    throw new Error(`${label} absent du classement de la semaine`);
-  }
+  const payload = (await response.json()) as { user?: { id?: string } } | null;
+  const id = payload?.user?.id;
+  expect(id, 'la session E2E doit porter un identifiant').toBeTruthy();
 
-  return found;
+  return id ?? '';
 }
 
 function rowIndex(rows: string[], name: string): number {
@@ -172,39 +196,6 @@ function rowIndex(rows: string[], name: string): number {
   }
 
   return index;
-}
-
-/**
- * L'ordre se lit sur les lignes rendues, pas sur un locator strict : chaque
- * passage du banc laisse ses deux tableaux dans la semaine, donc plusieurs
- * lignes portent les mêmes noms. Toutes les lignes « Tableau aligné » passent
- * avant toutes les « Tableau dispersé », la première occurrence de chacune est
- * donc le bon témoin.
- */
-async function displayedRows(
-  page: Page,
-  totalAligne: number,
-  totalDisperse: number,
-): Promise<DisplayedRows> {
-  const rows = await page.getByRole('listitem').allInnerTexts();
-  const indexAligne = rowIndex(rows, ALIGNE);
-  const indexDisperse = rowIndex(rows, DISPERSE);
-
-  expect(indexAligne, `« ${ALIGNE} » doit précéder « ${DISPERSE} » dans la salle`).toBeLessThan(
-    indexDisperse,
-  );
-
-  const aligned = rows[indexAligne] ?? '';
-  const disperse = rows[indexDisperse] ?? '';
-
-  expect(compact(aligned), 'la ligne alignée doit porter le score de la soumission').toContain(
-    String(totalAligne),
-  );
-  expect(compact(disperse), 'la ligne dispersée doit porter le score de la soumission').toContain(
-    String(totalDisperse),
-  );
-
-  return { aligned, disperse };
 }
 
 test('palmarès — deux tableaux soumis, un classement, un score figé', async ({ page }) => {
@@ -273,87 +264,87 @@ test('palmarès — deux tableaux soumis, un classement, un score figé', async 
 
   assertRanking(firstRead);
 
-  const itemAligne = itemOf(firstRead, aligne.id, ALIGNE);
-  const itemDisperse = itemOf(firstRead, disperse.id, DISPERSE);
+  // 3. Une entrée par joueur : le serveur retient le **meilleur** tableau
+  //    éligible, donc la seconde soumission du même joueur n'est pas classée à
+  //    part. C'est la règle du §2.5, et le total de la salle compte des joueurs.
+  const me = await currentUserId(page);
+  const mine = firstRead.items.filter((item) => item.player.id === me);
+  expect(mine.length, 'un joueur ne peut occuper qu’une entrée').toBe(1);
 
-  expect(itemAligne.rank, 'le tableau aligné doit devancer le dispersé').toBeLessThan(
-    itemDisperse.rank,
-  );
+  const itemAligne = mine[0];
+  expect(itemAligne, 'la soumission du joueur doit être classée').toBeDefined();
+  if (itemAligne === undefined) {
+    throw new Error('la soumission du joueur est absente du classement');
+  }
+
+  expect(itemAligne.tableauId, 'la salle retient le meilleur tableau du joueur').toBe(aligne.id);
   expect(
     itemAligne.score,
     'le classement doit porter le score de la soumission, jamais un recalcul',
   ).toBe(aligne.total);
-  expect(itemDisperse.score, 'le classement doit porter le score de la soumission').toBe(
-    disperse.total,
-  );
+  expect(
+    firstRead.items.some((item) => item.tableauId === disperse.id),
+    'la seconde soumission d’un même joueur ne doit pas être classée à part',
+  ).toBe(false);
+  expect(new Set(firstRead.items.map((item) => item.player.id)).size).toBe(firstRead.total);
 
-  // 3. La salle affiche ce que le serveur a classé : ordre, semaine, scores.
+  // 4. La salle affiche ce que le serveur a classé : semaine, score, et une
+  //    seule ligne pour le joueur.
   await page.goto('/palmares');
   await expect(page.getByRole('heading', { name: 'Le Palmarès' })).toBeVisible();
-  await expect(page.getByText(`Semaine ${firstRead.week}`).first()).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Semaine ${firstRead.week}\\b`)).first()).toBeVisible();
 
-  const beforeReload = await displayedRows(page, aligne.total, disperse.total);
+  const beforeReload = await displayedRow(page, aligne.total);
 
-  // 4. Un second rendu, complet, ne déplace ni l'ordre ni les nombres : le score
-  //    est figé en base, pas recalculé à l'affichage.
+  // Un second rendu, complet, ne déplace ni le contenu ni le nombre : le score
+  // est figé en base, pas recalculé à l'affichage.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Le Palmarès' })).toBeVisible();
 
-  const afterReload = await displayedRows(page, aligne.total, disperse.total);
+  const afterReload = await displayedRow(page, aligne.total);
 
-  expect(afterReload, 'les deux lignes témoins doivent être identiques après rechargement').toEqual(
-    beforeReload,
-  );
+  expect(afterReload, 'la ligne témoin doit être identique après rechargement').toBe(beforeReload);
 
   await test.info().attach('palmares', {
     body: await page.screenshot(),
     contentType: 'image/png',
   });
 
-  // 5. Les deux sorties que la salle promet : la vitrine du joueur et le cartel
-  //    d'une carte. Un `href` présent ne prouve rien : on demande la destination.
-  //    `/card/$cardId` est une route du SPA, dont le repli de navigation répond
-  //    200 même quand la carte est illisible (`.docs/01-architecture.md` §6.1) ;
-  //    la seule preuve est `/api/v1/cards/:id`, qui refuse `CARD_NOT_VISIBLE` sur
-  //    la carte d'un tiers (`.docs/01-architecture.md` §2.9). La ligne se repère
-  //    par son rang serveur : les passages précédents du banc laissent des
-  //    tableaux homonymes appartenant à d'autres comptes.
-  const rows = page.locator('ol > li');
+  // 5. La ligne classée lie son propre cartel. Un `href` présent ne prouve rien :
+  //    on demande la destination. `/card/$cardId` est une route du SPA, dont le
+  //    repli de navigation répond 200 même quand la carte est illisible
+  //    (`.docs/01-architecture.md` §6.1) ; la seule preuve est
+  //    `/api/v1/cards/:id`, qui refuse `CARD_NOT_VISIBLE` sur la carte d'un tiers.
+  const rows = weekList(page).locator('ol > li');
   const rendered = await rows.count();
-  expect(rendered, 'la salle doit rendre au moins les deux lignes témoins').toBeGreaterThan(1);
+  expect(rendered, 'la salle doit rendre au moins la ligne du joueur').toBeGreaterThan(0);
   expect(
     firstRead.items.length,
     'le classement doit contenir au moins les lignes rendues',
   ).toBeGreaterThanOrEqual(rendered);
 
-  for (const [label, item] of [
-    [ALIGNE, itemAligne],
-    [DISPERSE, itemDisperse],
-  ] as const) {
-    expect(item.yours, `« ${label} » doit appartenir au joueur courant`).toBe(true);
-    expect(
-      item.rank,
-      `« ${label} » doit figurer dans les lignes rendues (rang ${item.rank})`,
-    ).toBeLessThanOrEqual(rendered);
+  expect(
+    itemAligne.rank,
+    `la ligne du joueur doit figurer dans les lignes rendues (rang ${itemAligne.rank})`,
+  ).toBeLessThanOrEqual(rendered);
 
-    const row = rows.nth(item.rank - 1);
-    expect(
-      await row.textContent(),
-      `la ligne du rang ${item.rank} doit être « ${label} »`,
-    ).toContain(item.name);
+  const ownRow = rows.nth(itemAligne.rank - 1);
+  expect(
+    await ownRow.textContent(),
+    `la ligne du rang ${itemAligne.rank} doit être « ${ALIGNE} »`,
+  ).toContain(itemAligne.name);
 
-    const href = await row.locator('a[href*="/card/"]').first().getAttribute('href');
-    expect(href, `la ligne « ${label} » doit lier son propre cartel`).not.toBeNull();
-    const cardId = (href ?? '').match(/\/card\/([^/?#]+)/)?.[1];
-    expect(cardId, `lien de cartel illisible sur la ligne « ${label} »`).toBeTruthy();
-    const response = await page.request.get(`/api/v1/cards/${cardId ?? ''}`);
-    expect(response.ok(), `le cartel de la ligne « ${label} » doit répondre 200`).toBe(true);
-  }
+  const href = await ownRow.locator('a[href*="/card/"]').first().getAttribute('href');
+  expect(href, 'la ligne du joueur doit lier son propre cartel').not.toBeNull();
+  const cardId = (href ?? '').match(/\/card\/([^/?#]+)/)?.[1];
+  expect(cardId, 'lien de cartel illisible sur la ligne du joueur').toBeTruthy();
+  const response = await page.request.get(`/api/v1/cards/${cardId ?? ''}`);
+  expect(response.ok(), 'le cartel de la ligne du joueur doit répondre 200').toBe(true);
 
   // 6. Les règles de la salle sur *toutes* les lignes rendues, pas seulement sur
-  //    les témoins : une carte d'un autre joueur n'est pas lisible, donc elle ne
-  //    se lie pas ; une vitrine privée répond 404 par dessein, donc elle ne se
-  //    lie pas non plus. La charge utile de référence est celle de la salle.
+  //    la témoin : une carte d'un autre joueur n'est pas lisible, donc elle ne se
+  //    lie pas ; une vitrine privée répond 404 par dessein, donc elle ne se lie
+  //    pas non plus. La charge utile de référence est celle de la salle.
   let foreignRendered = 0;
   for (let index = 0; index < rendered; index += 1) {
     const row = rows.nth(index);

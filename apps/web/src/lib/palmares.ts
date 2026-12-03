@@ -1,4 +1,4 @@
-import type { Category, Rarity } from '@hexamap/shared';
+import type { Category, PalmaresBadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
@@ -43,13 +43,20 @@ export interface PalmaresCard {
   score: number;
   blasonUrl: string | null;
   blasonCredit: string | null;
+  /** Le badge que porte la carte — celui qui se lit sur sa planche. */
+  badge: { key: PalmaresBadgeKey; periodKind: PalmaresPeriodKind; periodLabel: string } | null;
 }
+
+/** L'échelle demandée : `week` classe les tableaux, `day` les cartes grattées. */
+export type PalmaresPeriod = 'week' | 'day';
 
 /**
  * Une ligne du classement telle que le serveur la rend. `rank` et `score` sont
- * ceux de `tableaux.score`, figé à la soumission : le navigateur ne les recalcule
- * jamais, et n'importe aucune formule de score. `yours` dit si le tableau
- * appartient au joueur courant : seule condition qui rende le Cartel lisible.
+ * ceux que le serveur a calculés — `tableaux.score` figé pour la semaine, le
+ * score de la révélation pour le jour : le navigateur ne les recalcule jamais,
+ * et n'importe aucune formule. `yours` dit si la ligne appartient au joueur
+ * courant : seule condition qui rende le Cartel lisible. Selon l'échelle,
+ * `cards` porte les quatre lieux du tableau et `card` la carte unique du jour.
  */
 export interface PalmaresEntry {
   rank: number;
@@ -60,21 +67,32 @@ export interface PalmaresEntry {
   yours: boolean;
   player: { id: string; pseudo: string; profilePublic: boolean };
   cards: PalmaresCard[];
+  card: PalmaresCard | null;
 }
 
+/**
+ * Une seule forme pour les deux échelles. `week` et ses bornes sont toujours
+ * présents ; `day` et les siennes ne le sont que pour `period=day`.
+ */
 export interface Palmares {
+  period: PalmaresPeriod;
   week: string;
   weekStart: string;
   weekEnd: string;
+  day: string | null;
+  dayStart: string | null;
+  dayEnd: string | null;
   current: boolean;
   total: number;
   items: PalmaresEntry[];
 }
 
-export const palmaresQueryKey = ['palmares', 'current'] as const;
+export const palmaresQueryKey = (period: PalmaresPeriod) => ['palmares', period] as const;
 
-export async function fetchPalmares(): Promise<Palmares> {
-  const { data, error } = await api.api.v1.palmares.get();
+export async function fetchPalmares(period: PalmaresPeriod): Promise<Palmares> {
+  const { data, error } = await api.api.v1.palmares.get({
+    query: period === 'day' ? { period: 'day' as const } : {},
+  });
   if (error) throwPalmaresError(error);
   if (data && typeof data === 'object' && 'items' in data) {
     return data;
@@ -82,12 +100,14 @@ export async function fetchPalmares(): Promise<Palmares> {
   throwPalmaresError(data);
 }
 
-export const palmaresQueryOptions = queryOptions({
-  queryKey: palmaresQueryKey,
-  queryFn: fetchPalmares,
-  staleTime: 30_000,
-  retry: false,
-});
+export function palmaresQueryOptions(period: PalmaresPeriod) {
+  return queryOptions({
+    queryKey: palmaresQueryKey(period),
+    queryFn: () => fetchPalmares(period),
+    staleTime: 30_000,
+    retry: false,
+  });
+}
 
 export function palmaresErrorMessage(error: unknown): string {
   if (error instanceof PalmaresApiError) {

@@ -94,6 +94,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
             blasonUrl={card.blasonUrl}
             blasonCredit={card.blasonCredit}
             locked={card.locked}
+            badge={card.badge}
             className="w-full"
           />
         ) : (

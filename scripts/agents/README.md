@@ -6,9 +6,11 @@ autonomes : une session par phase, une branche par session, un worktree par sess
 ```
 scripts/agents/
   run.sh            le lanceur
-  phases.tsv        le graphe : vague, phase, branche, numéro de migration
+  dashboard.ts      le tableau de bord local (lit le state.tsv, jamais le code)
+  phases.tsv        le graphe : vague, phase, branche, numéro de migration, [sous-étapes]
   prompts/_commun.md  le préambule partagé (règles, séquence de skills, interdits)
   prompts/<n>.md      le brief propre à chaque phase
+  prompts/<n>-<s>.md  le brief de la sous-étape `s` d'une phase découpée
 ```
 
 ## Le graphe, et pourquoi il est si peu parallèle
@@ -52,6 +54,54 @@ qu'un repli sur `main`.
 
 
 
+## Une phase en plusieurs sous-étapes
+
+Une grosse phase peut se jouer en **plusieurs sessions successives**, pour ne pas charger tout son
+contexte dans une seule fenêtre. La 7e colonne du plan, `etapes`, dit combien :
+
+```
+9	44	palmares-competitif	feat/v2-44-palmares-competitif	0025_palmares_competitif	ready	6
+```
+
+La colonne est **optionnelle** : absente, vide ou non numérique, elle vaut `1`, et une ligne à six
+colonnes se comporte exactement comme avant (un brief `prompts/<phase>.md`, un journal
+`session-<phase>-<slug>.log`).
+
+- **Même worktree, même branche.** Les sous-étapes ne sont pas des phases distinctes : la seconde
+  démarre là où la première a commité, et hérite donc de ses commits.
+- **Strictement séquentielles.** `--parallel` ne concerne que les phases d'une vague ; deux
+  sous-étapes d'une même phase ne tournent jamais ensemble.
+- **Une sous-étape = un commit au moins.** Après chaque session, le worktree doit être propre
+  (`git status --porcelain` vide) et la branche doit avoir gagné au moins un commit depuis le
+  départ de la sous-étape. Une sous-étape sans commit arrête la phase — les suivantes ne partent
+  pas — avec le message « la sous-étape N n'a produit aucun commit ».
+- **Noms de fichiers indexés par la sous-étape.** `prompts/<phase>-<s>.md`,
+  `prompt-<phase>-<s>-<slug>.md`, `session-<phase>-<s>-<slug>.log`. Un brief absent est une
+  erreur qui nomme le chemin attendu.
+- **Titre de session** : `Hexamap · phase 44 · palmares-competitif · 3/6`.
+- **Variables de prompt** : les cinq habituelles (`{{SLUG}}`, `{{BRANCH}}`, `{{MIGRATION}}`,
+  `{{TEST_DB_URL}}`, `{{PARENT}}`) plus `{{STEP}}` et `{{STEPS}}`.
+- **Timeout par sous-étape** : `SESSION_TIMEOUT` borne chaque session, pas la phase entière.
+- **La porte reste unique** : `--gate` joue `ci:check` une seule fois, après la dernière
+  sous-étape, dans le worktree de la phase. Le découpage ne multiplie pas les passages.
+
+## Le tableau de bord
+
+Le lanceur démarre `dashboard.ts` **une fois**, avant la première session de phase, et l'arrête
+sur `EXIT` / `INT` / `TERM` (le code de sortie du run est préservé). Il écoute sur
+`http://127.0.0.1:7777` par défaut et sert `GET /` (HTML), `GET /state.json` (JSON agrégé) et
+`GET /log?phase=N&step=K` (dernières lignes du journal de la sous-étape).
+
+- `DASHBOARD_PORT` choisit le port, `STATE_FILE` le fichier d'état
+  (défaut `$LOGDIR/state.tsv`).
+- L'état est un TSV d'ajout pur : `<epoch>\t<phase>\t<step>\t<status>\t<detail>`, où `step` vaut un
+  entier ou les libellés `gate` / `pr`, et où le détail ne porte jamais de tabulation ni de saut de
+  ligne. Statuts : `queued`, `running`, `done`, `failed`.
+- **Le tableau ne fait jamais échouer un run** : `dashboard.ts` absent, `bun` introuvable ou port
+  occupé se disent en `warn`, et la chaîne continue sans lui. Le lanceur n'attend jamais qu'il soit
+  prêt, et `--dry-run` n'en démarre aucun.
+- `--no-dashboard` (ou `DASHBOARD=0`) le désactive.
+
 ## Ce que fait le lanceur
 
 1. **Préalable** : binaires présents, `.env` là, PostgreSQL répond, arbre de travail propre,
@@ -63,9 +113,10 @@ qu'un repli sur `main`.
    créé **avant** tout `docker compose`. Sans cette précaution Docker crée des dossiers vides
    appartenant à root, et la session échoue en permission — c'est exactement pourquoi
    `scripts/bootstrap.sh` fait `mkdir -p node_modules`.
-4. **Une session** : `opencode run --auto --archived --title …` avec le prompt composé
-   (préambule + brief + paramètres). `--archived` garde les runs scriptés hors de la liste des
-   sessions.
+4. **Une session par sous-étape** : `opencode run --auto --archived --title …` avec le prompt
+   composé (préambule + brief + paramètres). `--archived` garde les runs scriptés hors de la liste
+   des sessions. Une phase à `etapes > 1` enchaîne ses sessions dans le même worktree, sur la même
+   branche.
 5. **Une branche d'accumulation par vague** : `agents/wave-N` part de la branche parente,
    fusionne les branches de la vague, puis passe `ci:check`. C'est la vraie preuve : elle porte
    sur la **combinaison**, pas sur chaque branche séparément. Elle est poussée, et la vague
@@ -91,7 +142,8 @@ Il ne fusionne jamais dans `main`, et il n'ouvre pas les PR lui-même : la skill
 ```
 
 Variables : `BASE` (`main`), `WT_ROOT`, `LOGDIR`, `MAX_PARALLEL` (2), `SESSION_TIMEOUT`
-(3 h), `POSTGRES_USER`, `POSTGRES_PASSWORD`.
+(3 h), `POSTGRES_USER`, `POSTGRES_PASSWORD`, `STATE_FILE` (`$LOGDIR/state.tsv`),
+`DASHBOARD_PORT` (7777). `--no-dashboard` coupe le tableau de bord pour un run.
 
 ## La séquence imposée à chaque session
 

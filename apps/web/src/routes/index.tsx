@@ -236,13 +236,14 @@ function CurrentTicketCta() {
     );
   }
 
-  const noCharge = charges !== null && countdown.charges === 0;
+  const noCharge = charges !== null && countdown.charges === 0 && charges.bonusCharges === 0;
 
   return (
     <div className="flex flex-col gap-4">
       {charges === null ? null : (
         <ChargesMeter
           charges={countdown.charges}
+          bonusCharges={charges.bonusCharges}
           cap={charges.cap}
           nextChargeAt={countdown.nextChargeAt}
         />

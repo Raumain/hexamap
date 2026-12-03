@@ -33,6 +33,12 @@ interface ListingBody {
     nom: string;
     rarity: string;
     score: number;
+    badge: {
+      key: string;
+      periodKind: string;
+      periodLabel: string;
+      label: string;
+    } | null;
   };
 }
 
@@ -579,5 +585,43 @@ describe('Phase 9 — marché V1 (GDD §3.D / architecture §4.2)', () => {
     expect(mineBody.items.every((i) => i.seller.id === sellerA.userId)).toBe(true);
     const mineStatuses = mineBody.items.map((i) => i.status).sort();
     expect(mineStatuses).toEqual(['CANCELLED', 'OPEN', 'SOLD']);
+  });
+
+  it('Archi §2.5 — une annonce rend le badge de sa carte, une carte sans badge rend null', async () => {
+    const seller = await signUp();
+    const buyer = await signUp();
+
+    const badgedCard = await insertCard(seller.userId, 'REGION', 200);
+    const plainCard = await insertCard(seller.userId, 'REGION', 200);
+    const badgedListingId = await listingIdFromResponse(
+      await postListing(seller.cookie, badgedCard, 100),
+    );
+    const plainListingId = await listingIdFromResponse(
+      await postListing(seller.cookie, plainCard, 100),
+    );
+
+    await db
+      .insertInto('user_badges')
+      .values({
+        user_id: seller.userId,
+        period_kind: 'WEEK',
+        period_label: '2026-W49',
+        badge_key: 'OR',
+        source_card_id: badgedCard,
+      })
+      .execute();
+
+    // La page publique du marché : badge lu pour toutes les annonces en un appel.
+    const res = await authFetch('/api/v1/market/listings?limit=100', {}, buyer.cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { items: ListingBody[] };
+    const byId = new Map(body.items.map((item) => [item.id, item]));
+
+    const badged = byId.get(badgedListingId);
+    expect(badged?.card.badge?.key).toBe('OR');
+    expect(badged?.card.badge?.periodKind).toBe('WEEK');
+    expect(badged?.card.badge?.periodLabel).toBe('2026-W49');
+    expect(badged?.card.badge?.label).toBe('S49 2026');
+    expect(byId.get(plainListingId)?.card.badge).toBeNull();
   });
 });

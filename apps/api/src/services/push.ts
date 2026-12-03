@@ -162,8 +162,10 @@ interface SweepContext {
  *
  * 1. `game_config` : une ligne, le délai de régénération ;
  * 2. les candidats : une jointure indexée (`user_scratch_charges_empty_idx` est
- *    partiel sur `charges = 0`) bornée par `limit`. Au repos, elle rend **zéro
- *    ligne** et le battement coûte deux `SELECT` vides.
+ *    partiel sur `charges = 0 and bonus_charges = 0`, et la requête porte le même
+ *    prédicat : un index ne filtre pas les lignes, il les accélère) bornée par
+ *    `limit`. Au repos, elle rend **zéro ligne** et le battement coûte deux
+ *    `SELECT` vides.
  *
  * Le travail par candidat suit, et il n'existe que pour un envoi réel : une mise à
  * jour d'une ligne, ou une suppression sur `404`/`410`.
@@ -193,6 +195,7 @@ async function sweep(
       'p.quiet_end as quiet_end',
     ])
     .where('c.charges', '=', 0)
+    .where('c.bonus_charges', '=', 0)
     .where(
       sql<boolean>`c.last_regen_at + (${config.regenMs}::bigint * interval '1 millisecond') <= ${now}`,
     )

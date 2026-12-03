@@ -130,6 +130,7 @@ test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', 
           .trim()
           .slice(0, 40),
         nodes: descendants + 1 - svgInternals,
+        badged: element.querySelector('.palmares-badge') !== null,
       };
     }),
   );
@@ -137,10 +138,13 @@ test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', 
   expect(counts).toHaveLength(4);
 
   for (const plate of counts) {
+    // Le badge de concours coûte exactement un nœud : ≤ 19 pour une planche qui en
+    // porte, ≤ 18 sinon (budget de `.docs/01-architecture.md` §4.9).
+    const limit = plate.badged ? 19 : 18;
     expect(
       plate.nodes,
-      `Planche « ${plate.name} » : ${plate.nodes} nœuds rendus`,
-    ).toBeLessThanOrEqual(18);
+      `Planche « ${plate.name} » : ${plate.nodes} nœuds rendus (limite ${limit})`,
+    ).toBeLessThanOrEqual(limit);
   }
 
   await test.info().attach('vitrine-planches', {

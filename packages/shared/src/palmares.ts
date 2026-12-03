@@ -78,3 +78,91 @@ export function isoWeekRange(week: IsoWeek): { start: Date; end: Date } | null {
 export function isoWeekLabel(week: IsoWeek): string {
   return `${String(week.year).padStart(4, '0')}-W${String(week.week).padStart(2, '0')}`;
 }
+
+const WEEK_LABEL_PATTERN = /^(\d{4})-W(\d{2})$/;
+
+/**
+ * Libellé d'une semaine existante. Un libellé malformé (`2026-W5`) ou une
+ * semaine qui n'existe pas (`2027-W53`) est **refusé** par `RangeError` : un
+ * repli silencieux déplacerait un verrou d'une semaine sans que rien ne le dise.
+ */
+function parseWeekLabel(label: string, role: string): IsoWeek {
+  const match = WEEK_LABEL_PATTERN.exec(label);
+  if (match === null) {
+    throw new RangeError(`${role} : libellé de semaine invalide « ${label} »`);
+  }
+  const year = Number(match[1]);
+  const week = Number(match[2]);
+  if (isoWeekRange({ year, week }) === null) {
+    throw new RangeError(`${role} : la semaine « ${label} » n’existe pas`);
+  }
+  return { year, week };
+}
+
+/** Libellé ISO de la semaine qui contient `date`, calculé en UTC. */
+export function weekLabelAt(date: Date): string {
+  if (Number.isNaN(date.getTime())) {
+    throw new RangeError('weekLabelAt : date invalide');
+  }
+  return isoWeekLabel(isoWeekOf(date));
+}
+
+/**
+ * Ajoute (ou retranche) des semaines à un libellé ISO, à travers les années.
+ * La semaine produite est **toujours existante** : l'arithmétique se fait sur le
+ * lundi 00:00:00.000 UTC puis se reprojette, elle ne renumérote jamais à la main.
+ */
+export function addWeeks(label: string, weeks: number): string {
+  if (!Number.isInteger(weeks)) {
+    throw new RangeError(`addWeeks : nombre de semaines non entier (${weeks})`);
+  }
+  const { year, week } = parseWeekLabel(label, 'addWeeks');
+  const range = isoWeekRange({ year, week });
+  if (range === null) {
+    throw new RangeError(`addWeeks : la semaine « ${label} » n’existe pas`);
+  }
+  const target = new Date(range.start.getTime() + weeks * DAYS_PER_WEEK * MS_PER_DAY);
+  if (Number.isNaN(target.getTime())) {
+    throw new RangeError(`addWeeks : « ${label} » + ${weeks} semaines sort du calendrier`);
+  }
+  return isoWeekLabel(isoWeekOf(target));
+}
+
+/** Libellé de la semaine courante, `now` par défaut. */
+export function currentWeekLabel(now: Date = new Date()): string {
+  return weekLabelAt(now);
+}
+
+export interface CompositionEligibility {
+  eligible: boolean;
+  retryFromPeriod: string | null;
+}
+
+/**
+ * Une composition couronnée en `S` est inéligible en `S` et `S+1`, donc de
+ * retour en `S+2` : `retryFromPeriod` vaut `lastCrownedPeriod + lockWeeks`.
+ * Sans couronne, la composition est éligible et n'a pas de date de retour.
+ *
+ * `lockWeeks < 2` lève `RangeError` : la règle « une semaine d'écart » ne doit
+ * pas pouvoir disparaître par un réglage silencieux.
+ */
+export function compositionEligible(
+  lastCrownedPeriod: string | null,
+  currentWeekLabel: string,
+  lockWeeks: number,
+): CompositionEligibility {
+  if (!Number.isInteger(lockWeeks) || lockWeeks < 2) {
+    throw new RangeError(
+      `compositionEligible : le verrou vaut au moins deux semaines (reçu ${lockWeeks})`,
+    );
+  }
+  parseWeekLabel(currentWeekLabel, 'compositionEligible');
+
+  if (lastCrownedPeriod === null) {
+    return { eligible: true, retryFromPeriod: null };
+  }
+
+  const retryFromPeriod = addWeeks(lastCrownedPeriod, lockWeeks);
+  // Les libellés `YYYY-Www` ont une largeur fixe : la comparaison est chronologique.
+  return { eligible: currentWeekLabel >= retryFromPeriod, retryFromPeriod };
+}

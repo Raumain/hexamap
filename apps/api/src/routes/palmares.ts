@@ -2,7 +2,8 @@ import { type IsoWeek, PALMARES_LIMIT_DEFAULT, PALMARES_LIMIT_MAX } from '@hexam
 import { Elysia, t } from 'elysia';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
-import { loadPalmares } from '../services/palmares';
+import { loadPalmares, loadPalmaresDay } from '../services/palmares';
+import { badgeSchema } from './cards';
 
 const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
@@ -37,7 +38,13 @@ const palmaresCardSchema = t.Object(
     score: t.Integer(),
     blasonUrl: t.Union([t.String(), t.Null()]),
     blasonCredit: t.Union([t.String(), t.Null()]),
+    badge: t.Union([badgeSchema, t.Null()]),
   },
+  { additionalProperties: false },
+);
+
+const playerSchema = t.Object(
+  { id: t.String(), pseudo: t.String(), profilePublic: t.Boolean() },
   { additionalProperties: false },
 );
 
@@ -49,17 +56,42 @@ const palmaresEntrySchema = t.Object(
     score: t.Integer(),
     createdAt: t.String(),
     yours: t.Boolean(),
-    player: t.Object(
-      { id: t.String(), pseudo: t.String(), profilePublic: t.Boolean() },
-      { additionalProperties: false },
-    ),
+    player: playerSchema,
     cards: t.Array(palmaresCardSchema),
+    card: t.Union([palmaresCardSchema, t.Null()]),
   },
   { additionalProperties: false },
 );
 
 /**
- * Le classement d'une semaine ISO, servi depuis `tableaux.score` figé.
+ * Une seule forme pour les deux échelles. `week` et ses bornes sont toujours
+ * présents — un jour appartient à une semaine ISO —, `day` et ses bornes ne le
+ * sont que pour `period=day`. Le type Eden reste ainsi compatible avec le
+ * classement hebdomadaire déjà consommé par le web.
+ */
+const palmaresSchema = t.Object(
+  {
+    period: t.Union([t.Literal('week'), t.Literal('day')]),
+    week: t.String(),
+    weekStart: t.String(),
+    weekEnd: t.String(),
+    day: t.Union([t.String(), t.Null()]),
+    dayStart: t.Union([t.String(), t.Null()]),
+    dayEnd: t.Union([t.String(), t.Null()]),
+    current: t.Boolean(),
+    total: t.Integer(),
+    items: t.Array(palmaresEntrySchema),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * Le Palmarès du jeu, à deux échelles.
+ *
+ * - `period=week` (défaut) : une entrée par joueur, son meilleur tableau éligible
+ *   de la semaine ISO, lu depuis `tableaux.score` figé ;
+ * - `period=day` : la plus haute carte grattée de chaque joueur, lue par
+ *   `ticket_reveals`, et **tous** les ex æquo du sommet.
  *
  * `422` n'est **pas** dans la table `response` : il vient de la validation de
  * `query` par Elysia (`limit` hors `1..100`), avant tout accès à la base, et
@@ -73,6 +105,10 @@ export const palmaresRoutes = new Elysia({ name: 'routes.palmares', prefix: '/pa
       if (!user) {
         set.status = 401;
         return unauthorized;
+      }
+
+      if (query.period === 'day') {
+        return loadPalmaresDay(new Date(), query.limit ?? PALMARES_LIMIT_DEFAULT, user.id);
       }
 
       const hasYear = query.year !== undefined;
@@ -102,22 +138,13 @@ export const palmaresRoutes = new Elysia({ name: 'routes.palmares', prefix: '/pa
     },
     {
       query: t.Object({
+        period: t.Optional(t.Union([t.Literal('week'), t.Literal('day')])),
         year: t.Optional(t.Integer({ minimum: 1970, maximum: 2999 })),
         week: t.Optional(t.Integer({ minimum: 1, maximum: 53 })),
         limit: t.Optional(t.Integer({ minimum: 1, maximum: PALMARES_LIMIT_MAX })),
       }),
       response: {
-        200: t.Object(
-          {
-            week: t.String(),
-            weekStart: t.String(),
-            weekEnd: t.String(),
-            current: t.Boolean(),
-            total: t.Integer(),
-            items: t.Array(palmaresEntrySchema),
-          },
-          { additionalProperties: false },
-        ),
+        200: palmaresSchema,
         400: errorSchema,
         401: errorSchema,
       },
