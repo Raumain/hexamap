@@ -114,7 +114,10 @@ export interface DayEntry {
 export interface DayCollection {
   label: string;
   range: { start: Date; end: Date };
+  /** Tous les joueurs du jour, meilleure carte d'abord (`score desc`). */
   entries: DayEntry[];
+  /** Les seuls ex æquo du sommet : ce que le règlement récompense, jamais plus. */
+  winners: DayEntry[];
   total: number;
 }
 
@@ -308,8 +311,10 @@ export async function collectWeekEntries(
  * `user_cards.acquired_at` : un achat au marché transfère la carte sans réécrire
  * la révélation, qui seule nomme l'auteur vrai du grattage.
  *
- * Une entrée par joueur (sa meilleure carte), puis **tous les ex æquo du sommet**
- * sont retenus : ils sont tous premiers.
+ * Une entrée par joueur (sa meilleure carte), **toutes** rendues dans l'ordre du
+ * classement (`score desc, revealed_at asc, card_id asc`). Les seuls ex æquo du
+ * sommet sont exposés à part dans `winners` : c'est cette liste, et elle seule,
+ * que le règlement consomme — jamais `entries`, qui contient tous les joueurs.
  */
 export async function collectDayEntries(exec: Executor, label: string): Promise<DayCollection> {
   const range = dayRangeOfLabel(label);
@@ -362,10 +367,12 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
   }
 
   const all = [...best.values()];
-  const top = all.length === 0 ? 0 : Math.max(...all.map((entry) => entry.score));
-  const entries = all.filter((entry) => entry.score === top);
+  // La lecture est déjà triée par score décroissant : la première ligne d'un
+  // joueur est sa meilleure carte, donc `all` reste monotone.
+  const top = all[0]?.score ?? 0;
+  const winners = all.filter((entry) => entry.score === top);
 
-  return { label, range, entries, total: all.length };
+  return { label, range, entries: all, winners, total: all.length };
 }
 
 /**
@@ -445,17 +452,19 @@ export async function loadPalmares(
   };
 }
 
-/** Le classement du jour UTC, tous les ex æquo du sommet rendus. */
-export async function loadPalmaresDay(
-  now: Date,
-  limit: number,
-  viewerId: string,
-): Promise<Palmares> {
+/**
+ * Le classement du jour UTC : **tous** les joueurs, chacun avec sa meilleure
+ * carte, dans l'ordre du serveur. Aucun plafond, aucun numéro de rang affiché.
+ *
+ * Le rang est un rang de compétition (les ex æquo partagent celui du premier),
+ * calculé ici pour que le web n'ait jamais à trier ni à numéroter.
+ */
+export async function loadPalmaresDay(now: Date, viewerId: string): Promise<Palmares> {
   const label = utcDay(now);
   const collection = await collectDayEntries(db, label);
-  const winners = collection.entries.slice(0, limit);
+  const entries = collection.entries;
 
-  const cardRows = winners.map((entry) => entry.card);
+  const cardRows = entries.map((entry) => entry.card);
   const noms = await resolveCardNoms(db, cardRows);
   const assets = await resolveCardAssets(db, cardRows);
   const badges = await loadCardBadges(
@@ -463,12 +472,20 @@ export async function loadPalmaresDay(
     cardRows.map((card) => card.id),
   );
 
-  const items: PalmaresEntry[] = winners.map((entry) => {
+  const items: PalmaresEntry[] = [];
+  let rank = 0;
+  let previousScore: number | null = null;
+  for (const [index, entry] of entries.entries()) {
+    if (previousScore === null || entry.score !== previousScore) {
+      rank = index + 1;
+      previousScore = entry.score;
+    }
+
     const card = toPalmaresCard(entry.card, noms, assets, badges);
-    return {
+    items.push({
       // Une entrée du jour n'est pas un tableau : la source est la carte, portée
       // à part. `tableauId` reste vide plutôt que de mentir sur l'objet gagnant.
-      rank: 1,
+      rank,
       tableauId: '',
       name: card.nom,
       score: entry.score,
@@ -481,8 +498,8 @@ export async function loadPalmaresDay(
       },
       cards: [card],
       card,
-    };
-  });
+    });
+  }
 
   const week = isoWeekOf(collection.range.start);
   const weekRange = isoWeekRange(week);

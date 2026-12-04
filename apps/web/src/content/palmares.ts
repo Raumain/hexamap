@@ -28,7 +28,7 @@ export const PALMARES = {
   tabDay: 'Le Jour',
   podiumTitle: 'Podium de la semaine',
   weekListTitle: 'Classement de la semaine',
-  dayListTitle: 'Le sommet du jour',
+  dayListTitle: 'Le classement du jour',
   dayEmptyTitle: 'Aucune carte grattée aujourd’hui.',
   dayEmptyDescription: 'Grattez un ticket : la meilleure carte du jour ouvre ce classement.',
 } as const;
@@ -49,9 +49,9 @@ export function palmaresCountLabel(count: number): string {
   return count === 1 ? '1 tableau classé' : `${count} tableaux classés`;
 }
 
-/** Le sommet du jour retient des joueurs, pas des tableaux. */
+/** Le jour classe des joueurs, pas des tableaux : tous sont rendus, sans plafond. */
 export function palmaresDayCountLabel(count: number): string {
-  return count === 1 ? '1 joueur au sommet' : `${count} joueurs au sommet`;
+  return count === 1 ? '1 joueur en compétition' : `${count} joueurs en compétition`;
 }
 
 export function palmaresPoints(score: number): string {

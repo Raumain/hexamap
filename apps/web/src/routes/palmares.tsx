@@ -343,7 +343,8 @@ function DayBoard({ palmares }: { palmares: Palmares }) {
         <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
           {PALMARES.dayListTitle}
         </h2>
-        {/* Tous les ex æquo du sommet sont premiers : le serveur les rend tous, dans l'ordre. */}
+        {/* Tous les joueurs du jour sont rendus, dans l'ordre du serveur. Seul le
+            rang 1 porte l'or : c'est le seul que le règlement récompense. */}
         <ol className="rounded-sheet border border-veil bg-cabinet-raised">
           {palmares.items.map((entry) => (
             <li
@@ -352,7 +353,21 @@ function DayBoard({ palmares }: { palmares: Palmares }) {
             >
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <div className="flex min-w-0 items-center gap-3">
-                  <PalmaresBadge metal="OR" periodKind="DAY" periodLabel={day} size={20} />
+                  {/* La place du badge est réservée : sans elle, le nom des joueurs
+                      non premiers glisserait de 32 px vers la gauche et la liste
+                      serait en dents de scie. */}
+                  <span className="flex w-5 shrink-0 justify-center">
+                    {entry.rank === 1 ? (
+                      <PalmaresBadge metal="OR" periodKind="DAY" periodLabel={day} size={20} />
+                    ) : null}
+                  </span>
+                  {/* Le rang de compétition : les ex æquo partagent le même numéro. */}
+                  <span className="font-mono text-[13px] tabular-nums text-brass">
+                    <span className="sr-only">
+                      {PALMARES.rankPrefix} {entry.rank}
+                    </span>
+                    <span aria-hidden="true">#{entry.rank}</span>
+                  </span>
                   <PlayerName player={entry.player} className={playerNameClass} />
                 </div>
                 <p className="font-display text-2xl leading-none tabular-nums text-vellum">
