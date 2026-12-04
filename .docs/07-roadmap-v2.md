@@ -601,6 +601,68 @@ spécifications, 44 fichiers) et banc E2E complet vert (164 cas). Preuves et cap
 
 ---
 
+### Phase 47 — Le Parrainage (v2.4)
+
+**Objectif.** Donner à chaque joueur un **lien de partage unique** (`/register?ref=CODE`) et
+récompenser le parrain quand un filleul inscrit par ce lien a **gratté au moins 6 tickets
+distincts** : 50 écus au parrain, 1 charge bonus au filleul, au plus 10 filleuls rémunérés par
+parrain et par mois UTC. Aucun achat n'est requis et la boutique reste fermée.
+
+**Branche.** `feat/v2-47-parrainage`, partie de `v2`.
+
+**Migration.** `0026_referral` — `user_referral_codes`, `referrals`,
+`currency_ledger_referral_uniq`, six clés `REFERRAL_*` dans `game_config`.
+
+**Dépendances.** Les phases 37 (Les Comptes, qui portent la section), 46 (le partage de L'Atlas,
+dont l'URL devient le lien de parrainage), 39 (Le Guichet, pour la notification du parrain) et 44
+(`bonus_charges`, le second seau du carnet).
+
+**Étapes.**
+
+- [ ] `.docs/02-database.md` **d'abord** (§4.14 et §4.6), puis la migration `0026`.
+- [ ] `packages/shared/src/referral.ts` : alphabet, `referralCodeFromBytes`, `isReferralCode`,
+      `normalizeReferralCode`, `referralLink`, `referralMonthStart` / `referralMonthKey`,
+      `canRewardReferral`.
+- [ ] `readReferralConfig` (six clés exigées) et le service `referral` : code paresseux,
+      réclamation, qualification sous transaction, prime idempotente, charge bonus, notification.
+- [ ] `GET /api/v1/referral`, `POST /api/v1/referral/claim`, et le constat de qualification dans
+      `POST /tickets/:id/scratch`.
+- [ ] Web : `?ref=` mémorisé puis réclamé après inscription, section « Parrainage » de `/compte`,
+      lien de parrainage dans le partage de `/atlas`.
+- [ ] E2E : affichage du lien et réclamation depuis un compte neuf.
+
+**Critères d'acceptation.**
+
+1. Un code est unique, fait dix caractères, et un joueur n'en a qu'un ; deux demandes concurrentes
+   ne produisent qu'une ligne.
+2. Un filleul n'a qu'un parrain, le premier code réclamé gagne, et l'auto-parrainage est refusé.
+3. Un filleul est qualifié au sixième ticket distinct gratté, jamais avant, et une seule fois.
+4. La prime de 50 écus et la charge bonus du filleul sont écrites une seule fois, même rejouées.
+5. Au-delà de 10 filleuls rémunérés dans le mois UTC, le filleul reste qualifié mais n'est pas payé,
+   sans report.
+6. `REFERRAL_PAYOUTS_ENABLED = false` coupe écus et charges sans retirer un acquis.
+7. Aucun achat n'est nécessaire, et aucune surface ne rend le courriel ou le solde d'autrui.
+8. `ci:check` vert et banc E2E complet vert.
+
+**Risques.**
+
+- **Élevage de comptes.** Le plafond mensuel borne le débit, pas la création de comptes : dix
+  filleuls à 6 tickets restent deux heures de grattage par compte. Le plafond se baisse sans
+  migration.
+- **Récompense en écus.** `.docs/06-cadre-juridique.md` recommande cartes ou charges plutôt que des
+  écus ; la boutique est fermée et aucun achat n'est requis, mais l'écart est assumé.
+- **Qualification sans ordonnanceur.** Un joueur qui atteint 6 tickets hors ligne n'existe pas ici :
+  la qualification est constatée dans la transaction de grattage, jamais différée. En revanche, une
+  période sous interrupteur n'est pas rattrapée.
+- **Fenêtre de réclamation.** Un refus de la réclamation après inscription est silencieux pour le
+  joueur (le compte est créé) ; le code est conservé le temps de la session, pas au-delà.
+
+**Statut.** Livrée sur `feat/v2-47-parrainage`, non fusionnée : `ci:check` vert (787
+spécifications, 47 fichiers) et banc E2E complet vert (166 cas). Preuves et captures dans
+`.docs/03-active-task.md`.
+
+---
+
 ## 5. Contrat de données à venir
 
 Aucune table n'est créée par cette planification : chaque phase met d'abord `.docs/02-database.md`
@@ -616,6 +678,7 @@ Aucune table n'est créée par cette planification : chaque phase met d'abord `.
 | `0019` | score de tableau figé ou table d'instantanés | 42 |
 | `0020` | `push_subscriptions` et préférences | 43 |
 | `0025` | Palmarès compétitif : compositions, règlements, badges, charges bonus | 44 |
+| `0026` | parrainage : codes, filleuls, index d'idempotence | 47 |
 
 Les numéros sont indicatifs : `.docs/02-database.md` §1 rappelle qu'une migration livrée ne change
 plus de nom, donc le numéro réel dépend de l'ordre de livraison.

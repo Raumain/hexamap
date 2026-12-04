@@ -198,10 +198,10 @@ const kindsMatch: KindsMatch = true;
 describe('Phase 39 — Le Guichet (base §4.10)', () => {
   it('0 — le type Kysely et la liste partagée portent exactement les mêmes kind', () => {
     expect(kindsMatch).toBe(true);
-    expect(NOTIFICATION_KINDS).toHaveLength(9);
+    expect(NOTIFICATION_KINDS).toHaveLength(10);
   });
 
-  it('1 — notificationDedupeKey construit <kind>:<référence> pour les neuf types', () => {
+  it('1 — notificationDedupeKey construit <kind>:<référence> pour les dix types', () => {
     expect(notificationDedupeKey('ACHIEVEMENT', 'abc')).toBe('ACHIEVEMENT:abc');
     expect(notificationDedupeKey('MARKET_SOLD', 'l-1')).toBe('MARKET_SOLD:l-1');
     expect(notificationDedupeKey('FRIEND_REQUEST', 'u-1')).toBe('FRIEND_REQUEST:u-1');

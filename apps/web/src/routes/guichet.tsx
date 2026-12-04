@@ -343,6 +343,12 @@ function describeNotification(item: NotificationItem): string {
         : GUICHIET.descriptions.TRADE_DECLINED;
     case 'TRADE_EXPIRED':
       return GUICHIET.descriptions.TRADE_EXPIRED;
+    case 'REFERRAL_REWARDED':
+      return GUICHIET.descriptions.REFERRAL_REWARDED(
+        stringField(payload, 'pseudo') ?? GUICHIET.unknownPseudo,
+        numberField(payload, 'ecus') ?? 0,
+        numberField(payload, 'bonusCharges') ?? 0,
+      );
     default:
       return GUICHIET.descriptions[item.kind];
   }

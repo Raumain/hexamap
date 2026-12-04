@@ -61,10 +61,23 @@ async function payLedger(
   if (delta === 0) {
     return;
   }
-  await exec
+  const inserted = await exec
     .insertInto('currency_ledger')
     .values({ user_id: userId, delta, reason })
     .onConflict((oc) => oc.doNothing())
+    .returning('id')
+    .executeTakeFirst();
+
+  if (!inserted) {
+    return;
+  }
+
+  // Le grand-livre et la colonne vont ensemble : le solde affiché et le marché ne
+  // lisent que `"user".currency`. Un rejeu (conflit) ne recrédite pas.
+  await exec
+    .updateTable('user')
+    .set({ currency: sql<number>`coalesce(currency, 0) + ${delta}` })
+    .where('id', '=', userId)
     .execute();
 }
 

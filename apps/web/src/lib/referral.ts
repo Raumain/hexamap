@@ -1,0 +1,133 @@
+/**
+ * Le parrainage côté navigateur : mémoriser le `?ref=` d’arrivée, le réclamer
+ * après l’inscription, et lire le résumé du joueur.
+ *
+ * La réclamation est **silencieuse par dessein** : une invitation ratée ne doit
+ * jamais bloquer une inscription réussie. Le code mémorisé n’est effacé qu’après
+ * une réponse aboutie, pour qu’un nouvel essai reste possible.
+ */
+import { normalizeReferralCode } from '@hexamap/shared';
+import { queryOptions } from '@tanstack/react-query';
+import { REFERRAL_ROOM } from '../content/referral';
+import { api } from './api';
+import { isApiErrorValue } from './tickets';
+
+/** Clé de session : elle appartient à l’onglet, pas au joueur connecté. */
+export const REFERRAL_STORAGE_KEY = 'hexamap.referral.code';
+
+/** Le résumé rendu par `GET /api/v1/referral`. */
+export interface ReferralSummary {
+  readonly code: string;
+  readonly invited: number;
+  readonly qualified: number;
+  readonly rewarded: number;
+  readonly rewardedThisMonth: number;
+  readonly remainingThisMonth: number;
+  readonly rewardEcus: number;
+  readonly bonusCharges: number;
+  readonly minTickets: number;
+  readonly payoutsEnabled: boolean;
+}
+
+/**
+ * Le plafond mensuel n’est pas rendu tel quel : il se relit depuis les deux
+ * compteurs, qui sont exacts par construction (`remaining = cap − rewarded`).
+ */
+export function referralMonthlyCap(summary: ReferralSummary): number {
+  return Math.max(0, summary.rewardedThisMonth + summary.remainingThisMonth);
+}
+
+function storage(): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lit le `?ref=` d’une chaîne de recherche, mémorise le code canonique et le
+ * rend. Un code absent ou mal formé ne mémorise rien et rend `null`.
+ */
+export function rememberReferralCode(search: string): string | null {
+  const code = normalizeReferralCode(new URLSearchParams(search).get('ref'));
+  if (code === null) return null;
+
+  const store = storage();
+  try {
+    store?.setItem(REFERRAL_STORAGE_KEY, code);
+  } catch {
+    // Un stockage refusé (mode privé strict) laisse simplement l’invitation de côté.
+  }
+  return code;
+}
+
+/** Le code mémorisé à l’arrivée, s’il y en a un et qu’il est encore valide. */
+export function pendingReferralCode(): string | null {
+  const store = storage();
+  if (store === null) return null;
+  try {
+    return normalizeReferralCode(store.getItem(REFERRAL_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingReferralCode(): void {
+  const store = storage();
+  try {
+    store?.removeItem(REFERRAL_STORAGE_KEY);
+  } catch {
+    // Rien à effacer si le stockage est inaccessible.
+  }
+}
+
+/**
+ * Réclame l’invitation mémorisée, si elle existe. Aucune erreur ne remonte :
+ * le parcours d’inscription prime sur la prime de parrainage.
+ */
+export async function claimPendingReferral(): Promise<void> {
+  const code = pendingReferralCode();
+  if (code === null) return;
+
+  try {
+    const { error } = await api.api.v1.referral.claim.post({ code });
+    // Un refus (code inconnu, compte trop ancien, auto-parrainage) garde le code :
+    // l’inscription reste valide et rien ne doit être affiché.
+    if (error) return;
+    clearPendingReferralCode();
+  } catch {
+    // Une réclamation ratée ne bloque jamais l’inscription.
+  }
+}
+
+function throwReferralError(value: unknown): never {
+  // Eden renvoie `error` sous la forme `{ status, value }` ; l’extraction suit.
+  if (typeof value === 'object' && value !== null && 'value' in value) {
+    const body: unknown = value.value;
+    if (isApiErrorValue(body)) throw new Error(body.message);
+  }
+  if (isApiErrorValue(value)) throw new Error(value.message);
+  throw new Error(REFERRAL_ROOM.error);
+}
+
+export const referralQueryKey = ['referral'] as const;
+
+export async function fetchReferral(): Promise<ReferralSummary> {
+  const { data, error } = await api.api.v1.referral.get();
+  if (error) throwReferralError(error);
+  if (data && typeof data === 'object' && 'code' in data && 'remainingThisMonth' in data) {
+    return data;
+  }
+  throwReferralError(data);
+}
+
+export function referralQueryOptions() {
+  return queryOptions({
+    queryKey: referralQueryKey,
+    queryFn: fetchReferral,
+    staleTime: 60_000,
+    retry: false,
+  });
+}

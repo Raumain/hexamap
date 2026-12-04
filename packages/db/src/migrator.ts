@@ -25,6 +25,7 @@ import * as postalCode from '../migrations/0022_postal_code';
 import * as scratchRegen from '../migrations/0023_scratch_regen';
 import * as orphanScan from '../migrations/0024_orphan_scan';
 import * as palmaresCompetitif from '../migrations/0025_palmares_competitif';
+import * as referral from '../migrations/0026_referral';
 import type { Database } from './index';
 
 /**
@@ -59,6 +60,7 @@ const migrations: Record<string, Migration> = {
   '0023_scratch_regen': scratchRegen,
   '0024_orphan_scan': orphanScan,
   '0025_palmares_competitif': palmaresCompetitif,
+  '0026_referral': referral,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

@@ -1,7 +1,9 @@
 import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
+import { AccountSection } from '../components/account/account-section';
+import { ReferralSection } from '../components/account/referral-section';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { PushOptin } from '../components/push/push-optin';
@@ -93,6 +95,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
         <PasswordSection />
         <ProfileSection />
         <BadgesSection userId={user.id} />
+        <ReferralSection />
         <AccountSection title={PUSH_ROOM.title} description={PUSH_ROOM.description}>
           <PushOptin />
         </AccountSection>
@@ -105,35 +108,6 @@ function AccountRoom({ user }: { user: SessionUser }) {
           </p>
         )}
       </div>
-    </section>
-  );
-}
-
-interface AccountSectionProps {
-  title: string;
-  description: string;
-  children: ReactNode;
-  danger?: boolean;
-}
-
-function AccountSection({ title, description, children, danger = false }: AccountSectionProps) {
-  const headingId = useId();
-
-  return (
-    <section
-      aria-labelledby={headingId}
-      className={`rounded-sheet border p-5 md:p-6 ${
-        danger ? 'border-oxide/45 bg-cabinet-raised' : 'border-veil bg-cabinet-raised'
-      }`}
-    >
-      <h2
-        id={headingId}
-        className={`font-display text-xl font-semibold ${danger ? 'text-oxide' : 'text-vellum'}`}
-      >
-        {title}
-      </h2>
-      <p className="mt-2 max-w-prose text-sm leading-relaxed text-vellum/70">{description}</p>
-      <div className="mt-5 space-y-4">{children}</div>
     </section>
   );
 }

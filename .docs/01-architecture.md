@@ -166,6 +166,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Aucune médaille ne récompense une dépense d'argent réel**, jamais : cela mêlerait le pay-to-win à la progression, et la boutique doit rester un raccourci, pas le chemin.
 - **Interrupteur.** `ACHIEVEMENT_PAYOUTS_ENABLED` coupe les primes sans migration, sans retirer les médailles déjà obtenues.
 - **Le robinet du Palmarès est borné par la collection.** La phase 44 paie le classement hebdomadaire (60 / 30 / 10 écus, plus 3 et 1 charges bonus) et le quotidien (10 écus à chaque premier du jour). Le débit est borné par la collection elle-même : une composition couronnée est inéligible en `S` et `S+1`, donc morte deux semaines, et le quotidien ne paie que le maximum du jour. Les montants vivent dans `game_config` (`PALMARES_*`, §4.1 de `.docs/02-database.md`), jamais dans `packages/shared` : un barème de concours se règle. `PALMARES_PAYOUTS_ENABLED` coupe les écus **et** les charges sans retirer les badges déjà gagnés ; le règlement est idempotent (`palmares_settlements` et `currency_ledger_palmares_uniq`), et un badge survit à la suppression de son tableau ou de sa carte.
+- **Le robinet du parrainage est borné par le plafond mensuel.** Chaque filleul qualifié vaut `REFERRAL_REWARD_ECUS` (50) au parrain et `REFERRAL_BONUS_CHARGES` (1) au filleul, mais au plus `REFERRAL_MONTHLY_CAP` (10) filleuls rémunérés par parrain et par mois UTC — soit 500 écus par mois au maximum. Aucun achat n'est requis, la boutique est fermée, et `REFERRAL_PAYOUTS_ENABLED` coupe écus et charges sans retirer un acquis. Détail au §2.11.
 - **Le ticket ne se vend jamais.** Vendre de la monnaie à valeur fixe est une microtransaction ; vendre des tickets aléatoires est un coffre à butin, et la réglementation française des jeux d'argent (ANJ) s'appliquerait. Le ticket gratuit reste la seule source de cartes — c'est aussi ce qui empêche la limite de charges de devenir un péage.
 - **Plafond quotidien.** `SHOP_DAILY_PURCHASE_CAP` (12 000 écus) est lu dans `game_config` **avant** l'appel à Stripe et hors transaction : un aller-retour réseau ne tient aucune transaction ouverte. Un achat qui ferait dépasser le cumul crédité depuis minuit UTC répond `429 SHOP_DAILY_CAP_REACHED` sans créer de session ; un paiement déjà effectué reste crédité par le webhook.
 - **Remboursement.** Un remboursement Stripe écrit une contrepartie négative `PURCHASE_REFUND:<session.id>` **proportionnelle** au montant rendu et plafonnée au crédit initial. Le solde n'est jamais négatif : la ligne est écrite, le solde ramené à 0, et `SHOP_REFUND_NEGATIVE` journalisé. Aucune table nouvelle — le grand-livre suffit.
@@ -192,6 +193,39 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **La rénovation change l'édition d'une carte ; l'Atelier crée une carte.** Une carte fondue vaut donc le barème de son palier, là où une carte rénovée garde le score de son lieu. Deux cartes `(COMMUNE, X, ÉPIQUE)` peuvent avoir des scores différents selon leur origine : `user_cards.score` est une valeur **par carte**, figée à l'insertion.
 - La fonte est **déterministe et gratuite** : aucun RNG, aucun écu, aucun ordonnanceur. `source = 'CRAFT'` porte la provenance, et la marque de fonte la rend visible sur la planche.
 - Détail complet : `.docs/11-atelier.md`.
+
+### 2.11 Le Parrainage — le lien unique
+
+- **Un lien par joueur, jamais un lien partagé.** `GET /api/v1/referral` rend le code du joueur et
+  son état ; le code est créé **paresseusement** à la première demande, jamais à l'inscription, et
+  vit dans `user_referral_codes` (clé `user_id`, `code` unique, dix caractères d'un alphabet de 32
+  sans `l`, `o`, `0` ni `1`). Le lien est `…/register?ref=<code>` : c'est la page d'inscription qui
+  reçoit le code, pas une route d'API publique.
+- **La réclamation est explicite, pas un crochet d'authentification.** Better Auth n'offre qu'un
+  `user.create.before` ; l'inscription dépose le `?ref=` dans `sessionStorage`, et le client appelle
+  `POST /api/v1/referral/claim` **après** le `signUp` réussi, avec la session ouverte. Le service
+  refuse un code inconnu, l'auto-parrainage, et un compte plus vieux que
+  `REFERRAL_CLAIM_WINDOW_MS` (7 jours). `referrals` est clé par `referred_id` : un second code ne
+  réécrit jamais la première attribution.
+- **La qualification se constate au grattage.** Un filleul est qualifié quand il a gratté
+  **6 tickets distincts** (`REFERRAL_MIN_TICKETS`), c'est-à-dire six `ticket_reveals` sur six
+  `ticket_id` différents : une carte achetée ou transférée ne compte pas. Le constat est fait dans
+  la transaction de `POST /tickets/:id/scratch`, après la révélation, sous la ligne `referrals` ;
+  aucun ordonnanceur n'existe, et un filleul qui n'a jamais été réclamé ne coûte qu'un index.
+- **La prime est bornée, idempotente et interruptible.** Le parrain reçoit
+  `REFERRAL_REWARD_ECUS` (50 écus) par filleul qualifié, le filleul `REFERRAL_BONUS_CHARGES`
+  (1 charge bonus). `rewarded_at` et `currency_ledger_referral_uniq` portent l'idempotence ;
+  `REFERRAL_MONTHLY_CAP` (10) borne les filleuls rémunérés par parrain et par mois UTC, sans report
+  au mois suivant ; `REFERRAL_PAYOUTS_ENABLED` coupe écus et charges sans rien retirer. Les six
+  montants vivent dans `game_config`, jamais dans `packages/shared`.
+- **Aucun achat n'est requis.** La boutique est fermée, le filleul ne paie rien, et le parrainage
+  ne crédite que des écus gagnés : la récompense ne peut pas glisser vers la vente à prime
+  (`.docs/06-cadre-juridique.md`). L'écart avec la recommandation « cartes ou charges » y est
+  consigné et borné par le plafond.
+- **Deux surfaces seulement.** La section « Parrainage » de `/compte` montre le lien, le nombre de
+  filleuls, le solde de primes du mois et les règles ; le partage de `/atlas` remplace l'URL nue par
+  ce lien, et son texte d'invitation ne porte que le pseudo, les compteurs et le lien — jamais le
+  courriel, le solde ou un identifiant de carte.
 
 ---
 
