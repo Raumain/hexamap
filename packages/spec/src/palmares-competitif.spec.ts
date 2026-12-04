@@ -711,18 +711,29 @@ describe('Palmarès §4.2 — une entrée par joueur à la semaine', () => {
 describe('Palmarès §4.3 — le jour, lu par les révélations', () => {
   it('une entrée par joueur, la meilleure carte grattée du jour UTC', async () => {
     const { userId } = await signUp();
+    const other = await signUp();
     const instant = new Date('2099-03-15T12:00:00.000Z');
     await reveal(userId, 900, new Date('2099-03-15T08:00:00.000Z'));
     const best = await reveal(userId, 2_500, new Date('2099-03-15T09:00:00.000Z'));
+    await reveal(other.userId, 1_200, new Date('2099-03-15T10:00:00.000Z'));
 
-    const body = (await loadPalmaresDay(instant, 100, userId)) as unknown as PalmaresDayBody;
+    const body = (await loadPalmaresDay(instant, userId)) as unknown as PalmaresDayBody;
     const mine = body.items.filter((item) => item.player.id === userId);
+    const theirs = body.items.find((item) => item.player.id === other.userId);
 
     expect(mine).toHaveLength(1);
     expect(mine[0]?.card.cardId).toBe(best.cardId);
     expect(mine[0]?.score).toBe(2_500);
     expect(mine[0]?.rank).toBe(1);
+
+    // Le joueur moins bien classé est rendu, après le sommet, et n'est jamais premier.
+    expect(theirs?.score).toBe(1_200);
+    expect(theirs?.rank).toBeGreaterThan(1);
+    expect(body.items.map((item) => item.score)).toEqual(
+      [...body.items.map((item) => item.score)].sort((a, b) => b - a),
+    );
     expect(body.day).toBe('2099-03-15');
+    expect(body.total).toBeGreaterThanOrEqual(2);
   });
 
   it('la borne haute inclut 23:59:59.999 et exclut 00:00:00.000 du lendemain', async () => {
@@ -732,7 +743,6 @@ describe('Palmarès §4.3 — le jour, lu par les révélations', () => {
 
     const body = (await loadPalmaresDay(
       new Date('2099-03-16T12:00:00.000Z'),
-      100,
       userId,
     )) as unknown as PalmaresDayBody;
     const mine = body.items.filter((item) => item.player.id === userId);
@@ -754,7 +764,6 @@ describe('Palmarès §4.3 — le jour, lu par les révélations', () => {
 
     const body = (await loadPalmaresDay(
       new Date('2099-03-18T23:00:00.000Z'),
-      100,
       buyer.userId,
     )) as unknown as PalmaresDayBody;
     const sellerEntry = body.items.find((item) => item.player.id === seller.userId);
@@ -764,26 +773,46 @@ describe('Palmarès §4.3 — le jour, lu par les révélations', () => {
     expect(buyerEntry).toBeUndefined();
   });
 
-  it('tous les ex æquo du sommet sont premiers et portent leur planche', async () => {
+  it('le jour classe tous les joueurs, les ex æquo du sommet restent premiers', async () => {
     const first = await signUp();
     const second = await signUp();
-    await reveal(first.userId, 3_000, new Date('2099-03-20T10:00:00.000Z'));
-    await reveal(second.userId, 3_000, new Date('2099-03-20T11:00:00.000Z'));
+    const third = await signUp();
+    await reveal(first.userId, 3_600, new Date('2099-04-05T10:00:00.000Z'));
+    await reveal(second.userId, 3_600, new Date('2099-04-05T11:00:00.000Z'));
+    await reveal(third.userId, 1_200, new Date('2099-04-05T12:00:00.000Z'));
 
     const body = (await loadPalmaresDay(
-      new Date('2099-03-20T12:00:00.000Z'),
-      100,
+      new Date('2099-04-05T13:00:00.000Z'),
       first.userId,
     )) as unknown as PalmaresDayBody;
-    const leaders = body.items.filter((item) => item.score === 3_000);
 
-    expect(leaders.length).toBeGreaterThanOrEqual(2);
+    // Aucun plafond : le total annoncé est le nombre de joueurs rendus.
+    expect(body.total).toBe(body.items.length);
+    expect(body.items.length).toBeGreaterThanOrEqual(3);
+
+    const seededIds = [first.userId, second.userId, third.userId];
+    const seededEntries = body.items.filter((item) => seededIds.includes(item.player.id));
+    expect(seededEntries).toHaveLength(3);
+
+    // L'ordre est strictement décroissant : le troisième joueur vient après.
+    expect(seededEntries.map((item) => item.score)).toEqual([3_600, 3_600, 1_200]);
+
+    const leaders = seededEntries.filter((item) => item.score === 3_600);
+    expect(leaders).toHaveLength(2);
     for (const leader of leaders) {
       expect(leader.rank).toBe(1);
       expect(leader.card.rarity).toBe('COMMUNE');
       expect(leader.card.refCode).toBe(seeded.communeCode);
       expect(leader.card.blasonUrl).toBeNull();
     }
+
+    // Rang de compétition : les deux ex æquo partagent 1, le suivant prend la
+    // place qui suit tous ceux qui le devancent.
+    const thirdEntry = seededEntries.find((item) => item.player.id === third.userId);
+    const above = body.items.filter((item) => item.score > 1_200).length;
+    expect(thirdEntry?.score).toBe(1_200);
+    expect(thirdEntry?.rank).toBe(above + 1);
+    expect(thirdEntry?.rank).toBeGreaterThan(1);
   });
 });
 
@@ -879,8 +908,12 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
     const label = '2099-03-20';
     const first = await signUp();
     const second = await signUp();
+    const follower = await signUp();
     const firstCard = await reveal(first.userId, 3_000, new Date('2099-03-20T10:00:00.000Z'));
     await reveal(second.userId, 3_000, new Date('2099-03-20T11:00:00.000Z'));
+    // Un troisième joueur, visible au classement mais jamais premier : le
+    // règlement ne doit ni le payer ni le badger.
+    const followerCard = await reveal(follower.userId, 1_200, new Date('2099-03-20T12:00:00.000Z'));
 
     const outcome = await settleDay(db, label);
     expect(outcome.settled).toBe(true);
@@ -898,6 +931,21 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
       expect(await bonusOf(player.userId)).toBe(0);
       expect((await badgesOf(player.userId)).map((badge) => badge.badge_key)).toEqual(['OR']);
     }
+
+    // Le joueur moins bien classé est rendu par le classement, jamais récompensé.
+    expect(await ledgerReasons(follower.userId)).toHaveLength(0);
+    expect(await badgesOf(follower.userId)).toHaveLength(0);
+    expect(await bonusOf(follower.userId)).toBe(0);
+
+    const settlement = await db
+      .selectFrom('palmares_settlements')
+      .select('winners')
+      .where('period_kind', '=', 'DAY')
+      .where('period_label', '=', label)
+      .executeTakeFirstOrThrow();
+    const winners = settlement.winners as { userId: string; cardId: string }[];
+    expect(winners.map((winner) => winner.userId)).toEqual([first.userId, second.userId]);
+    expect(winners.map((winner) => winner.cardId)).not.toContain(followerCard.cardId);
 
     const badge = await db
       .selectFrom('user_badges')

@@ -41,6 +41,12 @@ const RUE_NORMALISEE = 'e2e-rue-inhabituelle-0';
 /** Commune de l'ex æquo quotidien : rareté et score de barème, jamais recalculés. */
 const DAY_COMMUNE_CODE = 'E2E-C-MYTHIQUE-0';
 const DAY_SCORE = 3_600;
+/** Le joueur du jour moins bien classé : rendu au classement, jamais récompensé. */
+const DAY_FOLLOWER = {
+  id: 'e2e-jour-suiveur',
+  pseudo: 'e2e-jour-suiveur',
+  score: 1_600,
+} as const;
 
 interface PodiumSeed {
   id: string;
@@ -105,6 +111,7 @@ try {
   for (const player of PODIUM) {
     await db.deleteFrom('user').where('id', '=', player.id).execute();
   }
+  await db.deleteFrom('user').where('id', '=', DAY_FOLLOWER.id).execute();
   await db
     .deleteFrom('palmares_settlements')
     .where('period_kind', '=', 'WEEK')
@@ -319,6 +326,57 @@ try {
       .execute();
   }
 
+  // Le joueur du jour moins bien classé : il prouve que le classement rend tous
+  // les joueurs, et que le règlement ne paie que le sommet.
+  await db
+    .insertInto('user')
+    .values({
+      id: DAY_FOLLOWER.id,
+      name: DAY_FOLLOWER.pseudo,
+      email: `${DAY_FOLLOWER.id}@hexamap.test`,
+      emailVerified: true,
+      pseudo: DAY_FOLLOWER.pseudo,
+      currency: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+
+  const followerCard = await db
+    .insertInto('user_cards')
+    .values({
+      user_id: DAY_FOLLOWER.id,
+      category: 'COMMUNE',
+      ref_code: DAY_COMMUNE_CODE,
+      rarity: 'EPIQUE',
+      score: DAY_FOLLOWER.score,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  const followerTicket = await db
+    .insertInto('tickets')
+    .values({
+      user_id: DAY_FOLLOWER.id,
+      status: 'EXHAUSTED',
+      grid: [],
+      treasure_index: 0,
+      scrapes_remaining: 0,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+
+  await db
+    .insertInto('ticket_reveals')
+    .values({
+      ticket_id: followerTicket.id,
+      cell_index: 0,
+      card_user_id: followerCard.id,
+      distance: 0,
+      revealed_at: now,
+    })
+    .execute();
+
   await db
     .insertInto('palmares_settlements')
     .values({
@@ -334,7 +392,7 @@ try {
 
   console.log(
     `[e2e] Palmarès prêt : podium ${weekLabel} (${PODIUM.map((p) => p.pseudo).join(', ')}), ` +
-      `ex æquo du ${dayLabel} à ${DAY_SCORE} points.`,
+      `ex æquo du ${dayLabel} à ${DAY_SCORE} points, suiveur à ${DAY_FOLLOWER.score}.`,
   );
 } finally {
   await db.destroy();
