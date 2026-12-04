@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { type BrowserContext, expect, test } from '@playwright/test';
+import { createDb } from '../../db/src/index';
 
 // I-001 — la carte à vendre se choisit par planches, plus par liste déroulante.
 //
@@ -14,6 +15,60 @@ import { expect, test } from '@playwright/test';
 const PICKER = 'Cartes disponibles à la vente';
 const SEARCH_LABEL = 'Rechercher une carte';
 const EMPTY_FILTERS = 'Aucune carte ne correspond à ces filtres.';
+
+/**
+ * Le compte du tiroir, accordé. Le tirage d'un ticket peut redonner la commune
+ * `E2E-C-RARE-0` : la carte du combo n'est pas unique, et le test ne doit pas
+ * supposer qu'elle l'est.
+ */
+function cardsLabel(count: number): string {
+  return count === 1 ? '1 carte' : `${count} cartes`;
+}
+
+function databaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('[e2e] DATABASE_URL est absente : la vente ne peut pas semer.');
+  return url;
+}
+
+async function sessionUserId(context: BrowserContext): Promise<string> {
+  const response = await context.request.get('/api/auth/get-session');
+  expect(response.ok()).toBe(true);
+  const body = (await response.json()) as { user: { id: string } | null };
+  return body.user?.id ?? '';
+}
+
+/** Sème une seconde copie de la commune du combo, pour prouver le cas doublon. */
+async function seedDuplicateCommune(userId: string): Promise<string> {
+  const db = createDb(databaseUrl());
+  try {
+    const row = await db
+      .insertInto('user_cards')
+      .values({
+        user_id: userId,
+        category: 'COMMUNE',
+        ref_code: 'E2E-C-RARE-0',
+        rarity: 'RARE',
+        score: 1_200,
+        source: 'REWARD',
+        locked: false,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return row.id;
+  } finally {
+    await db.destroy();
+  }
+}
+
+async function deleteCard(id: string): Promise<void> {
+  const db = createDb(databaseUrl());
+  try {
+    await db.deleteFrom('user_cards').where('id', '=', id).execute();
+  } finally {
+    await db.destroy();
+  }
+}
 
 test('market — mettre une carte en vente depuis le tiroir de planches', async ({ page }) => {
   const posted: Array<{ userCardId?: unknown; price?: unknown }> = [];
@@ -64,17 +119,20 @@ test('market — mettre une carte en vente depuis le tiroir de planches', async 
   await page.getByLabel(SEARCH_LABEL).fill('E2E-C-RARE-0');
 
   const commune = rows.filter({ hasText: 'E2E-C-RARE-0' });
-  await expect(commune).toHaveCount(1);
+  // Un ticket peut redonner la même commune : la carte du combo n'est pas
+  // unique. On vérifie qu'au moins une correspond, jamais qu'elle est seule.
+  const matching = await commune.count();
+  expect(matching, 'La recherche doit rendre au moins la carte du combo.').toBeGreaterThan(0);
 
   // (5) La ligne est une planche, pas une option de texte : `aria-label` porte
   // le libellé du domaine, et la planche du tiroir est une `article.exhibit`.
-  await expect(commune.locator('article.exhibit')).toHaveCount(1);
-  const label = (await commune.getAttribute('aria-label')) ?? '';
+  await expect(commune.first().locator('article.exhibit')).toHaveCount(1);
+  const label = (await commune.first().getAttribute('aria-label')) ?? '';
   expect(label).toContain('—');
 
   // (7) Le tap sélectionne : il ne vend pas.
-  await commune.click();
-  await expect(commune).toHaveAttribute('aria-pressed', 'true');
+  await commune.first().click();
+  await expect(commune.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/^Carte choisie : /)).toBeVisible();
   expect(posted, 'Sélectionner ne doit envoyer aucune requête.').toHaveLength(0);
 
@@ -91,13 +149,63 @@ test('market — mettre une carte en vente depuis le tiroir de planches', async 
   await expect(listing).toBeVisible();
   await expect(listing.getByText('250')).toBeVisible();
 
-  // La carte est passée `locked` : le tiroir, qui ne propose que le libre, ne la
-  // rend plus pour la même recherche.
-  await expect(page.getByText(EMPTY_FILTERS)).toBeVisible();
+  // La carte est passée `locked` : le tiroir, qui ne propose que le libre, la
+  // retire de la recherche. Les autres copies éventuelles restent visibles.
+  const counter = page.getByText(/^\d+ cartes?$/).first();
+  if (matching === 1) {
+    await expect(page.getByText(EMPTY_FILTERS)).toBeVisible();
+  } else {
+    await expect(counter).toHaveText(cardsLabel(matching - 1));
+  }
 
   // Teardown : annuler la vente rend la carte au tiroir, donc le banc rejouable.
   await listing.getByRole('button', { name: 'Annuler la vente' }).click();
-  await expect(rows.filter({ hasText: 'E2E-C-RARE-0' })).toHaveCount(1);
+  await expect(rows.filter({ hasText: 'E2E-C-RARE-0' })).toHaveCount(matching);
+});
+
+test('market — une seconde copie de la même commune ne bloque pas la vente', async ({
+  page,
+  context,
+}) => {
+  const userId = await sessionUserId(context);
+  const duplicateId = await seedDuplicateCommune(userId);
+
+  try {
+    await page.goto('/market/mine');
+    await expect(page.getByRole('heading', { level: 1, name: 'Mes ventes' })).toBeVisible();
+
+    const list = page.getByRole('region', { name: PICKER });
+    await expect(list).toBeVisible();
+    await page
+      .getByRole('group', { name: 'Rareté' })
+      .getByRole('button', { name: 'Rare', exact: true })
+      .click();
+    await page.getByLabel(SEARCH_LABEL).fill('E2E-C-RARE-0');
+
+    const counter = page.getByText(/^\d+ cartes?$/).first();
+    await expect
+      .poll(async () => Number.parseInt((await counter.textContent()) ?? '', 10))
+      .toBeGreaterThanOrEqual(2);
+    const before = Number.parseInt((await counter.textContent()) ?? '', 10);
+    expect(before, 'La fixture doit ajouter au moins une copie.').toBeGreaterThanOrEqual(2);
+
+    // Vendre une copie retire exactement une carte du tiroir, l'autre reste.
+    const first = list.locator('button[data-index]').first();
+    await first.click();
+    await page.getByLabel('Prix').fill('300');
+    await page.getByRole('button', { name: 'Mettre en vente' }).click();
+    await expect(counter).toHaveText(cardsLabel(before - 1));
+
+    // Le teardown rend la carte, donc le banc reste rejouable.
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'E2E-C-RARE-0' })
+      .getByRole('button', { name: 'Annuler la vente' })
+      .click();
+    await expect(counter).toHaveText(cardsLabel(before));
+  } finally {
+    await deleteCard(duplicateId);
+  }
 });
 
 test.describe('market — le tiroir sur un écran étroit', () => {
@@ -175,10 +283,23 @@ test.describe('market — le tiroir sur un écran large', () => {
     await rareChip.click();
     await expect(rareChip).toHaveAttribute('aria-pressed', 'true');
     await expect(counter).not.toHaveText(before);
+    const afterRarity = Number.parseInt((await counter.textContent()) ?? '', 10);
 
     await page.getByLabel(SEARCH_LABEL).fill('E2E-C-RARE-0');
-    await expect(counter).toHaveText('1 carte');
-    await expect(list.locator('button[data-index]')).toHaveCount(1);
+    // La recherche restreint la liste sans supposer que le code est unique : un
+    // ticket peut avoir redonné la même commune.
+    await expect
+      .poll(async () => Number.parseInt((await counter.textContent()) ?? '', 10))
+      .toBeLessThan(afterRarity);
+    const afterSearch = Number.parseInt((await counter.textContent()) ?? '', 10);
+    expect(afterSearch, 'La recherche doit rendre au moins une carte.').toBeGreaterThan(0);
+
+    const matchingRows = list.locator('button[data-index]');
+    await expect(matchingRows.first()).toBeVisible();
+    for (const text of await matchingRows.allInnerTexts()) {
+      expect(text).toContain('E2E-C-RARE-0');
+    }
+    await expect(matchingRows).toHaveCount(Math.min(afterSearch, 25));
 
     const submit = page.getByRole('button', { name: 'Mettre en vente' });
     await expect(submit).toBeDisabled();
