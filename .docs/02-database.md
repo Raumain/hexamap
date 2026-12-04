@@ -3,7 +3,7 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-12-01 (`SCRATCH_REGEN_MS` à 20 minutes).
+> Dernière mise à jour : 2026-12-04 (parrainage : `user_referral_codes`, `referrals`).
 
 ---
 
@@ -50,6 +50,8 @@
 | `tableau_compositions`, `palmares_settlements`, `user_badges` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
 | Colonne `bonus_charges` sur `user_scratch_charges` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
 | Index `ticket_reveals_revealed_at_idx`, `currency_ledger_palmares_uniq`, recréation de `user_scratch_charges_empty_idx` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
+| `user_referral_codes`, `referrals` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
+| Index `currency_ledger_referral_uniq`, clés `REFERRAL_*` dans `game_config` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -172,12 +174,23 @@ un défaut silencieux dans le code) :
 | `PALMARES_DAILY_ECUS` | number | `10` | Montant versé à **chaque** premier du jour |
 | `PALMARES_MIN_ENTRIES` | number | `3` | Joueurs distincts exigés pour payer la semaine |
 | `PALMARES_COMPOSITION_LOCK_WEEKS` | number | `2` | Semaines d'inéligibilité, semaine couronnée incluse (⇒ une semaine d'écart) |
+| `REFERRAL_PAYOUTS_ENABLED` | boolean | `true` | Interrupteur du robinet de parrainage (écus **et** charges), sans migration |
+| `REFERRAL_REWARD_ECUS` | number | `50` | Écus versés au parrain par filleul qualifié |
+| `REFERRAL_BONUS_CHARGES` | number | `1` | Charges bonus offertes au filleul qualifié |
+| `REFERRAL_MIN_TICKETS` | number | `6` | Tickets distincts grattés exigés pour qualifier un filleul |
+| `REFERRAL_MONTHLY_CAP` | number | `10` | Filleuls rémunérés au plus par parrain et par mois UTC |
+| `REFERRAL_CLAIM_WINDOW_MS` | number | `604800000` | Délai après l'inscription pour réclamer une invitation (7 j) |
 
 Les neuf clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
 de défaut silencieux dans le code. Leurs montants vivent ici et non dans `packages/shared` — le
 catalogue des médailles est fermé et versionné, un barème de concours se règle sans migration.
 `PALMARES_COMPOSITION_LOCK_WEEKS` vaut **au moins `2`**, vérifié par la spec : en dessous, la règle
 « une semaine d'écart » disparaîtrait par simple réglage.
+
+Les six clés `REFERRAL_*` suivent la même règle : `readReferralConfig` lève
+`503 GAME_CONFIG_MISSING` si l'une manque. Leurs montants vivent ici et non dans
+`packages/shared`, et le plafond mensuel est un réglage de jeu, pas une constante : il se baisse
+sans migration si l'élevage de comptes devient un problème.
 
 `ACHIEVEMENT_PAYOUTS_ENABLED` existe pour un seul scénario : une faille de farming découverte
 en production. Le passer à `false` doit arrêter les primes **sans** retirer les médailles déjà
@@ -351,6 +364,7 @@ create index currency_ledger_user_idx on currency_ledger (user_id, created_at de
 | `PURCHASE_REFUND:<provider_ref>` | remboursement d'un achat, contrepartie négative (phase 30) | négatif |
 | `PALMARES_WEEK:<YYYY-Www>` | prime hebdomadaire du Palmarès (phase 44), une par joueur et par semaine | positif |
 | `PALMARES_DAY:<YYYY-MM-DD>` | prime quotidienne du Palmarès (phase 44), une par joueur et par jour | positif |
+| `REFERRAL:<referred_user_id>` | prime de parrainage (phase 47), une seule fois par filleul qualifié | positif |
 
 `provider_ref` est, **pour les deux motifs**, l'identifiant de session Checkout Stripe
 (`session.id`) : le remboursement porte donc la même référence que le crédit, ce qui rend la
@@ -521,7 +535,7 @@ create index if not exists notifications_user_idx
 ```
 
 `kind` n'a **aucune contrainte `CHECK`** : la liste fermée est **validée dans le code**, pas en
-base, pour que la phase 40 émette `TRADE_*` sans migration. Neuf valeurs existent, déclarées par
+base, pour que la phase 40 émette `TRADE_*` sans migration. Dix valeurs existent, déclarées par
 `NOTIFICATION_KINDS` de `packages/shared/src/notifications.ts` :
 
 | `kind` | Émis par | Référence de `dedupe_key` |
@@ -535,6 +549,7 @@ base, pour que la phase 40 émette `TRADE_*` sans migration. Neuf valeurs existe
 | `TRADE_ACCEPTED` | phase 40 | à définir par le troc |
 | `TRADE_DECLINED` | phase 40 | à définir par le troc |
 | `TRADE_EXPIRED` | phase 40 | à définir par le troc |
+| `REFERRAL_REWARDED` | phase 47 (`services/referral.ts`, qualification du filleul) | `referred_id` |
 
 Les quatre `TRADE_*` sont **déclarés et rendus** par la phase 39, mais **émis** par la phase 40 :
 la salle les reconnaît dès aujourd'hui sans qu'une émission puisse exister avant que le troc ne
@@ -801,6 +816,85 @@ create unique index if not exists currency_ledger_palmares_uniq
 - **Les deux motifs de grand-livre sont au §4.6** (`PALMARES_WEEK:<YYYY-Www>`,
   `PALMARES_DAY:<YYYY-MM-DD>`, tous deux positifs) et les neuf clés du barème au §4.1. Les
   montants ne vivent jamais dans `packages/shared`.
+
+---
+
+### 4.14 Parrainage (migration `0026`)
+
+> **Statut : Migrée (2026-12-04).** `0026_referral` applique ce DDL, sème les six clés
+> `REFERRAL_*` de `game_config` et crée l'index d'idempotence du grand-livre. Son `up` est
+> rejouable, comme celui de `0025`.
+
+```sql
+create table if not exists user_referral_codes (
+  user_id text primary key references "user" ("id") on delete cascade,
+  code text not null unique,
+  created_at timestamptz not null default now(),
+  check (code ~ '^[a-km-np-z2-9]{10}$')
+);
+
+create table if not exists referrals (
+  referred_id text primary key references "user" ("id") on delete cascade,
+  referrer_id text not null references "user" ("id") on delete cascade,
+  code text not null,
+  created_at timestamptz not null default now(),
+  qualified_at timestamptz,
+  rewarded_at timestamptz,
+  check (referred_id <> referrer_id)
+);
+
+create index if not exists referrals_referrer_idx
+  on referrals (referrer_id, created_at desc);
+create index if not exists referrals_referrer_rewarded_idx
+  on referrals (referrer_id, rewarded_at)
+  where rewarded_at is not null;
+
+create unique index if not exists currency_ledger_referral_uniq
+  on currency_ledger (user_id, reason)
+  where reason like 'REFERRAL:%';
+```
+
+- **Un code par joueur, jamais deux.** `user_referral_codes` est clé par `user_id`, et `code` est
+  `unique` : un code désigne exactement un parrain. Le code fait **dix caractères** pris dans un
+  alphabet de **32** (`abcdefghijkmnpqrstuvwxyz23456789`, sans `l`, `o`, `0` ni `1`), donc
+  `32^10 ≈ 1,1·10^15` valeurs et un tirage sans biais (un octet masqué à `31`). Il est créé
+  **paresseusement** au premier `GET /api/v1/referral`, jamais à l'inscription : un joueur qui ne
+  partage pas ne consomme pas de ligne. Un conflit d'unicité est rejoué, jamais exposé.
+- **Un filleul n'a qu'un parrain, le premier réclamé gagne.** `referrals` est clé par
+  `referred_id` : la réclamation est un `insert … on conflict (referred_id) do nothing`, donc un
+  second code saisi plus tard ne réécrit pas l'attribution. `check (referred_id <> referrer_id)`
+  interdit l'auto-parrainage, et le service refuse un compte plus vieux que
+  `REFERRAL_CLAIM_WINDOW_MS` : l'invitation se réclame à l'inscription, pas des mois après.
+- **La qualification est un fait, pas un compteur.** `qualified_at` est écrit une seule fois,
+  dans la transaction de grattage, quand `count(distinct ticket_reveals.ticket_id)` joint sur
+  `tickets.user_id` atteint `REFERRAL_MIN_TICKETS` (6). Le comptage lit les **révélations**, comme
+  le classement quotidien : un ticket acheté ou transféré ne compte pas, seule une case grattée
+  compte. Aucun ordonnanceur : la qualification est constatée au moment où elle a lieu.
+- **La prime est idempotente par deux gardes.** `rewarded_at` n'est écrit qu'en même temps que
+  `qualified_at` (un `update … where qualified_at is null`), et la ligne de grand-livre porte
+  `REFERRAL:<referred_id>` derrière `currency_ledger_referral_uniq` avec
+  `insert … on conflict do nothing`. Un rejeu, une requête parallèle ou un redémarrage ne
+  paient pas deux fois.
+- **Le plafond est mensuel, en UTC, et ne se reporte jamais.** `REFERRAL_MONTHLY_CAP` compte les
+  lignes `rewarded_at >= début du mois UTC` du parrain. Au-delà, le filleul est **qualifié**
+  (`qualified_at` écrit) mais **non rémunéré** (`rewarded_at` reste nul) : la récompense n'est ni
+  différée au mois suivant, ni réclamable plus tard. Le solde restant est rendu par l'API pour que
+  l'écran le dise avant qu'un joueur ne partage.
+- **Le filleul reçoit `REFERRAL_BONUS_CHARGES` charges bonus**, dans la même transaction et sous la
+  même garde. `creditBonusCharges` est le seul écrivain du second seau : hors plafond, hors
+  régénération, consommé en premier. Un filleul déjà à six charges normales reçoit donc bien sa
+  charge, ce qui porte son carnet à sept grattages.
+- **`REFERRAL_PAYOUTS_ENABLED = false` coupe les écus et les charges, sans rien retirer.**
+  L'interrupteur est lu **au moment de la qualification** : une période passée sous interrupteur
+  n'est pas rattrapée quand il se rallume. C'est le prix d'un runtime sans ordonnanceur, et c'est
+  écrit plutôt que découvert.
+- **La prime ne dépend d'aucun achat.** La boutique est fermée (`SHOP_ENABLED = false`), aucun
+  pack n'est achetable, et le parrainage ne crédite que des écus **gagnés**, comme les médailles et
+  le Palmarès. `.docs/06-cadre-juridique.md` §852 recommande des cartes ou des charges plutôt que
+  des écus ; l'écart est assumé et borné par le plafond mensuel.
+- **Le parrain est prévenu dans Le Guichet.** La qualification émet `REFERRAL_REWARDED` vers le
+  parrain, de clé `REFERRAL_REWARDED:<referred_id>`, dans la même transaction. Le filleul n'est pas
+  notifié : sa charge bonus se voit dans son carnet.
 
 ---
 
@@ -1294,6 +1388,23 @@ export interface UserBadgeTable {
   earned_at: Generated<Date>;
 }
 
+/** Contrat `0026` — un code de partage unique par joueur, créé paresseusement. */
+export interface UserReferralCodeTable {
+  user_id: string;
+  code: string;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0026` — un filleul n'a qu'un parrain ; `rewarded_at` porte l'idempotence. */
+export interface ReferralTable {
+  referred_id: string;
+  referrer_id: string;
+  code: string;
+  created_at: Generated<Date>;
+  qualified_at: Date | null;
+  rewarded_at: Date | null;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -1323,6 +1434,8 @@ export interface Database {
   tableau_compositions: TableauCompositionTable;
   palmares_settlements: PalmaresSettlementTable;
   user_badges: UserBadgeTable;
+  user_referral_codes: UserReferralCodeTable;
+  referrals: ReferralTable;
 }
 ```
 
@@ -1429,6 +1542,27 @@ export interface Database {
   peut encore gratter.
 - **Un badge survit à la suppression de son objet** : `source_tableau_id` et `source_card_id` sont
   en `on delete set null`, donc le métal et la période restent lisibles sans lien mort.
+- **Un code de parrainage désigne un seul parrain, et un joueur n'en a qu'un** : `user_referral_codes`
+  est clé par `user_id` et `code` est `unique`. Le code est créé paresseusement, jamais à
+  l'inscription.
+- **Un filleul n'a qu'un parrain** : `referrals` est clé par `referred_id`, et la réclamation est un
+  `insert … on conflict do nothing`. Le premier code réclamé gagne, et `check (referred_id <>
+  referrer_id)` interdit l'auto-parrainage.
+- **Une invitation se réclame dans la fenêtre d'inscription** : un compte plus vieux que
+  `REFERRAL_CLAIM_WINDOW_MS` ne peut plus être attribué à un parrain.
+- **Un filleul est qualifié une seule fois**, à `REFERRAL_MIN_TICKETS` tickets distincts portant au
+  moins une révélation ; `qualified_at` n'est écrit que sur un `update … where qualified_at is
+  null`, dans la transaction de grattage.
+- **La prime de parrainage est idempotente** : `rewarded_at` est écrit sous la même garde, et
+  `currency_ledger_referral_uniq` sur `(user_id, reason)` pour `reason like 'REFERRAL:%'` empêche
+  une seconde ligne.
+- **Le plafond de parrainage est mensuel (UTC) et ne se reporte jamais** : au-delà de
+  `REFERRAL_MONTHLY_CAP` filleuls rémunérés, les suivants restent qualifiés mais ne sont jamais
+  payés, ni le mois suivant ni plus tard.
+- **`REFERRAL_PAYOUTS_ENABLED = false` coupe écus et charges** sans retirer un acquis, et une
+  période passée sous interrupteur n'est pas rattrapée.
+- **La charge bonus du filleul est hors plafond et hors régénération** : elle est créditée par
+  `creditBonusCharges`, dans la transaction de qualification, et se consomme avant le seau normal.
 
 ### 7.2 Tirage d'une carte d'un palier
 
