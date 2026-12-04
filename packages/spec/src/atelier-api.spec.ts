@@ -2,11 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
 import {
+  addWeeks,
   CRAFT_THRESHOLD,
   craftedScore,
   craftGroupKey,
+  currentWeekLabel,
   EDITION_SCORE,
   type Rarity,
+  tableauSignature,
+  weekLabelAt,
 } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
@@ -46,6 +50,7 @@ interface CraftBody {
   consumed: number;
   remaining: number;
   bonus: number;
+  tableaux: Array<{ id: string; previousScore: number; score: number }>;
 }
 
 interface GroupBody {
@@ -126,6 +131,11 @@ async function createCard(
     .returning('id')
     .executeTakeFirstOrThrow();
   return inserted.id;
+}
+
+/** Signature d'une composition réduite à une commune, telle que la fonte la lit. */
+function signatureFor(refCode: string, rarity: Rarity): string {
+  return tableauSignature([{ category: 'COMMUNE', ref_code: refCode, rarity }]);
 }
 
 function craft(player: Player, body: Record<string, unknown>): Promise<Response> {
@@ -360,46 +370,91 @@ describe('L’Atelier — la fonte (API)', () => {
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(0);
   });
 
-  it('une copie d’un tableau est écartée : la copie du tableau survit', async () => {
+  it('la fonte consomme la copie d’un tableau et élève l’emplacement', async () => {
     const player = await signUp('craft-tabled');
     const ref = `${prefix}-C-TAB1`;
     const tabled = await createCard(player.userId, ref, 'RARE');
     for (let index = 0; index < 3; index += 1) await createCard(player.userId, ref, 'RARE');
-    await db
+    const mounted = await db
       .insertInto('tableaux')
-      .values({ user_id: player.userId, name: 'Spec', commune_card_id: tabled })
-      .execute();
+      .values({ user_id: player.userId, name: 'Spec', commune_card_id: tabled, score: 500 })
+      .returning('id')
+      .executeTakeFirstOrThrow();
 
     const response = await craft(player, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
     expect(response.status).toBe(201);
+    const body = (await response.json()) as CraftBody;
 
-    const left = await groupRows(player.userId, ref, 'RARE');
-    expect(left).toHaveLength(1);
-    expect(left[0]?.id).toBe(tabled);
+    // La copie posée est la plus ancienne : elle est consommée.
+    expect(body.tableaux).toHaveLength(1);
+    expect(body.tableaux[0]?.id).toBe(mounted.id);
+    expect(body.tableaux[0]?.previousScore).toBe(500);
+    expect(body.tableaux[0]?.score).toBe(body.craftedCard.score);
+    expect(body.tableaux[0]?.score).toBeGreaterThan(500);
+
+    const consumed = await db
+      .selectFrom('user_cards')
+      .select('id')
+      .where('id', '=', tabled)
+      .execute();
+    expect(consumed).toHaveLength(0);
 
     const tableau = await db
       .selectFrom('tableaux')
-      .select('commune_card_id')
-      .where('user_id', '=', player.userId)
+      .select(['commune_card_id', 'score'])
+      .where('id', '=', mounted.id)
       .executeTakeFirstOrThrow();
-    expect(tableau.commune_card_id).toBe(tabled);
+    expect(tableau.commune_card_id).toBe(body.craftedCard.id);
+    expect(tableau.score).toBe(body.craftedCard.score);
+
+    const composition = await db
+      .selectFrom('tableau_compositions')
+      .select('signature')
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(composition.some((row) => row.signature === signatureFor(ref, 'EPIQUE'))).toBe(true);
   });
 
-  it('trois copies toutes dans des tableaux : CARD_ENGAGED', async () => {
+  it('trois copies dans trois tableaux : les trois emplacements sont élevés', async () => {
     const player = await signUp('craft-all-tabled');
     const ref = `${prefix}-C-TAB3`;
+    const mountedIds: string[] = [];
     for (let index = 0; index < 3; index += 1) {
       const id = await createCard(player.userId, ref, 'RARE');
-      await db
+      const mounted = await db
         .insertInto('tableaux')
-        .values({ user_id: player.userId, name: `Spec ${index}`, commune_card_id: id })
-        .execute();
+        .values({
+          user_id: player.userId,
+          name: `Spec ${index}`,
+          commune_card_id: id,
+          score: 400 + index,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      mountedIds.push(mounted.id);
     }
 
     const response = await craft(player, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
-    expect(response.status).toBe(409);
-    expect(((await response.json()) as ErrorBody).code).toBe('CARD_ENGAGED');
-    expect(await groupRows(player.userId, ref, 'RARE')).toHaveLength(3);
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as CraftBody;
+
+    expect(body.tableaux).toHaveLength(3);
+    expect(body.tableaux.map((tableau) => tableau.id).sort()).toEqual([...mountedIds].sort());
+    for (const update of body.tableaux) {
+      expect(update.score).toBeGreaterThan(update.previousScore);
+    }
+
+    const tableaux = await db
+      .selectFrom('tableaux')
+      .select(['commune_card_id', 'score'])
+      .where('id', 'in', mountedIds)
+      .execute();
+    expect(tableaux).toHaveLength(3);
+    for (const tableau of tableaux) {
+      expect(tableau.commune_card_id).toBe(body.craftedCard.id);
+      expect(tableau.score).toBe(body.craftedCard.score);
+    }
+    expect(await groupRows(player.userId, ref, 'RARE')).toHaveLength(0);
   });
 
   it('une copie engagée dans un troc ouvert est écartée, et bloque si elle manque', async () => {
@@ -470,6 +525,118 @@ describe('L’Atelier — la fonte (API)', () => {
   });
 });
 
+describe('L’Atelier — la fonte élève un tableau', () => {
+  it('une semaine close est réglée avant la réécriture du score', async () => {
+    const crafter = await signUp('craft-settle');
+    const rivalB = await signUp('craft-settle-b');
+    const rivalC = await signUp('craft-settle-c');
+
+    const ref = `${prefix}-C-SETTLE`;
+    // Une semaine ancienne, jamais réglée par une autre suite : le cas rejouable
+    // ne dépend ni de la semaine courante ni d'un règlement laissé derrière lui.
+    const createdAt = new Date(Date.now() - 200 * 7 * 86_400_000);
+    const previous = weekLabelAt(createdAt);
+    await db
+      .deleteFrom('palmares_settlements')
+      .where('period_kind', '=', 'WEEK')
+      .where('period_label', '=', previous)
+      .execute();
+    const beforeScore = 1_000;
+
+    const tabled = await createCard(crafter.userId, ref, 'RARE');
+    await createCard(crafter.userId, ref, 'RARE');
+    await createCard(crafter.userId, ref, 'RARE');
+    const mounted = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: crafter.userId,
+        name: 'Semaine close',
+        commune_card_id: tabled,
+        score: beforeScore,
+        created_at: createdAt,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const rivals = [
+      { player: rivalB, score: 800 },
+      { player: rivalC, score: 600 },
+    ] as const;
+    for (const [index, rival] of rivals.entries()) {
+      const card = await createCard(rival.player.userId, `${prefix}-C-SETTLE-${index}`, 'RARE');
+      await db
+        .insertInto('tableaux')
+        .values({
+          user_id: rival.player.userId,
+          name: `Rival ${index}`,
+          commune_card_id: card,
+          score: rival.score,
+          created_at: createdAt,
+        })
+        .execute();
+    }
+
+    const response = await craft(crafter, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as CraftBody;
+
+    // Le règlement a eu lieu avant la réécriture : il porte le score d'avant.
+    const settlement = await db
+      .selectFrom('palmares_settlements')
+      .select('winners')
+      .where('period_kind', '=', 'WEEK')
+      .where('period_label', '=', previous)
+      .executeTakeFirst();
+    expect(settlement).toBeDefined();
+    const winners = (settlement?.winners ?? []) as Array<{ userId: string; score: number }>;
+    expect(
+      winners.some((winner) => winner.userId === crafter.userId && winner.score === beforeScore),
+    ).toBe(true);
+
+    const tableau = await db
+      .selectFrom('tableaux')
+      .select('score')
+      .where('id', '=', mounted.id)
+      .executeTakeFirstOrThrow();
+    expect(tableau.score).toBe(body.craftedCard.score);
+    expect(tableau.score).toBeGreaterThan(beforeScore);
+  });
+
+  it('la composition élevée hérite de la couronne de l’ancienne', async () => {
+    const player = await signUp('craft-crown');
+    const ref = `${prefix}-C-CROWN`;
+    const tabled = await createCard(player.userId, ref, 'RARE');
+    await createCard(player.userId, ref, 'RARE');
+    await createCard(player.userId, ref, 'RARE');
+    await db
+      .insertInto('tableaux')
+      .values({ user_id: player.userId, name: 'Spec', commune_card_id: tabled, score: 500 })
+      .execute();
+
+    const crown = addWeeks(currentWeekLabel(), -1);
+    await db
+      .insertInto('tableau_compositions')
+      .values({
+        user_id: player.userId,
+        signature: signatureFor(ref, 'RARE'),
+        composition: { slots: [] },
+        last_crowned_period: crown,
+      })
+      .execute();
+
+    const response = await craft(player, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
+    expect(response.status).toBe(201);
+
+    const elevated = await db
+      .selectFrom('tableau_compositions')
+      .select('last_crowned_period')
+      .where('user_id', '=', player.userId)
+      .where('signature', '=', signatureFor(ref, 'EPIQUE'))
+      .executeTakeFirstOrThrow();
+    expect(elevated.last_crowned_period).toBe(crown);
+  });
+});
+
 describe('L’Atelier — la salle (GET /api/v1/atelier)', () => {
   it('rend READY, NEAR et BLOCKED dans cet ordre et exclut les paliers plafonnés', async () => {
     const player = await signUp('craft-groups');
@@ -531,7 +698,7 @@ describe('L’Atelier — la salle (GET /api/v1/atelier)', () => {
     expect(blocked?.blocked).toEqual({ listed: 2, traded: 0, tabled: 0 });
   });
 
-  it('compte une grappe comme bloquée par un tableau, sans compter une copie seule', async () => {
+  it('une copie dans un tableau ne bloque plus : free l’inclut, blocked.tabled reste informatif', async () => {
     const player = await signUp('craft-group-tabled');
     const tabledRef = `${prefix}-C-G-TAB`;
     const tabled = await createCard(player.userId, tabledRef, 'RARE');
@@ -548,10 +715,10 @@ describe('L’Atelier — la salle (GET /api/v1/atelier)', () => {
     const body = await groups(player);
     expect(body.groups).toHaveLength(1);
     const group = body.groups[0];
-    expect(group?.status).toBe('BLOCKED');
-    expect(group?.free).toBe(2);
+    expect(group?.status).toBe('READY');
+    expect(group?.free).toBe(3);
+    expect(group?.missing).toBe(0);
     expect(group?.blocked).toEqual({ listed: 0, traded: 0, tabled: 1 });
-    expect(group?.missing).toBe(1);
   });
 
   it('les deux routes refusent une requête sans session', async () => {
