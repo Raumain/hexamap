@@ -4,8 +4,11 @@ import {
   ATELIER_RARITY,
   ATELIER_REFS,
   ATELIER_SCORE,
+  ATELIER_TABLEAU_NAME,
   clearAtelierCards,
+  clearAtelierTableaux,
   seedAtelierGroup,
+  seedAtelierTableau,
 } from '../fixtures/atelier-fixture';
 import { secondStorageStatePath } from '../fixtures/second-account';
 
@@ -61,6 +64,37 @@ function groupOf(page: Page, refCode: string) {
     .filter({ hasText: `INSEE ${refCode}` });
 }
 
+interface ListedSlotCard {
+  id: string;
+  category: string;
+  refCode: string;
+  rarity: string;
+  score: number;
+}
+
+interface ListedTableau {
+  id: string;
+  name: string;
+  total: number;
+  cards: {
+    region: ListedSlotCard | null;
+    departement: ListedSlotCard | null;
+    commune: ListedSlotCard | null;
+    rue: ListedSlotCard | null;
+  };
+}
+
+/**
+ * Les tableaux du joueur tels que la route les rend : le slot d'une carte est
+ * un objet `{ id, refCode, rarity, score }`, et `total` est le score **figé**.
+ * La route ne publie pas `source` : la provenance se lit sur `/api/v1/cards`.
+ */
+async function tableauxOf(page: Page): Promise<ListedTableau[]> {
+  const response = await page.request.get('/api/v1/tableaux');
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { items: ListedTableau[] }).items;
+}
+
 /** Le refus de la salle : `role="alert"`, avec le message du serveur tel quel. */
 function refusal(page: Page) {
   return page.getByRole('alert').filter({ hasText: 'exemplaires libres' });
@@ -111,6 +145,75 @@ test.describe("L'Atelier", () => {
     expect(crafted).toHaveLength(1);
     expect(crafted[0]?.source).toBe('CRAFT');
     expect(crafted[0]?.score).toBe(CRAFTED_SCORE);
+  });
+
+  test('la fonte élève la carte d’un tableau', async ({ page }) => {
+    const userId = await sessionUserId(page.context());
+    const seeded = await seedAtelierGroup(userId, ATELIER_REFS.craft, CRAFT_THRESHOLD);
+
+    // La première copie est posée dans un tableau : elle n'est plus « retenue »,
+    // la fonte la consomme et élève l'emplacement.
+    const firstId = seeded.ids[0] ?? '';
+    expect(firstId).toBeTruthy();
+    await seedAtelierTableau(userId, firstId, ATELIER_TABLEAU_NAME);
+
+    try {
+      await page.goto('/atelier', { waitUntil: 'domcontentloaded' });
+
+      const before = (await tableauxOf(page)).find(
+        (tableau) => tableau.name === ATELIER_TABLEAU_NAME,
+      );
+      expect(before).toBeTruthy();
+      expect(before?.cards.commune?.id).toBe(firstId);
+      const previousTotal = before?.total ?? 0;
+      expect(previousTotal).toBe(ATELIER_SCORE);
+
+      // Une copie posée dans un tableau ne bloque plus la grappe.
+      const group = page.getByRole('region', { name: 'Commune E2E RARE 1' });
+      await expect(group).toContainText('Prête à fondre');
+      await expect(group).toContainText('×3');
+
+      await group
+        .getByRole('button', { name: 'Fondre 3 exemplaires de Commune E2E RARE 1' })
+        .click();
+      await group
+        .getByRole('button', { name: 'Confirmer la fonte de Commune E2E RARE 1 en Épique' })
+        .click();
+
+      await expect(page.getByRole('status').filter({ hasText: 'Fusion réussie' })).toContainText(
+        'Commune E2E RARE 1',
+      );
+
+      const cards = await ownedCards(page);
+      const crafted = cards.filter(
+        (card) => card.refCode === ATELIER_REFS.craft && card.rarity === 'EPIQUE',
+      );
+      expect(crafted).toHaveLength(1);
+      expect(crafted[0]?.source).toBe('CRAFT');
+      const craftedId = crafted[0]?.id ?? '';
+      expect(craftedId).not.toBe(firstId);
+
+      // Le tableau porte la carte produite, et son score figé a monté.
+      const elevated = (await tableauxOf(page)).find(
+        (tableau) => tableau.name === ATELIER_TABLEAU_NAME,
+      );
+      expect(elevated).toBeTruthy();
+      expect(elevated?.cards.commune?.id).toBe(craftedId);
+      expect(elevated?.cards.commune?.rarity).toBe('EPIQUE');
+      expect(elevated?.total).toBeGreaterThan(previousTotal);
+
+      // Les deux autres copies ont disparu : la grappe est consommée en entier.
+      const remaining = cards.filter(
+        (card) => card.refCode === ATELIER_REFS.craft && card.rarity === ATELIER_RARITY,
+      );
+      expect(remaining).toHaveLength(0);
+
+      await page.screenshot({ path: 'test-results/atelier-tableau-eleve.png' });
+    } finally {
+      // Le tableau du banc ne doit pas peser sur les salles qui listent les
+      // tableaux du compte ; la carte produite, elle, est celle du cas précédent.
+      await clearAtelierTableaux();
+    }
   });
 
   test('la marque de fonte se lit au Cadastre, et pas sur une carte grattée', async ({ page }) => {
@@ -188,7 +291,7 @@ test.describe("L'Atelier", () => {
       await ready.getByRole('button', { name: /^Confirmer la fonte/ }).click();
 
       await expect(refusal(page)).toContainText(
-        'Il faut 3 exemplaires libres : 2 en vente, 0 en troc, 0 dans un tableau.',
+        'Il faut 3 exemplaires libres : 2 en vente, 0 en troc.',
       );
 
       // Rechargée, la grappe reste listée — elle change de statut, pas de place.
