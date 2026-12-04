@@ -538,6 +538,45 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   Playwright, une mesure ne prouverait rien ; il vérifie que les déclarations survivent à la
   compilation et que `viewport-fit=cover` est présent.
 
+### 4.11 Partage — l'image composée dans le navigateur
+
+- **Le partage est côté navigateur, et c'est ce qui lève l'exclusion historique.** La feuille de
+  route écartait « le partage d'image et Open Graph » parce qu'un rendu côté serveur demande une
+  chaîne de rendu absente de la pile (§7 de `.docs/07-roadmap-v2.md`). La phase 46 retient le
+  **partage d'image côté navigateur** : c'est le canvas qui compose, et **aucune chaîne de rendu
+  serveur n'est ajoutée** — le serveur ne rend jamais un pixel.
+- **Deux images, un seul module de contrat.** `MAP` (« Ma carte de France ») et `STATS` (« Mes
+  statistiques ») sont des PNG de **1080 × 1350** (`SHARE_IMAGE_WIDTH`, `SHARE_IMAGE_HEIGHT`,
+  `SHARE_IMAGE_MIME` et `SHARE_KIND_LABELS` de `packages/shared/src/atlas-share.ts`), composés au
+  canvas depuis la salle `/atlas`.
+- **La donnée vient de `GET /api/v1/atlas/share`, en une seule instruction.** La réponse porte
+  `pseudo`, quatre `{ owned, total }` et les régions (`AtlasShare`) : `owned =
+  count(distinct user_cards.ref_code)` par catégorie — un lieu possédé une fois, doublons exclus —,
+  et `total` est le nombre de lignes du référentiel. Aucune géométrie n'y figure, aucune carte
+  n'est identifiable.
+- **Le tracé vient exclusivement de `pathD` et `viewBox` déjà servis** par `/atlas/summary` et par
+  les cartes : l'image les assemble, ne reprojette rien, ne simplifie rien et n'appelle aucune API
+  Open Data au runtime.
+- **Le SVG de l'image est construit en attributs de présentation explicites.** Aucune classe
+  Tailwind dans une chaîne SVG — la feuille de la page ne s'y applique pas. Les couleurs sont lues
+  par `getComputedStyle` sur les jetons `--color-*` (un contexte canvas ne résout pas une propriété
+  personnalisée) ; les polices sont attendues par `document.fonts.load` avant la composition, sinon
+  l'image se compose avec la police de repli.
+- **Le chemin de partage est progressif.** `navigator.canShare({ files })` puis `navigator.share` ;
+  à défaut, téléchargement du fichier et copie du texte (`shareInvitation`). Un `AbortError` est une
+  annulation du joueur, jamais une erreur affichée.
+- **Confidentialité.** L'image ne porte que le `pseudo`, les compteurs et la carte : jamais le
+  courriel, le solde, un identifiant de carte, `grid` ni `treasure_index` — même liste que
+  l'invariant du §2.6. Un pseudo qui contient `@` n'est pas rendu (`shareInvitation`).
+- **Aucune table, aucune migration.** Le partage n'écrit rien et ne modifie aucune règle de jeu.
+- **L'Open Graph côté serveur reste hors périmètre** : servir un `og:image` à un robot qui
+  n'exécute pas le JavaScript demande la chaîne de rendu absente, et fera l'objet d'une phase
+  séparée.
+- **Preuves.** `packages/spec/src/share-atlas.spec.ts` (dimensions, libellés, noms de fichier,
+  ratio borné, invitation, accords français, absence de `@`), cas neufs d'`atlas-api.spec.ts` pour
+  l'endpoint et son unique instruction, et `packages/e2e/tests/atlas-share.spec.ts`, qui lit
+  l'en-tête PNG pour vérifier 1080 × 1350.
+
 ---
 
 ## 5. Arborescence

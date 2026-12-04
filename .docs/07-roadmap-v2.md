@@ -19,7 +19,7 @@ pas des préférences d'implémentation : elles fixent le périmètre, donc l'or
 | **Carte** | Trois niveaux dès la v2.0 — régions → départements → communes —, en descente guidée, sans déplacement ni zoom libre | Zoom et déplacement libres ; niveau unique « France entière » ; rues sur la carte |
 | **Notifications** | Cloche dans la coquille + une salle nommée **« Le Guichet »** | Panneau déroulant sans salle ; notifications poussées dès la v2.0 |
 | **Notifications poussées** | v2.1, après le centre de notifications | Push immédiat dès la v2.0 ; aucune notification poussée |
-| **Fonctionnalités retenues** | Le Troc, L'Atelier (fusion de doublons), filtres du Cadastre alimentés par la carte, Le Palmarès | Enchères, guildes, objectifs hebdomadaires, partage d'image et Open Graph, comparaison inter-joueurs |
+| **Fonctionnalités retenues** | Le Troc, L'Atelier (fusion de doublons), filtres du Cadastre alimentés par la carte, Le Palmarès, le partage d'image côté navigateur (v2.3, phase 46) | Enchères, guildes, objectifs hebdomadaires, Open Graph côté serveur, comparaison inter-joueurs |
 
 **Pourquoi la carte est le chemin critique.** C'est la plus longue chaîne de phases de la v2 :
 trois phases dépendantes (donnée, API, salle) qui ne peuvent pas être parallélisées, parce que
@@ -552,6 +552,55 @@ modèle d'ordonnanceur de la Sonnette.
 
 ---
 
+### Phase 46 — Le Partage de L'Atlas (v2.3)
+
+**Objectif.** `/atlas` montre une collection sans permettre de la montrer. La phase ajoute un
+bouton « Partager » qui compose **deux images PNG 1080 × 1350 dans le navigateur** — « Ma carte de
+France » et « Mes statistiques » — et les remet au partage natif du système, avec un repli
+téléchargement et copie du texte. Les statistiques comptent les **lieux uniques** possédés par
+catégorie et la complétude par région.
+
+**Branche.** `feat/v2-46-partage-atlas`.
+
+**Migration.** Aucune.
+
+**Dépendances.** Les phases 34 (`/atlas/summary` et ses `pathD`), 35 (la salle) et 38 (`blasonOf`,
+si l'image porte un blason).
+
+**Étapes.**
+
+- [x] `.docs/01-architecture.md` §4.11 et cette feuille de route **d'abord** : le partage d'image
+      côté navigateur lève l'exclusion du §7, l'Open Graph serveur reste dehors.
+- [x] `packages/shared/src/atlas-share.ts` : dimensions, types, libellés, noms de fichier,
+      `coverageRatio`, `shareInvitation` (accords français, `Intl.NumberFormat('fr-FR')`, aucun `@`).
+- [x] `GET /api/v1/atlas/share` : une seule instruction (`count(distinct ref_code)` par catégorie,
+      totaux du référentiel, régions), schéma `response` fermé, `pseudo` seulement.
+- [x] Web : bouton « Partager » sur `/atlas`, composition canvas des deux images (SVG en attributs
+      de présentation explicites, couleurs par `getComputedStyle`, polices par `document.fonts.load`),
+      `navigator.canShare` / `navigator.share`, repli téléchargement + copie, `AbortError` silencieux.
+- [x] Specs et banc : `share-atlas.spec.ts`, cas neufs d'`atlas-api.spec.ts`, et
+      `packages/e2e/tests/atlas-share.spec.ts`, qui lit l'en-tête PNG (1080 × 1350).
+
+**Critères d'acceptation.**
+
+1. Les deux images sont des PNG de 1080 × 1350, aux libellés exacts.
+2. `owned` compte des lieux distincts : un doublon de `ref_code` ne change aucun compteur.
+3. L'endpoint rend une seule instruction et ne porte ni courriel, ni solde, ni identifiant de carte.
+4. Aucun texte partagé ne contient `@` ; 0 et 1 sont au singulier, le pluriel commence à 2.
+5. Un partage annulé (`AbortError`) n'affiche aucune erreur ; le repli télécharge et copie le texte.
+6. `ci:check` vert et banc E2E complet vert.
+
+**Risque principal.** La police et les couleurs : un canvas ne résout ni `var(--…)` ni une police
+non chargée, donc l'image se composerait avec les valeurs de repli. La lecture est faite
+explicitement (`getComputedStyle`, `document.fonts.load`), et un cas E2E relit les dimensions du
+fichier produit.
+
+**Statut.** Livrée sur `feat/v2-46-partage-atlas`, non fusionnée : `ci:check` vert (759
+spécifications, 44 fichiers) et banc E2E complet vert (164 cas). Preuves et captures dans
+`.docs/03-active-task.md`.
+
+---
+
 ## 5. Contrat de données à venir
 
 Aucune table n'est créée par cette planification : chaque phase met d'abord `.docs/02-database.md`
@@ -596,7 +645,7 @@ plus de nom, donc le numéro réel dépend de l'ordre de livraison.
 | Enchères | Un mécanisme de prix dynamique ouvre une économie que la v1 n'a pas les moyens de réguler ; v3. |
 | Guildes | Suppose des rôles, une modération et un partage de collection : un produit à part entière ; v3. |
 | Objectifs hebdomadaires | Non retenus à la sélection ; ils ajoutent une boucle de rétention concurrente de celle des charges. |
-| Partage d'image et Open Graph | Le rendu côté serveur d'une carte demande une chaîne de rendu absente de la pile. |
+| Open Graph côté serveur | Un robot social n'exécute pas le JavaScript : servir un `og:image` demande une chaîne de rendu serveur absente de la pile. Le **partage d'image côté navigateur** entre en v2.3 (phase 46). |
 | Rues sur la carte | Un odonyme n'a pas de polygone : la carte mentirait sur ce qu'elle dessine. |
 | Comparaison inter-joueurs sur la carte | La vitrine dit déjà la complétude ; une carte comparative expose la progression d'autrui sans besoin. |
 | Chat | Modération, signalement, conservation : un chantier légal, pas une fonctionnalité. |

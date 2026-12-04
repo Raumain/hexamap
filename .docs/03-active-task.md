@@ -105,6 +105,44 @@ refuse. Le garde lit désormais `!exec.isTransaction`.
 corrigé : la carte quitte la collection, l'emplacement se vide (`on delete set null`) et
 `tableaux.score` reste figé — défaut antérieur, hors périmètre de cette phase.
 
+## Phase 46 — Le Partage de L'Atlas (v2.3)
+
+**Statut : livrée sur `feat/v2-46-partage-atlas`, non fusionnée.**
+
+**Objectif.** Un bouton « Partager » sur `/atlas` compose deux images PNG 1080 × 1350 dans le
+navigateur — « Ma carte de France » et « Mes statistiques » — et les remet au partage natif, avec
+un repli téléchargement et copie du texte. Les statistiques comptent les lieux **uniques** possédés
+(`count(distinct user_cards.ref_code)`) et la complétude par région. Aucune chaîne de rendu serveur
+n'est ajoutée : l'Open Graph côté serveur reste hors périmètre et fera l'objet d'une phase séparée.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le contrat et le domaine | `.docs/01-architecture.md` §4.11, `.docs/07-roadmap-v2.md`, `.docs/03-active-task.md`, `packages/shared/src/atlas-share.ts`, `packages/shared/src/index.ts`, `packages/spec/src/share-atlas.spec.ts` |
+| 2 | l'API | `apps/api/src/routes/atlas.ts` (`GET /atlas/share`), `apps/api/src/services/atlas.ts`, `packages/spec/src/atlas-api.spec.ts` |
+| 3 | le web | `apps/web/src/routes/atlas.tsx`, `apps/web/src/lib/atlas-share.ts`, `apps/web/src/content/atlas.ts` |
+| 4 | le banc E2E | `packages/e2e/tests/atlas-share.spec.ts` |
+
+**Mesures, dans Docker.** `ci:check` vert aux cinq étapes — lint 409 fichiers, typecheck, base,
+**759 spécifications** sur 44 fichiers, 0 échec (5 097 `expect()`), p95 du résumé d'Atlas **21,9 ms**
+pour 200 ms. Banc E2E complet sur base neuve (`down -v`, `up -d --build`, `run --rm playwright`) :
+**164 cas, 0 échec** — `chromium` 107, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25 — dont les 6 cas neufs
+du partage et 1 cas de régression du marché.
+
+**Preuve visuelle (règle 10).** Deux images composées à taille réelle avec le référentiel complet et
+le compte de dev, dans `.docs/sessions/partage-atlas/captures/` :
+`carte-reference-complete.png` et `statistiques-reference-complete.png`. Trois captures du banc :
+`modale-carte-1280.png`, `modale-statistiques-1280.png`, `modale-390.png`.
+
+**Défaut ancien corrigé au passage (règle 9).** `market-sell.spec.ts` supposait que la commune
+`E2E-C-RARE-0` du combo était **unique** ; un tirage de ticket a produit une seconde copie, et deux
+cas sont tombés. La règle du jeu autorise les doublons : les cas lisent désormais le compte du tiroir
+et vérifient qu'une vente en retire exactement une, plus un cas de régression qui sème une seconde
+copie et prouve la branche. Aucune assertion n'a été supprimée.
+
+**Ce qui reste dehors.** L'Open Graph côté serveur, les métadonnées sociales et tout rendu d'image
+hors du navigateur : un robot social n'exécute pas le JavaScript, et la chaîne de rendu serveur
+n'existe pas.
+
 ## Preuves par vague
 
 Mesures faites **dans Docker**, sur la branche d'accumulation de chaque vague, par `ci:check`
@@ -183,6 +221,65 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-04 — Le Partage de L'Atlas
+
+Branche `feat/v2-46-partage-atlas`, partie de `main` (`a217214`, fusion de la phase 45), pour la
+même raison qu'elle : `v2` local est en retard. Rien n'est commité ; le découpage appartient au
+titulaire.
+
+**La demande contredisait la feuille de route, et c'est elle qui a bougé.** `.docs/07-roadmap-v2.md`
+écartait « le partage d'image et Open Graph » (l.22 et l.599), au motif qu'un rendu côté serveur
+demande une chaîne absente de la pile. La phase 46 retient la moitié qui tient dans la pile : l'image
+est **composée dans le navigateur**, le serveur ne rend aucun pixel. L'Open Graph côté serveur reste
+dehors et fera l'objet d'une phase séparée. `§4.11` de `.docs/01-architecture.md` fixe le contrat.
+
+**Deux images, un endpoint, aucun pixel serveur.** `GET /api/v1/atlas/share` rend, en **une seule
+instruction**, le pseudo, quatre `{ owned, total }` et les régions. `owned` est
+`count(distinct user_cards.ref_code)` : un lieu possédé une fois, doublons exclus ; `total` est le
+nombre de lignes du référentiel. `MAP` et `STATS` sont des PNG 1080 × 1350 composés au canvas depuis
+les `pathD` et `viewBox` déjà servis — aucune géométrie recalculée, aucune API Open Data au runtime.
+Les couleurs sont lues par `getComputedStyle` sur les jetons (un canvas ne résout pas une propriété
+personnalisée), les polices attendues par `document.fonts.load`, et le SVG de la carte est écrit en
+attributs de présentation, sans classe Tailwind.
+
+**Le partage est progressif.** `navigator.canShare({ files })` puis `navigator.share` ; à défaut,
+téléchargement du PNG et copie de l'invitation. Un `AbortError` est une annulation, jamais une erreur
+affichée. L'invitation ne porte que le pseudo, les compteurs et l'URL : jamais le courriel, le solde,
+un identifiant de carte, `grid` ni `treasure_index`, et un pseudo qui contient `@` n'est pas rendu.
+
+**La carte a demandé deux reprises visuelles.** Le premier rendu laissait la France presque noire :
+les départements non possédés passent de 0,16–0,48 à 0,42–0,70 d'opacité, et la possession reste
+dorée. La seconde a retiré la silhouette de secours (`france-outline.ts`, une esquisse volontairement
+approximative) que la première reprise avait posée sous les tracés : superposée aux `path_d` importés,
+elle se décalait et faisait apparaître une France fantôme autour des zones détenues. Elle ne sert
+plus que de **repli** quand aucun tracé n'existe, comme dans la salle ; la France est formée par les
+départements eux-mêmes. Une preuve à taille réelle a été composée avec le
+référentiel complet et les 333 cartes du compte de dev, via une interception des deux routes dans le
+banc : `.docs/sessions/partage-atlas/captures/carte-reference-complete.png` et
+`statistiques-reference-complete.png`. Elle a aussi révélé « 1 Régions » (accord corrigé) et des noms
+de région tronqués (colonne élargie à 235 px, police 17 px).
+
+**Défaut ancien trouvé par la suite complète (règle 9).** Le premier banc a laissé tomber deux cas de
+`market-sell.spec.ts` : le compte portait **deux** `E2E-C-RARE-0`, l'une du combo (`REWARD`), l'autre
+tirée par un ticket (`TICKET`). Le test supposait la commune unique, ce que la règle du jeu
+n'interdit pas. Les deux cas lisent maintenant le compte du tiroir et vérifient qu'une vente en
+retire exactement une ; un cas neuf sème une seconde copie et prouve la branche. Aucune assertion
+n'a été effacée.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 409 fichiers, typecheck, base,
+**759 spécifications** sur 44 fichiers, 0 échec (5 097 `expect()`), p95 du résumé d'Atlas **21,9 ms**
+pour 200 ms. Banc E2E complet sur base neuve (`down -v`, `up -d --build`, `run --rm playwright`) :
+**164 cas, 0 échec** — `chromium` 107, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25 — dont 6 cas neufs de
+partage (modale, PNG 1080 × 1350 des deux images, compteurs réels, partage natif simulé, annulation
+silencieuse, 390 px) et le cas de régression du marché. Les cas du partage ont été rejoués
+`--repeat-each=2` : 12 passages, 0 instable.
+
+**Captures relues (règle 10).** Dans `.docs/sessions/partage-atlas/captures/` :
+`carte-reference-complete.png`, `statistiques-reference-complete.png`, `modale-carte-1280.png`,
+`modale-statistiques-1280.png`, `modale-390.png`. La carte complète montre la France, la possession
+en or et les cinq encarts d'outre-mer ; les statistiques montrent les quatre tuiles, les 18 régions
+et leurs barres sans troncature ; à 390 px, les onglets passent sur deux lignes sans débordement.
 
 ### 2026-12-04 — La fonte élève l'emplacement du tableau
 
