@@ -90,8 +90,10 @@ const palmaresSchema = t.Object(
  *
  * - `period=week` (défaut) : une entrée par joueur, son meilleur tableau éligible
  *   de la semaine ISO, lu depuis `tableaux.score` figé ;
- * - `period=day` : la plus haute carte grattée de chaque joueur, lue par
- *   `ticket_reveals`, et **tous** les ex æquo du sommet.
+ * - `period=day` : tous les joueurs ayant gratté le jour UTC, chacun avec sa
+ *   meilleure carte lue par `ticket_reveals`, triés par score décroissant. Aucun
+ *   plafond : `limit` ne s'applique qu'à la semaine. Seul le règlement se
+ *   restreint aux ex æquo du sommet, et il ne lit jamais cette route.
  *
  * `422` n'est **pas** dans la table `response` : il vient de la validation de
  * `query` par Elysia (`limit` hors `1..100`), avant tout accès à la base, et
@@ -108,7 +110,7 @@ export const palmaresRoutes = new Elysia({ name: 'routes.palmares', prefix: '/pa
       }
 
       if (query.period === 'day') {
-        return loadPalmaresDay(new Date(), query.limit ?? PALMARES_LIMIT_DEFAULT, user.id);
+        return loadPalmaresDay(new Date(), user.id);
       }
 
       const hasYear = query.year !== undefined;

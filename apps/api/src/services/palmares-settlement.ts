@@ -173,6 +173,8 @@ async function settleWeekInside(
 /**
  * Ferme un jour UTC : **tous** les ex æquo du sommet touchent
  * `PALMARES_DAILY_ECUS` en entier, sans charge, et reçoivent l'or seulement.
+ * `collection.winners` — jamais `entries` : la liste affichée contient tous les
+ * joueurs du jour, et le règlement ne récompense que le sommet.
  */
 async function settleDayInside(
   exec: Executor,
@@ -185,7 +187,7 @@ async function settleDayInside(
 
   const config = await readConfigFrom(exec);
   const collection = await collectDayEntries(exec, label);
-  const winners: DayEntry[] = collection.entries;
+  const winners: DayEntry[] = collection.winners;
 
   const payload = winners.map((winner) => ({
     rank: 1,

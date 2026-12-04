@@ -27,6 +27,8 @@ const PODIUM_IDS = ['e2e-podium-or', 'e2e-podium-argent', 'e2e-podium-bronze'] a
 const PODIUM_PSEUDOS = ['e2e-podium-or', 'e2e-podium-argent', 'e2e-podium-bronze'] as const;
 const PODIUM_METALS = ['Or', 'Argent', 'Bronze'] as const;
 const DAY_SCORE = 3_600;
+const FOLLOWER_ID = 'e2e-jour-suiveur';
+const FOLLOWER_SCORE = 1_600;
 const CONTEST_TABLEAU = 'Tableau du concours';
 const CROWNED_TABLEAU = 'Tableau couronné';
 
@@ -297,7 +299,7 @@ test('palmarès compétitif — deux onglets, un podium semé et une entrée par
   await expect(page).toHaveURL(/[?&]period=day/);
   await expect(dayTab).toHaveAttribute('aria-selected', 'true');
   await expect(weekTab).toHaveAttribute('aria-selected', 'false');
-  await expect(page.getByRole('heading', { name: 'Le sommet du jour' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Le classement du jour' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Podium de la semaine' })).toHaveCount(0);
 
   await page.goBack();
@@ -311,41 +313,61 @@ test('palmarès compétitif — deux onglets, un podium semé et une entrée par
   });
 });
 
-test('palmarès compétitif — le jour réunit les ex æquo du sommet', async ({ page }) => {
+test('palmarès compétitif — le jour classe tous les joueurs, les ex æquo restent premiers', async ({
+  page,
+}) => {
   const day = await readPalmares(page, 'day');
   expect(day.period, 'la lecture `period=day` doit rendre le jour').toBe('day');
   expect(day.day, 'la réponse du jour doit porter sa date').not.toBeNull();
 
-  // Tous les ex æquo du sommet sont premiers : aucun rang 2 ni 3 au jour.
+  // Le jour classe tous les joueurs, sans plafond : le total annoncé est le
+  // nombre de lignes rendues.
+  expect(day.total, 'le total compte les joueurs du jour').toBe(day.items.length);
   expect(
     day.items.length,
-    'le sommet du jour doit porter au moins les deux semés',
-  ).toBeGreaterThanOrEqual(2);
+    'le classement du jour doit porter au moins les trois semés',
+  ).toBeGreaterThanOrEqual(3);
+
+  // L'ordre vient du serveur, strictement décroissant.
+  const scores = day.items.map((item) => item.score);
+  expect(scores).toEqual([...scores].sort((a, b) => b - a));
+
+  const topScore = Math.max(...scores);
   expect(
-    day.items.every((item) => item.rank === 1),
-    'tous les ex æquo sont premiers',
+    day.items.filter((item) => item.score === topScore).every((item) => item.rank === 1),
+    'tous les ex æquo du sommet sont premiers',
   ).toBe(true);
 
-  const topScore = Math.max(...day.items.map((item) => item.score));
   const seeded = day.items.filter((item) =>
     (PODIUM_IDS as readonly string[]).includes(item.player.id),
   );
+  const leaders = seeded.filter((item) => item.score === topScore);
   expect(
-    seeded.map((item) => item.player.id).sort(),
+    leaders.map((item) => item.player.id).sort(),
     'les deux cartes semées doivent être au sommet',
   ).toEqual(['e2e-podium-argent', 'e2e-podium-or']);
-  expect(new Set(seeded.map((item) => item.score))).toEqual(new Set([topScore]));
   expect(
     topScore,
     'le score semé vient de la carte grattée, jamais recalculé',
   ).toBeGreaterThanOrEqual(DAY_SCORE);
-  for (const item of seeded) {
+  for (const item of leaders) {
     expect(item.card, 'une entrée du jour porte la carte gagnante').not.toBeNull();
     expect(item.card?.nom, 'la carte du jour vient du référentiel').toBe('Commune E2E MYTHIQUE 0');
   }
 
+  // Le joueur moins bien classé est rendu, après les deux ex æquo, sans badge.
+  const follower = day.items.find((item) => item.player.id === FOLLOWER_ID);
+  expect(follower, 'le joueur moins bien classé doit être rendu').toBeDefined();
+  expect(follower?.score).toBe(FOLLOWER_SCORE);
+  expect(follower?.rank, 'le suiveur n’est jamais premier').toBeGreaterThan(1);
+  const followerIndex = day.items.findIndex((item) => item.player.id === FOLLOWER_ID);
+  for (const leader of leaders) {
+    const leaderIndex = day.items.findIndex((item) => item.player.id === leader.player.id);
+    expect(leaderIndex, `« ${leader.player.id} » précède le suiveur`).toBeLessThan(followerIndex);
+  }
+
   await page.goto('/palmares?period=day');
-  await expect(page.getByRole('heading', { name: 'Le sommet du jour' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Le classement du jour' })).toBeVisible();
 
   const dayLabel = new Intl.DateTimeFormat('fr-FR', {
     weekday: 'long',
@@ -355,11 +377,11 @@ test('palmarès compétitif — le jour réunit les ex æquo du sommet', async (
     timeZone: 'UTC',
   }).format(new Date(`${day.day ?? ''}T00:00:00.000Z`));
   await expect(page.getByText(dayLabel, { exact: false })).toBeVisible();
-  await expect(page.getByText(/^\d+ joueurs? au sommet$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ joueurs? en compétition$/)).toBeVisible();
 
   const list = page
     .locator('section', {
-      has: page.getByRole('heading', { name: 'Le sommet du jour' }),
+      has: page.getByRole('heading', { name: 'Le classement du jour' }),
     })
     .last();
   await expect(list.locator('ol > li')).toHaveCount(day.items.length);
@@ -377,6 +399,28 @@ test('palmarès compétitif — le jour réunit les ex æquo du sommet', async (
       row.getByText(new Intl.NumberFormat('fr-FR').format(topScore), { exact: false }).first(),
     ).toBeVisible();
   }
+
+  // Le joueur moins bien classé est listé, et ne porte jamais l'or du sommet.
+  const followerRow = list.locator('ol > li', {
+    has: page.getByText(FOLLOWER_ID, { exact: true }),
+  });
+  await expect(followerRow, 'le suiveur doit figurer au classement du jour').toHaveCount(1);
+  await expect(followerRow.locator('[data-metal]'), 'seul le rang 1 porte l’or').toHaveCount(0);
+  await expect(
+    followerRow
+      .getByText(new Intl.NumberFormat('fr-FR').format(FOLLOWER_SCORE), { exact: false })
+      .first(),
+  ).toBeVisible();
+
+  // Le rang est écrit à côté du nom, en rang de compétition : les ex æquo
+  // partagent le numéro, et le suiveur porte celui qui suit les deux premiers.
+  for (const leader of leaders) {
+    const row = list.locator('ol > li', {
+      has: page.getByText(leader.player.pseudo, { exact: true }),
+    });
+    await expect(row.getByText(`#${leader.rank}`, { exact: true })).toBeVisible();
+  }
+  await expect(followerRow.getByText(`#${follower?.rank ?? 0}`, { exact: true })).toBeVisible();
 
   // Le badge du concours descend sur la planche du gagnant : le budget s'élargit
   // d'un seul nœud (le sceau), donc ≤ 19 sur une planche badgée, ≤ 18 sinon.
@@ -435,11 +479,11 @@ test('palmarès compétitif — le badge se lit sur la planche du gagnant du jou
   const dayPeriod = badgePeriodLabel('DAY', day.day ?? '');
 
   await page.goto('/palmares?period=day');
-  await expect(page.getByRole('heading', { name: 'Le sommet du jour' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Le classement du jour' })).toBeVisible();
 
   const list = page
     .locator('section', {
-      has: page.getByRole('heading', { name: 'Le sommet du jour' }),
+      has: page.getByRole('heading', { name: 'Le classement du jour' }),
     })
     .last();
   const winner = list.locator('ol > li', { has: page.getByText('e2e-podium-or', { exact: true }) });

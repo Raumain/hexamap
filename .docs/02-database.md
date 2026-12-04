@@ -1529,8 +1529,13 @@ export interface Database {
   pas sa couronne.
 - **Une entrée par joueur au classement**, à la semaine comme au jour : la déduplication précède le
   rang, et un joueur ne peut pas occuper deux places avec deux tableaux ou deux cartes.
-- **Tous les ex æquo du sommet du jour sont premiers** et touchent chacun `PALMARES_DAILY_ECUS` en
-  entier ; il n'existe ni rang 2 ni rang 3 quotidiens.
+- **Le jour affiche tous les joueurs, mais seuls les ex æquo du sommet sont payés.** L'onglet
+  « Le Jour » rend tous les joueurs ayant gratté le jour UTC, chacun avec sa meilleure carte, triés
+  par score décroissant et sans plafond ; le rang est un rang de compétition, affiché `#N` à côté du
+  nom.
+  Le règlement, lui, ne retient que les ex æquo du sommet (`DayCollection.winners`) : ils touchent
+  chacun `PALMARES_DAILY_ECUS` en entier et reçoivent l'or, et il n'existe ni rang 2 ni rang 3
+  quotidiens. Le joueur moins bien classé est visible sans jamais être récompensé.
 - **Le badge est unique par `(user_id, period_kind, period_label)`** : la clé primaire porte
   l'idempotence du trophée, et un règlement rejoué ne frappe pas deux fois.
 - **Le règlement d'une période est idempotent** : l'insertion de `palmares_settlements`
