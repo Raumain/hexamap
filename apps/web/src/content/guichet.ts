@@ -1,7 +1,7 @@
 import type { NotificationKind } from '@hexamap/shared';
 
 /**
- * Copie française du Guichet. Les neuf `kind` sont nommés ici, dans l'ordre
+ * Copie française du Guichet. Les dix `kind` sont nommés ici, dans l'ordre
  * d'affichage des sections : la salle ne décide d'aucun libellé.
  */
 export const GUICHIET = {
@@ -32,6 +32,7 @@ export const GUICHIET = {
     TRADE_ACCEPTED: 'Échanges acceptés',
     TRADE_DECLINED: 'Échanges refusés',
     TRADE_EXPIRED: 'Échanges expirés',
+    REFERRAL_REWARDED: 'Parrainages',
   } satisfies Record<NotificationKind, string>,
   actions: {
     markRead: 'Marquer comme lu',
@@ -59,6 +60,10 @@ export const GUICHIET = {
     TRADE_DECLINED: 'Votre échange a été refusé.',
     TRADE_WITHDRAWN: 'L’auteur a retiré sa proposition d’échange.',
     TRADE_EXPIRED: 'Votre échange a expiré sans réponse.',
+    REFERRAL_REWARDED: (pseudo: string, ecus: number, bonusCharges: number) =>
+      `${pseudo} a qualifié votre invitation : ${ecus} écus et ${bonusCharges} charge${
+        bonusCharges === 1 ? '' : 's'
+      } bonus.`,
     unknown: 'Un avis est arrivé au guichet.',
   },
   when: {

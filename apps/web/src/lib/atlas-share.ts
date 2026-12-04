@@ -549,6 +549,7 @@ function paintFooter(
   ctx: CanvasRenderingContext2D,
   tokens: ShareTokens,
   share: AtlasShare,
+  url: string,
   lineY: number,
   textTop: number,
 ): void {
@@ -560,7 +561,7 @@ function paintFooter(
   ctx.lineTo(center + 90, lineY);
   ctx.stroke();
 
-  const invitation = shareInvitation(share.pseudo, share.counts, window.location.origin);
+  const invitation = shareInvitation(share.pseudo, share.counts, url);
   ctx.font = bodyFont(400, 22);
   const lines = wrapCanvasText(ctx, invitation, SHARE_IMAGE_WIDTH - 2 * 130, 4);
   lines.forEach((line, index) => {
@@ -608,11 +609,17 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
  * Compose l'une des deux images 1080 × 1350 dans un canvas hors écran. Le
  * `devicePixelRatio` est ignoré : la sortie est exactement la constante
  * partagée, jamais une image deux fois plus grande sur un écran dense.
+ *
+ * `shareUrl` est l'adresse réellement partagée : le lien de parrainage du
+ * joueur quand il est connu, l'origine de la page sinon. Aucun module ne lit
+ * `window.location` ici, pour que l'image et le texte de partage restent
+ * d'accord.
  */
 export async function composeAtlasShareImage(
   kind: AtlasShareKind,
   share: AtlasShare,
   summary: AtlasSummary,
+  shareUrl: string,
 ): Promise<Blob> {
   const tokens = readShareTokens();
   await loadShareFonts();
@@ -641,12 +648,12 @@ export async function composeAtlasShareImage(
     ctx.drawImage(image, x, y, drawWidth, drawHeight);
 
     paintCountTiles(ctx, tokens, share, MAP_COUNTERS_TOP, 130);
-    paintFooter(ctx, tokens, share, MAP_FOOTER_LINE, MAP_FOOTER_TOP);
+    paintFooter(ctx, tokens, share, shareUrl, MAP_FOOTER_LINE, MAP_FOOTER_TOP);
   } else {
     paintHeader(ctx, tokens, ATLAS_SHARE.statsTitle, share.pseudo);
     paintCountTiles(ctx, tokens, share, STATS_TILES_TOP, STATS_TILES_HEIGHT);
     paintCompleteness(ctx, tokens, share);
-    paintFooter(ctx, tokens, share, STATS_FOOTER_LINE, STATS_FOOTER_TOP);
+    paintFooter(ctx, tokens, share, shareUrl, STATS_FOOTER_LINE, STATS_FOOTER_TOP);
   }
 
   return canvasToBlob(canvas);

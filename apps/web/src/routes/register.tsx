@@ -5,7 +5,9 @@ import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { HexSeal } from '../components/layout/hex-seal';
 import { TextField } from '../components/text-field';
+import { REFERRAL_ROOM } from '../content/referral';
 import { signUp } from '../lib/auth';
+import { claimPendingReferral, rememberReferralCode } from '../lib/referral';
 import { useInvalidateSession, useSession } from '../lib/session';
 
 export const Route = createFileRoute('/register')({
@@ -19,6 +21,9 @@ function RegisterPage() {
   const session = useSession();
   const invalidateSession = useInvalidateSession();
   const [formError, setFormError] = useState<string | null>(null);
+  // L’invitation d’arrivée est mémorisée au montage, une seule fois : la
+  // réclamation se fera après l’inscription, avec la session ouverte.
+  const [invitationCode] = useState(() => rememberReferralCode(window.location.search));
 
   const form = useForm({
     defaultValues: { pseudo: '', email: '', password: '', confirmPassword: '' },
@@ -39,6 +44,7 @@ function RegisterPage() {
         return;
       }
       invalidateSession();
+      await claimPendingReferral();
       await router.navigate({ to: '/' });
     },
   });
@@ -72,6 +78,11 @@ function RegisterPage() {
         <p className="mt-5 text-[15px] leading-relaxed text-ink-soft">
           Rejoignez Hexamap et commencez votre collection.
         </p>
+        {invitationCode !== null ? (
+          <p className="mt-3 rounded-[2px] border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
+            {REFERRAL_ROOM.registerInvite}
+          </p>
+        ) : null}
 
         <div className="mt-6 space-y-5">
           <FormError message={formError} />

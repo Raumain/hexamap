@@ -2,6 +2,7 @@ import {
   ATLAS_SHARE_KINDS,
   type AtlasShare,
   type AtlasShareKind,
+  referralLink,
   SHARE_IMAGE_MIME,
   SHARE_KIND_LABELS,
   shareDescription,
@@ -24,6 +25,7 @@ import {
   composeAtlasShareImage,
   sortShareRegions,
 } from '../lib/atlas-share';
+import { referralQueryOptions } from '../lib/referral';
 import { copyShareText, downloadImage, shareImage } from '../lib/share';
 import { outlineButtonClass, primaryButtonClass } from './ui/button-classes';
 import { OverlayPortal } from './ui/overlay-portal';
@@ -59,6 +61,11 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
   const panelId = useId();
   const share = useQuery(atlasShareQueryOptions());
   const summary = useQuery(atlasSummaryQueryOptions());
+  // Le même résumé que celui du Compte : TanStack déduplique. Tant qu'il n'est
+  // pas là — ou si la route échoue —, l'origine de la page reste le repli.
+  const referral = useQuery(referralQueryOptions());
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const shareUrl = referral.data ? referralLink(origin, referral.data.code) : origin;
 
   const [kind, setKind] = useState<AtlasShareKind>('MAP');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -93,7 +100,7 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
     blobRef.current = null;
 
     try {
-      const blob = await composeAtlasShareImage(kind, shareData, summaryData);
+      const blob = await composeAtlasShareImage(kind, shareData, summaryData, shareUrl);
       if (runRef.current !== run) return;
       const url = URL.createObjectURL(blob);
       if (objectUrlRef.current !== null) URL.revokeObjectURL(objectUrlRef.current);
@@ -105,7 +112,7 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
       if (runRef.current !== run) return;
       setStatus('error');
     }
-  }, [kind, shareData, summaryData]);
+  }, [kind, shareData, summaryData, shareUrl]);
 
   useEffect(() => {
     void composeNow();
@@ -124,7 +131,7 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
     if (blob === null || shareData === null) return;
 
     const file = new File([blob], shareFileName(kind), { type: SHARE_IMAGE_MIME });
-    const text = shareInvitation(shareData.pseudo, shareData.counts, window.location.origin);
+    const text = shareInvitation(shareData.pseudo, shareData.counts, shareUrl);
 
     setAnnouncement(null);
     const outcome = await shareImage(file, text, SHARE_KIND_LABELS[kind]);
