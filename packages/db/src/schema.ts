@@ -236,7 +236,8 @@ export type NotificationKind =
   | 'TRADE_OFFER'
   | 'TRADE_ACCEPTED'
   | 'TRADE_DECLINED'
-  | 'TRADE_EXPIRED';
+  | 'TRADE_EXPIRED'
+  | 'REFERRAL_REWARDED';
 
 export interface NotificationTable {
   id: Generated<string>;
@@ -317,6 +318,23 @@ export interface UserBadgeTable {
   earned_at: Generated<Date>;
 }
 
+/** Contrat `0026` — un code de partage unique par joueur, créé paresseusement. */
+export interface UserReferralCodeTable {
+  user_id: string;
+  code: string;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0026` — un filleul n'a qu'un parrain ; `rewarded_at` porte l'idempotence. */
+export interface ReferralTable {
+  referred_id: string;
+  referrer_id: string;
+  code: string;
+  created_at: Generated<Date>;
+  qualified_at: Date | null;
+  rewarded_at: Date | null;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -347,4 +365,6 @@ export interface Database {
   tableau_compositions: TableauCompositionTable;
   palmares_settlements: PalmaresSettlementTable;
   user_badges: UserBadgeTable;
+  user_referral_codes: UserReferralCodeTable;
+  referrals: ReferralTable;
 }
