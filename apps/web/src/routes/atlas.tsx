@@ -8,6 +8,7 @@ import type {
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AtlasShareButton } from '../components/atlas-share';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   ATLAS_ROOM,
@@ -279,9 +280,12 @@ function AtlasPage() {
     <section>
       <header>
         <p className="salon-eyebrow">{ATLAS_ROOM.eyebrow}</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {ATLAS_ROOM.title}
-        </h1>
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+          <h1 className="font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
+            {ATLAS_ROOM.title}
+          </h1>
+          <AtlasShareButton />
+        </div>
         <div className="brass-rule mt-5 w-24" />
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/70">
           {ATLAS_ROOM.subtitle}
