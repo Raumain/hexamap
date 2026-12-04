@@ -408,6 +408,24 @@ async function bonusOf(userId: string): Promise<number> {
   return row?.bonus_charges ?? 0;
 }
 
+async function readCurrency(userId: string): Promise<number> {
+  const row = await db
+    .selectFrom('user')
+    .select('currency')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  return row?.currency ?? 0;
+}
+
+async function readConfigNumber(key: string): Promise<number> {
+  const row = await db
+    .selectFrom('game_config')
+    .select('value')
+    .where('key', '=', key)
+    .executeTakeFirstOrThrow();
+  return Number(row.value);
+}
+
 beforeAll(async () => {
   await runMigrations(db);
   await seedReference();
@@ -778,7 +796,19 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
       playerInWeek(label, { region: 330, departement: 430, commune: 530, rue: 630 }),
     ]);
 
+    const currencyBefore = new Map<string, number>();
+    for (const player of podium) {
+      currencyBefore.set(player.userId, await readCurrency(player.userId));
+    }
+    const weeklyFirstEcus = await readConfigNumber('PALMARES_WEEKLY_ECUS_1');
+
     const firstRun = await settleWeek(db, label);
+
+    const currencyAfterFirst = new Map<string, number>();
+    for (const player of podium) {
+      currencyAfterFirst.set(player.userId, await readCurrency(player.userId));
+    }
+
     const secondRun = await settleWeek(db, label);
 
     expect(firstRun.settled).toBe(true);
@@ -801,6 +831,16 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
         .where('reason', '=', `PALMARES_WEEK:${label}`)
         .executeTakeFirstOrThrow();
       expect(delta.delta).toBe(deltas[index] ?? 0);
+
+      // `"user".currency` suit le grand-livre du règlement, et le second rejeu la fige.
+      const before = currencyBefore.get(player.userId) ?? 0;
+      const after = currencyAfterFirst.get(player.userId) ?? 0;
+      expect(after - before).toBe(deltas[index] ?? 0);
+      if (index === 0) {
+        expect(after - before).toBe(weeklyFirstEcus);
+      }
+      expect(await readCurrency(player.userId)).toBe(after);
+
       expect(await bonusOf(player.userId)).toBe(bonuses[index] ?? 0);
 
       const badges = await badgesOf(player.userId);
