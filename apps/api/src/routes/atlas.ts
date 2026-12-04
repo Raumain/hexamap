@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { authPlugin } from '../middleware/auth';
-import { loadAtlasDepartement, loadAtlasSummary } from '../services/atlas';
+import { loadAtlasDepartement, loadAtlasShare, loadAtlasSummary } from '../services/atlas';
 
 /**
  * Routes de l'atlas (salle L'Assemblage).
@@ -77,6 +77,43 @@ const errorSchema = t.Object(
   { additionalProperties: false },
 );
 
+const shareCategorySchema = t.Object(
+  { owned: t.Integer(), total: t.Integer() },
+  { additionalProperties: false },
+);
+
+const shareCountsSchema = t.Object(
+  {
+    region: shareCategorySchema,
+    departement: shareCategorySchema,
+    commune: shareCategorySchema,
+    rue: shareCategorySchema,
+  },
+  { additionalProperties: false },
+);
+
+const shareRegionSchema = t.Object(
+  {
+    code: t.String(),
+    nom: t.String(),
+    hasRegionCard: t.Boolean(),
+    departementsOwned: t.Integer(),
+    departementsTotal: t.Integer(),
+    communesOwned: t.Integer(),
+    communesTotal: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+
+const shareSchema = t.Object(
+  {
+    pseudo: t.Union([t.String(), t.Null()]),
+    counts: shareCountsSchema,
+    regions: t.Array(shareRegionSchema),
+  },
+  { additionalProperties: false },
+);
+
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const departementNotFound = {
@@ -95,6 +132,19 @@ export const atlasRoutes = new Elysia({ name: 'routes.atlas' })
     {
       response: {
         200: summarySchema,
+        401: errorSchema,
+      },
+    },
+  )
+  .get(
+    '/atlas/share',
+    async ({ user, status }) => {
+      if (!user) return status(401, unauthorized);
+      return loadAtlasShare(db, user.id);
+    },
+    {
+      response: {
+        200: shareSchema,
         401: errorSchema,
       },
     },
