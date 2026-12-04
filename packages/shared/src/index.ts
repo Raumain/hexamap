@@ -2,6 +2,7 @@ export * from './account';
 export * from './achievements';
 export * from './atelier';
 export * from './atlas';
+export * from './atlas-share';
 export * from './badges';
 export * from './charges';
 export * from './exemplaires';

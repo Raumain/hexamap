@@ -1,3 +1,5 @@
+import { formatShareCount, type ShareCounts } from '@hexamap/shared';
+
 const PERCENT_FORMAT = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
@@ -63,4 +65,71 @@ export function regionSummary(nom: string, departements: number, owned: number):
   const departementLabel = departements > 1 ? 'départements' : 'département';
   const ownedLabel = owned > 1 ? 'possédés' : 'possédé';
   return `${nom} : ${departements} ${departementLabel}, ${owned} ${ownedLabel}.`;
+}
+
+/** Un compteur de partage : sa clé, son libellé de tuile et ses deux noms. */
+export interface ShareTileCopy {
+  key: keyof ShareCounts;
+  label: string;
+  one: string;
+  many: string;
+}
+
+export interface AtlasShareCopy {
+  action: string;
+  modalTitle: string;
+  tabsLabel: string;
+  loading: string;
+  composing: string;
+  shareImage: string;
+  downloadImage: string;
+  close: string;
+  retry: string;
+  error: string;
+  statsTitle: string;
+  completenessTitle: string;
+  emptyRegions: string;
+  statusDownloadedCopied: string;
+  statusDownloaded: string;
+  tiles: readonly ShareTileCopy[];
+}
+
+/**
+ * Les libellés du partage de L'Atlas : aucun texte visible n'est écrit dans le
+ * composant ni dans le module de composition. `tiles` est la seule source de
+ * l'ordre des quatre compteurs, qui est celui de la phrase française.
+ */
+export const ATLAS_SHARE: AtlasShareCopy = {
+  action: 'Partager',
+  modalTitle: 'Partager L’Atlas',
+  tabsLabel: 'Images à partager',
+  loading: 'Chargement de vos données…',
+  composing: 'Composition de l’image…',
+  shareImage: 'Partager l’image',
+  downloadImage: 'Télécharger l’image',
+  close: 'Fermer',
+  retry: 'Réessayer',
+  error: 'L’image n’a pas pu être composée. Réessayez.',
+  statsTitle: 'Mes statistiques',
+  completenessTitle: 'Complétude par région',
+  emptyRegions: 'Aucune région référencée',
+  statusDownloadedCopied:
+    'Image téléchargée et texte copié : collez-les dans votre réseau préféré.',
+  statusDownloaded: 'Image téléchargée.',
+  tiles: [
+    { key: 'region', label: 'Régions', one: 'région', many: 'régions' },
+    { key: 'departement', label: 'Départements', one: 'département', many: 'départements' },
+    { key: 'commune', label: 'Communes', one: 'commune', many: 'communes' },
+    { key: 'rue', label: 'Rues', one: 'rue', many: 'rues' },
+  ],
+};
+
+/** « 3 régions · 12 départements · 245 communes · 1 402 rues », en DOM. */
+export function shareCountsLine(counts: ShareCounts): string {
+  return ATLAS_SHARE.tiles
+    .map((tile) => {
+      const value = counts[tile.key].owned;
+      return `${formatShareCount(value)} ${value > 1 ? tile.many : tile.one}`;
+    })
+    .join(' · ');
 }

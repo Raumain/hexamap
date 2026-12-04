@@ -2,6 +2,7 @@ import { type Database, sql } from '@hexamap/db';
 import {
   ATLAS_VIEWBOX,
   type AtlasDepartementDetail,
+  type AtlasShare,
   type AtlasSummary,
   type AtlasSummaryDepartement,
   type AtlasSummaryRegion,
@@ -24,6 +25,8 @@ type SummaryPayload = {
 };
 
 type DepartementPayload = AtlasDepartementDetail;
+
+type SharePayload = AtlasShare;
 
 export async function loadAtlasSummary(
   database: Kysely<Database>,
@@ -165,4 +168,101 @@ export async function loadAtlasDepartement(
   if (!payload) return null;
 
   return payload;
+}
+
+/**
+ * Le partage de L'Atlas : le pseudo et les compteurs, en **une seule** instruction.
+ *
+ * `owned` compte les `ref_code` distincts sans joindre le référentiel — une carte
+ * hors référentiel reste une carte possédée. Les agrégats par région, eux, passent
+ * par les jointures (`ref_departements`, `ref_communes`), comme `loadAtlasSummary`.
+ */
+export async function loadAtlasShare(
+  database: Kysely<Database>,
+  userId: string,
+): Promise<AtlasShare> {
+  const result = await database
+    .selectNoFrom([
+      sql<SharePayload>`(
+        with owned as (
+          select
+            (count(distinct ref_code) filter (where category = 'REGION'))::int as region,
+            (count(distinct ref_code) filter (where category = 'DEPARTEMENT'))::int as departement,
+            (count(distinct ref_code) filter (where category = 'COMMUNE'))::int as commune,
+            (count(distinct ref_code) filter (where category = 'RUE'))::int as rue
+          from user_cards
+          where user_id = ${userId}
+        ),
+        region_cards as (
+          select distinct ref_code as code
+          from user_cards
+          where user_id = ${userId} and category = 'REGION'
+        ),
+        departement_owned as (
+          select d.code_region as code, count(distinct uc.ref_code)::int as owned_count
+          from user_cards uc
+          join ref_departements d on d.code = uc.ref_code
+          where uc.user_id = ${userId} and uc.category = 'DEPARTEMENT'
+          group by d.code_region
+        ),
+        departement_totals as (
+          select code_region as code, count(*)::int as total_count
+          from ref_departements
+          group by code_region
+        ),
+        commune_owned as (
+          select c.code_region as code, count(distinct uc.ref_code)::int as owned_count
+          from user_cards uc
+          join ref_communes c on c.code_insee = uc.ref_code
+          where uc.user_id = ${userId} and uc.category = 'COMMUNE'
+          group by c.code_region
+        ),
+        commune_totals as (
+          select code_region as code, count(*)::int as total_count
+          from ref_communes
+          group by code_region
+        )
+        select json_build_object(
+          'pseudo', (select u.pseudo from "user" u where u.id = ${userId}),
+          'counts', json_build_object(
+            'region', json_build_object(
+              'owned', (select region from owned),
+              'total', (select count(*)::int from ref_regions)
+            ),
+            'departement', json_build_object(
+              'owned', (select departement from owned),
+              'total', (select count(*)::int from ref_departements)
+            ),
+            'commune', json_build_object(
+              'owned', (select commune from owned),
+              'total', (select count(*)::int from ref_communes)
+            ),
+            'rue', json_build_object(
+              'owned', (select rue from owned),
+              'total', (select count(*)::int from ref_odonymes)
+            )
+          ),
+          'regions', coalesce((
+            select json_agg(json_build_object(
+              'code', r.code,
+              'nom', r.nom,
+              'hasRegionCard', rc.code is not null,
+              'departementsOwned', coalesce(dop.owned_count, 0),
+              'departementsTotal', coalesce(dt.total_count, 0),
+              'communesOwned', coalesce(cop.owned_count, 0),
+              'communesTotal', coalesce(ct.total_count, 0)
+            ) order by r.code)
+            from ref_regions r
+            left join region_cards rc on rc.code = r.code
+            left join departement_owned dop on dop.code = r.code
+            left join departement_totals dt on dt.code = r.code
+            left join commune_owned cop on cop.code = r.code
+            left join commune_totals ct on ct.code = r.code
+          ), '[]'::json)
+        )
+      )`.as('payload'),
+    ])
+    .executeTakeFirstOrThrow();
+
+  return result.payload;
 }
