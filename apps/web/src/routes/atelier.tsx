@@ -17,7 +17,10 @@ import {
   confirmActionLabel,
   craftActionLabel,
   craftSuccessMessage,
+  elevatedLabel,
   missingLabel,
+  readCraftedTableaux,
+  tableauxUpdateMessage,
 } from '../content/atelier';
 import { exemplairesMark } from '../content/collection';
 import { CATEGORY_LABELS } from '../content/tickets';
@@ -42,6 +45,7 @@ const linkClass =
 interface Notice {
   tone: 'success' | 'error';
   message: string;
+  detail?: string;
 }
 
 const EMPTY_GROUPS: readonly CraftGroup[] = [];
@@ -118,6 +122,7 @@ function AtelierBody() {
     mutationFn: craftCards,
     onSuccess: (result) => {
       setConfirmingKey(null);
+      const detail = tableauxUpdateMessage(readCraftedTableaux(result));
       setNotice({
         tone: 'success',
         message: craftSuccessMessage({
@@ -126,6 +131,7 @@ function AtelierBody() {
           score: result.craftedCard.score,
           bonus: result.bonus,
         }),
+        ...(detail ? { detail } : {}),
       });
       void queryClient.invalidateQueries({ queryKey: atelierQueryKey });
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
@@ -151,12 +157,15 @@ function AtelierBody() {
 
       {notice ? (
         notice.tone === 'success' ? (
-          <p
+          <div
             role="status"
             className="rounded-sheet border border-brass/40 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-vellum"
           >
-            {notice.message}
-          </p>
+            <p>{notice.message}</p>
+            {notice.detail ? (
+              <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">{notice.detail}</p>
+            ) : null}
+          </div>
         ) : (
           <p
             role="alert"
@@ -324,6 +333,11 @@ function AtelierBody() {
                             </ul>
                           </div>
                         )}
+                        {group.blocked.tabled > 0 ? (
+                          <p className="text-sm leading-relaxed text-vellum/70">
+                            {elevatedLabel(group.blocked.tabled)}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </section>

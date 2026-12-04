@@ -59,7 +59,7 @@ export const ATELIER_RULE = {
   ).join(' → '),
   bonus: `La carte produite vaut le barème de son palier plus ${percentFormatter.format(CRAFT_BONUS_RATIO)} de la moyenne des scores détruits.`,
   ceiling: `${RARITY_LABELS[CRAFT_CEILING]} est le plafond : ${RARITY_LABELS[CRAFT_PROTECTED]} n’est jamais produit.`,
-  free: 'Seules les copies libres sont fondues : une carte en vente, engagée dans un troc ou posée dans une planche est écartée.',
+  free: 'Seules les copies libres sont fondues : une carte en vente ou engagée dans un troc est écartée. Une copie posée dans un tableau est consommable — la fonte élève son emplacement et réécrit le score du tableau.',
 } as const;
 
 export type CraftStatus = 'READY' | 'NEAR' | 'BLOCKED';
@@ -80,13 +80,16 @@ export interface CraftHoldCounts {
 export const CRAFT_HOLDS = {
   listed: { label: 'en vente', room: 'Mes Offres', to: '/market/mine' },
   traded: { label: 'dans un troc', room: 'Les Amis', to: '/friends' },
-  tabled: { label: 'dans une planche', room: 'La Planche', to: '/tableau' },
+  tabled: { label: 'dans un tableau', room: 'La Planche', to: '/tableau' },
 } as const;
 
 export type CraftHoldKey = keyof typeof CRAFT_HOLDS;
 
-/** Ordre d'affichage des retenues, indépendant de l'ordre des clés de l'objet. */
-export const CRAFT_HOLD_KEYS: readonly CraftHoldKey[] = ['listed', 'traded', 'tabled'];
+/**
+ * Les seules copies qui retiennent réellement la fonte. Une copie posée dans un
+ * tableau est consommable : la fonte l'élève, elle ne l'écarte pas.
+ */
+export const CRAFT_HOLD_KEYS: readonly CraftHoldKey[] = ['listed', 'traded'];
 
 export function missingLabel(missing: number): string {
   return missing === 1 ? 'Il manque 1 exemplaire.' : `Il manque ${missing} exemplaires.`;
@@ -105,6 +108,54 @@ export function blockedReasonLabel(blocked: CraftHoldCounts, missing: number): s
   return held.length > 0
     ? `Aucune fonte possible : ${held}. ${required}${gap}`
     : `Aucune fonte possible. ${required}${gap}`;
+}
+
+/** Une copie posée dans un tableau ne bloque pas la fonte : elle en sort élevée. */
+export function elevatedLabel(tabled: number): string {
+  if (tabled === 1) {
+    return 'Une copie posée dans un tableau sera élevée par la fonte.';
+  }
+  return `${tabled} copies posées dans un tableau seront élevées par la fonte.`;
+}
+
+export interface CraftedTableauUpdate {
+  readonly id: string;
+  readonly previousScore: number;
+  readonly score: number;
+}
+
+function isCraftedTableauUpdate(value: unknown): value is CraftedTableauUpdate {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('id' in value) || !('previousScore' in value) || !('score' in value)) return false;
+  return (
+    typeof value.id === 'string' &&
+    typeof value.previousScore === 'number' &&
+    typeof value.score === 'number'
+  );
+}
+
+/**
+ * Lit le champ `tableaux` du résultat de fonte sans dépendre de la version du
+ * contrat : si le serveur ne le rend pas encore, la garde rend un tableau vide.
+ */
+export function readCraftedTableaux(result: unknown): readonly CraftedTableauUpdate[] {
+  if (typeof result !== 'object' || result === null || !('tableaux' in result)) return [];
+  const updates: unknown = result.tableaux;
+  if (!Array.isArray(updates)) return [];
+  return updates.filter(isCraftedTableauUpdate);
+}
+
+export function tableauxUpdateMessage(updates: readonly CraftedTableauUpdate[]): string | null {
+  if (updates.length === 0) return null;
+  const head =
+    updates.length === 1 ? '1 tableau mis à jour' : `${updates.length} tableaux mis à jour`;
+  const scores = updates
+    .map(
+      (update) =>
+        `${numberFormatter.format(update.previousScore)} → ${numberFormatter.format(update.score)} pts`,
+    )
+    .join(', ');
+  return `${head} · ${scores}`;
 }
 
 export const ATELIER_ACTIONS = {
