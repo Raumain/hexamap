@@ -143,6 +143,30 @@ copie et prouve la branche. Aucune assertion n'a été supprimée.
 hors du navigateur : un robot social n'exécute pas le JavaScript, et la chaîne de rendu serveur
 n'existe pas.
 
+## Phase 47 — Le Parrainage (v2.4)
+
+**Statut : livrée sur `feat/v2-47-parrainage`, non fusionnée.** `ci:check` vert (**787
+spécifications**, 47 fichiers, 0 échec, 6 005 `expect()`, p95 du résumé d'Atlas **36,0 ms** pour
+200 ms) et banc E2E complet vert sur base neuve (**166 cas** : `chromium` 109, `pwa` 7, `Pixel 7`
+25, `iPhone 13` 25), dont les deux cas neufs du parrainage.
+
+**Objectif.** Chaque joueur reçoit un **lien de partage unique** (`/register?ref=CODE`). Quand un
+filleul inscrit par ce lien a **gratté au moins 6 tickets distincts**, le parrain touche **50 écus**
+et le filleul **1 charge bonus**, au plus **10 filleuls rémunérés par parrain et par mois UTC**.
+Aucun achat n'est requis ; `REFERRAL_PAYOUTS_ENABLED` coupe écus et charges sans rien retirer.
+
+**Décisions du titulaire (2026-12-04).** 50 écus par filleul (ni 25 ni 100), plafond de 10 par mois
+(et non aucun), cadeau au filleul : 1 charge bonus (et non 50 écus ni rien).
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le contrat | `.docs/02-database.md` §4.1/§4.6/§4.10/§4.14, `.docs/01-architecture.md` §2.8/§2.11, `.docs/07-roadmap-v2.md` |
+| 2 | le domaine pur | `packages/shared/src/referral.ts`, `packages/spec/src/referral.spec.ts` |
+| 3 | la migration | `0026_referral`, `packages/db/src/schema.ts`, `migrator.ts`, spec de rejeu |
+| 4 | l'API | `services/referral.ts`, `routes/referral.ts`, `routes/tickets.ts`, `services/config.ts`, spec |
+| 5 | le web | `routes/register.tsx`, `routes/compte.tsx`, `lib/referral.ts`, `lib/atlas-share.ts`, contenu |
+| 6 | le banc | `packages/e2e/tests/referral.spec.ts` |
+
 ## Preuves par vague
 
 Mesures faites **dans Docker**, sur la branche d'accumulation de chaque vague, par `ci:check`
@@ -221,6 +245,82 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-04 — Le Parrainage, le lien unique qui paie au sixième ticket
+
+Branche `feat/v2-47-parrainage`, partie de `main` (`bdc7d7b`, fusion de la phase 46). Rien n'est
+commité ; le découpage appartient au titulaire.
+
+**Trois décisions du titulaire, posées avant le code.** 50 écus par filleul qualifié — entre les 25
+prudents et les 100 attractifs —, un plafond de **10 filleuls rémunérés par mois UTC** (500 écus au
+plus), et **1 charge bonus pour le filleul** plutôt que 50 écus ou rien. Les trois vivent dans
+`game_config` (`REFERRAL_*`) et se règlent sans migration.
+
+**Le lien est unique parce qu'il est un code, pas une URL.** `user_referral_codes` est clé par
+`user_id` et porte un `code` unique de dix caractères, tiré d'un alphabet de 32 sans `l`, `o`, `0`
+ni `1` : un octet masqué à `31`, donc sans biais, et `32^10 ≈ 1,1·10^15` valeurs. Le code naît
+**paresseusement** au premier `GET /api/v1/referral` — un joueur qui ne partage pas ne consomme pas
+de ligne — et le lien est `/register?ref=<code>`.
+
+**L'attribution n'est pas un crochet d'authentification.** Better Auth n'expose que
+`user.create.before` ; l'inscription dépose le `?ref=` dans `sessionStorage`, puis le client appelle
+`POST /api/v1/referral/claim` avec la session ouverte. `referrals` est clé par `referred_id` : le
+premier code réclamé gagne, un second ne réécrit jamais l'attribution. L'auto-parrainage est refusé
+par le service **et** par un `CHECK`, et un compte plus vieux que sept jours ne peut plus réclamer.
+
+**La qualification est constatée au grattage.** `qualifyReferral` est appelée dans la transaction
+de `POST /tickets/:id/scratch`, après la révélation : elle compte
+`count(distinct ticket_reveals.ticket_id)` joint sur `tickets.user_id`, donc une carte achetée ou
+transférée ne compte pas. `qualified_at` n'est écrit qu'une fois, sous `FOR UPDATE`, et
+`rewarded_at` dans le même `update … where qualified_at is null`. La prime porte
+`REFERRAL:<referred_id>` derrière `currency_ledger_referral_uniq` : un rejeu ne paie pas deux fois.
+Au-delà du plafond mensuel, le filleul reste qualifié mais n'est jamais payé — pas de report, pas
+de dette. `REFERRAL_PAYOUTS_ENABLED = false` coupe les écus **et** la charge bonus, sans retirer un
+acquis.
+
+**Le filleul reçoit sa charge bonus dans la même transaction**, par `creditBonusCharges` : hors
+plafond, hors régénération, consommée avant le seau normal. Le parrain est prévenu dans Le Guichet
+par un dixième `kind`, `REFERRAL_REWARDED`.
+
+**Deux surfaces, aucune troisième.** La section « Parrainage » de `/compte` porte le lien, le
+bouton de copie, les compteurs (invités, qualifiés, primes du mois) et les règles ; le partage de
+`/atlas` remplace l'URL nue de ses deux images et de son texte par ce lien. Le filleul voit le
+bandeau « Vous arrivez par une invitation » avant que son compte n'existe.
+
+**Une seule spec existante touchée, et c'est le contrat qui a bougé.**
+`notifications.spec.ts` figeait neuf `kind` ; le dixième (`REFERRAL_REWARDED`) est documenté au
+§4.10 avant le code. Le test passe de neuf à dix, sans assertion affaiblie. `schema.ts`, le
+contenu et le `switch` du Guichet suivent, sinon le typecheck web échoue.
+
+**Un défaut trouvé par le test local, pas par la suite.** Le parrain ne voyait pas ses écus : la
+ligne `REFERRAL:<id>` de +50 était bien dans le grand-livre, mais `"user".currency` n'avait pas
+bougé (7 700 contre 7 750 de grand-livre). Or le solde affiché et le marché lisent cette colonne,
+pas le grand-livre. `qualifyReferral` insère désormais la ligne avec `.returning('id')` et
+n'incrémente la colonne **que si une ligne a réellement été écrite**, dans la même transaction — un
+rejeu ne recrédite rien. Le même oubli existait au Palmarès (`payLedger`, phase 44) : il est corrigé
+de la même façon, et deux assertions neuves prouvent que la colonne suit le grand-livre des deux
+côtés. La ligne de dev a été réconciliée (7 700 → 7 750). La charge bonus du filleul, elle, était
+bien versée : 7 tickets grattés en moins de deux minutes depuis 6 charges de départ prouvent qu'une
+septième charge — la bonus — a été consommée.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — **787 spécifications** sur 47 fichiers,
+0 échec (6 005 `expect()`), p95 du résumé d'Atlas **36,0 ms** pour 200 ms. Banc E2E complet sur base
+neuve (`down -v`, `up -d --build`), rejoué après le correctif : **166 cas, 0 échec** — `chromium` 109,
+`pwa` 7, `Pixel 7` 25, `iPhone 13` 25 — dont « le lien unique est affiché dans le compte » et « un
+compte neuf réclamé depuis le lien », rejoués `--repeat-each=2` (4/4).
+
+**Captures relues (règle 10)**, dans `.docs/sessions/parrainage/captures/` :
+`parrainage-1280.png`, `parrainage-390.png`, `inscription-ref-390.png`. Le lien complet, les trois
+compteurs (« 1 filleul invité », « 0 filleul qualifié », « 0 prime sur 10 ce mois-ci ») et les
+quatre règles se lisent à 1280 px ; à 390 px, le lien se replie sans débordement ; l'inscription
+affiche le bandeau d'invitation au-dessus des champs.
+
+**Écarts consignés.** L'API ne rend pas `monthlyCap` : le web le dérive de
+`rewardedThisMonth + remainingThisMonth`, et le contrat ne promet que le solde restant. Une
+réclamation refusée est silencieuse pour le joueur — le compte est créé, l'attribution est perdue —
+parce que rien ne doit bloquer l'inscription. Enfin la récompense est en écus, alors que
+`.docs/06-cadre-juridique.md` recommande cartes ou charges : la boutique est fermée, aucun achat
+n'est requis, et le plafond mensuel borne l'écart.
 
 ### 2026-12-04 — Le Partage de L'Atlas
 
