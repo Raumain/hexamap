@@ -290,12 +290,17 @@ create table tableaux (
 create index tableaux_user_idx on tableaux (user_id);
 ```
 
-- **`score` est écrit une seule fois, à la soumission**, par `evaluateTableau` de
-  `packages/shared` appelé côté serveur dans la transaction de `POST /api/v1/tableaux`. Aucune
-  formule n'est recopiée dans `apps/` : la colonne reçoit le `total` que la route renvoie déjà.
-- **`score` n'est jamais recalculé** — ni par le classement hebdomadaire, ni par une route de
-  modification. C'est la valeur figée qui fait foi, y compris si `user_cards.score` changeait
-  après coup.
+- **`score` est écrit à chaque écriture de la composition** : `POST /api/v1/tableaux`,
+  `PATCH /api/v1/tableaux/:id` et la fonte de L'Atelier. Les trois appellent `evaluateTableau` de
+  `packages/shared` côté serveur dans leur transaction. Aucune formule n'est recopiée dans
+  `apps/` : la colonne reçoit le `total` rendu par la fonction partagée.
+- **La fonte réécrit `score`, aucune lecture ne le recalcule.** Quand L'Atelier consomme une carte
+  citée par un tableau du joueur, la carte produite — même catégorie, même `ref_code`, rareté
+  supérieure — reprend l'emplacement, et le score est recalculé dans la même transaction. Un
+  tableau d'une **semaine close** est réglé (`settleWeek`) **avant** d'être réécrit : le versement
+  est figé, la liste historique, elle, se relit depuis `tableaux.score`. Ni le classement
+  hebdomadaire, ni `GET /tableaux`, ni la vitrine ne recalculent la colonne : c'est toujours la
+  valeur écrite qui fait foi.
 - **`0` est réservé aux insertions directes de test.** Six sites hors phase insèrent un tableau
   sans fournir de score (les specs `tableaux`, `profile`, `atelier`, `account` ×2 et la fixture
   `vitrine`) : le défaut les laisse fonctionner, et aucun chemin de production n'écrit `0`. La
@@ -1332,10 +1337,11 @@ export interface Database {
 - Un utilisateur a au plus **un ticket `ACTIVE`** (index unique partiel).
 - `treasure_index ∈ [0, 15]`.
 - `distance = |L1 - L2| + |C1 - C2| ∈ [0, 6]`.
-- **Le score d'un tableau est figé à chaque écriture** dans `tableaux.score` : `POST` **et**
-  `PATCH` appellent `evaluateTableau` une seule fois, dans leur transaction. Aucune lecture ne
-  recalcule ce total, et la période reste portée par `created_at` — une modification ne déplace pas
-  un tableau d'une semaine à l'autre.
+- **Le score d'un tableau est figé à chaque écriture** dans `tableaux.score` : `POST`, `PATCH` et
+  la fonte de L'Atelier appellent `evaluateTableau` une seule fois, dans leur transaction. Aucune
+  lecture ne recalcule ce total, et la période reste portée par `created_at` — une modification ou
+  une fonte ne déplace pas un tableau d'une semaine à l'autre. Une fonte qui touche un tableau d'une
+  semaine close réclame d'abord son règlement (`settleWeek`), donc le versement ne bouge pas.
 - **Le classement hebdomadaire retient une entrée par joueur**, son meilleur tableau **éligible**
   de la semaine, ordonné `score desc, created_at asc, id asc`, en SQL, en une seule implémentation
   serveur. Le rang est la position 1..N et le navigateur ne trie jamais.

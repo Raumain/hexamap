@@ -20,7 +20,7 @@ distinguent de la phase 41.
 | Surface | un panneau dans Le Cadastre | une **salle** `/atelier` + un lien depuis Le Cadastre |
 | Score produit | `EDITION_SCORE[palier]` seul | `EDITION_SCORE[palier] + bonus de fonte` |
 | Consommation | tout le groupe (6 → 1 carte) | **exactement 3** par action |
-| Cartes engagées | une copie engagée bloque le groupe | les copies engagées sont **écartées**, on fond 3 copies libres |
+| Cartes engagées | une copie engagée bloque le groupe | seules la vente et le troc écartent ; une copie d'un tableau est **consommée et remplacée** (révision du 2026-12-04) |
 | Plafond | `LÉGENDAIRE`, jamais `MYTHIQUE` | inchangé |
 | Marque visuelle | aucune | un **sceau de fonte** — pastille d'oxyde et hexagone de vélin — sur les cartes fondues |
 
@@ -120,14 +120,14 @@ provenance visible.
 
 ## 5. Les copies consommées
 
-Une copie n'est **pas** consommable dans quatre cas. Les trois premiers sont des exclusivités
-réelles portées par la base ; le quatrième protège un document déjà soumis.
+Une copie n'est **pas** consommable dans deux cas, et ce sont deux exclusivités réelles portées
+par la base :
 
 | État de la copie | Consommable ? | Pourquoi |
 | :--- | :--- | :--- |
 | `locked = true` ou annonce `OPEN` | non | une carte en vente ne peut pas disparaître (index partiel `market_listings_open_card_idx`) |
 | offre de troc `PENDING`, offerte ou demandée | non | index partiels `trade_offers_*_pending_idx` |
-| présente dans un `tableaux` | non | la suppression viderait un emplacement déjà soumis (`on delete set null`) |
+| posée dans un `tableaux` | **oui** | la carte produite reprend l'emplacement et le score est réécrit (§5.1) |
 | libre | oui | |
 
 Le serveur prend les **3 copies libres les plus anciennes** (`acquired_at, id`). Il n'échoue que
@@ -135,10 +135,36 @@ s'il n'en trouve pas trois : `409 CARD_ENGAGED`, avec un message qui dit combien
 pourquoi. Un joueur qui possède huit copies dont deux en vente fond normalement — ce que la
 phase 41 interdisait.
 
-**Écart avec la phase 41, assumé :** l'ancienne règle refusait tout groupe touché par un tableau,
-alors que `.docs/01-architecture.md` §2.5 dit qu'une carte peut appartenir à **autant de tableaux
-que le joueur le souhaite**. Refuser sur cette base contredisait le modèle ; écarter les copies
-engagées le respecte.
+**Révision du 2026-12-04.** La phase 41 puis la réouverture de l'Atelier refusaient une copie
+citée par un `tableaux`, parce que sa suppression viderait un emplacement déjà soumis
+(`on delete set null`). Le refus contredisait `.docs/01-architecture.md` §2.5, qui autorise une
+carte à appartenir à autant de tableaux que le joueur le souhaite, et il bloquait la fonte d'un
+doublon pour une raison de présentation. La fonte **élève** désormais l'emplacement au lieu de le
+vider.
+
+### 5.1 La copie d'un tableau est élevée, pas détruite
+
+La carte produite a **la même catégorie et le même `ref_code`** que les trois copies consommées :
+elle est donc, par construction, compatible avec l'emplacement qu'occupait chacune. La fonte, dans
+sa transaction :
+
+1. identifie les tableaux **du joueur** qui citent une copie consommée (`region_card_id`,
+   `departement_card_id`, `commune_card_id` ou `rue_card_id`), verrouillés `FOR UPDATE` ;
+2. règle (`settleWeek`, idempotent) toute **semaine close** concernée, avant toute réécriture ;
+3. remplace l'emplacement par la carte produite, et **réécrit `tableaux.score`** avec
+   `evaluateTableau`, comme le fait un `PATCH` ;
+4. réenregistre la composition élevée (`registerComposition`) et lui transmet la couronne de
+   l'ancienne composition, si elle en portait une.
+
+Le tableau reste donc **complet** : pas de trou, pas de `null`, pas de `PATCH` refusé. Son score
+monte, puisque la rareté produite est strictement supérieure. La période ne bouge pas :
+`created_at` est inchangé, et un tableau d'une semaine close est payé au score qu'il avait avant la
+fonte. Seule la liste historique du Palmarès, qui se recalcule depuis `tableaux.score`, peut
+afficher la carte élevée — le versement, lui, est figé.
+
+**Hors périmètre, consigné :** une carte d'un **autre** joueur ne peut pas être élevée ; le filet
+reste `on delete set null`, et la vente ou le troc d'une carte posée dans un tableau n'est pas
+traité par cette révision (le score figé survit à la sortie de la carte, défaut connu).
 
 ## 6. L'API
 
@@ -156,9 +182,17 @@ GET  /api/v1/atelier
        summary = { ready, near, blocked }
 
 POST /api/v1/atelier/craft   { category, refCode, rarity }
-     → 201 { craftedCard, consumed: 3, remaining, bonus }
+     → 201 { craftedCard, consumed: 3, remaining, bonus,
+             tableaux: [{ id, previousScore, score }] }
      → 401 UNAUTHORIZED · 409 CRAFT_NOT_ENOUGH · 409 CRAFT_CEILING · 409 CARD_ENGAGED
 ```
+
+- `free` compte désormais les copies posées dans un tableau : `blocked.tabled` reste rendu, mais
+  il est **informatif** — il dit combien d'emplacements la fonte va élever, il ne retient plus la
+  grappe. Seuls `listed` et `traded` bloquent encore.
+- `tableaux` est vide quand aucune copie consommée n'était posée, et contient sinon chaque tableau
+  élevé avec son score avant et après. Le résultat s'annonce dans la salle (« 1 tableau mis à
+  jour »), jamais dans une planche.
 
 - `NEAR` = deux copies, `missing: 1`. C'est ce qui garde la salle vivante quand rien n'est
   fusible : elle montre la grappe la plus proche.
@@ -272,6 +306,11 @@ pour le crédit du blason). La vérité sémantique reste le champ `source` de l
    de bord.
 4. **Le total de cartes baisse** (3 → 1). Les médailles déjà obtenues restent acquises ; seule la
    progression des seuils de collection ralentit. Accepté.
+5. **La fonte touche un document soumis.** Élever un tableau change son score, donc sa place au
+   classement de sa semaine. La parade est le règlement forcé de la semaine close : le versement
+   est figé avant la réécriture. Le prix est assumé — la liste historique d'une semaine déjà
+   close peut montrer la carte élevée, jamais un versement différent. Une fonte reste une action
+   rare et coûteuse (trois copies), ce qui borne la surface.
 
 ## 10. Ce qui n'est pas retenu
 
