@@ -4,14 +4,25 @@ import {
   CRAFT_THRESHOLD,
   craftedScore,
   craftGroupKey,
+  currentWeekLabel,
   EDITION_SCORE,
+  evaluateTableau,
   nextCraftRarity,
   RARITY,
+  weekLabelAt,
 } from '@hexamap/shared';
 import type { Transaction } from 'kysely';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
+import { settleWeek } from './palmares-settlement';
+import {
+  type CardRow,
+  registerComposition,
+  resolveGeography,
+  type SelectedCards,
+  signatureOfSelected,
+} from './tableaux';
 
 /**
  * L'Atelier — les grappes de doublons et la fonte.
@@ -54,9 +65,10 @@ export interface CraftGroupView {
   /** Copies libres — la seule valeur qui fait foi pour la fonte. */
   free: number;
   /**
-   * `blocked` peut recouvrir ses trois compteurs : une carte verrouillée *et*
-   * posée dans un tableau compte dans `listed` et dans `tabled`. Seul `free`
-   * fait foi — il exclut l'union des trois engagements, jamais une somme.
+   * `blocked` recouvre `listed` et `traded` : une carte verrouillée *et* dans un
+   * troc compte dans les deux. Seul `free` fait foi — il exclut `listed` et
+   * `traded`, jamais une somme. `tabled` compte les copies **libres** posées dans
+   * un tableau : ce sont exactement les emplacements que la fonte va élever.
    */
   blocked: { listed: number; traded: number; tabled: number };
   status: CraftGroupStatus;
@@ -84,6 +96,13 @@ export interface CraftedCardView {
   locked: boolean;
 }
 
+/** Un tableau du joueur dont un emplacement a été élevé par la fonte. */
+export interface CraftedTableauUpdate {
+  id: string;
+  previousScore: number;
+  score: number;
+}
+
 export interface CraftResult {
   craftedCard: CraftedCardView;
   consumed: number;
@@ -91,6 +110,8 @@ export interface CraftResult {
   remaining: number;
   /** `score − EDITION_SCORE[palier cible]`. */
   bonus: number;
+  /** Tableaux élevés, ordre stable par `id` ; vide quand aucune copie n'y était posée. */
+  tableaux: CraftedTableauUpdate[];
 }
 
 /** Ligne d'agrégat rendue par le SQL de `listCraftGroups`. */
@@ -154,13 +175,13 @@ export async function listCraftGroups(userId: string): Promise<CraftGroupsView> 
     )
     select category, ref_code, rarity,
       (count(*))::int as total,
-      (count(*) filter (where not listed and not traded and not tabled))::int as free,
+      (count(*) filter (where not listed and not traded))::int as free,
       (count(*) filter (where listed))::int as listed,
       (count(*) filter (where traded))::int as traded,
-      (count(*) filter (where tabled))::int as tabled,
+      (count(*) filter (where tabled and not listed and not traded))::int as tabled,
       coalesce(
         (array_agg(score order by acquired_at, id)
-          filter (where not listed and not traded and not tabled))[1:3],
+          filter (where not listed and not traded))[1:3],
         '{}'
       ) as base_scores,
       avg(score)::float8 as group_mean
@@ -262,9 +283,9 @@ interface Engagements {
 }
 
 /**
- * Les trois exclusivités, lues pour un lot de copies déjà verrouillées.
- * `listed` inclut le verrou de vente (`locked`) et l'annonce ouverte : les deux
- * empêchent la disparition de la carte.
+ * Les engagements d'un lot de copies déjà verrouillées. `listed` inclut le
+ * verrou de vente (`locked`) et l'annonce ouverte ; `tabled` est relevé pour
+ * l'information de la salle, mais une copie posée dans un tableau reste libre.
  */
 async function loadEngagements(
   trx: Exec,
@@ -368,10 +389,7 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
     const engagements = await loadEngagements(trx, ids, lockedIds);
 
     const free = copies.filter(
-      (copy) =>
-        !engagements.listed.has(copy.id) &&
-        !engagements.traded.has(copy.id) &&
-        !engagements.tabled.has(copy.id),
+      (copy) => !engagements.listed.has(copy.id) && !engagements.traded.has(copy.id),
     );
 
     if (free.length < CRAFT_THRESHOLD) {
@@ -380,16 +398,73 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
         409,
         'CARD_ENGAGED',
         `Il faut ${CRAFT_THRESHOLD} exemplaires libres : ${count(engagements.listed)} en vente, ` +
-          `${count(engagements.traded)} en troc, ${count(engagements.tabled)} dans un tableau.`,
+          `${count(engagements.traded)} en troc.`,
       );
     }
 
     // Les trois plus anciennes copies libres : exactement celles dont
-    // `listCraftGroups` annonce le score.
+    // `listCraftGroups` annonce le score. Une copie posée dans un tableau est
+    // libre : son emplacement sera élevé, pas vidé.
     const consumed = free.slice(0, CRAFT_THRESHOLD);
     const consumedIds = consumed.map((copy) => copy.id);
+    const consumedSet = new Set(consumedIds);
 
-    await trx.deleteFrom('user_cards').where('id', 'in', consumedIds).execute();
+    const touched = await trx
+      .selectFrom('tableaux')
+      .select([
+        'id',
+        'region_card_id',
+        'departement_card_id',
+        'commune_card_id',
+        'rue_card_id',
+        'score',
+        'created_at',
+      ])
+      .where('user_id', '=', userId)
+      .where((eb) =>
+        eb.or([
+          eb('region_card_id', 'in', consumedIds),
+          eb('departement_card_id', 'in', consumedIds),
+          eb('commune_card_id', 'in', consumedIds),
+          eb('rue_card_id', 'in', consumedIds),
+        ]),
+      )
+      .orderBy('id')
+      .forUpdate()
+      .execute();
+
+    // Une semaine close est réglée avant toute réécriture : le versement est figé.
+    const currentLabel = currentWeekLabel();
+    const closedLabels = [...new Set(touched.map((tableau) => weekLabelAt(tableau.created_at)))]
+      .filter((label) => label < currentLabel)
+      .sort();
+    for (const label of closedLabels) {
+      await settleWeek(trx, label);
+    }
+
+    // Les cartes des quatre emplacements, lues **avant** substitution.
+    const touchedCardIds = [
+      ...new Set(
+        touched
+          .flatMap((tableau) => [
+            tableau.region_card_id,
+            tableau.departement_card_id,
+            tableau.commune_card_id,
+            tableau.rue_card_id,
+          ])
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    const cardRows: CardRow[] =
+      touchedCardIds.length === 0
+        ? []
+        : await trx
+            .selectFrom('user_cards')
+            .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+            .where('id', 'in', touchedCardIds)
+            .where('user_id', '=', userId)
+            .execute();
+    const cardsById = new Map(cardRows.map((row) => [row.id, row]));
 
     const created = await trx
       .insertInto('user_cards')
@@ -404,19 +479,123 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
         ),
         source: 'CRAFT',
       })
-      .returning([
-        'id',
-        'category',
-        'ref_code',
-        'rarity',
-        'score',
-        'acquired_at',
-        'source',
-        'locked',
-      ])
+      .returningAll()
       .executeTakeFirstOrThrow();
 
-    return { created, remaining: free.length - CRAFT_THRESHOLD };
+    const produced: CardRow = {
+      id: created.id,
+      category: created.category,
+      ref_code: created.ref_code,
+      score: created.score,
+      rarity: created.rarity,
+      locked: created.locked,
+    };
+
+    // La carte produite reprend l'emplacement de chaque copie consommée, avant
+    // que celle-ci ne soit supprimée : le tableau reste complet.
+    await trx
+      .updateTable('tableaux')
+      .set({ region_card_id: produced.id })
+      .where('user_id', '=', userId)
+      .where('region_card_id', 'in', consumedIds)
+      .execute();
+    await trx
+      .updateTable('tableaux')
+      .set({ departement_card_id: produced.id })
+      .where('user_id', '=', userId)
+      .where('departement_card_id', 'in', consumedIds)
+      .execute();
+    await trx
+      .updateTable('tableaux')
+      .set({ commune_card_id: produced.id })
+      .where('user_id', '=', userId)
+      .where('commune_card_id', 'in', consumedIds)
+      .execute();
+    await trx
+      .updateTable('tableaux')
+      .set({ rue_card_id: produced.id })
+      .where('user_id', '=', userId)
+      .where('rue_card_id', 'in', consumedIds)
+      .execute();
+
+    const selectedOf = (
+      tableau: (typeof touched)[number],
+      replacement: CardRow | null,
+    ): SelectedCards => {
+      const pick = (id: string | null): CardRow | null => {
+        if (id === null) return null;
+        if (replacement !== null && consumedSet.has(id)) return replacement;
+        return cardsById.get(id) ?? null;
+      };
+      return {
+        region: pick(tableau.region_card_id),
+        departement: pick(tableau.departement_card_id),
+        commune: pick(tableau.commune_card_id),
+        rue: pick(tableau.rue_card_id),
+      };
+    };
+
+    const tableaux: CraftedTableauUpdate[] = [];
+    const crowns = new Map<string, string>();
+
+    for (const tableau of touched) {
+      const before = selectedOf(tableau, null);
+      const after = selectedOf(tableau, produced);
+
+      // La géographie ne change pas (même catégorie, même `ref_code`) ; le score, si.
+      const geography = await resolveGeography(trx, after);
+      const evaluation = evaluateTableau(
+        {
+          region: after.region?.score ?? 0,
+          departement: after.departement?.score ?? 0,
+          commune: after.commune?.score ?? 0,
+          rue: after.rue?.score ?? 0,
+        },
+        geography,
+      );
+
+      await trx
+        .updateTable('tableaux')
+        .set({ score: evaluation.total })
+        .where('id', '=', tableau.id)
+        .where('user_id', '=', userId)
+        .execute();
+
+      tableaux.push({ id: tableau.id, previousScore: tableau.score, score: evaluation.total });
+
+      await registerComposition(trx, userId, after);
+
+      const oldSignature = signatureOfSelected(before);
+      const newSignature = signatureOfSelected(after);
+      if (oldSignature !== newSignature) crowns.set(oldSignature, newSignature);
+    }
+
+    // La couronne de la composition ancienne est transmise à la composition élevée.
+    for (const [oldSignature, newSignature] of crowns) {
+      const row = await trx
+        .selectFrom('tableau_compositions')
+        .select('last_crowned_period')
+        .where('user_id', '=', userId)
+        .where('signature', '=', oldSignature)
+        .executeTakeFirst();
+      const crown = row?.last_crowned_period ?? null;
+      if (crown === null) continue;
+
+      await trx
+        .updateTable('tableau_compositions')
+        .set({ last_crowned_period: crown })
+        .where('user_id', '=', userId)
+        .where('signature', '=', newSignature)
+        .where((eb) =>
+          eb.or([eb('last_crowned_period', 'is', null), eb('last_crowned_period', '<', crown)]),
+        )
+        .execute();
+    }
+
+    // Les copies consommées ne disparaissent qu'après les écritures.
+    await trx.deleteFrom('user_cards').where('id', 'in', consumedIds).execute();
+
+    return { created, remaining: free.length - CRAFT_THRESHOLD, tableaux };
   });
 
   const row = crafted.created;
@@ -444,5 +623,6 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
     consumed: CRAFT_THRESHOLD,
     remaining: crafted.remaining,
     bonus: row.score - EDITION_SCORE[row.rarity],
+    tableaux: crafted.tableaux,
   };
 }

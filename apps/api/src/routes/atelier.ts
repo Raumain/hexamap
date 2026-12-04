@@ -90,12 +90,22 @@ const craftBodySchema = t.Object(
   { additionalProperties: false },
 );
 
+const craftedTableauSchema = t.Object(
+  {
+    id: t.String({ format: 'uuid' }),
+    previousScore: t.Integer(),
+    score: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+
 const craftResultSchema = t.Object(
   {
     craftedCard: cardSchema,
     consumed: t.Integer(),
     remaining: t.Integer(),
     bonus: t.Integer(),
+    tableaux: t.Array(craftedTableauSchema),
   },
   { additionalProperties: false },
 );
@@ -158,6 +168,7 @@ export const atelierRoutes = new Elysia({ name: 'routes.atelier', prefix: '/atel
           consumed: result.consumed,
           remaining: result.remaining,
           bonus: result.bonus,
+          tableaux: result.tableaux,
         };
       } catch (error) {
         if (error instanceof HttpError) {

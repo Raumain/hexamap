@@ -74,6 +74,37 @@ p95 du résumé d'Atlas 21,2 ms) et banc E2E complet vert sur base neuve (**155 
 `pwa` 7, `Pixel 7` 25, `iPhone 13` 25), 0 échec, 0 instable. Détail, écarts et défaut consigné dans
 `.docs/sessions/palmares-competitif/{plan,review,journal}.md`.
 
+## Phase 45 — La fonte élève l'emplacement (v2.2)
+
+**Statut : livrée sur `feat/v2-45-fonte-eleve-tableau`, non fusionnée.** Une copie posée dans un
+tableau n'est plus « engagée » pour L'Atelier : la fonte la consomme, et la carte produite — même
+catégorie, même `ref_code`, rareté supérieure — reprend l'emplacement dans tous les tableaux du
+joueur qui la citaient. Le score du tableau est réécrit par `evaluateTableau` dans la transaction,
+la composition élevée est réenregistrée et hérite de la couronne, et un tableau d'une semaine close
+est réglé (`settleWeek`) avant la réécriture.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le contrat | `.docs/01-architecture.md` §2.5/§2.10, `.docs/02-database.md` §4.4/§7.1, `.docs/11-atelier.md` §5/§5.1/§6/§9 |
+| 2 | l'API et la fonte | `services/atelier.ts`, `routes/atelier.ts` (`tableaux`), `services/palmares-settlement.ts` (garde `isTransaction`) |
+| 3 | les spécifications | `packages/spec/src/atelier-api.spec.ts` (trois cas réécrits, deux cas neufs) |
+| 4 | l'écran | `apps/web/src/routes/atelier.tsx`, `content/atelier.ts` |
+| 5 | le banc | `packages/e2e/fixtures/atelier-fixture.ts`, `tests/atelier.spec.ts` |
+
+**Mesures, dans Docker.** `ci:check` vert aux cinq étapes — lint, typecheck, base, **740
+spécifications** sur 43 fichiers, 0 échec, p95 du résumé d'Atlas **14,8 ms** pour 200 ms. Banc E2E
+complet sur base neuve (`down -v`, `up -d --build`, `run --rm playwright`) : **157 cas, 0 échec,
+0 instable** — `chromium` 100, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25.
+
+**Défaut trouvé et corrigé.** `settleWeek(trx, …)` promettait d'exécuter en ligne dans une
+transaction existante, mais son garde `exec instanceof Kysely` est vrai pour un `Transaction`
+(Kysely 0.29 la fait hériter de `Kysely`) : il tentait une transaction imbriquée, que Kysely
+refuse. Le garde lit désormais `!exec.isTransaction`.
+
+**Ce qui n'est pas traité.** La vente ou le troc d'une carte posée dans un tableau n'est pas
+corrigé : la carte quitte la collection, l'emplacement se vide (`on delete set null`) et
+`tableaux.score` reste figé — défaut antérieur, hors périmètre de cette phase.
+
 ## Preuves par vague
 
 Mesures faites **dans Docker**, sur la branche d'accumulation de chaque vague, par `ci:check`
@@ -152,6 +183,51 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-04 — La fonte élève l'emplacement du tableau
+
+Branche `feat/v2-45-fonte-eleve-tableau`, partie de `main` (`202a4f8`), qui porte tout le travail
+v2 : `v2` local est 21 commits derrière et 0 devant, donc partir de `v2` aurait ressuscité un état
+ancien. Rien n'est commité ; le découpage appartient au titulaire.
+
+**Le diagnostic a corrigé la prémisse.** Le code ne verrouille pas les cartes d'un tableau
+(`locked` reste réservé à la vente) : c'est **L'Atelier seul** qui les refusait, et le marché comme
+le troc ne vérifient pas l'appartenance à un tableau. Le défaut était donc double — la fonte
+bloquée, et une carte de tableau vendable qui laisse `tableaux.score` figé. La phase corrige le
+premier, pas le second, sur décision explicite.
+
+**La règle livrée.** Une copie posée dans un tableau est libre. La carte produite a la même
+catégorie et le même `ref_code` que les trois copies consommées : elle reprend l'emplacement dans
+tous les tableaux **du joueur** qui la citaient, `tableaux.score` est réécrit par `evaluateTableau`
+dans la transaction, la composition élevée est réenregistrée et hérite de `last_crowned_period` —
+sinon une fonte permettrait de rejouer le combo sans attendre `S+2`. Un tableau d'une **semaine
+close** est réglé (`settleWeek`) avant la réécriture : le versement est figé, la liste historique
+se relit depuis `tableaux.score`.
+
+**Défaut trouvé par la spec.** `settleWeek(trx, …)` promettait d'exécuter en ligne dans une
+transaction existante ; son garde `exec instanceof Kysely` est vrai pour un `Transaction` (Kysely
+0.29 la fait hériter de `Kysely`), donc il lançait une transaction imbriquée que Kysely refuse. Le
+cas de la semaine close l'a vu rouge en `500`. Le garde lit désormais `!exec.isTransaction`.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 403 fichiers, typecheck, base,
+**740 spécifications** sur 43 fichiers, 0 échec (4 961 `expect()`), p95 du résumé d'Atlas **14,8 ms**
+pour un seuil de 200 ms. Un premier passage a laissé l'étape 5 expirer à 30 s — le défaut de
+contention déjà consigné : le test rejoué seul mesure **74,2 ms**. Banc E2E complet sur base neuve
+(`down -v`, `up -d --build`, `run --rm playwright`) : **157 cas, 0 échec, 0 instable** — `chromium`
+100, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25, dont le cas neuf « la fonte élève la carte d'un
+tableau ».
+
+**Vérifié dans un navigateur (règle 10).** `packages/e2e/test-results/atelier-tableau-eleve.png`,
+prise par le cas neuf après la fonte à 1280 px : la règle dit qu'une copie de tableau est
+consommable, le bandeau `role="status"` annonce « Fusion réussie : une carte Épique de Commune E2E
+RARE 1, 1 700 pts dont 450 de fonte. » puis « **1 tableau mis à jour · 750 → 1 700 pts** », et la
+grappe suivante reste lisible. La mise en page ne bouge pas ; aucun texte sous 10 px.
+
+**Écarts consignés.** La liste historique d'une semaine close peut montrer la carte élevée alors
+que son versement est figé, parce que `loadPalmares` recalcule chaque semaine depuis
+`tableaux.score` et ne lit jamais `palmares_settlements.winners`. Le cas de spec de la semaine
+close prouve que le règlement est écrit **avant** la réécriture. Enfin, une fonte ne touche que les
+tableaux du joueur : la carte d'un tiers (après une vente) reste le trou de `on delete set null`.
 
 ### 2026-12-03 — Phase 44, Le Palmarès compétitif (lots 1 à 6)
 

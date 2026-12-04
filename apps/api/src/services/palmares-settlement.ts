@@ -221,14 +221,17 @@ async function readConfigFrom(exec: Executor) {
 
 /**
  * Ferme une semaine, dans sa propre transaction quand l'appelant passe l'instance
- * Kysely. Un appelant déjà en transaction lui passe son `trx`.
+ * Kysely racine. Un appelant déjà en transaction lui passe son `trx` : `Transaction`
+ * hérite de `Kysely`, donc `instanceof` ne suffit pas à les distinguer, et
+ * `trx.transaction()` lèverait (`calling the transaction method for a Transaction
+ * is not supported`).
  */
 export async function settleWeek(
   exec: Executor,
   label: string,
   now: Date = new Date(),
 ): Promise<SettlementOutcome> {
-  if (exec instanceof Kysely) {
+  if (exec instanceof Kysely && !exec.isTransaction) {
     return exec.transaction().execute((trx) => settleWeekInside(trx, label, now));
   }
   return settleWeekInside(exec, label, now);
@@ -240,7 +243,7 @@ export async function settleDay(
   label: string,
   now: Date = new Date(),
 ): Promise<SettlementOutcome> {
-  if (exec instanceof Kysely) {
+  if (exec instanceof Kysely && !exec.isTransaction) {
     return exec.transaction().execute((trx) => settleDayInside(trx, label, now));
   }
   return settleDayInside(exec, label, now);

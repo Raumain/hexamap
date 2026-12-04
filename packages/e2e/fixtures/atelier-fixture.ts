@@ -46,6 +46,15 @@ export const ATELIER_REFS = {
 
 export type AtelierRef = (typeof ATELIER_REFS)[keyof typeof ATELIER_REFS];
 
+/**
+ * Le nom du tableau que le banc pose sous une grappe. Il est **propre à la
+ * fixture** : le nettoyage le retrouve par son nom, et un tableau validé par un
+ * cas précédent ne reste jamais en base.
+ */
+export const ATELIER_TABLEAU_NAME = 'E2E — fonte élève';
+
+export const ATELIER_TABLEAU_NAMES = [ATELIER_TABLEAU_NAME] as const;
+
 export interface AtelierGroup {
   refCode: AtelierRef;
   ids: string[];
@@ -106,11 +115,79 @@ export async function seedAtelierGroup(
 }
 
 /**
+ * Pose un tableau **partiel** qui cite `cardId` à l'emplacement `commune` :
+ * aucun lien territorial (les trois autres slots sont vides), donc un score de
+ * tableau égal au score de cette seule carte.
+ *
+ * Idempotent : le tableau du même nom est supprimé avant l'insertion. Le score
+ * est lu sur la carte, jamais recopié — la fonte doit pouvoir prouver qu'elle
+ * l'a fait monter, pas qu'il valait déjà ce qu'elle écrit.
+ */
+export async function seedAtelierTableau(
+  userId: string,
+  cardId: string,
+  name: string,
+): Promise<string> {
+  const db = createDb(databaseUrl());
+
+  try {
+    await db
+      .deleteFrom('tableaux')
+      .where('user_id', '=', userId)
+      .where('name', '=', name)
+      .execute();
+
+    const card = await db
+      .selectFrom('user_cards')
+      .select('score')
+      .where('id', '=', cardId)
+      .executeTakeFirstOrThrow();
+
+    const inserted = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: userId,
+        name,
+        region_card_id: null,
+        departement_card_id: null,
+        commune_card_id: cardId,
+        rue_card_id: null,
+        score: card.score,
+        created_at: new Date(),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    return inserted.id;
+  } finally {
+    await db.destroy();
+  }
+}
+
+/**
+ * Retire les tableaux du banc par leur nom. À appeler **avant** de supprimer
+ * les cartes : `commune_card_id` est en `on delete set null`, donc un tableau
+ * vidé de sa carte survivrait au nettoyage au lieu d'être supprimé.
+ */
+export async function clearAtelierTableaux(): Promise<void> {
+  const db = createDb(databaseUrl());
+
+  try {
+    await db.deleteFrom('tableaux').where('name', 'in', ATELIER_TABLEAU_NAMES).execute();
+  } finally {
+    await db.destroy();
+  }
+}
+
+/**
  * Retire les cartes du banc, quel que soit leur propriétaire : les références
  * sont propres à la fixture, et une exécution précédente a laissé les siennes
- * sur un compte qui n'existe plus.
+ * sur un compte qui n'existe plus. Les tableaux passent d'abord, sinon la carte
+ * citée disparaîtrait en laissant la ligne derrière elle.
  */
 export async function clearAtelierCards(): Promise<void> {
+  await clearAtelierTableaux();
+
   const db = createDb(databaseUrl());
 
   try {
@@ -124,4 +201,11 @@ export async function clearAtelierCards(): Promise<void> {
   }
 }
 
-export default { seedAtelierGroup, clearAtelierCards, ATELIER_REFS };
+export default {
+  seedAtelierGroup,
+  seedAtelierTableau,
+  clearAtelierCards,
+  clearAtelierTableaux,
+  ATELIER_REFS,
+  ATELIER_TABLEAU_NAME,
+};
