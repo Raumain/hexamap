@@ -246,6 +246,68 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-04 — Le Jour classe tous les joueurs
+
+**Ce qui change.** L'onglet « Le Jour » du Palmarès ne rend plus seulement les ex æquo du sommet : il
+rend **tous** les joueurs ayant gratté le jour UTC, chacun avec sa meilleure carte, triés `score
+desc, revealed_at asc, card_id asc` et **sans plafond** — la route ignore `limit` pour
+`period=day`. Le rang est un rang de compétition (les ex æquo partagent celui du premier : 1, 1, 3…),
+jamais affiché. Le badge OR reste réservé au rang 1, et le règlement ne paie toujours que les
+premiers.
+
+**Le contrat d'abord.** `.docs/01-architecture.md` §2.5 gagne la règle d'affichage (tous les
+joueurs) distincte de la règle de paiement (ex æquo du sommet), et `.docs/02-database.md` §7.1
+remplace « tous les ex æquo sont premiers » par la même distinction. Aucun montant, aucune table,
+aucune migration ne bouge.
+
+**La forme qui protège `settleDay`.** `collectDayEntries` rend désormais `entries` (tous les
+joueurs) **et** `winners` (les seuls ex æquo du sommet). `settleDay` consomme `collection.winners`
+et jamais `entries` : la liste affichée peut grandir sans élargir un paiement. `loadPalmaresDay`
+perd son paramètre `limit` (signature `(now, viewerId)`), calcule le rang de compétition côté
+serveur et laisse `total` au nombre de joueurs distincts. Côté web, `DayBoard` rend la liste reçue
+telle quelle et ne monte `PalmaresBadge metal="OR"` que si `entry.rank === 1` ; les libellés
+deviennent « Le classement du jour » et « N joueurs en compétition » (singulier compris). La place
+du badge est **réservée** (un conteneur de 20 px) : sans elle, le nom des joueurs non premiers
+glisserait de 32 px vers la gauche et la liste serait en dents de scie — la capture pleine page l'a
+montré avant correction.
+
+**Spécifications.** Le cas « une entrée par joueur » vérifie désormais qu'un joueur moins bien classé
+est rendu, après le sommet, avec un rang supérieur à 1 et un ordre strictement décroissant. Le cas
+des ex æquo devient « le jour classe tous les joueurs, les ex æquo du sommet restent premiers » :
+trois joueurs semés (3 600, 3 600, 1 200), `total === items.length` (preuve d'absence de plafond),
+rang de compétition `1, 1, above+1` calculé sur la réponse. Le cas de règlement ajoute un troisième
+joueur à 1 200 et prouve qu'il ne touche **ni** écu, **ni** badge, **ni** charge, et que
+`palmares_settlements.winners` ne porte que les deux premiers. Aucune assertion existante n'a été
+retirée.
+
+**Banc E2E.** `packages/e2e/fixtures/palmares-fixture.ts` sème un `e2e-jour-suiveur` à 1 600 points
+(suppression ciblée, idempotente) et le cas du jour asserte la liste complète : total égal au
+nombre de lignes, ordre décroissant, deux ex æquo premiers, suiveur présent sans `[data-metal]`.
+Le cas du badge du gagnant reste vert.
+
+**Mesuré dans Docker, deux fois.** Le premier passage a trouvé un vrai défaut : le cas E2E réécrit
+n'était pas formaté par Biome (une signature passée sur deux lignes), donc `ci:check` tombait à
+l'étape 1. Corrigé par `biome format --write`, puis rejoué **vert aux cinq étapes** sur l'état final
+— **787 spécifications** sur 47 fichiers, 0 échec (6 032 `expect()`), p95 du résumé d'Atlas
+**50,4 ms** pour 200 ms, mesuré pendant que le banc tournait (la contention est donc déjà payée).
+`bun run build` vert (API, web, service worker, PWA). Banc E2E **complet** sur la pile déjà
+montée : **166 cas, 0 échec, 0 instable** — `chromium` 109, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25,
+dont les 7 cas du Palmarès compétitif et le cas du jour réécrit, vert aussi en ciblé **7/7**.
+
+**Le rang s'affiche.** À la demande du titulaire, le numéro est écrit `#N` à côté du nom, dans le
+même vocabulaire que le classement de la semaine (`sr-only` « Rang N » + `#N`). Les ex æquo
+partagent le numéro : deux joueurs à 3 600 pts sont `#1`, le suivant `#3`. Le contrat des deux
+documents est aligné (le rang n'est plus « jamais affiché »), et le cas E2E du jour vérifie que
+chaque premier porte `#1` et que le suiveur porte son propre numéro.
+
+**Preuve visuelle (règle 10).** Capture pleine page relue, `palmares-jour` : à 1280 px, l'en-tête
+annonce « 11 joueurs en compétition », les deux ex æquo du sommet portent seuls l'or à 3 600 pts,
+puis les joueurs à 2 500 et le suiveur à 1 600 pts s'enchaînent sans badge, noms alignés sur ceux
+des premiers. La vue en viewport seule ne montrait que le sommet : c'est la capture pleine page qui
+a rendu le décalage de 32 px visible, et il a été corrigé avant le passage final.
+
+Rien n'est commité : le découpage appartient au titulaire.
+
 ### 2026-12-04 — Le Parrainage, le lien unique qui paie au sixième ticket
 
 Branche `feat/v2-47-parrainage`, partie de `main` (`bdc7d7b`, fusion de la phase 46). Rien n'est
