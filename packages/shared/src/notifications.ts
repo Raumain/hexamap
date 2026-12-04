@@ -16,6 +16,7 @@ export const NOTIFICATION_KINDS = [
   'TRADE_ACCEPTED',
   'TRADE_DECLINED',
   'TRADE_EXPIRED',
+  'REFERRAL_REWARDED',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

@@ -5,6 +5,7 @@ import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { consumeCharge } from '../services/charges';
 import { rarityUp, resolveCardMeta } from '../services/draw';
+import { qualifyReferral } from '../services/referral';
 import { pickIndex } from '../services/rng';
 import {
   expireStaleTicket,
@@ -379,6 +380,7 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
           }
 
           await revealCell(body.cellIndex, cell, true);
+          await qualifyReferral(trx, userId, new Date());
 
           let status: TicketStatus = row.status;
           if (scrapesRemaining === 0) {

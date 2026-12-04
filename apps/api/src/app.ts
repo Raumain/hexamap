@@ -25,6 +25,7 @@ import { playerRoutes } from './routes/players';
 import { profileRoutes } from './routes/profile';
 import { pushRoutes } from './routes/push';
 import { refRoutes } from './routes/ref';
+import { referralRoutes } from './routes/referral';
 import { seoRoutes } from './routes/seo';
 import { shopCheckoutRoutes, shopWebhookRoutes } from './routes/shop';
 import { tableauRoutes } from './routes/tableaux';
@@ -73,6 +74,7 @@ function buildProtectedRoutes(provider: PaymentProvider) {
       .use(tradeRoutes)
       .use(palmaresRoutes)
       .use(pushRoutes)
+      .use(referralRoutes)
       // Suivi d'import : la charge utile expose des erreurs brutes et un journal
       // qui peut contenir chemins, DSN et URL amont. Réservé aux sessions ouvertes.
       .use(importStatusRoutes)

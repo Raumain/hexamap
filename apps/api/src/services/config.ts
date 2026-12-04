@@ -115,3 +115,46 @@ export async function readPalmaresConfig(exec: Executor): Promise<PalmaresConfig
     compositionLockWeeks: requireNumber(values.get('PALMARES_COMPOSITION_LOCK_WEEKS')),
   };
 }
+
+/**
+ * Le barème du parrainage (`.docs/02-database.md` §4.1). Les six clés sont
+ * exigées : un montant absent est une erreur explicite, jamais un défaut
+ * silencieux dans le code. Les montants vivent en base parce qu'un plafond
+ * mensuel se règle sans migration.
+ */
+export interface ReferralConfig {
+  payoutsEnabled: boolean;
+  rewardEcus: number;
+  bonusCharges: number;
+  minTickets: number;
+  monthlyCap: number;
+  claimWindowMs: number;
+}
+
+const REFERRAL_KEYS = [
+  'REFERRAL_PAYOUTS_ENABLED',
+  'REFERRAL_REWARD_ECUS',
+  'REFERRAL_BONUS_CHARGES',
+  'REFERRAL_MIN_TICKETS',
+  'REFERRAL_MONTHLY_CAP',
+  'REFERRAL_CLAIM_WINDOW_MS',
+];
+
+/** Lit le barème du parrainage. Aucune valeur par défaut, aucun cache. */
+export async function readReferralConfig(exec: Executor): Promise<ReferralConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', REFERRAL_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    payoutsEnabled: requireBoolean(values.get('REFERRAL_PAYOUTS_ENABLED')),
+    rewardEcus: requireNumber(values.get('REFERRAL_REWARD_ECUS')),
+    bonusCharges: requireNumber(values.get('REFERRAL_BONUS_CHARGES')),
+    minTickets: requireNumber(values.get('REFERRAL_MIN_TICKETS')),
+    monthlyCap: requireNumber(values.get('REFERRAL_MONTHLY_CAP')),
+    claimWindowMs: requireNumber(values.get('REFERRAL_CLAIM_WINDOW_MS')),
+  };
+}
