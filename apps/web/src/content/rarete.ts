@@ -65,6 +65,13 @@ export const RARETE = {
     fallback:
       'Plus un nom de voie est rare, plus la carte qu’il donne vaut cher : c’est la rareté inversée des rues, et elle fait d’un village à rue unique un tableau qui rivalise avec une métropole.',
   },
+  // Pied de page public : la salle est indexable et doit ramener vers le reste
+  // du site, sans quoi une page publique orpheline se crawle mal.
+  footer: {
+    navLabel: 'Liens du cabinet',
+    discovery: 'Découvrir Hexamap',
+    register: 'Créer un compte',
+  },
 } as const;
 
 export function weightLabel(weight: number): string {

@@ -777,7 +777,7 @@ test('palmarès compétitif — le seau bonus est distinct et se consomme avant'
   const before = await readCharges(page);
   expect(before.bonusCharges, 'le carnet doit rendre le seau bonus').toBe(2);
 
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByText('2 charges bonus', { exact: true })).toBeVisible();
   await expect(
     page.getByText(`${before.charges + 2} charges au total`, { exact: true }),

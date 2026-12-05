@@ -25,6 +25,7 @@ import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as PalmaresRouteImport } from './routes/palmares'
 import { Route as RareteRouteImport } from './routes/rarete'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as ReleveRouteImport } from './routes/releve'
 import { Route as TableauRouteImport } from './routes/tableau'
 import { Route as TableauxRouteImport } from './routes/tableaux'
 import { Route as BoutiqueIndexRouteImport } from './routes/boutique.index'
@@ -115,6 +116,11 @@ const RegisterRoute = RegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReleveRoute = ReleveRouteImport.update({
+  id: '/releve',
+  path: '/releve',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TableauRoute = TableauRouteImport.update({
   id: '/tableau',
   path: '/tableau',
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/palmares': typeof PalmaresRoute
   '/rarete': typeof RareteRoute
   '/register': typeof RegisterRoute
+  '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
@@ -205,6 +212,7 @@ export interface FileRoutesByTo {
   '/palmares': typeof PalmaresRoute
   '/rarete': typeof RareteRoute
   '/register': typeof RegisterRoute
+  '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
@@ -233,6 +241,7 @@ export interface FileRoutesById {
   '/palmares': typeof PalmaresRoute
   '/rarete': typeof RareteRoute
   '/register': typeof RegisterRoute
+  '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
@@ -262,6 +271,7 @@ export interface FileRouteTypes {
     | '/palmares'
     | '/rarete'
     | '/register'
+    | '/releve'
     | '/tableau'
     | '/tableaux'
     | '/boutique/succes'
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/palmares'
     | '/rarete'
     | '/register'
+    | '/releve'
     | '/tableau'
     | '/tableaux'
     | '/boutique/succes'
@@ -316,6 +327,7 @@ export interface FileRouteTypes {
     | '/palmares'
     | '/rarete'
     | '/register'
+    | '/releve'
     | '/tableau'
     | '/tableaux'
     | '/boutique/succes'
@@ -344,6 +356,7 @@ export interface RootRouteChildren {
   PalmaresRoute: typeof PalmaresRoute
   RareteRoute: typeof RareteRoute
   RegisterRoute: typeof RegisterRoute
+  ReleveRoute: typeof ReleveRoute
   TableauRoute: typeof TableauRoute
   TableauxRoute: typeof TableauxRoute
   BoutiqueSuccesRoute: typeof BoutiqueSuccesRoute
@@ -469,6 +482,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/releve': {
+      id: '/releve'
+      path: '/releve'
+      fullPath: '/releve'
+      preLoaderRoute: typeof ReleveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tableau': {
       id: '/tableau'
       path: '/tableau'
@@ -552,6 +572,7 @@ const rootRouteChildren: RootRouteChildren = {
   PalmaresRoute: PalmaresRoute,
   RareteRoute: RareteRoute,
   RegisterRoute: RegisterRoute,
+  ReleveRoute: ReleveRoute,
   TableauRoute: TableauRoute,
   TableauxRoute: TableauxRoute,
   BoutiqueSuccesRoute: BoutiqueSuccesRoute,

@@ -40,7 +40,7 @@ test('session — une coupure réseau ne déconnecte pas', async ({ page }) => {
     await route.continue();
   });
 
-  await page.goto('/');
+  await page.goto('/releve');
 
   const unavailable = page.getByText('Votre session n’a pas pu être vérifiée.');
   await expect(unavailable).toBeVisible();

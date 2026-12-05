@@ -82,6 +82,10 @@ services:
       # blanche CORS qui n'autorise qu'un hôte local — panne silencieuse, aucune
       # erreur au démarrage. Une valeur absente arrête `docker compose` ici.
       APP_URL: ${PROD_APP_URL:?PROD_APP_URL est obligatoire (origine publique du serveur, ex. https://hexamap.example.com)}
+      # Origine publique canonique : `robots.txt`, `sitemap.xml` et la canonique
+      # du front la lisent. Dérivée d'`APP_URL` quand elle manque, mais posée ici
+      # pour que la production n'annonce jamais une autre origine.
+      PUBLIC_ORIGIN: ${PROD_APP_URL}
       BETTER_AUTH_URL: ${PROD_BETTER_AUTH_URL:?PROD_BETTER_AUTH_URL est obligatoire (origine publique du serveur, ex. https://hexamap.example.com)}
       FRONTEND_URL: ${PROD_FRONTEND_URL:?PROD_FRONTEND_URL est obligatoire (seule origine autorisée par CORS)}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET est obligatoire (32 caractères minimum)}

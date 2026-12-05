@@ -371,7 +371,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
             {COLLECTION.emptyDescription}
           </p>
           <Link
-            to="/"
+            to="/releve"
             className="mt-6 inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {COLLECTION.goHome}

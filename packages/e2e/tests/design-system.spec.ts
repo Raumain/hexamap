@@ -253,7 +253,7 @@ async function placeCards(page: Page): Promise<number> {
 /* ── 1. La pièce ─────────────────────────────────────────────────────────── */
 
 test('la pièce — le fond est le cabinet et le grain est fixé sur body::after', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -279,7 +279,7 @@ test('la pièce — le fond est le cabinet et le grain est fixé sur body::after
 /* ── 2. Typographie ──────────────────────────────────────────────────────── */
 
 test('typographie — Fraunces porte les titres de salle', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   const homeFamily = await page
@@ -342,7 +342,7 @@ test('typographie — les chiffres du registre sont mono et tabulaires', async (
 /* ── 3. Les quatre planches ──────────────────────────────────────────────── */
 
 test('planches — quatre gravures et quatre cartons de métal', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   // Le Relevé expose une planche de chaque catégorie dans son chapiteau (§8.1).
@@ -381,7 +381,7 @@ test('planches — quatre gravures et quatre cartons de métal', async ({ page }
 /* ── 4. Budget DOM ───────────────────────────────────────────────────────── */
 
 test('planches — budget de 18 nœuds non-SVG par planche', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   // Le chapiteau du Relevé expose une planche complète de chaque catégorie :
@@ -588,7 +588,7 @@ test('registre — aucun verre dépoli dans la liste virtualisée', async ({ pag
 });
 
 test('canvas — aucun filtre autour de la grille de grattage', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   // `count()` n'attend pas : interroger les deux contrôles avant que la requête

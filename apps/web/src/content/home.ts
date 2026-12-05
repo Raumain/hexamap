@@ -123,6 +123,7 @@ export const HOME_PAGE = {
   metalsTitle: 'Six métaux, six raretés',
   metalsBody:
     'La rareté se lit au métal du cadre et au libellé, jamais à la couleur seule. Les poids ci-dessous sont ceux du tirage.',
+  metalsLink: 'Le barème complet des raretés',
 
   shopTitle: 'Les écus',
   shopBody:

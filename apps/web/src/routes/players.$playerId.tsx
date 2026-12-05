@@ -18,7 +18,7 @@ import {
   playerProfileErrorMessage,
   playerProfileQueryOptions,
 } from '../lib/player-profile';
-import { BRAND_DESCRIPTION, currentOrigin, publicHead } from '../lib/seo';
+import { BRAND_DESCRIPTION, currentOrigin, noindexHead, publicHead } from '../lib/seo';
 import { useSessionState } from '../lib/session';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
@@ -68,16 +68,22 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
   // l'adresse électronique, le solde, les cartes verrouillées ou une vitrine
   // privée — le titre n'en porte donc aucun.
   const pseudo = profileQuery.data?.pseudo ?? null;
+  // Une vitrine chargée est publique : canonique **auto-référente absolue** et
+  // `index, follow`. Une vitrine introuvable ou privée répond `404` côté API
+  // (§2.9) : le document ne s'indexe pas et ne désigne aucune originale, dans
+  // le même vocabulaire que `RouteSeoHead` pour un chemin inconnu.
   useSeoHead(
-    publicHead({
-      title: pseudo === null ? 'La Vitrine — Hexamap' : `La collection de ${pseudo} — Hexamap`,
-      description:
-        pseudo === null
-          ? BRAND_DESCRIPTION
-          : `La collection de ${pseudo} sur Hexamap : cartes, tableaux et médailles.`,
-      path: `/players/${playerId}`,
-      origin: currentOrigin(),
-    }),
+    profileQuery.isError
+      ? noindexHead({ title: 'La Vitrine — Hexamap' })
+      : publicHead({
+          title: pseudo === null ? 'La Vitrine — Hexamap' : `La collection de ${pseudo} — Hexamap`,
+          description:
+            pseudo === null
+              ? BRAND_DESCRIPTION
+              : `La collection de ${pseudo} sur Hexamap : cartes, tableaux et médailles.`,
+          path: `/players/${playerId}`,
+          origin: currentOrigin(),
+        }),
   );
 
   if (profileQuery.isPending) {

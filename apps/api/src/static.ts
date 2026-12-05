@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Elysia } from 'elysia';
+import { env } from './env';
 import {
   appendVary,
   COMPRESSION_MIN_BYTES,
@@ -9,6 +10,7 @@ import {
   negotiateEncoding,
 } from './lib/compression';
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
+import { injectSeoHead } from './lib/seo-html';
 
 const HTML_TYPE = 'text/html; charset=utf-8';
 
@@ -25,6 +27,8 @@ const CONTENT_TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
   webp: 'image/webp',
   png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
   ico: 'image/x-icon',
   woff2: 'font/woff2',
   woff: 'font/woff',
@@ -72,6 +76,12 @@ const extensionOf = (relative: string): string => {
   const dotIndex = lastSegment.lastIndexOf('.');
   return dotIndex > 0 ? lastSegment.slice(dotIndex + 1).toLowerCase() : '';
 };
+
+// Le corps du repli SPA dépend du chemin : titre, canonique, Open Graph et
+// JSON-LD sont injectés par page. L'ETag doit donc porter le chemin, sinon deux
+// pages partageraient un validateur et un `If-None-Match` servirait A pour B.
+const spaFallbackEtag = (size: number, lastModified: number, pathname: string): string =>
+  `W/"${size}-${lastModified}-${Bun.hash(pathname).toString(36)}"`;
 
 // Les assets versionnés du build sont immuables ; `index.html` ne doit jamais
 // être mis en cache ; le reste est revalidé à chaque requête. Un service worker
@@ -224,7 +234,20 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
       return notFound;
     }
 
-    const indexEtag = `W/"${indexFile.size}-${indexFile.lastModified}"`;
+    // Le document servi dépend du chemin : titre, description, canonique, Open
+    // Graph et JSON-LD sont injectés depuis la table SEO partagée. Le fichier
+    // statique reste le repli de marque du build, mais ce n'est pas lui qui part.
+    const pathname = isRoot ? '/' : `/${relative}`;
+    const html = injectSeoHead(await indexFile.text(), pathname, {
+      origin: env.PUBLIC_ORIGIN,
+      googleVerification: env.GOOGLE_SITE_VERIFICATION,
+      bingVerification: env.BING_SITE_VERIFICATION,
+    });
+    const htmlBytes = new TextEncoder().encode(html);
+
+    // L'ETag porte le chemin (voir `spaFallbackEtag`) : un validateur partagé
+    // entre deux pages ferait servir la mauvaise sur un `If-None-Match`.
+    const indexEtag = spaFallbackEtag(indexFile.size, indexFile.lastModified, pathname);
     const currentIndexVary = set.headers.Vary;
     const indexVary = appendVary(
       typeof currentIndexVary === 'string' ? currentIndexVary : null,
@@ -241,7 +264,11 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
     const indexEncoding =
       request.method === 'HEAD' ? null : negotiateEncoding(headers['accept-encoding'] ?? null);
 
-    if (indexEncoding && isCompressibleType(HTML_TYPE) && indexFile.size >= COMPRESSION_MIN_BYTES) {
+    if (
+      indexEncoding &&
+      isCompressibleType(HTML_TYPE) &&
+      htmlBytes.byteLength >= COMPRESSION_MIN_BYTES
+    ) {
       // Même raison que pour les assets : `Vary: Origin` du CORS n'atteint pas
       // cette Response, la dimension est donc réintégrée ici.
       const indexVaryWithOrigin = appendVary(
@@ -250,10 +277,17 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
       );
       const indexCompressedVary = appendVary(indexVaryWithOrigin, 'accept-encoding');
 
-      const body = cachedCompression(
-        compressionCacheKey(indexAbsolute, indexFile.size, indexFile.lastModified, indexEncoding),
-        () => compressBytes(new Uint8Array(readFileSync(indexAbsolute)), indexEncoding),
-      );
+      // La clé de cache porte le chemin : deux pages partagent le même fichier,
+      // la même taille, le même mtime et le même encodage, mais pas le même
+      // corps. Sans le chemin, le cache servirait la page A pour la page B.
+      const cacheKey = `${compressionCacheKey(
+        indexAbsolute,
+        indexFile.size,
+        indexFile.lastModified,
+        indexEncoding,
+      )}\0${pathname}`;
+
+      const body = cachedCompression(cacheKey, () => compressBytes(htmlBytes, indexEncoding));
 
       return new Response(body, {
         status: 200,
@@ -269,12 +303,18 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
       });
     }
 
-    set.headers['Content-Type'] = HTML_TYPE;
-    set.headers['Cache-Control'] = cacheControlFor('index.html');
-    set.headers.ETag = indexEtag;
-    set.headers.Vary = indexVary;
-    for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-      set.headers[key] = value;
-    }
-    return indexFile;
+    const identityHeaders: Record<string, string> = {
+      ...SECURITY_HEADERS,
+      'Content-Type': HTML_TYPE,
+      'Cache-Control': cacheControlFor('index.html'),
+      ETag: indexEtag,
+      Vary: indexVary,
+      'Content-Length': String(htmlBytes.byteLength),
+    };
+
+    // Une réponse HEAD annonce la longueur et les métadonnées, jamais le corps.
+    return new Response(request.method === 'HEAD' ? null : htmlBytes, {
+      status: 200,
+      headers: identityHeaders,
+    });
   });

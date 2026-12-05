@@ -45,12 +45,12 @@ function RegisterPage() {
       }
       invalidateSession();
       await claimPendingReferral();
-      await router.navigate({ to: '/' });
+      await router.navigate({ to: '/releve' });
     },
   });
 
   if (session.data?.user) {
-    return <Navigate to="/" />;
+    return <Navigate to="/releve" />;
   }
 
   return (

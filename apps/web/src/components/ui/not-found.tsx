@@ -26,7 +26,7 @@ export function NotFound() {
       <div className="brass-rule mx-auto mt-5 w-24" />
       <p className="mt-4 text-[15px] leading-relaxed text-vellum/70">{NOT_FOUND.subtitle}</p>
       <p className="mt-2 text-[13px] leading-relaxed text-vellum/55">{NOT_FOUND.hint}</p>
-      <Link to="/" className={actionClass}>
+      <Link to="/login" className={actionClass}>
         {NOT_FOUND.action}
       </Link>
     </section>

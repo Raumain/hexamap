@@ -380,7 +380,7 @@ test.describe('Les comptes', () => {
     await expect(page.locator('a[href="/compte"]')).toHaveCount(0);
 
     // Aucune surface sans session n’expose le lien : ni l’accueil…
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/releve', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/login/);
     await expect(page.locator('a[href="/compte"]')).toHaveCount(0);
 

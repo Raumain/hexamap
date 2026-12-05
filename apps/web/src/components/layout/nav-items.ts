@@ -1,7 +1,7 @@
 import { SHOP_ENABLED } from '../../content/boutique';
 
 export type SalonPath =
-  | '/'
+  | '/releve'
   | '/collection'
   | '/tableau'
   | '/tableaux'
@@ -29,7 +29,7 @@ export interface NavItem {
 /** Les quatre salles principales (DESIGN_SYSTEM.md §9.1). */
 export const PRIMARY_NAV: readonly NavItem[] = [
   {
-    to: '/',
+    to: '/releve',
     label: 'Le Relevé',
     short: 'Relevé',
     glyph: 'M4 7h16v10H4zM8 7v10M16 7v10M11 11h3M11 13.5h2',
@@ -140,7 +140,7 @@ export const MORE_SHEET = { control: 'Plus', title: 'Autres salles', close: 'Fer
 export const ACCOUNT_NAV = { to: '/compte', label: 'Mon compte' } as const;
 
 const SALON_TITLES: Record<string, string> = {
-  '/': 'Le Relevé',
+  '/releve': 'Le Relevé',
   '/collection': 'Le Cadastre',
   '/tableau': 'La Planche',
   '/tableaux': 'Les Planches',
@@ -171,7 +171,7 @@ export function salonForPath(pathname: string): string {
 }
 
 export function isNavItemActive(item: NavItem, pathname: string): boolean {
-  if (item.to === '/') return pathname === '/' || pathname.startsWith('/tickets/');
+  if (item.to === '/releve') return pathname === '/releve' || pathname.startsWith('/tickets/');
   if (item.to === '/market')
     return (
       pathname === '/market' || (pathname.startsWith('/market/') && pathname !== '/market/mine')

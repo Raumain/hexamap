@@ -114,7 +114,7 @@ test('parrainage — un compte neuf réclamé depuis le lien', async ({ page }) 
     await recruit.getByRole('button', { name: "S'inscrire" }).click();
 
     // L'inscription réussie mène à la salle d'accueil, session ouverte.
-    await recruit.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
+    await recruit.waitForURL((url) => url.pathname === '/releve', { timeout: 30_000 });
     await expect(recruit.getByRole('heading', { name: `Bienvenue, ${pseudo}.` })).toBeVisible({
       timeout: 30_000,
     });
