@@ -664,11 +664,13 @@ function CardDrawer({
             <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
               {resultsLabel(rows.length)}
             </p>
-            {considered ? (
-              <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
-                {compatibleCount === 0 ? TABLEAU.compatibilityNone : TABLEAU.compatibilitySort}
-              </p>
-            ) : null}
+            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
+              {considered
+                ? compatibleCount === 0
+                  ? TABLEAU.compatibilityNone
+                  : TABLEAU.compatibilitySort
+                : TABLEAU.compatibilityRarityOnly}
+            </p>
           </div>
 
           {rows.length === 0 ? (
