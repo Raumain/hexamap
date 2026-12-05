@@ -298,6 +298,35 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-05 — Le sitemap ne promeut que les vitrines qui ont du contenu
+
+**Le problème posé par le titulaire.** Le `sitemap.xml` listait **tous** les comptes dont
+`profile_public` n'est pas explicitement faux, jusqu'à 5 000. Chaque inscription ouvrait donc une
+URL `/players/<uuid>` qui, pour un compte neuf, ne montrait rien et portait le titre générique
+« La Vitrine — Hexamap » : des milliers de pages creuses au même titre, du *thin content* qui
+dilue le budget de crawl.
+
+**La règle retenue (option A).** Une vitrine n'est annoncée que si elle possède **au moins une
+carte** ou une **bio non vide** (`btrim`, sinon trois espaces suffiraient). Une vitrine vide reste
+**atteignable et indexable** par ses liens — elle n'est simplement plus promue. Le contrat vit au
+§2.9 de `.docs/01-architecture.md`.
+
+**L'écart mesuré, et il compte.** Le `EXISTS` vit dans un `OR` : PostgreSQL ne peut pas en faire
+un nœud de semi-jointure (il ne le peut qu'en conjonction de premier niveau), il produit un
+`SubPlan` corrélé. C'est exactement l'effet voulu — une sonde d'index par candidat. Vérifié sur un
+schéma jetable de 20 000 comptes et 400 000 cartes : `Index Only Scan using user_cards_owner_idx`,
+`Index Cond: (user_id = u.id)`, aucun balayage complet. Le commentaire du fichier le dit tel quel
+plutôt que d'affirmer une semi-jointure fausse.
+
+**Spécifications.** `seo.spec.ts` sème deux cartes (une vitrine publique, une sans ligne de
+réglages — c'est le contenu qui compte, pas le réglage) et deux comptes neufs : une vitrine vide
+qui doit **sortir** du plan, une bio seule qui doit y **entrer**. Le cas « toutes les vitrines
+fermées » re-sème la bio, sinon il laissait un état incohérent. **14 cas verts**, 82 `expect()`,
+aucune assertion retirée.
+
+**Mesuré dans Docker.** `lint` 425 fichiers, `typecheck` six workspaces, `build` API (3,51 Mo),
+banc E2E **complet 172 cas, 0 échec**.
+
 ### 2026-12-05 — La rose des vents de l'image de partage
 
 **Le défaut.** L'image Open Graph rendue par le modèle génératif portait « N / R / C / B » : les

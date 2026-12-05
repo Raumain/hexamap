@@ -18,7 +18,11 @@ const prefix = crypto.randomUUID().slice(0, 8);
 const publicId = `${prefix}-public`;
 const privateId = `${prefix}-private`;
 const defaultId = `${prefix}-default`;
-const createdUserIds = [publicId, privateId, defaultId];
+// Deux vitrines vides, et c'est le prédicat « a du contenu » qu'elles éprouvent :
+// `emptyId` n'a ni carte ni bio (elle sort du plan), `bioId` n'a qu'une bio.
+const emptyId = `${prefix}-empty`;
+const bioId = `${prefix}-bio`;
+const createdUserIds = [publicId, privateId, defaultId, emptyId, bioId];
 
 // L'origine canonique vient de `PUBLIC_ORIGIN` : la spécification ne la réécrit
 // jamais, sans quoi elle prouverait une valeur que la production n'utilise pas.
@@ -44,13 +48,42 @@ async function seedUser(id: string, pseudo: string): Promise<void> {
     .execute();
 }
 
-/** Une vitrine explicitement publique, une explicitement privée. La troisième n'a aucune ligne. */
+/** Une vitrine explicitement publique, une explicitement privée, une bio seule. La `defaultId` n'a aucune ligne. */
 async function seedProfiles(): Promise<void> {
   await db
     .insertInto('user_profiles')
     .values([
       { user_id: publicId, bio: null, profile_public: true },
       { user_id: privateId, bio: null, profile_public: false },
+      { user_id: bioId, bio: 'Cartographe des chemins creux.', profile_public: true },
+    ])
+    .execute();
+}
+
+/**
+ * Une carte suffit à annoncer une vitrine (§2.9). `publicId` en reçoit une, et
+ * `defaultId` aussi : c'est ce qui prouve que le sitemap retient une vitrine
+ * pour son **contenu**, pas pour la présence d'une ligne de réglages — la
+ * `defaultId` n'en a jamais eu.
+ */
+async function seedCards(): Promise<void> {
+  await db
+    .insertInto('user_cards')
+    .values([
+      {
+        user_id: publicId,
+        category: 'COMMUNE',
+        ref_code: `${prefix}-C1`,
+        rarity: 'COMMUNE',
+        score: 400,
+      },
+      {
+        user_id: defaultId,
+        category: 'COMMUNE',
+        ref_code: `${prefix}-C2`,
+        rarity: 'COMMUNE',
+        score: 400,
+      },
     ])
     .execute();
 }
@@ -61,10 +94,16 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     await seedUser(publicId, `Vitrine${prefix}`);
     await seedUser(privateId, `Privee${prefix}`);
     await seedUser(defaultId, `Defaut${prefix}`);
+    await seedUser(emptyId, `Vide${prefix}`);
+    await seedUser(bioId, `Bio${prefix}`);
     await seedProfiles();
+    await seedCards();
   });
 
   afterAll(async () => {
+    // Les cartes d'abord : elles citent les comptes, et même si la clé étrangère
+    // est en cascade, l'ordre explicite garde le nettoyage lisible.
+    await db.deleteFrom('user_cards').where('user_id', 'in', createdUserIds).execute();
     // Les profils avant les comptes : la clé étrangère est en cascade, mais
     // l'ordre explicite garde le nettoyage lisible.
     await db.deleteFrom('user_profiles').where('user_id', 'in', createdUserIds).execute();
@@ -131,6 +170,42 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     // §2.9 : une vitrine privée répond 404, donc l'annoncer dans le sitemap
     // serait promettre une page que le serveur refuse.
     expect(body).not.toContain(privateId);
+  });
+
+  it('une vitrine publique sans carte et sans bio n’entre pas dans le sitemap', async () => {
+    // Le compte existe bel et bien — l'absence ci-dessous ne vient donc pas d'une
+    // graine manquante, mais du prédicat « a du contenu ».
+    const row = await db
+      .selectFrom('user')
+      .select('user.id')
+      .where('user.id', '=', emptyId)
+      .executeTakeFirst();
+    expect(row, 'la vitrine vide doit être semée').toBeDefined();
+
+    const response = await request('/sitemap.xml');
+    const body = await response.text();
+
+    // Une page creuse au titre générique ne s'annonce pas : elle reste
+    // atteignable, elle n'est pas promue (§2.9).
+    expect(body).not.toContain(`<loc>${origin}/players/${emptyId}</loc>`);
+    // La vitrine qui a une carte reste annoncée : le prédicat n'exclut pas tout.
+    expect(body).toContain(`<loc>${origin}/players/${publicId}</loc>`);
+  });
+
+  it('une vitrine sans carte mais avec une bio entre dans le sitemap', async () => {
+    const response = await request('/sitemap.xml');
+    const body = await response.text();
+
+    // Le second volet du prédicat : une bio écrite (et non des espaces) suffit.
+    // La `bioId` n'a aucune carte — c'est sa bio seule qui la fait annoncer.
+    const cards = await db
+      .selectFrom('user_cards')
+      .select('user_cards.id')
+      .where('user_cards.user_id', '=', bioId)
+      .execute();
+    expect(cards, 'la vitrine à bio seule ne doit porter aucune carte').toHaveLength(0);
+
+    expect(body).toContain(`<loc>${origin}/players/${bioId}</loc>`);
   });
 
   it('I-005 — le sitemap n’expose aucune URL d’API', async () => {
