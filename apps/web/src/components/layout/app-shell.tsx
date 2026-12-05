@@ -18,7 +18,7 @@ function MobileHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:hidden">
       <div className="flex h-14 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-        <Link to="/" className="flex min-w-0 items-center gap-2.5 text-brass">
+        <Link to="/releve" className="flex min-w-0 items-center gap-2.5 text-brass">
           <HexSeal size={22} />
           <span className="truncate font-display text-[17px] font-semibold leading-none text-vellum">
             {salonForPath(pathname)}
@@ -50,10 +50,10 @@ function MobileHeader() {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
 
-  // La vitrine publique porte sa propre coquille (en-tête, `<main>`, pied) :
-  // le rail et la barre d'onglets ne s'y montent pas. L'invitation de mise à
-  // jour reste, elle ne dépend d'aucune salle.
-  if (pathname === '/home') {
+  // La présentation publique porte sa propre coquille (en-tête, `<main>`,
+  // pied) : le rail et la barre d'onglets ne s'y montent pas. L'invitation de
+  // mise à jour reste, elle ne dépend d'aucune salle.
+  if (pathname === '/') {
     return (
       <>
         {children}

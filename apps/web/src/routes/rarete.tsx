@@ -9,8 +9,9 @@ import {
   RUE_RARITY_BOUNDS,
   RUE_SCORE_EXAMPLES,
 } from '@hexamap/shared';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { RaritySeal } from '../components/ui/rarity-seal';
+import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
 import {
   communesLabel,
   communesRangeLabel,
@@ -293,6 +294,37 @@ function RaretePage() {
           </p>
         </article>
       </div>
+
+      <footer className="mt-12 border-t border-veil pt-8">
+        <nav
+          aria-label={RARETE.footer.navLabel}
+          className="flex flex-wrap items-center gap-x-5 gap-y-1"
+        >
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+          >
+            {RARETE.footer.discovery}
+          </Link>
+          <Link
+            to="/register"
+            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          >
+            {RARETE.footer.register}
+          </Link>
+          {LEGAL_PAGES_ENABLED
+            ? LEGAL_LINKS.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+                >
+                  {link.label}
+                </Link>
+              ))
+            : null}
+        </nav>
+      </footer>
     </section>
   );
 }

@@ -1,138 +1,96 @@
 import type { Category, Rarity } from '@hexamap/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
-import { Button } from '../components/button';
-import { ChargesMeter } from '../components/charges-meter';
-import { FormError } from '../components/form-error';
+import { RARITY, RARITY_LABELS, RARITY_WEIGHTS } from '@hexamap/shared';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { HexSeal } from '../components/layout/hex-seal';
 import { Card } from '../components/ui/Card';
-import { SessionUnavailable } from '../components/ui/session-unavailable';
-import { CHARGES, scrapesLabel, TICKET } from '../content/tickets';
-import { chargesQueryKey, chargesQueryOptions } from '../lib/charges';
-import { useSessionState } from '../lib/session';
-import {
-  createTicket,
-  currentTicketQueryOptions,
-  TicketApiError,
-  ticketErrorMessage,
-  ticketQueryKey,
-} from '../lib/tickets';
-import { useChargeCountdown } from '../lib/use-charge-countdown';
+import { RaritySeal } from '../components/ui/rarity-seal';
+import { HOME_PAGE } from '../content/home';
+import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
 
 export const Route = createFileRoute('/')({
-  component: DashboardPage,
+  component: HomePage,
 });
 
-const plateLinkClass =
+const WEIGHT_FORMAT = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+const CATEGORY_RARITY: Record<Category, Rarity> = {
+  REGION: 'RARE',
+  DEPARTEMENT: 'EPIQUE',
+  COMMUNE: 'INHABITUELLE',
+  RUE: 'LEGENDAIRE',
+};
+
+const PRIMARY_CTA =
   'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-[11px] uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
 
-interface PlatePreview {
-  type: Category;
-  rarity: Rarity;
-  name: string;
-  score: number;
-  refCode: string;
-  offsetClass: string;
+/** La planche d'exemple d'une catégorie : aucune donnée inventée deux fois. */
+function plateFor(type: Category) {
+  switch (type) {
+    case 'REGION':
+      return HOME_PAGE.heroPlates[0];
+    case 'DEPARTEMENT':
+      return HOME_PAGE.heroPlates[1];
+    case 'COMMUNE':
+      return HOME_PAGE.heroPlates[2];
+    case 'RUE':
+      return HOME_PAGE.heroPlates[3];
+  }
 }
 
-const PLATE_PREVIEWS: PlatePreview[] = [
-  {
-    type: 'REGION',
-    rarity: 'RARE',
-    name: 'Bretagne',
-    score: 750,
-    refCode: '53',
-    offsetClass: 'sm:-translate-y-2',
-  },
-  {
-    type: 'DEPARTEMENT',
-    rarity: 'EPIQUE',
-    name: 'Finistère',
-    score: 1250,
-    refCode: '29',
-    offsetClass: 'sm:translate-y-2',
-  },
-  {
-    type: 'COMMUNE',
-    rarity: 'MYTHIQUE',
-    name: 'Lyon',
-    score: 3600,
-    refCode: '69123',
-    offsetClass: 'sm:-translate-y-2',
-  },
-  {
-    type: 'RUE',
-    rarity: 'RARE',
-    name: 'Rue des Lices',
-    score: 1000,
-    refCode: '—',
-    offsetClass: 'sm:translate-y-2',
-  },
-];
-
-const CABINET_FACTS: { label: string; value: string }[] = [
-  { label: 'Régions', value: '18' },
-  { label: 'Départements', value: '101' },
-  { label: 'Communes', value: '34 900' },
-];
-
-function DashboardPage() {
-  const session = useSessionState();
-
-  if (session.status === 'loading') {
-    return (
-      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
-        Chargement de votre session…
-      </p>
-    );
-  }
-
-  if (session.status === 'unavailable') {
-    return <SessionUnavailable onRetry={session.retry} />;
-  }
-
-  if (session.status === 'anonymous') {
-    return <Navigate to="/login" />;
-  }
-
-  const user = session.user;
-
+function HomeHeader() {
   return (
-    <section className="space-y-12">
-      <header>
-        <p className="salon-eyebrow">SALLE I · LE RELEVÉ</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          Le relevé topographique
-        </h1>
-        <div className="brass-rule mt-5 w-24" />
-      </header>
-
-      <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
-        <div>
-          <p className="max-w-xl text-[15px] leading-relaxed text-vellum/75">
-            Chaque bordereau porte seize cases de carbone et quatre coups de grattoir : sous la
-            poussière, une pépite, deux lieux jumelés et dix routes communales. Grattez, et le
-            relevé prend forme — un département, une commune, une rue, bientôt une planche à
-            épingler dans votre cadastre.
-          </p>
-          <h2 className="mt-5 font-display text-lg italic text-vellum/80">
-            Bienvenue, {user.pseudo}.
-          </h2>
-          <div className="mt-7">
-            <CurrentTicketCta />
-          </div>
-          <Link
-            to="/collection"
-            className="mt-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
-          >
-            Consulter le cadastre
+    <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
+      <div className="gutter-safe mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+            <HexSeal size={26} className="text-brass" />
+            <span className="truncate font-display text-lg font-semibold leading-none text-vellum">
+              {HOME_PAGE.brand}
+            </span>
           </Link>
+          <span className="salon-eyebrow hidden truncate sm:inline">{HOME_PAGE.brandTagline}</span>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function Hero() {
+  return (
+    <section className="relative overflow-hidden border-b border-veil/60">
+      <div aria-hidden="true" className="light-cone pointer-events-none absolute inset-0" />
+
+      <div className="gutter-safe relative mx-auto grid w-full max-w-6xl items-center gap-10 py-16 md:py-24 lg:grid-cols-[1.05fr_0.95fr]">
+        <div>
+          <p className="salon-eyebrow">{HOME_PAGE.eyebrow}</p>
+          <h1 className="mt-4 font-display text-4xl font-semibold tracking-tight text-vellum sm:text-5xl lg:text-6xl">
+            {HOME_PAGE.title}
+          </h1>
+          <div className="brass-rule mt-6 w-24" />
+          <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-vellum/70">
+            {HOME_PAGE.subtitle}
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/register" className={PRIMARY_CTA}>
+              {HOME_PAGE.primaryCta}
+            </Link>
+          </div>
+
+          <p className="mt-6 max-w-md font-mono text-[10px] leading-relaxed text-vellum/45">
+            {HOME_PAGE.heroCaption}
+          </p>
         </div>
 
-        <div className="grid grid-cols-2 justify-items-center gap-4">
-          {PLATE_PREVIEWS.map((plate) => (
+        <div className="grid grid-cols-2 gap-4 sm:gap-5">
+          {HOME_PAGE.heroPlates.map((plate, index) => (
             <div
-              key={`${plate.type}-${plate.name}`}
-              className={`w-full max-w-[240px] transition-transform duration-150 ${plate.offsetClass}`}
+              key={plate.name}
+              className={`enter-plate w-full${index % 2 === 1 ? ' md:mt-10' : ''}`}
+              style={{ animationDelay: `${index * 70}ms` }}
             >
               <Card
                 type={plate.type}
@@ -140,139 +98,217 @@ function DashboardPage() {
                 name={plate.name}
                 score={plate.score}
                 refCode={plate.refCode}
+                blasonUrl={plate.blasonUrl}
+                className="w-full"
               />
             </div>
           ))}
         </div>
       </div>
-
-      <dl className="grid divide-y divide-veil overflow-hidden rounded-sheet border border-veil bg-cabinet-raised sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {CABINET_FACTS.map((fact) => (
-          <div key={fact.label} className="p-6">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
-              {fact.label}
-            </dt>
-            <dd className="mt-2 font-display text-3xl font-semibold tabular-nums text-vellum">
-              {fact.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }
 
-function CurrentTicketCta() {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const ticketQuery = useQuery(currentTicketQueryOptions);
-  const chargesQuery = useQuery(chargesQueryOptions);
-  const charges = chargesQuery.data ?? null;
-  // Un seul tic pour la salle : le carnet et le bouton lisent le même solde dérivé.
-  const countdown = useChargeCountdown(
-    charges?.charges ?? 0,
-    charges?.nextChargeAt ?? null,
-    charges?.cap ?? 0,
-    charges?.regenMs ?? 0,
-  );
-
-  const createMutation = useMutation({
-    mutationFn: () => createTicket(),
-    onSuccess: (ticket) => {
-      queryClient.setQueryData(ticketQueryKey, ticket);
-      void queryClient.invalidateQueries({ queryKey: chargesQueryKey });
-      void navigate({ to: '/tickets/$ticketId', params: { ticketId: ticket.id } });
-    },
-    onError: (error) => {
-      // La seule resynchronisation du carnet : la mutation, en succès comme en échec.
-      void queryClient.invalidateQueries({ queryKey: chargesQueryKey });
-      if (error instanceof TicketApiError && error.code === 'TICKET_ALREADY_ACTIVE') {
-        void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
-      }
-    },
-  });
-
-  if (ticketQuery.isPending) {
-    return (
-      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
-        Chargement de votre ticket…
+function Gesture() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl py-16 md:py-20">
+      <p className="salon-eyebrow">{HOME_PAGE.gestureEyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+        {HOME_PAGE.gestureTitle}
+      </h2>
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/65">
+        {HOME_PAGE.gestureSubtitle}
       </p>
-    );
-  }
 
-  const ticket = ticketQuery.data ?? null;
-  // Un bordereau soldé reste en cache quelques secondes après la dernière case :
-  // il n'est plus « en cours », et annoncer « 0 grattages restants » mentirait.
-  const activeTicket = ticket && ticket.status === 'ACTIVE' ? ticket : null;
+      <ol className="mt-8 grid gap-4 sm:grid-cols-2">
+        {HOME_PAGE.gestureSteps.map((step, index) => (
+          <li key={step.title} className="rounded-sheet border border-veil bg-cabinet-raised p-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+              {String(index + 1).padStart(2, '0')}
+            </p>
+            <h3 className="mt-3 font-display text-lg font-semibold text-vellum">{step.title}</h3>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-vellum/65">{step.body}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
-  if (activeTicket) {
-    return (
-      <div className="flex flex-col gap-4">
+function Categories() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl pb-16 md:pb-20">
+      <p className="salon-eyebrow">{HOME_PAGE.categoriesEyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+        {HOME_PAGE.categoriesTitle}
+      </h2>
+
+      <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {HOME_PAGE.categories.map((item) => {
+          const plate = plateFor(item.type);
+
+          return (
+            <li key={item.type} className="flex flex-col">
+              <div className="w-full max-w-[190px]">
+                <Card
+                  type={item.type}
+                  rarity={CATEGORY_RARITY[item.type]}
+                  name={plate.name}
+                  score={plate.score}
+                  refCode={plate.refCode}
+                  blasonUrl={plate.blasonUrl}
+                  className="w-full"
+                />
+              </div>
+              <h3 className="mt-4 font-display text-lg font-semibold text-vellum">{item.title}</h3>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-vellum/65">{item.body}</p>
+              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
+                {item.detail}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Synergy() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
+      <div className="grid gap-10 lg:grid-cols-2">
         <div>
-          <p className="text-[15px] leading-relaxed text-vellum/75">Votre ticket est en cours.</p>
-          <p className="mt-1 font-mono text-[11px] tabular-nums text-vellum/65">
-            {scrapesLabel(activeTicket.scrapesRemaining)}
+          <p className="salon-eyebrow">{HOME_PAGE.synergyEyebrow}</p>
+          <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+            {HOME_PAGE.synergyTitle}
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-vellum/65">
+            {HOME_PAGE.synergyBody}
+          </p>
+
+          <ul className="mt-6 space-y-3">
+            {HOME_PAGE.synergyLinks.map((link) => (
+              <li key={link} className="flex items-baseline gap-3 text-sm text-vellum/70">
+                <span aria-hidden="true" className="font-mono text-brass">
+                  ✓
+                </span>
+                {link}
+              </li>
+            ))}
+          </ul>
+
+          <p className="mt-6 border-l border-brass/30 pl-4 text-[13px] leading-relaxed text-vellum/55">
+            {HOME_PAGE.synergyNote}
           </p>
         </div>
+
+        <dl className="self-start rounded-sheet border border-veil bg-cabinet-sunk">
+          {HOME_PAGE.synergyMultipliers.map((tier) => (
+            <div
+              key={tier.links}
+              className="flex items-baseline justify-between border-b border-veil/60 p-4 last:border-b-0"
+            >
+              <dt className="text-sm text-vellum/70">{tier.links}</dt>
+              <dd className="font-mono text-2xl tabular-nums text-brass">{tier.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
+function Metals() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
+      <p className="salon-eyebrow">{HOME_PAGE.metalsEyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+        {HOME_PAGE.metalsTitle}
+      </h2>
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/65">
+        {HOME_PAGE.metalsBody}
+      </p>
+
+      <dl className="mt-8 grid overflow-hidden rounded-sheet border border-veil bg-cabinet-raised md:grid-cols-2">
+        {RARITY.map((rarity) => (
+          <div
+            key={rarity}
+            className="flex items-center justify-between gap-4 border-b border-veil/60 p-4 last:border-b-0"
+          >
+            <dt className="flex items-center gap-3 text-sm text-vellum">
+              <RaritySeal rarity={rarity} size={22} />
+              {RARITY_LABELS[rarity]}
+            </dt>
+            <dd className="font-mono text-sm tabular-nums text-brass">
+              {WEIGHT_FORMAT.format(RARITY_WEIGHTS[rarity])} %
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <Link
+        to="/rarete"
+        className="mt-6 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+      >
+        {HOME_PAGE.metalsLink}
+      </Link>
+    </section>
+  );
+}
+
+function HomeFooter() {
+  return (
+    <footer className="border-t border-veil">
+      <div className="gutter-safe mx-auto w-full max-w-6xl py-10">
+        <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+          <HexSeal size={22} className="text-brass" />
+          {HOME_PAGE.brand} · {HOME_PAGE.footerTagline}
+        </p>
+
+        {LEGAL_PAGES_ENABLED ? (
+          <nav
+            className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1"
+            aria-label={HOME_PAGE.footerLegalLabel}
+          >
+            {LEGAL_LINKS.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="inline-flex min-h-11 items-center font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60 transition-colors duration-150 hover:text-brass"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
+
+        <p className="mt-3 max-w-2xl font-mono text-[9px] leading-relaxed tracking-[0.14em] text-vellum/35">
+          {HOME_PAGE.footerSources}
+        </p>
+
         <Link
-          to="/tickets/$ticketId"
-          params={{ ticketId: activeTicket.id }}
-          className={`${plateLinkClass} w-full sm:w-auto sm:self-start`}
+          to="/"
+          className="mt-4 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
-          Reprendre mon ticket
+          {HOME_PAGE.footerCta}
         </Link>
       </div>
-    );
-  }
+    </footer>
+  );
+}
 
-  if (ticketQuery.isError) {
-    return (
-      <div className="rounded-sheet border border-veil bg-cabinet-raised p-5">
-        <FormError message={ticketErrorMessage(ticketQuery.error)} />
-        <Button variant="secondary" className="mt-4" onClick={() => void ticketQuery.refetch()}>
-          {TICKET.retry}
-        </Button>
-      </div>
-    );
-  }
-
-  const noCharge = charges !== null && countdown.charges === 0 && charges.bonusCharges === 0;
-
+function HomePage() {
   return (
-    <div className="flex flex-col gap-4">
-      {charges === null ? null : (
-        <ChargesMeter
-          charges={countdown.charges}
-          bonusCharges={charges.bonusCharges}
-          cap={charges.cap}
-          nextChargeAt={countdown.nextChargeAt}
-        />
-      )}
-      <div>
-        <p className="text-[15px] leading-relaxed text-vellum/75">
-          Aucun ticket actif pour le moment.
-        </p>
-        <p className="mt-1 font-mono text-[11px] text-vellum/65">
-          Grattez pour découvrir vos cartes.
-        </p>
-        {createMutation.error ? (
-          <div className="mt-3">
-            <FormError message={createMutation.error.message} />
-          </div>
-        ) : null}
-      </div>
-      <Button
-        className="w-full sm:w-auto sm:self-start"
-        isPending={createMutation.isPending}
-        disabled={noCharge}
-        aria-label={noCharge ? `${TICKET.getTicket} — ${CHARGES.empty}` : undefined}
-        onClick={() => createMutation.mutate()}
-      >
-        {TICKET.getTicket}
-      </Button>
-      {noCharge ? (
-        <p className="font-mono text-[11px] text-oxide">{CHARGES.disabledReason}</p>
-      ) : null}
-    </div>
+    <>
+      <HomeHeader />
+      <main className="enter-salon">
+        <Hero />
+        <Gesture />
+        <Categories />
+        <Synergy />
+        <Metals />
+      </main>
+      <HomeFooter />
+    </>
   );
 }

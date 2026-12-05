@@ -11,8 +11,13 @@ export const NOT_FOUND = {
   title: 'Cette salle n’existe pas',
   subtitle:
     'Le plan que vous avez suivi ne mène à aucune pièce du cabinet : la référence a été rangée ailleurs, ou le tiroir est vide.',
-  hint: 'Vérifiez l’adresse, ou revenez au Seuil pour reprendre la visite.',
-  action: 'Revenir au Seuil',
+  hint: 'Vérifiez l’adresse, ou revenez au cabinet pour reprendre la visite.',
+  /**
+   * Le retour mène à `/login` : Le Seuil pour un visiteur anonyme, le tableau de
+   * bord pour un joueur déjà connecté. Le libellé est donc celui du cabinet, pas
+   * d'une salle que la moitié des visiteurs ne verra jamais.
+   */
+  action: 'Revenir au cabinet',
   /** Nom lisible de la page pour les technologies d’assistance. */
   documentTitle: 'Salle introuvable — Hexamap',
 } as const;
