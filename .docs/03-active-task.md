@@ -298,6 +298,23 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-05 — La rose des vents de l'image de partage
+
+**Le défaut.** L'image Open Graph rendue par le modèle génératif portait « N / R / C / B » : les
+quatre lettres de la rose des vents étaient fausses, et le défaut ne se voyait qu'en zoomant
+l'emblème. Corrigé sur `main`, en hotfix, avant que la campagne de partage ne s'appuie dessus.
+
+**La correction, déterministe.** Pas de seconde génération — le modèle avait déjà raté les
+lettres une fois. Les trois lettres fausses ont été recouvertes par un échantillon de la gravure
+voisine, puis redessinées en `Noto Serif` : **O** à l'ouest, **E** à l'est, **S** au sud, **N**
+inchangé, à la graisse et à l'encre du N d'origine. Vérifié à la taille réelle : l'emblème fait
+90 px sur une carte de partage, les retouches n'y sont pas visibles.
+
+**À savoir.** `apps/web/public/og/hexamap-1200x630.jpg` est le seul exemplaire ; la fixture
+`packages/spec/fixtures/web-dist/og/` (un dégradé) ne sert qu'à prouver la liste blanche MIME.
+Les robots sociaux gardent l'ancienne image en cache : à rafraîchir depuis le Post Inspector de
+LinkedIn (ou équivalent) après déploiement.
+
 ### 2026-12-05 — Le tiroir de La Planche trie par rareté
 
 **Ce qui change.** Le tiroir de sélection de La Planche trie ses lignes — une par groupe catégorie / référence / rareté — par compatibilité **puis par rareté décroissante** (Mythique en tête, Commune en dernier). Sans extrémité choisie (`considered = false`), la liste est simplement triée par rareté décroissante, sans pastille. À rareté et compatibilité égales, l'ordre reçu est conservé : le tri secondaire s'applique à une copie, et `Array.prototype.sort` est stable.
