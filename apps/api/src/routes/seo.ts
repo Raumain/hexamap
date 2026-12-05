@@ -86,6 +86,22 @@ interface SitemapEntry {
  * exclus — le sitemap servi en production ne listait alors aucune vitrine,
  * alors que `/players/:id` les servait. Seul un `profile_public = false`
  * explicite retire un compte du plan.
+ *
+ * **Le sitemap ne promeut que les vitrines qui ont à montrer.** Une inscription
+ * ouvrait sinon une URL `/players/<uuid>` qui rendait une page vide au titre
+ * générique « La Vitrine — Hexamap » : des milliers de pages creuses au même
+ * titre, c'est du *thin content*, et cela dilue le budget de crawl. Une vitrine
+ * est donc retenue si elle possède au moins une carte **ou** si sa bio porte un
+ * texte non vide. Une vitrine vide reste atteignable et indexable par ses liens ;
+ * elle n'est simplement pas annoncée.
+ *
+ * Le `exists` se résout en sonde d'index, pas en parcours complet : mesuré sur
+ * 400 000 cartes, le plan rend `Index Only Scan using user_cards_owner_idx` avec
+ * `Index Cond: (user_id = u.id)` (`user_id, category`, `.docs/02-database.md`
+ * §4.2). PostgreSQL ne peut pas en faire un nœud de semi-jointure ici, le
+ * prédicat vivant dans un `OR` : il en fait un `SubPlan` corrélé, ce qui est
+ * exactement la sonde voulue — une lecture d'index par candidat, jamais un
+ * balayage de `user_cards`.
  */
 async function loadPublicShowcases(origin: string): Promise<SitemapEntry[]> {
   const rows = await db
@@ -95,6 +111,23 @@ async function loadPublicShowcases(origin: string): Promise<SitemapEntry[]> {
     // `is not false` couvre les deux états publics — `true` et `null` — en une
     // seule expression, et n'exclut que le refus explicite.
     .where('user_profiles.profile_public', 'is not', false)
+    // « A du contenu » : une carte, ou une bio qui n'est pas que des espaces.
+    // `btrim` est indispensable — une bio de trois espaces n'affiche rien et ne
+    // doit donc pas suffire à annoncer une page.
+    .where((eb) =>
+      eb.or([
+        eb.exists(
+          eb
+            .selectFrom('user_cards')
+            .select('user_cards.id')
+            .whereRef('user_cards.user_id', '=', 'user.id'),
+        ),
+        eb.and([
+          eb('user_profiles.bio', 'is not', null),
+          eb(eb.fn('btrim', [eb.ref('user_profiles.bio')]), '!=', ''),
+        ]),
+      ]),
+    )
     // Les vitrines réglées récemment d'abord, puis l'identifiant : le tri est
     // total, donc la borne garde toujours le même sous-ensemble. Un compte sans
     // ligne de réglages n'a pas de date — il vient en tête du tri descendant, ce
