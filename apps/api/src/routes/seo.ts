@@ -1,3 +1,4 @@
+import { sitemapPaths } from '@hexamap/shared';
 import { Elysia } from 'elysia';
 import { db } from '../db';
 import { env } from '../env';
@@ -13,8 +14,11 @@ import { env } from '../env';
  * jamais).
  */
 
-/** Les pages publiques fixes. Une vitrine privée n'y entre jamais. */
-const PUBLIC_PAGES = ['/', '/rarete', '/mentions-legales', '/confidentialite'] as const;
+/**
+ * Les pages publiques fixes viennent de la table partagée
+ * (`packages/shared/src/seo-meta.ts`) : l'API et le web ne peuvent pas
+ * diverger sur ce qui s'indexe. Une vitrine privée n'y entre jamais.
+ */
 
 /**
  * Borne du sitemap. Un sitemap de protocole accepte 50 000 URL par fichier ;
@@ -129,7 +133,7 @@ export const seoRoutes = (origin: string = env.PUBLIC_ORIGIN) =>
       return robotsTxt(origin);
     })
     .get('/sitemap.xml', async ({ set }) => {
-      const fixed: SitemapEntry[] = PUBLIC_PAGES.map((path) => ({
+      const fixed: SitemapEntry[] = sitemapPaths().map((path) => ({
         loc: `${origin}${path}`,
         lastmod: null,
       }));

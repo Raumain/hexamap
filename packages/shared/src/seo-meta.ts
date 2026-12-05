@@ -1,0 +1,228 @@
+/**
+ * Métadonnées SEO — l'unique propriétaire de la table des pages.
+ *
+ * Module **pur** : aucun import, aucun `process.env`, aucun accès réseau (même
+ * modèle que `packs.ts`). Le web (`apps/web/src/lib/seo.ts`) et l'API
+ * (`apps/api/src/routes/seo.ts`, par `sitemapPaths`) le consomment, et le banc
+ * de spécifications le lit sans base. Aucune URL absolue n'y est écrite : une
+ * origine se concatène au rendu, jamais ici.
+ */
+
+export const SITE_NAME = 'Hexamap';
+
+export const BRAND_TITLE = 'Hexamap — Cabinet de cartographie';
+
+export const BRAND_DESCRIPTION =
+  'Hexamap — le cabinet de cartographie. Collectionnez les régions, départements, communes et rues de France.';
+
+export const DEFAULT_OG_IMAGE_PATH = '/og/hexamap-1200x630.jpg';
+
+export interface SeoPageMeta {
+  /** Chemin exact (`/rarete`), préfixe terminé par `/` (`/card/`), ou modèle (`/players/:id`). */
+  path: string;
+  title: string;
+  description: string;
+  indexable: boolean;
+}
+
+/**
+ * La table complète des routes, dans l'ordre où le sitemap doit les rendre.
+ * Les pages indexables viennent d'abord ; les salles derrière session suivent,
+ * avec leurs titres propres pour que le navigateur n'hérite jamais d'un repli.
+ * `/home` n'y figure pas : la route redirige vers `/`, elle n'a rien à indexer.
+ */
+export const SEO_PAGES: readonly SeoPageMeta[] = [
+  // Pages publiques : elles ont un intérêt hors session.
+  {
+    path: '/',
+    title: 'Hexamap — Collectionnez les lieux de France',
+    description:
+      'Un ticket à gratter, seize cases, et des lieux réels de France à collectionner : régions, départements, communes et rues.',
+    indexable: true,
+  },
+  {
+    path: '/register',
+    title: 'Créer un compte — Hexamap',
+    description:
+      'Ouvrez votre cabinet de cartographie : un premier ticket, seize cases, et les lieux de France à collectionner.',
+    indexable: true,
+  },
+  {
+    path: '/rarete',
+    title: 'Les raretés — Hexamap',
+    description:
+      'Les six paliers de rareté d’Hexamap, leurs poids de tirage, et les formules de score des communes et des rues.',
+    indexable: true,
+  },
+  {
+    path: '/mentions-legales',
+    title: 'Mentions légales — Hexamap',
+    description:
+      'L’éditeur, l’hébergeur, les sources de données et les attributions du cabinet de cartographie Hexamap.',
+    indexable: true,
+  },
+  {
+    path: '/confidentialite',
+    title: 'Politique de confidentialité — Hexamap',
+    description:
+      'Ce que le service conserve, pourquoi, combien de temps, et comment exercer ses droits.',
+    indexable: true,
+  },
+
+  // Salles derrière session : aucun intérêt hors session, jamais indexées.
+  {
+    path: '/releve',
+    title: 'Le Relevé — Hexamap',
+    description: 'Votre tableau de bord : le ticket en cours, le carnet de charges et vos cartes.',
+    indexable: false,
+  },
+  {
+    path: '/login',
+    title: 'Se connecter — Hexamap',
+    description: 'Entrez dans le cabinet de cartographie et reprenez votre relevé.',
+    indexable: false,
+  },
+  {
+    path: '/collection',
+    title: 'Le Cadastre — Hexamap',
+    description: 'Votre collection de cartes, filtrable par catégorie, rareté et recherche.',
+    indexable: false,
+  },
+  {
+    path: '/tableau',
+    title: 'La Planche — Hexamap',
+    description: 'Composez un tableau de quatre cartes et lisez son alignement territorial.',
+    indexable: false,
+  },
+  {
+    path: '/tableaux',
+    title: 'Les Planches — Hexamap',
+    description: 'Les tableaux que vous avez soumis.',
+    indexable: false,
+  },
+  {
+    path: '/friends',
+    title: 'Les Amis — Hexamap',
+    description: 'Vos demandes d’ami, vos relations acceptées et vos blocages.',
+    indexable: false,
+  },
+  {
+    path: '/guichet',
+    title: 'Le Guichet — Hexamap',
+    description: 'Ce qui est arrivé dans votre cabinet.',
+    indexable: false,
+  },
+  {
+    path: '/market',
+    title: 'Le Comptoir — Hexamap',
+    description: 'Les annonces ouvertes du marché.',
+    indexable: false,
+  },
+  {
+    path: '/market/mine',
+    title: 'Mes Offres — Hexamap',
+    description: 'Vos annonces et vos ventes.',
+    indexable: false,
+  },
+  {
+    path: '/achievements',
+    title: 'Les Médailles — Hexamap',
+    description: 'Les médailles obtenues et celles qui restent à décrocher.',
+    indexable: false,
+  },
+  {
+    path: '/atlas',
+    title: 'L’Atlas — Hexamap',
+    description: 'Votre collection posée sur la carte de France.',
+    indexable: false,
+  },
+  {
+    path: '/palmares',
+    title: 'Le Palmarès — Hexamap',
+    description:
+      'Les meilleurs tableaux de la semaine, et la plus haute carte grattée de chaque jour.',
+    indexable: false,
+  },
+  {
+    path: '/boutique',
+    title: 'La Boutique — Hexamap',
+    description: 'Les packs d’écus.',
+    indexable: false,
+  },
+  {
+    path: '/boutique/succes',
+    title: 'La Boutique — Hexamap',
+    description: 'Les packs d’écus.',
+    indexable: false,
+  },
+  {
+    path: '/compte',
+    title: 'Le Compte — Hexamap',
+    description: 'Votre pseudo, votre courriel et votre vitrine.',
+    indexable: false,
+  },
+  {
+    path: '/assemblage',
+    title: 'L’Atlas — Hexamap',
+    description: 'Votre collection posée sur la carte de France.',
+    indexable: false,
+  },
+
+  // Préfixes : les routes à paramètre n'ont pas de clé exacte.
+  {
+    path: '/card/',
+    title: 'Le Cartel — Hexamap',
+    description: 'La planche détaillée d’une carte.',
+    indexable: false,
+  },
+  {
+    path: '/tickets/',
+    title: 'Le Relevé — Hexamap',
+    description: 'Le bordereau à gratter.',
+    indexable: false,
+  },
+];
+
+/** Le descripteur générique d'une vitrine : le joueur écrit son titre après chargement. */
+const PLAYER_PAGE: SeoPageMeta = {
+  path: '/players/:id',
+  title: 'La Vitrine — Hexamap',
+  description:
+    'La vitrine publique d’un joueur : ses cartes, son meilleur tableau et ses médailles.',
+  indexable: true,
+};
+
+/**
+ * Le descripteur d'un chemin : correspondance exacte, puis préfixe terminé par
+ * `/`. `/players/<id>` rend un descripteur générique et indexable ; un chemin
+ * inconnu rend `null`, au web de décider du repli.
+ */
+export function seoPageForPath(pathname: string): SeoPageMeta | null {
+  if (pathname === '/players' || pathname.startsWith('/players/')) {
+    return PLAYER_PAGE;
+  }
+
+  const exact = SEO_PAGES.find((page) => page.path === pathname);
+  if (exact !== undefined) {
+    return exact;
+  }
+
+  // Les préfixes sont les chemins terminés par `/`, sauf la racine : `'/'` est
+  // un préfixe de tout, mais une page exacte, jamais un modèle.
+  const prefix = SEO_PAGES.filter(
+    (page) => page.path !== '/' && page.path.endsWith('/') && pathname.startsWith(page.path),
+  ).sort((a, b) => b.path.length - a.path.length)[0];
+
+  return prefix ?? null;
+}
+
+/**
+ * Les seuls chemins **indexables fixes** : le sitemap les liste et rien d'autre.
+ * Une route à paramètre (`/players/:id`) n'est pas un chemin fixe — les vitrines
+ * viennent de la base, pas de cette table.
+ */
+export function sitemapPaths(): readonly string[] {
+  return SEO_PAGES.filter((page) => page.indexable && !page.path.includes(':')).map(
+    (page) => page.path,
+  );
+}

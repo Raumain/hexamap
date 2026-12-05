@@ -16,13 +16,17 @@ const envSchema = z
     // Origine publique **canonique** : `robots.txt` et `sitemap.xml` la lisent,
     // et c'est elle que la bordure HTTP doit servir (les variantes `www` et IP
     // redirigent vers elle, sinon deux origines se disputent la même page).
-    // Facultative : le défaut est l'origine de la pile de production locale,
-    // `http://localhost:${WEB_HOST_PORT:-8080}`, pour que le développement n'ait
-    // rien à déclarer. Normalisée en origine nue — ni barre finale, ni chemin.
-    PUBLIC_ORIGIN: z
-      .url()
-      .default(`http://localhost:${process.env.WEB_HOST_PORT ?? '8080'}`)
-      .transform((value) => new URL(value).origin),
+    // Facultative : le défaut est l'origine d'`APP_URL`, jamais `localhost` en
+    // production. Normalisée en origine nue — ni barre finale, ni chemin — juste
+    // après la validation.
+    PUBLIC_ORIGIN: z.url().optional(),
+    // Jeton de vérification Google Search Console. Facultatif : défini, il est
+    // injecté en `<meta name="google-site-verification">` dans le HTML servi par
+    // le repli SPA ; absent, aucune balise n'est posée.
+    GOOGLE_SITE_VERIFICATION: z.string().optional(),
+    // Jeton Bing Webmaster Tools, injecté en `<meta name="msvalidate.01">`.
+    // Même règle : facultatif, absent, rien.
+    BING_SITE_VERIFICATION: z.string().optional(),
     // Adresses ou CIDR des mandataires de confiance pour la résolution de l'IP
     // cliente (reverse proxy, ingress). Vide par défaut : tant que la bordure
     // d'hébergement n'est pas connue, aucun en-tête `X-Forwarded-For` n'est cru
@@ -126,6 +130,16 @@ const envSchema = z
     }
   });
 
-export const env = envSchema.parse(process.env);
+const parsed = envSchema.parse(process.env);
 
-export type Env = z.infer<typeof envSchema>;
+/**
+ * L'origine publique, dérivée d'`APP_URL` quand elle n'est pas déclarée.
+ * `docker-compose.prod.yml` la pose explicitement, mais un déploiement qui
+ * l'oublie annonce désormais l'origine réelle du serveur et non `localhost`.
+ */
+export const env = {
+  ...parsed,
+  PUBLIC_ORIGIN: new URL(parsed.PUBLIC_ORIGIN ?? parsed.APP_URL).origin,
+};
+
+export type Env = typeof env;

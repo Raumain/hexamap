@@ -745,6 +745,19 @@ navigation. Il reprend ce que faisait Nginx, sans Nginx.
   en plus de `app` et du type `App` inchangés. Un gestionnaire global de
   « not found » rend un 404 JSON (`ROUTE_NOT_FOUND`) **en développement aussi** :
   un chemin inconnu ne renvoie plus jamais du HTML.
+- **Le HTML servi porte ses métadonnées, pas seulement le DOM hydraté.** Le repli
+  SPA n'envoie plus `index.html` verbatim : `apps/api/src/lib/seo-html.ts` retire
+  le `<title>`, la `<meta name="description">` et la `<link rel="canonical">`
+  statiques du fichier, puis injecte avant `</head>` le titre, la description, la
+  canonique absolue, la balise `robots`, Open Graph (`website`, `Hexamap`,
+  `fr_FR`, image absolue 1200 × 630) et Twitter (`summary_large_image`), bâtis
+  par `seoPageForPath` de `@hexamap/shared`. Un second bloc JSON-LD ajoute
+  `WebSite` sur toutes les pages, `VideoGame` sur `/`, et un `BreadcrumbList` sur
+  `/rarete` ; le bloc statique d'`index.html` reste en place. Une route inconnue
+  ou une salle derrière session reçoit `noindex, nofollow` — on n'indexe jamais
+  une salle privée. L'origine vient de `PUBLIC_ORIGIN`, jamais de l'en-tête
+  `Host`. `GOOGLE_SITE_VERIFICATION` et `BING_SITE_VERIFICATION`, facultatives,
+  ajoutent leur `<meta>` de vérification quand elles sont définies.
 
 Politique de cache, portée par le plugin :
 
@@ -755,11 +768,15 @@ Politique de cache, portée par le plugin :
 | le reste | `public, max-age=0, must-revalidate` | revalidation systématique |
 
 Chaque réponse porte un ETag faible `W/"<taille>-<mtime>"` et honore `If-None-Match`
-par un `304 Not Modified`. Le plugin ajoute enfin
+par un `304 Not Modified`, **sauf le repli SPA dont le corps dépend du chemin** : son
+validateur vaut `W/"<taille>-<mtime>-<hash du chemin>"`, car un ETag partagé entre deux
+pages ferait servir A pour B sur un `If-None-Match`. Le cache de compression
+(`compression-cache.ts`, déjà clé par chemin absolu) indexe lui aussi le chemin du repli
+pour la même raison. Le plugin ajoute enfin
 `X-Content-Type-Options: nosniff` et `Referrer-Policy:
 strict-origin-when-cross-origin`, deux en-têtes auparavant fournis par Nginx.
 
-Comportement couvert par `packages/spec/src/static.spec.ts` (11 cas, libellés
+Comportement couvert par `packages/spec/src/static.spec.ts` (25 cas, libellés
 `Archi §6.1 — `) avec des fixtures versionnées dans
 `packages/spec/fixtures/web-dist/`.
 

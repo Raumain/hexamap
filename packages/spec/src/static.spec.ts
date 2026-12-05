@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '@hexamap/api/app';
+import { env } from '@hexamap/api/env';
+import { buildSeoHead } from '@hexamap/api/lib/seo-html';
+import { DEFAULT_OG_IMAGE_PATH } from '@hexamap/shared';
 
 // L'application est construite une seule fois pour toute la suite : les fixtures
 // `web-dist` reproduisent la sortie d'un build Vite minimal.
@@ -29,6 +32,16 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toStartWith('text/html');
     expect(body).toContain('id="root"');
+  });
+
+  // Une image de partage déclarée dans le `<head>` mais refusée par la liste
+  // blanche MIME est un aperçu vide sur tous les réseaux : la table d'extensions
+  // et `DEFAULT_OG_IMAGE_PATH` doivent rester d'accord.
+  it('Archi §6.1 — l’image de partage est réellement servie en JPEG', async () => {
+    const response = await request(DEFAULT_OG_IMAGE_PATH);
+
+    expect(response.status, 'L’image OG doit être servie, jamais 404').toBe(200);
+    expect(response.headers.get('content-type')).toBe('image/jpeg');
   });
 
   // `/home` est une route cliente — la vitrine publique — et traverse donc le
@@ -164,5 +177,110 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('json');
     expect(body).not.toContain('ROUTE_NOT_FOUND');
+  });
+
+  // Le document servi n'est plus `index.html` verbatim : chaque navigation
+  // reçoit un en-tête bâti depuis la table SEO partagée, lisible par un robot
+  // qui n'exécute pas le JavaScript.
+  it('Archi §6.1 — le HTML servi pour / porte titre, canonique, Open Graph et JSON-LD', async () => {
+    const response = await request('/');
+    const body = await response.text();
+    const origin = env.PUBLIC_ORIGIN;
+
+    const title = body.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+    expect(title.trim().length, 'Le titre servi ne doit pas être vide').toBeGreaterThan(0);
+    // Le titre statique du build a été retiré : un seul `<title>`, jamais deux.
+    expect(body.match(/<title\b/gi)?.length).toBe(1);
+
+    expect(body).toContain(`<link rel="canonical" href="${origin}/">`);
+    expect(body).toContain('<meta name="robots" content="index, follow">');
+    expect(body).toContain(
+      `<meta property="og:image" content="${origin}${DEFAULT_OG_IMAGE_PATH}">`,
+    );
+    expect(body).toContain('<meta property="og:image:width" content="1200">');
+    expect(body).toContain('<meta property="og:image:height" content="630">');
+    expect(body).toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(body).toContain('<script type="application/ld+json">');
+    expect(body).toContain('"@type":"WebSite"');
+    expect(body).toContain('"@type":"VideoGame"');
+  });
+
+  it('Archi §6.1 — un If-None-Match de / ne fait pas servir /rarete', async () => {
+    const root = await request('/');
+    const etag = root.headers.get('etag') ?? '';
+    const response = await app.handle(
+      new Request('http://localhost/rarete', { headers: { 'if-none-match': etag } }),
+    );
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(body).toContain(`<link rel="canonical" href="${env.PUBLIC_ORIGIN}/rarete">`);
+    expect(body).toContain('"@type":"BreadcrumbList"');
+  });
+
+  it('Archi §6.1 — deux pages n’ont pas le même ETag', async () => {
+    const root = await request('/');
+    const collection = await request('/collection');
+    const rootEtag = root.headers.get('etag');
+    const collectionEtag = collection.headers.get('etag');
+
+    expect(rootEtag).toBeTruthy();
+    expect(collectionEtag).toBeTruthy();
+    expect(rootEtag).not.toBe(collectionEtag);
+  });
+
+  it('Archi §6.1 — une salle derrière session est noindex', async () => {
+    const response = await request('/collection');
+    const body = await response.text();
+
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    // Une page `noindex` ne déclare aucune canonique : les deux directives se
+    // contredisent, et un moteur peut alors ignorer la seconde.
+    expect(body).not.toContain('rel="canonical"');
+  });
+
+  it('Archi §6.1 — un chemin inconnu est noindex et porte le titre de marque', async () => {
+    const response = await request('/route-inconnue');
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+  });
+
+  // L'origine canonique vient de `PUBLIC_ORIGIN`, jamais de l'en-tête `Host` :
+  // un hôte forgé ne doit pas devenir une canonique.
+  it('Archi §6.1 — la canonique vient de PUBLIC_ORIGIN, jamais de l’hôte demandé', async () => {
+    const response = await app.handle(new Request('http://hote-forge.example/'));
+    const body = await response.text();
+
+    expect(body).toContain(`href="${env.PUBLIC_ORIGIN}/"`);
+    expect(body).not.toContain('hote-forge.example');
+  });
+
+  it('Archi §6.1 — une origine canonique définie n’expose jamais localhost', () => {
+    const head = buildSeoHead('/rarete', { origin: 'https://hexamap.example.com' });
+
+    expect(head).toContain('rel="canonical" href="https://hexamap.example.com/rarete"');
+    expect(head).toContain('property="og:image" content="https://hexamap.example.com/og/');
+    expect(head).not.toContain('localhost');
+  });
+
+  it('Archi §6.1 — sans jeton de vérification, aucune balise n’est posée', () => {
+    const head = buildSeoHead('/', { origin: 'https://hexamap.example.com' });
+
+    expect(head).not.toContain('google-site-verification');
+    expect(head).not.toContain('msvalidate.01');
+  });
+
+  it('Archi §6.1 — un jeton de vérification est injecté quand il est défini', () => {
+    const head = buildSeoHead('/', {
+      origin: 'https://hexamap.example.com',
+      googleVerification: 'jeton-google',
+      bingVerification: 'jeton-bing',
+    });
+
+    expect(head).toContain('<meta name="google-site-verification" content="jeton-google">');
+    expect(head).toContain('<meta name="msvalidate.01" content="jeton-bing">');
   });
 });

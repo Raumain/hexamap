@@ -110,6 +110,13 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     expect(body).toContain(`<loc>${origin}/mentions-legales</loc>`);
     expect(body).toContain(`<loc>${origin}/confidentialite</loc>`);
 
+    // Depuis la bascule des routes, `/` est la présentation **indexable** : elle
+    // est annoncée, et les salles derrière session ne le sont jamais.
+    expect(body).toContain(`<loc>${origin}/register</loc>`);
+    expect(body).not.toContain(`<loc>${origin}/login</loc>`);
+    expect(body).not.toContain(`<loc>${origin}/releve</loc>`);
+    expect(body).not.toContain(`<loc>${origin}/home</loc>`);
+
     // La vitrine est le vrai gisement : elle vient de la base, pas d'une liste
     // écrite à la main. Les deux états publics comptent — la ligne explicite
     // **et** l'absence de ligne, qui est le défaut du contrat.

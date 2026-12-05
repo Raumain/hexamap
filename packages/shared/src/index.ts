@@ -18,6 +18,7 @@ export * from './rarity-examples';
 export * from './reference-codes';
 export * from './referral';
 export * from './scoring';
+export * from './seo-meta';
 export * from './tableau';
 export * from './tableau-signature';
 export * from './trade';
