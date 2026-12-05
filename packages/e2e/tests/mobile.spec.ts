@@ -177,7 +177,7 @@ async function assertNoHorizontalOverflow(page: Page, room: string): Promise<voi
 /* ── 1. Coquille : une seule navigation visible ──────────────────────────── */
 
 test('mobile — la barre d’onglets est visible et le menu latéral masqué', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   await expect(page.locator('aside').first()).toBeHidden();
@@ -194,7 +194,7 @@ test.describe('bureau — cadre large', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test('bureau — le menu latéral est visible et la barre masquée', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/releve');
     await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
     await expect(page.locator('aside').first()).toBeVisible();
@@ -232,7 +232,7 @@ test.describe('mobile — écran étroit', () => {
 /* ── 3. Cibles tactiles ──────────────────────────────────────────────────── */
 
 test('mobile — les cibles tactiles font au moins 44 px', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
 
   const nav = visibleCabinetNav(page);
   await expect(nav).toHaveCount(1);
@@ -251,7 +251,7 @@ test('mobile — les cibles tactiles font au moins 44 px', async ({ page }) => {
 
 /** Ouvre un bordereau actif : reprise s'il en existe un, sinon création. */
 async function openTicket(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   const resume = page.getByRole('link', { name: 'Reprendre mon ticket' });
@@ -372,7 +372,7 @@ test('mobile — une case révélée affiche nom, rareté et score sans chevauch
   // Aucun ticket actif n'est supposé : `global-setup.ts` gratte des bordereaux
   // jusqu'à posséder les quatre catégories et peut laisser le compte sans
   // ticket ouvert. Le cas s'en procure donc un lui-même.
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   // Localisateur patient : `count()` ne patiente pas et répondrait avant que le
@@ -781,7 +781,7 @@ const ACCOUNT_LINK = 'Mon compte';
 
 test('mobile — les salles secondaires sont atteintes en deux appuis', async ({ page }) => {
   for (const [label, path] of SECONDARY_ROOMS) {
-    await page.goto('/');
+    await page.goto('/releve');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
     // Deux appuis exactement : le contrôle, puis le lien de la feuille.
@@ -794,7 +794,7 @@ test('mobile — les salles secondaires sont atteintes en deux appuis', async ({
   }
 
   // Depuis « Le Relevé », les salles suivies sont offertes par la feuille.
-  await page.goto('/');
+  await page.goto('/releve');
   await openMoreSheet(page);
   const sheet = page.getByRole('dialog', { name: MORE_SHEET });
   for (const label of SECONDARY_LABELS) {
@@ -803,7 +803,7 @@ test('mobile — les salles secondaires sont atteintes en deux appuis', async ({
 });
 
 test('mobile — la cible « Plus » fait au moins 44 px', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
 
   const plus = page.getByRole('button', { name: MORE_CONTROL, exact: true });
   await expect(plus).toBeVisible();
@@ -833,7 +833,7 @@ test('mobile — « Les Planches » ne s’allume pas sur La Planche', async ({ 
 });
 
 test("mobile — la salle de L'Atlas s'ouvre depuis la feuille", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
   await openMoreSheet(page);
@@ -852,7 +852,7 @@ test("mobile — la salle de L'Atlas s'ouvre depuis la feuille", async ({ page }
 });
 
 test("mobile — la salle de L'Atelier s'ouvre depuis la feuille", async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
   await openMoreSheet(page);
@@ -876,7 +876,7 @@ test("mobile — la salle de L'Atelier s'ouvre depuis la feuille", async ({ page
 });
 
 test('mobile — « Mon compte » est atteint depuis le pied de la feuille', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
   await openMoreSheet(page);
@@ -906,7 +906,7 @@ test('mobile — « Mon compte » est atteint depuis le pied de la feuille', asy
 });
 
 test('mobile — la feuille se ferme par Échap et rend le focus', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await openMoreSheet(page);
 
   const sheet = page.getByRole('dialog', { name: MORE_SHEET });
@@ -923,10 +923,11 @@ test.describe('mobile — sans session', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('mobile — sans session, aucune salle secondaire n’est offerte', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/releve');
 
-    // Le rail cache toute sa navigation à un visiteur anonyme : la barre basse
-    // ne doit pas lui offrir davantage.
+    // Un visiteur anonyme n'atteint pas Le Relevé : la salle le renvoie au
+    // Seuil, et la barre basse ne doit lui offrir aucune salle secondaire.
+    await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toHaveCount(0);
   });
 });
@@ -940,7 +941,7 @@ test.describe('mobile — la boutique retirée', () => {
   const BOUTIQUE_ROOM = 'La Boutique';
 
   test("mobile — la boutique n'est plus offerte ni atteignable", async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/releve');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
     // La feuille des salles secondaires ne porte plus l'entrée : le produit a
@@ -1030,7 +1031,7 @@ async function pressTabDown(page: Page, tab: Locator): Promise<Point> {
 }
 
 test('mobile — un appui sur un onglet rend un retour', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
   const nav = visibleCabinetNav(page);
@@ -1062,7 +1063,7 @@ test.describe('mobile — sous mouvement réduit', () => {
   test.use({ reducedMotion: 'reduce' });
 
   test('mobile — sous mouvement réduit, l’appui ne translate pas', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/releve');
     await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 
     const nav = visibleCabinetNav(page);

@@ -97,7 +97,7 @@ test.describe('rarete — depuis la feuille des salles', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('rarete — la feuille « Autres salles » ouvre la salle', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/releve');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
     const control = page.getByRole('button', { name: SHEET_CONTROL, exact: true });

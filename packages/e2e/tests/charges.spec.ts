@@ -41,7 +41,7 @@ async function stubNoActiveTicket(page: Page): Promise<void> {
 
 /** Solde un ticket actif laissé par une exécution précédente. */
 async function drainActiveTicket(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/releve');
 
   const obtain = page.getByRole('button', { name: 'Obtenir un ticket' });
   const resume = page.getByRole('link', { name: 'Reprendre mon ticket' });
@@ -75,7 +75,7 @@ test('carnet — générer un ticket consomme une charge et arme le compte à re
 }) => {
   // Un ticket actif hérité du `globalSetup` masquerait le carnet : on le solde.
   await drainActiveTicket(page);
-  await page.goto('/');
+  await page.goto('/releve');
 
   const before = await chargeCount(page);
 
@@ -87,7 +87,7 @@ test('carnet — générer un ticket consomme une charge et arme le compte à re
   // de relire le solde. Le grattage ne consomme aucune charge, et le compte reste
   // propre pour les specs suivantes (elles génèrent sur le même compte).
   await scratchUntilExhausted(page);
-  await page.goto('/');
+  await page.goto('/releve');
 
   expect(await chargeCount(page)).toBe(before - 1);
   // Une charge vient d'être dépensée sous le plafond : `nextChargeAt` n'est plus
@@ -113,7 +113,7 @@ test('carnet — à zéro charge le bouton est désarmé et le motif affiché', 
     });
   });
 
-  await page.goto('/');
+  await page.goto('/releve');
 
   const button = page.getByRole('button', { name: /Obtenir un ticket/ });
   await expect(button).toBeVisible();
@@ -142,7 +142,7 @@ test('carnet — le compte à rebours crédite sans nouvelle requête', async ({
     });
   });
 
-  await page.goto('/');
+  await page.goto('/releve');
 
   const button = page.getByRole('button', { name: /Obtenir un ticket/ });
   const timer = page.getByRole('timer');

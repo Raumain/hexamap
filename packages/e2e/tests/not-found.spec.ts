@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 // parce qu'un `defaultNotFoundComponent` seul ne prouve pas le second.
 
 const TITLE = 'Cette salle n’existe pas';
-const ACTION = 'Revenir au Seuil';
+const ACTION = 'Revenir au cabinet';
 
 test.describe('La salle introuvable', () => {
   test('salle introuvable — une URL inconnue rend la page française', async ({ page }) => {
@@ -19,8 +19,8 @@ test.describe('La salle introuvable', () => {
     ).toBeVisible();
 
     const action = page.getByRole('link', { name: ACTION });
-    await expect(action, 'La page doit offrir un retour vers Le Seuil.').toBeVisible();
-    await expect(action).toHaveAttribute('href', '/');
+    await expect(action, 'La page doit offrir un retour vers le cabinet.').toBeVisible();
+    await expect(action).toHaveAttribute('href', '/login');
 
     // La coquille reste montée une seule fois : le routeur rend ce composant dans
     // l'`Outlet` de la racine, donc la page ne doit pas ré-emballer `AppShell`
@@ -36,7 +36,7 @@ test.describe('La salle introuvable', () => {
     await page.goto('/boutique', { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
-    await expect(page.getByRole('link', { name: ACTION })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('link', { name: ACTION })).toHaveAttribute('href', '/login');
 
     // Défaut préexistant, consigné et **non masqué** : sur ce chemin (route
     // appariée qui lève `notFound()`), la page n'est rendue dans aucun `<main>`,
@@ -61,10 +61,11 @@ test.describe('La salle introuvable', () => {
   });
 
   test('pieds de page — deux liens légaux, et plus de CGV', async ({ page }) => {
-    // Deux pieds distincts : `HomeFooter` sur `/home`, celui de la coquille sur
-    // toutes les salles. Les deux itèrent `LEGAL_LINKS` et portent la même
-    // navigation « Informations légales » — `footer` seul ne suffit pas à les
-    // désigner, les planches de carte en contiennent aussi.
+    // Deux pieds distincts : `HomeFooter` sur la présentation publique — où
+    // `/home` redirige désormais —, celui de la coquille sur toutes les salles.
+    // Les deux itèrent `LEGAL_LINKS` et portent la même navigation
+    // « Informations légales » — `footer` seul ne suffit pas à les désigner, les
+    // planches de carte en contiennent aussi.
     for (const path of ['/home', '/mentions-legales']) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
 
@@ -100,12 +101,31 @@ test.describe('La salle introuvable', () => {
     ).toBeVisible();
   });
 
-  test('salle introuvable — le retour mène réellement au Seuil', async ({ page }) => {
+  test('salle introuvable — le retour mène à une salle réelle, jamais à la 404', async ({
+    page,
+  }) => {
     await page.goto('/salle-inconnue', { waitUntil: 'domcontentloaded' });
 
     await page.getByRole('link', { name: ACTION }).click();
 
-    await expect(page).toHaveURL(/\/$/);
+    // Le retour vise `/login` ; un joueur déjà connecté y est accueilli par Le
+    // Relevé, pas par un formulaire. Ce qui compte est qu'il quitte la 404.
+    await expect(page).toHaveURL(/\/releve$/);
+    await expect(page.getByRole('heading', { level: 1, name: TITLE })).toHaveCount(0);
+  });
+});
+
+// Un visiteur anonyme qui suit un lien mort est le cas le plus fréquent : on
+// quitte aussi la 404, mais Le Seuil reste Le Seuil.
+test.describe('La salle introuvable — visiteur anonyme', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('salle introuvable — un visiteur anonyme revient au Seuil', async ({ page }) => {
+    await page.goto('/salle-inconnue', { waitUntil: 'domcontentloaded' });
+
+    await page.getByRole('link', { name: ACTION }).click();
+
+    await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('heading', { level: 1, name: TITLE })).toHaveCount(0);
   });
 });

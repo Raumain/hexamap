@@ -107,19 +107,91 @@ test('I-005 — le sitemap est servi par l’API de production, sur l’origine 
 test('I-005 — index.html porte le JSON-LD de la marque', async ({ page }) => {
   await page.goto('/mentions-legales');
 
-  // Le graphe est un fichier statique : le parseur du moteur le lit avant toute
-  // exécution, et le navigateur le garde dans le DOM.
-  const script = page.locator('script[type="application/ld+json"]');
-  await expect(script).toHaveCount(1);
+  // Deux graphes cohabitent : le fichier statique d'`index.html` (marque) et le
+  // bloc injecté par le repli SPA selon le chemin (`seo-html.ts`). Le parseur du
+  // moteur lit les deux avant toute exécution, et le navigateur les garde dans
+  // le DOM. On agrège donc leurs types au lieu d'en attendre un seul.
+  const scripts = page.locator('script[type="application/ld+json"]');
+  await expect(scripts.first()).toBeAttached();
 
-  const raw = await script.textContent();
-  const graph = JSON.parse(raw ?? 'null') as {
-    '@context'?: string;
-    '@graph'?: { '@type'?: string; name?: string }[];
-  };
+  const raws = await scripts.allTextContents();
+  const types = raws.flatMap((raw) => {
+    const graph = JSON.parse(raw) as {
+      '@context'?: string;
+      '@type'?: string;
+      '@graph'?: { '@type'?: string }[];
+    };
+    expect(graph['@context']).toBe('https://schema.org');
+    return (graph['@graph'] ?? [{ '@type': graph['@type'] }]).map((node) => node['@type']);
+  });
 
-  expect(graph['@context']).toBe('https://schema.org');
-  const types = (graph['@graph'] ?? []).map((node) => node['@type']);
   expect(types).toContain('Organization');
   expect(types).toContain('WebSite');
+});
+
+// La bascule des routes : `/` est la présentation publique, le tableau de bord
+// vit au `/releve`, et `/home` n'est plus qu'une redirection. Ces cas tournent
+// **sans session** — la présentation publique doit être lisible par un robot,
+// et la salle du joueur doit refuser un visiteur anonyme.
+test.describe('I-005 — la présentation publique et la bascule', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('la racine rend la présentation publique, jamais le Seuil', async ({ page }) => {
+    await page.goto('/');
+
+    // La page d'accueil est un vrai document public : son titre de niveau 1 est
+    // présent, et le chemin d'inscription est offert.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('a[href="/register"]').first()).toBeVisible();
+
+    // Ce n'est pas l'écran de connexion : ni formulaire de mot de passe, ni
+    // redirection vers Le Seuil.
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/\/login/);
+  });
+
+  test('Le Relevé reste derrière session et renvoie anonyme au Seuil', async ({ page }) => {
+    await page.goto('/releve', { waitUntil: 'domcontentloaded' });
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('input[type="password"]')).toBeVisible();
+  });
+
+  test('/home redirige vers la racine', async ({ page }) => {
+    await page.goto('/home', { waitUntil: 'domcontentloaded' });
+
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+});
+
+// Le HTML **servi** par le repli SPA porte ses métadonnées avant toute
+// hydratation : c'est le document qu'un robot qui n'exécute pas le JavaScript
+// lit, et il ne doit pas être celui d'une autre page. Ces cas lisent la réponse
+// HTTP, pas le DOM.
+test.describe('I-005 — le HTML servi porte ses métadonnées', () => {
+  test('la racine porte Open Graph et une canonique absolue', async ({ request }) => {
+    const response = await request.get('/');
+    expect(response.status()).toBe(200);
+
+    const html = await response.text();
+    expect(html).toContain('property="og:title"');
+
+    const ogImage = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+    expect(ogImage, 'og:image doit être présent').toBeDefined();
+    expect(ogImage, 'og:image doit être une URL absolue').toMatch(/^https?:\/\//);
+
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+    expect(canonical, 'la canonique doit être présente').toBeDefined();
+    expect(canonical, 'la canonique doit être une URL absolue').toMatch(/^https?:\/\//);
+  });
+
+  test('une salle derrière session est servie en noindex', async ({ request }) => {
+    const response = await request.get('/collection');
+    expect(response.status()).toBe(200);
+
+    const html = await response.text();
+    expect(html).toContain('name="robots" content="noindex, nofollow"');
+    expect(html).not.toContain('name="robots" content="index, follow"');
+  });
 });

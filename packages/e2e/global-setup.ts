@@ -211,7 +211,7 @@ async function obtainTicket(page: Page): Promise<void> {
   // Toujours repartir du tableau de bord : sur la page d'un ticket épuisé, le
   // bouton mène à une navigation qui laisse brièvement l'ancienne grille dans
   // le DOM — gratter à cet instant produirait une course vide.
-  await page.goto('/', { waitUntil: 'domcontentloaded', timeout: STACK_TIMEOUT });
+  await page.goto('/releve', { waitUntil: 'domcontentloaded', timeout: STACK_TIMEOUT });
   await page.getByRole('button', { name: 'Obtenir un ticket' }).click({ timeout: STACK_TIMEOUT });
 
   await page.waitForURL((url) => /\/tickets\/[0-9a-f-]{8,}$/i.test(url.pathname), {
