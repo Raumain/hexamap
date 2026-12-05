@@ -246,6 +246,18 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-05 — Le tiroir de La Planche trie par rareté
+
+**Ce qui change.** Le tiroir de sélection de La Planche trie ses lignes — une par groupe catégorie / référence / rareté — par compatibilité **puis par rareté décroissante** (Mythique en tête, Commune en dernier). Sans extrémité choisie (`considered = false`), la liste est simplement triée par rareté décroissante, sans pastille. À rareté et compatibilité égales, l'ordre reçu est conservé : le tri secondaire s'applique à une copie, et `Array.prototype.sort` est stable.
+
+**Où vit la règle.** `apps/web/src/lib/tableau-drawer.ts` trie les lignes par `RARITY.indexOf` avant de les passer à `rankCardsByCompatibility` ; le domaine partagé n'est pas touché. Le bandeau de tri (`content/tableau.ts`, `routes/tableau.tsx`) dit la vérité : « Triées par compatibilité puis par rareté » quand une extrémité est choisie, « Triées par rareté » sinon, et « Aucune carte compatible — triées par rareté » quand aucune ne l'est.
+
+**Spécifications.** `tableau-drawer.spec.ts` gagne trois cas : compatibles d'abord et rareté décroissante dans chaque camp, liste entière par rareté sans sélection, stabilité à rareté égale. Le cas « deux éditions du même lieu » change d'ordre attendu (Mythique devant Légendaire) — la seule assertion ajustée, justifiée par le nouveau contrat, aucune supprimée. `tableau.spec.ts` (`rankCardsByCompatibility`) est inchangé et vert.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — **790 spécifications** sur 47 fichiers, 0 échec (6 030 `expect()`), p95 du résumé d'Atlas **53,8 ms** pour un seuil de 200 ms. `lint` (421 fichiers) et `typecheck` (six workspaces) verts ; cas ciblés `tableau-drawer` + `tableau` : **45 pass, 0 fail**.
+
+**Vérification visuelle (règle 10).** Non faite. La pile de dev tourne (`api`, `db`, `web`), mais l'ordre du tiroir demande une session connectée avec un tableau contraignant et des cartes de plusieurs raretés — aucune session ni fixture de ce type n'était disponible ici. L'ordre est une fonction pure entièrement couverte par les spécifications, et le changement ne touche ni la mise en page ni le nombre de nœuds du DOM, seulement l'ordre des lignes.
+
 ### 2026-12-04 — Le Jour classe tous les joueurs
 
 **Ce qui change.** L'onglet « Le Jour » du Palmarès ne rend plus seulement les ex æquo du sommet : il
