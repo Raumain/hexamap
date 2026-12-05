@@ -53,7 +53,8 @@ describe('Planche tiroir §2.5 — une ligne par carte possédée', () => {
 
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.count)).toEqual([1, 1]);
-    expect(rows.map((row) => row.card.rarity)).toEqual(['LEGENDAIRE', 'MYTHIQUE']);
+    // Rareté décroissante : le Mythique passe devant le Légendaire, même sans compatibilité.
+    expect(rows.map((row) => row.card.rarity)).toEqual(['MYTHIQUE', 'LEGENDAIRE']);
   });
 
   it('Planche tiroir §2.5 — une copie verrouillée ne compte pas : elle n’arrive jamais', () => {
@@ -139,5 +140,58 @@ describe('Planche tiroir §2.5 — une ligne par carte possédée', () => {
 
   it('Planche tiroir §2.5 — un tiroir vide ne rend aucune ligne', () => {
     expect(tableauDrawerRows([], ['a1'])).toEqual([]);
+  });
+
+  it('Planche tiroir §2.5 — compatibles d’abord puis rareté décroissante dans chaque camp', () => {
+    const rows = tableauDrawerRows(
+      [
+        card('a1', 'COMMUNE', '2026-11-01T10:00:00.000Z', 'E2E-C-COMMUNE-0'),
+        card('b1', 'MYTHIQUE', '2026-11-01T10:00:00.000Z', 'E2E-C-MYTHIQUE-0'),
+        card('c1', 'RARE', '2026-11-01T10:00:00.000Z', 'E2E-C-RARE-0'),
+        card('d1', 'LEGENDAIRE', '2026-11-01T10:00:00.000Z', 'E2E-C-LEGENDAIRE-0'),
+      ],
+      ['c1', 'a1'],
+    );
+
+    // Camp compatible : RARE puis COMMUNE. Camp incompatible : MYTHIQUE puis
+    // LÉGENDAIRE — le Mythique passe après, car la compatibilité prime.
+    expect(rows.map((row) => row.card.id)).toEqual(['c1', 'a1', 'b1', 'd1']);
+    expect(rows.map((row) => row.compatible)).toEqual([true, true, false, false]);
+    expect(rows.map((row) => row.card.rarity)).toEqual([
+      'RARE',
+      'COMMUNE',
+      'MYTHIQUE',
+      'LEGENDAIRE',
+    ]);
+  });
+
+  it('Planche tiroir §2.5 — sans sélection, toute la liste est triée par rareté', () => {
+    const rows = tableauDrawerRows(
+      [
+        card('a1', 'COMMUNE', '2026-11-01T10:00:00.000Z', 'E2E-C-COMMUNE-0'),
+        card('b1', 'MYTHIQUE', '2026-11-01T10:00:00.000Z', 'E2E-C-MYTHIQUE-0'),
+        card('c1', 'EPIQUE', '2026-11-01T10:00:00.000Z', 'E2E-C-EPIQUE-0'),
+      ],
+      [],
+    );
+
+    expect(rows.map((row) => row.card.id)).toEqual(['b1', 'c1', 'a1']);
+    expect(rows.every((row) => row.compatible === false)).toBe(true);
+  });
+
+  it('Planche tiroir §2.5 — à rareté égale, l’ordre d’entrée est conservé dans chaque camp', () => {
+    const rows = tableauDrawerRows(
+      [
+        card('a1', 'RARE', '2026-11-01T10:00:00.000Z', 'E2E-C-RARE-0'),
+        card('b1', 'RARE', '2026-11-01T10:00:00.000Z', 'E2E-C-RARE-1'),
+        card('c1', 'RARE', '2026-11-01T10:00:00.000Z', 'E2E-C-RARE-2'),
+        card('d1', 'RARE', '2026-11-01T10:00:00.000Z', 'E2E-C-RARE-3'),
+      ],
+      ['b1', 'd1'],
+    );
+
+    // Même rareté partout : le tri par rareté ne déplace rien, et la
+    // compatibilité conserve l'ordre reçu dans chaque camp (b1, d1 | a1, c1).
+    expect(rows.map((row) => row.card.id)).toEqual(['b1', 'd1', 'a1', 'c1']);
   });
 });
