@@ -5,6 +5,58 @@
 
 ---
 
+# Phase 48 — La découvrabilité SEO (base `main`)
+
+**Statut : livrée sur `feat/seo-decouvrabilite`, non commitée.** `main` est la branche
+vivante ; `v2` est obsolète (176 fichiers et 22 943 lignes en retard) et n'est pas touchée.
+
+**Le défaut trouvé avant d'écrire une ligne.** `hexamap.fr` servait le **tableau de bord**
+sur `/`, et renvoyait tout visiteur anonyme vers `/login`. La page de présentation vivait sur
+`/home`, et le `sitemap.xml` annonçait `/` — une URL en `noindex`. La porte d'entrée du jeu
+était un formulaire de connexion, et le seul contenu public n'était pas celui qui était
+annoncé aux moteurs.
+
+**La bascule.** `/` rend la présentation publique, `/home` redirige vers `/`, `/releve` rend
+le tableau de bord, `/login` reste Le Seuil. Seize cas E2E visaient l'ancien tableau de bord
+sur `/` et ont été repointés vers `/releve`, sans alléger une assertion.
+
+**Ce que la phase ajoute.** Une table de métadonnées unique dans
+`packages/shared/src/seo-meta.ts` (consommée par le web **et** par l'API), et surtout des
+métadonnées **servies** : `apps/api/src/lib/seo-html.ts` retire le titre, la description et
+la canonique statiques du `index.html` de repli, puis injecte titre, description, canonique
+absolue, `robots`, Open Graph, Twitter et un second bloc JSON-LD (`WebSite` partout,
+`VideoGame` sur `/`, `BreadcrumbList` sur `/rarete`). L'origine vient de `PUBLIC_ORIGIN`,
+jamais de l'en-tête `Host`. Le repli SPA porte désormais un ETag qui inclut le hachage du
+chemin : sans lui, un `If-None-Match` aurait servi la page A pour la page B.
+
+**Origine canonique.** `PUBLIC_ORIGIN` avait pour défaut `http://localhost:8080` et n'était
+pas définie en production : `robots.txt` et `sitemap.xml` auraient annoncé `localhost`. Le
+défaut est désormais l'origine de `APP_URL`, et `docker-compose.prod.yml` pose
+`PUBLIC_ORIGIN: ${PROD_APP_URL}`.
+
+**Deux corrections de contrat.** Une page `noindex` ne porte plus de canonique (les deux
+directives se contredisent) ; et le retour du 404, libellé « Revenir au Seuil », menait un
+joueur connecté sur son tableau de bord — le libellé devient « Revenir au cabinet », et le cas
+est couvert des deux côtés (connecté → `/releve`, anonyme → `/login`).
+
+**Mesuré dans Docker.** `lint` 425 fichiers, `typecheck` six workspaces, **52 spécifications**
+sur `static` + `seo` + `seo-meta` + `compression` (37 après le retrait de la canonique
+`noindex`), `build` API + web + service worker + PWA. Banc E2E **complet 172 cas, 0 échec,
+0 instable**, joué deux fois — avant et après la correction de la canonique. Le premier
+passage avait trouvé le seul vrai défaut de la bascule (le retour du 404).
+
+**Preuve visuelle (règle 10).** `.docs/sessions/seo-decouvrabilite/captures/accueil-1280.png`
+et `accueil-390.png` : la présentation publique à la racine, sans débordement horizontal à
+390 px. Le HTML servi est lu sur l'API réelle du banc : `og:image` absolu en 1200 × 630,
+canonique `https://hexamap.test/`, `noindex` sur `/collection` et sur un chemin inconnu,
+`sitemap.xml` limité aux pages indexables.
+
+**Ce qui reste.** Le jeton Search Console (`GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`)
+est câblé mais vide : il appartient à l'exploitant. Les archives du Palmarès et une page par
+région restent à décider — ce sont des salles, pas du réglage SEO.
+
+---
+
 # La v2 — implémentée, non fusionnée
 
 ## Statut
