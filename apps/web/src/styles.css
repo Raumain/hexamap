@@ -411,6 +411,53 @@
       radial-gradient(120% 120% at 30% 20%, #3a423d 0%, #232926 70%);
     box-shadow: var(--shadow-sunk);
   }
+
+  /* L'Atlas au doigt. Les largeurs de trait de `atlas.tsx` restent celles du
+     bureau : sous `md`, une déclaration CSS l'emporte sur l'attribut de
+     présentation SVG, et seule la carte principale est visée (`svg.atlas-map`),
+     jamais les encarts d'outre-mer. Tous les filets restent à 0,6 px écran au
+     moins, donc lisibles sur la carte comme sur son fond. `touch-action: none`
+     réserve le geste à la carte : le reste de la page défile normalement. */
+  .atlas-map {
+    touch-action: none;
+  }
+
+  @media (max-width: 767px) {
+    svg.atlas-map path[data-entity-kind="region"][data-possession="true"] {
+      stroke-width: 1.4;
+    }
+
+    svg.atlas-map path[data-entity-kind="region"][data-possession="false"] {
+      stroke-width: 0.8;
+    }
+
+    svg.atlas-map path[data-entity-kind="departement"][data-possession="true"] {
+      stroke-width: 1.2;
+    }
+
+    svg.atlas-map path[data-entity-kind="departement"][data-possession="false"] {
+      stroke-width: 0.6;
+    }
+
+    svg.atlas-map path[data-entity-kind="commune"][data-possession="true"] {
+      stroke-width: 1;
+    }
+
+    svg.atlas-map path[data-entity-kind="commune"][data-possession="false"] {
+      stroke-width: 0.6;
+    }
+
+    /* L'anneau de sélection vient **après** les règles de possession, à
+       spécificité égale : c'est l'ordre qui le fait gagner. */
+    svg.atlas-map path[data-entity-kind][data-selected="true"] {
+      stroke-width: 2.5;
+    }
+
+    svg.atlas-map path[data-map-outline="true"],
+    svg.atlas-map path[data-ghost-outline="true"] {
+      stroke-width: 2.5;
+    }
+  }
 }
 
 /* ── Mouvements ───────────────────────────────────────────────────────────── */
