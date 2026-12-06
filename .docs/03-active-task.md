@@ -343,6 +343,61 @@ le résumé « … » contre « … ».
 garantie visible par `/cards/:id`, et un lien mort serait pire que l'absence de lien. Rien n'est
 commité : la branche `fix/troc-planches` porte le diff.
 
+### 2026-12-05 — Le pilote TikTok, seconde version : rendu, pas filmé
+
+**Le verdict du titulaire.** La première version — capture d'écran réelle avec des sous-titres —
+était « pas folle », et pour une raison de fond : un assemblage de captures n'est pas un film.
+Elle montrait aussi **deux fois Locronan**, puisque le ticket pré-révèle une case et que le
+grattage retombait dessus.
+
+**Pas de modèle vidéo.** Le catalogue expose 35 modèles de génération, **tous image**. Aucun
+texte→vidéo. La pièce est donc **rendue** : une page HTML de 1080 × 1920 pilotée par une seule
+fonction `seek(t)`, capturée image par image (516 images à 30 i/s) et encodée. Typographie
+Fraunces du jeu, planches réelles extraites en 3× avec fond transparent, cartes en perspective,
+grattage au canvas (support métallique peint, reflet qui balaie, chemin serpentin effacé en
+`destination-out` à trois épaisseurs de brosse).
+
+**Ce que la version corrige.** Le doublon disparaît par construction : rien n'est tiré au hasard.
+Le support « SPÉCIMEN » de la planche Rue est hors cadre par un `clip-path` de 9,5 %. Le geste
+est un vrai effacement, pas un masque qui glisse.
+
+**Mesuré.** 17,2 s, 1080 × 1920, 30 i/s, **H.264 High@4.0 + AAC LC stéréo (silence)**, BT.709,
+base 1/90000, 4,3 Mo, muet. Aucune erreur de page pendant la capture. Les 516 PNG intermédiaires
+(770 Mo) sont supprimés après encodage.
+
+**Le premier encodage ne s'ouvrait pas dans Kdenlive.** Le ffmpeg de l'hôte n'a pas `libx264` :
+la sortie était un H.264 **Baseline sans piste audio**, que MLT refuse d'importer. Le livrable est
+réencodé dans une image Docker (`jrottenberg/ffmpeg`) en High@4.0, yuv420p, BT.709 déclaré, avec
+une piste AAC silencieuse et une base de temps standard. Vérifié par `ffmpeg -f null -` : décodage
+complet, aucune erreur.
+
+**Ce qui n'est toujours pas là.** Pas de musique (droits), pas de voix off, une seule accroche.
+
+### 2026-12-05 — Le pilote TikTok « Le terroir » (première version, remplacée)
+
+**Le livrable.** `.docs/sessions/tiktok/hexamap-terroir-1080x1920.mp4` : 17 s, 1080 × 1920,
+30 i/s, H.264, **muet et sous-titré** (la piste se choisit dans TikTok). Six plans, un seul
+message : « Ta rue existe depuis 1823. Tu ne l'as jamais vue en carte. »
+
+**Aucune image fabriquée.** Tout vient d'une capture du jeu réel, sur le banc : accueil public,
+ouverture d'un ticket, grattage au doigt, révélation de **Locronan, 900 pts**. Les métadonnées
+qui rendent ce genre de chose possible — le partage, l'accueil public — sont celles des phases
+précédentes.
+
+**Deux pièges, tous deux réels.** `recordVideo.size` ne met pas la page à l'échelle : il fixe
+le canevas et colle la page en 1:1 dans le coin, d'où 540 px de contenu dans 1080 px de gris.
+Capture refaite en 720 × 1280 (sous le point de rupture `md:`), agrandie ×1,5 au montage. Et le
+libellé d'une case révélée vit dans un `span.sr-only`, pas dans un `aria-label` : un sélecteur
+par rôle ne trouve que les cases non révélées.
+
+**Le banc a été rendu à son état d'origine.** Un référentiel réel (Bretagne, Finistère, Quimper,
+Lyon, rues réelles) a été semé pour que le tirage ne rende pas « Commune E2E COMMUNE 1 » ; il
+est supprimé et le `seed` rejoué, sinon les prochains cas E2E tireraient sur des communes
+inattendues.
+
+**Ce qui n'est pas couvert.** Pas de musique (droits), pas de voix off (pas d'outil ici), une
+seule variante d'accroche. Les deux autres angles se découpent depuis les mêmes rushes.
+
 ### 2026-12-05 — Le sitemap ne promeut que les vitrines qui ont du contenu
 
 **Le problème posé par le titulaire.** Le `sitemap.xml` listait **tous** les comptes dont
