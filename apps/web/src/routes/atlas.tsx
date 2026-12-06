@@ -237,6 +237,13 @@ function targetBoxFor(level: AtlasLevel, summary: AtlasSummary): string {
   return level.kind === 'national' ? summary.viewBox : level.box;
 }
 
+/** L'adresse qui décrit un niveau : c'est elle qu'on écrit en remontant. */
+function searchForLevel(level: AtlasTarget): AtlasSearch {
+  if (level.kind === 'region') return { region: level.code };
+  if (level.kind === 'departement') return { departement: level.code };
+  return {};
+}
+
 /** Les entités du niveau courant, immédiatement — jamais après l'animation. */
 function entitiesFor(
   level: AtlasLevel,
@@ -332,13 +339,10 @@ function AtlasPage() {
 
 function AtlasBoard() {
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [history, setHistory] = useState<AtlasLevel[]>([]);
   const [viewBoxState, setViewBoxState] = useState<string | null>(null);
   const [transition, setTransition] = useState<AtlasTransition | null>(null);
-  // La commune désignée au niveau département. Elle se remet à zéro à chaque
-  // changement de niveau : un code INSEE ne veut rien dire ailleurs, et une
-  // sélection qui survivrait à la descente désignerait une commune absente.
-  const [selectedCommune, setSelectedCommune] = useState<string | null>(null);
   const levelTitleRef = useRef<HTMLHeadingElement>(null);
   const mapSvgRef = useRef<SVGSVGElement | null>(null);
   const zoomRun = useRef(0);
@@ -370,11 +374,13 @@ function AtlasBoard() {
   const detail = detailQuery.data;
 
   // L'adresse profonde (`?region=`, `?departement=`, `?commune=`) ouvre son
-  // niveau une seule fois, après l'arrivée du résumé : la descente suit ensuite
-  // l'état local et l'URL n'est jamais réécrite, donc aucune boucle de navigation.
-  // Un code inconnu du référentiel est simplement ignoré. Le département se
-  // déduit du préfixe de la commune quand l'adresse ne le fournit pas ; quand
-  // elle le fournit, c'est lui qui fait foi, même incohérent avec ce préfixe.
+  // niveau **une seule fois**, après l'arrivée du résumé : la garde couvre aussi
+  // les navigations suivantes, car chaque clic réécrit désormais l'adresse. Un
+  // re-rendu ou une entrée d'historique ne peut donc rouvrir un niveau ni
+  // relancer le recadrage. Un code inconnu du référentiel est simplement ignoré.
+  // Le département se déduit du préfixe de la commune quand l'adresse ne le
+  // fournit pas ; quand elle le fournit, c'est lui qui fait foi, même incohérent
+  // avec ce préfixe.
   const deepLinkApplied = useRef(false);
   useLayoutEffect(() => {
     if (deepLinkApplied.current || summary === undefined) return;
@@ -402,23 +408,20 @@ function AtlasBoard() {
 
   const shownDetail = detail !== undefined && detail.code === openCode ? detail : undefined;
 
-  // La commune demandée par l'adresse se sélectionne **après** l'ouverture : le
-  // détail du département arrive dans une seconde requête, et `openDepartement`
-  // remet la sélection à zéro. La ref ne se consomme qu'une fois, donc la
-  // sélection se pose comme un clic direct sans jamais se rejouer au rendu
-  // suivant. Une commune absente du détail ne sélectionne rien et ne signale rien.
-  const pendingCommune = useRef<string | null>(search.commune ?? null);
-  useEffect(() => {
-    const wanted = pendingCommune.current;
-    if (wanted === null || shownDetail === undefined || level.kind !== 'departement') return;
-    pendingCommune.current = null;
-    if (shownDetail.communes.some((commune) => commune.codeInsee === wanted)) {
-      setSelectedCommune(wanted);
-    }
-  }, [shownDetail, level]);
+  // La commune sélectionnée **est** le paramètre d'adresse, rien d'autre : elle
+  // n'existe que si le département affiché la contient réellement. Aucun état
+  // local ne double donc l'URL — un clic, un lien profond et un rechargement
+  // produisent la même lecture, et un code INSEE absent du détail ne sélectionne
+  // rien, sans effet ni boucle.
+  const selectedCommune =
+    level.kind === 'departement' &&
+    shownDetail !== undefined &&
+    search.commune !== undefined &&
+    shownDetail.communes.some((commune) => commune.codeInsee === search.commune)
+      ? search.commune
+      : null;
 
-  // La commune désignée se relit dans le détail affiché : elle ne survit pas à un
-  // changement de département, et sa possession vient de la même ligne que le tableau.
+  // Sa possession vient de la même ligne que le tableau.
   const selectedCommuneInfo =
     selectedCommune === null
       ? undefined
@@ -526,8 +529,10 @@ function AtlasBoard() {
     const box = focusViewBoxFor({ kind: 'region', code: region.code }, summary, svg);
     const entry: AtlasLevel = { kind: 'region', code: region.code, nom: region.nom, box };
     applyViewBox(from, box, level, entry, entities, outline);
-    setSelectedCommune(null);
     setHistory((stack) => [...stack, entry]);
+    // Le niveau s'écrit dans l'adresse : `region` seul, donc `departement` et
+    // `commune` sont retirés avec lui.
+    void navigate({ to: '/atlas', search: { region: region.code }, replace: true });
   };
 
   const openDepartement = (departement: OpenDepartement): void => {
@@ -542,22 +547,34 @@ function AtlasBoard() {
       box,
     };
     applyViewBox(from, box, level, entry, entities, outline);
-    setSelectedCommune(null);
     setHistory((stack) => [...stack, entry]);
+    // `departement` seul : une commune d'un autre département ne veut rien dire ici.
+    void navigate({ to: '/atlas', search: { departement: departement.code }, replace: true });
   };
 
   /** Bascule la commune désignée : un second clic sur la même la retire. */
   const toggleCommune = (code: string): void => {
-    setSelectedCommune((previous) => (previous === code ? null : code));
+    // La forme fonctionnelle préserve les autres clés (`departement`), `replace`
+    // évite une entrée d'historique par clic.
+    void navigate({
+      to: '/atlas',
+      search: (previous) => ({
+        ...previous,
+        commune: previous.commune === code ? undefined : code,
+      }),
+      replace: true,
+    });
   };
 
   const goBack = (): void => {
-    setSelectedCommune(null);
+    const target: AtlasLevel = parent ?? { kind: 'national' };
+    // L'adresse suit la remontée : le niveau de destination est exactement l'état
+    // que l'on vient de quitter.
+    void navigate({ to: '/atlas', search: searchForLevel(target), replace: true });
     if (summary === undefined) {
       setHistory((stack) => stack.slice(0, -1));
       return;
     }
-    const target: AtlasLevel = parent ?? { kind: 'national' };
     const from = mapSvgRef.current?.getAttribute('viewBox') ?? viewBoxState ?? summary.viewBox;
     // Pas de fantômes en remontée : le contenu du parent est plus large et
     // couvre déjà la zone que le cadre élargit.

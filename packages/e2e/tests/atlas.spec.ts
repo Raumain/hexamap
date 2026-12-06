@@ -132,6 +132,11 @@ test('atlas — cliquer une commune la sélectionne et la nomme', async ({ page 
   // sur un viewport de bureau par défaut, son centre tombe sous la ligne de
   // flottaison et Playwright refuse d'y cliquer. On lui donne de la hauteur.
   await page.setViewportSize({ width: 1280, height: 1600 });
+  // Sonde : écrire l'adresse ne doit pas rejouer la requête du département.
+  const detailRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/\/api\/v1\/atlas\/departements\//.test(request.url())) detailRequests.push(request.url());
+  });
   await page.goto('/atlas');
   await expect(equivalentTable(page)).toBeVisible();
   await openDepartementA(page);
@@ -148,7 +153,15 @@ test('atlas — cliquer une commune la sélectionne et la nomme', async ({ page 
   // Les communes sont imbriquées dans le cadre de leur département, donc le
   // tracé est entièrement dans le viewBox du zoom : un vrai clic au pointeur
   // est possible, et c'est lui qu'on éprouve (plus de `dispatchEvent`).
+  const loadsBefore = detailRequests.length;
   await communePath.click();
+
+  // Le clic **écrit l'adresse** : la sélection est un paramètre, pas un état local.
+  await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
+  expect(
+    detailRequests.length,
+    'Cliquer une commune ne doit pas rejouer la requête du département',
+  ).toBe(loadsBefore);
 
   await expect(communePath).toHaveAttribute('data-selected', 'true');
   const selectedStyle = await communePath.evaluate((node) => {
@@ -179,18 +192,24 @@ test('atlas — cliquer une commune la sélectionne et la nomme', async ({ page 
   );
 
   // Un second clic — cette fois sur le nom, dans la table — retire la sélection :
-  // le tracé, la ligne et le statut s'éteignent.
+  // le tracé, la ligne, le statut — et le paramètre d'adresse — s'éteignent.
   await row.getByRole('button', { name: /Commune E2E RARE 0/ }).click();
   await expect(communePath).not.toHaveAttribute('data-selected', 'true');
   await expect(row).not.toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
+  const afterRemoval = new URL(page.url()).searchParams;
+  expect(afterRemoval.has('commune'), 'Le clic doit retirer `commune` de l’adresse').toBe(false);
+  expect(afterRemoval.get('departement'), 'Le niveau, lui, reste écrit').toBe('E2E-D1');
 
   // Le changement de niveau remet aussi la sélection à zéro.
   await row.getByRole('button', { name: /Commune E2E RARE 0/ }).click();
   await expect(communePath).toHaveAttribute('data-selected', 'true');
+  await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
   await page.getByRole('button', { name: 'Revenir à la France entière' }).click();
   await expect(levelTitle(page)).toHaveText('La France entière');
+  await expect(page).not.toHaveURL(/commune=/);
   await openDepartementA(page);
+  await expect(page).not.toHaveURL(/commune=/);
   await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
 });
@@ -675,6 +694,9 @@ test('atlas — une adresse profonde sélectionne la commune', async ({ page }) 
   await communePath.click();
   await expect(communePath).not.toHaveAttribute('data-selected', 'true');
   await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
+  const afterRemoval = new URL(page.url()).searchParams;
+  expect(afterRemoval.has('commune'), 'Le clic doit retirer `commune` de l’adresse').toBe(false);
+  expect(afterRemoval.get('departement'), 'Le niveau ouvert reste écrit').toBe('E2E-D1');
 
   // Le lien de région reste celui d'avant : `?region=` seul ouvre la région.
   await page.goto('/atlas?region=E2E-R1');

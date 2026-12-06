@@ -542,6 +542,17 @@ Capturé : `atlas-arrivee-commune-1280.png`, où `E2E-C-RARE-0` arrive entourée
 clic. Le cas E2E vérifie en plus qu'un clic ultérieur **retire** la sélection, et que le lien du
 Cadastre porte bien `commune=` dans son `href`.
 
+**La sélection vit dans l'adresse.** Cliquer une commune mettait à jour la carte mais pas l'URL, qui
+n'était lue qu'au montage : impossible de recharger la vue, de la partager, ou de la retrouver. Le
+`useState` de sélection et la `ref` différée sont supprimés ; la commune sélectionnée se **dérive**
+de `search.commune`, et seulement si elle appartient au département affiché. Chaque clic écrit
+l'adresse (`commune=`, retiré au second clic), `openRegion`/`openDepartement`/`goBack` écrivent le
+paramètre de leur niveau et retirent `commune`. Tout est en `replace: true` : aucun clic ne crée
+d'entrée d'historique, donc pas de pile d'URL à désynchroniser de la pile de niveaux ; la remontée
+reste la commande de la salle. Une sonde E2E compte les requêtes `/atlas/departements/` et prouve
+qu'un clic ne les augmente pas : écrire l'adresse ne recharge rien. Un rechargement de
+`?departement=X&commune=Y` sélectionne toujours la commune (cas de lien profond conservé).
+
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait
 
