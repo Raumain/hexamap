@@ -349,6 +349,15 @@ function TableauCard({
         >
           {TABLEAUX_LIST.delete}
         </button>
+        {tableau.cards.departement ? (
+          <Link
+            to="/atlas"
+            search={{ departement: tableau.cards.departement.refCode }}
+            className={outlineButtonClass}
+          >
+            {TABLEAUX_LIST.atlasLink}
+          </Link>
+        ) : null}
       </div>
 
       <div className="mt-4 border-t border-veil pt-3">

@@ -11,6 +11,7 @@ import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState 
 import { AtlasShareButton } from '../components/atlas-share';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
+  ATLAS_OBJECTIVE,
   ATLAS_ROOM,
   coveragePercent,
   departementSummary,
@@ -18,6 +19,7 @@ import {
   regionSummary,
 } from '../content/atlas';
 import {
+  type AtlasSearch,
   atlasDepartementQueryOptions,
   atlasErrorMessage,
   atlasSummaryQueryOptions,
@@ -257,7 +259,18 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Un code d'adresse profonde : une chaîne non vide, ignorée si inconnue plus tard. */
+function readCodeParam(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 export const Route = createFileRoute('/atlas')({
+  validateSearch: (search: Record<string, unknown>): AtlasSearch => ({
+    region: readCodeParam(search.region),
+    departement: readCodeParam(search.departement),
+  }),
   component: AtlasPage,
 });
 
@@ -304,6 +317,7 @@ function AtlasPage() {
 }
 
 function AtlasBoard() {
+  const search = Route.useSearch();
   const [history, setHistory] = useState<AtlasLevel[]>([]);
   const [viewBoxState, setViewBoxState] = useState<string | null>(null);
   const [transition, setTransition] = useState<AtlasTransition | null>(null);
@@ -336,6 +350,35 @@ function AtlasBoard() {
 
   const summary = summaryQuery.data;
   const detail = detailQuery.data;
+
+  // L'adresse profonde (`?region=`, `?departement=`) ouvre son niveau une seule
+  // fois, après l'arrivée du résumé : la descente suit ensuite l'état local et
+  // l'URL n'est jamais réécrite, donc aucune boucle de navigation. Un code
+  // inconnu du référentiel est simplement ignoré.
+  const deepLinkApplied = useRef(false);
+  useLayoutEffect(() => {
+    if (deepLinkApplied.current || summary === undefined) return;
+    deepLinkApplied.current = true;
+    const svg = mapSvgRef.current;
+    if (search.departement !== undefined) {
+      const match = summary.departements.find((candidate) => candidate.code === search.departement);
+      if (match !== undefined) {
+        const box = focusViewBoxFor({ kind: 'departement', code: match.code }, summary, svg);
+        setHistory([{ kind: 'departement', code: match.code, nom: match.nom, box }]);
+        setViewBoxState(box);
+        return;
+      }
+    }
+    if (search.region !== undefined) {
+      const match = summary.regions.find((candidate) => candidate.code === search.region);
+      if (match !== undefined) {
+        const box = focusViewBoxFor({ kind: 'region', code: match.code }, summary, svg);
+        setHistory([{ kind: 'region', code: match.code, nom: match.nom, box }]);
+        setViewBoxState(box);
+      }
+    }
+  }, [summary, search.departement, search.region]);
+
   const shownDetail = detail !== undefined && detail.code === openCode ? detail : undefined;
 
   const region: AtlasSummaryRegion | undefined =
@@ -564,6 +607,8 @@ function AtlasBoard() {
 
       {summary !== undefined && !isEmptyNational ? (
         <div className="space-y-6">
+          <ObjectivePanel summary={summary} />
+
           <AtlasMap
             svgRef={mapSvgRef}
             viewBox={displayedViewBox}
@@ -627,6 +672,75 @@ function AtlasBoard() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Un département ou une région est complet quand toutes ses communes
+ *  référencées sont possédées. Un groupe sans commune référencée ne compte pas
+ *  comme complet : il n'a rien à couvrir. */
+function completeCount(
+  entities: readonly { communesOwned: number; communesTotal: number }[],
+): number {
+  return entities.filter(
+    (entity) => entity.communesTotal > 0 && entity.communesOwned >= entity.communesTotal,
+  ).length;
+}
+
+/** Le département incomplet dont il manque le moins de communes, ou `null`
+ *  quand tous les départements chargés sont complets. Aucune requête : la
+ *  réponse est déjà dans `summary.departements`. */
+function nextObjective(
+  departements: readonly AtlasSummaryDepartement[],
+): AtlasSummaryDepartement | null {
+  let target: AtlasSummaryDepartement | null = null;
+  let missingBest = Number.POSITIVE_INFINITY;
+  for (const departement of departements) {
+    if (departement.communesTotal <= 0) continue;
+    const missing = departement.communesTotal - departement.communesOwned;
+    if (missing <= 0 || missing >= missingBest) continue;
+    missingBest = missing;
+    target = departement;
+  }
+  return target;
+}
+
+/** Le panneau d'objectifs : le prochain département à compléter, les deux
+ *  compteurs de complétude et le lien vers les cartes manquantes du Cadastre. */
+function ObjectivePanel({ summary }: { summary: AtlasSummary }) {
+  const target = nextObjective(summary.departements);
+  return (
+    <section
+      aria-labelledby="atlas-objectif-titre"
+      className="rounded-sheet border border-brass/40 bg-cabinet-raised p-5 md:p-6"
+    >
+      <h3 id="atlas-objectif-titre" className="font-display text-xl font-semibold text-vellum">
+        {ATLAS_OBJECTIVE.title}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-vellum/70">
+        {target === null
+          ? ATLAS_OBJECTIVE.complete
+          : ATLAS_OBJECTIVE.missing(target.nom, target.communesOwned, target.communesTotal)}
+      </p>
+      {target === null ? null : (
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+          <span className="tabular-nums">
+            {coveragePercent(target.communesOwned, target.communesTotal)}
+          </span>
+          <Link to="/collection" search={{ q: target.code }} className={linkClass}>
+            {ATLAS_OBJECTIVE.cadastreLink}
+          </Link>
+        </p>
+      )}
+      <ul className="mt-4 space-y-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <li>
+          {ATLAS_OBJECTIVE.departements(
+            completeCount(summary.departements),
+            summary.departements.length,
+          )}
+        </li>
+        <li>{ATLAS_OBJECTIVE.regions(completeCount(summary.regions), summary.regions.length)}</li>
+      </ul>
+    </section>
   );
 }
 

@@ -770,11 +770,12 @@ test.describe('mobile — les lignes du tiroir contiennent leur planche', () => 
  * atteignable depuis Le Relevé, en deux appuis (le contrôle, puis le lien).
  */
 const SECONDARY_ROOMS: ReadonlyArray<readonly [string, string]> = [
+  ['Le Comptoir', '/market'],
   ['Les Planches', '/tableaux'],
   ['Mes Offres', '/market/mine'],
 ];
 
-const SECONDARY_LABELS: readonly string[] = ['Les Planches', 'Mes Offres'];
+const SECONDARY_LABELS: readonly string[] = ['Le Comptoir', 'Les Planches', 'Mes Offres'];
 
 /** La seule affordance mobile vers `/compte` : le pied de la feuille, hors des salles. */
 const ACCOUNT_LINK = 'Mon compte';
@@ -832,23 +833,35 @@ test('mobile — « Les Planches » ne s’allume pas sur La Planche', async ({ 
   );
 });
 
-test("mobile — la salle de L'Atlas s'ouvre depuis la feuille", async ({ page }) => {
+test("mobile — la salle de L'Atlas s'ouvre depuis la barre d'onglets", async ({ page }) => {
   await page.goto('/releve');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
-  await openMoreSheet(page);
-  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
-  // Le lien porte le nom de la salle : `nav-items.ts` a suivi le renommage.
+  // L'Atlas est une salle primaire : c'est la barre basse qui l'ouvre, d'un appui.
   // La redirection de l'ancienne adresse est couverte par `atlas.spec.ts`.
-  await sheet.getByRole('link', { name: "L'Atlas" }).click();
+  const nav = visibleCabinetNav(page);
+  // La barre basse porte le libellé court de la salle (« Atlas »), pas son nom long.
+  await nav.getByRole('link', { name: 'Atlas', exact: true }).click();
 
   await expect(page).toHaveURL(/\/atlas$/);
   await expect(page.getByRole('heading', { level: 1, name: "L'Atlas" })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Atlas', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 
   // La salle remplace le teaser : la table équivalente est là, et l'annonce
   // « Bientôt disponible » a disparu avec la salle qu'elle décrivait.
   await expect(page.getByRole('table', { name: 'Table équivalente de la carte' })).toBeVisible();
   await expect(page.getByText('Bientôt disponible')).toHaveCount(0);
+
+  // La feuille des salles secondaires ne propose plus L'Atlas, et Le Comptoir y
+  // a pris sa place : la promotion est effective des deux côtés.
+  await page.goto('/releve');
+  await openMoreSheet(page);
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+  await expect(sheet.getByRole('link', { name: "L'Atlas" })).toHaveCount(0);
+  await expect(sheet.getByRole('link', { name: 'Le Comptoir' })).toBeVisible();
 });
 
 test("mobile — la salle de L'Atelier s'ouvre depuis la feuille", async ({ page }) => {

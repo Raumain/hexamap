@@ -9,7 +9,7 @@ const PERCENT_FORMAT = new Intl.NumberFormat('fr-FR', {
 const NARROW_NO_BREAK_SPACE = '\u202f';
 
 export const ATLAS_ROOM = {
-  eyebrow: 'LE GRAND LEVÉ',
+  eyebrow: 'SALLE II · LE GRAND LEVÉ',
   title: "L'Atlas",
   subtitle:
     'La carte se dessine depuis vos propres cartes, et la descente est guidée : de la France entière à la région, puis au département et à la commune.',
@@ -66,6 +66,25 @@ export function regionSummary(nom: string, departements: number, owned: number):
   const ownedLabel = owned > 1 ? 'possédés' : 'possédé';
   return `${nom} : ${departements} ${departementLabel}, ${owned} ${ownedLabel}.`;
 }
+
+/**
+ * Les libellés du panneau « Prochain objectif » de L'Atlas : le département
+ * incomplet le plus proche d'être complet, et les deux compteurs de complétude.
+ * Aucune requête : tout se déduit de `summary.departements` et `summary.regions`.
+ */
+export const ATLAS_OBJECTIVE = {
+  title: 'Prochain objectif',
+  missing: (nom: string, owned: number, total: number) => {
+    const missing = total - owned;
+    const communeLabel = missing > 1 ? 'communes' : 'commune';
+    return `Il vous manque ${missing} ${communeLabel} dans ${nom} (${owned} / ${total}).`;
+  },
+  complete:
+    'Tous vos départements chargés sont complets : aucune commune ne vous manque, la France est couverte.',
+  departements: (done: number, total: number) => `${done} / ${total} départements complets`,
+  regions: (done: number, total: number) => `${done} / ${total} régions complètes`,
+  cadastreLink: 'Chercher les communes manquantes au Cadastre',
+} as const;
 
 /** Un compteur de partage : sa clé, son libellé de tuile et ses deux noms. */
 export interface ShareTileCopy {

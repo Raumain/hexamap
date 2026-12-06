@@ -17,6 +17,7 @@ import {
   STATUS_LABELS,
   TICKET,
 } from '../content/tickets';
+import { atlasSearchForCard } from '../lib/atlas';
 import { readStoredFlag, SOUND_PREFERENCE_KEY, writeStoredFlag } from '../lib/preferences';
 import { setScratchAudioEnabled } from '../lib/scratch-audio';
 import { useSessionState } from '../lib/session';
@@ -233,6 +234,13 @@ function TicketPage() {
             >
               Consulter la collection
             </Link>
+            <Link
+              to="/atlas"
+              search={{}}
+              className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
+            >
+              {TICKET.atlasLink}
+            </Link>
           </div>
         </div>
       ) : null}
@@ -331,6 +339,13 @@ function TicketPage() {
             >
               {TICKET.treasureFoundLink}
             </Link>
+            <Link
+              to="/atlas"
+              search={atlasSearchForCard(treasureCard)}
+              className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+            >
+              {TICKET.atlasLink}
+            </Link>
           </p>
         ) : null}
 
@@ -400,6 +415,14 @@ function TicketPage() {
                   className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
                 >
                   {TICKET.treasureModalLink}
+                </Link>
+                <Link
+                  to="/atlas"
+                  search={atlasSearchForCard(celebratedCard)}
+                  onClick={() => setCelebration(null)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+                >
+                  {TICKET.atlasLink}
                 </Link>
                 <button
                   ref={closeButtonRef}

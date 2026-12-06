@@ -74,6 +74,37 @@ export function atlasDepartementQueryOptions(code: string) {
   });
 }
 
+/** Les deux paramètres d'adresse profonde acceptés par `/atlas`. */
+export interface AtlasSearch {
+  region?: string;
+  departement?: string;
+}
+
+export type AtlasCardCategory = 'REGION' | 'DEPARTEMENT' | 'COMMUNE' | 'RUE';
+
+/**
+ * Le `search` d'Atlas qui cadre la carte sur le territoire d'une carte possédée.
+ * Une commune déduit son département de son code INSEE (`2A`/`2B` compris) ; une
+ * rue n'en déduit rien et ouvre l'Atlas national.
+ */
+export function atlasSearchForCard(card: {
+  category: AtlasCardCategory;
+  refCode: string;
+}): AtlasSearch {
+  switch (card.category) {
+    case 'REGION':
+      return { region: card.refCode };
+    case 'DEPARTEMENT':
+      return { departement: card.refCode };
+    case 'COMMUNE': {
+      const departement = card.refCode.slice(0, 2);
+      return /^(\d{2}|2[AB])$/.test(departement) ? { departement } : {};
+    }
+    case 'RUE':
+      return {};
+  }
+}
+
 export function atlasErrorMessage(error: unknown): string {
   if (error instanceof AtlasApiError) {
     if (error.code === 'UNAUTHORIZED') {

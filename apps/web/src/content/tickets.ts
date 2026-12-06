@@ -68,6 +68,7 @@ export const TICKET = {
   treasureEyebrow: 'Découverte',
   treasureFallbackName: 'Pépite',
   treasureModalLink: 'Ranger dans le cadastre',
+  atlasLink: 'Voir sur la carte',
   cellDialogEyebrow: 'Détail de la case',
   cellDialogClose: 'Fermer',
   cellDialogCardFallback: 'Carte',

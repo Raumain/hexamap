@@ -47,15 +47,21 @@ export const PRIMARY_NAV: readonly NavItem[] = [
     glyph: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   },
   {
-    to: '/market',
-    label: 'Le Comptoir',
-    short: 'Comptoir',
-    glyph: 'M12 3l8 4-8 4-8-4zM4 11v5l8 4 8-4v-5M12 11v9',
+    to: '/atlas',
+    label: "L'Atlas",
+    short: 'Atlas',
+    glyph: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14',
   },
 ];
 
 /** Les salles secondaires, avant l'interrupteur de la boutique. */
 const SECONDARY_NAV_BASE: readonly NavItem[] = [
+  {
+    to: '/market',
+    label: 'Le Comptoir',
+    short: 'Comptoir',
+    glyph: 'M12 3l8 4-8 4-8-4zM4 11v5l8 4 8-4v-5M12 11v9',
+  },
   {
     to: '/guichet',
     label: 'Le Guichet',
@@ -93,12 +99,6 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     short: 'Médailles',
     glyph:
       'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7.5l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z',
-  },
-  {
-    to: '/atlas',
-    label: "L'Atlas",
-    short: 'Atlas',
-    glyph: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14',
   },
   {
     to: '/palmares',

@@ -43,6 +43,7 @@ import {
   exemplairesCountLabel,
 } from '../content/collection';
 import { CATEGORY_LABELS } from '../content/tickets';
+import { atlasSearchForCard } from '../lib/atlas';
 import {
   type CollectionCard,
   collectionErrorMessage,
@@ -131,7 +132,23 @@ const columns = columnHelper.columns([
                   <LockedGlyph />
                 </span>
               ) : null}
+              <Link
+                to="/atlas"
+                search={atlasSearchForCard(card)}
+                className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
+              >
+                {COLLECTION.atlasLink}
+              </Link>
             </div>
+          </div>
+          <div className="hidden min-w-0 md:block">
+            <Link
+              to="/atlas"
+              search={atlasSearchForCard(card)}
+              className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
+            >
+              {COLLECTION.atlasLink}
+            </Link>
           </div>
         </div>
       );
