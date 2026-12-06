@@ -24,6 +24,15 @@ import {
   atlasErrorMessage,
   atlasSummaryQueryOptions,
 } from '../lib/atlas';
+import {
+  boxToViewBox,
+  clampBox,
+  type MapBox,
+  minBoxWidth,
+  panBox,
+  viewBoxToBox,
+  zoomBoxAt,
+} from '../lib/atlas-gesture';
 import { FRANCE_CORSICA_PATH, FRANCE_MAINLAND_PATH, FRANCE_VIEWBOX } from '../lib/france-outline';
 import { useSessionState } from '../lib/session';
 
@@ -103,6 +112,17 @@ interface MapOutline {
 /** Durée du recadrage : assez long pour lire le mouvement, assez court pour rester un geste. */
 const ATLAS_ZOOM_MS = 480;
 
+/** Fenêtre d'un double appui : deux appuis plus espacés sont deux appuis simples. */
+const DOUBLE_TAP_MS = 320;
+/** Écart maximal entre les deux appuis d'un double appui, en pixels écran. */
+const DOUBLE_TAP_DISTANCE = 30;
+/**
+ * Report du clic tactile sur une entité. Il dépasse volontairement la fenêtre de
+ * double appui : un second appui arrivé jusqu'à 320 ms doit encore pouvoir annuler
+ * le report et zoomer, sans que l'entité se soit ouverte entre-temps.
+ */
+const TOUCH_TAP_DEFER_MS = DOUBLE_TAP_MS + 20;
+
 /** Marge du recadrage, en fraction du plus grand côté de la boîte cliquée. */
 const FOCUS_PADDING = 0.12;
 
@@ -128,16 +148,8 @@ function roundHundredth(value: number): number {
 }
 
 function parseViewBox(value: string): [number, number, number, number] | null {
-  const parts = value
-    .trim()
-    .split(/[\s,]+/)
-    .filter((part) => part.length > 0)
-    .map(Number);
-  if (parts.length !== 4) return null;
-  const [x, y, width, height] = parts as [number, number, number, number];
-  if (![x, y, width, height].every(Number.isFinite)) return null;
-  if (width <= 0 || height <= 0) return null;
-  return [x, y, width, height];
+  const box = viewBoxToBox(value);
+  return box === null ? null : [box.x, box.y, box.w, box.h];
 }
 
 /**
@@ -328,6 +340,7 @@ function AtlasPage() {
           <li>{ATLAS_ROOM.legendOpen}</li>
           <li>{ATLAS_ROOM.legendContour}</li>
           <li>{ATLAS_ROOM.legendSelection}</li>
+          <li>{ATLAS_ROOM.legendGesture}</li>
           <li>{ATLAS_ROOM.overseasLegend}</li>
         </ul>
       </header>
@@ -343,9 +356,17 @@ function AtlasBoard() {
   const [history, setHistory] = useState<AtlasLevel[]>([]);
   const [viewBoxState, setViewBoxState] = useState<string | null>(null);
   const [transition, setTransition] = useState<AtlasTransition | null>(null);
+  const [mapDisplaced, setMapDisplaced] = useState(false);
   const levelTitleRef = useRef<HTMLHeadingElement>(null);
   const mapSvgRef = useRef<SVGSVGElement | null>(null);
   const zoomRun = useRef(0);
+  const gestureRun = useRef(0);
+  /**
+   * L'action d'un tracé, joignable depuis l'écouteur natif du geste. Le clic
+   * tactile est étouffé puis rejoué par cette fonction : elle évite de dépendre du
+   * `onClick` React que la capture a interrompu.
+   */
+  const replayEntityAction = useRef<(kind: string, code: string) => void>(() => {});
 
   const summaryQuery = useQuery(atlasSummaryQueryOptions());
 
@@ -490,6 +511,13 @@ function AtlasBoard() {
       : 'metropole';
   const displayedViewBox = transition?.from ?? viewBoxState ?? summary?.viewBox ?? FRANCE_VIEWBOX;
 
+  // Le cadre de référence des gestes : celui que le niveau affiche — le
+  // recadrage de l'entité ouverte, jamais la France entière. C'est lui que
+  // « Recentrer la carte » restaure, et lui qui borne le glissement : sortir de
+  // ce cadre montrerait des zones que le niveau ne dessine pas.
+  const levelBaseViewBox = summary === undefined ? FRANCE_VIEWBOX : targetBoxFor(level, summary);
+  const mapReady = summary !== undefined;
+
   /**
    * Pose le cadre d'arrivée — animé quand les deux niveaux partagent le même
    * repère, immédiat sinon (changement de repère, cadre inchangé, mouvement
@@ -599,6 +627,341 @@ function AtlasBoard() {
     setHistory((stack) => stack.slice(0, -1));
   };
 
+  // L'action rejouée après un appui tactile différé. Le pseudo, le nom et le cadre
+  // restent résolus par les mêmes fonctions que le `onClick` du tracé : rien n'est
+  // recopié, et un niveau ouvert par ce chemin écrit l'adresse comme l'autre.
+  replayEntityAction.current = (kind, code) => {
+    if (summary === undefined) return;
+    if (kind === 'region') {
+      const region = summary.regions.find((candidate) => candidate.code === code);
+      if (region !== undefined) openRegion({ code: region.code, nom: region.nom });
+      return;
+    }
+    if (kind === 'departement') {
+      const departement = summary.departements.find((candidate) => candidate.code === code);
+      if (departement !== undefined) {
+        openDepartement({ code: departement.code, nom: departement.nom });
+      }
+      return;
+    }
+    if (kind === 'commune') toggleCommune(code);
+  };
+
+  /**
+   * Le doigt pilote la carte : un pointeur glisse, deux pincent, un double appui
+   * resserre. Le `viewBox` est écrit directement sur le SVG — aucun état React ne
+   * bouge pendant un mouvement, seuls « la carte est déplacée » (à la fin d'un
+   * geste) et le niveau (ailleurs) provoquent un rendu.
+   *
+   * La capture du clic est posée sur la racine : un glissement avale le clic
+   * qu'un navigateur émet après un geste, pour qu'un département ne s'ouvre pas
+   * parce qu'on a déplacé la carte. Un appui tactile sur une entité est en plus
+   * différé de `TOUCH_TAP_DEFER_MS` : un second appui dans la fenêtre de double
+   * appui annule le report et zoome, au lieu d'ouvrir le niveau au premier tap.
+   * Un clic souris, lui, part immédiatement.
+   */
+  useEffect(() => {
+    const svg = mapSvgRef.current;
+    if (svg === null || !mapReady) return;
+    // Un niveau s'ouvre sur son propre cadre : le déplacement ne le suit pas.
+    setMapDisplaced(false);
+
+    const base = viewBoxToBox(levelBaseViewBox);
+    if (base === null) return;
+    const floor = minBoxWidth(base);
+
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pan: { startX: number; startY: number; startBox: MapBox } | null = null;
+    let pinch: { distance: number; midX: number; midY: number; startBox: MapBox } | null = null;
+    let suppressClick = false;
+    let moved = false;
+    let lastTap: { at: number; x: number; y: number } | null = null;
+    /** Type du dernier pointeur : un clic souris ne doit jamais être différé. */
+    let lastPointerType = 'mouse';
+    /** Le clic tactile en attente, et l'action qu'il rejouera s'il n'est pas annulé. */
+    let pendingEntity: {
+      timer: ReturnType<typeof setTimeout>;
+      kind: string;
+      code: string;
+    } | null = null;
+
+    const clearPendingEntity = (): void => {
+      if (pendingEntity === null) return;
+      clearTimeout(pendingEntity.timer);
+      pendingEntity = null;
+    };
+
+    const currentBox = (): MapBox | null =>
+      viewBoxToBox(svg.getAttribute('viewBox') ?? levelBaseViewBox);
+
+    const write = (box: MapBox): void => {
+      const viewBox = boxToViewBox(box);
+      if (viewBox !== '') svg.setAttribute('viewBox', viewBox);
+    };
+
+    const settle = (box: MapBox): void => {
+      setMapDisplaced(boxToViewBox(box) !== boxToViewBox(base));
+    };
+
+    // Un geste commence : il coupe le recadrage en vol, sinon la boucle d'images
+    // du niveau et le doigt écriraient le même attribut à tour de rôle.
+    const beginGesture = (): void => {
+      zoomRun.current += 1;
+      gestureRun.current += 1;
+      setTransition(null);
+      const live = svg.getAttribute('viewBox');
+      if (live !== null) setViewBoxState(live);
+    };
+
+    // La capture n'est posée qu'une fois le glissement avéré : prise dès
+    // `pointerdown`, elle redirige aussi le clic de compatibilité vers le SVG
+    // et la sélection d'une commune ne serait plus jamais atteinte.
+    const capture = (pointerId: number): void => {
+      try {
+        svg.setPointerCapture(pointerId);
+      } catch {
+        // Un événement synthétique n'a pas de pointeur actif : la capture est un confort.
+      }
+    };
+
+    const animateTo = (target: MapBox): void => {
+      const from = currentBox();
+      const targetViewBox = boxToViewBox(target);
+      if (from === null || targetViewBox === '') return;
+      const apply = (): void => {
+        write(target);
+        setViewBoxState(targetViewBox);
+        settle(target);
+      };
+      if (prefersReducedMotion()) {
+        apply();
+        return;
+      }
+      const run = gestureRun.current + 1;
+      gestureRun.current = run;
+      const startedAt = performance.now();
+      const fromTuple: [number, number, number, number] = [from.x, from.y, from.w, from.h];
+      const toTuple: [number, number, number, number] = [target.x, target.y, target.w, target.h];
+      const step = (now: number): void => {
+        if (gestureRun.current !== run) return;
+        const progress = Math.min(1, (now - startedAt) / ATLAS_ZOOM_MS);
+        svg.setAttribute(
+          'viewBox',
+          interpolateViewBox(fromTuple, toTuple, 1 - (1 - progress) ** 3),
+        );
+        if (progress < 1) {
+          requestAnimationFrame(step);
+          return;
+        }
+        apply();
+      };
+      requestAnimationFrame(step);
+    };
+
+    const zoomAtPoint = (clientX: number, clientY: number): void => {
+      const rect = svg.getBoundingClientRect();
+      const box = currentBox();
+      if (rect.width <= 0 || box === null) return;
+      // Déjà au plus près : le second double appui ramène le cadre du niveau.
+      if (box.w <= floor * 1.01) {
+        animateTo(base);
+        return;
+      }
+      const scale = box.w / rect.width;
+      const anchorU = box.x + (clientX - rect.left) * scale;
+      const anchorV = box.y + (clientY - rect.top) * scale;
+      animateTo(zoomBoxAt(box, 0.5, anchorU, anchorV, base, floor));
+    };
+
+    const onPointerDown = (event: PointerEvent): void => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      lastPointerType = event.pointerType;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      // Un second appui de la fenêtre de double appui annule le report en cours :
+      // c'est lui qui zoome, jamais l'action du premier appui.
+      if (event.pointerType !== 'mouse' && pendingEntity !== null && lastTap !== null) {
+        const recent = Date.now() - lastTap.at <= DOUBLE_TAP_MS;
+        const close =
+          Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_DISTANCE;
+        if (recent && close) clearPendingEntity();
+      }
+      if (pointers.size === 1) {
+        moved = false;
+        suppressClick = false;
+        pinch = null;
+        beginGesture();
+        const box = currentBox();
+        pan = box === null ? null : { startX: event.clientX, startY: event.clientY, startBox: box };
+        return;
+      }
+      if (pointers.size === 2) {
+        const [first, second] = [...pointers.values()];
+        if (first === undefined || second === undefined) return;
+        const box = currentBox();
+        if (box === null) return;
+        for (const pointerId of pointers.keys()) capture(pointerId);
+        pan = null;
+        moved = true;
+        suppressClick = true;
+        pinch = {
+          distance: Math.hypot(second.x - first.x, second.y - first.y),
+          midX: (first.x + second.x) / 2,
+          midY: (first.y + second.y) / 2,
+          startBox: box,
+        };
+      }
+    };
+
+    const onPointerMove = (event: PointerEvent): void => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      if (pinch !== null && pointers.size >= 2) {
+        const [first, second] = [...pointers.values()];
+        if (first === undefined || second === undefined) return;
+        const distance = Math.hypot(second.x - first.x, second.y - first.y);
+        if (distance <= 0 || pinch.distance <= 0) return;
+        const midX = (first.x + second.x) / 2;
+        const midY = (first.y + second.y) / 2;
+        const scale = pinch.startBox.w / rect.width;
+        const anchorU = pinch.startBox.x + (pinch.midX - rect.left) * scale;
+        const anchorV = pinch.startBox.y + (pinch.midY - rect.top) * scale;
+        const zoomed = zoomBoxAt(
+          pinch.startBox,
+          pinch.distance / distance,
+          anchorU,
+          anchorV,
+          base,
+          floor,
+        );
+        // Les deux doigts emportent aussi leur milieu : pincer et glisser ensemble.
+        write(clampBox(panBox(zoomed, midX - pinch.midX, midY - pinch.midY, rect.width), base));
+        return;
+      }
+
+      if (pan === null) return;
+      const dx = event.clientX - pan.startX;
+      const dy = event.clientY - pan.startY;
+      if (Math.hypot(dx, dy) > 8) {
+        if (!moved) capture(event.pointerId);
+        moved = true;
+        suppressClick = true;
+      }
+      write(clampBox(panBox(pan.startBox, dx, dy, rect.width), base));
+    };
+
+    const onPointerUp = (event: PointerEvent): void => {
+      pointers.delete(event.pointerId);
+      try {
+        svg.releasePointerCapture(event.pointerId);
+      } catch {
+        // Idem : un pointeur synthétique n'a jamais été capturé.
+      }
+
+      if (pointers.size > 0) {
+        if (pointers.size === 1) {
+          const remaining = [...pointers.values()][0];
+          const box = currentBox();
+          pinch = null;
+          moved = true;
+          suppressClick = true;
+          pan =
+            remaining === undefined || box === null
+              ? null
+              : { startX: remaining.x, startY: remaining.y, startBox: box };
+        }
+        return;
+      }
+
+      const box = currentBox();
+      if (box !== null) settle(box);
+      const isTap = pan !== null && !moved;
+      pan = null;
+      pinch = null;
+      moved = false;
+      if (!isTap) {
+        lastTap = null;
+        return;
+      }
+      const now = Date.now();
+      if (
+        lastTap !== null &&
+        now - lastTap.at <= DOUBLE_TAP_MS &&
+        Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_DISTANCE
+      ) {
+        lastTap = null;
+        // Le second appui est un zoom : le report du premier appui est annulé, et
+        // le clic de compatibilité de ce second appui est avalé au passage.
+        clearPendingEntity();
+        suppressClick = true;
+        zoomAtPoint(event.clientX, event.clientY);
+        return;
+      }
+      lastTap = { at: now, x: event.clientX, y: event.clientY };
+    };
+
+    const onClickCapture = (event: MouseEvent): void => {
+      if (suppressClick) {
+        suppressClick = false;
+        event.stopPropagation();
+        event.preventDefault();
+        return;
+      }
+      // Souris : le clic doit partir immédiatement, sans report ni latence ajoutée.
+      if (lastPointerType === 'mouse') return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      // Un clic sur le fond de la carte n'a aucune entité : il ne se diffère pas.
+      const entity = target.closest('[data-entity-kind]');
+      if (entity === null) return;
+      const kind = entity.getAttribute('data-entity-kind');
+      const code = entity.getAttribute('data-entity-code');
+      if (kind === null || code === null) return;
+      // Un appui tactile sur une entité est différé : un second appui peut encore
+      // arriver et zoomer. Le clic de compatibilité est étouffé, puis l'action
+      // rejouée explicitement si la fenêtre de double appui se referme sans lui.
+      event.stopPropagation();
+      event.preventDefault();
+      clearPendingEntity();
+      const timer = setTimeout(() => {
+        pendingEntity = null;
+        replayEntityAction.current(kind, code);
+      }, TOUCH_TAP_DEFER_MS);
+      pendingEntity = { timer, kind, code };
+    };
+
+    svg.addEventListener('pointerdown', onPointerDown);
+    svg.addEventListener('pointermove', onPointerMove);
+    svg.addEventListener('pointerup', onPointerUp);
+    svg.addEventListener('pointercancel', onPointerUp);
+    svg.addEventListener('click', onClickCapture, true);
+
+    return () => {
+      // Un niveau qui change annule le report : l'entité de l'ancien cadre ne doit
+      // pas s'ouvrir après coup, et un démontage ne laisse aucun minuteur.
+      clearPendingEntity();
+      gestureRun.current += 1;
+      svg.removeEventListener('pointerdown', onPointerDown);
+      svg.removeEventListener('pointermove', onPointerMove);
+      svg.removeEventListener('pointerup', onPointerUp);
+      svg.removeEventListener('pointercancel', onPointerUp);
+      svg.removeEventListener('click', onClickCapture, true);
+    };
+  }, [levelBaseViewBox, mapReady]);
+
+  /** « Recentrer la carte » : le cadre du niveau, d'un coup, et le bouton s'efface. */
+  const recenterMap = (): void => {
+    zoomRun.current += 1;
+    gestureRun.current += 1;
+    setTransition(null);
+    const svg = mapSvgRef.current;
+    if (svg !== null) svg.setAttribute('viewBox', levelBaseViewBox);
+    setViewBoxState(levelBaseViewBox);
+    setMapDisplaced(false);
+  };
+
   // Le `viewBox` s'anime par `requestAnimationFrame`, jamais par un état React
   // par image : la prop reste `transition.from` pendant tout le vol, donc aucun
   // re-rendu (détail chargé, focus) ne réécrit l'attribut.
@@ -694,6 +1057,8 @@ function AtlasBoard() {
         <div className="space-y-6">
           <ObjectivePanel summary={summary} onOpenDepartement={openDepartement} />
 
+          <p className="text-xs text-vellum/60">{ATLAS_ROOM.gestureHint}</p>
+
           <AtlasMap
             svgRef={mapSvgRef}
             viewBox={displayedViewBox}
@@ -706,6 +1071,8 @@ function AtlasBoard() {
             onOpenRegion={openRegion}
             onSelectCommune={level.kind === 'departement' ? toggleCommune : undefined}
             selectedCommune={level.kind === 'departement' ? selectedCommune : null}
+            onRecenter={recenterMap}
+            mapDisplaced={mapDisplaced}
           />
 
           {overseasGroups.length > 0 ? (
@@ -1258,6 +1625,10 @@ interface AtlasMapProps {
   ghosts?: readonly MapEntity[];
   ghostOutline?: MapOutline | null;
   svgRef?: Ref<SVGSVGElement>;
+  /** Recentre la carte sur le cadre du niveau — rendu seulement si elle est déplacée. */
+  onRecenter?: () => void;
+  /** Vrai quand le geste a quitté le cadre du niveau : le bouton de recentrage paraît. */
+  mapDisplaced?: boolean;
 }
 
 function AtlasMap({
@@ -1272,6 +1643,8 @@ function AtlasMap({
   ghosts = [],
   ghostOutline = null,
   svgRef,
+  onRecenter,
+  mapDisplaced = false,
 }: AtlasMapProps) {
   return (
     <figure className="rounded-[2px] border border-veil bg-cabinet-sunk p-3 md:p-6">
@@ -1290,8 +1663,15 @@ function AtlasMap({
         // Cadre **stable** : un tracé allongé change le ratio intrinsèque du SVG,
         // et la page sauterait à chaque cadrage. Les encarts d'outre-mer gardent,
         // eux, le ratio de leur groupe (`h-auto w-full` par défaut).
-        className="aspect-square w-full"
+        className="atlas-map aspect-square w-full"
       />
+      {mapDisplaced && onRecenter !== undefined ? (
+        <div className="mt-2 flex justify-end">
+          <button type="button" onClick={onRecenter} className={retryButtonClass}>
+            {ATLAS_ROOM.recenterMap}
+          </button>
+        </div>
+      ) : null}
     </figure>
   );
 }

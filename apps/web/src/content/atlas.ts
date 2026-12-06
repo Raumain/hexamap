@@ -18,6 +18,10 @@ export const ATLAS_ROOM = {
   legendOpen: 'Teinte indigo : l’entité ouverte, dont les enfants restent visibles.',
   legendContour: 'Aplat vert : part des communes couvertes d’un département.',
   legendSelection: 'Anneau clair : la commune sélectionnée, sans changer son remplissage.',
+  legendGesture: 'Pincez pour zoomer sur la carte, faites glisser pour la parcourir.',
+  gestureHint:
+    'Au doigt : pincez pour zoomer, faites glisser pour vous déplacer, double-appuyez pour resserrer.',
+  recenterMap: 'Recentrer la carte',
   nationalTitle: 'La France entière',
   tableCaption: 'Table équivalente de la carte',
   columnEntity: 'Entité',

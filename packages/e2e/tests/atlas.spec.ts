@@ -246,6 +246,11 @@ test('atlas — cliquer une commune sur la carte ne remonte pas la page', async 
   await page.goto('/atlas?departement=E2E-D1');
   const communePath = page.locator('svg path[data-entity-code="E2E-C-RARE-0"]');
   await expect(communePath).toBeAttached();
+  // Playwright amène lui-même une cible hors champ dans la fenêtre avant de
+  // cliquer : mesurer la position avant ce défilement rendait l'écart égal à
+  // celui de la mise en vue, et non au report du routeur. La cible est donc
+  // posée dans le champ d'abord, et l'assertion porte sur le clic seul.
+  await communePath.scrollIntoViewIfNeeded();
 
   const before = await page.evaluate(() => window.scrollY);
   await communePath.click();
@@ -777,14 +782,201 @@ test('atlas — l’objectif ouvre le département et mène au Relevé', async (
   await expect(links.first()).toHaveAttribute('href', '/releve');
   await expect(links.first()).toHaveText('Aller au Relevé');
 
+  // Le panneau nomme le département qu'il vise ; c'est **celui-là** que l'action
+  // doit ouvrir. L'assertion ne présume plus un code métropolitain : le compte du
+  // banc possède parfois une commune d'outre-mer (`E2E-OM-C1`, tirée par un
+  // ticket du `global-setup`), et `E2E-OM-D1` — 1 commune possédée sur 2 — est
+  // alors l'objectif légitime, plus proche de la complétude que `E2E-D1`.
+  const sentence = (await panel.locator('p').first().textContent()) ?? '';
+  const target =
+    sentence.match(/dans (.+?) \(\d+ \/ \d+\)\./)?.[1] ??
+    sentence.match(/le plus petit département, (.+?) \(\d+ communes?\)/)?.[1] ??
+    '';
+  expect(target, 'Le panneau doit nommer le département visé').not.toBe('');
+
   await openMissing.click();
 
   const params = new URL(page.url()).searchParams;
-  expect(params.get('departement'), 'L’action ouvre le département dans L’Atlas').toMatch(
-    /^E2E-D[12]$/,
+  expect(params.get('departement'), 'L’action ouvre un département du banc').toMatch(
+    /^E2E-(?:OM-)?D\d+$/,
   );
-  await expect(levelTitle(page)).toHaveText(/^Département E2E [AB]$/);
+  await expect(levelTitle(page)).toHaveText(target);
   // La table du département est celle qui dit « Manquante », là où le Cadastre
   // ne montre que le possédé.
   await expect(equivalentTable(page).getByText('Manquante').first()).toBeVisible();
+});
+
+// Phase 52 « L'Atlas au doigt » — les filets s'affinent sous `md` et le geste
+// pilote la carte : deux doigts pincent, un doigt glisse, un double appui
+// resserre. Le `viewBox` est écrit directement sur le SVG, donc un appui sur une
+// commune doit continuer à sélectionner exactement comme avant.
+//
+// Le double appui vise un **coin vide** du cadre : au centre de la carte, le
+// premier appui ouvrirait un département, changerait de niveau et remettrait le
+// zoom à zéro — le cas ne prouverait plus rien sur le geste.
+
+test.describe('atlas — le doigt pilote la carte', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  async function mapBox(
+    page: Page,
+  ): Promise<{ x: number; y: number; width: number; height: number }> {
+    const svg = page.locator('svg[data-map-frame="metropole"]').first();
+    // `touchscreen.tap` ne défile pas : sur un téléphone, la carte est sous la
+    // ligne de flottaison, donc il faut l'amener à l'écran avant de viser un point.
+    await svg.scrollIntoViewIfNeeded();
+    const box = await svg.boundingBox();
+    expect(box, 'La carte doit être mesurable').not.toBeNull();
+    if (box === null) throw new Error('Carte introuvable');
+    return box;
+  }
+
+  function viewBoxWidth(page: Page): Promise<number> {
+    return page
+      .locator('svg[data-map-frame="metropole"]')
+      .first()
+      .evaluate((node) =>
+        Number.parseFloat(node.getAttribute('viewBox')?.split(/\s+/)[2] ?? 'NaN'),
+      );
+  }
+
+  test('atlas — le double appui zoome et « Recentrer la carte » restaure le cadre', async ({
+    page,
+  }) => {
+    await page.goto('/atlas');
+    await expect(equivalentTable(page)).toBeVisible();
+    await expect(levelTitle(page)).toHaveText('La France entière');
+
+    const svg = page.locator('svg[data-map-frame="metropole"]').first();
+    await expect(svg).toHaveAttribute('viewBox', '0 0 1000 1000');
+    const box = await mapBox(page);
+
+    const x = box.x + box.width * 0.04;
+    const y = box.y + box.height * 0.5;
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+
+    // Le recadrage est animé (480 ms) : `toBeLessThan` seul se satisfait d'une
+    // frame intermédiaire, donc on attend l'arrivée exacte avant de conclure.
+    await expect
+      .poll(() => viewBoxWidth(page), { message: 'Le double appui zoome de moitié' })
+      .toBeCloseTo(500, 0);
+
+    // Rien n'a été ouvert ni sélectionné : le coin du cadre est vide.
+    await expect(levelTitle(page)).toHaveText('La France entière');
+    await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
+
+    const recenter = page.getByRole('button', { name: 'Recentrer la carte' });
+    await expect(recenter).toBeVisible();
+    await recenter.click();
+    await expect(svg).toHaveAttribute('viewBox', '0 0 1000 1000');
+    await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toHaveCount(0);
+  });
+
+  test('atlas — un double appui réel sur un département zoome sans l’ouvrir', async ({ page }) => {
+    await page.goto('/atlas');
+    await expect(equivalentTable(page)).toBeVisible();
+    await expect(levelTitle(page)).toHaveText('La France entière');
+
+    const svg = page.locator('svg[data-map-frame="metropole"]').first();
+    const departement = svg.locator('path[data-entity-kind="departement"]').first();
+    await expect(departement).toBeAttached();
+    await departement.scrollIntoViewIfNeeded();
+    const box = await departement.boundingBox();
+    expect(box, 'Le département doit être mesurable').not.toBeNull();
+    if (box === null) throw new Error('Département introuvable');
+
+    // Deux vrais appuis au doigt, sous la fenêtre de double appui.
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+
+    // Le second appui zoome de moitié, et le premier n'a pas ouvert le niveau.
+    await expect.poll(() => viewBoxWidth(page)).toBeCloseTo(500, 0);
+    await expect(levelTitle(page)).toHaveText('La France entière');
+    expect(new URL(page.url()).searchParams.get('departement')).toBeNull();
+    await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
+
+    // Le report du premier appui est annulé : bien après son terme, rien n'a ouvert.
+    await page.waitForTimeout(450);
+    await expect(levelTitle(page)).toHaveText('La France entière');
+    expect(new URL(page.url()).searchParams.get('departement')).toBeNull();
+    await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toBeVisible();
+  });
+
+  test('atlas — un appui simple réel ouvre toujours le département', async ({ page }) => {
+    await page.goto('/atlas');
+    await expect(equivalentTable(page)).toBeVisible();
+    await expect(levelTitle(page)).toHaveText('La France entière');
+
+    const departement = page
+      .locator('svg[data-map-frame="metropole"] path[data-entity-kind="departement"]')
+      .first();
+    await expect(departement).toBeAttached();
+    await departement.scrollIntoViewIfNeeded();
+    const box = await departement.boundingBox();
+    expect(box, 'Le département doit être mesurable').not.toBeNull();
+    if (box === null) throw new Error('Département introuvable');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+
+    // Le report tactile dure environ 340 ms : le niveau s'ouvre ensuite, comme avant.
+    await expect(page).toHaveURL(/[?&]departement=E2E-D[12]$/);
+    await expect(levelTitle(page)).toHaveText(/^Département E2E [AB]$/);
+    await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toHaveCount(0);
+  });
+
+  test('atlas — la pince resserre la carte', async ({ page }) => {
+    await page.goto('/atlas');
+    await expect(equivalentTable(page)).toBeVisible();
+    const box = await mapBox(page);
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+
+    // Chromium n'expose pas de pince à `page.touchscreen` : les deux doigts sont
+    // donc des `PointerEvent` synthétiques, que le contrôleur accepte par
+    // contrat — la capture de pointeur est gardée par un `try/catch`, un
+    // événement synthétique n'ayant pas de pointeur actif.
+    await page
+      .locator('svg[data-map-frame="metropole"]')
+      .first()
+      .evaluate((node, origin) => {
+        const fire = (type: string, id: number, x: number, y: number): void => {
+          node.dispatchEvent(
+            new PointerEvent(type, {
+              pointerId: id,
+              pointerType: 'touch',
+              isPrimary: id === 1,
+              clientX: x,
+              clientY: y,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        };
+        fire('pointerdown', 1, origin.x - 30, origin.y);
+        fire('pointerdown', 2, origin.x + 30, origin.y);
+        fire('pointermove', 1, origin.x - 90, origin.y);
+        fire('pointermove', 2, origin.x + 90, origin.y);
+        fire('pointerup', 1, origin.x - 90, origin.y);
+        fire('pointerup', 2, origin.x + 90, origin.y);
+      }, centre);
+
+    // Écarter les doigts de 60 à 180 px divise la largeur par trois.
+    expect(await viewBoxWidth(page), 'La pince doit resserrer la carte').toBeLessThan(1000);
+    await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toBeVisible();
+  });
+
+  test('atlas — au doigt, un appui sur une commune la sélectionne', async ({ page }) => {
+    await page.goto('/atlas?departement=E2E-D1');
+    const communePath = page.locator('svg path[data-entity-code="E2E-C-RARE-0"]');
+    await expect(communePath).toBeAttached();
+    await expect(communePath).not.toHaveAttribute('data-selected', 'true');
+
+    await communePath.tap();
+
+    await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
+    await expect(communePath).toHaveAttribute('data-selected', 'true');
+    // Un appui ne zoome pas : la carte n'a pas bougé.
+    await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toHaveCount(0);
+  });
 });
