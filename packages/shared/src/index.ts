@@ -1,5 +1,6 @@
 export * from './account';
 export * from './achievements';
+export * from './analytics';
 export * from './atelier';
 export * from './atlas';
 export * from './atlas-share';

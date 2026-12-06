@@ -19,6 +19,7 @@ import {
   useState,
 } from 'react';
 import { ATLAS_SHARE, coveragePercent, shareCountsLine } from '../content/atlas';
+import { trackAtlasShare } from '../lib/analytics';
 import { atlasSummaryQueryOptions } from '../lib/atlas';
 import {
   atlasShareQueryOptions,
@@ -135,11 +136,16 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
 
     setAnnouncement(null);
     const outcome = await shareImage(file, text, SHARE_KIND_LABELS[kind]);
-    // Un partage abouti ou annulé ne se commente pas ; seul l'échec se replie.
-    if (outcome !== 'unsupported') return;
+    if (outcome === 'shared') {
+      trackAtlasShare(kind, true);
+      return;
+    }
+    // Une annulation est un geste du joueur : elle n'est pas un partage.
+    if (outcome === 'cancelled') return;
 
     const copied = await copyShareText(text);
     downloadImage(blob, shareFileName(kind));
+    trackAtlasShare(kind, false);
     setAnnouncement(copied ? ATLAS_SHARE.statusDownloadedCopied : ATLAS_SHARE.statusDownloaded);
   }
 
@@ -147,6 +153,7 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
     const blob = blobRef.current;
     if (blob === null) return;
     downloadImage(blob, shareFileName(kind));
+    trackAtlasShare(kind, false);
     setAnnouncement(ATLAS_SHARE.statusDownloaded);
   }
 
