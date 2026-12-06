@@ -429,6 +429,60 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-06 — L'Atlas au doigt, les filets s'affinent et la carte se pilote
+
+Sur l'arbre de travail, non commité. La carte de L'Atlas se lisait mal sur un téléphone et ne répondait à aucun geste : ses filets gardaient les valeurs du bureau, et le doigt ne pouvait ni glisser, ni pincer, ni zoomer.
+
+**Un jeu de largeurs mobile, et pas un réglage global.** Les tracés portent `vector-effect: non-scaling-stroke` : une largeur de trait s'exprime donc en pixels écran constants, quelle que soit la taille rendue de la carte. Une valeur calibrée sur une carte de 1280 px est environ trois fois plus épaisse relativement sur une carte de 390 px. `apps/web/src/styles.css` garde donc les attributs de présentation du bureau et ajoute, sous `@media (max-width: 767px)`, un jeu propre à la carte principale (`svg.atlas-map`, jamais les encarts d'outre-mer) : région possédée **1,4** / non possédée **0,8** ; département **1,2** / **0,6** ; commune **1** /
+**0,6** ; anneau de sélection **2,5** ; contour de zone ouverte et contour fantôme **2,5**. Aucune
+valeur ne descend sous 0,6 px. **Le premier jeu mobile restait encore trop lourd** dans l'émulation
+DevTools du titulaire : les 2 / 1,2 px de la région et les 1,7 px du département s'y lisaient comme
+des traits appuyés. Les six valeurs ont donc été **halvées une seconde fois** ; seuls les nombres
+ont changé, jamais le sélecteur ni les attributs de présentation du bureau. `.atlas-map { touch-action: none }` réserve le geste à la carte, le reste de la page défile normalement. Mesuré dans le navigateur, sur le banc, à 390 px : le `stroke-width` calculé vaut **1,4 / 0,8** pour
+la région, **1,2 / 0,6** pour le département, **1 / 0,6** pour la commune, **2,5** pour l'anneau de
+sélection, **2,5** pour le contour de zone ouverte et **2,5** pour le contour fantôme. Le banc ne
+sème qu'un département sans possession, et il vit dans un **encart** (`E2E-OM-D1`, hors
+`svg.atlas-map`) : la règle mobile du département manquant est donc mesurée sur un tracé réel de la
+carte principale dont on bascule `data-possession` le temps d'une lecture — la largeur de l'encart,
+elle, reste **1,5** aux deux tailles, et c'est le contrat (les encarts gardent les attributs du
+bureau). À 1280 px, les attributs du bureau sont intacts : **3,5 / 2** pour la région, **3** pour le
+département possédé, **2,5 / 1,25** pour la commune, **3,5** pour l'anneau, **5** pour le contour de
+zone ouverte.
+
+**Le geste.** Il vit dans `apps/web/src/routes/atlas.tsx`, en `ref` et `requestAnimationFrame` uniquement : aucun état React ne suit un mouvement de pointeur. Un doigt glisse au-delà de 8 px, deux pincent autour de leur milieu, un double appui (≤ 320 ms, ≤ 30 px d'écart) zoome ×2 autour du point touché, et un second double appui au plus près (`ATLAS_MAX_ZOOM`, 6) ramène le cadre. Le cadre de base est celui du niveau — `levelBaseViewBox`, la boîte de la région ou du département ouverte —, jamais le cadre national : remonter ne réutilise pas le zoom d'un autre niveau. La capture de pointeur n'est posée qu'une fois le glissement avéré, sinon elle redirigerait le clic de compatibilité et un appui simple ne sélectionnerait plus une commune ; un `click` écouté en phase de capture est étouffé après un glissement ou une pince. Sur un appui **tactile ou stylet** posé sur une entité, ce `click` est en plus différé (≈ 340 ms, voir plus bas) puis rejoué explicitement depuis `data-entity-kind`/`data-entity-code` par les mêmes `openRegion`, `openDepartement` et `toggleCommune` ; un second appui dans la fenêtre annule le report et zoome. Un clic **souris** n'est jamais différé, et le minuteur en attente est annulé au changement de niveau comme au démontage. Sous `prefers-reduced-motion: reduce`, le cadre est posé d'un coup, sans interpolation. `mapDisplaced` fait apparaître « Recentrer la carte », qui restaure le cadre du niveau et s'efface. Les maths pures — `panBox`, `zoomBoxAt`, `viewBoxToBox`, `boxToViewBox`, `clampBox`, `minBoxWidth`, `ATLAS_MAX_ZOOM` — vivent dans `apps/web/src/lib/atlas-gesture.ts` et sont verrouillées par `packages/spec/src/atlas-gesture.spec.ts` (14 cas).
+
+**Mesuré dans Docker.** `bun run lint` vert (449 fichiers), `typecheck` vert sur les six workspaces, `bun test packages/spec` **862 pass / 0 fail** sur 54 fichiers (6 388 `expect()`), dont les 14 cas de geste. Banc E2E : `tests/atlas.spec.ts` **26/26** (24 cas + les 2 cas d'appui réel), et suite complète **188 cas passés**, 0 échec, 0 instable — `chromium` 130, `pwa` 8, `Pixel 7` 25, `iPhone 13` 25. Le cas du double appui a d'abord mesuré une largeur intermédiaire (884 sur un vol de 480 ms) : il attend désormais l'arrivée exacte (`toBeCloseTo(500, 0)`) au lieu de se contenter de « moins de 1 000 » ; aucune assertion n'a été relâchée.
+
+**Seconde passe après l'émulation DevTools.** Les filets mobiles ont été halvés une seconde fois, et
+la mesure a été refaite sur le banc reconstruit (`down -v`, `up -d --build`). `bun run lint` vert
+(449 fichiers), `typecheck` vert sur les six workspaces, `tests/atlas.spec.ts` **26/26**, 0 échec.
+Aucune assertion de largeur n'a bougé : les deux seules qui lisent un `stroke-width` — l'anneau
+(`>= 3,5`) et le contour de zone ouverte (`>= 4`) — tournent à **1280 px** (le projet `chromium` est
+`Desktop Chrome`, et le cas de l'anneau force `1280 × 1600`), donc elles gardent les valeurs du
+bureau ; les cas tactiles du bloc `390 px` ne lisent que le `viewBox` et la sélection, jamais une
+largeur. **Un cas E2E dépendait du tirage** : « l'objectif ouvre le département » présumait
+`E2E-D[12]`, mais le `global-setup` gratte des tickets et le compte possède parfois une commune
+d'outre-mer (`E2E-OM-C1`, quatre copies observées) ; `E2E-OM-D1` (1 / 2) devient alors l'objectif
+légitime, plus proche de la complétude que `E2E-D1`. Le cas lit maintenant le département que le
+panneau **nomme** et asserte que l'action ouvre exactement celui-là, titre compris : plus fort que
+l'ancien code figé, aucune assertion retirée.
+
+**Captures relues (règle 10)**, dans `.docs/sessions/atlas-mobile-zoom/captures/` :
+`atlas-contours-390-v2.png` (département ouvert, six communes en grille 2 × 3 sous le panneau
+« Prochain objectif »), `atlas-zoom-390-v2.png` (zone agrandie, « Recentrer la carte » visible) et
+`atlas-contours-1280-v2.png` (référence bureau, anneau de sélection sur `E2E-C-RARE-0`). Le
+référentiel du banc ne sème que 3 régions, 3 départements et 14 communes, en quads de 0,04° près du
+centre : la vue nationale est donc presque vide et ne permet pas de juger la finesse sur une France
+entière. **Verdict.** À 390 px, les filets de 0,6 px (communes et départements non possédés, 0,8
+pour la région) se lisent désormais comme des hairlines sur les aplats sombres **sans disparaître** ;
+le contour doré de la zone ouverte (2,5 px) reste le seul trait franchement appuyé, et l'anneau de
+sélection (2,5 px) garde sa lisibilité. Rien n'est trop faible pour être lu, et l'écart avec la
+référence bureau — 2,5 / 1,25 pour les communes, 5 px pour le contour — se voit immédiatement. Une
+ancienne capture du premier jeu mobile (`atlas-contours-390.png`, 1,4 / 0,75) reste à côté pour
+comparer, mais il n'existe toujours **aucune capture « avant »** aux largeurs du bureau.
+
+**Ce qui est couvert, et ce qui reste.** Le double appui réel sur une zone remplie est désormais couvert : deux `touchscreen.tap` réels au centre d'un tracé de département zooment (la largeur du `viewBox` passe de 1 000 à 500) sans ouvrir le niveau — le titre reste « La France entière », l'adresse ne gagne pas `?departement=`, aucune commune n'est sélectionnée, et 450 ms après le geste rien n'a été rejoué ; un appui simple réel ouvre toujours le département, une fois le report écoulé. Le prix est assumé et écrit : un appui tactile isolé sur une entité répond après **≈ 340 ms** au lieu d'immédiatement, et ce report dépasse volontairement la fenêtre de double appui de 320 ms. La pince, elle, reste pilotée par des `PointerEvent` synthétiques — Chromium n'expose pas de pince à `page.touchscreen` —, mais le double appui et l'appui simple sont de vrais gestes. Il n'existe toujours pas de capture « avant » : l'affinage des filets est prouvé par les `stroke-width` calculés à 390 et 1280, pas par une comparaison d'images, et le référentiel du banc ne porte pas une France complète.
+
 ### 2026-12-06 — Le bouton « Recharger » de la PWA fonctionne
 
 **Le défaut était dans le worker, pas dans le bouton.** `apps/web/src/sw.ts` n'écoutait aucun
