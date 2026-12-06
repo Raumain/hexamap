@@ -639,3 +639,55 @@ test('atlas — le filet de laiton est lisible sur la carte', async ({ page }) =
     `Contraste du filet de laiton (${stroke} sur ${background})`,
   ).toBeGreaterThanOrEqual(3);
 });
+
+// Phase 52 « la commune du lien profond » — une adresse qui nomme une commune
+// doit arriver avec la sélection déjà posée.
+//
+// Le Cadastre lie chaque carte à l'Atlas ; pour une commune, l'adresse porte son
+// code INSEE. Le détail du département arrive dans une seconde requête, donc la
+// sélection ne peut pas être posée à l'ouverture : elle se pose après le détail,
+// une seule fois, et se lit ensuite exactement comme un clic direct — l'anneau
+// sur le tracé, la ligne de statut qui la nomme, la ligne de table surlignée.
+
+test('atlas — une adresse profonde sélectionne la commune', async ({ page }) => {
+  // Le tracé des communes est sous la ligne de flottaison d'un viewport de
+  // bureau par défaut : on donne de la hauteur pour pouvoir cliquer dessus.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.goto('/atlas?departement=E2E-D1&commune=E2E-C-RARE-0');
+
+  await expect(levelTitle(page)).toHaveText('Département E2E A');
+  const communePath = page.locator('svg path[data-entity-code="E2E-C-RARE-0"]');
+  await expect(communePath).toBeAttached();
+  // Aucun clic : la sélection vient de l'adresse.
+  await expect(communePath).toHaveAttribute('data-selected', 'true');
+
+  const selection = page.getByRole('status').filter({ hasText: 'Commune sélectionnée' });
+  await expect(selection).toContainText('Commune E2E RARE 0');
+  const row = equivalentTable(page).getByRole('row', { name: /Commune E2E RARE 0/ });
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(row.getByRole('button', { name: /Commune E2E RARE 0/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  // La sélection ne se rejoue pas : un clic sur la même commune la retire, et rien
+  // ne vient la reposer au rendu suivant.
+  await communePath.click();
+  await expect(communePath).not.toHaveAttribute('data-selected', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
+
+  // Le lien de région reste celui d'avant : `?region=` seul ouvre la région.
+  await page.goto('/atlas?region=E2E-R1');
+  await expect(levelTitle(page)).toHaveText('Région E2E A');
+});
+
+test('atlas — le Cadastre transmet la commune à l’Atlas', async ({ page }) => {
+  await page.goto('/collection?q=E2E-C-RARE-0');
+
+  const row = page.getByRole('row', { name: /Commune E2E RARE 0/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('link', { name: 'Voir sur la carte' })).toHaveAttribute(
+    'href',
+    /\/atlas\?.*commune=E2E-C-RARE-0/,
+  );
+});

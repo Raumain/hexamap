@@ -266,10 +266,22 @@ function readCodeParam(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+/**
+ * Le département qu'un code INSEE nomme, quand sa forme le permet : les deux
+ * premiers caractères, `2A`/`2B` compris. Un code hors de cette forme ne déduit
+ * rien — le département fourni par l'adresse, lui, fait foi.
+ */
+function departementFromCommune(commune: string | undefined): string | undefined {
+  if (commune === undefined) return undefined;
+  const departement = commune.slice(0, 2);
+  return /^(\d{2}|2[AB])$/.test(departement) ? departement : undefined;
+}
+
 export const Route = createFileRoute('/atlas')({
   validateSearch: (search: Record<string, unknown>): AtlasSearch => ({
     region: readCodeParam(search.region),
     departement: readCodeParam(search.departement),
+    commune: readCodeParam(search.commune),
   }),
   component: AtlasPage,
 });
@@ -357,17 +369,20 @@ function AtlasBoard() {
   const summary = summaryQuery.data;
   const detail = detailQuery.data;
 
-  // L'adresse profonde (`?region=`, `?departement=`) ouvre son niveau une seule
-  // fois, après l'arrivée du résumé : la descente suit ensuite l'état local et
-  // l'URL n'est jamais réécrite, donc aucune boucle de navigation. Un code
-  // inconnu du référentiel est simplement ignoré.
+  // L'adresse profonde (`?region=`, `?departement=`, `?commune=`) ouvre son
+  // niveau une seule fois, après l'arrivée du résumé : la descente suit ensuite
+  // l'état local et l'URL n'est jamais réécrite, donc aucune boucle de navigation.
+  // Un code inconnu du référentiel est simplement ignoré. Le département se
+  // déduit du préfixe de la commune quand l'adresse ne le fournit pas ; quand
+  // elle le fournit, c'est lui qui fait foi, même incohérent avec ce préfixe.
   const deepLinkApplied = useRef(false);
   useLayoutEffect(() => {
     if (deepLinkApplied.current || summary === undefined) return;
     deepLinkApplied.current = true;
     const svg = mapSvgRef.current;
-    if (search.departement !== undefined) {
-      const match = summary.departements.find((candidate) => candidate.code === search.departement);
+    const departementCode = search.departement ?? departementFromCommune(search.commune);
+    if (departementCode !== undefined) {
+      const match = summary.departements.find((candidate) => candidate.code === departementCode);
       if (match !== undefined) {
         const box = focusViewBoxFor({ kind: 'departement', code: match.code }, summary, svg);
         setHistory([{ kind: 'departement', code: match.code, nom: match.nom, box }]);
@@ -383,9 +398,24 @@ function AtlasBoard() {
         setViewBoxState(box);
       }
     }
-  }, [summary, search.departement, search.region]);
+  }, [summary, search.departement, search.region, search.commune]);
 
   const shownDetail = detail !== undefined && detail.code === openCode ? detail : undefined;
+
+  // La commune demandée par l'adresse se sélectionne **après** l'ouverture : le
+  // détail du département arrive dans une seconde requête, et `openDepartement`
+  // remet la sélection à zéro. La ref ne se consomme qu'une fois, donc la
+  // sélection se pose comme un clic direct sans jamais se rejouer au rendu
+  // suivant. Une commune absente du détail ne sélectionne rien et ne signale rien.
+  const pendingCommune = useRef<string | null>(search.commune ?? null);
+  useEffect(() => {
+    const wanted = pendingCommune.current;
+    if (wanted === null || shownDetail === undefined || level.kind !== 'departement') return;
+    pendingCommune.current = null;
+    if (shownDetail.communes.some((commune) => commune.codeInsee === wanted)) {
+      setSelectedCommune(wanted);
+    }
+  }, [shownDetail, level]);
 
   // La commune désignée se relit dans le détail affiché : elle ne survit pas à un
   // changement de département, et sa possession vient de la même ligne que le tableau.

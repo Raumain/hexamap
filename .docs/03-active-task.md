@@ -498,7 +498,7 @@ tous reproduits puis corrigés :
    reste sans remplissage. Une cinquième ligne de légende dit la teinte.
 
 **Mesuré après correctifs.** `ci:check` et `bun test packages/spec` : **848 pass, 0 fail**. Banc E2E
-complet sur base neuve : **177 cas, 0 échec** (176 avant le cas neuf de sélection). Captures relues :
+complet sur base neuve : **179 cas, 0 échec** (176 avant les trois cas neufs de l'Atlas). Captures relues :
 `atlas-zone-ouverte-1280.png` (département teinté, contour de laiton, communes visibles),
 `cadastre-lien-1280.png` (lien sous la planche, dans la piste), `cadastre-rue-1280.png` (aucun lien
 sur une rue) et `cadastre-lien-390.png` (lien dans la ligne de métadonnées, sans débordement).
@@ -530,6 +530,17 @@ base : 14/14 contenues, 0 chevauchement. Le cas E2E clique désormais un tracé 
 **2/2** (vérifiés après ré-ensemencement). Captures relues : `atlas-commune-1280.png` et
 `atlas-commune-390.png` — les six communes se lisent dans le département, celle qui est sélectionnée
 porte l'anneau clair, la ligne de statut la nomme et sa ligne de table est surlignée.
+
+**Le lien profond sélectionne enfin sa commune.** « Voir sur la carte » depuis Le Cadastre ne
+transmettait que `?departement=<code>` : l'Atlas ouvrait le département sans savoir de quelle commune
+il parlait, donc sans anneau — le clic direct sélectionnait, le lien profond non. `AtlasSearch` gagne
+`commune`, `atlasSearchForCard` transmet le `refCode` d'une commune, et l'Atlas la sélectionne **une
+fois le détail du département chargé** (une `ref` consommée une seule fois, jamais rejouée par un
+rendu). Une commune absente du détail ne casse rien : le département reste ouvert, rien n'est
+sélectionné. Le rendu est celui du clic direct — même état, même anneau, même ligne de statut.
+Capturé : `atlas-arrivee-commune-1280.png`, où `E2E-C-RARE-0` arrive entourée et nommée sans aucun
+clic. Le cas E2E vérifie en plus qu'un clic ultérieur **retire** la sélection, et que le lien du
+Cadastre porte bien `commune=` dans son `href`.
 
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait
