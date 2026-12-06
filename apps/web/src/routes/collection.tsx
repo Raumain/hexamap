@@ -87,26 +87,37 @@ const columns = columnHelper.columns([
       const card = info.row.original;
       return (
         <div className="flex items-center gap-3">
-          <CardLink
-            cardId={card.id}
-            label={cardLinkLabel(card.nom)}
-            className="w-[120px] shrink-0 md:w-[140px]"
-          >
-            <Card
-              type={card.category}
-              rarity={card.rarity}
-              name={card.nom}
-              score={card.score}
-              refCode={card.refCode}
-              blasonUrl={card.blasonUrl}
-              blasonCredit={card.blasonCredit}
-              locked={card.locked}
-              variant="compact"
-              source={card.source}
-              badge={card.badge}
+          <div className="flex w-[120px] flex-col items-start gap-1.5 md:w-[140px]">
+            <CardLink
+              cardId={card.id}
+              label={cardLinkLabel(card.nom)}
               className="w-[120px] shrink-0 md:w-[140px]"
-            />
-          </CardLink>
+            >
+              <Card
+                type={card.category}
+                rarity={card.rarity}
+                name={card.nom}
+                score={card.score}
+                refCode={card.refCode}
+                blasonUrl={card.blasonUrl}
+                blasonCredit={card.blasonCredit}
+                locked={card.locked}
+                variant="compact"
+                source={card.source}
+                badge={card.badge}
+                className="w-[120px] shrink-0 md:w-[140px]"
+              />
+            </CardLink>
+            {card.category === 'RUE' ? null : (
+              <Link
+                to="/atlas"
+                search={atlasSearchForCard(card)}
+                className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale md:block"
+              >
+                {COLLECTION.atlasLink}
+              </Link>
+            )}
+          </div>
           <div className="min-w-0 md:hidden">
             <p className="font-display text-[15px] font-semibold leading-tight text-vellum line-clamp-2">
               {card.nom}
@@ -132,23 +143,16 @@ const columns = columnHelper.columns([
                   <LockedGlyph />
                 </span>
               ) : null}
-              <Link
-                to="/atlas"
-                search={atlasSearchForCard(card)}
-                className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
-              >
-                {COLLECTION.atlasLink}
-              </Link>
+              {card.category === 'RUE' ? null : (
+                <Link
+                  to="/atlas"
+                  search={atlasSearchForCard(card)}
+                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
+                >
+                  {COLLECTION.atlasLink}
+                </Link>
+              )}
             </div>
-          </div>
-          <div className="hidden min-w-0 md:block">
-            <Link
-              to="/atlas"
-              search={atlasSearchForCard(card)}
-              className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
-            >
-              {COLLECTION.atlasLink}
-            </Link>
           </div>
         </div>
       );

@@ -480,6 +480,29 @@ jusqu'à 900 communes, et la compter exigerait une jointure sur les 34 900 ligne
 chaque évaluation de médaille. L'objectif est donc **affiché** par l'Atlas, sans prime, et les
 primes de territoire portent sur les compteurs de communes et de rues possédées.
 
+**Correctifs après la première livraison (2026-12-06).** Trois défauts signalés par le titulaire,
+tous reproduits puis corrigés :
+1. **Le lien du Cadastre débordait en bureau.** La piste `nom` fait 140 px et la planche la remplit
+   entièrement (`shrink-0`) ; le lien, frère du `CardLink` avec `min-w-0`, s'écrasait et sortait sous
+   la catégorie de la planche. La planche et le lien sont désormais dans un `flex flex-col` de la
+   largeur de la piste : le lien passe **sous** la planche, dans sa colonne, sans déborder. La
+   hauteur de ligne reste fixée par le contenu et remesurée par `measureElement`.
+2. **Une rue n'a plus de lien.** Une rue ne porte aucun département déductible : le lien ouvrait
+   l'Atlas sur la France sans contexte. Il n'est plus rendu pour `category === 'RUE'`, ni en mobile
+   ni en bureau. `atlasSearchForCard` n'a pas bougé — d'autres appelants s'en servent.
+3. **La zone ouverte est teintée.** L'entité ouverte n'était marquée que par un contour de laiton.
+   Un tracé `data-map-zone="open"` en `fill-indigo` à 22 % est rendu **avant** les entités, donc
+   sous elles ; le contour de laiton à 5 px reste **après**. Peindre l'aplat avec le contour aurait
+   masqué les communes enfants — mesuré à la première capture, corrigé avant livraison, et le cas
+   E2E de contraste des communes reste vert (`atlas.spec.ts` 15/15). Le contour fantôme du zoom
+   reste sans remplissage. Une cinquième ligne de légende dit la teinte.
+
+**Mesuré après correctifs.** `ci:check` et `bun test packages/spec` : **848 pass, 0 fail**. Banc E2E
+complet sur base neuve : **176 cas, 0 échec**. Captures relues :
+`atlas-zone-ouverte-1280.png` (département teinté, contour de laiton, communes visibles),
+`cadastre-lien-1280.png` (lien sous la planche, dans la piste), `cadastre-rue-1280.png` (aucun lien
+sur une rue) et `cadastre-lien-390.png` (lien dans la ligne de métadonnées, sans débordement).
+
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait
 

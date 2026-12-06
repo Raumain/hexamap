@@ -306,6 +306,7 @@ function AtlasPage() {
         <ul className="mt-4 space-y-1 text-xs text-vellum/60">
           <li>{ATLAS_ROOM.legendFill}</li>
           <li>{ATLAS_ROOM.legendFillet}</li>
+          <li>{ATLAS_ROOM.legendOpen}</li>
           <li>{ATLAS_ROOM.legendContour}</li>
           <li>{ATLAS_ROOM.overseasLegend}</li>
         </ul>
@@ -978,6 +979,17 @@ function MapSurface({
           className="stroke-brass"
           strokeWidth={5}
           vectorEffect="non-scaling-stroke"
+          pointerEvents="none"
+        />
+      )}
+      {/* La teinte de l'entité ouverte est tracée **sous** ses enfants, sans contour :
+          l'aplat indigo les aurait masqués s'il avait été rendu avec le contour de laiton. */}
+      {outline === null ? null : (
+        <path
+          d={outline.pathD}
+          data-map-zone="open"
+          fillOpacity={0.22}
+          className="fill-indigo"
           pointerEvents="none"
         />
       )}

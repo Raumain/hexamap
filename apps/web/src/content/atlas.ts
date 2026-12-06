@@ -15,6 +15,7 @@ export const ATLAS_ROOM = {
     'La carte se dessine depuis vos propres cartes, et la descente est guidée : de la France entière à la région, puis au département et à la commune.',
   legendFill: 'Fond doré : entité possédée (département ou commune).',
   legendFillet: 'Filet de laiton : région possédée, ou cadre de l’entité ouverte.',
+  legendOpen: 'Teinte indigo : l’entité ouverte, dont les enfants restent visibles.',
   legendContour: 'Aplat vert : part des communes couvertes d’un département.',
   nationalTitle: 'La France entière',
   tableCaption: 'Table équivalente de la carte',
