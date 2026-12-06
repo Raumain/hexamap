@@ -531,8 +531,14 @@ function AtlasBoard() {
     applyViewBox(from, box, level, entry, entities, outline);
     setHistory((stack) => [...stack, entry]);
     // Le niveau s'écrit dans l'adresse : `region` seul, donc `departement` et
-    // `commune` sont retirés avec lui.
-    void navigate({ to: '/atlas', search: { region: region.code }, replace: true });
+    // `commune` sont retirés avec lui. `resetScroll: false` : une descente garde
+    // la position de lecture, c'est le recadrage de la carte qui porte le zoom.
+    void navigate({
+      to: '/atlas',
+      search: { region: region.code },
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const openDepartement = (departement: OpenDepartement): void => {
@@ -549,7 +555,12 @@ function AtlasBoard() {
     applyViewBox(from, box, level, entry, entities, outline);
     setHistory((stack) => [...stack, entry]);
     // `departement` seul : une commune d'un autre département ne veut rien dire ici.
-    void navigate({ to: '/atlas', search: { departement: departement.code }, replace: true });
+    void navigate({
+      to: '/atlas',
+      search: { departement: departement.code },
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   /** Bascule la commune désignée : un second clic sur la même la retire. */
@@ -563,6 +574,7 @@ function AtlasBoard() {
         commune: previous.commune === code ? undefined : code,
       }),
       replace: true,
+      resetScroll: false,
     });
   };
 
@@ -570,7 +582,12 @@ function AtlasBoard() {
     const target: AtlasLevel = parent ?? { kind: 'national' };
     // L'adresse suit la remontée : le niveau de destination est exactement l'état
     // que l'on vient de quitter.
-    void navigate({ to: '/atlas', search: searchForLevel(target), replace: true });
+    void navigate({
+      to: '/atlas',
+      search: searchForLevel(target),
+      replace: true,
+      resetScroll: false,
+    });
     if (summary === undefined) {
       setHistory((stack) => stack.slice(0, -1));
       return;

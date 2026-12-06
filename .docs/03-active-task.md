@@ -498,7 +498,7 @@ tous reproduits puis corrigés :
    reste sans remplissage. Une cinquième ligne de légende dit la teinte.
 
 **Mesuré après correctifs.** `ci:check` et `bun test packages/spec` : **848 pass, 0 fail**. Banc E2E
-complet sur base neuve : **179 cas, 0 échec** (176 avant les trois cas neufs de l'Atlas). Captures relues :
+complet sur base neuve : **181 cas, 0 échec** (176 avant les cinq cas neufs de l'Atlas). Captures relues :
 `atlas-zone-ouverte-1280.png` (département teinté, contour de laiton, communes visibles),
 `cadastre-lien-1280.png` (lien sous la planche, dans la piste), `cadastre-rue-1280.png` (aucun lien
 sur une rue) et `cadastre-lien-390.png` (lien dans la ligne de métadonnées, sans débordement).
@@ -552,6 +552,14 @@ d'entrée d'historique, donc pas de pile d'URL à désynchroniser de la pile de 
 reste la commande de la salle. Une sonde E2E compte les requêtes `/atlas/departements/` et prouve
 qu'un clic ne les augmente pas : écrire l'adresse ne recharge rien. Un rechargement de
 `?departement=X&commune=Y` sélectionne toujours la commune (cas de lien profond conservé).
+
+**Le clic ne remonte plus la page.** Écrire l'adresse à chaque clic déclenchait la réinitialisation
+de défilement du routeur : on cliquait une commune sous la carte et on se retrouvait en haut, ce qui
+rendait la salle inutilisable. Les quatre navigations internes de L'Atlas (`openRegion`,
+`openDepartement`, `toggleCommune`, `goBack`) portent `resetScroll: false`. La descente conserve
+donc la position de lecture, et le recadrage de la carte reste porté par le `viewBox`, jamais par la
+fenêtre. Deux cas E2E mesurent `window.scrollY` avant et après un clic — l'un depuis la table,
+l'autre depuis un tracé — et exigent un écart inférieur à 4 px.
 
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait

@@ -214,6 +214,47 @@ test('atlas — cliquer une commune la sélectionne et la nomme', async ({ page 
   await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
 });
 
+test('atlas — cliquer une commune dans la table ne remonte pas la page', async ({ page }) => {
+  // Le défaut signalé : chaque clic écrit `commune` dans l'adresse, et une
+  // navigation TanStack Router remet le défilement à zéro par défaut. La table
+  // des communes vit sous la carte : cliquer une ligne renvoyait le joueur en
+  // haut de page. `resetScroll: false` doit garder la position.
+  await page.goto('/atlas?departement=E2E-D1');
+  const table = equivalentTable(page);
+  await expect(table).toBeVisible();
+
+  const row = table.getByRole('row', { name: /Commune E2E RARE 0/ });
+  await row.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  // La table est bien sous la ligne de flottaison : sans défilement, il n'y a
+  // rien à prouver.
+  expect(before, 'La table doit être atteinte par défilement').toBeGreaterThan(0);
+
+  await row.getByRole('button', { name: /Commune E2E RARE 0/ }).click();
+
+  await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
+  const after = await page.evaluate(() => window.scrollY);
+  // Tolérance de quelques pixels : le rendu peut réancrer le défilement sur la
+  // ligne sélectionnée, jamais le remettre à zéro.
+  expect(Math.abs(after - before), `Défilement ${before} → ${after}`).toBeLessThanOrEqual(4);
+});
+
+test('atlas — cliquer une commune sur la carte ne remonte pas la page', async ({ page }) => {
+  // Même garde sur le tracé : la carte est en haut, donc la position attendue
+  // reste 0, mais le clic écrit lui aussi `commune` dans l'adresse.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.goto('/atlas?departement=E2E-D1');
+  const communePath = page.locator('svg path[data-entity-code="E2E-C-RARE-0"]');
+  await expect(communePath).toBeAttached();
+
+  const before = await page.evaluate(() => window.scrollY);
+  await communePath.click();
+
+  await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
+  const after = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(after - before), `Défilement ${before} → ${after}`).toBeLessThanOrEqual(4);
+});
+
 test('atlas — le département mène au Cadastre', async ({ page }) => {
   await page.goto('/atlas');
   const table = equivalentTable(page);
