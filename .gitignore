@@ -22,3 +22,7 @@ packages/e2e/.auth/
 # Sauvegardes locales produites par `scripts/backup.sh` : contiennent la base
 # entière, ne doivent jamais entrer dans le dépôt.
 backups/
+
+# Rendus vidéo : artefacts lourds, jamais versionnés (les .srt et les specs restent).
+.docs/sessions/tiktok/**/*.mp4
+.docs/sessions/tiktok/**/*.mov
