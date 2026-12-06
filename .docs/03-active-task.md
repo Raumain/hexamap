@@ -5,6 +5,34 @@
 
 ---
 
+# Phase 52 — L'Atlas au centre
+
+**Statut : livrée sur `feat/atlas-central`, non commitée.**
+
+**Ce que la phase ajoute.** Trois lots qui ne demandent **ni migration, ni table, ni colonne** :
+le catalogue des médailles gagne quatre primes de territoire, le calcul les nourrit depuis
+`user_cards`, et L'Atlas devient l'écran d'objectifs — le prochain département à compléter, les
+compteurs de complétude et le lien vers les cartes manquantes du Cadastre.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le domaine | `packages/shared/src/achievements.ts` : métriques `communesOwned`, `ruesOwned` ; médailles `COLLECTION_COMMUNES_25` (60), `COLLECTION_COMMUNES_150` (180), `COLLECTION_RUES_25` (60), `COLLECTION_RUES_150` (180) |
+| 2 | le calcul | `apps/api/src/services/achievements.ts` : deux `count(ref_code).distinct()` filtrés par catégorie, sur le modèle de `regionsOwned`, sans jointure sur le référentiel |
+| 3 | L'Atlas au centre | `apps/web/src/routes/atlas.tsx` (panneau « Prochain objectif »), `apps/web/src/content/atlas.ts` (libellés) — **aucune requête neuve**, tout se déduit de `summary.departements[]` et `summary.regions[]` |
+
+**L'invariant économique change, et c'est décidé.** Le catalogue ne vaut plus exactement un
+`PACK_6000` : 37 médailles pour 6 000 écus deviennent **41 médailles pour 6 480 écus**, soit 8 %
+au-dessus du plus gros pack. L'écart est volontaire — une médaille de territoire se collectionne,
+elle ne s'achète pas ; un pack qui donnerait le catalogue complet rendrait la chasse au territoire
+achetable. `ACHIEVEMENT_PAYOUT_TOTAL` reste calculé par `reduce`, jamais codé en dur.
+
+**Deux assertions réécrites, aucune affaiblie — le contrat change.**
+`packages/spec/src/achievements.spec.ts` passe à « 41 entrées » et « 6 480 écus », avec les quatre
+nouvelles lignes du tableau attendu ; `packages/spec/src/packs.spec.ts` asserte que `PACK_6000`
+reste à 6 000 et que le catalogue lui est **strictement supérieur**. Aucun autre cas n'a bougé.
+
+---
+
 # Phase 51 — Les pages géographiques (base `main`)
 
 **Statut : livrée sur `feat/seo-pages-geo`, non fusionnée.**
@@ -400,6 +428,153 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-06 — L'Atlas au centre, quatre médailles de territoire
+
+Branche `feat/atlas-central`, qui porte déjà les deux lots précédents (non commitée).
+
+**La demande tenait en une phrase : L'Atlas doit dire quoi faire ensuite.** Il montrait où l'on
+est ; il montre désormais ce qui manque. Le panneau « Prochain objectif » nomme le département
+incomplet dont il manque le moins de communes — « Il vous manque 12 communes dans le Finistère
+(34 / 46). » — avec son pourcentage de couverture, les deux compteurs de complétude
+(`départements complets` / `régions complètes`) et un lien vers
+`/collection?q=<code>` pour aller les chercher. **Aucune requête neuve** : `summary.departements[]`
+porte déjà `communesOwned` et `communesTotal`, et `summary.regions[]` la même paire. Le panneau se
+place après l'en-tête et avant la carte, donc la descente garde son titre à focus et son recadrage.
+
+**Le catalogue gagne quatre médailles, et son total change de nature.** `communesOwned` et
+`ruesOwned` rejoignent les métriques, calculées en deux `count(ref_code).distinct()` filtrés par
+catégorie — mêmes requêtes que `regionsOwned`, aucune jointure sur le référentiel, les doublons ne
+gonflent rien. Quatre primes `COLLECTION` de 60, 180, 60 et 180 écus portent le catalogue de 37 à
+**41 médailles** et de 6 000 à **6 480 écus**. L'invariant du §2.8 change avec lui : le catalogue ne
+vaut plus exactement un `PACK_6000`, il le dépasse de 8 %, parce qu'une médaille de territoire se
+collectionne et ne s'achète pas.
+
+**Deux assertions de spec réécrites, aucune supprimée.** C'est le contrat qui bouge, pas le test qui
+gêne : `achievements.spec.ts` passe à « 41 entrées » et « 6 480 écus », avec les quatre lignes
+ajoutées au tableau attendu (clé, seuil, montant) ; `packs.spec.ts` garde `PACK_6000 === 6000` et
+asserte que le catalogue lui est strictement supérieur. Chaque réécriture porte son commentaire.
+
+**Mesuré dans Docker.** `bun run typecheck` vert sur les six workspaces. `bun test packages/spec` :
+**848 pass, 0 fail**, 6 276 `expect()`, 53 fichiers — quatre cas neufs (un par médaille du tableau
+attendu), aucun cas retiré. p95 du résumé d'Atlas **50,6 ms** pour un seuil de 200 ms.
+
+**La porte et le banc, joués après les trois lots.** `ci:check` vert aux cinq étapes — lint,
+typecheck, base préparée, **846 spécifications** sur 52 fichiers, 0 échec (2 cas de mesure de
+charge en sus), p95 du résumé d'Atlas **15,8 ms** pour un seuil de 200 ms, charge d'un département
+de 900 communes à 360 927 octets. Banc E2E complet sur base neuve (`down -v`, `up -d --build`) :
+**176 cas, 0 échec, 0 instable** — `chromium` 119, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25.
+
+**Vérifié dans un navigateur (règle 10).** Deux captures relues,
+`.docs/sessions/atlas-central/captures/atlas-objectif-1280.png` et `atlas-objectif-390.png` : le
+panneau nomme « Il vous manque 1 commune dans Département E2E B (5 / 6) », affiche 83,3 %, le lien
+vers les cartes manquantes et les deux compteurs (`1 / 3 départements complets`,
+`1 / 3 régions complètes`). À 390 px, le rail devient la barre à quatre onglets — Relevé · Cadastre ·
+Planche · **Atlas** — et « Plus » porte Le Comptoir ; le panneau se replie sans débordement
+horizontal. La carte est vide dans le banc parce que ses fixtures n'ont pas de `path_d` : c'est une
+limite du référentiel E2E, pas de la phase, et le tracé réel est couvert par les cas d'Atlas.
+
+**Ce que la phase ne fait pas.** Elle n'ajoute pas de médaille « un département complété » : la
+seule définition déductible des données (`communesOwned === communesTotal`) demande de posséder
+jusqu'à 900 communes, et la compter exigerait une jointure sur les 34 900 lignes du référentiel à
+chaque évaluation de médaille. L'objectif est donc **affiché** par l'Atlas, sans prime, et les
+primes de territoire portent sur les compteurs de communes et de rues possédées.
+
+**Correctifs après la première livraison (2026-12-06).** Trois défauts signalés par le titulaire,
+tous reproduits puis corrigés :
+1. **Le lien du Cadastre débordait en bureau.** La piste `nom` fait 140 px et la planche la remplit
+   entièrement (`shrink-0`) ; le lien, frère du `CardLink` avec `min-w-0`, s'écrasait et sortait sous
+   la catégorie de la planche. La planche et le lien sont désormais dans un `flex flex-col` de la
+   largeur de la piste : le lien passe **sous** la planche, dans sa colonne, sans déborder. La
+   hauteur de ligne reste fixée par le contenu et remesurée par `measureElement`.
+2. **Une rue n'a plus de lien.** Une rue ne porte aucun département déductible : le lien ouvrait
+   l'Atlas sur la France sans contexte. Il n'est plus rendu pour `category === 'RUE'`, ni en mobile
+   ni en bureau. `atlasSearchForCard` n'a pas bougé — d'autres appelants s'en servent.
+3. **La zone ouverte est teintée.** L'entité ouverte n'était marquée que par un contour de laiton.
+   Un tracé `data-map-zone="open"` en `fill-indigo` à 22 % est rendu **avant** les entités, donc
+   sous elles ; le contour de laiton à 5 px reste **après**. Peindre l'aplat avec le contour aurait
+   masqué les communes enfants — mesuré à la première capture, corrigé avant livraison, et le cas
+   E2E de contraste des communes reste vert (`atlas.spec.ts` 15/15). Le contour fantôme du zoom
+   reste sans remplissage. Une cinquième ligne de légende dit la teinte.
+
+**Mesuré après correctifs.** `ci:check` et `bun test packages/spec` : **848 pass, 0 fail**. Banc E2E
+complet sur base neuve : **182 cas, 0 échec** (176 avant les six cas neufs de l'Atlas). Captures relues :
+`atlas-zone-ouverte-1280.png` (département teinté, contour de laiton, communes visibles),
+`cadastre-lien-1280.png` (lien sous la planche, dans la piste), `cadastre-rue-1280.png` (aucun lien
+sur une rue) et `cadastre-lien-390.png` (lien dans la ligne de métadonnées, sans débordement).
+
+**La commune devient sélectionnable (2026-12-06).** Le titulaire ne reconnaissait pas la commune
+qu'il venait de cliquer : au niveau département, son nom était un **lien vers le Cadastre** — cliquer
+changeait de salle — et les tracés de commune ne portaient aucun gestionnaire. Il n'existait donc
+aucun état de sélection. Désormais :
+- cliquer un tracé **ou** le nom d'une commune la sélectionne ; un second clic la désélectionne, et
+  tout changement de niveau remet la sélection à zéro ;
+- la commune sélectionnée porte `data-selected="true"` et un **anneau de vélin de 3,5 px**, qui ne
+  touche pas son remplissage : la possession (or pâle ou vélin très clair) reste lisible, l'anneau
+  dit seulement « c'est celle-là » ;
+- une ligne `role="status"` nomme la commune (« Commune sélectionnée : … — possédée (3
+  exemplaires). ») avec l'état que la carte porte déjà, et un lien Cadastre distinct ;
+- la table rejoint les autres niveaux : le nom est un bouton `aria-pressed`, la ligne sélectionnée
+  porte `aria-current`, et un lien « Cadastre » occupe la colonne de couverture. Aucune destination
+  n'est perdue.
+- Une sixième ligne de légende dit l'anneau.
+
+**La fixture du banc était irréaliste, et c'est ce qui a caché le défaut.** `scripts/import/src/e2e-seed.ts`
+posait toutes les entités sur une trame côte à côte (pas de 0,05°) : les communes n'étaient pas
+*dedans* leur département mais **à côté**, donc le zoom du département les coupait, et Playwright
+refusait même de cliquer un tracé hors viewport. Les six communes sont maintenant réparties en
+grille 2 × 3 **dans** le quadrilatère de leur département (marge 0,0035°, écart 0,003°), contrôlé en
+base : 14/14 contenues, 0 chevauchement. Le cas E2E clique désormais un tracé au **vrai pointeur**.
+
+**Mesuré.** `bun test packages/spec` **848 pass, 0 fail** ; `atlas.spec.ts` **16/16**, `geo.spec.ts`
+**2/2** (vérifiés après ré-ensemencement). Captures relues : `atlas-commune-1280.png` et
+`atlas-commune-390.png` — les six communes se lisent dans le département, celle qui est sélectionnée
+porte l'anneau clair, la ligne de statut la nomme et sa ligne de table est surlignée.
+
+**Le lien profond sélectionne enfin sa commune.** « Voir sur la carte » depuis Le Cadastre ne
+transmettait que `?departement=<code>` : l'Atlas ouvrait le département sans savoir de quelle commune
+il parlait, donc sans anneau — le clic direct sélectionnait, le lien profond non. `AtlasSearch` gagne
+`commune`, `atlasSearchForCard` transmet le `refCode` d'une commune, et l'Atlas la sélectionne **une
+fois le détail du département chargé** (une `ref` consommée une seule fois, jamais rejouée par un
+rendu). Une commune absente du détail ne casse rien : le département reste ouvert, rien n'est
+sélectionné. Le rendu est celui du clic direct — même état, même anneau, même ligne de statut.
+Capturé : `atlas-arrivee-commune-1280.png`, où `E2E-C-RARE-0` arrive entourée et nommée sans aucun
+clic. Le cas E2E vérifie en plus qu'un clic ultérieur **retire** la sélection, et que le lien du
+Cadastre porte bien `commune=` dans son `href`.
+
+**La sélection vit dans l'adresse.** Cliquer une commune mettait à jour la carte mais pas l'URL, qui
+n'était lue qu'au montage : impossible de recharger la vue, de la partager, ou de la retrouver. Le
+`useState` de sélection et la `ref` différée sont supprimés ; la commune sélectionnée se **dérive**
+de `search.commune`, et seulement si elle appartient au département affiché. Chaque clic écrit
+l'adresse (`commune=`, retiré au second clic), `openRegion`/`openDepartement`/`goBack` écrivent le
+paramètre de leur niveau et retirent `commune`. Tout est en `replace: true` : aucun clic ne crée
+d'entrée d'historique, donc pas de pile d'URL à désynchroniser de la pile de niveaux ; la remontée
+reste la commande de la salle. Une sonde E2E compte les requêtes `/atlas/departements/` et prouve
+qu'un clic ne les augmente pas : écrire l'adresse ne recharge rien. Un rechargement de
+`?departement=X&commune=Y` sélectionne toujours la commune (cas de lien profond conservé).
+
+**Le clic ne remonte plus la page.** Écrire l'adresse à chaque clic déclenchait la réinitialisation
+de défilement du routeur : on cliquait une commune sous la carte et on se retrouvait en haut, ce qui
+rendait la salle inutilisable. Les quatre navigations internes de L'Atlas (`openRegion`,
+`openDepartement`, `toggleCommune`, `goBack`) portent `resetScroll: false`. La descente conserve
+donc la position de lecture, et le recadrage de la carte reste porté par le `viewBox`, jamais par la
+fenêtre. Deux cas E2E mesurent `window.scrollY` avant et après un clic — l'un depuis la table,
+l'autre depuis un tracé — et exigent un écart inférieur à 4 px.
+
+**L'objectif vise un département entamé, et mène quelque part.** La règle d'origine retenait le
+département dont il manquait le moins de communes, **sans regarder si le joueur y possédait quoi que
+ce soit** : le plus petit département de France gagnait toujours, même jamais touché. Désormais,
+parmi les départements incomplets, seuls ceux où le joueur possède **au moins une commune** sont
+candidats, et le plus proche de la complétude l'emporte. Quand il n'a rien nulle part, le panneau
+change de titre (« Point de départ ») au lieu de faire croire à une progression entamée.
+
+Le lien « Chercher les communes manquantes au Cadastre » était un contresens : le Cadastre ne montre
+que les cartes **possédées**, donc les manquantes n'y sont jamais. Il devient un bouton « Voir les
+communes manquantes » qui **ouvre le département dans L'Atlas** — là où la table nomme chaque
+commune absente — et un lien « Aller au Relevé », seule source de cartes neuves. Rien vers Le
+Comptoir : la salle ne cherche que les annonces ouvertes, aucun filtre par commune, elle ne peut pas
+cibler une manquante. Capturé : `atlas-objectif-panneau.png` et sa version 390 px.
+
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait
 

@@ -101,6 +101,18 @@ export const HOME_PAGE = {
     },
   ],
 
+  atlasEyebrow: 'Salle II · Le Grand Levé',
+  atlasTitle: 'La France se dessine depuis vos cartes',
+  atlasBody:
+    'L’Atlas compose la carte de France à partir des lieux que vous possédez déjà : chaque département, chaque commune rapproche la couverture du pays. La descente est guidée, de la région au département puis à la commune, et la couverture par département devient un objectif à tenir.',
+  atlasCta: 'Ouvrir le cabinet',
+  atlasRegionsLink: 'Explorer les régions',
+  atlasLevels: [
+    { label: 'Régions', value: '18' },
+    { label: 'Départements', value: '101' },
+    { label: 'Communes', value: '34 900' },
+  ],
+
   synergyEyebrow: 'Salle III · La Planche',
   synergyTitle: 'Quatre cartes, un seul territoire',
   synergyBody:

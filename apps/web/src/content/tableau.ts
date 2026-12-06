@@ -151,6 +151,7 @@ export const TABLEAUX_LIST = {
   scoreLabel: 'Score total',
   unnamed: 'Tableau sans nom',
   incomplete: 'Incomplet',
+  atlasLink: 'Voir ce territoire sur la carte',
   emptySlot: 'Emplacement vide',
   linksTitle: 'Liens géographiques',
   linkValid: 'Lien validé',

@@ -10,6 +10,7 @@ export const COLLECTION = {
   emptyDescription: 'Grattez un ticket pour découvrir vos premières cartes.',
   goHome: 'Ouvrir un ticket',
   atelierLink: 'Fondre vos doublons',
+  atlasLink: 'Voir sur la carte',
   searchLabel: 'Recherche',
   searchPlaceholder: 'Rechercher une carte…',
   rarityLabel: 'Rareté',

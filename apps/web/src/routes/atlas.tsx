@@ -11,6 +11,7 @@ import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState 
 import { AtlasShareButton } from '../components/atlas-share';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
+  ATLAS_OBJECTIVE,
   ATLAS_ROOM,
   coveragePercent,
   departementSummary,
@@ -18,6 +19,7 @@ import {
   regionSummary,
 } from '../content/atlas';
 import {
+  type AtlasSearch,
   atlasDepartementQueryOptions,
   atlasErrorMessage,
   atlasSummaryQueryOptions,
@@ -235,6 +237,13 @@ function targetBoxFor(level: AtlasLevel, summary: AtlasSummary): string {
   return level.kind === 'national' ? summary.viewBox : level.box;
 }
 
+/** L'adresse qui décrit un niveau : c'est elle qu'on écrit en remontant. */
+function searchForLevel(level: AtlasTarget): AtlasSearch {
+  if (level.kind === 'region') return { region: level.code };
+  if (level.kind === 'departement') return { departement: level.code };
+  return {};
+}
+
 /** Les entités du niveau courant, immédiatement — jamais après l'animation. */
 function entitiesFor(
   level: AtlasLevel,
@@ -257,7 +266,30 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Un code d'adresse profonde : une chaîne non vide, ignorée si inconnue plus tard. */
+function readCodeParam(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/**
+ * Le département qu'un code INSEE nomme, quand sa forme le permet : les deux
+ * premiers caractères, `2A`/`2B` compris. Un code hors de cette forme ne déduit
+ * rien — le département fourni par l'adresse, lui, fait foi.
+ */
+function departementFromCommune(commune: string | undefined): string | undefined {
+  if (commune === undefined) return undefined;
+  const departement = commune.slice(0, 2);
+  return /^(\d{2}|2[AB])$/.test(departement) ? departement : undefined;
+}
+
 export const Route = createFileRoute('/atlas')({
+  validateSearch: (search: Record<string, unknown>): AtlasSearch => ({
+    region: readCodeParam(search.region),
+    departement: readCodeParam(search.departement),
+    commune: readCodeParam(search.commune),
+  }),
   component: AtlasPage,
 });
 
@@ -293,7 +325,9 @@ function AtlasPage() {
         <ul className="mt-4 space-y-1 text-xs text-vellum/60">
           <li>{ATLAS_ROOM.legendFill}</li>
           <li>{ATLAS_ROOM.legendFillet}</li>
+          <li>{ATLAS_ROOM.legendOpen}</li>
           <li>{ATLAS_ROOM.legendContour}</li>
+          <li>{ATLAS_ROOM.legendSelection}</li>
           <li>{ATLAS_ROOM.overseasLegend}</li>
         </ul>
       </header>
@@ -304,6 +338,8 @@ function AtlasPage() {
 }
 
 function AtlasBoard() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [history, setHistory] = useState<AtlasLevel[]>([]);
   const [viewBoxState, setViewBoxState] = useState<string | null>(null);
   const [transition, setTransition] = useState<AtlasTransition | null>(null);
@@ -336,7 +372,60 @@ function AtlasBoard() {
 
   const summary = summaryQuery.data;
   const detail = detailQuery.data;
+
+  // L'adresse profonde (`?region=`, `?departement=`, `?commune=`) ouvre son
+  // niveau **une seule fois**, après l'arrivée du résumé : la garde couvre aussi
+  // les navigations suivantes, car chaque clic réécrit désormais l'adresse. Un
+  // re-rendu ou une entrée d'historique ne peut donc rouvrir un niveau ni
+  // relancer le recadrage. Un code inconnu du référentiel est simplement ignoré.
+  // Le département se déduit du préfixe de la commune quand l'adresse ne le
+  // fournit pas ; quand elle le fournit, c'est lui qui fait foi, même incohérent
+  // avec ce préfixe.
+  const deepLinkApplied = useRef(false);
+  useLayoutEffect(() => {
+    if (deepLinkApplied.current || summary === undefined) return;
+    deepLinkApplied.current = true;
+    const svg = mapSvgRef.current;
+    const departementCode = search.departement ?? departementFromCommune(search.commune);
+    if (departementCode !== undefined) {
+      const match = summary.departements.find((candidate) => candidate.code === departementCode);
+      if (match !== undefined) {
+        const box = focusViewBoxFor({ kind: 'departement', code: match.code }, summary, svg);
+        setHistory([{ kind: 'departement', code: match.code, nom: match.nom, box }]);
+        setViewBoxState(box);
+        return;
+      }
+    }
+    if (search.region !== undefined) {
+      const match = summary.regions.find((candidate) => candidate.code === search.region);
+      if (match !== undefined) {
+        const box = focusViewBoxFor({ kind: 'region', code: match.code }, summary, svg);
+        setHistory([{ kind: 'region', code: match.code, nom: match.nom, box }]);
+        setViewBoxState(box);
+      }
+    }
+  }, [summary, search.departement, search.region, search.commune]);
+
   const shownDetail = detail !== undefined && detail.code === openCode ? detail : undefined;
+
+  // La commune sélectionnée **est** le paramètre d'adresse, rien d'autre : elle
+  // n'existe que si le département affiché la contient réellement. Aucun état
+  // local ne double donc l'URL — un clic, un lien profond et un rechargement
+  // produisent la même lecture, et un code INSEE absent du détail ne sélectionne
+  // rien, sans effet ni boucle.
+  const selectedCommune =
+    level.kind === 'departement' &&
+    shownDetail !== undefined &&
+    search.commune !== undefined &&
+    shownDetail.communes.some((commune) => commune.codeInsee === search.commune)
+      ? search.commune
+      : null;
+
+  // Sa possession vient de la même ligne que le tableau.
+  const selectedCommuneInfo =
+    selectedCommune === null
+      ? undefined
+      : shownDetail?.communes.find((commune) => commune.codeInsee === selectedCommune);
 
   const region: AtlasSummaryRegion | undefined =
     level.kind === 'region' && summary !== undefined
@@ -441,6 +530,15 @@ function AtlasBoard() {
     const entry: AtlasLevel = { kind: 'region', code: region.code, nom: region.nom, box };
     applyViewBox(from, box, level, entry, entities, outline);
     setHistory((stack) => [...stack, entry]);
+    // Le niveau s'écrit dans l'adresse : `region` seul, donc `departement` et
+    // `commune` sont retirés avec lui. `resetScroll: false` : une descente garde
+    // la position de lecture, c'est le recadrage de la carte qui porte le zoom.
+    void navigate({
+      to: '/atlas',
+      search: { region: region.code },
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const openDepartement = (departement: OpenDepartement): void => {
@@ -456,14 +554,44 @@ function AtlasBoard() {
     };
     applyViewBox(from, box, level, entry, entities, outline);
     setHistory((stack) => [...stack, entry]);
+    // `departement` seul : une commune d'un autre département ne veut rien dire ici.
+    void navigate({
+      to: '/atlas',
+      search: { departement: departement.code },
+      replace: true,
+      resetScroll: false,
+    });
+  };
+
+  /** Bascule la commune désignée : un second clic sur la même la retire. */
+  const toggleCommune = (code: string): void => {
+    // La forme fonctionnelle préserve les autres clés (`departement`), `replace`
+    // évite une entrée d'historique par clic.
+    void navigate({
+      to: '/atlas',
+      search: (previous) => ({
+        ...previous,
+        commune: previous.commune === code ? undefined : code,
+      }),
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   const goBack = (): void => {
+    const target: AtlasLevel = parent ?? { kind: 'national' };
+    // L'adresse suit la remontée : le niveau de destination est exactement l'état
+    // que l'on vient de quitter.
+    void navigate({
+      to: '/atlas',
+      search: searchForLevel(target),
+      replace: true,
+      resetScroll: false,
+    });
     if (summary === undefined) {
       setHistory((stack) => stack.slice(0, -1));
       return;
     }
-    const target: AtlasLevel = parent ?? { kind: 'national' };
     const from = mapSvgRef.current?.getAttribute('viewBox') ?? viewBoxState ?? summary.viewBox;
     // Pas de fantômes en remontée : le contenu du parent est plus large et
     // couvre déjà la zone que le cadre élargit.
@@ -564,6 +692,8 @@ function AtlasBoard() {
 
       {summary !== undefined && !isEmptyNational ? (
         <div className="space-y-6">
+          <ObjectivePanel summary={summary} onOpenDepartement={openDepartement} />
+
           <AtlasMap
             svgRef={mapSvgRef}
             viewBox={displayedViewBox}
@@ -574,6 +704,8 @@ function AtlasBoard() {
             ghostOutline={transition?.ghostOutline ?? null}
             onOpenDepartement={openDepartement}
             onOpenRegion={openRegion}
+            onSelectCommune={level.kind === 'departement' ? toggleCommune : undefined}
+            selectedCommune={level.kind === 'departement' ? selectedCommune : null}
           />
 
           {overseasGroups.length > 0 ? (
@@ -621,12 +753,151 @@ function AtlasBoard() {
                 {ATLAS_ROOM.emptyDepartement}
               </p>
             ) : (
-              <DepartementTable detail={shownDetail} />
+              <>
+                {selectedCommuneInfo === undefined ? null : (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-sheet border border-brass/40 bg-cabinet-raised px-4 py-3 text-sm text-vellum/80"
+                  >
+                    <span>
+                      {ATLAS_ROOM.selectedCommune(
+                        selectedCommuneInfo.nom,
+                        selectedCommuneInfo.ownedCards,
+                      )}
+                    </span>
+                    <Link
+                      to="/collection"
+                      search={{ commune: selectedCommuneInfo.codeInsee }}
+                      className={`${linkClass} font-mono text-[10px] uppercase tracking-[0.14em]`}
+                    >
+                      {ATLAS_ROOM.cadastreLink}
+                    </Link>
+                  </p>
+                )}
+                <DepartementTable
+                  detail={shownDetail}
+                  selectedCommune={selectedCommune}
+                  onSelect={toggleCommune}
+                />
+              </>
             )
           ) : null}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Un département ou une région est complet quand toutes ses communes
+ *  référencées sont possédées. Un groupe sans commune référencée ne compte pas
+ *  comme complet : il n'a rien à couvrir. */
+function completeCount(
+  entities: readonly { communesOwned: number; communesTotal: number }[],
+): number {
+  return entities.filter(
+    (entity) => entity.communesTotal > 0 && entity.communesOwned >= entity.communesTotal,
+  ).length;
+}
+
+/** L'objectif retenu et sa nature : `started` dit si le joueur possède déjà au
+ *  moins une commune du département, donc si l'objectif est une progression ou
+ *  un simple point de départ. */
+interface AtlasObjective {
+  departement: AtlasSummaryDepartement;
+  started: boolean;
+}
+
+/** Le département incomplet à viser, ou `null` quand tous les départements
+ *  chargés sont complets. Un département où le joueur a déjà commencé
+ *  (`communesOwned > 0`) passe devant : viser un département vide ne mène à
+ *  aucune carte manquante identifiable. S'il n'a commencé nulle part, le plus
+ *  petit département sert de point de départ. À égalité, le premier rencontré
+ *  gagne. Aucune requête : la réponse est déjà dans `summary.departements`. */
+function nextObjective(departements: readonly AtlasSummaryDepartement[]): AtlasObjective | null {
+  let started: AtlasObjective | null = null;
+  let missingBest = Number.POSITIVE_INFINITY;
+  let fallback: AtlasObjective | null = null;
+  let totalBest = Number.POSITIVE_INFINITY;
+
+  for (const departement of departements) {
+    if (departement.communesTotal <= 0) continue;
+    const missing = departement.communesTotal - departement.communesOwned;
+    if (missing <= 0) continue;
+
+    if (departement.communesOwned > 0) {
+      if (missing >= missingBest) continue;
+      missingBest = missing;
+      started = { departement, started: true };
+      continue;
+    }
+
+    if (departement.communesTotal >= totalBest) continue;
+    totalBest = departement.communesTotal;
+    fallback = { departement, started: false };
+  }
+
+  return started ?? fallback;
+}
+
+/** Le panneau d'objectifs : le prochain département à compléter, les deux
+ *  compteurs de complétude, l'ouverture de ce département dans L'Atlas et le
+ *  chemin vers la seule source de cartes neuves, Le Relevé. */
+function ObjectivePanel({
+  summary,
+  onOpenDepartement,
+}: {
+  summary: AtlasSummary;
+  onOpenDepartement: (departement: OpenDepartement) => void;
+}) {
+  const target = nextObjective(summary.departements);
+  const departement = target?.departement ?? null;
+  return (
+    <section
+      aria-labelledby="atlas-objectif-titre"
+      className="rounded-sheet border border-brass/40 bg-cabinet-raised p-5 md:p-6"
+    >
+      <h3 id="atlas-objectif-titre" className="font-display text-xl font-semibold text-vellum">
+        {target?.started === false ? ATLAS_OBJECTIVE.startTitle : ATLAS_OBJECTIVE.title}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-vellum/70">
+        {departement === null || target === null
+          ? ATLAS_OBJECTIVE.complete
+          : target.started
+            ? ATLAS_OBJECTIVE.missing(
+                departement.nom,
+                departement.communesOwned,
+                departement.communesTotal,
+              )
+            : ATLAS_OBJECTIVE.start(departement.nom, departement.communesTotal)}
+      </p>
+      {departement === null ? null : (
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+          <span className="tabular-nums">
+            {coveragePercent(departement.communesOwned, departement.communesTotal)}
+          </span>
+          <button
+            type="button"
+            onClick={() => onOpenDepartement(departement)}
+            className={linkClass}
+          >
+            {ATLAS_OBJECTIVE.openMissing}
+          </button>
+          <Link to="/releve" className={linkClass}>
+            {ATLAS_OBJECTIVE.releveLink}
+          </Link>
+        </p>
+      )}
+      <ul className="mt-4 space-y-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <li>
+          {ATLAS_OBJECTIVE.departements(
+            completeCount(summary.departements),
+            summary.departements.length,
+          )}
+        </li>
+        <li>{ATLAS_OBJECTIVE.regions(completeCount(summary.regions), summary.regions.length)}</li>
+      </ul>
+    </section>
   );
 }
 
@@ -754,7 +1025,7 @@ interface EntityPaint {
  * dans le vert du cabinet ; la région, elle, n'est jamais qu'un contour. Aucune
  * couleur littérale : uniquement les jetons de `styles.css`.
  */
-function entityPaint(entity: MapEntity): EntityPaint {
+function basePaint(entity: MapEntity): EntityPaint {
   if (entity.kind === 'region') {
     return {
       fillClass: 'fill-none',
@@ -795,6 +1066,18 @@ function entityPaint(entity: MapEntity): EntityPaint {
       };
 }
 
+/**
+ * La sélection ne remplace **jamais** le remplissage : la possession doit rester
+ * lisible sous l'anneau. Seul le filet change, pour dire « c'est celle-là » —
+ * épais et clair, il tranche aussi bien sur le doré d'une commune possédée que
+ * sur le vert pâle d'une commune manquante.
+ */
+function entityPaint(entity: MapEntity, selected = false): EntityPaint {
+  const paint = basePaint(entity);
+  if (!selected) return paint;
+  return { ...paint, strokeClass: 'stroke-vellum', strokeWidth: 3.5 };
+}
+
 interface MapSurfaceProps {
   viewBox: string;
   entities: readonly MapEntity[];
@@ -803,6 +1086,10 @@ interface MapSurfaceProps {
   onOpenDepartement?: (departement: OpenDepartement) => void;
   /** Ouvre une région depuis la carte — la même action que sa ligne de table. */
   onOpenRegion?: (region: OpenRegion) => void;
+  /** Sélectionne une commune depuis la carte — la même action que son bouton de table. */
+  onSelectCommune?: (code: string) => void;
+  /** Le code INSEE de la commune sélectionnée, cerclée d'un anneau clair. */
+  selectedCommune?: string | null;
   /** Le contour de l'entité ouverte, tracé au-dessus de ses enfants. */
   outline?: MapOutline | null;
   /** La carte du niveau précédent, visible sous la nouvelle pendant le zoom. */
@@ -825,6 +1112,8 @@ function MapSurface({
   frame,
   onOpenDepartement,
   onOpenRegion,
+  onSelectCommune,
+  selectedCommune = null,
   outline = null,
   ghosts = [],
   ghostOutline = null,
@@ -867,6 +1156,17 @@ function MapSurface({
           pointerEvents="none"
         />
       )}
+      {/* La teinte de l'entité ouverte est tracée **sous** ses enfants, sans contour :
+          l'aplat indigo les aurait masqués s'il avait été rendu avec le contour de laiton. */}
+      {outline === null ? null : (
+        <path
+          d={outline.pathD}
+          data-map-zone="open"
+          fillOpacity={0.22}
+          className="fill-indigo"
+          pointerEvents="none"
+        />
+      )}
       {entities.length === 0 && outline === null && ghosts.length === 0 ? (
         <>
           <path
@@ -886,13 +1186,20 @@ function MapSurface({
         </>
       ) : (
         entities.map((entity) => {
-          const paint = entityPaint(entity);
-          const open =
+          const selected = entity.kind === 'commune' && entity.code === selectedCommune;
+          const paint = entityPaint(entity, selected);
+          const handler =
             entity.kind === 'departement'
-              ? onOpenDepartement
+              ? onOpenDepartement === undefined
+                ? undefined
+                : () => onOpenDepartement({ code: entity.code, nom: entity.name })
               : entity.kind === 'region'
-                ? onOpenRegion
-                : undefined;
+                ? onOpenRegion === undefined
+                  ? undefined
+                  : () => onOpenRegion({ code: entity.code, nom: entity.name })
+                : onSelectCommune === undefined
+                  ? undefined
+                  : () => onSelectCommune(entity.code);
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: le SVG est aria-hidden et purement décoratif ; l'ouverture de l'entité est doublée par le bouton de la table équivalente, seul chemin accessible.
             <path
@@ -901,14 +1208,17 @@ function MapSurface({
               data-entity-code={entity.code}
               data-entity-kind={entity.kind}
               data-possession={entity.possessed ? 'true' : 'false'}
+              data-selected={selected ? 'true' : undefined}
               fillOpacity={paint.fillOpacity}
               strokeWidth={paint.strokeWidth}
               vectorEffect="non-scaling-stroke"
-              onClick={
-                open === undefined ? undefined : () => open({ code: entity.code, nom: entity.name })
-              }
+              onClick={handler}
               className={`${paint.fillClass} ${paint.strokeClass} transition-[fill-opacity,stroke] duration-300 motion-reduce:transition-none ${
-                open === undefined ? '' : 'cursor-pointer hover:stroke-brass'
+                handler === undefined
+                  ? ''
+                  : entity.kind === 'commune'
+                    ? 'cursor-pointer hover:stroke-vellum'
+                    : 'cursor-pointer hover:stroke-brass'
               }`}
             />
           );
@@ -939,6 +1249,10 @@ interface AtlasMapProps {
   onOpenDepartement?: (departement: OpenDepartement) => void;
   /** Ouvre une région depuis la carte — la même action que sa ligne de table. */
   onOpenRegion?: (region: OpenRegion) => void;
+  /** Sélectionne une commune depuis la carte — la même action que son bouton de table. */
+  onSelectCommune?: (code: string) => void;
+  /** Le code INSEE de la commune sélectionnée, cerclée d'un anneau clair. */
+  selectedCommune?: string | null;
   /** Le contour de l'entité ouverte, tracé au-dessus de ses enfants. */
   outline?: MapOutline | null;
   ghosts?: readonly MapEntity[];
@@ -952,6 +1266,8 @@ function AtlasMap({
   frame,
   onOpenDepartement,
   onOpenRegion,
+  onSelectCommune,
+  selectedCommune = null,
   outline = null,
   ghosts = [],
   ghostOutline = null,
@@ -966,6 +1282,8 @@ function AtlasMap({
         frame={frame}
         onOpenDepartement={onOpenDepartement}
         onOpenRegion={onOpenRegion}
+        onSelectCommune={onSelectCommune}
+        selectedCommune={selectedCommune}
         outline={outline}
         ghosts={ghosts}
         ghostOutline={ghostOutline}
@@ -1160,7 +1478,21 @@ function TableFrame({ children }: { children: ReactNode }) {
   );
 }
 
-function DepartementTable({ detail }: { detail: AtlasDepartementDetail }) {
+interface DepartementTableProps {
+  detail: AtlasDepartementDetail;
+  /** Le code INSEE de la commune désignée, ou `null`. */
+  selectedCommune: string | null;
+  /** Bascule la sélection d'une commune — la même action que son tracé. */
+  onSelect: (code: string) => void;
+}
+
+/**
+ * Le niveau département. Le nom **sélectionne** la commune, comme le tracé : la
+ * carte n'est pas le seul chemin, et la table reste le chemin accessible. Le
+ * Cadastre garde son action propre, une colonne à droite, comme aux niveaux
+ * national et région — aucune destination ne disparaît.
+ */
+function DepartementTable({ detail, selectedCommune, onSelect }: DepartementTableProps) {
   return (
     <div className="overflow-hidden rounded-sheet border border-veil bg-cabinet-raised">
       <table className="w-full table-fixed border-collapse text-xs">
@@ -1184,30 +1516,48 @@ function DepartementTable({ detail }: { detail: AtlasDepartementDetail }) {
           </tr>
         </thead>
         <tbody>
-          {detail.communes.map((commune) => (
-            <tr key={commune.codeInsee} className="border-t border-veil/40 align-top">
-              <th scope="row" className={rowHeadClass}>
-                <Link
-                  to="/collection"
-                  search={{ commune: commune.codeInsee }}
-                  className={linkClass}
-                >
-                  <span className="sr-only">{ATLAS_ROOM.openCommune}</span>
-                  {commune.nom}
-                </Link>
-              </th>
-              <td
-                className={`${cellClass} ${commune.ownedCards > 0 ? 'text-brass' : 'text-vellum/70'}`}
+          {detail.communes.map((commune) => {
+            const selected = commune.codeInsee === selectedCommune;
+            return (
+              <tr
+                key={commune.codeInsee}
+                aria-current={selected ? 'true' : undefined}
+                className={`border-t border-veil/40 align-top ${selected ? 'bg-brass/10' : ''}`}
               >
-                {commune.ownedCards > 0
-                  ? `${ATLAS_ROOM.possessed} (${ATLAS_ROOM.copies(commune.ownedCards)})`
-                  : ATLAS_ROOM.missing}
-              </td>
-              <td className={numericCellClass}>
-                {coveragePercent(commune.ownedCards > 0 ? 1 : 0, 1)}
-              </td>
-            </tr>
-          ))}
+                <th scope="row" className={rowHeadClass}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(commune.codeInsee)}
+                    aria-pressed={selected}
+                    className={`${entityButtonClass} ${selected ? 'text-brass' : ''}`}
+                  >
+                    <span className="sr-only">{ATLAS_ROOM.selectCommune}</span>
+                    {commune.nom}
+                  </button>
+                </th>
+                <td
+                  className={`${cellClass} ${commune.ownedCards > 0 ? 'text-brass' : 'text-vellum/70'}`}
+                >
+                  {commune.ownedCards > 0
+                    ? `${ATLAS_ROOM.possessed} (${ATLAS_ROOM.copies(commune.ownedCards)})`
+                    : ATLAS_ROOM.missing}
+                </td>
+                <td className={numericCellClass}>
+                  <span className="block">
+                    {coveragePercent(commune.ownedCards > 0 ? 1 : 0, 1)}
+                  </span>
+                  <Link
+                    to="/collection"
+                    search={{ commune: commune.codeInsee }}
+                    className={linkClass}
+                  >
+                    <span className="sr-only">{ATLAS_ROOM.openCommune}</span>
+                    {ATLAS_ROOM.cadastreLink}
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

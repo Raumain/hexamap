@@ -36,6 +36,10 @@ const CATALOGUE = [
   ['COLLECTION_CARDS_500', 500, 365],
   ['COLLECTION_REGIONS_18', 18, 275],
   ['COLLECTION_DEPARTEMENTS_101', 101, 1260],
+  ['COLLECTION_COMMUNES_25', 25, 60],
+  ['COLLECTION_COMMUNES_150', 150, 180],
+  ['COLLECTION_RUES_25', 25, 60],
+  ['COLLECTION_RUES_150', 150, 180],
   ['COLLECTION_SIX_RARITIES', 6, 135],
   ['COLLECTION_UNIQUE_RUE', 1, 225],
   ['TABLEAU_FIRST', 1, 25],
@@ -60,13 +64,16 @@ const CATALOGUE = [
   ['ATTENDANCE_30_DAYS', 30, 275],
 ] as const;
 
-describe('ROADMAP §2 (phase 27) — le catalogue compte trente-sept médailles', () => {
-  it('expose exactement 37 entrées', () => {
-    expect(ACHIEVEMENTS).toHaveLength(37);
+describe('ROADMAP §2 (phase 27) — le catalogue compte quarante et une médailles', () => {
+  // Le contrat change : quatre médailles de territoire (25 et 150 communes,
+  // 25 et 150 rues, 480 écus) sont ajoutées à la famille Collection, décision
+  // prise avec le titulaire. Le total passe donc de 6 000 à 6 480 écus.
+  it('expose exactement 41 entrées', () => {
+    expect(ACHIEVEMENTS).toHaveLength(41);
   });
 
-  it('verse un total de 6 000 écus', () => {
-    expect(ACHIEVEMENT_PAYOUT_TOTAL).toBe(6000);
+  it('verse un total de 6 480 écus', () => {
+    expect(ACHIEVEMENT_PAYOUT_TOTAL).toBe(6480);
   });
 });
 

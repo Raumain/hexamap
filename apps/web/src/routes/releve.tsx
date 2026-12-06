@@ -120,12 +120,21 @@ function DashboardPage() {
           <div className="mt-7">
             <CurrentTicketCta />
           </div>
-          <Link
-            to="/collection"
-            className="mt-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
-          >
-            Consulter le cadastre
-          </Link>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            <Link
+              to="/collection"
+              className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            >
+              Consulter le cadastre
+            </Link>
+            <Link
+              to="/atlas"
+              search={{}}
+              className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            >
+              Voir mon atlas
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 justify-items-center gap-4">

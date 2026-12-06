@@ -123,6 +123,13 @@ function DepartementPage() {
           {GEO.backToRegion}
         </Link>
         <Link
+          to="/atlas"
+          search={{ departement: code }}
+          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        >
+          {GEO.viewOnMap}
+        </Link>
+        <Link
           to="/regions"
           className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass"
         >

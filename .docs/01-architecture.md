@@ -151,8 +151,13 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Les robinets sont bornés.** Les médailles (V1) et le Palmarès compétitif (phase 44) sont ouverts ; l'achat contre de l'argent réel (La Boutique) est **fermé** — `SHOP_ENABLED = false` et la CGV a été retirée (journal du 2026-11-26). Il n'existe **aucun bonus quotidien** : un robinet à taux fixe se règle mal et ne se révoque pas.
 - **Le robinet des médailles est fini.** Chaque prime est unique et versée une seule fois, ce qui borne l'inflation. C'est la différence structurelle avec une prime récurrente.
 - **Idempotence.** Une prime s'écrit `currency_ledger.reason = 'ACHIEVEMENT:<key>'` dans la transaction qui insère `user_achievements (user_id, achievement_key)` ; la clé primaire composite fait qu'un rejeu ne paie pas. `MARKET_BUY` et `MARKET_SELL` restent les deux autres motifs existants.
-- **Le catalogue vit dans `packages/shared`**, pas en base : clé, famille, seuil, montant. Il est verrouillé par `packages/spec`, aucune prime ne se modifie depuis un écran d'administration. Budget d'ouverture : **6 000 écus** au total, dont **2 440** pour la seule famille « collection ».
-- **Le catalogue complet vaut exactement un `PACK_6000`** : la somme des 37 primes est de **6 000 écus**, soit **44,99 € TTC**. La progression gratuite reste une récompense de long terme, et la boutique un raccourci, jamais le chemin.
+- **Le catalogue vit dans `packages/shared`**, pas en base : clé, famille, seuil, montant. Il est verrouillé par `packages/spec`, aucune prime ne se modifie depuis un écran d'administration. Budget d'ouverture : **6 480 écus** au total, dont **2 920** pour la seule famille « collection ».
+- **Le catalogue dépasse le plus gros pack, il ne le vaut plus.** La somme des **41** primes est de
+  **6 480 écus**, soit **8 % de plus** que le `PACK_6000` (6 000 écus) : la progression gratuite
+  reste une récompense de long terme, et la boutique un raccourci, jamais le chemin. L'écart est
+  volontaire — quatre médailles de territoire (25 et 150 communes, 25 et 150 rues, 480 écus) se
+  collectionnent, elles ne s'achètent pas : un pack qui donnerait le catalogue complet rendrait la
+  chasse au territoire achetable.
 - **Quatre packs, un ratio croissant.** Le catalogue fermé des packs vit dans `packages/shared/src/packs.ts` : module pur, sans dépendance, sans `process.env` lu, sans accès réseau, verrouillé par `packages/spec/src/packs.spec.ts` (ratio écus/€ strictement croissant d'un pack au suivant). Il ne contient que le **nom** de la variable Stripe, jamais un identifiant `price_…` réel.
 
 | Clé | Écus | Prix TTC | Bonus | Variable d'environnement |

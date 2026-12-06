@@ -9,13 +9,15 @@ const PERCENT_FORMAT = new Intl.NumberFormat('fr-FR', {
 const NARROW_NO_BREAK_SPACE = '\u202f';
 
 export const ATLAS_ROOM = {
-  eyebrow: 'LE GRAND LEVÉ',
+  eyebrow: 'SALLE II · LE GRAND LEVÉ',
   title: "L'Atlas",
   subtitle:
     'La carte se dessine depuis vos propres cartes, et la descente est guidée : de la France entière à la région, puis au département et à la commune.',
   legendFill: 'Fond doré : entité possédée (département ou commune).',
   legendFillet: 'Filet de laiton : région possédée, ou cadre de l’entité ouverte.',
+  legendOpen: 'Teinte indigo : l’entité ouverte, dont les enfants restent visibles.',
   legendContour: 'Aplat vert : part des communes couvertes d’un département.',
+  legendSelection: 'Anneau clair : la commune sélectionnée, sans changer son remplissage.',
   nationalTitle: 'La France entière',
   tableCaption: 'Table équivalente de la carte',
   columnEntity: 'Entité',
@@ -27,6 +29,11 @@ export const ATLAS_ROOM = {
   openRegion: 'Ouvrir les départements de ',
   openDepartment: 'Ouvrir les communes de ',
   openCommune: 'Voir la commune au Cadastre : ',
+  selectCommune: 'Sélectionner la commune sur la carte : ',
+  selectedCommune: (nom: string, owned: number) =>
+    owned > 0
+      ? `Commune sélectionnée : ${nom} — possédée (${owned === 1 ? '1 exemplaire' : `${owned} exemplaires`}).`
+      : `Commune sélectionnée : ${nom} — manquante.`,
   openDepartmentAtCadastre: 'Voir les cartes au Cadastre : ',
   backToNational: 'Revenir à la France entière',
   backToRegion: (nom: string) => `Revenir à la région ${nom}`,
@@ -66,6 +73,34 @@ export function regionSummary(nom: string, departements: number, owned: number):
   const ownedLabel = owned > 1 ? 'possédés' : 'possédé';
   return `${nom} : ${departements} ${departementLabel}, ${owned} ${ownedLabel}.`;
 }
+
+/**
+ * Les libellés du panneau d'objectif de L'Atlas : le département incomplet le
+ * plus proche d'être complet, et les deux compteurs de complétude.
+ * Aucune requête : tout se déduit de `summary.departements` et `summary.regions`.
+ *
+ * `startTitle` et `start` sont le cas du compte neuf : aucun département
+ * n'accueille encore une commune possédée, donc l'objectif ne peut pas se lire
+ * comme une progression entamée — le plus petit département est un point de
+ * départ, et la phrase le dit.
+ */
+export const ATLAS_OBJECTIVE = {
+  title: 'Prochain objectif',
+  startTitle: 'Point de départ',
+  missing: (nom: string, owned: number, total: number) => {
+    const missing = total - owned;
+    const communeLabel = missing > 1 ? 'communes' : 'commune';
+    return `Il vous manque ${missing} ${communeLabel} dans ${nom} (${owned} / ${total}).`;
+  },
+  start: (nom: string, total: number) =>
+    `Vous n’avez encore aucune commune : le plus petit département, ${nom} (${total} ${total > 1 ? 'communes' : 'commune'}), est un point de départ.`,
+  complete:
+    'Tous vos départements chargés sont complets : aucune commune ne vous manque, la France est couverte.',
+  departements: (done: number, total: number) => `${done} / ${total} départements complets`,
+  regions: (done: number, total: number) => `${done} / ${total} régions complètes`,
+  openMissing: 'Voir les communes manquantes',
+  releveLink: 'Aller au Relevé',
+} as const;
 
 /** Un compteur de partage : sa clé, son libellé de tuile et ses deux noms. */
 export interface ShareTileCopy {

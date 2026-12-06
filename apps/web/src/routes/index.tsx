@@ -173,6 +173,48 @@ function Categories() {
   );
 }
 
+function Atlas() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
+      <div className="grid gap-10 lg:grid-cols-2">
+        <div>
+          <p className="salon-eyebrow">{HOME_PAGE.atlasEyebrow}</p>
+          <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+            {HOME_PAGE.atlasTitle}
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-vellum/65">
+            {HOME_PAGE.atlasBody}
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/register" className={PRIMARY_CTA}>
+              {HOME_PAGE.atlasCta}
+            </Link>
+            <Link
+              to="/regions"
+              className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+            >
+              {HOME_PAGE.atlasRegionsLink}
+            </Link>
+          </div>
+        </div>
+
+        <dl className="self-start rounded-sheet border border-veil bg-cabinet-sunk">
+          {HOME_PAGE.atlasLevels.map((tier) => (
+            <div
+              key={tier.label}
+              className="flex items-baseline justify-between border-b border-veil/60 p-4 last:border-b-0"
+            >
+              <dt className="text-sm text-vellum/70">{tier.label}</dt>
+              <dd className="font-mono text-2xl tabular-nums text-brass">{tier.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
 function Synergy() {
   return (
     <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
@@ -305,6 +347,7 @@ function HomePage() {
         <Hero />
         <Gesture />
         <Categories />
+        <Atlas />
         <Synergy />
         <Metals />
       </main>

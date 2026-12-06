@@ -683,12 +683,12 @@ viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
   sceau, **la cloche du Guichet** (§8.9) : elle appartient à l'en-tête du rail, pas à la liste.
 - Entrées principales, avec un glyphe SVG de 16 px et un libellé :
   **Le Relevé** `/`, **Le Cadastre** `/collection`, **La Planche** `/tableau`,
-  **Le Comptoir** `/market`.
+  **L'Atlas** `/atlas`.
 - Entrées secondaires, plus petites, séparées par un filet :
-  **Le Guichet** `/guichet`, **Les Planches** `/tableaux`, **Les Amis** `/friends`,
-  **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`. Le Guichet ouvre la liste :
-  c'est la salle qu'on vient consulter, pas celle où l'on travaille, et la cloche qui la
-  signale est juste au-dessus.
+  **Le Comptoir** `/market`, **Le Guichet** `/guichet`, **Les Planches** `/tableaux`,
+  **Les Amis** `/friends`, **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`.
+  Le Comptoir ouvre la liste depuis que L'Atlas a rejoint le rail ; Le Guichet la suit,
+  avec la cloche qui le signale juste au-dessus.
 - État actif : fond `cabinet`, filet gauche de laiton de 2 px, libellé en `vellum`.
   `aria-current="page"`.
 - En bas : la **bourse** (pièce de laiton + « 1 250 écus » en mono) et l'**usager**
@@ -700,7 +700,7 @@ viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
   **la cloche du Guichet** puis la bourse compacte. `pt-[env(safe-area-inset-top)]`, et
   `pl-[max(1rem,env(safe-area-inset-left))]` sur la rangée.
 - Barre basse de 64 px, **cinq cibles** de 44 px minimum, glyphe + libellé court : les
-  quatre salles principales (`Relevé`, `Cadastre`, `Planche`, `Comptoir`) et le contrôle
+  quatre salles principales (`Relevé`, `Cadastre`, `Planche`, `Atlas`) et le contrôle
   `Plus`. Onglet actif : glyphe laiton + filet supérieur de 2 px.
   `pb-[env(safe-area-inset-bottom)]`, plus `pl`/`pr` d'encoche : en paysage, le premier et
   le dernier onglet ne doivent pas passer sous la découpe.

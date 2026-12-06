@@ -120,12 +120,21 @@ function RegionPage() {
         </ol>
       </section>
 
-      <Link
-        to="/regions"
-        className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
-      >
-        {GEO.backToRegions}
-      </Link>
+      <div className="flex flex-wrap gap-4">
+        <Link
+          to="/regions"
+          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        >
+          {GEO.backToRegions}
+        </Link>
+        <Link
+          to="/atlas"
+          search={{ region: code }}
+          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        >
+          {GEO.viewOnMap}
+        </Link>
+      </div>
     </section>
   );
 }

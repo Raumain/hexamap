@@ -13,6 +13,7 @@ export const GEO = {
   neighboursTitle: 'Départements voisins',
   backToRegions: 'Toutes les régions',
   backToRegion: 'Revenir à la région',
+  viewOnMap: 'Voir sur la carte',
   loading: 'Chargement du référentiel…',
   retry: 'Réessayer',
   notFoundTitle: 'Cette page n’existe pas dans le référentiel.',
