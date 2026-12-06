@@ -14,8 +14,32 @@ import {
 } from '../../lib/trade';
 import { FormError } from '../form-error';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
+import { Card } from '../ui/Card';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
+
+/** La largeur des planches du Cadastre, pour que l'offre parle le même vocabulaire. */
+const PLATE_WIDTH = 'w-[120px] shrink-0 md:w-[140px]';
+
+/**
+ * La planche d'une carte d'offre : elle porte son nom, son score et son sceau de
+ * rareté, là où l'offre n'affichait qu'un nom.
+ */
+function OfferPlate({ card }: { card: TradeOffer['offeredCard'] }) {
+  return (
+    <Card
+      type={card.category}
+      rarity={card.rarity}
+      name={card.nom}
+      score={card.score}
+      refCode={card.refCode}
+      blasonUrl={card.blasonUrl}
+      blasonCredit={card.blasonCredit}
+      variant="compact"
+      className={PLATE_WIDTH}
+    />
+  );
+}
 
 /**
  * Les offres du Troc dans Le Guichet. Le Guichet porte déjà les événements :
@@ -155,9 +179,20 @@ function OfferRow({ box, offer, busy, onAccept, onDecline, onWithdraw }: OfferRo
 
   return (
     <li className="rounded-[2px] border border-veil bg-cabinet-sunk p-3">
-      <p className="text-sm text-vellum">
-        {`${TROC.offerLine(offer.offeredCard.nom)} ${TROC.against} ${TROC.offerLine(offer.requestedCard.nom)}`}
-      </p>
+      <div className="flex flex-wrap items-start gap-4">
+        <figure className="m-0">
+          <figcaption className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            {TROC.offerLabel[box]}
+          </figcaption>
+          <OfferPlate card={offer.offeredCard} />
+        </figure>
+        <figure className="m-0">
+          <figcaption className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            {TROC.requestLabel[box]}
+          </figcaption>
+          <OfferPlate card={offer.requestedCard} />
+        </figure>
+      </div>
       <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
         {`${(box === 'received' ? TROC.from : TROC.to)(counterpart.pseudo ?? 'un joueur')} · ${TROC.status[offer.status]}${
           pending ? ` · ${TROC.expires(DATE_FORMAT.format(new Date(offer.expiresAt)))}` : ''

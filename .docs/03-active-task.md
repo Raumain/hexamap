@@ -298,6 +298,51 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-06 — Le troc montre ses planches
+
+**La demande du titulaire.** « Quand on fait ou on reçoit une demande de troc, il faudrait voir les
+cartes entières et pas juste les noms, pour voir la rareté entre autres. » Les offres du Guichet
+n'affichaient qu'une phrase (`« A » contre « B »`), et le dialogue de proposition une miniature
+décorative de 70 px.
+
+**Le serveur n'avait rien à changer.** `tradeCardSchema` (`routes/trades.ts`) porte déjà `category`,
+`rarity`, `refCode`, `score`, `blasonUrl` et `blasonCredit`, et `toOffers` (`services/trade.ts`)
+résout noms et blasons en deux lectures groupées. La modification est purement web.
+
+**Ce qui change.**
+- Les offres reçues et envoyées rendent deux `Card variant="compact"` de 120 px (140 à partir de
+  `md`), chacune sous son rôle : « Il propose » / « Il demande » pour une offre reçue, « Vous
+  proposez » / « Vous demandez » pour une envoyée. `TROC.against` disparaît avec la phrase qu'il
+  séparait.
+- Le dialogue de proposition passe de la miniature `decorative` à la planche entière ; le nom n'est
+  plus écrit une seconde fois, la rareté reste dite par `RarityBadge` à côté.
+- `CardChoiceList` mesure désormais ses lignes (`data-index` + `virtualizer.measureElement`,
+  `ROW_ESTIMATE` 86 → 176) : une planche de 120 px fait ~150 px de haut, et l'estimation fixe aurait
+  fait chevaucher les rangs.
+
+**Un défaut trouvé par le banc, pas par le typecheck.** La planche est un `<article title="<crédit du
+blason>">` : son nom accessible vient du `title`, pas de son contenu, si bien que le `<h3>` du nom
+sortait du nom accessible du bouton. `getByRole('button', { name: /Commune E2E MYTHIQUE 1/ })` ne
+trouvait plus rien. Le bouton porte désormais `aria-label={pickableCardLabel(card)}`, le libellé déjà
+employé par Le Comptoir (« Nom — Rareté — 1 200 pts »). Aucune assertion E2E n'a été touchée.
+
+**Mesuré dans Docker.** `lint` vert sur les fichiers modifiés (les 6 erreurs restantes sont les SVG
+de `.docs/sessions/tiktok/`, artefacts non suivis, hors diff et laissés intacts), `typecheck` vert
+sur les six workspaces, `bun test packages/spec` **809 pass / 1 fail** — `atlas.spec.ts` « une
+géométrie absente… » expiré à 5 s sous la suite parallèle, **vert seul en 4,76 s**, la contention
+déjà consignée au §5 de « Ce qui reste ». Banc E2E : le cas du troc, copié pour ajouter des captures
+puis supprimé, **1 passed** sur l'image de production recompilée.
+
+**Preuve visuelle (règle 10).** `.docs/sessions/troc-planches/captures/` : `guichet-offres-1280.png`,
+`guichet-offres-390.png`, `dialogue-etape-offre.png`, `dialogue-pret.png`. Les deux planches
+(Légendaire 2 000, Mythique 3 500) se lisent avec leur sceau et leur blason, côte à côte sur bureau
+comme à 390 px sans débordement ; le dialogue montre la planche sélectionnée, son liseré de laiton et
+le résumé « … » contre « … ».
+
+**Reste ouvert.** Les planches d'une offre ne sont pas liées au Cartel : une offre close n'est pas
+garantie visible par `/cards/:id`, et un lien mort serait pire que l'absence de lien. Rien n'est
+commité : la branche `fix/troc-planches` porte le diff.
+
 ### 2026-12-05 — Le sitemap ne promeut que les vitrines qui ont du contenu
 
 **Le problème posé par le titulaire.** Le `sitemap.xml` listait **tous** les comptes dont

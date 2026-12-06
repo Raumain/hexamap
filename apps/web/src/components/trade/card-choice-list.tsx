@@ -1,6 +1,7 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRef } from 'react';
+import { pickableCardLabel } from '../../lib/card-picker';
 import { Card } from '../ui/Card';
 import { RarityBadge } from '../ui/rarity-badge';
 
@@ -15,7 +16,7 @@ export interface ChoiceCard {
   score: number;
   category: Category;
   rarity: Rarity;
-  refCode?: string | null;
+  refCode: string;
   blasonUrl?: string | null;
   blasonCredit?: string | null;
 }
@@ -28,7 +29,7 @@ interface CardChoiceListProps {
   className?: string;
 }
 
-const ROW_ESTIMATE = 86;
+const ROW_ESTIMATE = 176;
 
 /**
  * La liste de planches du troc : on fait défiler, on clique, on choisit. Aucun
@@ -61,12 +62,15 @@ export function CardChoiceList({ cards, value, onChange, empty, className }: Car
             return (
               <div
                 key={row.key}
+                data-index={row.index}
+                ref={virtualizer.measureElement}
                 className="absolute top-0 left-0 w-full px-1 py-1"
                 style={{ transform: `translateY(${row.start}px)` }}
               >
                 <button
                   type="button"
                   aria-pressed={selected}
+                  aria-label={pickableCardLabel(card)}
                   onClick={() => onChange(card)}
                   className={`flex w-full items-center gap-3 rounded-[2px] border p-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
                     selected
@@ -79,18 +83,14 @@ export function CardChoiceList({ cards, value, onChange, empty, className }: Car
                     rarity={card.rarity}
                     name={card.nom}
                     score={card.score}
-                    refCode={card.refCode ?? null}
+                    refCode={card.refCode}
                     blasonUrl={card.blasonUrl ?? null}
                     blasonCredit={card.blasonCredit ?? null}
                     variant="compact"
-                    decorative
-                    className="w-14 shrink-0"
+                    className="w-[120px] shrink-0 md:w-[140px]"
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-[13px] leading-tight text-vellum">
-                      {card.nom}
-                    </span>
-                    <span className="mt-1 flex items-center gap-2">
+                    <span className="flex items-center gap-2">
                       <RarityBadge rarity={card.rarity} />
                       <span className="font-mono text-[11px] tabular-nums text-brass">
                         {card.score.toLocaleString('fr-FR')}
