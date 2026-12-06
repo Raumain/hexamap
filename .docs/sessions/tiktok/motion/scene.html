@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: 'Fraunces'; src: url('fonts/Fraunces-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Instrument'; src: url('fonts/InstrumentSans-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Mono'; src: url('fonts/JetBrainsMono-latin.woff2') format('woff2'); font-weight: 100 900; }
+
+  :root {
+    --cabinet: #0c1210;
+    --cabinet-2: #131b17;
+    --vellum: #efe6d2;
+    --brass: #b8913f;
+    --brass-pale: #d9bd82;
+    --oxide: #8a3b2a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--cabinet); }
+  body { font-family: 'Instrument', sans-serif; }
+
+  #stage {
+    position: relative; width: 1080px; height: 1920px; overflow: hidden;
+    background:
+      radial-gradient(120% 80% at 22% 8%, rgba(120,150,120,.16) 0%, rgba(0,0,0,0) 55%),
+      radial-gradient(140% 90% at 80% 100%, rgba(184,145,63,.10) 0%, rgba(0,0,0,0) 60%),
+      linear-gradient(160deg, #131b17 0%, #0c1210 55%, #080c0a 100%);
+  }
+
+  /* Contours topographiques, très discrets, qui respirent */
+  #contours { position: absolute; inset: -10%; opacity: .5; }
+  #contours path { fill: none; stroke: rgba(184,145,63,.13); stroke-width: 1.2; }
+
+  #grain {
+    position: absolute; inset: 0; pointer-events: none; opacity: .20; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='0.55'/></svg>");
+  }
+
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 80% at 50% 45%, rgba(0,0,0,0) 45%, rgba(0,0,0,.55) 100%);
+  }
+
+  .mono { font-family: 'Mono', monospace; text-transform: uppercase; letter-spacing: .22em; font-size: 22px; color: rgba(239,230,210,.55); }
+
+  /* --- Plan A : le sceau et l'accroche --- */
+  #seal { position: absolute; left: 50%; top: 480px; width: 320px; height: 320px; margin-left: -160px; transform-origin: 50% 50%; }
+  #seal path { fill: none; stroke: var(--brass); stroke-width: 2.2; }
+  #seal .inner { stroke: rgba(184,145,63,.45); stroke-width: 1; }
+
+  #hook { position: absolute; left: 0; right: 0; top: 900px; text-align: center; }
+  #hook .l { display: block; font-family: 'Fraunces', serif; font-weight: 600; color: var(--vellum); }
+  #hook .l1 { font-size: 120px; letter-spacing: -.02em; }
+  #hook .l2 { font-size: 120px; letter-spacing: -.02em; color: var(--brass-pale); margin-top: 10px; }
+
+  #toplabel { position: absolute; left: 0; right: 0; top: 150px; text-align: center; }
+
+  /* --- Plan B : les quatre échelles --- */
+  #grid { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  #grid img {
+    position: absolute; width: 470px; height: 657px; border-radius: 10px;
+    filter: drop-shadow(0 34px 64px rgba(0,0,0,.60));
+    opacity: 0;
+  }
+  #gridcap { position: absolute; left: 0; right: 0; top: 1752px; text-align: center; }
+
+  /* --- Plan C : la révélation --- */
+  #reveal { clip-path: inset(9.5% 0 0 0); position: absolute; left: 50%; top: 50%; width: 708px; height: 990px; margin-left: -354px; margin-top: -495px; transform-origin: 50% 50%; }
+  #reveal img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; filter: drop-shadow(0 40px 80px rgba(0,0,0,.65)); }
+  #foil { position: absolute; inset: 0; border-radius: 12px; }
+
+  /* --- Plan D : le carton --- */
+  #end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; }
+  #end .seal { width: 190px; height: 190px; }
+  #end .seal path { fill: none; stroke: var(--brass); stroke-width: 2.4; }
+  #end .word { margin-top: 54px; font-family: 'Fraunces', serif; font-weight: 600; font-size: 128px; letter-spacing: .16em; color: var(--vellum); }
+  #end .rule { margin-top: 40px; width: 220px; height: 1px; background: linear-gradient(90deg, transparent, var(--brass), transparent); }
+  #end .tag { margin-top: 44px; font-size: 34px; line-height: 1.5; color: rgba(239,230,210,.78); text-align: center; max-width: 760px; }
+  #end .url { margin-top: 64px; font-family: 'Mono', monospace; font-size: 40px; letter-spacing: .18em; color: var(--brass); }
+  #end .free { margin-top: 28px; font-family: 'Mono', monospace; text-transform: uppercase; font-size: 22px; letter-spacing: .22em; color: rgba(239,230,210,.5); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="contours" viewBox="0 0 1080 1920" preserveAspectRatio="none">
+    <path d="M-40 300 C 200 180, 420 360, 620 250 S 980 160, 1140 300" />
+    <path d="M-40 380 C 210 260, 430 440, 640 330 S 990 240, 1140 380" />
+    <path d="M-40 1180 C 180 1060, 460 1240, 660 1120 S 1000 1040, 1140 1180" />
+    <path d="M-40 1260 C 190 1140, 470 1320, 670 1200 S 1010 1120, 1140 1260" />
+    <path d="M-40 1640 C 240 1540, 520 1700, 760 1600 S 1020 1540, 1140 1640" />
+  </svg>
+
+  <div id="toplabel" class="mono">Hexamap · Cabinet de cartographie</div>
+
+  <svg id="seal" viewBox="0 0 100 100">
+    <path class="outer" d="M50 4 L90 27 L90 73 L50 96 L10 73 L10 27 Z" />
+    <path class="inner" d="M50 16 L79 33 L79 67 L50 84 L21 67 L21 33 Z" />
+  </svg>
+
+  <div id="hook">
+    <span class="l l1">Ta rue existe</span>
+    <span class="l l2">depuis 1823.</span>
+  </div>
+
+  <div id="grid"></div>
+  <div id="gridcap" class="mono">Quatre échelles · une seule France</div>
+
+  <div id="reveal">
+    <img src="plates/plate-3.png" alt="" />
+    <canvas id="foil"></canvas>
+  </div>
+
+  <div id="end">
+    <svg class="seal" viewBox="0 0 100 100">
+      <path d="M50 4 L90 27 L90 73 L50 96 L10 73 L10 27 Z" />
+      <path d="M50 16 L79 33 L79 67 L50 84 L21 67 L21 33 Z" opacity=".45" />
+    </svg>
+    <div class="word">HEXAMAP</div>
+    <div class="rule"></div>
+    <div class="tag">Collectionnez les régions, départements,<br>communes et rues de France.</div>
+    <div class="url">hexamap.fr</div>
+    <div class="free">Gratuit · sans téléchargement · sans publicité</div>
+  </div>
+
+  <div id="grain"></div>
+  <div id="vignette"></div>
+</div>
+
+<script>
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const outExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+const outCubic = (x) => 1 - Math.pow(1 - x, 3);
+const inOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+const lerp = (a, b, k) => a + (b - a) * k;
+
+const $ = (id) => document.getElementById(id);
+const seal = $('seal');
+const hook = $('hook');
+const hook1 = hook.querySelector('.l1');
+const hook2 = hook.querySelector('.l2');
+const grid = $('grid');
+const gridcap = $('gridcap');
+const reveal = $('reveal');
+const end = $('end');
+const toplabel = $('toplabel');
+const contours = $('contours');
+
+// Les quatre planches, dans l'ordre : Bretagne, Finistère, Quimper, Rue des Écoles.
+const PLATES = [0, 1, 2, 3];
+const POS = [
+  { x: 62, y: 300, r: -2.2 },
+  { x: 548, y: 330, r: 2.0 },
+  { x: 62, y: 1000, r: 2.0 },
+  { x: 548, y: 1030, r: -2.2 },
+];
+for (let i = 0; i < PLATES.length; i += 1) {
+  const img = document.createElement('img');
+  img.src = `plates/plate-${PLATES[i]}.png`;
+  grid.appendChild(img);
+}
+const plates = [...grid.querySelectorAll('img')];
+
+const sealPaths = seal.querySelectorAll('path');
+sealPaths.forEach((p) => {
+  const len = p.getTotalLength();
+  p.style.strokeDasharray = `${len}`;
+  p.style.strokeDashoffset = `${len}`;
+});
+
+// --- Canvas de grattage ---------------------------------------------------
+const canvas = $('foil');
+const W = 708, H = 990, DPR = 1.7;
+canvas.width = Math.round(W * DPR);
+canvas.height = Math.round(H * DPR);
+canvas.style.width = W + 'px';
+canvas.style.height = H + 'px';
+const ctx = canvas.getContext('2d');
+
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Une seule fois : le grain du support.
+const noise = document.createElement('canvas');
+noise.width = 256; noise.height = 256;
+const nctx = noise.getContext('2d');
+const rnd = mulberry32(7);
+const idata = nctx.createImageData(256, 256);
+for (let i = 0; i < idata.data.length; i += 4) {
+  const v = 120 + Math.floor(rnd() * 120);
+  idata.data[i] = v; idata.data[i + 1] = v + 6; idata.data[i + 2] = v - 10; idata.data[i + 3] = 255;
+}
+nctx.putImageData(idata, 0, 0);
+const noisePattern = ctx.createPattern(noise, 'repeat');
+
+function paintFoil(phase) {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.scale(DPR, DPR);
+
+  const g = ctx.createLinearGradient(0, 0, W * 0.5, H);
+  g.addColorStop(0, '#3a4c40');
+  g.addColorStop(0.30, '#1d2b23');
+  g.addColorStop(0.55, '#2b3a30');
+  g.addColorStop(0.78, '#16211b');
+  g.addColorStop(1, '#26362c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // Reflet spéculaire qui balaie le support avant le geste
+  const shift = lerp(-W * 0.9, W * 1.15, phase);
+  const sg = ctx.createLinearGradient(shift, 0, shift + W * 0.75, H * 0.9);
+  sg.addColorStop(0, 'rgba(255,255,255,0)');
+  sg.addColorStop(0.42, 'rgba(226,240,226,0.20)');
+  sg.addColorStop(0.5, 'rgba(255,255,255,0.30)');
+  sg.addColorStop(0.58, 'rgba(255,255,255,0.06)');
+  sg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Contours topographiques du support
+  ctx.strokeStyle = 'rgba(214,231,216,0.10)';
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 9; i += 1) {
+    ctx.beginPath();
+    const yy = 40 + i * 112;
+    ctx.moveTo(-20, yy);
+    for (let x = 0; x <= W + 20; x += 24) {
+      ctx.lineTo(x, yy + Math.sin((x / W) * 6.2 + i * 0.9) * 16 + Math.sin(x / 37 + i) * 4);
+    }
+    ctx.stroke();
+  }
+
+  // Grain
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = noisePattern;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+
+  // Trame de sérigraphie
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 6) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+
+  // Bords : le support est posé sur la carte
+  const eg = ctx.createLinearGradient(0, 0, 0, H);
+  eg.addColorStop(0, 'rgba(0,0,0,0.35)');
+  eg.addColorStop(0.15, 'rgba(0,0,0,0)');
+  eg.addColorStop(0.85, 'rgba(0,0,0,0)');
+  eg.addColorStop(1, 'rgba(0,0,0,0.40)');
+  ctx.fillStyle = eg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+// Le tracé du geste : serpentin, du haut vers le bas.
+function strokePoints() {
+  const pts = [];
+  const rows = 9;
+  for (let r = 0; r < rows; r += 1) {
+    const y = 54 + ((H - 108) * r) / (rows - 1);
+    const dir = r % 2 === 0;
+    const wob = Math.sin(r * 1.7) * 14;
+    const x0 = dir ? 26 + wob : W - 26 + wob;
+    const x1 = dir ? W - 26 - wob : 26 - wob;
+    pts.push({ x: x0, y });
+    pts.push({ x: x1, y });
+  }
+  return pts;
+}
+const PTS = strokePoints();
+
+function pathLength() {
+  let total = 0;
+  for (let i = 1; i < PTS.length; i += 1) {
+    total += Math.hypot(PTS[i].x - PTS[i - 1].x, PTS[i].y - PTS[i - 1].y);
+  }
+  return total;
+}
+const TOTAL = pathLength();
+
+function scratch(progress) {
+  if (progress <= 0) return;
+  const target = TOTAL * progress;
+  ctx.save();
+  ctx.scale(DPR, DPR);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const widths = [196, 158, 124];
+  const alphas = [0.42, 0.78, 1];
+  for (let pass = 0; pass < widths.length; pass += 1) {
+    ctx.lineWidth = widths[pass];
+    ctx.globalAlpha = alphas[pass];
+    ctx.beginPath();
+    ctx.moveTo(PTS[0].x, PTS[0].y + (pass - 1) * 8);
+    let walked = 0;
+    for (let i = 1; i < PTS.length; i += 1) {
+      const a = PTS[i - 1], b = PTS[i];
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (walked + d <= target) {
+        ctx.lineTo(b.x, b.y + (pass - 1) * 4);
+        walked += d;
+      } else {
+        const k = (target - walked) / d;
+        ctx.lineTo(lerp(a.x, b.x, k), lerp(a.y, b.y, k) + (pass - 1) * 4);
+        break;
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// --- La timeline ----------------------------------------------------------
+function seek(t) {
+  // A. Le sceau se trace et respire (0 -> 4.2)
+  const draw = inOut(seg(t, 0.25, 1.7));
+  sealPaths.forEach((p, i) => {
+    const len = p.getTotalLength();
+    const d = inOut(seg(t, 0.25 + i * 0.18, 1.7 + i * 0.18));
+    p.style.strokeDashoffset = `${len * (1 - d)}`;
+  });
+  const sealScale = lerp(0.82, 1, outExpo(seg(t, 0.2, 1.9)));
+  const sealSpin = lerp(-9, 0, outCubic(seg(t, 0.2, 2.4)));
+  const sealOut = outCubic(seg(t, 3.2, 4.2));
+  seal.style.transform = `translateY(${lerp(0, -90, sealOut)}px) scale(${sealScale}) rotate(${sealSpin}deg)`;
+  seal.style.opacity = `${draw * (1 - sealOut)}`;
+  seal.style.filter = `drop-shadow(0 0 ${lerp(0, 40, draw)}px rgba(184,145,63,.35))`;
+
+  const hookIn = outCubic(seg(t, 0.9, 1.9));
+  const hook2In = outCubic(seg(t, 1.35, 2.35));
+  const hookOut = outCubic(seg(t, 3.4, 4.2));
+  hook1.style.opacity = `${hookIn * (1 - hookOut)}`;
+  hook1.style.transform = `translateY(${lerp(46, 0, hookIn)}px)`;
+  hook2.style.opacity = `${hook2In * (1 - hookOut)}`;
+  hook2.style.transform = `translateY(${lerp(46, 0, hook2In)}px)`;
+  hook.style.opacity = `${1 - hookOut}`;
+
+  toplabel.style.opacity = `${0.55 * (1 - outCubic(seg(t, 3.2, 4.0)))}`;
+
+  // B. Les quatre planches montent (4.2 -> 9.0)
+  const gridIn = seg(t, 4.1, 5.2);
+  const gridOut = outCubic(seg(t, 8.2, 9.2));
+  grid.style.opacity = `${1 - gridOut}`;
+  grid.style.transform = `scale(${lerp(1, 1.05, seg(t, 4.2, 9.2))}) translateY(${lerp(0, -40, gridOut)}px)`;
+  plates.forEach((img, i) => {
+    const s = 4.15 + i * 0.13;
+    const k = outExpo(seg(t, s, s + 1.15));
+    const p = POS[i];
+    const y = lerp(p.y + 620, p.y, k);
+    const rx = lerp(58, 0, k);
+    const ry = lerp(14, p.r, k);
+    const sc = lerp(0.88, 1, k);
+    img.style.left = p.x + 'px';
+    img.style.opacity = `${k}`;
+    img.style.transform = `perspective(1400px) translateY(${y}px) rotateX(${rx}deg) rotate(${ry}deg) scale(${sc})`;
+    img.style.transformOrigin = '50% 70%';
+  });
+  gridcap.style.opacity = `${0.8 * outCubic(seg(t, 5.1, 6.0)) * (1 - gridOut)}`;
+
+  // C. La révélation (9.0 -> 14.2)
+  const cin = outCubic(seg(t, 9.0, 10.0));
+  const cout = outCubic(seg(t, 13.6, 14.4));
+  reveal.style.opacity = `${cin * (1 - cout)}`;
+  const baseScale = lerp(0.86, 1.0, cin);
+  const push = lerp(1.0, 1.14, inOut(seg(t, 12.4, 14.2)));
+  reveal.style.transform = `translateY(${lerp(80, 0, cin)}px) scale(${baseScale * push}) rotate(${lerp(-3, 0, cin)}deg)`;
+  reveal.style.filter = `blur(${lerp(2, 0, cin)}px)`;
+
+  const progress = inOut(seg(t, 10.05, 12.35));
+  paintFoil(inOut(seg(t, 9.2, 10.1)));
+  scratch(progress);
+  if (progress >= 1) { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+  canvas.style.opacity = t < 12.45 ? '1' : `${1 - outCubic(seg(t, 12.45, 12.7))}`;
+
+  // D. Le carton (14.4 -> 17.2)
+  const din = outCubic(seg(t, 14.6, 15.6));
+  end.style.opacity = `${din}`;
+  end.style.transform = `translateY(${lerp(40, 0, din)}px)`;
+
+  // Contours : dérive lente sur toute la durée
+  contours.style.transform = `translateY(${lerp(0, -60, t / 17.2)}px) rotate(${lerp(0, 1.6, t / 17.2)}deg)`;
+}
+
+window.seek = seek;
+window.DURATION = 17.2;
+seek(0);
+</script>
+</body>
+</html>

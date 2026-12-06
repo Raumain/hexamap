@@ -6,8 +6,9 @@ import { FormError } from '../components/form-error';
 import { HexSeal } from '../components/layout/hex-seal';
 import { TextField } from '../components/text-field';
 import { REFERRAL_ROOM } from '../content/referral';
+import { track } from '../lib/analytics';
 import { signUp } from '../lib/auth';
-import { claimPendingReferral, rememberReferralCode } from '../lib/referral';
+import { claimPendingReferral, pendingReferralCode, rememberReferralCode } from '../lib/referral';
 import { useInvalidateSession, useSession } from '../lib/session';
 
 export const Route = createFileRoute('/register')({
@@ -44,7 +45,11 @@ function RegisterPage() {
         return;
       }
       invalidateSession();
+      // L’invitation se lit avant la réclamation : celle-ci vide le code une
+      // fois l’attribution écrite. La mesure ne porte qu’un drapeau.
+      const invited = pendingReferralCode() !== null;
       await claimPendingReferral();
+      track('signup', { ref: invited });
       await router.navigate({ to: '/releve' });
     },
   });
