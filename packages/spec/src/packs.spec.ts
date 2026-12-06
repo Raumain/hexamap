@@ -47,11 +47,14 @@ describe('ROADMAP §2.B (phase 30.0) — le ratio écus par euro croît strictem
   });
 });
 
-describe('ROADMAP §2.B (phase 30.0) — le catalogue des médailles vaut un PACK_6000', () => {
-  it('vaut 6 000 écus, comme le total des 37 primes', () => {
+describe('ROADMAP §2.B (phase 30.0) — le catalogue des médailles dépasse le plus gros pack', () => {
+  // Le catalogue vaut 6 480 écus depuis l'ajout des quatre médailles de
+  // territoire : il reste strictement au-dessus du plus gros pack, parce qu'une
+  // médaille de territoire ne s'achète pas, elle se collectionne.
+  it('vaut 6 480 écus, soit plus que le PACK_6000 à 6 000 écus', () => {
     expect(packByKey('PACK_6000')?.ecus).toBe(6000);
-    expect(ACHIEVEMENT_PAYOUT_TOTAL).toBe(6000);
-    expect(packByKey('PACK_6000')?.ecus).toBe(ACHIEVEMENT_PAYOUT_TOTAL);
+    expect(ACHIEVEMENT_PAYOUT_TOTAL).toBe(6480);
+    expect(ACHIEVEMENT_PAYOUT_TOTAL).toBeGreaterThan(packByKey('PACK_6000')?.ecus ?? 0);
   });
 });
 

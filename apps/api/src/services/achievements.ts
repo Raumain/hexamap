@@ -151,6 +151,23 @@ async function collectMetrics(exec: Executor, userId: string): Promise<Achieveme
     .where('category', '=', 'DEPARTEMENT')
     .executeTakeFirst();
 
+  // `count(ref_code).distinct()` compte un lieu possédé une fois : les doublons
+  // d'une même commune ou d'une même rue ne gonflent pas la progression, comme
+  // pour les régions et les départements. Aucune jointure sur le référentiel.
+  const communesRow = await exec
+    .selectFrom('user_cards')
+    .select((eb) => eb.fn.count('ref_code').distinct().as('total'))
+    .where('user_id', '=', userId)
+    .where('category', '=', 'COMMUNE')
+    .executeTakeFirst();
+
+  const ruesRow = await exec
+    .selectFrom('user_cards')
+    .select((eb) => eb.fn.count('ref_code').distinct().as('total'))
+    .where('user_id', '=', userId)
+    .where('category', '=', 'RUE')
+    .executeTakeFirst();
+
   const raritiesRow = await exec
     .selectFrom('user_cards')
     .select((eb) => eb.fn.count('rarity').distinct().as('total'))
@@ -230,6 +247,8 @@ async function collectMetrics(exec: Executor, userId: string): Promise<Achieveme
     cardsOwned: toNumber(cardsRow?.total),
     regionsOwned: toNumber(regionsRow?.total),
     departementsOwned: toNumber(departementsRow?.total),
+    communesOwned: toNumber(communesRow?.total),
+    ruesOwned: toNumber(ruesRow?.total),
     raritiesOwned: toNumber(raritiesRow?.total),
     uniqueRue: toNumber(uniqueRueRow?.total),
     tableauxCount: toNumber(tableauxRow?.total),
