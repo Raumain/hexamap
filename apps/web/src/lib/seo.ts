@@ -94,6 +94,12 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
     return null;
   }
 
+  // Une page géographique nomme sa région ou son département : seule la page
+  // chargée peut écrire ce titre, une fois la donnée là.
+  if (pathname.startsWith('/regions/') || pathname.startsWith('/departements/')) {
+    return null;
+  }
+
   // Une archive nomme sa période : le titre se dérive du libellé, sans requête.
   if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
     const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);

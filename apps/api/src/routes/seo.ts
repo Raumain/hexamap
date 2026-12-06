@@ -2,6 +2,7 @@ import { palmaresArchivePath, sitemapPaths } from '@hexamap/shared';
 import { Elysia } from 'elysia';
 import { db } from '../db';
 import { env } from '../env';
+import { listGeoIndex } from '../services/geo';
 import { loadArchiveWeeks } from '../services/palmares-archive';
 
 /**
@@ -195,7 +196,23 @@ export const seoRoutes = (origin: string = env.PUBLIC_ORIGIN) =>
         console.warn('[seo] sitemap sans les archives du Palmarès', error);
       }
 
+      // Les pages géographiques : 18 régions et 101 départements. `lastmod` est
+      // omis — `ref_*` ne porte aucun horodatage, et on n'invente pas une date.
+      let geo: SitemapEntry[] = [];
+      try {
+        const { regions, departements } = await listGeoIndex();
+        geo = [
+          ...regions.map((row) => ({ loc: `${origin}/regions/${row.code}`, lastmod: null })),
+          ...departements.map((row) => ({
+            loc: `${origin}/departements/${row.code}`,
+            lastmod: null,
+          })),
+        ];
+      } catch (error) {
+        console.warn('[seo] sitemap sans les pages géographiques', error);
+      }
+
       set.headers['Content-Type'] = 'application/xml; charset=utf-8';
       set.headers['Cache-Control'] = CACHE_CONTROL;
-      return renderSitemap([...fixed, ...archives, ...showcases]);
+      return renderSitemap([...fixed, ...geo, ...archives, ...showcases]);
     });
