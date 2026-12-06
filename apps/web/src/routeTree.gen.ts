@@ -24,6 +24,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as PalmaresRouteImport } from './routes/palmares'
 import { Route as RareteRouteImport } from './routes/rarete'
+import { Route as RegionsRouteImport } from './routes/regions'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReleveRouteImport } from './routes/releve'
 import { Route as TableauRouteImport } from './routes/tableau'
@@ -32,9 +33,11 @@ import { Route as ArchivesPalmaresRouteImport } from './routes/archives.palmares
 import { Route as BoutiqueIndexRouteImport } from './routes/boutique.index'
 import { Route as BoutiqueSuccesRouteImport } from './routes/boutique.succes'
 import { Route as CardCardIdRouteImport } from './routes/card.$cardId'
+import { Route as DepartementsCodeRouteImport } from './routes/departements_.$code'
 import { Route as MarketIndexRouteImport } from './routes/market.index'
 import { Route as MarketMineRouteImport } from './routes/market.mine'
 import { Route as PlayersPlayerIdRouteImport } from './routes/players.$playerId'
+import { Route as RegionsCodeRouteImport } from './routes/regions_.$code'
 import { Route as TicketsTicketIdRouteImport } from './routes/tickets.$ticketId'
 import { Route as ArchivesPalmaresLabelRouteImport } from './routes/archives.palmares_.$label'
 
@@ -113,6 +116,11 @@ const RareteRoute = RareteRouteImport.update({
   path: '/rarete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegionsRoute = RegionsRouteImport.update({
+  id: '/regions',
+  path: '/regions',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
   path: '/register',
@@ -153,6 +161,11 @@ const CardCardIdRoute = CardCardIdRouteImport.update({
   path: '/card/$cardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DepartementsCodeRoute = DepartementsCodeRouteImport.update({
+  id: '/departements_/$code',
+  path: '/departements/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketIndexRoute = MarketIndexRouteImport.update({
   id: '/market/',
   path: '/market/',
@@ -166,6 +179,11 @@ const MarketMineRoute = MarketMineRouteImport.update({
 const PlayersPlayerIdRoute = PlayersPlayerIdRouteImport.update({
   id: '/players/$playerId',
   path: '/players/$playerId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegionsCodeRoute = RegionsCodeRouteImport.update({
+  id: '/regions_/$code',
+  path: '/regions/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TicketsTicketIdRoute = TicketsTicketIdRouteImport.update({
@@ -195,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
   '/rarete': typeof RareteRoute
+  '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
@@ -202,8 +221,10 @@ export interface FileRoutesByFullPath {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/departements/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
+  '/regions/$code': typeof RegionsCodeRoute
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique/': typeof BoutiqueIndexRoute
   '/market/': typeof MarketIndexRoute
@@ -225,6 +246,7 @@ export interface FileRoutesByTo {
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
   '/rarete': typeof RareteRoute
+  '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
@@ -232,8 +254,10 @@ export interface FileRoutesByTo {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/departements/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
+  '/regions/$code': typeof RegionsCodeRoute
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique': typeof BoutiqueIndexRoute
   '/market': typeof MarketIndexRoute
@@ -256,6 +280,7 @@ export interface FileRoutesById {
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
   '/rarete': typeof RareteRoute
+  '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
@@ -263,8 +288,10 @@ export interface FileRoutesById {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/departements_/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
+  '/regions_/$code': typeof RegionsCodeRoute
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique/': typeof BoutiqueIndexRoute
   '/market/': typeof MarketIndexRoute
@@ -288,6 +315,7 @@ export interface FileRouteTypes {
     | '/mentions-legales'
     | '/palmares'
     | '/rarete'
+    | '/regions'
     | '/register'
     | '/releve'
     | '/tableau'
@@ -295,8 +323,10 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/departements/$code'
     | '/market/mine'
     | '/players/$playerId'
+    | '/regions/$code'
     | '/tickets/$ticketId'
     | '/boutique/'
     | '/market/'
@@ -318,6 +348,7 @@ export interface FileRouteTypes {
     | '/mentions-legales'
     | '/palmares'
     | '/rarete'
+    | '/regions'
     | '/register'
     | '/releve'
     | '/tableau'
@@ -325,8 +356,10 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/departements/$code'
     | '/market/mine'
     | '/players/$playerId'
+    | '/regions/$code'
     | '/tickets/$ticketId'
     | '/boutique'
     | '/market'
@@ -348,6 +381,7 @@ export interface FileRouteTypes {
     | '/mentions-legales'
     | '/palmares'
     | '/rarete'
+    | '/regions'
     | '/register'
     | '/releve'
     | '/tableau'
@@ -355,8 +389,10 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/departements_/$code'
     | '/market/mine'
     | '/players/$playerId'
+    | '/regions_/$code'
     | '/tickets/$ticketId'
     | '/boutique/'
     | '/market/'
@@ -379,6 +415,7 @@ export interface RootRouteChildren {
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   PalmaresRoute: typeof PalmaresRoute
   RareteRoute: typeof RareteRoute
+  RegionsRoute: typeof RegionsRoute
   RegisterRoute: typeof RegisterRoute
   ReleveRoute: typeof ReleveRoute
   TableauRoute: typeof TableauRoute
@@ -386,8 +423,10 @@ export interface RootRouteChildren {
   ArchivesPalmaresRoute: typeof ArchivesPalmaresRoute
   BoutiqueSuccesRoute: typeof BoutiqueSuccesRoute
   CardCardIdRoute: typeof CardCardIdRoute
+  DepartementsCodeRoute: typeof DepartementsCodeRoute
   MarketMineRoute: typeof MarketMineRoute
   PlayersPlayerIdRoute: typeof PlayersPlayerIdRoute
+  RegionsCodeRoute: typeof RegionsCodeRoute
   TicketsTicketIdRoute: typeof TicketsTicketIdRoute
   BoutiqueIndexRoute: typeof BoutiqueIndexRoute
   MarketIndexRoute: typeof MarketIndexRoute
@@ -501,6 +540,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RareteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/regions': {
+      id: '/regions'
+      path: '/regions'
+      fullPath: '/regions'
+      preLoaderRoute: typeof RegionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/register': {
       id: '/register'
       path: '/register'
@@ -557,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CardCardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/departements_/$code': {
+      id: '/departements_/$code'
+      path: '/departements/$code'
+      fullPath: '/departements/$code'
+      preLoaderRoute: typeof DepartementsCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/market/': {
       id: '/market/'
       path: '/market'
@@ -576,6 +629,13 @@ declare module '@tanstack/react-router' {
       path: '/players/$playerId'
       fullPath: '/players/$playerId'
       preLoaderRoute: typeof PlayersPlayerIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/regions_/$code': {
+      id: '/regions_/$code'
+      path: '/regions/$code'
+      fullPath: '/regions/$code'
+      preLoaderRoute: typeof RegionsCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tickets/$ticketId': {
@@ -611,6 +671,7 @@ const rootRouteChildren: RootRouteChildren = {
   MentionsLegalesRoute: MentionsLegalesRoute,
   PalmaresRoute: PalmaresRoute,
   RareteRoute: RareteRoute,
+  RegionsRoute: RegionsRoute,
   RegisterRoute: RegisterRoute,
   ReleveRoute: ReleveRoute,
   TableauRoute: TableauRoute,
@@ -618,8 +679,10 @@ const rootRouteChildren: RootRouteChildren = {
   ArchivesPalmaresRoute: ArchivesPalmaresRoute,
   BoutiqueSuccesRoute: BoutiqueSuccesRoute,
   CardCardIdRoute: CardCardIdRoute,
+  DepartementsCodeRoute: DepartementsCodeRoute,
   MarketMineRoute: MarketMineRoute,
   PlayersPlayerIdRoute: PlayersPlayerIdRoute,
+  RegionsCodeRoute: RegionsCodeRoute,
   TicketsTicketIdRoute: TicketsTicketIdRoute,
   BoutiqueIndexRoute: BoutiqueIndexRoute,
   MarketIndexRoute: MarketIndexRoute,

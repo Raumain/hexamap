@@ -5,6 +5,38 @@
 
 ---
 
+# Phase 51 — Les pages géographiques (base `main`)
+
+**Statut : livrée sur `feat/seo-pages-geo`, non fusionnée.**
+
+**Ce que la phase ajoute.** Trois routes **publiques** (`/geo/regions`,
+`/geo/regions/:code`, `/geo/departements/:code`), montées hors `authPlugin`, qui ne lisent
+que le référentiel : 18 régions, 101 départements, leurs compteurs de rareté et le
+classement de leurs communes. Aucune table de joueur, donc aucune question de
+confidentialité et une réponse cachable.
+
+**Le piège écarté, et c'est le cœur de la phase.** Une page par commune aurait produit
+34 900 pages creuses au même titre — exactement ce que le sitemap des vitrines venait d'être
+corrigé pour éviter. Le grain retenu est celui qui porte un fait unique : le classement des
+communes d'un département par rareté.
+
+**Le titre servi vient de la base, sans coûter une lecture par navigation.**
+`services/geo-seo.ts` garde un index de 119 noms et de leurs compteurs pendant dix minutes,
+`buildSeoHead` gagne une option `page` déjà résolue, et `static.ts` la remplit avant
+l'injection. Côté navigateur, `seoForPath` rend `null` sur ces chemins : la page écrit son
+titre quand la donnée est là, comme la vitrine.
+
+**Deux détails qui auraient laissé un trou.** Le code de département accepte `2A` et `2B` ;
+un `^[0-9]{2}$` aurait exclu la Corse. Et le sitemap n'écrit **aucun `lastmod`** sur ces
+pages : `ref_*` n'a pas d'horodatage, on n'invente pas une fraîcheur.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint, typecheck, base préparée,
+**842 spécifications** sur 52 fichiers, 0 échec, p95 du résumé d'Atlas **39,3 ms** pour un
+seuil de 200 ms. Banc E2E complet sur base neuve : **176 cas, 0 échec, 0 instable** — dont
+les 2 cas neufs des pages géographiques (région → département, et tenue à 390 px).
+
+---
+
 # Phase 50 — Les archives du Palmarès (base `main`)
 
 **Statut : livrée sur `feat/seo-archives-palmares`, non fusionnée.**
@@ -368,6 +400,34 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait
+
+**Le grain est la décision, pas le code.** Une page par commune aurait produit 34 900 pages
+au même titre — le *thin content* exact que le sitemap des vitrines venait d'être corrigé
+pour éviter. 18 régions et 101 départements suffisent : chacun porte un classement réel, la
+répartition des raretés et les départements voisins.
+
+**Trois routes publiques, aucune table de joueur.** `GET /api/v1/geo/regions`,
+`/geo/regions/:code`, `/geo/departements/:code`, montées dans `buildPublicRoutes`. Les
+totaux viennent de `group by` : une région de 900 communes se lit en trois instructions,
+jamais neuf cents.
+
+**Le titre servi a demandé un vrai branchement.** `buildSeoHead` est synchrone et le nom de
+la région vit en base : `services/geo-seo.ts` résout le descripteur **avant** l'injection,
+avec un index de 119 noms gardé dix minutes, et `injectSeoHead` accepte désormais une option
+`page`. Une base indisponible rend un titre générique, jamais un `500`. Côté navigateur,
+`seoForPath` rend `null` sur ces chemins, comme pour la vitrine : la page écrit son titre
+quand la donnée est là.
+
+**Deux trous évités.** Le code de département accepte `2A` et `2B` — un `^[0-9]{2}$` aurait
+exclu la Corse. Et le sitemap n'écrit aucun `lastmod` : `ref_*` n'a pas d'horodatage, on
+n'invente pas une fraîcheur.
+
+**Mesuré.** `ci:check` vert (842 spécifications, 52 fichiers), banc E2E **176 cas, 0 échec**.
+Captures relues (règle 10) : `.docs/sessions/pages-geo/captures/geo-departement-1280.png` et
+`geo-departement-390.png` — le classement dans l'ordre du serveur (3 500, 1 600, 400), la
+rareté et la population lisibles, aucun débordement horizontal à 390 px.
 
 ### 2026-12-06 — La mesure déclarée, les archives publiées
 

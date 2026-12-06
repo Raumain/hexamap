@@ -55,6 +55,13 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
     indexable: true,
   },
   {
+    path: '/regions',
+    title: 'Les régions de France — Hexamap',
+    description:
+      'Les dix-huit régions, leurs départements et leurs communes, avec la rareté que le barème du cabinet leur donne.',
+    indexable: true,
+  },
+  {
     path: '/archives/palmares',
     title: 'Les archives du Palmarès — Hexamap',
     description:
@@ -206,6 +213,28 @@ const PALMARES_ARCHIVE_PAGE: SeoPageMeta = {
   indexable: true,
 };
 
+/**
+ * Les descripteurs génériques des pages géographiques. L'API les remplace par le
+ * nom réel de la région ou du département (`services/geo-seo.ts`) ; cette
+ * version sert de repli quand la base est indisponible, et ne s'indexe jamais
+ * seule — le titre exact est ce qui fait la page.
+ */
+const REGION_PAGE: SeoPageMeta = {
+  path: '/regions/:code',
+  title: 'Une région — Hexamap',
+  description:
+    'Les communes d’une région de France, classées par rareté, et les lieux les plus cotés du cabinet.',
+  indexable: true,
+};
+
+const DEPARTEMENT_PAGE: SeoPageMeta = {
+  path: '/departements/:code',
+  title: 'Un département — Hexamap',
+  description:
+    'Les communes d’un département de France, classées par rareté, et ses départements voisins.',
+  indexable: true,
+};
+
 const PLAYER_PAGE: SeoPageMeta = {
   path: '/players/:id',
   title: 'La Vitrine — Hexamap',
@@ -227,6 +256,9 @@ export function seoPageForPath(pathname: string): SeoPageMeta | null {
   if (pathname.startsWith('/archives/palmares/')) {
     return PALMARES_ARCHIVE_PAGE;
   }
+
+  if (pathname.startsWith('/regions/')) return REGION_PAGE;
+  if (pathname.startsWith('/departements/')) return DEPARTEMENT_PAGE;
 
   const exact = SEO_PAGES.find((page) => page.path === pathname);
   if (exact !== undefined) {

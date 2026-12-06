@@ -11,6 +11,7 @@ import {
 } from './lib/compression';
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
 import { injectSeoHead } from './lib/seo-html';
+import { geoSeoPage } from './services/geo-seo';
 
 const HTML_TYPE = 'text/html; charset=utf-8';
 
@@ -238,10 +239,15 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
     // Graph et JSON-LD sont injectés depuis la table SEO partagée. Le fichier
     // statique reste le repli de marque du build, mais ce n'est pas lui qui part.
     const pathname = isRoot ? '/' : `/${relative}`;
+    // Une page géographique porte un titre qui vient de la base : il est résolu
+    // avant l'injection, avec un index de dix minutes. Ailleurs, la table
+    // partagée décide — `undefined` la laisse faire.
+    const geoPage = await geoSeoPage(pathname);
     const html = injectSeoHead(await indexFile.text(), pathname, {
       origin: env.PUBLIC_ORIGIN,
       googleVerification: env.GOOGLE_SITE_VERIFICATION,
       bingVerification: env.BING_SITE_VERIFICATION,
+      page: geoPage ?? undefined,
     });
     const htmlBytes = new TextEncoder().encode(html);
 

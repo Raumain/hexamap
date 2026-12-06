@@ -1,3 +1,4 @@
+import type { SeoPageMeta } from '@hexamap/shared';
 import {
   BRAND_DESCRIPTION,
   BRAND_TITLE,
@@ -34,6 +35,12 @@ const escapeJsonForHtml = (value: string): string => value.replaceAll('<', '\\u0
 const OG_IMAGE_ALT = 'Le cabinet de cartographie Hexamap';
 
 export interface SeoHeadOptions {
+  /**
+   * Descripteur déjà résolu par l'appelant, pour un chemin dont le titre dépend
+   * de la base (une région, un département). `undefined` laisse la table
+   * partagée décider ; `null` est traité comme « inconnu ».
+   */
+  page?: SeoPageMeta | null;
   /** Origine canonique nue (sans barre finale), lue de `PUBLIC_ORIGIN`. */
   origin: string;
   /** Jeton Search Console, s'il est configuré. */
@@ -80,7 +87,7 @@ function jsonLd(pathname: string, origin: string): string {
  * privée.
  */
 export function buildSeoHead(pathname: string, options: SeoHeadOptions): string {
-  const page = seoPageForPath(pathname);
+  const page = options.page === undefined ? seoPageForPath(pathname) : options.page;
   // Une archive du Palmarès nomme sa période : le titre se dérive du libellé,
   // sans lecture de base, donc le `<head>` servi reste synchrone.
   const archiveLabel = pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)

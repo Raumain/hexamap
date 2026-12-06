@@ -627,6 +627,32 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   l'endpoint et son unique instruction, et `packages/e2e/tests/atlas-share.spec.ts`, qui lit
   l'en-tête PNG pour vérifier 1080 × 1350.
 
+### 4.12 Pages géographiques — le contenu de longue traîne
+
+- **119 pages, pas 34 900.** `/regions` (index), `/regions/:code` (18) et
+  `/departements/:code` (101). Une page par commune serait exactement le *thin content* que
+  le sitemap des vitrines a été corrigé pour éviter : 34 900 pages au même titre diluent le
+  budget de crawl. Le grain retenu est celui qui porte un fait unique — le classement des
+  communes d'un département par rareté.
+- **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code` et
+  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et ne lisent
+  que `ref_regions`, `ref_departements` et `ref_communes` : aucune table de joueur, donc
+  aucune question de confidentialité et une réponse cachable une heure. Les totaux viennent
+  d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du domaine
+  (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend.
+- **Le titre servi vient de la base, une fois.** `buildSeoHead` est synchrone : `static.ts`
+  résout d'abord `geoSeoPage(pathname)` (`services/geo-seo.ts`), qui garde en mémoire un
+  index de 119 noms et de leurs compteurs pendant **dix minutes**, puis le passe par
+  `options.page`. Le repli reste la table partagée ; une base indisponible donne un titre
+  générique, jamais un `500`.
+- **Côté navigateur, `seoForPath` rend `null`** pour `/regions/*` et `/departements/*` : la
+  page écrit son titre une fois la donnée chargée, comme la vitrine. Le `<head>` servi porte
+  déjà le même titre, donc un robot qui n'exécute pas le JavaScript le lit quand même.
+- **Le sitemap porte les 119 URLs sans `lastmod`.** `ref_*` n'a aucune colonne d'horodatage :
+  on n'invente pas une fraîcheur. Le code de région est validé par la forme
+  (`^[0-9]{2}$`), celui du département accepte `2A` et `2B` — la Corse refusée aurait été un
+  trou de contenu.
+
 ---
 
 ## 5. Arborescence

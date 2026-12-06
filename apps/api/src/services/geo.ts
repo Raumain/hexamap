@@ -1,0 +1,273 @@
+import type { Rarity } from '@hexamap/db';
+import { db } from '../db';
+import { HttpError } from '../lib/http-error';
+
+/**
+ * Les pages géographiques : le référentiel public, enrichi par le barème.
+ *
+ * **Aucune table de joueur n'est lue.** Une page de région ne montre que des
+ * lieux, jamais une collection : c'est ce qui la rend indexable sans poser une
+ * question de confidentialité, et ce qui la rend cachable.
+ *
+ * Les totaux viennent de `group by`, jamais d'un `count` par ligne : une région
+ * de 900 communes se lit en trois instructions, pas en neuf cents.
+ */
+
+export interface GeoRarityCount {
+  rarity: Rarity;
+  count: number;
+}
+
+export interface GeoCommune {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+}
+
+export interface GeoDepartmentSummary {
+  code: string;
+  nom: string;
+  population: number;
+  communes: number;
+  byRarity: GeoRarityCount[];
+}
+
+export interface GeoRegionSummary {
+  code: string;
+  nom: string;
+  departments: number;
+  communes: number;
+  byRarity: GeoRarityCount[];
+}
+
+export interface GeoRegionDetail {
+  code: string;
+  nom: string;
+  byRarity: GeoRarityCount[];
+  departments: GeoDepartmentSummary[];
+  topCommunes: GeoCommune[];
+}
+
+export interface GeoDepartmentDetail {
+  code: string;
+  nom: string;
+  population: number;
+  region: { code: string; nom: string };
+  byRarity: GeoRarityCount[];
+  topCommunes: GeoCommune[];
+  neighbours: Array<{ code: string; nom: string }>;
+}
+
+/** Les six paliers, dans l'ordre du domaine : une réponse ne varie pas d'ordre. */
+const RARITY_ORDER: readonly Rarity[] = [
+  'COMMUNE',
+  'INHABITUELLE',
+  'RARE',
+  'EPIQUE',
+  'LEGENDAIRE',
+  'MYTHIQUE',
+];
+
+function sortRarities(rows: Array<{ rarete: Rarity; count: string }>): GeoRarityCount[] {
+  const byRarity = new Map(rows.map((row) => [row.rarete, Number(row.count)]));
+  return RARITY_ORDER.flatMap((rarity) => {
+    const count = byRarity.get(rarity);
+    return count === undefined ? [] : [{ rarity, count }];
+  });
+}
+
+function totalOf(rows: GeoRarityCount[]): number {
+  return rows.reduce((sum, row) => sum + row.count, 0);
+}
+
+export async function listRegions(): Promise<GeoRegionSummary[]> {
+  const [regions, departmentCounts, communeCounts] = await Promise.all([
+    db.selectFrom('ref_regions').select(['code', 'nom']).orderBy('nom', 'asc').execute(),
+    db
+      .selectFrom('ref_departements')
+      .select(['code_region'])
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .groupBy('code_region')
+      .execute(),
+    db
+      .selectFrom('ref_communes')
+      .select(['code_region', 'rarete'])
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .groupBy(['code_region', 'rarete'])
+      .execute(),
+  ]);
+
+  const departmentsByRegion = new Map(
+    departmentCounts.map((row) => [row.code_region, Number(row.count)]),
+  );
+  const raritiesByRegion = new Map<string, Array<{ rarete: Rarity; count: string }>>();
+  for (const row of communeCounts) {
+    const list = raritiesByRegion.get(row.code_region) ?? [];
+    list.push({ rarete: row.rarete, count: row.count });
+    raritiesByRegion.set(row.code_region, list);
+  }
+
+  return regions.map((region) => {
+    const byRarity = sortRarities(raritiesByRegion.get(region.code) ?? []);
+    return {
+      code: region.code,
+      nom: region.nom,
+      departments: departmentsByRegion.get(region.code) ?? 0,
+      communes: totalOf(byRarity),
+      byRarity,
+    };
+  });
+}
+
+export async function loadRegion(code: string): Promise<GeoRegionDetail> {
+  const region = await db
+    .selectFrom('ref_regions')
+    .select(['code', 'nom'])
+    .where('code', '=', code)
+    .executeTakeFirst();
+
+  if (region === undefined) {
+    throw new HttpError(404, 'REGION_NOT_FOUND', "Cette région n'existe pas dans le référentiel.");
+  }
+
+  const [departments, communeCounts, topCommunes] = await Promise.all([
+    db
+      .selectFrom('ref_departements')
+      .select(['code', 'nom', 'population'])
+      .where('code_region', '=', code)
+      .orderBy('nom', 'asc')
+      .execute(),
+    db
+      .selectFrom('ref_communes')
+      .select(['code_departement', 'rarete'])
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('code_region', '=', code)
+      .groupBy(['code_departement', 'rarete'])
+      .execute(),
+    db
+      .selectFrom('ref_communes')
+      .select(['code_insee', 'nom', 'population', 'rarete', 'score_base'])
+      .where('code_region', '=', code)
+      .orderBy('score_base', 'desc')
+      .orderBy('code_insee', 'asc')
+      .limit(10)
+      .execute(),
+  ]);
+
+  const byDepartment = new Map<string, Array<{ rarete: Rarity; count: string }>>();
+  for (const row of communeCounts) {
+    const list = byDepartment.get(row.code_departement) ?? [];
+    list.push({ rarete: row.rarete, count: row.count });
+    byDepartment.set(row.code_departement, list);
+  }
+
+  const departmentSummaries = departments.map((department) => {
+    const byRarity = sortRarities(byDepartment.get(department.code) ?? []);
+    return {
+      code: department.code,
+      nom: department.nom,
+      population: department.population,
+      communes: totalOf(byRarity),
+      byRarity,
+    };
+  });
+
+  return {
+    code: region.code,
+    nom: region.nom,
+    byRarity: communeCounts.length === 0 ? [] : sortRarities(communeCounts),
+    departments: departmentSummaries,
+    topCommunes: topCommunes.map(toCommune),
+  };
+}
+
+export async function loadDepartment(code: string): Promise<GeoDepartmentDetail> {
+  const department = await db
+    .selectFrom('ref_departements')
+    .select(['code', 'nom', 'population', 'code_region'])
+    .where('code', '=', code)
+    .executeTakeFirst();
+
+  if (department === undefined) {
+    throw new HttpError(
+      404,
+      'DEPARTEMENT_NOT_FOUND',
+      "Ce département n'existe pas dans le référentiel.",
+    );
+  }
+
+  const [region, rarityRows, topCommunes, neighbours] = await Promise.all([
+    db
+      .selectFrom('ref_regions')
+      .select(['code', 'nom'])
+      .where('code', '=', department.code_region)
+      .executeTakeFirst(),
+    db
+      .selectFrom('ref_communes')
+      .select(['rarete'])
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('code_departement', '=', code)
+      .groupBy('rarete')
+      .execute(),
+    db
+      .selectFrom('ref_communes')
+      .select(['code_insee', 'nom', 'population', 'rarete', 'score_base'])
+      .where('code_departement', '=', code)
+      .orderBy('score_base', 'desc')
+      .orderBy('code_insee', 'asc')
+      .limit(20)
+      .execute(),
+    db
+      .selectFrom('ref_departements')
+      .select(['code', 'nom'])
+      .where('code_region', '=', department.code_region)
+      .where('code', '!=', code)
+      .orderBy('nom', 'asc')
+      .execute(),
+  ]);
+
+  if (region === undefined) {
+    throw new HttpError(404, 'REGION_NOT_FOUND', 'La région de ce département est absente.');
+  }
+
+  return {
+    code: department.code,
+    nom: department.nom,
+    population: department.population,
+    region,
+    byRarity: sortRarities(rarityRows),
+    topCommunes: topCommunes.map(toCommune),
+    neighbours,
+  };
+}
+
+function toCommune(row: {
+  code_insee: string;
+  nom: string;
+  population: number;
+  rarete: Rarity;
+  score_base: number;
+}): GeoCommune {
+  return {
+    code: row.code_insee,
+    nom: row.nom,
+    population: row.population,
+    rarity: row.rarete,
+    score: row.score_base,
+  };
+}
+
+/** Les codes des pages géographiques, pour le sitemap : deux colonnes, aucune jointure. */
+export async function listGeoIndex(): Promise<{
+  regions: Array<{ code: string }>;
+  departements: Array<{ code: string }>;
+}> {
+  const [regions, departements] = await Promise.all([
+    db.selectFrom('ref_regions').select('code').orderBy('code', 'asc').execute(),
+    db.selectFrom('ref_departements').select('code').orderBy('code', 'asc').execute(),
+  ]);
+
+  return { regions, departements };
+}

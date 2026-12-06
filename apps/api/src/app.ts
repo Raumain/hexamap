@@ -17,6 +17,7 @@ import { blasonRoutes } from './routes/blasons';
 import { cardRoutes } from './routes/cards';
 import { chargeRoutes } from './routes/charges';
 import { friendRoutes } from './routes/friends';
+import { geoRoutes } from './routes/geo';
 import { importStatusRoutes } from './routes/import-status';
 import { marketRoutes } from './routes/market';
 import { notificationRoutes } from './routes/notifications';
@@ -55,6 +56,7 @@ const productionOrigins = new Set<string>([
 function buildPublicRoutes(provider: PaymentProvider) {
   return new Elysia({ prefix: '/api/v1' })
     .use(playerRoutes)
+    .use(geoRoutes)
     .use(palmaresArchiveRoutes)
     .use(shopWebhookRoutes(provider));
 }

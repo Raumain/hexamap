@@ -1,0 +1,116 @@
+import type { Rarity } from '@hexamap/shared';
+import { queryOptions } from '@tanstack/react-query';
+import { api } from './api';
+import { isApiErrorValue } from './tickets';
+
+/**
+ * Les pages géographiques, lues par des routes **publiques**. Aucune donnée de
+ * joueur : le référentiel, ses compteurs et le barème. Le classement des
+ * communes est celui du serveur (`score_base`), jamais un tri du navigateur.
+ */
+
+export interface GeoRarityCount {
+  rarity: Rarity;
+  count: number;
+}
+
+export interface GeoCommune {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+}
+
+export interface GeoDepartmentSummary {
+  code: string;
+  nom: string;
+  population: number;
+  communes: number;
+  byRarity: GeoRarityCount[];
+}
+
+export interface GeoRegionSummary {
+  code: string;
+  nom: string;
+  departments: number;
+  communes: number;
+  byRarity: GeoRarityCount[];
+}
+
+export interface GeoRegionDetail {
+  code: string;
+  nom: string;
+  byRarity: GeoRarityCount[];
+  departments: GeoDepartmentSummary[];
+  topCommunes: GeoCommune[];
+}
+
+export interface GeoDepartmentDetail {
+  code: string;
+  nom: string;
+  population: number;
+  region: { code: string; nom: string };
+  byRarity: GeoRarityCount[];
+  topCommunes: GeoCommune[];
+  neighbours: Array<{ code: string; nom: string }>;
+}
+
+const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
+
+function messageOf(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'value' in error) {
+    const body = (error as { value: unknown }).value;
+    if (isApiErrorValue(body)) return body.message;
+  }
+  if (isApiErrorValue(error)) return error.message;
+  return FALLBACK_MESSAGE;
+}
+
+export async function fetchRegions(): Promise<GeoRegionSummary[]> {
+  const { data, error } = await api.api.v1.geo.regions.get();
+  if (error) throw new Error(messageOf(error));
+  if (data && typeof data === 'object' && 'regions' in data) return data.regions;
+  throw new Error(FALLBACK_MESSAGE);
+}
+
+export async function fetchRegion(code: string): Promise<GeoRegionDetail> {
+  const { data, error } = await api.api.v1.geo.regions({ code }).get();
+  if (error) throw new Error(messageOf(error));
+  if (data && typeof data === 'object' && 'departments' in data) return data;
+  throw new Error(FALLBACK_MESSAGE);
+}
+
+export async function fetchDepartement(code: string): Promise<GeoDepartmentDetail> {
+  const { data, error } = await api.api.v1.geo.departements({ code }).get();
+  if (error) throw new Error(messageOf(error));
+  if (data && typeof data === 'object' && 'neighbours' in data) return data;
+  throw new Error(FALLBACK_MESSAGE);
+}
+
+export function regionsQueryOptions() {
+  return queryOptions({
+    queryKey: ['geo', 'regions'] as const,
+    queryFn: fetchRegions,
+    staleTime: 300_000,
+    retry: false,
+  });
+}
+
+export function regionQueryOptions(code: string) {
+  return queryOptions({
+    queryKey: ['geo', 'region', code] as const,
+    queryFn: () => fetchRegion(code),
+    staleTime: 300_000,
+    retry: false,
+  });
+}
+
+export function departementQueryOptions(code: string) {
+  return queryOptions({
+    queryKey: ['geo', 'departement', code] as const,
+    queryFn: () => fetchDepartement(code),
+    staleTime: 300_000,
+    retry: false,
+  });
+}
