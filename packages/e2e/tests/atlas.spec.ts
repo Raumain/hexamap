@@ -754,3 +754,37 @@ test('atlas — le Cadastre transmet la commune à l’Atlas', async ({ page }) 
     /\/atlas\?.*commune=E2E-C-RARE-0/,
   );
 });
+
+// Phase 52 « l'objectif ouvre le département » — le panneau nommait un
+// département mais renvoyait au Cadastre, qui ne montre que les cartes
+// possédées : y chercher des communes manquantes ne pouvait jamais rien rendre.
+// L'action ouvre désormais le département dans L'Atlas (`openDepartement`), et
+// « Aller au Relevé » reste le seul chemin vers des cartes neuves. Le panneau ne
+// porte aucun lien vers Le Comptoir : on n'y cherche pas une commune manquante.
+
+test('atlas — l’objectif ouvre le département et mène au Relevé', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.goto('/atlas');
+
+  const panel = page.getByRole('region', { name: /Prochain objectif|Point de départ/ });
+  await expect(panel).toBeVisible();
+
+  const openMissing = panel.getByRole('button', { name: 'Voir les communes manquantes' });
+  await expect(openMissing).toBeVisible();
+
+  const links = panel.getByRole('link');
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toHaveAttribute('href', '/releve');
+  await expect(links.first()).toHaveText('Aller au Relevé');
+
+  await openMissing.click();
+
+  const params = new URL(page.url()).searchParams;
+  expect(params.get('departement'), 'L’action ouvre le département dans L’Atlas').toMatch(
+    /^E2E-D[12]$/,
+  );
+  await expect(levelTitle(page)).toHaveText(/^Département E2E [AB]$/);
+  // La table du département est celle qui dit « Manquante », là où le Cadastre
+  // ne montre que le possédé.
+  await expect(equivalentTable(page).getByText('Manquante').first()).toBeVisible();
+});

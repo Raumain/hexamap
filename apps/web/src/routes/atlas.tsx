@@ -692,7 +692,7 @@ function AtlasBoard() {
 
       {summary !== undefined && !isEmptyNational ? (
         <div className="space-y-6">
-          <ObjectivePanel summary={summary} />
+          <ObjectivePanel summary={summary} onOpenDepartement={openDepartement} />
 
           <AtlasMap
             svgRef={mapSvgRef}
@@ -800,48 +800,91 @@ function completeCount(
   ).length;
 }
 
-/** Le département incomplet dont il manque le moins de communes, ou `null`
- *  quand tous les départements chargés sont complets. Aucune requête : la
- *  réponse est déjà dans `summary.departements`. */
-function nextObjective(
-  departements: readonly AtlasSummaryDepartement[],
-): AtlasSummaryDepartement | null {
-  let target: AtlasSummaryDepartement | null = null;
+/** L'objectif retenu et sa nature : `started` dit si le joueur possède déjà au
+ *  moins une commune du département, donc si l'objectif est une progression ou
+ *  un simple point de départ. */
+interface AtlasObjective {
+  departement: AtlasSummaryDepartement;
+  started: boolean;
+}
+
+/** Le département incomplet à viser, ou `null` quand tous les départements
+ *  chargés sont complets. Un département où le joueur a déjà commencé
+ *  (`communesOwned > 0`) passe devant : viser un département vide ne mène à
+ *  aucune carte manquante identifiable. S'il n'a commencé nulle part, le plus
+ *  petit département sert de point de départ. À égalité, le premier rencontré
+ *  gagne. Aucune requête : la réponse est déjà dans `summary.departements`. */
+function nextObjective(departements: readonly AtlasSummaryDepartement[]): AtlasObjective | null {
+  let started: AtlasObjective | null = null;
   let missingBest = Number.POSITIVE_INFINITY;
+  let fallback: AtlasObjective | null = null;
+  let totalBest = Number.POSITIVE_INFINITY;
+
   for (const departement of departements) {
     if (departement.communesTotal <= 0) continue;
     const missing = departement.communesTotal - departement.communesOwned;
-    if (missing <= 0 || missing >= missingBest) continue;
-    missingBest = missing;
-    target = departement;
+    if (missing <= 0) continue;
+
+    if (departement.communesOwned > 0) {
+      if (missing >= missingBest) continue;
+      missingBest = missing;
+      started = { departement, started: true };
+      continue;
+    }
+
+    if (departement.communesTotal >= totalBest) continue;
+    totalBest = departement.communesTotal;
+    fallback = { departement, started: false };
   }
-  return target;
+
+  return started ?? fallback;
 }
 
 /** Le panneau d'objectifs : le prochain département à compléter, les deux
- *  compteurs de complétude et le lien vers les cartes manquantes du Cadastre. */
-function ObjectivePanel({ summary }: { summary: AtlasSummary }) {
+ *  compteurs de complétude, l'ouverture de ce département dans L'Atlas et le
+ *  chemin vers la seule source de cartes neuves, Le Relevé. */
+function ObjectivePanel({
+  summary,
+  onOpenDepartement,
+}: {
+  summary: AtlasSummary;
+  onOpenDepartement: (departement: OpenDepartement) => void;
+}) {
   const target = nextObjective(summary.departements);
+  const departement = target?.departement ?? null;
   return (
     <section
       aria-labelledby="atlas-objectif-titre"
       className="rounded-sheet border border-brass/40 bg-cabinet-raised p-5 md:p-6"
     >
       <h3 id="atlas-objectif-titre" className="font-display text-xl font-semibold text-vellum">
-        {ATLAS_OBJECTIVE.title}
+        {target?.started === false ? ATLAS_OBJECTIVE.startTitle : ATLAS_OBJECTIVE.title}
       </h3>
       <p className="mt-2 text-sm leading-relaxed text-vellum/70">
-        {target === null
+        {departement === null || target === null
           ? ATLAS_OBJECTIVE.complete
-          : ATLAS_OBJECTIVE.missing(target.nom, target.communesOwned, target.communesTotal)}
+          : target.started
+            ? ATLAS_OBJECTIVE.missing(
+                departement.nom,
+                departement.communesOwned,
+                departement.communesTotal,
+              )
+            : ATLAS_OBJECTIVE.start(departement.nom, departement.communesTotal)}
       </p>
-      {target === null ? null : (
+      {departement === null ? null : (
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
           <span className="tabular-nums">
-            {coveragePercent(target.communesOwned, target.communesTotal)}
+            {coveragePercent(departement.communesOwned, departement.communesTotal)}
           </span>
-          <Link to="/collection" search={{ q: target.code }} className={linkClass}>
-            {ATLAS_OBJECTIVE.cadastreLink}
+          <button
+            type="button"
+            onClick={() => onOpenDepartement(departement)}
+            className={linkClass}
+          >
+            {ATLAS_OBJECTIVE.openMissing}
+          </button>
+          <Link to="/releve" className={linkClass}>
+            {ATLAS_OBJECTIVE.releveLink}
           </Link>
         </p>
       )}

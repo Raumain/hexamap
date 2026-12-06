@@ -498,7 +498,7 @@ tous reproduits puis corrigés :
    reste sans remplissage. Une cinquième ligne de légende dit la teinte.
 
 **Mesuré après correctifs.** `ci:check` et `bun test packages/spec` : **848 pass, 0 fail**. Banc E2E
-complet sur base neuve : **181 cas, 0 échec** (176 avant les cinq cas neufs de l'Atlas). Captures relues :
+complet sur base neuve : **182 cas, 0 échec** (176 avant les six cas neufs de l'Atlas). Captures relues :
 `atlas-zone-ouverte-1280.png` (département teinté, contour de laiton, communes visibles),
 `cadastre-lien-1280.png` (lien sous la planche, dans la piste), `cadastre-rue-1280.png` (aucun lien
 sur une rue) et `cadastre-lien-390.png` (lien dans la ligne de métadonnées, sans débordement).
@@ -560,6 +560,20 @@ rendait la salle inutilisable. Les quatre navigations internes de L'Atlas (`open
 donc la position de lecture, et le recadrage de la carte reste porté par le `viewBox`, jamais par la
 fenêtre. Deux cas E2E mesurent `window.scrollY` avant et après un clic — l'un depuis la table,
 l'autre depuis un tracé — et exigent un écart inférieur à 4 px.
+
+**L'objectif vise un département entamé, et mène quelque part.** La règle d'origine retenait le
+département dont il manquait le moins de communes, **sans regarder si le joueur y possédait quoi que
+ce soit** : le plus petit département de France gagnait toujours, même jamais touché. Désormais,
+parmi les départements incomplets, seuls ceux où le joueur possède **au moins une commune** sont
+candidats, et le plus proche de la complétude l'emporte. Quand il n'a rien nulle part, le panneau
+change de titre (« Point de départ ») au lieu de faire croire à une progression entamée.
+
+Le lien « Chercher les communes manquantes au Cadastre » était un contresens : le Cadastre ne montre
+que les cartes **possédées**, donc les manquantes n'y sont jamais. Il devient un bouton « Voir les
+communes manquantes » qui **ouvre le département dans L'Atlas** — là où la table nomme chaque
+commune absente — et un lien « Aller au Relevé », seule source de cartes neuves. Rien vers Le
+Comptoir : la salle ne cherche que les annonces ouvertes, aucun filtre par commune, elle ne peut pas
+cibler une manquante. Capturé : `atlas-objectif-panneau.png` et sa version 390 px.
 
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait

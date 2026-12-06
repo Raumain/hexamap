@@ -75,22 +75,31 @@ export function regionSummary(nom: string, departements: number, owned: number):
 }
 
 /**
- * Les libellés du panneau « Prochain objectif » de L'Atlas : le département
- * incomplet le plus proche d'être complet, et les deux compteurs de complétude.
+ * Les libellés du panneau d'objectif de L'Atlas : le département incomplet le
+ * plus proche d'être complet, et les deux compteurs de complétude.
  * Aucune requête : tout se déduit de `summary.departements` et `summary.regions`.
+ *
+ * `startTitle` et `start` sont le cas du compte neuf : aucun département
+ * n'accueille encore une commune possédée, donc l'objectif ne peut pas se lire
+ * comme une progression entamée — le plus petit département est un point de
+ * départ, et la phrase le dit.
  */
 export const ATLAS_OBJECTIVE = {
   title: 'Prochain objectif',
+  startTitle: 'Point de départ',
   missing: (nom: string, owned: number, total: number) => {
     const missing = total - owned;
     const communeLabel = missing > 1 ? 'communes' : 'commune';
     return `Il vous manque ${missing} ${communeLabel} dans ${nom} (${owned} / ${total}).`;
   },
+  start: (nom: string, total: number) =>
+    `Vous n’avez encore aucune commune : le plus petit département, ${nom} (${total} ${total > 1 ? 'communes' : 'commune'}), est un point de départ.`,
   complete:
     'Tous vos départements chargés sont complets : aucune commune ne vous manque, la France est couverte.',
   departements: (done: number, total: number) => `${done} / ${total} départements complets`,
   regions: (done: number, total: number) => `${done} / ${total} régions complètes`,
-  cadastreLink: 'Chercher les communes manquantes au Cadastre',
+  openMissing: 'Voir les communes manquantes',
+  releveLink: 'Aller au Relevé',
 } as const;
 
 /** Un compteur de partage : sa clé, son libellé de tuile et ses deux noms. */
