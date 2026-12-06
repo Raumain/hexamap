@@ -552,8 +552,10 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
 - **La Sonnette ne pousse qu'un événement : le retour d'une charge.** `push` affiche le corps
   français reçu et `notificationclick` focalise l'onglet existant de la même origine ou en ouvre
   un. Aucun autre événement — vente, médaille, offre de troc — n'est poussé : ceux-là restent
-  dans Le Guichet. Le worker n'appelle **ni** `skipWaiting` **ni** `clients.claim`, donc
-  l'invitation de mise à jour reste le seul chemin.
+  dans Le Guichet. Le worker n'appelle `skipWaiting` que sur le message `SKIP_WAITING` posté par
+  le client quand le joueur clique « Recharger », et `clients.claim` seulement sur cette même voie
+  d'activation : au premier chargement rien n'est réclamé, et l'invitation de mise à jour reste le
+  seul chemin.
 - **Les clés VAPID appartiennent à l'exploitant, jamais au dépôt.** `bun run --cwd apps/api
   vapid:generate` (`apps/api/src/scripts/vapid.ts`) imprime une paire sur la sortie standard et
   **n'écrit aucun fichier** ; l'exploitant la dépose dans `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
