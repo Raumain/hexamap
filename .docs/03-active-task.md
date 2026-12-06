@@ -5,6 +5,34 @@
 
 ---
 
+# Phase 52 — L'Atlas au centre
+
+**Statut : livrée sur `feat/atlas-central`, non commitée.**
+
+**Ce que la phase ajoute.** Trois lots qui ne demandent **ni migration, ni table, ni colonne** :
+le catalogue des médailles gagne quatre primes de territoire, le calcul les nourrit depuis
+`user_cards`, et L'Atlas devient l'écran d'objectifs — le prochain département à compléter, les
+compteurs de complétude et le lien vers les cartes manquantes du Cadastre.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le domaine | `packages/shared/src/achievements.ts` : métriques `communesOwned`, `ruesOwned` ; médailles `COLLECTION_COMMUNES_25` (60), `COLLECTION_COMMUNES_150` (180), `COLLECTION_RUES_25` (60), `COLLECTION_RUES_150` (180) |
+| 2 | le calcul | `apps/api/src/services/achievements.ts` : deux `count(ref_code).distinct()` filtrés par catégorie, sur le modèle de `regionsOwned`, sans jointure sur le référentiel |
+| 3 | L'Atlas au centre | `apps/web/src/routes/atlas.tsx` (panneau « Prochain objectif »), `apps/web/src/content/atlas.ts` (libellés) — **aucune requête neuve**, tout se déduit de `summary.departements[]` et `summary.regions[]` |
+
+**L'invariant économique change, et c'est décidé.** Le catalogue ne vaut plus exactement un
+`PACK_6000` : 37 médailles pour 6 000 écus deviennent **41 médailles pour 6 480 écus**, soit 8 %
+au-dessus du plus gros pack. L'écart est volontaire — une médaille de territoire se collectionne,
+elle ne s'achète pas ; un pack qui donnerait le catalogue complet rendrait la chasse au territoire
+achetable. `ACHIEVEMENT_PAYOUT_TOTAL` reste calculé par `reduce`, jamais codé en dur.
+
+**Deux assertions réécrites, aucune affaiblie — le contrat change.**
+`packages/spec/src/achievements.spec.ts` passe à « 41 entrées » et « 6 480 écus », avec les quatre
+nouvelles lignes du tableau attendu ; `packages/spec/src/packs.spec.ts` asserte que `PACK_6000`
+reste à 6 000 et que le catalogue lui est **strictement supérieur**. Aucun autre cas n'a bougé.
+
+---
+
 # Phase 51 — Les pages géographiques (base `main`)
 
 **Statut : livrée sur `feat/seo-pages-geo`, non fusionnée.**
@@ -400,6 +428,58 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-06 — L'Atlas au centre, quatre médailles de territoire
+
+Branche `feat/atlas-central`, qui porte déjà les deux lots précédents (non commitée).
+
+**La demande tenait en une phrase : L'Atlas doit dire quoi faire ensuite.** Il montrait où l'on
+est ; il montre désormais ce qui manque. Le panneau « Prochain objectif » nomme le département
+incomplet dont il manque le moins de communes — « Il vous manque 12 communes dans le Finistère
+(34 / 46). » — avec son pourcentage de couverture, les deux compteurs de complétude
+(`départements complets` / `régions complètes`) et un lien vers
+`/collection?q=<code>` pour aller les chercher. **Aucune requête neuve** : `summary.departements[]`
+porte déjà `communesOwned` et `communesTotal`, et `summary.regions[]` la même paire. Le panneau se
+place après l'en-tête et avant la carte, donc la descente garde son titre à focus et son recadrage.
+
+**Le catalogue gagne quatre médailles, et son total change de nature.** `communesOwned` et
+`ruesOwned` rejoignent les métriques, calculées en deux `count(ref_code).distinct()` filtrés par
+catégorie — mêmes requêtes que `regionsOwned`, aucune jointure sur le référentiel, les doublons ne
+gonflent rien. Quatre primes `COLLECTION` de 60, 180, 60 et 180 écus portent le catalogue de 37 à
+**41 médailles** et de 6 000 à **6 480 écus**. L'invariant du §2.8 change avec lui : le catalogue ne
+vaut plus exactement un `PACK_6000`, il le dépasse de 8 %, parce qu'une médaille de territoire se
+collectionne et ne s'achète pas.
+
+**Deux assertions de spec réécrites, aucune supprimée.** C'est le contrat qui bouge, pas le test qui
+gêne : `achievements.spec.ts` passe à « 41 entrées » et « 6 480 écus », avec les quatre lignes
+ajoutées au tableau attendu (clé, seuil, montant) ; `packs.spec.ts` garde `PACK_6000 === 6000` et
+asserte que le catalogue lui est strictement supérieur. Chaque réécriture porte son commentaire.
+
+**Mesuré dans Docker.** `bun run typecheck` vert sur les six workspaces. `bun test packages/spec` :
+**848 pass, 0 fail**, 6 276 `expect()`, 53 fichiers — quatre cas neufs (un par médaille du tableau
+attendu), aucun cas retiré. p95 du résumé d'Atlas **50,6 ms** pour un seuil de 200 ms.
+
+**La porte et le banc, joués après les trois lots.** `ci:check` vert aux cinq étapes — lint,
+typecheck, base préparée, **846 spécifications** sur 52 fichiers, 0 échec (2 cas de mesure de
+charge en sus), p95 du résumé d'Atlas **15,8 ms** pour un seuil de 200 ms, charge d'un département
+de 900 communes à 360 927 octets. Banc E2E complet sur base neuve (`down -v`, `up -d --build`) :
+**176 cas, 0 échec, 0 instable** — `chromium` 119, `pwa` 7, `Pixel 7` 25, `iPhone 13` 25.
+
+**Vérifié dans un navigateur (règle 10).** Deux captures relues,
+`.docs/sessions/atlas-central/captures/atlas-objectif-1280.png` et `atlas-objectif-390.png` : le
+panneau nomme « Il vous manque 1 commune dans Département E2E B (5 / 6) », affiche 83,3 %, le lien
+vers les cartes manquantes et les deux compteurs (`1 / 3 départements complets`,
+`1 / 3 régions complètes`). À 390 px, le rail devient la barre à quatre onglets — Relevé · Cadastre ·
+Planche · **Atlas** — et « Plus » porte Le Comptoir ; le panneau se replie sans débordement
+horizontal. La carte est vide dans le banc parce que ses fixtures n'ont pas de `path_d` : c'est une
+limite du référentiel E2E, pas de la phase, et le tracé réel est couvert par les cas d'Atlas.
+
+**Ce que la phase ne fait pas.** Elle n'ajoute pas de médaille « un département complété » : la
+seule définition déductible des données (`communesOwned === communesTotal`) demande de posséder
+jusqu'à 900 communes, et la compter exigerait une jointure sur les 34 900 lignes du référentiel à
+chaque évaluation de médaille. L'objectif est donc **affiché** par l'Atlas, sans prime, et les
+primes de territoire portent sur les compteurs de communes et de rues possédées.
+
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait
 
