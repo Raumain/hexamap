@@ -17,6 +17,7 @@ export const ATLAS_ROOM = {
   legendFillet: 'Filet de laiton : région possédée, ou cadre de l’entité ouverte.',
   legendOpen: 'Teinte indigo : l’entité ouverte, dont les enfants restent visibles.',
   legendContour: 'Aplat vert : part des communes couvertes d’un département.',
+  legendSelection: 'Anneau clair : la commune sélectionnée, sans changer son remplissage.',
   nationalTitle: 'La France entière',
   tableCaption: 'Table équivalente de la carte',
   columnEntity: 'Entité',
@@ -28,6 +29,11 @@ export const ATLAS_ROOM = {
   openRegion: 'Ouvrir les départements de ',
   openDepartment: 'Ouvrir les communes de ',
   openCommune: 'Voir la commune au Cadastre : ',
+  selectCommune: 'Sélectionner la commune sur la carte : ',
+  selectedCommune: (nom: string, owned: number) =>
+    owned > 0
+      ? `Commune sélectionnée : ${nom} — possédée (${owned === 1 ? '1 exemplaire' : `${owned} exemplaires`}).`
+      : `Commune sélectionnée : ${nom} — manquante.`,
   openDepartmentAtCadastre: 'Voir les cartes au Cadastre : ',
   backToNational: 'Revenir à la France entière',
   backToRegion: (nom: string) => `Revenir à la région ${nom}`,

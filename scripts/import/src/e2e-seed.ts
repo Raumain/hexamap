@@ -31,30 +31,74 @@ interface SeedPolygon {
   coordinates: number[][][];
 }
 
-/**
- * Quadrilatère **métropolitain** déterministe : 0,04° de côté, posé sur une
- * trame au pas de 0,05° autour de 2,0 °E / 47,0 °N. Deux entités ne se
- * chevauchent donc jamais, et deux semis produisent exactement la même
- * géométrie — donc le même `path_d`. Aucun aléatoire, aucune géométrie
- * d'outre-mer : le banc doit pouvoir mesurer l'atlas.
- */
-function seedPolygon(index: number): SeedPolygon {
-  const lon = 2 + (index % 20) * 0.05;
-  const lat = 47 + Math.floor(index / 20) * 0.05;
-  const half = 0.02;
+/** Demi-côté du quadrilatère d'une région ou d'un département, en degrés. */
+const ENTITY_HALF = 0.02;
 
+/** Marge intérieure d'une commune dans le cadre de son département, en degrés. */
+const COMMUNE_MARGIN = 0.0035;
+
+/** Écart entre deux communes voisines du même département, en degrés. */
+const COMMUNE_GAP = 0.003;
+
+/** Demi-cellule d'une commune dans la grille 2 × 3 de son département, en degrés. */
+const COMMUNE_HALF_LON = 0.0045;
+const COMMUNE_HALF_LAT = 0.0075;
+
+/** Centre d'une entité sur la trame du banc : pas de 0,05° depuis 2,0 °E / 47,0 °N. */
+function frameCenter(index: number): { lon: number; lat: number } {
+  return { lon: 2 + (index % 20) * 0.05, lat: 47 + Math.floor(index / 20) * 0.05 };
+}
+
+/** Quadrilatère fermé, déterministe : mêmes nombres, même `path_d`. */
+function quad(lon: number, lat: number, halfLon: number, halfLat: number): SeedPolygon {
   return {
     type: 'Polygon',
     coordinates: [
       [
-        [lon - half, lat - half],
-        [lon + half, lat - half],
-        [lon + half, lat + half],
-        [lon - half, lat + half],
-        [lon - half, lat - half],
+        [lon - halfLon, lat - halfLat],
+        [lon + halfLon, lat - halfLat],
+        [lon + halfLon, lat + halfLat],
+        [lon - halfLon, lat + halfLat],
+        [lon - halfLon, lat - halfLat],
       ],
     ],
   };
+}
+
+/**
+ * Quadrilatère **métropolitain** déterministe : 0,04° de côté, posé sur la
+ * trame au pas de 0,05°. Les régions et les départements ne se chevauchent donc
+ * jamais, et deux semis produisent exactement la même géométrie — donc le même
+ * `path_d`. Aucun aléatoire, aucune géométrie d'outre-mer : le banc doit
+ * pouvoir mesurer l'atlas.
+ */
+function seedPolygon(index: number): SeedPolygon {
+  const center = frameCenter(index);
+  return quad(center.lon, center.lat, ENTITY_HALF, ENTITY_HALF);
+}
+
+/**
+ * Quadrilatère d'une commune, **imbriqué** dans celui de son département — la
+ * réalité du référentiel de production, où le `path_d` d'une commune tombe à
+ * l'intérieur de son département. Les six communes d'un département forment une
+ * grille régulière de 2 lignes × 3 colonnes, à `COMMUNE_MARGIN` des bords et à
+ * `COMMUNE_GAP` les unes des autres : aucune ne déborde du cadre, aucune n'en
+ * chevauche une autre. `district` désigne le département (indices 2 et 3 de
+ * `seedPolygon`), `cell` la case dans la grille (0 à 5, ligne par trois).
+ */
+function communePolygon(district: number, cell: number): SeedPolygon {
+  const departement = frameCenter(2 + district);
+  const westLon = departement.lon - ENTITY_HALF;
+  const southLat = departement.lat - ENTITY_HALF;
+  const column = cell % 3;
+  const row = Math.floor(cell / 3);
+
+  const lon =
+    westLon + COMMUNE_MARGIN + COMMUNE_HALF_LON + column * (2 * COMMUNE_HALF_LON + COMMUNE_GAP);
+  const lat =
+    southLat + COMMUNE_MARGIN + COMMUNE_HALF_LAT + row * (2 * COMMUNE_HALF_LAT + COMMUNE_GAP);
+
+  return quad(lon, lat, COMMUNE_HALF_LON, COMMUNE_HALF_LAT);
 }
 
 /** `geom` et `path_d` d'une entité : le tracé vient du module pur, jamais d'ici. */
@@ -69,6 +113,20 @@ function seedAtlas(index: number, level: AtlasLevel): { geom: SeedPolygon; path_
   // La colonne est `jsonb` : c'est l'objet GeoJSON qui est passé, jamais sa
   // sérialisation — une chaîne serait stockée comme *chaîne jsonb*, et la
   // géométrie deviendrait illisible pour l'étape atlas.
+  return { geom: geometry, path_d: pathD };
+}
+
+/** `geom` et `path_d` d'une commune : son tracé est imbriqué dans son département. */
+function seedCommuneAtlas(district: number, cell: number): { geom: SeedPolygon; path_d: string } {
+  const geometry = communePolygon(district, cell);
+  const pathD = geometryToPathD(geometry, 'COMMUNE');
+
+  if (pathD === null) {
+    throw new Error(
+      `[e2e] géométrie de commune non projetable (district ${district}, case ${cell})`,
+    );
+  }
+
   return { geom: geometry, path_d: pathD };
 }
 
@@ -121,7 +179,9 @@ try {
         // être mesuré (le blason est une zone réservée de la composition).
         blason_url: `/blasons/communes/${codeInsee}.svg`,
         blason_credit: 'CC0 · Fixture E2E · Hexamap',
-        ...seedAtlas(4 + rarityIndex * 2 + district, 'COMMUNE'),
+        // La géométrie est **imbriquée** dans celle du département : la case de
+        // la grille 2 × 3 suit la rareté (0 à 5), le district choisit le cadre.
+        ...seedCommuneAtlas(district, rarityIndex),
       };
     }),
   );

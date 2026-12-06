@@ -498,10 +498,38 @@ tous reproduits puis corrigés :
    reste sans remplissage. Une cinquième ligne de légende dit la teinte.
 
 **Mesuré après correctifs.** `ci:check` et `bun test packages/spec` : **848 pass, 0 fail**. Banc E2E
-complet sur base neuve : **176 cas, 0 échec**. Captures relues :
+complet sur base neuve : **177 cas, 0 échec** (176 avant le cas neuf de sélection). Captures relues :
 `atlas-zone-ouverte-1280.png` (département teinté, contour de laiton, communes visibles),
 `cadastre-lien-1280.png` (lien sous la planche, dans la piste), `cadastre-rue-1280.png` (aucun lien
 sur une rue) et `cadastre-lien-390.png` (lien dans la ligne de métadonnées, sans débordement).
+
+**La commune devient sélectionnable (2026-12-06).** Le titulaire ne reconnaissait pas la commune
+qu'il venait de cliquer : au niveau département, son nom était un **lien vers le Cadastre** — cliquer
+changeait de salle — et les tracés de commune ne portaient aucun gestionnaire. Il n'existait donc
+aucun état de sélection. Désormais :
+- cliquer un tracé **ou** le nom d'une commune la sélectionne ; un second clic la désélectionne, et
+  tout changement de niveau remet la sélection à zéro ;
+- la commune sélectionnée porte `data-selected="true"` et un **anneau de vélin de 3,5 px**, qui ne
+  touche pas son remplissage : la possession (or pâle ou vélin très clair) reste lisible, l'anneau
+  dit seulement « c'est celle-là » ;
+- une ligne `role="status"` nomme la commune (« Commune sélectionnée : … — possédée (3
+  exemplaires). ») avec l'état que la carte porte déjà, et un lien Cadastre distinct ;
+- la table rejoint les autres niveaux : le nom est un bouton `aria-pressed`, la ligne sélectionnée
+  porte `aria-current`, et un lien « Cadastre » occupe la colonne de couverture. Aucune destination
+  n'est perdue.
+- Une sixième ligne de légende dit l'anneau.
+
+**La fixture du banc était irréaliste, et c'est ce qui a caché le défaut.** `scripts/import/src/e2e-seed.ts`
+posait toutes les entités sur une trame côte à côte (pas de 0,05°) : les communes n'étaient pas
+*dedans* leur département mais **à côté**, donc le zoom du département les coupait, et Playwright
+refusait même de cliquer un tracé hors viewport. Les six communes sont maintenant réparties en
+grille 2 × 3 **dans** le quadrilatère de leur département (marge 0,0035°, écart 0,003°), contrôlé en
+base : 14/14 contenues, 0 chevauchement. Le cas E2E clique désormais un tracé au **vrai pointeur**.
+
+**Mesuré.** `bun test packages/spec` **848 pass, 0 fail** ; `atlas.spec.ts` **16/16**, `geo.spec.ts`
+**2/2** (vérifiés après ré-ensemencement). Captures relues : `atlas-commune-1280.png` et
+`atlas-commune-390.png` — les six communes se lisent dans le département, celle qui est sélectionnée
+porte l'anneau clair, la ligne de statut la nomme et sa ligne de table est surlignée.
 
 
 ### 2026-12-06 — Les pages géographiques, 119 URLs qui portent un fait

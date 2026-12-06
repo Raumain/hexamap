@@ -10,10 +10,13 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 // La fixture `e2e-seed.ts` sème deux régions (`E2E-R1`, `E2E-R2`), deux
 // départements (`E2E-D1`, `E2E-D2`) et six communes par département, toutes
 // pourvues d'un `path_d` : le nombre de tracés égale donc toujours le nombre de
-// lignes de la table nationale. Depuis la phase 50, `drom-fixture.ts` ajoute un
-// groupe d'outre-mer (une région, un département, deux communes), rendu dans un
-// encart : les tracés de l'encart comptent donc aussi, et le niveau national
-// annonce trois régions et trois départements.
+// lignes de la table nationale. Les communes sont **imbriquées** dans le
+// quadrilatère de leur département, comme dans le référentiel de production —
+// sans quoi le cadre du département, calculé sur sa bbox, les exclurait. Depuis
+// la phase 50, `drom-fixture.ts` ajoute un groupe d'outre-mer (une région, un
+// département, deux communes), rendu dans un encart : les tracés de l'encart
+// comptent donc aussi, et le niveau national annonce trois régions et trois
+// départements.
 
 const TABLE_NAME = 'Table équivalente de la carte';
 const NATIONAL_STATUS = /^Niveau national : 3 régions et 3 départements\.$/;
@@ -108,6 +111,9 @@ test('atlas — la commune mène au Cadastre', async ({ page }) => {
   await expect(equivalentTable(page)).toBeVisible();
   await openDepartementA(page);
 
+  // Depuis la phase 52, le nom de la commune **sélectionne** sur la carte : c'est
+  // le lien « Cadastre » de la colonne de couverture qui navigue, comme aux
+  // niveaux national et région. La destination n'a donc pas bougé.
   await page
     .getByRole('link', { name: /Voir la commune au Cadastre/ })
     .first()
@@ -119,6 +125,74 @@ test('atlas — la commune mène au Cadastre', async ({ page }) => {
   const code = new URL(page.url()).searchParams.get('q') ?? '';
   expect(code, 'Le code INSEE a disparu de la requête').toMatch(/^E2E-C-/);
   await expect(page.getByRole('searchbox', { name: 'Recherche' })).toHaveValue(code);
+});
+
+test('atlas — cliquer une commune la sélectionne et la nomme', async ({ page }) => {
+  // La carte du département est un carré aussi large que la colonne de contenu :
+  // sur un viewport de bureau par défaut, son centre tombe sous la ligne de
+  // flottaison et Playwright refuse d'y cliquer. On lui donne de la hauteur.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  await page.goto('/atlas');
+  await expect(equivalentTable(page)).toBeVisible();
+  await openDepartementA(page);
+
+  const communePath = page.locator('svg path[data-entity-code="E2E-C-RARE-0"]');
+  await expect(communePath).toBeAttached();
+  await expect(communePath).not.toHaveAttribute('data-selected', 'true');
+  // Le tracé est armé : c'est ce curseur qui dit au joueur qu'il peut cliquer.
+  await expect(communePath).toHaveCSS('cursor', 'pointer');
+
+  // Le remplissage d'avant : l'anneau ne doit pas l'écraser, la possession reste lisible.
+  const fillBefore = await communePath.evaluate((node) => getComputedStyle(node).fill);
+
+  // Les communes sont imbriquées dans le cadre de leur département, donc le
+  // tracé est entièrement dans le viewBox du zoom : un vrai clic au pointeur
+  // est possible, et c'est lui qu'on éprouve (plus de `dispatchEvent`).
+  await communePath.click();
+
+  await expect(communePath).toHaveAttribute('data-selected', 'true');
+  const selectedStyle = await communePath.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { fill: style.fill, strokeWidth: Number.parseFloat(style.strokeWidth) };
+  });
+  expect(selectedStyle.fill, 'La sélection ne change pas le remplissage').toBe(fillBefore);
+  expect(selectedStyle.strokeWidth, 'L’anneau doit être lisible').toBeGreaterThanOrEqual(3.5);
+
+  // La ligne de statut nomme la commune, avec l'état que la carte porte déjà.
+  const selection = page.getByRole('status').filter({ hasText: 'Commune sélectionnée' });
+  await expect(selection).toContainText('Commune E2E RARE 0');
+  const possession = await communePath.getAttribute('data-possession');
+  await expect(selection).toContainText(possession === 'true' ? /possédée/ : /manquante/);
+
+  // La ligne de la table suit la carte : même commune, même état.
+  const row = equivalentTable(page).getByRole('row', { name: /Commune E2E RARE 0/ });
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(row.getByRole('button', { name: /Commune E2E RARE 0/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  // Le Cadastre reste un lien distinct, et il porte bien le code de la commune.
+  await expect(selection.getByRole('link', { name: 'Cadastre' })).toHaveAttribute(
+    'href',
+    /\/collection\?commune=E2E-C-RARE-0$/,
+  );
+
+  // Un second clic — cette fois sur le nom, dans la table — retire la sélection :
+  // le tracé, la ligne et le statut s'éteignent.
+  await row.getByRole('button', { name: /Commune E2E RARE 0/ }).click();
+  await expect(communePath).not.toHaveAttribute('data-selected', 'true');
+  await expect(row).not.toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
+
+  // Le changement de niveau remet aussi la sélection à zéro.
+  await row.getByRole('button', { name: /Commune E2E RARE 0/ }).click();
+  await expect(communePath).toHaveAttribute('data-selected', 'true');
+  await page.getByRole('button', { name: 'Revenir à la France entière' }).click();
+  await expect(levelTitle(page)).toHaveText('La France entière');
+  await openDepartementA(page);
+  await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'Commune sélectionnée' })).toHaveCount(0);
 });
 
 test('atlas — le département mène au Cadastre', async ({ page }) => {
