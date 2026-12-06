@@ -1536,6 +1536,11 @@ export interface Database {
   Le règlement, lui, ne retient que les ex æquo du sommet (`DayCollection.winners`) : ils touchent
   chacun `PALMARES_DAILY_ECUS` en entier et reçoivent l'or, et il n'existe ni rang 2 ni rang 3
   quotidiens. Le joueur moins bien classé est visible sans jamais être récompensé.
+- **`palmares_settlements.winners` est la source unique des archives publiques.** La route
+  d'archive lit la ligne réglée et ne recalcule rien : une ligne absente vaut `404`, et
+  `settled_at` porte le `lastmod` du sitemap. Le JSON ne conserve que
+  `{ rank, userId, tableauId | cardId, score }` ; le pseudo, les cartes et le badge se joignent
+  à la lecture.
 - **Le badge est unique par `(user_id, period_kind, period_label)`** : la clé primaire porte
   l'idempotence du trophée, et un règlement rejoué ne frappe pas deux fois.
 - **Le règlement d'une période est idempotent** : l'insertion de `palmares_settlements`

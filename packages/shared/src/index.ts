@@ -10,6 +10,7 @@ export * from './exemplaires';
 export * from './notifications';
 export * from './packs';
 export * from './palmares';
+export * from './palmares-archive';
 export * from './payments';
 export * from './postal';
 export * from './pseudo';

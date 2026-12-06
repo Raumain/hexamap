@@ -57,3 +57,39 @@ export function palmaresDayCountLabel(count: number): string {
 export function palmaresPoints(score: number): string {
   return `${pointsFormatter.format(score)} ${PALMARES.pointsSuffix}`;
 }
+
+export const PALMARES_ARCHIVES = {
+  eyebrow: 'LES REGISTRES DU CABINET',
+  title: 'Les archives du Palmarès',
+  subtitle:
+    'Chaque semaine close, telle qu’elle a été réglée : le podium, son score et ses quatre lieux.',
+  listTitle: 'Les semaines closes',
+  empty: 'Aucune semaine close pour le moment. Le premier podium ouvrira ce registre.',
+  loading: 'Chargement des archives…',
+  loadingArchive: 'Chargement de la semaine…',
+  retry: 'Réessayer',
+  back: 'Revenir au Palmarès',
+  notFoundTitle: 'Cette semaine n’a pas été réglée.',
+  notFoundDescription: 'Seules les semaines closes ont une archive.',
+  cardsLabel: 'Cartels du tableau',
+  settledPrefix: 'Réglée le',
+  rankPrefix: 'Rang',
+} as const;
+
+const settledFormatter = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** « Semaine 49 de 2026 » — le libellé vient du serveur, jamais du navigateur. */
+export function palmaresArchiveWeekLabel(label: string): string {
+  const week = Number(label.slice(6));
+  return Number.isNaN(week) ? label : `Semaine ${week} de ${label.slice(0, 4)}`;
+}
+
+export function palmaresSettledLabel(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : settledFormatter.format(date);
+}

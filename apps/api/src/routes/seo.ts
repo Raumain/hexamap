@@ -1,7 +1,8 @@
-import { sitemapPaths } from '@hexamap/shared';
+import { palmaresArchivePath, sitemapPaths } from '@hexamap/shared';
 import { Elysia } from 'elysia';
 import { db } from '../db';
 import { env } from '../env';
+import { loadArchiveWeeks } from '../services/palmares-archive';
 
 /**
  * `robots.txt` et `sitemap.xml` sont deux **routes**, pas deux fichiers de
@@ -182,7 +183,19 @@ export const seoRoutes = (origin: string = env.PUBLIC_ORIGIN) =>
         console.warn('[seo] sitemap réduit aux pages fixes', error);
       }
 
+      // Les archives du Palmarès : une URL par semaine **réglée**, jamais la
+      // semaine en cours — elle n'a pas de gagnant, donc pas de page.
+      let archives: SitemapEntry[] = [];
+      try {
+        archives = (await loadArchiveWeeks()).map((week) => ({
+          loc: `${origin}${palmaresArchivePath(week.label)}`,
+          lastmod: dateOnly(week.settledAt),
+        }));
+      } catch (error) {
+        console.warn('[seo] sitemap sans les archives du Palmarès', error);
+      }
+
       set.headers['Content-Type'] = 'application/xml; charset=utf-8';
       set.headers['Cache-Control'] = CACHE_CONTROL;
-      return renderSitemap([...fixed, ...showcases]);
+      return renderSitemap([...fixed, ...archives, ...showcases]);
     });

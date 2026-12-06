@@ -28,6 +28,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReleveRouteImport } from './routes/releve'
 import { Route as TableauRouteImport } from './routes/tableau'
 import { Route as TableauxRouteImport } from './routes/tableaux'
+import { Route as ArchivesPalmaresRouteImport } from './routes/archives.palmares'
 import { Route as BoutiqueIndexRouteImport } from './routes/boutique.index'
 import { Route as BoutiqueSuccesRouteImport } from './routes/boutique.succes'
 import { Route as CardCardIdRouteImport } from './routes/card.$cardId'
@@ -35,6 +36,7 @@ import { Route as MarketIndexRouteImport } from './routes/market.index'
 import { Route as MarketMineRouteImport } from './routes/market.mine'
 import { Route as PlayersPlayerIdRouteImport } from './routes/players.$playerId'
 import { Route as TicketsTicketIdRouteImport } from './routes/tickets.$ticketId'
+import { Route as ArchivesPalmaresLabelRouteImport } from './routes/archives.palmares_.$label'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -131,6 +133,11 @@ const TableauxRoute = TableauxRouteImport.update({
   path: '/tableaux',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArchivesPalmaresRoute = ArchivesPalmaresRouteImport.update({
+  id: '/archives/palmares',
+  path: '/archives/palmares',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BoutiqueIndexRoute = BoutiqueIndexRouteImport.update({
   id: '/boutique/',
   path: '/boutique/',
@@ -166,6 +173,11 @@ const TicketsTicketIdRoute = TicketsTicketIdRouteImport.update({
   path: '/tickets/$ticketId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArchivesPalmaresLabelRoute = ArchivesPalmaresLabelRouteImport.update({
+  id: '/archives/palmares_/$label',
+  path: '/archives/palmares/$label',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -187,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
+  '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
   '/market/mine': typeof MarketMineRoute
@@ -194,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique/': typeof BoutiqueIndexRoute
   '/market/': typeof MarketIndexRoute
+  '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -215,6 +229,7 @@ export interface FileRoutesByTo {
   '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
+  '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
   '/market/mine': typeof MarketMineRoute
@@ -222,6 +237,7 @@ export interface FileRoutesByTo {
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique': typeof BoutiqueIndexRoute
   '/market': typeof MarketIndexRoute
+  '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -244,6 +260,7 @@ export interface FileRoutesById {
   '/releve': typeof ReleveRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
+  '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
   '/market/mine': typeof MarketMineRoute
@@ -251,6 +268,7 @@ export interface FileRoutesById {
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique/': typeof BoutiqueIndexRoute
   '/market/': typeof MarketIndexRoute
+  '/archives/palmares_/$label': typeof ArchivesPalmaresLabelRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -274,6 +292,7 @@ export interface FileRouteTypes {
     | '/releve'
     | '/tableau'
     | '/tableaux'
+    | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
     | '/market/mine'
@@ -281,6 +300,7 @@ export interface FileRouteTypes {
     | '/tickets/$ticketId'
     | '/boutique/'
     | '/market/'
+    | '/archives/palmares/$label'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -302,6 +322,7 @@ export interface FileRouteTypes {
     | '/releve'
     | '/tableau'
     | '/tableaux'
+    | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
     | '/market/mine'
@@ -309,6 +330,7 @@ export interface FileRouteTypes {
     | '/tickets/$ticketId'
     | '/boutique'
     | '/market'
+    | '/archives/palmares/$label'
   id:
     | '__root__'
     | '/'
@@ -330,6 +352,7 @@ export interface FileRouteTypes {
     | '/releve'
     | '/tableau'
     | '/tableaux'
+    | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
     | '/market/mine'
@@ -337,6 +360,7 @@ export interface FileRouteTypes {
     | '/tickets/$ticketId'
     | '/boutique/'
     | '/market/'
+    | '/archives/palmares_/$label'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -359,6 +383,7 @@ export interface RootRouteChildren {
   ReleveRoute: typeof ReleveRoute
   TableauRoute: typeof TableauRoute
   TableauxRoute: typeof TableauxRoute
+  ArchivesPalmaresRoute: typeof ArchivesPalmaresRoute
   BoutiqueSuccesRoute: typeof BoutiqueSuccesRoute
   CardCardIdRoute: typeof CardCardIdRoute
   MarketMineRoute: typeof MarketMineRoute
@@ -366,6 +391,7 @@ export interface RootRouteChildren {
   TicketsTicketIdRoute: typeof TicketsTicketIdRoute
   BoutiqueIndexRoute: typeof BoutiqueIndexRoute
   MarketIndexRoute: typeof MarketIndexRoute
+  ArchivesPalmaresLabelRoute: typeof ArchivesPalmaresLabelRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -503,6 +529,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TableauxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/archives/palmares': {
+      id: '/archives/palmares'
+      path: '/archives/palmares'
+      fullPath: '/archives/palmares'
+      preLoaderRoute: typeof ArchivesPalmaresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/boutique/': {
       id: '/boutique/'
       path: '/boutique'
@@ -552,6 +585,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TicketsTicketIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/archives/palmares_/$label': {
+      id: '/archives/palmares_/$label'
+      path: '/archives/palmares/$label'
+      fullPath: '/archives/palmares/$label'
+      preLoaderRoute: typeof ArchivesPalmaresLabelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -575,6 +615,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReleveRoute: ReleveRoute,
   TableauRoute: TableauRoute,
   TableauxRoute: TableauxRoute,
+  ArchivesPalmaresRoute: ArchivesPalmaresRoute,
   BoutiqueSuccesRoute: BoutiqueSuccesRoute,
   CardCardIdRoute: CardCardIdRoute,
   MarketMineRoute: MarketMineRoute,
@@ -582,6 +623,7 @@ const rootRouteChildren: RootRouteChildren = {
   TicketsTicketIdRoute: TicketsTicketIdRoute,
   BoutiqueIndexRoute: BoutiqueIndexRoute,
   MarketIndexRoute: MarketIndexRoute,
+  ArchivesPalmaresLabelRoute: ArchivesPalmaresLabelRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -55,6 +55,13 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
     indexable: true,
   },
   {
+    path: '/archives/palmares',
+    title: 'Les archives du Palmarès — Hexamap',
+    description:
+      'Les podiums des semaines closes : les meilleurs tableaux de chaque semaine, leur score et leurs quatre lieux.',
+    indexable: true,
+  },
+  {
     path: '/mentions-legales',
     title: 'Mentions légales — Hexamap',
     description:
@@ -184,6 +191,21 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
 ];
 
 /** Le descripteur générique d'une vitrine : le joueur écrit son titre après chargement. */
+/**
+ * Le descripteur générique d'une archive. Le titre exact (« semaine 49 de 2026 »)
+ * est posé par le web une fois la période connue ; l'API sert un titre de repli
+ * indexable et la canonique du chemin. Le chemin est écrit ici en clair pour que
+ * ce module reste sans import : `palmares-archive.spec.ts` vérifie qu'il ne
+ * diverge pas de `PALMARES_ARCHIVES_PATH`.
+ */
+const PALMARES_ARCHIVE_PAGE: SeoPageMeta = {
+  path: '/archives/palmares/:label',
+  title: 'Le Palmarès — archives',
+  description:
+    'Le podium d’une semaine close : les meilleurs tableaux, leur score et leurs quatre lieux.',
+  indexable: true,
+};
+
 const PLAYER_PAGE: SeoPageMeta = {
   path: '/players/:id',
   title: 'La Vitrine — Hexamap',
@@ -200,6 +222,10 @@ const PLAYER_PAGE: SeoPageMeta = {
 export function seoPageForPath(pathname: string): SeoPageMeta | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
     return PLAYER_PAGE;
+  }
+
+  if (pathname.startsWith('/archives/palmares/')) {
+    return PALMARES_ARCHIVE_PAGE;
   }
 
   const exact = SEO_PAGES.find((page) => page.path === pathname);

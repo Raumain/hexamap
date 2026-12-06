@@ -2,6 +2,9 @@ import {
   BRAND_DESCRIPTION,
   BRAND_TITLE,
   DEFAULT_OG_IMAGE_PATH,
+  PALMARES_ARCHIVES_PATH,
+  palmaresArchiveDescription,
+  palmaresArchiveTitle,
   SITE_NAME,
   seoPageForPath,
 } from '@hexamap/shared';
@@ -78,8 +81,16 @@ function jsonLd(pathname: string, origin: string): string {
  */
 export function buildSeoHead(pathname: string, options: SeoHeadOptions): string {
   const page = seoPageForPath(pathname);
-  const title = page?.title ?? BRAND_TITLE;
-  const description = page?.description ?? BRAND_DESCRIPTION;
+  // Une archive du Palmarès nomme sa période : le titre se dérive du libellé,
+  // sans lecture de base, donc le `<head>` servi reste synchrone.
+  const archiveLabel = pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)
+    ? pathname.slice(PALMARES_ARCHIVES_PATH.length + 1)
+    : null;
+  const archiveTitle = archiveLabel === null ? null : palmaresArchiveTitle(archiveLabel);
+  const archiveDescription =
+    archiveLabel === null ? null : palmaresArchiveDescription(archiveLabel);
+  const title = archiveTitle ?? page?.title ?? BRAND_TITLE;
+  const description = archiveDescription ?? page?.description ?? BRAND_DESCRIPTION;
   const indexable = page?.indexable ?? false;
   const pageUrl = `${options.origin}${pathname}`;
   // Une page `noindex` ne porte pas de canonique : les deux directives se

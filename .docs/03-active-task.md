@@ -5,6 +5,77 @@
 
 ---
 
+# Phase 50 — Les archives du Palmarès (base `main`)
+
+**Statut : livrée sur `feat/seo-archives-palmares`, non fusionnée.**
+
+**Le défaut corrigé au passage.** `palmares_settlements.winners` était **écrit et jamais
+relu** : la salle recalcule depuis `tableaux`, donc une fonte tardive peut réécrire
+l'affichage d'une semaine déjà payée. L'archive publiée ne peut pas se permettre cette
+divergence — elle cite un gagnant que le grand-livre doit confirmer.
+
+**Ce que la phase ajoute.** Une route **publique** `GET /api/v1/archives/palmares/:label`
+(montée dans `buildPublicRoutes`, hors `authPlugin`), qui lit le règlement gelé et joint le
+pseudo, les quatre planches et le badge **à la lecture**, en lectures groupées. Le règlement
+ne conserve que `{ rank, userId, tableauId | cardId, score }` : un tableau supprimé depuis
+laisse le rang, le joueur et le score, avec `cards: []` — la page reste vraie et n'écrit
+jamais « supprimé ». Une période non réglée répond `404` : c'est la ligne de règlement qui ouvre
+l'archive, jamais la seule clôture de la semaine.
+
+**Les titres ne coûtent aucune lecture.** `packages/shared/src/palmares-archive.ts` valide les
+libellés (`2027-W53` a la forme, `isoWeekRange` tranche l'existence) et compose « Le Palmarès —
+semaine 49 de 2026 ». Le `<head>` servi (`seo-html.ts`) et le titre du navigateur (`lib/seo.ts`)
+dérivent du **même** module : aucune base interrogée à chaque navigation, donc aucun cache à
+invalider.
+
+**Le web.** `/archives/palmares` liste les semaines réglées ; `/archives/palmares/<label>` rend
+le podium et les planches, sans session, et ne lie la vitrine que si `profile_public`. Les deux
+routes portent le vocabulaire des archives (`content/palmares.ts`) et se lisent à 390 px.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint, typecheck, base préparée,
+**835 spécifications** sur 51 fichiers, 0 échec (6 193 `expect()`), p95 du résumé d'Atlas
+**52,4 ms** pour un seuil de 200 ms. Banc E2E complet sur base neuve : **174 cas**, dont les
+deux cas neufs des archives. Le premier passage a **trouvé un défaut dans mon propre cas** :
+la fixture du Palmarès règle la semaine **courante**, pas la précédente, et l'assertion d'URL
+échouait sur `2026-W49`. Corrigé (`currentWeekLabel()`), les deux cas repassent 2/2 ; les 173
+autres cas étaient verts du premier coup. Aucune assertion n'a été retirée.
+
+---
+
+# Phase 49 — La mesure (base `main`)
+
+**Statut : livrée sur `chore/analytics-evenements`, non fusionnée.**
+
+**Le constat n'était pas « il manque un outil ».** Umami était déjà chargé par
+`apps/web/index.html` (`stats.hexamap.fr`, auto-hébergé) mais **aucun événement n'était
+déclaré** : on mesurait des pages vues, pas un tunnel d'acquisition. Deux événements
+suffisent — `signup` et `atlas_share` — et le troisième candidat, « premier grattage »,
+a été écarté : il demanderait un signal serveur que la réponse de grattage ne porte pas,
+et l'inventer côté client produirait un chiffre faux.
+
+**Le contrat est partagé, pas recopié.** `packages/shared/src/analytics.ts` ferme le
+vocabulaire (`ANALYTICS_EVENTS`) et la charge utile de chaque événement. La charge utile
+est une **liste blanche** : `signup` ne retient que `ref` (booléen), `atlas_share` que
+`kind` et `native`. Un champ non déclaré est écarté, donc aucune adresse électronique ne
+peut atteindre le collecteur par mégarde. `apps/web/src/lib/analytics.ts` n'ajoute que le
+collecteur : `track()` est un no-op si `window.umami` est absent, bloqué ou en erreur.
+
+**Décision de confidentialité.** Le second script du collecteur (rejeu de session) est
+retiré de `index.html` : l'exemption qui couvre une statistique anonyme sans cookie ne
+couvre pas l'enregistrement d'un parcours individuel. La mesure agrégée n'en dépend pas.
+
+**L'attribution est une convention, pas un espoir.** TikTok ne transmet pas de référent
+exploitable depuis une bio : chaque vidéo porte
+`?utm_source=tiktok&utm_medium=bio&utm_campaign=<id-de-spec>`, une campagne par vidéo.
+`?ref=` reste réservé au parrainage.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 432 fichiers, typecheck,
+base préparée, **818 spécifications** sur 49 fichiers, 0 échec (6 125 `expect()`), p95 du
+résumé d'Atlas **37,4 ms** pour un seuil de 200 ms. Le même banc E2E que la phase 50 couvre
+ce lot : aucun parcours n'est cassé par un collecteur absent ou bloqué.
+
+---
+
 # Phase 48 — La découvrabilité SEO (base `main`)
 
 **Statut : livrée sur `feat/seo-decouvrabilite`, non commitée.** `main` est la branche
@@ -297,6 +368,41 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-06 — La mesure déclarée, les archives publiées
+
+**Umami était déjà là, mais mesurait des pages vues.** `apps/web/index.html` chargeait
+`stats.hexamap.fr/script.js` depuis longtemps ; **aucun `umami.track()` n'existait** dans le
+dépôt. Deux événements suffisent : `signup` (`ref: boolean`, lu avant la réclamation
+d'invitation) et `atlas_share` (`kind`, `native`), jamais sur une annulation. Le vocabulaire est
+fermé par `packages/shared/src/analytics.ts`, et la charge utile est une **liste blanche** — un
+champ non déclaré est écarté, donc aucune adresse électronique ne peut atteindre le collecteur
+par mégarde. `track()` est un no-op si le collecteur est absent, bloqué ou en erreur.
+
+**Le rejeu de session est retiré.** Le second script du collecteur enregistrait des parcours
+individuels : l'exemption qui couvre une statistique anonyme sans cookie ne le couvre pas. Une
+ligne retirée, la mesure agrégée intacte.
+
+**`palmares_settlements.winners` était écrit et jamais relu.** La salle recalcule, donc une
+fonte tardive peut réécrire l'affichage d'une semaine déjà payée. La route publique
+`GET /api/v1/archives/palmares/:label` lit désormais le **règlement gelé** et joint pseudo,
+planches et badge à la lecture. Un tableau supprimé laisse le rang, le joueur et le score avec
+`cards: []` — la page n'écrit jamais « supprimé ». Le web ajoute `/archives/palmares` (index) et
+`/archives/palmares/<label>` (podium), indexables, sans session, et ne lie la vitrine que si
+`profile_public`.
+
+**Les titres ne coûtent aucune lecture.** `palmares-archive.ts` nomme la période (« semaine 49
+de 2026 ») ; le `<head>` servi et le titre du navigateur dérivent du même module, donc aucune
+base interrogée à chaque navigation.
+
+**Mesuré.** `ci:check` vert (835 spécifications, 51 fichiers, 0 échec), banc E2E **174 cas**.
+Le banc a trouvé une erreur dans mon propre cas d'archive — la fixture règle la semaine
+**courante**, pas la précédente — corrigée, 2/2. Capture relue (règle 10) :
+`.docs/sessions/palmares-archives/captures/archives-palmares-1280.png` — le podium, les trois
+métaux et les quatre planches par rang. **Pas de capture à 390 px** : la planche et son
+enroulement deux par deux sont ceux de la salle du Palmarès, déjà couverts à 390 px par
+`palmares-competitif.spec.ts`, et l'archive réutilise le même composant sans changer une
+largeur.
 
 ### 2026-12-06 — Le troc montre ses planches
 
