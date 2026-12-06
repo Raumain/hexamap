@@ -21,6 +21,7 @@ import { importStatusRoutes } from './routes/import-status';
 import { marketRoutes } from './routes/market';
 import { notificationRoutes } from './routes/notifications';
 import { palmaresRoutes } from './routes/palmares';
+import { palmaresArchiveRoutes } from './routes/palmares-archive';
 import { playerRoutes } from './routes/players';
 import { profileRoutes } from './routes/profile';
 import { pushRoutes } from './routes/push';
@@ -52,7 +53,10 @@ const productionOrigins = new Set<string>([
 ]);
 
 function buildPublicRoutes(provider: PaymentProvider) {
-  return new Elysia({ prefix: '/api/v1' }).use(playerRoutes).use(shopWebhookRoutes(provider));
+  return new Elysia({ prefix: '/api/v1' })
+    .use(playerRoutes)
+    .use(palmaresArchiveRoutes)
+    .use(shopWebhookRoutes(provider));
 }
 
 function buildProtectedRoutes(provider: PaymentProvider) {

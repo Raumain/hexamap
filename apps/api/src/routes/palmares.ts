@@ -5,7 +5,7 @@ import { authPlugin } from '../middleware/auth';
 import { loadPalmares, loadPalmaresDay } from '../services/palmares';
 import { badgeSchema } from './cards';
 
-const errorSchema = t.Object(
+export const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
@@ -28,7 +28,7 @@ const raritySchema = t.Union([
   t.Literal('MYTHIQUE'),
 ]);
 
-const palmaresCardSchema = t.Object(
+export const palmaresCardSchema = t.Object(
   {
     cardId: t.String(),
     category: categorySchema,
@@ -43,7 +43,7 @@ const palmaresCardSchema = t.Object(
   { additionalProperties: false },
 );
 
-const playerSchema = t.Object(
+export const playerSchema = t.Object(
   { id: t.String(), pseudo: t.String(), profilePublic: t.Boolean() },
   { additionalProperties: false },
 );

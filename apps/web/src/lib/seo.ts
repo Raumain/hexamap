@@ -16,7 +16,15 @@
  * lisible par le banc E2E, qui vérifie la table sans navigateur.
  */
 
-import { BRAND_DESCRIPTION, BRAND_TITLE, SITE_NAME, seoPageForPath } from '@hexamap/shared';
+import {
+  BRAND_DESCRIPTION,
+  BRAND_TITLE,
+  PALMARES_ARCHIVES_PATH,
+  palmaresArchiveDescription,
+  palmaresArchiveTitle,
+  SITE_NAME,
+  seoPageForPath,
+} from '@hexamap/shared';
 
 // La table vit dans `packages/shared` (module pur) : le web et l'API lisent la
 // même. Ces trois constantes restent ré-exportées pour les appelants existants.
@@ -84,6 +92,17 @@ export function noindexHead(input: {
 export function seoForPath(pathname: string, origin: string): SeoDescriptor | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
     return null;
+  }
+
+  // Une archive nomme sa période : le titre se dérive du libellé, sans requête.
+  if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
+    const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);
+    const title = palmaresArchiveTitle(label);
+    const description = palmaresArchiveDescription(label);
+    if (title !== null && description !== null) {
+      return publicHead({ title, description, path: pathname, origin });
+    }
+    return noindexHead({ title: 'Archive introuvable — Hexamap' });
   }
 
   const page = seoPageForPath(pathname);

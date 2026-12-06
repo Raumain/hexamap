@@ -5,6 +5,72 @@
 
 ---
 
+# Phase 50 — Les archives du Palmarès (base `main`)
+
+**Statut : livrée sur `feat/seo-archives-palmares`, non fusionnée.**
+
+**Le défaut corrigé au passage.** `palmares_settlements.winners` était **écrit et jamais
+relu** : la salle recalcule depuis `tableaux`, donc une fonte tardive peut réécrire
+l'affichage d'une semaine déjà payée. L'archive publiée ne peut pas se permettre cette
+divergence — elle cite un gagnant que le grand-livre doit confirmer.
+
+**Ce que la phase ajoute.** Une route **publique** `GET /api/v1/archives/palmares/:label`
+(montée dans `buildPublicRoutes`, hors `authPlugin`), qui lit le règlement gelé et joint le
+pseudo, les quatre planches et le badge **à la lecture**, en lectures groupées. Le règlement
+ne conserve que `{ rank, userId, tableauId | cardId, score }` : un tableau supprimé depuis
+laisse le rang, le joueur et le score, avec `cards: []` — la page reste vraie et n'écrit
+jamais « supprimé ». Une période non réglée répond `404`, la semaine en cours n'a ni URL ni
+entrée au sitemap.
+
+**Les titres ne coûtent aucune lecture.** `packages/shared/src/palmares-archive.ts` valide les
+libellés (`2027-W53` a la forme, `isoWeekRange` tranche l'existence) et compose « Le Palmarès —
+semaine 49 de 2026 ». Le `<head>` servi (`seo-html.ts`) et le titre du navigateur (`lib/seo.ts`)
+dérivent du **même** module : aucune base interrogée à chaque navigation, donc aucun cache à
+invalider.
+
+**Le web.** `/archives/palmares` liste les semaines réglées ; `/archives/palmares/<label>` rend
+le podium et les planches, sans session, et ne lie la vitrine que si `profile_public`. Les deux
+routes portent le vocabulaire des archives (`content/palmares.ts`) et se lisent à 390 px.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint, typecheck, base préparée,
+**835 spécifications** sur 51 fichiers, 0 échec (6 193 `expect()`), p95 du résumé d'Atlas
+**52,4 ms** pour un seuil de 200 ms.
+
+---
+
+# Phase 49 — La mesure (base `main`)
+
+**Statut : livrée sur `chore/analytics-evenements`, non fusionnée.**
+
+**Le constat n'était pas « il manque un outil ».** Umami était déjà chargé par
+`apps/web/index.html` (`stats.hexamap.fr`, auto-hébergé) mais **aucun événement n'était
+déclaré** : on mesurait des pages vues, pas un tunnel d'acquisition. Deux événements
+suffisent — `signup` et `atlas_share` — et le troisième candidat, « premier grattage »,
+a été écarté : il demanderait un signal serveur que la réponse de grattage ne porte pas,
+et l'inventer côté client produirait un chiffre faux.
+
+**Le contrat est partagé, pas recopié.** `packages/shared/src/analytics.ts` ferme le
+vocabulaire (`ANALYTICS_EVENTS`) et la charge utile de chaque événement. La charge utile
+est une **liste blanche** : `signup` ne retient que `ref` (booléen), `atlas_share` que
+`kind` et `native`. Un champ non déclaré est écarté, donc aucune adresse électronique ne
+peut atteindre le collecteur par mégarde. `apps/web/src/lib/analytics.ts` n'ajoute que le
+collecteur : `track()` est un no-op si `window.umami` est absent, bloqué ou en erreur.
+
+**Décision de confidentialité.** Le second script du collecteur (rejeu de session) est
+retiré de `index.html` : l'exemption qui couvre une statistique anonyme sans cookie ne
+couvre pas l'enregistrement d'un parcours individuel. La mesure agrégée n'en dépend pas.
+
+**L'attribution est une convention, pas un espoir.** TikTok ne transmet pas de référent
+exploitable depuis une bio : chaque vidéo porte
+`?utm_source=tiktok&utm_medium=bio&utm_campaign=<id-de-spec>`, une campagne par vidéo.
+`?ref=` reste réservé au parrainage.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 432 fichiers, typecheck,
+base préparée, **818 spécifications** sur 49 fichiers, 0 échec (6 125 `expect()`), p95 du
+résumé d'Atlas **37,4 ms** pour un seuil de 200 ms.
+
+---
+
 # Phase 48 — La découvrabilité SEO (base `main`)
 
 **Statut : livrée sur `feat/seo-decouvrabilite`, non commitée.** `main` est la branche
