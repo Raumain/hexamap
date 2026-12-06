@@ -360,3 +360,19 @@ test('installation — les marges de zone sûre sont appliquées', async ({ page
   const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
   expect(viewport, 'Le viewport couvre les zones sûres').toContain('viewport-fit=cover');
 });
+
+/* ── 8. Mise à jour proposée ─────────────────────────────────────────────── */
+
+test('installation — le worker écoute SKIP_WAITING', async ({ page }) => {
+  // Le correctif tient au worker, pas au bouton : sans ce gestionnaire, le
+  // worker en attente reste parké et « Recharger » ne produit aucun
+  // `controllerchange`. La source servie est lue comme au cas 4.
+  const workerResponse = await page.request.get('/sw.js');
+  expect(workerResponse.status()).toBe(200);
+
+  const workerSource = await workerResponse.text();
+
+  expect(workerSource, 'Le worker reconnaît le message du client').toContain('SKIP_WAITING');
+  expect(workerSource, 'Le worker peut s’activer sur demande').toContain('skipWaiting');
+  expect(workerSource, 'Le worker réclame le contrôle sur cette voie').toContain('clients.claim');
+});

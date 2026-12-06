@@ -21,8 +21,10 @@ import { NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
  * - `/blasons/` en `StaleWhileRevalidate` (200 entrées, 30 jours) ;
  * - `index.html` dans le précache, sans quoi `createHandlerBoundToURL` lève
  *   `non-precached-url` à l'installation et le worker ne s'active jamais ;
- * - aucune mise à jour imposée : `skipWaiting` et `clientsClaim` ne sont **pas**
- *   appelés, l'invitation française reste le seul chemin.
+ * - aucune mise à jour imposée : `skipWaiting` n'est appelé que sur le message
+ *   `SKIP_WAITING` posté par le client quand le joueur accepte l'invitation, et
+ *   `clients.claim` seulement sur cette même voie d'activation. Au premier
+ *   chargement rien n'est réclamé, l'invitation reste le seul chemin.
  */
 
 declare const self: ServiceWorkerGlobalScope & {
@@ -62,6 +64,25 @@ registerRoute(
     denylist: [/^\/api\//, /^\/blasons\//],
   }),
 );
+
+/* ── Mise à jour proposée ────────────────────────────────────────────────── */
+
+// Le client poste `SKIP_WAITING` quand le joueur accepte l'invitation. Aucun
+// `skipWaiting` au premier chargement : le worker en attente reste parké tant
+// qu'on ne le demande pas. `clients.claim` ne s'applique qu'à cette voie, donc
+// un premier chargement n'est jamais contrôlé et l'invitation reste le chemin.
+let skipWaitingRequested = false;
+
+self.addEventListener('message', (event) => {
+  const data = event.data as { type?: unknown } | null;
+  if (data?.type !== 'SKIP_WAITING') return;
+  skipWaitingRequested = true;
+  void self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  if (skipWaitingRequested) event.waitUntil(self.clients.claim());
+});
 
 /* ── La Sonnette : réception d'une poussée ───────────────────────────────── */
 

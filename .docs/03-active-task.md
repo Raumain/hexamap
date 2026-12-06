@@ -429,6 +429,26 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-06 — Le bouton « Recharger » de la PWA fonctionne
+
+**Le défaut était dans le worker, pas dans le bouton.** `apps/web/src/sw.ts` n'écoutait aucun
+message : le client postait bien `SKIP_WAITING` via `virtual:pwa-register`, mais le worker en
+attente ne l'entendait pas, `skipWaiting` n'était jamais appelé, donc aucune activation, aucun
+`controllerchange` et aucun rechargement. La chaîne se rompait à la dernière jonction.
+
+**Le correctif.** Un écouteur `message` ne réagit qu'à `SKIP_WAITING`, pose un drapeau et appelle
+`self.skipWaiting()` ; `clients.claim` n'est réclamé que sur `activate` quand ce drapeau est posé.
+Un premier chargement n'est donc toujours pas contrôlé : l'invitation reste le seul chemin, et
+l'installation reste proposée, jamais imposée. Les cinq routes `NetworkOnly`, `/blasons/` en
+`StaleWhileRevalidate`, la `NavigationRoute` et les gestionnaires `push`/`notificationclick`
+restent intacts.
+
+**Mesuré dans Docker.** `lint` vert sur 447 fichiers, `typecheck` vert sur les six workspaces —
+`apps/web` compile aussi `tsconfig.sw.json` —, `build` vert (API, web, service worker, PWA).
+Banc E2E `pwa.spec.ts` sur la pile de production : **8 cas, 0 échec**, dont le cas neuf qui lit la
+source servie de `sw.js` et y constate `SKIP_WAITING`, `skipWaiting` et `clients.claim`. Aucun
+rechargement réel n'est asserté : il faudrait une seconde version compilée du worker.
+
 ### 2026-12-06 — L'Atlas au centre, quatre médailles de territoire
 
 Branche `feat/atlas-central`, qui porte déjà les deux lots précédents (non commitée).
