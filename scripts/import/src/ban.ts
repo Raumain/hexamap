@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { createGunzip } from 'node:zlib';
+import { resolveCommuneCode } from '@hexamap/shared';
 import { normalizeStreetName, splitCsvLine } from './normalize';
 
 export interface BanSource {
@@ -110,7 +111,9 @@ export async function collectOdonymes(options: CollectOptions): Promise<BanColle
         continue;
       }
 
-      const codeInsee = fields[columns.commune]?.trim() ?? '';
+      // PLM : Paris, Lyon et Marseille publient leurs adresses par arrondissement ;
+      // le repli les ramène à leur commune racine avant le filtre d'appartenance.
+      const codeInsee = resolveCommuneCode(fields[columns.commune]?.trim() ?? '');
       if (codeInsee.length === 0 || !communeCodes.has(codeInsee)) {
         stats.unknownCommunes += 1;
         continue;
