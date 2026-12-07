@@ -7,6 +7,7 @@ import {
   editionScore,
   RARITY,
   RARITY_WEIGHTS,
+  renovationBonus,
 } from '@hexamap/shared';
 import type { Kysely, Transaction } from 'kysely';
 import { HttpError } from '../lib/http-error';
@@ -133,10 +134,12 @@ async function drawDepartement(exec: Executor, rarity: Rarity, rng: Rng): Promis
   };
 }
 
-// COMMUNE/RUE : le `score` retourné est le `score_base` intrinsèque du
-// référentiel (une commune/rue possède une seule rareté intrinsèque). Un
-// `rarityUp` ultérieur (panneau RENOVATION) ne change que le *libellé
-// d'édition* de la carte ; le score de tableau est calculé en Phase 8, pas ici.
+// COMMUNE/RUE : la rareté intrinsèque et le `score_base` viennent du référentiel
+// (une commune/rue possède une seule rareté intrinsèque). Un `rarityUp`
+// ultérieur (panneau RENOVATION) élève le *libellé d'édition* ET le score : la
+// carte rénovée vaut `score_base + différentiel du barème d'édition`
+// (`renovationBonus`), sans plafond (Archi §2.4). Le bonus est appliqué dans
+// `resolveCardMeta`, au moment de l'octroi, pas au tirage.
 // Palier demandé vide : repli sur le palier voisin, la rareté retournée restant
 // celle de la ligne référentielle (pour garder rareté et score_base cohérents).
 async function drawCommune(exec: Executor, rarity: Rarity, rng: Rng): Promise<DrawnCard> {
@@ -276,7 +279,7 @@ export async function resolveCardMeta(
     case 'COMMUNE': {
       const row = await exec
         .selectFrom('ref_communes')
-        .select(['nom', 'score_base', 'blason_url', 'contour_url', 'blason_credit'])
+        .select(['nom', 'score_base', 'rarete', 'blason_url', 'contour_url', 'blason_credit'])
         .where('code_insee', '=', refCode)
         .executeTakeFirst();
       if (!row) {
@@ -284,7 +287,7 @@ export async function resolveCardMeta(
       }
       return {
         nom: row.nom,
-        score: row.score_base,
+        score: row.score_base + renovationBonus(row.rarete, rarity),
         editionBonus: 0,
         ...blasonOf(row),
       };
@@ -292,7 +295,7 @@ export async function resolveCardMeta(
     case 'RUE': {
       const row = await exec
         .selectFrom('ref_odonymes')
-        .select(['nom_affichage', 'score_base'])
+        .select(['nom_affichage', 'score_base', 'rarete'])
         .where('id', '=', refCode)
         .executeTakeFirst();
       if (!row) {
@@ -301,7 +304,7 @@ export async function resolveCardMeta(
       // Une rue n'a pas de blason : `ref_odonymes` ne porte aucune colonne d'image.
       return {
         nom: row.nom_affichage,
-        score: row.score_base,
+        score: row.score_base + renovationBonus(row.rarete, rarity),
         editionBonus: 0,
         blasonUrl: null,
         blasonCredit: null,
