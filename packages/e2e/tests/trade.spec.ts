@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
-import { ensureTradeCards } from '../fixtures/trade-fixture';
+import { ensureTradeCards, FRIEND_TRADE_CARDS } from '../fixtures/trade-fixture';
 import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
+
+/** Dossier des preuves visuelles, relatif à la racine du dépôt (montée sous `/app`). */
+const CAPTURES_DIR = fileURLToPath(
+  new URL('../../../.docs/sessions/troc-collection-complete/captures/', import.meta.url),
+);
 
 const COLLECTION_TABLE = 'Liste des cartes de votre collection';
 const REGISTRATION_TIMEOUT = 30_000;
@@ -69,6 +77,18 @@ async function pickCard(page: Page, dialog: Locator, name: RegExp): Promise<void
 
   await expect(target).toHaveCount(1);
   await target.click();
+}
+
+/**
+ * Les noms des planches rendues, dans l'ordre du DOM (donc du tri courant).
+ * Le nom accessible d'une planche est `Nom — Rareté — N pts` : la première
+ * partie est le nom du lieu, celui que la fixture connaît.
+ */
+async function renderedCardNames(dialog: Locator): Promise<string[]> {
+  const labels = await dialog
+    .getByRole('button', { name: / pts$/ })
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label') ?? ''));
+  return labels.map((label) => label.split(' — ')[0] ?? '');
 }
 
 /**
@@ -189,6 +209,130 @@ test.describe('Le Troc', () => {
       const authorCards = await cardIds(page);
       expect(authorCards).toContain(receiverCardId);
       expect(authorCards).not.toContain(proposerCardId);
+    } finally {
+      // Le compte principal est partagé par tout le banc : l'amitié de ce cas
+      // ne doit pas survivre à l'exécution.
+      await page.request
+        .delete(`/api/v1/friends/${await sessionUserId(receiverContext)}`, {
+          headers: { origin },
+        })
+        .catch(() => undefined);
+      await receiverContext.close();
+    }
+  });
+
+  test('le troc cherche, filtre et trie dans la collection de l’ami', async ({ page, browser }) => {
+    await page.goto('/collection', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const origin = new URL(page.url()).origin;
+    const proposerId = await sessionUserId(page.context());
+    const account = readAccountFixture();
+
+    const prefix = `troc-picker-${randomUUID().slice(0, 8)}`;
+    const player: FreshPlayer = { pseudo: prefix, email: `${prefix}@hexamap.test` };
+
+    const receiverContext = await browser.newContext({
+      baseURL: origin,
+      ignoreHTTPSErrors: true,
+      locale: 'fr-FR',
+      timezoneId: 'Europe/Paris',
+    });
+
+    try {
+      await receiverContext.clearCookies();
+      await registerFreshPlayer(receiverContext, player);
+      const receiverId = await sessionUserId(receiverContext);
+
+      // La collection troquable de l'ami : six cartes, six raretés, six scores.
+      await ensureTradeCards(proposerId, receiverId);
+
+      const request = await receiverContext.request.post('/api/v1/friends/requests', {
+        data: { pseudo: account.pseudo },
+        headers: { origin },
+      });
+      expect(request.ok()).toBe(true);
+
+      await page.goto('/friends', { waitUntil: 'domcontentloaded' });
+      const incoming = page.getByRole('listitem').filter({ hasText: player.pseudo });
+      await incoming.getByRole('button', { name: 'Accepter' }).click();
+
+      const friendRow = page.getByRole('listitem').filter({ hasText: player.pseudo });
+      await friendRow.getByRole('button', { name: 'Proposer un troc' }).click();
+
+      // 1. Le dialogue s'ouvre sur le temps « demandé » : c'est la collection de
+      //    l'ami que la barre du sélecteur surmonte.
+      const dialog = page.getByRole('dialog', { name: 'Proposer un troc' });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText(`Choisissez une carte de ${player.pseudo}`);
+
+      const total = FRIEND_TRADE_CARDS.length;
+
+      // 2. La barre existe : recherche, tri, bascule des filtres, compteur vivant,
+      //    et l'ancien plafond de « cinquante » cartes a bien disparu.
+      const search = dialog.getByLabel(/Rechercher dans les cartes/);
+      await expect(search).toBeVisible();
+      await expect(dialog.getByLabel(/Trier par/)).toBeVisible();
+      const filtersToggle = dialog.getByRole('button', { name: /^Filtres/ });
+      await expect(filtersToggle).toBeVisible();
+      await expect(dialog.getByText(`${total} cartes sur ${total}`)).toBeVisible();
+      await expect(dialog).not.toContainText(/cinquante/i);
+
+      // 3. Toute la collection de l'ami est listée, et le compteur dit la vérité :
+      //    `total` vient du serveur, pas de la page tronquée.
+      for (const card of FRIEND_TRADE_CARDS) {
+        await expect(dialog.getByRole('button', { name: card.nom })).toHaveCount(1);
+      }
+
+      // 4. Une sous-chaîne distinctive ne laisse que la carte attendue.
+      await search.fill('INHABITUELLE 1');
+      await expect(dialog.getByText(`1 carte sur ${total}`)).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Commune E2E INHABITUELLE 1' })).toHaveCount(
+        1,
+      );
+      await expect(dialog.getByRole('button', { name: 'Commune E2E MYTHIQUE 1' })).toHaveCount(0);
+      await search.fill('');
+      await expect(dialog.getByText(`${total} cartes sur ${total}`)).toBeVisible();
+
+      // 5. Une puce de rareté ne garde que son palier.
+      await filtersToggle.click();
+      const mythicChip = dialog.getByRole('checkbox', { name: 'Mythique' });
+      await expect(mythicChip).toBeVisible();
+      await mythicChip.click();
+      await expect(dialog.getByText(`1 carte sur ${total}`)).toBeVisible();
+      await expect(dialog.getByRole('button', { name: 'Commune E2E MYTHIQUE 1' })).toHaveCount(1);
+      await expect(dialog.getByRole('button', { name: 'Commune E2E COMMUNE 0' })).toHaveCount(0);
+
+      // 6. « Tout effacer » rend la liste entière.
+      await dialog.getByRole('button', { name: 'Tout effacer' }).click();
+      await expect(dialog.getByText(`${total} cartes sur ${total}`)).toBeVisible();
+      for (const card of FRIEND_TRADE_CARDS) {
+        await expect(dialog.getByRole('button', { name: card.nom })).toHaveCount(1);
+      }
+
+      // 7. Le tri « Score croissant » ordonne les deux premières lignes selon les
+      //    scores semés — l'ordre attendu se lit dans la fixture, il n'est pas deviné.
+      const byScore = [...FRIEND_TRADE_CARDS].sort((a, b) => a.score - b.score);
+      const [first, second] = byScore;
+      if (!first || !second) throw new Error('[e2e] la fixture du troc doit porter deux cartes.');
+      await dialog.getByLabel(/Trier par/).selectOption({ label: 'Score croissant' });
+      await expect
+        .poll(async () => (await renderedCardNames(dialog)).slice(0, 2))
+        .toEqual([first.nom, second.nom]);
+
+      // 8. Les preuves visuelles : 1280 px (sélecteur ouvert), 390 px (filtres dépliés).
+      mkdirSync(CAPTURES_DIR, { recursive: true });
+
+      if ((await filtersToggle.getAttribute('aria-expanded')) === 'true') {
+        await filtersToggle.click();
+      }
+      await page.screenshot({ path: path.join(CAPTURES_DIR, 'troc-picker-1280.png') });
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      if ((await filtersToggle.getAttribute('aria-expanded')) !== 'true') {
+        await filtersToggle.click();
+      }
+      await expect(mythicChip).toBeVisible();
+      await page.screenshot({ path: path.join(CAPTURES_DIR, 'troc-picker-390.png') });
     } finally {
       // Le compte principal est partagé par tout le banc : l'amitié de ce cas
       // ne doit pas survivre à l'exécution.

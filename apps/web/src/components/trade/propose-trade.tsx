@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { TROC } from '../../content/trade';
 import { cardDetailQueryKey } from '../../lib/card-detail';
 import { collectionQueryKey, collectionQueryOptions } from '../../lib/collection';
@@ -9,10 +9,17 @@ import {
   tradeErrorMessage,
   tradeOffersQueryKey,
 } from '../../lib/trade';
+import {
+  EMPTY_TRADE_PICKER,
+  filterTradeCards,
+  sortTradeCards,
+  type TradePickerState,
+} from '../../lib/trade-picker';
 import { FormError } from '../form-error';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { OverlayPortal } from '../ui/overlay-portal';
 import { CardChoiceList } from './card-choice-list';
+import { CardPickerToolbar } from './card-picker-toolbar';
 
 interface ChosenCard {
   id: string;
@@ -98,14 +105,23 @@ export function ProposeTradeDialog({
   );
   const [offeredCardId, setOfferedCardId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Une recherche et un tri par camp : deux listes indépendantes, et l'état
+  // repart de zéro à chaque ouverture du dialogue.
+  const [friendPicker, setFriendPicker] = useState<TradePickerState>(EMPTY_TRADE_PICKER);
+  const [ownPicker, setOwnPicker] = useState<TradePickerState>(EMPTY_TRADE_PICKER);
 
   useEffect(() => {
     if (!open) return;
+    // `friendId` ne sert pas au calcul mais doit relancer la remise à zéro :
+    // changer d'ami pendant que le dialogue est ouvert repart d'un brouillon vide.
+    void friendId;
     setStep(requestedId ? 'offered' : 'requested');
     setChosenRequested(requestedId && requestedNom ? { id: requestedId, nom: requestedNom } : null);
     setOfferedCardId(null);
     setError(null);
-  }, [open, requestedId, requestedNom]);
+    setFriendPicker(EMPTY_TRADE_PICKER);
+    setOwnPicker(EMPTY_TRADE_PICKER);
+  }, [open, requestedId, requestedNom, friendId]);
 
   useEffect(() => {
     if (!open) return;
@@ -141,13 +157,32 @@ export function ProposeTradeDialog({
     onError: (failure) => setError(tradeErrorMessage(failure)),
   });
 
+  const friendCardsAll = useMemo(() => friendCards.data?.cards ?? [], [friendCards.data]);
+  const friendTotal = friendCards.data?.total ?? 0;
+  const visibleFriendCards = useMemo(
+    () => sortTradeCards(filterTradeCards(friendCardsAll, friendPicker), friendPicker.sort),
+    [friendCardsAll, friendPicker],
+  );
+
+  const ownCardsAll = useMemo(
+    () => (collection.data?.items ?? []).filter((card) => !card.locked),
+    [collection.data],
+  );
+  const visibleOwnCards = useMemo(
+    () => sortTradeCards(filterTradeCards(ownCardsAll, ownPicker), ownPicker.sort),
+    [ownCardsAll, ownPicker],
+  );
+
   if (!open) return null;
 
-  const freeCards = (collection.data?.items ?? []).filter((card) => !card.locked);
-  const offeredCard = freeCards.find((card) => card.id === offeredCardId) ?? null;
+  const offeredCard = ownCardsAll.find((card) => card.id === offeredCardId) ?? null;
   const canSubmit = chosenRequested !== null && offeredCard !== null && !mutation.isPending;
 
-  const listClass = 'h-[min(22rem,45vh)] rounded-[2px] border border-veil bg-cabinet-sunk/30 p-1';
+  // La liste est le seul défileur vertical : elle prend la place restante du
+  // corps borné et ne peut pas être rognée par le bas de la feuille, même quand
+  // le panneau de filtres est ouvert. Sur bureau elle garde sa hauteur d'origine.
+  const listClass =
+    'flex-1 min-h-[5rem] rounded-[2px] border border-veil bg-cabinet-sunk/30 p-1 md:h-[min(22rem,45vh)] md:flex-none';
 
   return (
     <OverlayPortal>
@@ -161,7 +196,7 @@ export function ProposeTradeDialog({
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
-          className="fixed inset-x-0 bottom-0 z-50 flex max-h-[85vh] flex-col overflow-hidden rounded-t-panel border-t border-brass/30 bg-cabinet-raised p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lifted md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:w-[min(44rem,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet md:border"
+          className="fixed inset-x-0 bottom-0 z-50 flex h-[85vh] max-h-[85vh] flex-col overflow-hidden rounded-t-panel border-t border-brass/30 bg-cabinet-raised p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lifted md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:h-auto md:w-[min(44rem,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet md:border"
         >
           <div className="flex shrink-0 items-start justify-between gap-4">
             <h2 id={titleId} className="font-display text-xl text-vellum">
@@ -191,7 +226,7 @@ export function ProposeTradeDialog({
             <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
               {step === 'requested' && friend ? (
                 <>
-                  <p className="text-sm leading-relaxed text-vellum/70">
+                  <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
                     {TROC.friend.requestStepTitle(friend.pseudo)}
                   </p>
                   {friendCards.isPending ? (
@@ -210,31 +245,41 @@ export function ProposeTradeDialog({
                       </button>
                     </div>
                   ) : (
-                    <CardChoiceList
-                      key={`friend-${friendId ?? ''}`}
-                      cards={friendCards.data ?? []}
-                      value={null}
-                      onChange={(card) => {
-                        setChosenRequested({ id: card.id, nom: card.nom });
-                        setOfferedCardId(null);
-                        setError(null);
-                        setStep('offered');
-                      }}
-                      empty={TROC.friend.empty}
-                      className={listClass}
-                    />
+                    <>
+                      <CardPickerToolbar
+                        state={friendPicker}
+                        onChange={setFriendPicker}
+                        shown={visibleFriendCards.length}
+                        total={friendTotal}
+                        label={TROC.picker.searchLabel}
+                      />
+                      <CardChoiceList
+                        key={`friend-${friendId ?? ''}`}
+                        cards={visibleFriendCards}
+                        value={null}
+                        onChange={(card) => {
+                          setChosenRequested({ id: card.id, nom: card.nom });
+                          setOfferedCardId(null);
+                          setError(null);
+                          setStep('offered');
+                        }}
+                        empty={
+                          visibleFriendCards.length === 0 && friendTotal > 0
+                            ? TROC.picker.noMatch
+                            : TROC.friend.empty
+                        }
+                        className={listClass}
+                      />
+                    </>
                   )}
-                  <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/45">
-                    {TROC.friend.limit}
-                  </p>
                 </>
               ) : (
                 <>
-                  <p className="text-sm leading-relaxed text-vellum/70">
+                  <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
                     {TROC.friend.offerStepTitle}
                   </p>
                   {chosenRequested ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <p className="font-display text-[13px] text-brass">
                         {TROC.offerLine(chosenRequested.nom)}
                       </p>
@@ -269,17 +314,30 @@ export function ProposeTradeDialog({
                       </button>
                     </div>
                   ) : (
-                    <CardChoiceList
-                      key="own"
-                      cards={freeCards}
-                      value={offeredCardId}
-                      onChange={(card) => {
-                        setOfferedCardId(card.id);
-                        setError(null);
-                      }}
-                      empty={TROC.noFreeCard}
-                      className={listClass}
-                    />
+                    <>
+                      <CardPickerToolbar
+                        state={ownPicker}
+                        onChange={setOwnPicker}
+                        shown={visibleOwnCards.length}
+                        total={ownCardsAll.length}
+                        label={TROC.picker.ownSearchLabel}
+                      />
+                      <CardChoiceList
+                        key="own"
+                        cards={visibleOwnCards}
+                        value={offeredCardId}
+                        onChange={(card) => {
+                          setOfferedCardId(card.id);
+                          setError(null);
+                        }}
+                        empty={
+                          visibleOwnCards.length === 0 && ownCardsAll.length > 0
+                            ? TROC.picker.noMatch
+                            : TROC.noFreeCard
+                        }
+                        className={listClass}
+                      />
+                    </>
                   )}
                 </>
               )}

@@ -5,6 +5,29 @@
 
 ---
 
+# Le troc montre toute la collection
+
+**Statut : implémenté sur `feat/troc-collection-complete` (depuis `main`, `9300ba6`), non commité.**
+
+La proposition de troc ne montrait que les cinquante plus hautes cartes de l'ami, sans recherche,
+filtre ni tri. Elle rend désormais **toute la collection libre**, avec son vrai total, et les deux
+listes du dialogue — celle de l'ami comme la sienne — partagent un sélecteur : recherche par nom ou
+code public, filtres par catégorie et par rareté, cinq tris. Aucune migration.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | l'API sans plafond de cinquante | `apps/api/src/services/trade.ts` (`loadFriendTradeCards` → `{ cards, total }`, anti-join `PENDING` avant troncature, plafond 5 000), `apps/api/src/routes/trades.ts` |
+| 2 | le sélecteur partagé | `apps/web/src/lib/trade-picker.ts`, `apps/web/src/components/trade/card-picker-toolbar.tsx`, `apps/web/src/components/trade/propose-trade.tsx`, `apps/web/src/content/trade.ts`, `apps/web/src/lib/trade.ts` |
+| 3 | les spécifications | `packages/spec/src/trade-picker.spec.ts` (neuf), `packages/spec/src/trade.spec.ts` |
+| 4 | le contrat | `.docs/01-architecture.md` §2.9 |
+| 5 | le cas E2E | `packages/e2e/fixtures/trade-fixture.ts` (six cartes pour l’ami), `packages/e2e/tests/trade.spec.ts` |
+
+**La régression que le plafond cachait.** L'ancien `LIMIT 50` s'appliquait **avant** le filtre des
+offres `PENDING` : une carte engagée au score bas n'était jamais rendue, donc jamais filtrée non
+plus. La spec sème soixante cartes et engage la moins bien classée pour verrouiller l'anti-join.
+
+---
+
 # Correctif — La Rénovation donne des points
 
 **Statut : implémenté sur `feat/renovation-score` (depuis `main`, `121ac91`), non commité.**
@@ -448,6 +471,49 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-07 — Le troc montre toute la collection
+
+Branche `feat/troc-collection-complete`, partie de `main` (`9300ba6`). Rien n'est commité : le
+découpage appartient au titulaire.
+
+**La demande tenait en deux phrases : toute la collection, et de quoi s'y retrouver.** Le dialogue
+ne rendait que les cinquante plus hautes cartes libres de l'ami, et rien pour chercher, filtrer ou
+trier. La route ne tronque plus : elle rend toute la collection libre, ordonnée `score desc,
+acquired_at desc, id asc`, et porte `total` — le vrai compte de cartes libres d'avant son garde-fou
+de 5 000, le même plafond que `GET /cards`.
+
+**L'anti-join corrige un défaut, pas seulement une limite.** Le filtre des offres `PENDING`
+tournait côté JavaScript sur la page déjà tronquée : une carte engagée au score bas sortait du
+`LIMIT 50` et n'était donc jamais exclue — elle n'était simplement jamais montrée. L'exclusion est
+désormais un `not exists` SQL appliqué à toutes les candidates. La spec sème soixante cartes,
+engage la moins bien classée, et vérifie qu'elle est absente des cinquante-neuf rendues.
+
+**Le sélecteur est un module pur, réutilisé par les deux camps.** `trade-picker.ts` délègue le
+filtrage à `collection-search.ts` du Cadastre (même normalisation des accents, même règle : une rue
+ne se cherche que par son nom) et ajoute cinq tris stables sur une copie.
+`card-picker-toolbar.tsx` ne porte que la présentation : recherche, `select` de tri, bouton
+`aria-expanded` + `aria-controls` révélant deux `fieldset` de puces (`aria-pressed`, et
+`role="checkbox"` pour la rareté comme au Cadastre), « Tout effacer », et la ligne vivante
+« N cartes sur M ». L'état vit dans `propose-trade.tsx`, une instance par étape, remise à zéro à
+chaque ouverture.
+
+**Ce que le serveur ne reçoit pas.** Aucun paramètre `q`, `categorie` ou `sort` : les noms sont
+déjà résolus dans la charge utile, et un filtre serveur joindrait les quatre tables de référentiel
+pour rien. C'est écrit au §2.9.
+
+**Mesuré dans Docker.** `bun run lint` vert (453 fichiers), `typecheck` vert sur les six
+workspaces, `bun test packages/spec` **891 pass / 0 fail** sur 56 fichiers (6 429 `expect()`), dont
+les 16 cas neufs de `trade-picker.spec.ts` et le cas des soixante cartes. p95 du résumé d'Atlas
+**107,5 ms** pour 200 ms ; charge d'un département de 900 communes 360 927 octets.
+
+Banc E2E complet sur base neuve (`down -v`, `up -d --build`, `run --rm playwright`) : **189 cas,
+189 passés, 0 échec, 0 instable** — `chromium` 131, `pwa` 8, `Pixel 7` 25, `iPhone 13` 25. Le cas
+neuf `le troc cherche, filtre et trie dans la collection de l’ami` passe du premier coup (5,0 s) :
+il couvre la recherche, les puces de rareté et le tri du sélecteur sur une fixture portée à six
+cartes pour l’ami, et prend ses deux captures (1280 px et 390 px). `une proposition s’accepte et les
+deux cartes changent de main` reste vert, et `mobile — gratter au doigt révèle la case` passe cette
+fois sans retry. Aucune assertion n’a été retirée ni relâchée.
 
 ### 2026-12-07 — La Rénovation donne aussi des points
 

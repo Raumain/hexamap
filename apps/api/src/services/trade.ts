@@ -189,9 +189,28 @@ export async function loadOffer(exec: Executor, offerId: string): Promise<TradeO
 export type FriendTradeCard = TradeCardView;
 
 /**
+ * Plafond de sécurité de la collection d'un ami — le même que `GET /cards`.
+ * La route rend toujours le **vrai** total de cartes libres, donc l'interface
+ * peut dire honnêtement qu'elle n'affiche que les 5 000 premières.
+ */
+export const FRIEND_TRADE_CARD_CAP = 5000;
+
+export interface FriendTradeCardsPage {
+  cards: FriendTradeCard[];
+  total: number;
+}
+
+/**
  * La collection **troquable** d'un ami : déverrouillée, et libre de toute offre
  * `PENDING`, dans les deux sens. Seule une amitié `ACCEPTED` l'ouvre — c'est la
  * surface de découverte du troc, la vitrine publique ne la rend jamais.
+ *
+ * **Aucun plafond de cinquante cartes.** La sélection propose toute la
+ * collection libre, et l'exclusion `PENDING` est un anti-join SQL : elle
+ * s'applique à l'ensemble des candidates, jamais à une page déjà tronquée. Le
+ * seul plafond restant est `FRIEND_TRADE_CARD_CAP` (5 000, la limite de
+ * `GET /cards`), appliqué après le filtre, et `total` porte le compte vrai
+ * d'avant ce plafond.
  *
  * L'expiration paresseuse n'est pas rejouée ici : la liste lit `PENDING` comme
  * les index partiels qui portent l'exclusivité, et le balayage appartient aux
@@ -201,7 +220,7 @@ export async function loadFriendTradeCards(
   exec: Executor,
   viewerId: string,
   friendId: string,
-): Promise<FriendTradeCard[]> {
+): Promise<FriendTradeCardsPage> {
   if (viewerId === friendId) {
     throw new HttpError(400, 'FRIEND_SELF', 'Votre propre collection se lit au Cadastre, pas ici.');
   }
@@ -228,42 +247,54 @@ export async function loadFriendTradeCards(
     );
   }
 
-  const rows = await exec
+  // L'anti-join exclut les cartes engagées dans une offre `PENDING`, dans les
+  // deux sens, **avant** toute troncature : une carte au score bas reste donc
+  // cachée même si elle sort du premier page. C'est la régression du LIMIT de
+  // cinquante que la phase corrige.
+  const freeCandidates = exec
     .selectFrom('user_cards')
+    .where('user_cards.user_id', '=', friendId)
+    .where('user_cards.locked', '=', false)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('trade_offers')
+            .select('trade_offers.id')
+            .where('trade_offers.status', '=', 'PENDING')
+            .where((inner) =>
+              inner.or([
+                inner('trade_offers.offered_card_id', '=', eb.ref('user_cards.id')),
+                inner('trade_offers.requested_card_id', '=', eb.ref('user_cards.id')),
+              ]),
+            ),
+        ),
+      ),
+    );
+
+  const countRow = await freeCandidates
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .executeTakeFirst();
+  const total = Number(countRow?.count ?? 0);
+
+  const rows = await freeCandidates
     .select(['id', 'category', 'ref_code', 'rarity', 'score'])
-    .where('user_id', '=', friendId)
-    .where('locked', '=', false)
     .orderBy('score', 'desc')
     .orderBy('acquired_at', 'desc')
     .orderBy('id', 'asc')
-    .limit(50)
+    .limit(FRIEND_TRADE_CARD_CAP)
     .execute();
 
-  const busy = new Set<string>();
-  const ids = rows.map((row) => row.id);
-  if (ids.length > 0) {
-    const offers = await exec
-      .selectFrom('trade_offers')
-      .select(['offered_card_id', 'requested_card_id'])
-      .where('status', '=', 'PENDING')
-      .where((eb) => eb.or([eb('offered_card_id', 'in', ids), eb('requested_card_id', 'in', ids)]))
-      .execute();
-    for (const offer of offers) {
-      busy.add(offer.offered_card_id);
-      busy.add(offer.requested_card_id);
-    }
-  }
+  if (rows.length === 0) return { cards: [], total };
 
-  const free = rows.filter((row) => !busy.has(row.id));
-  if (free.length === 0) return [];
-
-  const entries = free.map((row) => ({ category: row.category, ref_code: row.ref_code }));
+  const entries = rows.map((row) => ({ category: row.category, ref_code: row.ref_code }));
   const noms = await resolveCardNoms(exec, entries);
   const assets = await resolveCardAssets(exec, entries);
 
-  return free.map((row) =>
+  const cards = rows.map((row) =>
     toCard(row.id, row.category, row.ref_code, row.rarity, row.score, noms, assets),
   );
+  return { cards, total };
 }
 
 /**

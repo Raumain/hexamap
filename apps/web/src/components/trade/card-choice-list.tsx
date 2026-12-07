@@ -7,7 +7,7 @@ import { RarityBadge } from '../ui/rarity-badge';
 
 /**
  * La forme minimale que les deux listes du troc savent rendre : la collection
- * troquable d'un ami (`FriendTradeCards[number]`) comme la sienne
+ * troquable d'un ami (`FriendTradeCards['cards'][number]`) comme la sienne
  * (`CollectionCard`) s'y ramènent sans conversion.
  */
 export interface ChoiceCard {
