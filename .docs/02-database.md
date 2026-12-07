@@ -978,6 +978,12 @@ create table commune_odonymes (
 create index commune_odonymes_odonyme_idx on commune_odonymes (odonyme_id);
 ```
 
+**`nb_communes` compte des communes, jamais des arrondissements.** Paris, Lyon et Marseille
+publient leurs adresses par arrondissement dans la BAN ; l'import replie ces codes sur leur
+commune racine (`resolveCommuneCode`, §4.7 de `.docs/01-architecture.md`) avant de remplir
+`commune_odonymes` et de calculer `nb_communes` — sans quoi un nom de voie porté par les neuf
+arrondissements de Lyon compterait `9` au lieu de `1`.
+
 `blason_url` et `contour_url` sont des chemins relatifs servis par l'API sous `/blasons/...`
 (`/blasons/communes/{code}.svg`, `/blasons/contours/communes/{code}.svg`) ; `NULL` quand aucune
 image n'a pu être importée. `blason_credit` est l'attribution obligatoire au format

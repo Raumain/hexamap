@@ -5,6 +5,44 @@
 
 ---
 
+# Correctif — Les arrondissements PLM sont une seule commune
+
+**Statut : livré sur `fix/import-plm-arrondissements` (depuis `main`, `3d3a175`).**
+
+**Le problème.** La BAN publie les adresses de Paris, Lyon et Marseille **par arrondissement**
+(`75101-75120`, `69381-69389`, `13201-13216`). `collectOdonymes` filtrait sur les seules communes
+racines connues de `ref_communes` (`75056`, `69123`, `13055`), donc **toutes** ces lignes étaient
+jetées en `unknownCommunes` : `commune_odonymes` restait quasi vide pour ces trois villes, et aucune
+rue du jeu n'était compatible avec une carte Paris, Lyon ou Marseille — le défaut signalé en
+production (« rue Vauban » incompatible avec Lyon). Second effet, silencieux : `nb_communes`, qui
+pilote `rarete` et `score_base` par `rueRarity`/`rueScore`, comptait des arrondissements — un nom de
+voie porté par les neuf arrondissements de Lyon valait `9` au lieu de `1`.
+
+**La règle.** Un arrondissement est un toponyme d'adressage, pas une commune. `resolveCommuneCode`
+(`packages/shared/src/commune-code.ts`) replie un code à cinq chiffres des trois plages sur sa
+commune racine, et rend toute autre entrée inchangée (commune déjà racine, code de fixture `E2E-*`,
+chaîne vide, longueur non conforme). `collectOdonymes` l'applique **avant** le test d'appartenance ;
+le `Set` de liens et `stats.unknownCommunes` voient donc le code replié.
+
+**Fichiers.** `packages/shared/src/commune-code.ts` (neuf), `packages/shared/src/index.ts`,
+`scripts/import/src/ban.ts`, `packages/spec/src/plm.spec.ts` (neuf), `.docs/01-architecture.md`
+§4.7, `.docs/02-database.md` §5, ce fichier. Aucune migration, aucun fichier de `apps/`.
+
+**Réimport en production** (non destructif, aucun `TRUNCATE`) :
+
+```sh
+docker compose --profile tools run --rm dev bun run --cwd scripts/import start --merge
+```
+
+**Mesures, dans Docker.** `bun run lint` vert (455 fichiers), `typecheck` vert sur les six
+workspaces et sur `scripts/import`, `bun test packages/spec` **896 pass / 0 fail** sur 57 fichiers
+(6 458 `expect()`), dont les cinq cas neufs de `plm.spec.ts`.
+
+**Vérification visuelle (règle 10).** Non faite, et sans objet : le correctif est une règle pure de
+pipeline d'import, sans écran ni requête runtime ; il est couvert par les cas de `plm.spec.ts`.
+
+---
+
 # Le troc montre toute la collection
 
 **Statut : implémenté sur `feat/troc-collection-complete` (depuis `main`, `9300ba6`), non commité.**
@@ -471,6 +509,64 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-07 — Le réimport PLM et la mémoire partagée de PostgreSQL
+
+Le réimport `--merge` après le correctif PLM a échoué **à la toute fin**, sur le seul élagage :
+`PostgresError: could not resize shared memory segment "/PostgreSQL.…" to 108 508 896 bytes:
+No space left on device`, `code: '53100'`, routine `dsm_impl_posix`. Le disque de l'hôte avait
+407 Go libres : la faute n'était pas là.
+
+**La cause.** PostgreSQL alloue ses plans parallèles dans `/dev/shm`
+(`dynamic_shared_memory_type = posix`, `max_parallel_workers_per_gather = 2`), et Docker ne donne
+que **64 Mo** par défaut (`df -h /dev/shm` → `64.0M`). L'anti-join de
+`pruneUnreferencedReferenceRows` (`packages/db/src/reference-integrity.ts`) parcourt
+`ref_odonymes` (1 025 684 lignes) en parallèle et demande un segment d'environ **104 Mo**, au-delà
+des 64 Mo.
+
+**La preuve, avant.** Un script temporaire rejouant exactement l'élagage avec le `keep` complet
+(aucune suppression possible) a reproduit l'échec sur la base existante :
+`could not resize shared memory segment … to 108 698 624 bytes: No space left on device`, code
+`53100`, sortie `1`. Les données PLM étaient déjà écrites avant l'échec — `commune_odonymes`
+comptait 2 191 078 liens, `ref_odonymes` 1 025 684 lignes, **1 629 liens pour Lyon (`69123`)**,
+et `rue vauban` (id 18925) était bien liée à Lyon.
+
+**Le correctif.** `shm_size: 1gb` sur le service `db` de `compose.yml`,
+`docker-compose.prod.yml` et `docker-compose.e2e.yml` (commenté, contrat au §6.1 de
+`.docs/01-architecture.md`). `docker compose up -d db` recrée le conteneur ; le volume nommé
+`pgdata` persiste, donc les données restent (`ref_odonymes` toujours à 1 025 684,
+`commune_odonymes` à 2 191 078).
+
+**La preuve, après.** `df -h /dev/shm` → **1.0G** (1 023 Mo disponibles). Le même script rejoué
+termine en `0` : `keep 1025684` puis `result { deleted: 0, preserved: 0 }`. Le script temporaire a
+été supprimé, et `git status` n'en garde aucune trace.
+
+### 2026-12-07 — Les arrondissements PLM sont une seule commune
+
+Branche `fix/import-plm-arrondissements`, partie de `main` (`3d3a175`). Le découpage tient en trois
+commits : le correctif d'import, le `shm_size` du service `db`, puis les docs.
+
+**Le défaut était à l'entrée du pipeline, pas dans le tirage.** `collectOdonymes` ne gardait que les
+codes INSEE présents dans `communeCodes` (`geo.api.gouv.fr`), qui ne contient que les communes
+racines. La BAN publiant Paris, Lyon et Marseille par arrondissement (`75101-75120`,
+`69381-69389`, `13201-13216`), toutes ces lignes tombaient dans `unknownCommunes` : aucune rue PLM
+n'était liée dans `commune_odonymes`, donc aucune carte Paris, Lyon ou Marseille n'avait de rue
+compatible — le symptôme « rue Vauban » de la production.
+
+**La règle.** `resolveCommuneCode` (`packages/shared/src/commune-code.ts`) replie les trois plages
+sur `75056`, `69123` et `13055`, et rend toute autre entrée inchangée. Le repli est appliqué
+**avant** le filtre, donc `commune_odonymes` gagne ses liens et `nb_communes` compte des communes :
+les neuf arrondissements de Lyon valent `1`. `code_insee_ancienne_commune` n'est pas employé — le
+dépôt n'a aucune table de successeur commune ancienne → commune nouvelle, le repli serait
+inopérant.
+
+**Mesuré dans Docker.** `lint` vert sur 455 fichiers, `typecheck` vert sur les six workspaces et sur
+`scripts/import`, `bun test packages/spec` **896 pass / 0 fail** sur 57 fichiers (6 458 `expect()`),
+dont les cinq cas neufs de `plm.spec.ts` (six repliements, idempotence, commune ordinaire, six
+bornes hors plage, quatre entrées non conformes). Aucune assertion existante touchée.
+
+**Ce qui reste.** Le réimport `--merge` en production est ce qui matérialise le correctif en base :
+le code seul ne réécrit ni `commune_odonymes` ni `ref_odonymes.nb_communes`.
 
 ### 2026-12-07 — Le troc montre toute la collection
 
