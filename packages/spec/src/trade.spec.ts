@@ -129,6 +129,9 @@ interface FriendCardsBody {
     blasonUrl: string | null;
     blasonCredit: string | null;
   }>;
+  // Contrat de la phase « collection complète » : la route porte le vrai total
+  // de cartes libres, avant son plafond de sécurité de 5 000.
+  total: number;
 }
 
 async function befriend(
@@ -607,6 +610,8 @@ describe('Troc — cartes d’un ami', () => {
     expect(ids).not.toContain(locked);
     expect(ids).not.toContain(offeredInTrade);
     expect(ids).not.toContain(requestedInTrade);
+    // Le total décrit exactement les cartes libres rendues.
+    expect(body.total).toBe(body.cards.length);
 
     const shown = body.cards.find((card) => card.id === free);
     expect(shown?.category).toBe('COMMUNE');
@@ -630,5 +635,48 @@ describe('Troc — cartes d’un ami', () => {
     const res = await friendCards(alice, crypto.randomUUID());
     expect(res.status).toBe(404);
     expect(((await res.json()) as ErrorBody).code).toBe('USER_NOT_FOUND');
+  });
+
+  it('rend toute la collection libre de l’ami, sans plafond de cinquante', async () => {
+    const { alice, bob } = await twoPlayers();
+    await befriend(bob, alice, 'ACCEPTED');
+
+    const aliceCard = await createCard(alice.userId, 'REGION', `${prefix}-R40`);
+
+    // Soixante cartes libres, scores strictement décroissants : la première est
+    // la mieux classée, la dernière la moins bien. L'ancien `limit(50)` cachait
+    // donc les dix dernières — dont la carte engagée ci-dessous, au score le plus
+    // bas. C'est exactement ce que le filtre appliqué APRÈS la troncature masquait.
+    const seeded: string[] = [];
+    for (let index = 0; index < 60; index += 1) {
+      seeded.push(
+        await createCard(bob.userId, 'COMMUNE', `${prefix}-C50-${index}`, {
+          score: 2000 - index,
+        }),
+      );
+    }
+
+    const engaged = seeded[59];
+    if (!engaged) throw new Error('la fixture du troc n’a pas semé ses soixante cartes');
+    expect((await propose(bob, engaged, aliceCard)).status).toBe(201);
+
+    const res = await friendCards(alice, bob.userId);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as FriendCardsBody;
+    const ids = body.cards.map((card) => card.id);
+
+    // Le contrat : aucune troncature à cinquante, et le total dit la vérité.
+    expect(body.cards).toHaveLength(59);
+    expect(body.total).toBe(59);
+
+    // La carte engagée est exclue même hors du top 50 par le score : la carte
+    // la moins bien classée et pourtant libre est bien rendue.
+    expect(ids).not.toContain(engaged);
+    expect(ids).toContain(seeded[58] ?? '');
+    expect(ids).toContain(seeded[0] ?? '');
+
+    // L'ordre serveur reste `score desc, acquired_at desc, id asc`.
+    const scores = body.cards.map((card) => card.score);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
   });
 });
