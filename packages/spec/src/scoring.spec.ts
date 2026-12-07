@@ -5,6 +5,7 @@ import {
   communeScore,
   editionScore,
   type Rarity,
+  renovationBonus,
   rueRarity,
   rueScore,
   tableauScore,
@@ -61,6 +62,30 @@ describe('GDD §3.A — score des éditions Région / Département', () => {
       expect(editionScore(rarity)).toBe(expected);
     });
   }
+});
+
+describe('Archi §2.4 — gain de score d’une rénovation', () => {
+  const cases: Array<{ from: Rarity; to: Rarity; expected: number }> = [
+    { from: 'COMMUNE', to: 'INHABITUELLE', expected: 200 },
+    { from: 'INHABITUELLE', to: 'RARE', expected: 350 },
+    { from: 'RARE', to: 'EPIQUE', expected: 500 },
+    { from: 'EPIQUE', to: 'LEGENDAIRE', expected: 750 },
+    { from: 'LEGENDAIRE', to: 'MYTHIQUE', expected: 1_500 },
+  ];
+
+  for (const { from, to, expected } of cases) {
+    it(`${from} → ${to} => ${expected} points`, () => {
+      expect(renovationBonus(from, to)).toBe(expected);
+    });
+  }
+
+  it('un palier inchangé ne rapporte rien', () => {
+    expect(renovationBonus('RARE', 'RARE')).toBe(0);
+  });
+
+  it('un palier descendant ne retire jamais de points', () => {
+    expect(renovationBonus('MYTHIQUE', 'COMMUNE')).toBe(0);
+  });
 });
 
 describe('GDD §3.A — paliers de rareté des communes', () => {
