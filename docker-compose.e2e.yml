@@ -17,6 +17,10 @@ name: hexamap-e2e
 services:
   db:
     image: postgres:16-alpine
+    # Plans parallèles PostgreSQL dans /dev/shm ; 64 Mo par défaut suffisent au
+    # banc mais on garde le même contrat que compose.yml et la production.
+    # Voir .docs/01-architecture.md §6.1.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: hexamap
       POSTGRES_PASSWORD: hexamap

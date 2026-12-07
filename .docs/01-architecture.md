@@ -378,6 +378,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Import unique et rejouable, en streaming, avec reprise et mode `--lite` pour le développement.
 - Normalisation des odonymes : majuscules, suppression des accents, tirets/apostrophes remplacés par des espaces, espaces compactés.
 - Conserver le nom d'affichage original pour la carte.
+- **Paris, Lyon et Marseille sont une commune, pas des arrondissements.** La BAN publie leurs adresses par arrondissement (`75101-75120`, `69381-69389`, `13201-13216`) : `resolveCommuneCode` (`packages/shared/src/commune-code.ts`) les replie sur `75056`, `69123` et `13055` **avant** le filtre de `collectOdonymes`. Sans ce repli, aucune ligne PLM n'entre dans `commune_odonymes` — donc aucune rue n'est liée à Paris, Lyon ou Marseille — et `ref_odonymes.nb_communes` compte des arrondissements au lieu de communes, ce qui fausse la rareté et le score.
 - Documenter l'attribution des sources.
 - Les blasons (SVG) sont des assets statiques générés hors ligne par `scripts/import` et stockés dans le volume Docker `blasons` (monté sur `/data/blasons`). L'API les sert sur `GET /blasons/*` avec `Cache-Control: public, max-age=3600, must-revalidate` ; aucun appel réseau n'est fait au rendu, et `/blasons` reste hors du repli SPA. Chaque réponse est revalidée par un ETag faible `W/"<taille>-<mtime>"`, et les charges `image/svg+xml` de plus de 1 Kio sont compressées en gzip ou brotli comme les autres assets texte (§6.1). Les licences et attributions sont stockées en base (`blason_credit`), pas dans les fichiers. L'API expose ces assets sur les cartes (`blasonUrl`, `blasonCredit` sur `/cards` et `/market/listings` ; le `contour_url` sert de repli visuel pour les communes sans armoiries).
 
@@ -740,6 +741,16 @@ Trois réseaux :
 
 Règles :
 
+- **`/dev/shm` du service `db` vaut 1 Go.** PostgreSQL alloue la mémoire de ses
+  plans parallèles dans `/dev/shm` (`dynamic_shared_memory_type = posix`), et
+  Docker n'en donne que **64 Mo** par défaut. L'élagage `--merge` de l'import
+  (`pruneUnreferencedReferenceRows`, anti-join sur ~1 M d'odonymes avec le
+  `keep` complet envoyé en `text[]`) demande **~104 Mo** de segment partagé et
+  échoue en `53100` (`could not resize shared memory segment … No space left on
+  device`, routine `dsm_impl_posix`). `shm_size: 1gb` est posé sur le service
+  `db` des trois fichiers compose (`compose.yml`, `docker-compose.prod.yml`,
+  `docker-compose.e2e.yml`). Les données déjà écrites ne sont pas perdues par
+  la recréation : le volume nommé `pgdata` persiste.
 - **Seuls `web` (5174), `api` (3000) et, en développement, `db` (5432) / `pgadmin` (5050) sont publiés.** Les deux derniers sont liés à `127.0.0.1` **et** `::1` (boucle locale IPv4 + IPv6, car `localhost` résout souvent uniquement en `::1`) : joignables depuis la machine hôte, jamais depuis le LAN. `POSTGRES_BIND=0.0.0.0` permet de les ouvrir au réseau, ce qui est déconseillé.
 - `api` est sur les deux réseaux : il joint `db` (backend) et est joint par `web` (frontend).
 - `dev` (profil `tools`) est sur les deux réseaux : il a besoin de `db` pour `db:migrate` **et** d'Internet pour `bun install`.
