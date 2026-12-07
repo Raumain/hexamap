@@ -12,6 +12,14 @@ export function editionScore(rarity: Rarity): number {
   return EDITION_SCORE[rarity];
 }
 
+/**
+ * Gain de score d'une carte COMMUNE ou RUE dont la rareté a été élevée par un
+ * panneau Rénovation : le différentiel du barème d'édition, jamais négatif.
+ */
+export function renovationBonus(from: Rarity, to: Rarity): number {
+  return Math.max(0, editionScore(to) - editionScore(from));
+}
+
 export function departementPopulationBonus(population: number): number {
   return Math.round(20 * Math.log10(Math.max(population, 10)));
 }
