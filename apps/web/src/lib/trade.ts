@@ -71,7 +71,9 @@ export const friendTradeCardsQueryKey = (friendId: string) =>
 export async function fetchFriendTradeCards(friendId: string) {
   const { data, error } = await api.api.v1.trades.friends({ friendId }).cards.get();
   if (error) throwTradeError(error);
-  if (data && typeof data === 'object' && 'cards' in data) return data.cards;
+  if (data && typeof data === 'object' && 'cards' in data && 'total' in data) {
+    return { cards: data.cards, total: data.total };
+  }
   throwTradeError(data);
 }
 

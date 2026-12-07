@@ -9,8 +9,6 @@ export const TROC = {
   proposeHint:
     'Une carte contre une carte, sans un écu. La carte offerte et la carte demandée restent engagées jusqu’à la réponse.',
   dialogTitle: 'Proposer un troc',
-  dialogIntro: (nom: string) =>
-    `Choisissez la carte que vous mettez dans la balance, en échange de « ${nom} ».`,
   changeRequested: 'Changer la carte demandée',
   summary: (requested: string, offered: string) => `« ${requested} » contre « ${offered} »`,
   submit: 'Envoyer la proposition',
@@ -26,7 +24,22 @@ export const TROC = {
     requestStepTitle: (pseudo: string) => `Choisissez une carte de ${pseudo} à demander.`,
     offerStepTitle: 'Choisissez maintenant la carte que vous mettez dans la balance.',
     empty: 'Cet ami n’a aucune carte libre à échanger pour le moment.',
-    limit: 'Les cinquante plus hautes cartes libres sont proposées.',
+  },
+  picker: {
+    searchLabel: 'Rechercher dans les cartes de l’ami',
+    ownSearchLabel: 'Rechercher dans vos cartes',
+    searchPlaceholder: 'Rechercher un nom ou un code',
+    sortLabel: 'Trier par',
+    filters: 'Filtres',
+    reset: 'Tout effacer',
+    categorie: 'Catégorie',
+    rarete: 'Rareté',
+    allValues: 'Toutes',
+    count: (shown: number, total: number) =>
+      `${shown} ${shown === 1 ? 'carte' : 'cartes'} sur ${total}`,
+    capped: (cap: number) =>
+      `Seules les ${cap.toLocaleString('fr-FR')} cartes les mieux classées sont proposées ; les suivantes ne sont pas accessibles depuis ce dialogue.`,
+    noMatch: 'Aucune carte ne correspond à votre recherche.',
   },
   sectionTitle: 'Le Troc',
   sectionBody:
