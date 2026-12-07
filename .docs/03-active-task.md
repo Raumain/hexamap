@@ -5,6 +5,26 @@
 
 ---
 
+# Correctif — La Rénovation donne des points
+
+**Statut : implémenté sur `feat/renovation-score` (depuis `main`, `121ac91`), non commité.**
+
+Une carte COMMUNE ou RUE révélée après un panneau Rénovation montait de rareté mais gardait son
+`score_base`. Elle gagne désormais le **différentiel du barème d'édition**, sans plafond :
+`score_carte = score_base + renovationBonus(palierIntrinsèque, nouveauPalier)`. REGION et
+DEPARTEMENT ne changent pas — leur score est déjà `EDITION_SCORE[palier]`.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le domaine | `packages/shared/src/scoring.ts` (`renovationBonus`) |
+| 2 | l'API | `apps/api/src/services/draw.ts` (`resolveCardMeta`, branches COMMUNE et RUE) |
+| 3 | les specs | `packages/spec/src/scoring.spec.ts`, `packages/spec/src/renovation-score.spec.ts` (neuf) |
+| 4 | le contrat | `.docs/01-architecture.md` §2.4 / §2.6 / §2.10, `.docs/02-database.md` §4.2 |
+
+Les cinq différentiels : +200, +350, +500, +750, +1 500. Nouveaux maxima : commune ≈ 4 414, rue
+≈ 3 806, tableau parfait ≈ 76 740 (≈ 70 630 avant). 3 600 et 3 000 restent des exemples, jamais un
+plafond.
+
 # Phase 52 — L'Atlas au centre
 
 **Statut : livrée sur `feat/atlas-central`, non commitée.**
@@ -428,6 +448,41 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-07 — La Rénovation donne aussi des points
+
+Branche `feat/renovation-score`, partie de `main` (`121ac91`). Rien n'est commité : le découpage
+appartient au titulaire.
+
+**Le défaut.** Un panneau Rénovation élevait la rareté d'une COMMUNE ou d'une RUE d'un palier, mais
+`resolveCardMeta` rendait toujours `row.score_base` : le libellé d'édition changeait, le score non.
+La formule de tableau ne voyait donc aucun gain pour la carte la plus concernée par le panneau.
+
+**La règle.** `renovationBonus(from, to)` (`packages/shared/src/scoring.ts`) vaut
+`max(0, EDITION_SCORE[to] − EDITION_SCORE[from])`. `resolveCardMeta` lit désormais `rarete` dans
+`ref_communes` et `ref_odonymes` et rend `score_base + renovationBonus(row.rarete, rarity)` sur les
+seules branches COMMUNE et RUE. REGION et DEPARTEMENT sont intactes : leur score est déjà le barème
+d'édition. Aucun plafond n'est appliqué — la commune légendaire la plus peuplée vaut ≈ 4 414, la rue
+la plus rare ≈ 3 806, un tableau parfait ≈ 76 740 (contre ≈ 70 630 avant). Le commentaire normatif de
+`drawCommune`/`drawRue` est réécrit.
+
+**Les specs.** Cinq différentiels exacts, `from === to` → 0, descendant → 0 dans `scoring.spec.ts`.
+Nouveau `renovation-score.spec.ts` : vrai PostgreSQL, préfixe `randomUUID`, semis et nettoyage
+ciblés (aucun `TRUNCATE`), et `resolveCardMeta` importé de `@hexamap/api/services/draw` — cinq cas
+(commune rénovée, commune intacte, rue rénovée, région et département en non-régression).
+
+**Aucun autre chemin d'octroi.** `grep` des insertions `user_cards` et des `source: 'REWARD'` :
+le seul écrivain de production qui élève une rareté est `routes/tickets.ts` (`rarityUp` quand
+`renovation_pending`), qui passe par `resolveCardMeta`. Les médailles, le marché et les fixtures
+n'élèvent aucune rareté.
+
+**Mesuré dans Docker.** `ci:check` vert aux **cinq** étapes — lint, typecheck, base préparée,
+**872 spécifications** sur 54 fichiers, 0 échec (6 366 `expect()`), p95 du résumé d'Atlas
+**42,8 ms** pour un seuil de 200 ms, charge d'un département de 900 communes à 360 927 octets.
+
+**Vérification visuelle.** Non faite : le changement est un calcul serveur figé à l'insertion, sans
+surface ni mise en page modifiée ; les cinq cas d'intégration et les huit cas purs de
+`renovationBonus` le couvrent, et `ci:check` est vert.
 
 ### 2026-12-06 — L'Atlas au doigt, les filets s'affinent et la carte se pilote
 

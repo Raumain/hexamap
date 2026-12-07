@@ -220,6 +220,8 @@ create index user_cards_ref_idx on user_cards (category, ref_code);
 
 `ref_code` contient : le code région, le code département, le code INSEE de la commune, ou l'identifiant `ref_odonymes.id` sérialisé en texte.
 
+`score` est figé à l'insertion. Pour une COMMUNE ou une RUE **rénovée** (panneau RENOVATION, rareté élevée d'un palier), il vaut `score_base + différentiel du barème d'édition` — `renovationBonus` de `packages/shared/src/scoring.ts`, sans plafond (`.docs/01-architecture.md` §2.4). Pour une REGION ou un DEPARTEMENT, il vaut `EDITION_SCORE[palier]` (plus le bonus de population d'un département) : leur édition porte déjà le score, la rénovation n'ajoute donc aucun différentiel.
+
 `source = 'CRAFT'` appartient à L'Atelier. **La surface a été retirée du produit le 2026-11-25** :
 L'Atelier est reporté à la v3 (voir `.docs/03-active-task.md`), donc **aucune route livrée n'écrit
 cette valeur** aujourd'hui. Le `CHECK` la conserve néanmoins : une migration livrée ne se réécrit

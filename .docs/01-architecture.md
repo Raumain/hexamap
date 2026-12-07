@@ -69,6 +69,26 @@ ScoreRue = round(3000 / (1 + log10(max(N, 1))))
 
 Région / Département : score de l'édition (200 à 3 500). Bonus départemental léger, calibré via `game_config` (proposition : `round(20 × log10(max(population, 10)))`).
 
+**Rénovation — le panneau élève la rareté et le score.** Une carte COMMUNE ou RUE découverte alors qu'un panneau Rénovation est armé monte d'un palier de rareté et gagne le **différentiel du barème d'édition**, sans plafond :
+
+```text
+ScoreCarte(COMMUNE/RUE) = score_base + (EDITION_SCORE[nouveauPalier] − EDITION_SCORE[palierIntrinsèque])
+```
+
+| Palier intrinsèque → palier rénové | Gain |
+| :--- | ---: |
+| Commune → Inhabituelle | +200 |
+| Inhabituelle → Rare | +350 |
+| Rare → Épique | +500 |
+| Épique → Légendaire | +750 |
+| Légendaire → Mythique | +1 500 |
+
+Exemples normatifs : une commune de 999 hab. (900 pts) rénovée en Peu commune vaut **1 100** ; une commune de 100 000 hab. (2 500 pts) rénovée en Mythique vaut **4 000** ; une rue présente dans 10 communes (1 500 pts) rénovée en Légendaire vaut **2 250**. La formule vit dans `renovationBonus` de `packages/shared/src/scoring.ts`, et le bonus est appliqué une seule fois, à l'octroi, par `resolveCardMeta` (`apps/api/src/services/draw.ts`) : le score est figé dans `user_cards.score` à l'insertion.
+
+Région et Département **ne changent pas** : leur score est déjà `EDITION_SCORE[palier]`, donc elles gagnent déjà le différentiel en changeant d'édition.
+
+**Décision : aucun plafond.** Un palier élevé ajoute son gain complet, il ne rogne rien sur le score du lieu. Les nouveaux maxima du jeu sont donc une commune à **≈ 4 414** (légendaire de 249 999 hab. + 1 500), une rue à **≈ 3 806** (présente dans 2 communes + 1 500), et un tableau parfait à **≈ 76 740** (contre ≈ 70 630 avant cette règle, la commune la plus peuplée — Paris — valant déjà ≈ 3 998). Le 3 600 d'une commune d'un million d'habitants et le 3 000 d'une rue unique sont des **exemples du barème intrinsèque**, jamais un plafond.
+
 Exemples normatifs :
 
 - Commune 100 hab. → 400 pts ; 1 000 → 900 ; 10 000 → 1 600 ; 100 000 → 2 500 ; 1 000 000 → 3 600.
@@ -116,7 +136,7 @@ Règles d'implémentation (Phase 8) :
 - Composition secrète :
   - **1 Pépite** : carte garantie Rare → Mythique.
   - **2 Lieux jumelés** : cartes Inhabituelle/Rare liées géographiquement à la Pépite.
-  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (+1 palier de rareté à la prochaine carte découverte).
+  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (+1 palier de rareté **et le gain de score du palier (§2.4)** à la prochaine carte découverte).
   - **10 Routes communales** : cartes Commune ou Inhabituelle.
 - **1 case standard est pré-grattée gratuitement** à l'ouverture, avec son panneau kilométrique.
 - Chaque case révélée affiche la distance de Manhattan jusqu'à la Pépite : `|L1-L2| + |C1-C2|`.
@@ -198,7 +218,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Une copie est **libre** si elle n'est ni `locked`, ni dans une annonce ouverte, ni dans une offre de troc `PENDING`. Une copie posée dans un `tableaux` **est consommable** : la fonte ne laisse pas un trou, elle **élève l'emplacement** — la carte produite, de même catégorie et de même `ref_code`, remplace chaque copie consommée dans les tableaux du joueur qui la citaient, le `tableaux.score` est recalculé dans la même transaction, et la composition élevée est réenregistrée. Une composition couronnée transmet sa couronne (`last_crowned_period`) à la composition élevée, sans quoi une fonte permettrait de rejouer le même combo sans attendre `S+2`. Un tableau d'une **semaine close** est réglé (`settleWeek`, idempotent) **avant** d'être réécrit : une fonte tardive ne peut pas changer un podium payé. Seules les copies en vente ou en troc sont écartées, jamais détruites : `409 CARD_ENGAGED` ne tombe que si trois copies libres manquent.
 - Le palier produit suit `CRAFT_TRANSITIONS` de `packages/shared/src/atelier.ts`. `LÉGENDAIRE` est le plafond et **`MYTHIQUE` n'est jamais produit** (`409 CRAFT_CEILING`).
 - **Score produit** : `EDITION_SCORE[palier cible] + round(0,6 × moyenne des scores consommés)`. Le ratio est borné par les données du jeu — la fenêtre utile est `(0,556 ; 0,600]` — et il garantit deux propriétés verrouillées par spec : la carte produite vaut **strictement plus** que chacune des copies détruites, et **jamais plus de 3 500**, le barème Mythique.
-- **La rénovation change l'édition d'une carte ; l'Atelier crée une carte.** Une carte fondue vaut donc le barème de son palier, là où une carte rénovée garde le score de son lieu. Deux cartes `(COMMUNE, X, ÉPIQUE)` peuvent avoir des scores différents selon leur origine : `user_cards.score` est une valeur **par carte**, figée à l'insertion.
+- **La rénovation change l'édition d'une carte ; l'Atelier crée une carte.** Une carte fondue vaut donc le barème de son palier, là où une carte rénovée garde le score de son lieu **plus le différentiel de palier du §2.4** (`score_base + renovationBonus`). Deux cartes `(COMMUNE, X, ÉPIQUE)` peuvent avoir des scores différents selon leur origine : `user_cards.score` est une valeur **par carte**, figée à l'insertion.
 - La fonte est **déterministe et gratuite** : aucun RNG, aucun écu, aucun ordonnanceur. `source = 'CRAFT'` porte la provenance, et la marque de fonte la rend visible sur la planche.
 - Détail complet : `.docs/11-atelier.md`.
 
