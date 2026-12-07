@@ -123,8 +123,9 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
       }
 
       try {
-        const cards = await loadFriendTradeCards(db, user.id, params.friendId);
-        return { cards };
+        // Contrat de la phase : toute la collection libre, plus le vrai total.
+        const { cards, total } = await loadFriendTradeCards(db, user.id, params.friendId);
+        return { cards, total };
       } catch (error) {
         if (error instanceof HttpError) {
           set.status = error.status;
@@ -137,7 +138,10 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
       // `"user".id` est un `text` Better Auth, jamais un uuid : aucune `format` ici.
       params: t.Object({ friendId: t.String({ minLength: 1 }) }),
       response: {
-        200: t.Object({ cards: t.Array(tradeCardSchema) }, { additionalProperties: false }),
+        200: t.Object(
+          { cards: t.Array(tradeCardSchema), total: t.Integer() },
+          { additionalProperties: false },
+        ),
         400: errorSchema,
         401: errorSchema,
         403: errorSchema,
