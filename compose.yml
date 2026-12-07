@@ -4,6 +4,11 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    # PostgreSQL alloue ses plans parallèles dans /dev/shm
+    # (`dynamic_shared_memory_type = posix`). Docker n'en donne que 64 Mo par
+    # défaut : l'élagage `--merge` de l'import demande ~104 Mo et échoue en
+    # `53100`. Voir .docs/01-architecture.md §6.1.
+    shm_size: 1gb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-hexamap}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hexamap}
