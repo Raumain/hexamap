@@ -510,6 +510,43 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-08 — La campagne promo, quatre films verticaux
+
+`.docs/sessions/promo-campagne/` — quatre films 1080 × 1920, 30 i/s, H.264 High, avec
+voix off neuronale française, musique originale et sound design génératifs, sous-titres.
+Aucun fichier de `apps/`, `packages/` ni migration n'est touché : c'est un livrable de
+communication, pas une phase produit.
+
+**Fait sans dépendance externe au runtime.** La voix vient d'`edge-tts`
+(`fr-FR-YvetteNeural`, `fr-FR-YvesNeural`) ; la musique et les effets sont synthétisés en
+numpy (`tools/music.py`, `tools/sfx.py`), donc **libres de tout droit tiers**. Le mix est
+normalisé à −14 LUFS avec ducking de la musique par la voix (`tools/build_audio.py`).
+Le rendu est une page HTML pilotée par `seek(t)` (`src/films.js`), capturée par
+Chromium/Playwright en JPEG via CDP, encodée en x264 dans l'image Docker
+`jrottenberg/ffmpeg` — le ffmpeg de l'hôte n'a pas libx264.
+
+**Authenticité.** Les planches reproduisent le composant `Card` (vélin, cadre métallique
+par rareté, sceau de cire, quatre gravures). Les scores affichés respectent le barème réel
+(rue à 1 commune = 3 000 ; à 3 000 communes = 670 ; tableau Bretagne/Finistère/Quimper =
+7 053 ×5 = 35 265). Le film « Atlas » utilise les **96 tracés réels de
+`ref_departements.path_d`** exportés de la base, pas une silhouette schématique.
+
+**Les quatre angles.** « Ta rue » (attachement, 28 s) · « Le village qui bat Paris »
+(rareté inversée **des rues**, 24 s) · « Le combo » (classement, récompenses, amis, 26 s) ·
+« La collection » (régions, départements, communes — **sans rues**, 23,5 s). Copies
+sociales, calendrier de lancement et commandes de régénération dans le README de la
+session. Rien n'est commité.
+
+**Révision après retours (même jour).** La voix passait sous les bruitages : elle est
+désormais égalisée (+3 dB à 2,6 kHz), compressée, et **musique comme effets sont duckés
+sous chaque phrase** par compression de chaîne latérale, effets abaissés à 0,24–0,36.
+Le film 1 troque « jamais vue en carte » contre « mais sais-tu à quel point elle est
+rare ? », transition vers le film 2. Le film 2 précise que la rareté inversée ne vaut
+**que pour les rues** (« Rues : rareté inversée — les rues uniquement ») : communes,
+régions et départements ne suivent pas cette règle. Le film 3 finit sur le classement,
+les récompenses et les amis. Le film 4 retire toute mention des rues, absentes de
+l'Atlas. Durées recalculées : 28 · 24 · 26 · 23,5 s.
+
 ### 2026-12-08 — Les dépendances montent, le troc retrouve sa carte
 
 Branche `chore/deps-majeures`, partie de `main` (`95ac5bb`). Quatre commits, un par sujet :
