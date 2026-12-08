@@ -1,0 +1,23 @@
+1
+00:00:00,700 --> 00:00:03,194
+Trente-quatre mille neuf cents communes.
+
+2
+00:00:03,700 --> 00:00:07,682
+Dix-huit régions. Cent un départements.
+
+3
+00:00:08,100 --> 00:00:10,162
+Une seule France.
+
+4
+00:00:10,600 --> 00:00:14,174
+Chaque lieu que tu collectionnes s’allume sur ta carte.
+
+5
+00:00:14,600 --> 00:00:16,638
+Jusqu’où iras-tu ?
+
+6
+00:00:17,200 --> 00:00:21,494
+Hexamap. Gratuit, dans ton navigateur.

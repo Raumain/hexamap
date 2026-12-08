@@ -1,0 +1,23 @@
+1
+00:00:00,800 --> 00:00:03,366
+Ce village compte huit cents habitants.
+
+2
+00:00:04,000 --> 00:00:06,086
+Sa rue vaut trois mille points.
+
+3
+00:00:06,600 --> 00:00:10,150
+À Paris, la rue la plus banale en vaut moins de mille.
+
+4
+00:00:10,600 --> 00:00:13,502
+Pour les rues, la rareté est inversée.
+
+5
+00:00:14,200 --> 00:00:17,390
+Plus une rue est unique, plus elle vaut cher.
+
+6
+00:00:18,000 --> 00:00:22,390
+Hexamap. Gratuit, dans ton navigateur.

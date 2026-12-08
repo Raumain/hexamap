@@ -1,0 +1,27 @@
+1
+00:00:00,600 --> 00:00:05,926
+Région. Département. Commune. Rue.
+
+2
+00:00:06,200 --> 00:00:08,022
+Aligne les quatre.
+
+3
+00:00:08,400 --> 00:00:10,942
+Ton tableau vaut cinq fois plus.
+
+4
+00:00:11,400 --> 00:00:13,942
+C’est le combo parfait d’Hexamap.
+
+5
+00:00:14,400 --> 00:00:17,038
+Compose le tableau au plus haut score.
+
+6
+00:00:17,400 --> 00:00:20,710
+Classe-toi, gagne des récompenses et bats tes amis.
+
+7
+00:00:21,200 --> 00:00:25,590
+Hexamap. Gratuit, dans ton navigateur.

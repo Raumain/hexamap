@@ -1,0 +1,5 @@
+# Intermédiaires régénérables (voir tools/music.py et tools/build_audio.py).
+# Les livrables (out/, covers/, subtitles/) et les sources sont versionnés.
+frames/
+audio/mix/
+audio/music/

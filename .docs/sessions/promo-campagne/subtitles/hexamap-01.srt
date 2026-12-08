@@ -1,0 +1,23 @@
+1
+00:00:00,900 --> 00:00:04,210
+Ta rue existe depuis 1823.
+
+2
+00:00:04,700 --> 00:00:07,554
+Des millions de personnes y sont passées.
+
+3
+00:00:08,000 --> 00:00:10,902
+Mais sais-tu à quel point elle est rare ?
+
+4
+00:00:11,800 --> 00:00:17,534
+Hexamap collectionne les vraies rues, les vrais villages et les vrais départements de France.
+
+5
+00:00:18,000 --> 00:00:21,646
+Gratte un ticket. Découvre ta rue.
+
+6
+00:00:22,400 --> 00:00:26,694
+Hexamap. Gratuit, dans ton navigateur.
