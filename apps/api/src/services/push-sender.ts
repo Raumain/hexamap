@@ -1,5 +1,7 @@
 import type { PushNotificationMessage } from '@hexamap/shared';
-import webpush from 'web-push';
+// `web-push` 4 est un module ESM sans export par défaut : un import par défaut
+// compilerait (types figés en 3.x) mais rendrait `undefined` à l'exécution.
+import { sendNotification, setVapidDetails } from 'web-push';
 import { vapidConfig } from '../lib/vapid';
 
 /** Ce dont le protocole a besoin pour joindre un navigateur : rien de plus. */
@@ -45,7 +47,7 @@ export const webPushSender: PushSender = async (target, message) => {
     // `setVapidDetails` valide la paire et lève si elle est illisible : une paire
     // mal collée éteint l'envoi, elle ne casse pas le battement.
     try {
-      webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
+      setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
     } catch {
       return 'FAILED';
     }
@@ -53,7 +55,7 @@ export const webPushSender: PushSender = async (target, message) => {
   }
 
   try {
-    await webpush.sendNotification(
+    await sendNotification(
       { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
       JSON.stringify(message),
       // Une charge qui attend une heure ne vaut plus la peine d'être annoncée :
