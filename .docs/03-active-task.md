@@ -510,6 +510,54 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-08 — Les dépendances montent, le troc retrouve sa carte
+
+Branche `chore/deps-majeures`, partie de `main` (`95ac5bb`). Quatre commits, un par sujet :
+les montées mineures, le schéma Biome, `web-push` 4, `stripe` 23.
+
+**Le lot mineur d'abord.** `bun update --filter '*'` monte tout ce qui reste dans sa majeure :
+TanStack (`react-query` 5.108.7, `react-router` 1.171.0, `react-virtual` 3.14.32, `react-form`,
+`router-cli`/`router-plugin`), Better Auth 1.7.30 sur les deux workspaces, `postgres` 4.2.0,
+`vite` 8.4.2, `@vitejs/plugin-react` 6.3.1, `@types/react` 19.3.3, `@playwright/test` 1.65.2.
+Le verrou ne re-résout que des versions : aucun ajout, aucun retrait, aucune majeure. Le
+`$schema` de `biome.json` suit le CLI en 2.6.10, sans quoi chaque `lint` rappelait l'écart.
+
+**Le piège de `web-push` 4 n'était pas dans les types.** Le paquet est passé en ESM pur et
+n'exporte que des symboles nommés (`sendNotification`, `setVapidDetails`, `generateVAPIDKeys`),
+sans défaut. `import webpush from 'web-push'` compilait encore — les `@types` sont restés en 3.x
+et `esModuleInterop` accepte un défaut synthétique — mais aurait rendu `undefined` à l'exécution :
+l'envoi de La Sonnette serait mort **sans qu'aucun test ne le voie**, le banc n'ayant pas de
+service de push. `push-sender.ts` importe donc nominalement, et la sonde `vapid:generate` charge
+réellement le module.
+
+**`stripe` 18 → 23 sans une ligne de code.** Cinq majeures d'un coup et rien à changer :
+`new Stripe()` (v22 fait de l'import une vraie classe), les paramètres de session
+(`invoice_creation`, `custom_text`, `consent_collection`), `constructEventAsync`,
+`checkout.sessions.create/list` et le filtre `payment_intent` sont intacts. Les deux ruptures de
+la montée ne nous touchent pas : `payment_method_types` retiré de `SessionCreateParams` (jamais
+employé) et l'abandon de Node 18 (sans objet sous Bun). Une sonde d'exécution a vérifié ce que
+les spécifications ne peuvent pas — elles injectent un faux prestataire : constructeur de classe,
+webhook signé vérifié, paramètres acceptés. Elle a aussi montré que le SDK bascule sous Bun sur
+`SubtleCryptoProvider`, où `generateTestHeaderString` **synchrone** lève : c'est la confirmation
+que `constructEventAsync` n'était pas un confort.
+
+**Le banc a trouvé un défaut qui n'était pas celui du lot.** Le premier passage complet a laissé
+tomber `trade.spec.ts` (« une proposition s'accepte »), deux fois de suite. Le cas passe **seul**
+(2/2) : ce n'était pas la montée. Le helper `pickCard` posait la molette au centre de la modale en
+pariant que ce point tombait sur la liste défilante ; avec 36 cartes dont une vingtaine à 2 500 pts,
+la carte cherchée (2 000 pts) sortait du rendu virtuel et rien ne défilait — le snapshot d'échec
+montre la liste restée en haut. Le défilement est désormais ancré sur la dernière ligne rendue
+(`scrollIntoView`), donc indépendant de la géométrie de la modale.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes (894 spécifications, 0 échec, p95 du résumé
+d'Atlas 21,4 / 28,6 / 41,6 ms selon le passage), `build` vert (API 3,54 → 3,91 Mo), et deux bancs
+E2E complets sur base neuve : **189 cas, 0 échec, 0 instable** — le premier après le correctif du
+troc, le second sur la branche entière.
+
+**Ce qui reste ouvert.** Le client Stripe n'épingle pas `apiVersion` : la montée fait donc passer
+le SDK de `2025-04-30.basil` à `2026-11-18.endive`. Les champs lus sont stables et la boutique est
+fermée, mais sa réouverture demandera de trancher entre épingler la version ou suivre le SDK.
+
 ### 2026-12-07 — Le réimport PLM et la mémoire partagée de PostgreSQL
 
 Le réimport `--merge` après le correctif PLM a échoué **à la toute fin**, sur le seul élagage :
