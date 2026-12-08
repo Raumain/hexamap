@@ -1,6 +1,5 @@
 import type { Rarity } from '@hexamap/shared';
 import { CATEGORY_META } from '../../../lib/category-theme';
-import { communeVignette } from '../../../lib/commune-vignette';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { PALMARES_BADGE_COMPACT_SIZE, PalmaresBadge } from '../palmares-badge';
 import { RaritySeal } from '../rarity-seal';
@@ -13,6 +12,7 @@ import {
   formatPopulation,
 } from './card-shell';
 import { CraftSeal } from './craft-seal';
+import { CommuneEngraving } from './engravings';
 
 export interface CommuneCardProps {
   rarity: Rarity;
@@ -46,61 +46,13 @@ export function CommuneCard({
 }: CommuneCardProps) {
   const theme = RARITY_THEME[rarity];
   const shell = cardShellProps({ rarity, locked, decorative, className, source });
-  const vignette = communeVignette(refCode);
-
-  const view = (
-    <svg
-      aria-hidden="true"
-      className="absolute inset-0 h-full w-full text-ink"
-      viewBox="0 0 100 66"
-      preserveAspectRatio="xMidYMax slice"
-      fill="none"
-    >
-      <path
-        d={vignette.ridges}
-        fill="currentColor"
-        fillOpacity="0.16"
-        stroke="currentColor"
-        strokeWidth="0.6"
-        strokeOpacity="0.6"
-      />
-      <path
-        d={vignette.roofline}
-        fill="currentColor"
-        fillOpacity="0.38"
-        stroke="currentColor"
-        strokeWidth="0.55"
-        strokeOpacity="0.85"
-      />
-      <path
-        d={`M${vignette.steeple.x} 54 L${vignette.steeple.x} ${54 - vignette.steeple.height} L${
-          vignette.steeple.x + vignette.steeple.width / 2
-        } ${54 - vignette.steeple.height - vignette.steeple.width * 1.6} L${
-          vignette.steeple.x + vignette.steeple.width
-        } ${54 - vignette.steeple.height} L${vignette.steeple.x + vignette.steeple.width} 54 Z`}
-        fill="currentColor"
-        fillOpacity="0.45"
-        stroke="currentColor"
-        strokeWidth="0.6"
-        strokeOpacity="0.9"
-      />
-      <circle
-        cx={vignette.orb.cx}
-        cy={vignette.orb.cy}
-        r={vignette.orb.r}
-        stroke="currentColor"
-        strokeWidth="0.5"
-        strokeOpacity="0.55"
-      />
-    </svg>
-  );
 
   // Variante decorative : aucune marque de concours — miniature aria-hidden, sans pied.
   if (decorative) {
     return (
       <article {...shell}>
-        <div className="relative h-full w-full overflow-hidden rounded-[1px] bg-vellum">
-          {view}
+        <div className="plate-field relative h-full w-full overflow-hidden rounded-[1px] bg-vellum">
+          <CommuneEngraving refCode={refCode} />
           {source === 'CRAFT' ? (
             <CraftSeal
               size={13}
@@ -119,7 +71,7 @@ export function CommuneCard({
 
   return (
     <article {...shell} title={blasonCredit ?? undefined}>
-      <div className="relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[4.5%] pb-[3.5%] pt-[3.5%] text-ink">
+      <div className="plate-field relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[4.5%] pb-[3.5%] pt-[3.5%] text-ink">
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.COMMUNE.label}
@@ -128,7 +80,7 @@ export function CommuneCard({
         </header>
 
         <div className="plate-band relative my-[4%] overflow-hidden border-y border-ink/15 bg-vellum-2/40">
-          {view}
+          <CommuneEngraving refCode={refCode} />
         </div>
 
         <div className="relative">

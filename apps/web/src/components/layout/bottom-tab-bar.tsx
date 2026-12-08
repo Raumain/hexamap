@@ -50,6 +50,7 @@ export function BottomTabBar() {
             <Link
               key={item.to}
               to={item.to}
+              viewTransition
               aria-current={active ? 'page' : undefined}
               className={[
                 'press active:bg-cabinet-sunk relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2',

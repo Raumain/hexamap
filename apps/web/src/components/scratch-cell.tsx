@@ -369,7 +369,7 @@ export function ScratchCell({
       ctx.font = `900 ${Math.round(Math.min(w, h) * 0.42)}px "JetBrains Mono", monospace`;
       ctx.fillText('?', w / 2, h / 2 - h * 0.06);
       ctx.font = `700 ${Math.max(7, Math.round(Math.min(w, h) * 0.1))}px "JetBrains Mono", monospace`;
-      ctx.fillText('HEXAGONE', w / 2, h / 2 + h * 0.18);
+      ctx.fillText('HEXAMAP', w / 2, h / 2 + h * 0.18);
       ctx.restore();
 
       buildSprite(radius);

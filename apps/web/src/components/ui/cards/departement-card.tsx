@@ -6,6 +6,7 @@ import { RaritySeal } from '../rarity-seal';
 import { CardBlason } from './card-blason';
 import { type CardBadgeProp, type CardSource, cardShellProps, formatNumber } from './card-shell';
 import { CraftSeal } from './craft-seal';
+import { DepartementEngraving } from './engravings';
 
 export interface DepartementCardProps {
   rarity: Rarity;
@@ -44,7 +45,7 @@ export function DepartementCard({
   if (decorative) {
     return (
       <article {...shell}>
-        <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[1px] bg-vellum">
+        <div className="plate-field relative flex h-full w-full items-center justify-center overflow-hidden rounded-[1px] bg-vellum">
           <div
             className="flex h-[62%] w-[62%] items-center justify-center border border-ink/70 bg-vellum-2"
             style={{ clipPath: SHIELD }}
@@ -71,35 +72,14 @@ export function DepartementCard({
 
   return (
     <article {...shell}>
-      <div className="relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[4.5%] pb-[3.5%] pt-[3.5%] text-ink">
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full text-ink"
-          viewBox="0 0 100 140"
-          fill="none"
-          opacity="0.12"
-        >
-          <path d="M50 8 L92 26 V74 L50 122 L8 74 V26 Z" stroke="currentColor" strokeWidth="0.8" />
-          <path
-            d="M50 16 L84 31 V72 L50 112 L16 72 V31 Z"
-            stroke="currentColor"
-            strokeWidth="0.6"
-          />
-        </svg>
+      <div className="plate-field relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[4.5%] pb-[3.5%] pt-[3.5%] text-ink">
+        <DepartementEngraving />
 
         <header className="relative flex items-start justify-between gap-[3%]">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.DEPARTEMENT.label}
           </span>
-          <CardBlason
-            url={blasonUrl}
-            credit={blasonCredit}
-            fallback={
-              <span className="plate-optional font-mono text-[clamp(7px,3cqi,9px)] uppercase tracking-[0.1em] text-ink-faint">
-                Écu
-              </span>
-            }
-          />
+          <CardBlason url={blasonUrl} credit={blasonCredit} />
         </header>
 
         <div className="relative my-auto flex justify-center">

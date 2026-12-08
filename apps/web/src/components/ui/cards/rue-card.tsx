@@ -5,6 +5,7 @@ import { PALMARES_BADGE_COMPACT_SIZE, PalmaresBadge } from '../palmares-badge';
 import { RaritySeal } from '../rarity-seal';
 import { type CardBadgeProp, type CardSource, cardShellProps, formatNumber } from './card-shell';
 import { CraftSeal } from './craft-seal';
+import { RueEngraving } from './engravings';
 
 export interface RueCardProps {
   rarity: Rarity;
@@ -34,28 +35,12 @@ export function RueCard({
   const theme = RARITY_THEME[rarity];
   const shell = cardShellProps({ rarity, locked, decorative, className, source });
 
-  const fragment = (
-    <svg
-      aria-hidden="true"
-      className="absolute inset-0 h-full w-full text-ink"
-      viewBox="0 0 100 140"
-      fill="none"
-      opacity="0.22"
-    >
-      <path d="M-10 104 L110 74" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M-10 118 L110 88" stroke="currentColor" strokeWidth="0.8" />
-      <path d="M18 -10 L44 150" stroke="currentColor" strokeWidth="0.8" />
-      <path d="M62 -10 L88 150" stroke="currentColor" strokeWidth="0.8" />
-      <path d="M-10 62 L110 32" stroke="currentColor" strokeWidth="0.6" strokeDasharray="2 3" />
-    </svg>
-  );
-
   // Variante decorative : aucune marque de concours — miniature aria-hidden, sans pied.
   if (decorative) {
     return (
       <article {...shell}>
-        <div className="relative h-full w-full overflow-hidden rounded-[1px] bg-vellum">
-          {fragment}
+        <div className="plate-field relative h-full w-full overflow-hidden rounded-[1px] bg-vellum">
+          <RueEngraving />
           <span className="absolute left-[6%] top-[5%] whitespace-nowrap font-display text-[10px] italic leading-none text-ink/70">
             rue
           </span>
@@ -77,15 +62,12 @@ export function RueCard({
 
   return (
     <article {...shell}>
-      <div className="relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[4.5%] pb-[3.5%] pt-[3.5%] text-ink">
-        {fragment}
+      <div className="plate-field relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[4.5%] pb-[3.5%] pt-[3.5%] text-ink">
+        <RueEngraving />
 
-        <header className="relative flex items-start justify-between gap-[3%]">
+        <header className="relative">
           <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.RUE.label}
-          </span>
-          <span className="plate-optional font-mono text-[clamp(7px,3cqi,9px)] uppercase tracking-[0.1em] text-ink-faint">
-            Spécimen
           </span>
         </header>
 

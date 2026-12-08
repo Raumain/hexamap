@@ -1,4 +1,5 @@
 import type { Rarity } from '@hexamap/shared';
+import type { CSSProperties } from 'react';
 import { RARITY_THEME } from '../../lib/rarity-theme';
 
 interface RaritySealProps {
@@ -22,18 +23,23 @@ export function RaritySeal({ rarity, size, className = '' }: RaritySealProps) {
       ? { width: 'clamp(15px, 7.5cqi, 22px)', height: 'clamp(15px, 7.5cqi, 22px)' }
       : { width: size, height: size };
 
+  // `--seal-metal` alimente le liseré de cire du pseudo-élément : une propriété
+  // personnalisée n'entre pas dans `CSSProperties`, d'où l'intersection typée.
+  // L'ombre du sceau (biseau intérieur et portée) vit dans `styles.css`, sous
+  // `.rarity-seal` : aucune couleur littérale ne doit subsister dans ce fichier.
+  const style: CSSProperties & Record<'--seal-metal', string> = {
+    ...box,
+    backgroundColor: theme.metal,
+    color: ink,
+    '--seal-metal': theme.metal,
+  };
+
   return (
     <span
       role="img"
       aria-label={`Rareté : ${theme.label}`}
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full ${className}`}
-      style={{
-        ...box,
-        backgroundColor: theme.metal,
-        color: ink,
-        boxShadow:
-          'inset 0 0 0 1px rgba(0,0,0,0.3), inset 0 1px 1px rgba(255,255,255,0.4), 0 1px 2px rgba(0,0,0,0.55)',
-      }}
+      className={`rarity-seal relative inline-flex shrink-0 items-center justify-center rounded-full ${className}`}
+      style={style}
     >
       <span
         aria-hidden="true"

@@ -150,6 +150,40 @@
   html {
     color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-brass-deep) 70%, var(--color-cabinet))
+      var(--color-cabinet-sunk);
+  }
+
+  /* La barre de défilement du cabinet : un rail de laiton usé, jamais le gris du
+     système. `.no-scrollbar` garde son autorité — elle vit en `@layer utilities`,
+     donc ses règles l'emportent sur ce bloc. */
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  html::-webkit-scrollbar-track,
+  body::-webkit-scrollbar-track {
+    background: var(--color-cabinet-sunk);
+  }
+
+  html::-webkit-scrollbar-thumb,
+  body::-webkit-scrollbar-thumb {
+    border: 2px solid var(--color-cabinet-sunk);
+    border-radius: 999px;
+    background-color: color-mix(in oklab, var(--color-brass-deep) 70%, var(--color-cabinet));
+  }
+
+  html::-webkit-scrollbar-thumb:hover,
+  body::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-brass-deep);
+  }
+
+  html::-webkit-scrollbar-corner,
+  body::-webkit-scrollbar-corner {
+    background: var(--color-cabinet-sunk);
   }
 
   body {
@@ -161,6 +195,33 @@
     background-color: var(--color-cabinet);
     background-image: radial-gradient(120% 80% at 50% -10%, #17231d 0%, #0c1210 52%, #070c0a 100%);
     background-attachment: fixed;
+  }
+
+  /* La lumière de la pièce : deux cônes très doux, laiton chaud à l'angle haut
+     gauche, verdigris froid en bas à droite. Ils vivent sous le contenu
+     (`z-index: -1`) et le `body` ne crée aucun contexte d'empilement : sa
+     propre image de fond ayant été propagée au canevas, rien ne recouvre la
+     couche. Le déplacement suit le défilement (`animation-timeline`) : sans
+     support, aucune durée ne court et la couche reste immobile. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: -12%;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(
+        60% 55% at 18% 12%,
+        color-mix(in oklab, var(--color-brass) 14%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        65% 60% at 82% 88%,
+        color-mix(in oklab, var(--color-verdigris) 16%, transparent),
+        transparent 72%
+      );
+    animation: room-drift auto linear both;
+    animation-timeline: scroll(root block);
   }
 
   /* Une seule couche de grain, fixe, au-dessus de tout. */
@@ -220,8 +281,11 @@
     box-shadow: var(--shadow-sheet);
   }
 
-  /* Filet de laiton : 1 px, jamais plus. */
+  /* Filet de laiton : 1 px, jamais plus. Deux fleurons de 5 px le terminent —
+     pseudo-éléments, donc aucun nœud. Ils débordent de 9 px de chaque côté :
+     un conteneur `overflow: hidden` les couperait. */
   .brass-rule {
+    position: relative;
     height: 1px;
     background: linear-gradient(
       90deg,
@@ -234,6 +298,27 @@
     opacity: 0.75;
   }
 
+  .brass-rule::before,
+  .brass-rule::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    background-color: var(--color-brass);
+    opacity: 0.5;
+    transform: translateY(-50%) rotate(45deg);
+    pointer-events: none;
+  }
+
+  .brass-rule::before {
+    left: -9px;
+  }
+
+  .brass-rule::after {
+    right: -9px;
+  }
+
   /* Sur-titre de salle. */
   .salon-eyebrow {
     font-family: var(--font-mono);
@@ -244,13 +329,45 @@
     color: var(--color-brass);
   }
 
-  /* Le carton de montage d'une planche. */
+  /* Le trait de laiton qui précède un sur-titre. Un pseudo inline-block garde
+     le flux du texte intact. */
+  .salon-eyebrow::before {
+    content: "";
+    display: inline-block;
+    width: 22px;
+    height: 1px;
+    margin-inline-end: 8px;
+    vertical-align: middle;
+    background-image: linear-gradient(90deg, transparent, var(--color-brass));
+    pointer-events: none;
+  }
+
+  /* Le carton de montage d'une planche. C'est une **plaque de métal massif**,
+     pas une bordure de couleur : la silhouette du vélin est découpée, et sans
+     métal derrière elle laisserait voir le fond sombre de la salle — un carton
+     abîmé. Cinq arrêts suffisent : clair en haut-gauche, reflet à 68 %, sombre
+     en bas-droite. */
   .exhibit {
+    --plate-bevel-light: rgb(255 255 255 / 0.18);
+    --plate-bevel-dark: rgb(0 0 0 / 0.45);
     position: relative;
     isolation: isolate;
     container-type: inline-size;
-    background-color: var(--color-cabinet-raised);
-    background-image: radial-gradient(80% 60% at 50% 0%, rgb(198 161 91 / 0.12), transparent 70%);
+    background-color: color-mix(
+      in oklab,
+      var(--plate-metal, var(--color-brass)) 24%,
+      var(--color-cabinet-raised)
+    );
+    background-image:
+      linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--plate-metal, var(--color-brass)) 58%, white) 0%,
+        color-mix(in oklab, var(--plate-metal, var(--color-brass)) 92%, white) 22%,
+        color-mix(in oklab, var(--plate-metal, var(--color-brass)) 72%, black) 46%,
+        color-mix(in oklab, var(--plate-metal, var(--color-brass)) 96%, white) 68%,
+        color-mix(in oklab, var(--plate-metal, var(--color-brass)) 55%, black) 100%
+      ),
+      radial-gradient(80% 60% at 50% 0%, rgb(198 161 91 / 0.12), transparent 70%);
     box-shadow: var(--shadow-lifted);
     transition:
       transform 320ms var(--ease-cabinet),
@@ -265,6 +382,97 @@
     z-index: 0;
     pointer-events: none;
     background: radial-gradient(120% 70% at 50% -20%, rgb(255 246 214 / 0.16), transparent 62%);
+  }
+
+  /* L'anneau de métal frappé : un filet conique teinté par le palier, en
+     pseudo-élément. Douze arrêts alternent métal éclairci, métal nu, métal
+     ombré et métal très ombré : c'est un reflet d'acier tourné, pas un liseré
+     gris. MYTHIQUE en est exclu : sa classe `.sheen` occupe déjà `::after`, et
+     deux règles se disputeraient le même pseudo. */
+  .plate-edge {
+    position: relative;
+  }
+
+  .plate-edge:not(.sheen)::after {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: conic-gradient(
+      from 135deg,
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 88%, white),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 70%, transparent),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 45%, black),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 20%, black),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 60%, white),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 88%, white),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 70%, transparent),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 45%, black),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 20%, black),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 60%, white),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 88%, white),
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 20%, black)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+
+  /* Seul l'électrum garde un filet assez épais (3 px) pour un anneau de 2 px ;
+     les autres paliers tiennent en 2 px et gardent un anneau de 1 px, sans quoi
+     il mangerait le motif à 56 px. */
+  .plate-edge[data-treatment="electrum"]:not(.sheen)::after {
+    padding: 2px;
+  }
+
+  /* Le lavis de métal et le filet intérieur d'une planche, sans un nœud de plus.
+     Le métal est passé par la variable `--plate-metal` que `cardShellProps` pose
+     sur l'article ; le repli est le laiton. Pas de bande en tête : un aplat de
+     3 px se lit comme un accident sur les métaux pâles (argent, électrum) et y
+     disparaît. Le centre de la planche reste clair, donc `ink` / `ink-soft`
+     gardent leur contraste sur le vélin. */
+  .plate-field {
+    /* Le papier gaufré : deux lumières chaudes et une fibre diagonale — des
+       matières, pas des ornements. Aucune bande guillochée, aucune équerre de
+       coin : l'en-tête s'écrit à 3,5–4,5 % du papier, et un ornement qui y vit
+       se superposerait au texte. Les ornements de marge appartiennent au seul
+       cadre du Cartel. Le métal du palier reste porté par `--plate-corner`, que
+       ce cadre consomme. */
+    --plate-corner: color-mix(in oklab, var(--plate-metal, var(--color-brass)) 75%, transparent);
+    background-image:
+      radial-gradient(120% 85% at 20% -8%, rgb(255 252 242 / 0.72), transparent 58%),
+      radial-gradient(95% 75% at 84% 108%, rgb(206 189 156 / 0.3), transparent 64%),
+      linear-gradient(96deg, transparent 0 47%, rgb(255 255 255 / 0.42) 49%, transparent 51% 100%);
+    background-size:
+      100% 100%,
+      100% 100%,
+      100% 100%;
+    background-position:
+      0 0,
+      0 0,
+      0 0;
+    background-repeat: no-repeat;
+    /* Le gaufrage d'imprimerie, puis le filet intérieur du métal. */
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--plate-metal, var(--color-brass)) 58%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      inset 0 -1px 0 rgb(0 0 0 / 0.12);
+  }
+
+  /* Le gaufrage d'imprimerie du nom d'une planche — jamais un titre de salle :
+     le sélecteur reste enfermé sous `.exhibit`. */
+  .exhibit h3 {
+    text-shadow:
+      0 1px 0 rgb(255 255 255 / 0.3),
+      0 -1px 0 rgb(40 30 18 / 0.26);
   }
 
   /* Cône de lumière d'une planche exposée hors carton (Le Cartel, §8.6). */
@@ -306,8 +514,9 @@
 
   /* Sous 110 px, une planche ne garde que ce qui se lit : le nom, le score et
      le sceau — et le blason quand il existe. S'effacent le libellé de
-     catégorie, les replis d'en-tête (code de référence, « Écu », « Spécimen »),
-     la ligne de population d'une Commune et la densité seconde (occurrences, `pts`, code de pied). Le conteneur est `.exhibit` lui-même. */
+     catégorie, le repli d'en-tête (code de référence d'une région ou d'un
+     département), la ligne de population d'une Commune et la densité seconde
+     (occurrences, `pts`, code de pied). Le conteneur est `.exhibit` lui-même. */
   @container (max-width: 110px) {
     .plate-optional {
       display: none;
@@ -316,6 +525,95 @@
     .plate-band {
       height: 30%;
     }
+  }
+
+  /* Le sceau de rareté : sa cire déborde d'un liseré irrégulier. Le sceau crée
+     son propre contexte d'empilement (`isolation`), donc le pseudo passe
+     au-dessus du vélin mais sous l'initiale, sans toucher au texte. La teinte
+     dérive du métal, passé en variable inline par le composant. */
+  .rarity-seal {
+    isolation: isolate;
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.3),
+      inset 0 1px 1px rgb(255 255 255 / 0.4),
+      0 1px 2px rgb(0 0 0 / 0.55);
+  }
+
+  /* Un anneau de métal net dans la cire : le liseré irrégulier (`::after`) déborde
+     à l'extérieur, cet anneau-ci marque le bord du disque. `::before` est libre —
+     il passe sous l'initiale, qui reste lisible. Il ne coûte aucun nœud DOM. */
+  .rarity-seal::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1.5px
+      color-mix(in oklab, var(--seal-metal, currentColor) 78%, transparent);
+  }
+
+  .rarity-seal::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    pointer-events: none;
+    background-color: color-mix(in oklab, var(--seal-metal, currentColor) 30%, transparent);
+    clip-path: polygon(
+      50% 0%,
+      63% 4%,
+      75% 2%,
+      84% 12%,
+      94% 21%,
+      96% 34%,
+      100% 47%,
+      95% 60%,
+      97% 73%,
+      88% 82%,
+      76% 90%,
+      63% 96%,
+      50% 100%,
+      37% 95%,
+      24% 99%,
+      14% 89%,
+      5% 80%,
+      3% 67%,
+      0% 54%,
+      4% 41%,
+      2% 28%,
+      11% 18%,
+      22% 9%,
+      36% 3%
+    );
+  }
+
+  /* Le halo d'une case qui vient d'être révélée : un anneau de laiton qui
+     souligne la case sans voiler le nom ni le score. Le pseudo passe AU-DESSUS
+     du contenu (`z-index: 1`, toujours sous le bouton d'ouverture qui est en
+     `z-10`) : la planche pose un fond opaque, donc un pseudo en `z-index: -1`
+     resterait invisible derrière elle. Le centre de l'anneau reste transparent
+     (0–52 %), seule la bordure est teintée ; `forwards` le laisse à l'opacité 0 —
+     aucun éclat résiduel. */
+  .reveal-halo {
+    isolation: isolate;
+  }
+
+  .reveal-halo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background-image: radial-gradient(
+      closest-side at 50% 50%,
+      transparent 0 52%,
+      color-mix(in oklab, var(--color-brass) 85%, transparent) 68%,
+      color-mix(in oklab, var(--color-brass) 45%, transparent) 82%,
+      transparent 100%
+    );
+    opacity: 0;
+    transform: scale(0.88);
+    animation: reveal-halo 460ms var(--ease-cabinet) 1 forwards;
   }
 
   /* Le sceau de fonte (DESIGN_SYSTEM.md §7.6) : une pastille de cire et son hexagone
@@ -463,6 +761,246 @@
 /* ── Mouvements ───────────────────────────────────────────────────────────── */
 
 @layer utilities {
+  /* Le métal de rareté, porté à l'intérieur de la planche : le filet de pied et
+     le libellé d'en-tête prennent sa teinte à toute taille, sans toucher au
+     markup. Ces règles vivent ici, hors `@layer components`, pour l'emporter sur
+     les utilitaires Tailwind posés sur les mêmes éléments (`border-ink/20` du
+     `footer`, couleur d'encre du `header > span`) : à spécificité supérieure et
+     dans la couche qui vient après, elles gagnent sans `!important`. La part
+     d'encre du libellé est majoritaire (68 %) : sur les métaux pâles (argent,
+     électrum), un mélange à 45 % se délaverait vers le vélin ; à 32 % de métal,
+     le texte garde au moins le contraste de `ink-faint`. */
+  .plate-field footer {
+    border-top-color: color-mix(in oklab, var(--plate-metal, var(--color-brass)) 52%, transparent);
+  }
+
+  .plate-field header > span {
+    color: color-mix(in oklab, var(--plate-metal, var(--color-brass)) 32%, var(--color-ink));
+  }
+
+  /* La silhouette du vélin, propre au palier. Les unités `cqi` rapportent la
+     découpe à la largeur du carton, jamais à sa hauteur : la même planche garde
+     la même forme de 56 px au Cartel. Les encoches en V ont été retirées — sur
+     une capture elles se lisaient comme un défaut d'impression. Il ne reste que
+     des chanfreins, échelonnés de 1,5 à 3 cqi, et l'arc de l'électrum : sous la
+     marge de 4,5 %, un nom ou un pied n'est jamais rogné. */
+  [data-treatment="cuivre"] > .plate-field {
+    clip-path: polygon(
+      1.5cqi 0,
+      calc(100% - 1.5cqi) 0,
+      100% 1.5cqi,
+      100% calc(100% - 1.5cqi),
+      calc(100% - 1.5cqi) 100%,
+      1.5cqi 100%,
+      0 calc(100% - 1.5cqi),
+      0 1.5cqi
+    );
+  }
+
+  [data-treatment="argent"] > .plate-field {
+    clip-path: polygon(
+      2cqi 0,
+      calc(100% - 2cqi) 0,
+      100% 2cqi,
+      100% calc(100% - 2cqi),
+      calc(100% - 2cqi) 100%,
+      2cqi 100%,
+      0 calc(100% - 2cqi),
+      0 2cqi
+    );
+  }
+
+  /* Émail : chanfrein de 2,5 cqi, plus d'encoche. */
+  [data-treatment="email"] > .plate-field {
+    clip-path: polygon(
+      2.5cqi 0,
+      calc(100% - 2.5cqi) 0,
+      100% 2.5cqi,
+      100% calc(100% - 2.5cqi),
+      calc(100% - 2.5cqi) 100%,
+      2.5cqi 100%,
+      0 calc(100% - 2.5cqi),
+      0 2.5cqi
+    );
+  }
+
+  /* Or : chanfrein de 3 cqi, plus d'encoche haute ni basse. */
+  [data-treatment="or"] > .plate-field {
+    clip-path: polygon(
+      3cqi 0,
+      calc(100% - 3cqi) 0,
+      100% 3cqi,
+      100% calc(100% - 3cqi),
+      calc(100% - 3cqi) 100%,
+      3cqi 100%,
+      0 calc(100% - 3cqi),
+      0 3cqi
+    );
+  }
+
+  /* Électrum : le sommet en arc et un chanfrein bas de 2,5 cqi. Le rayon de
+     bordure et le `clip-path` se composent (le second découpe l'intersection) :
+     le haut reste courbe, les coins bas sont rabattus. Le rembourrage compense la
+     profondeur de l'arc (12 % de la hauteur, soit ~17 % de la largeur) : l'en-tête
+     et le blason descendent sous la courbe au lieu d'être rognés. */
+  [data-treatment="electrum"] > .plate-field {
+    border-radius: 36% 36% 3px 3px / 12% 12% 3px 3px;
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 2.5cqi),
+      calc(100% - 2.5cqi) 100%,
+      2.5cqi 100%,
+      0 calc(100% - 2.5cqi)
+    );
+    padding-top: 12%;
+  }
+
+  /* La gravure s'efface sous le texte au lieu de le traverser. Le seuil est un
+     plateau : le dessin reste entier jusqu'à 58 % de sa boîte, puis se dissout
+     avant le nom et le score. Ce n'est pas une découpe, c'est une encre. */
+  .plate-art {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0 58%, transparent 82%);
+    mask-image: linear-gradient(to bottom, #000 0 58%, transparent 82%);
+  }
+
+  /* Deux surfaces réservent déjà leur bande au dessin — le bandeau d'une Commune
+     et la zone de gravure du Cartel. La gravure y est contenue par sa boîte,
+     jamais traversée par un texte : le masque n'y protège rien, et il couperait
+     le premier plan du village. */
+  .plate-band .plate-art,
+  .cartel-frame .plate-art,
+  .exhibit[aria-hidden="true"] .plate-art {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  /* Le Cartel : un anneau guilloché et quatre fleurons, en pseudo-éléments. */
+  .cartel-plate::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(90deg, var(--plate-corner) 0 1px, transparent 1px 4px) top / 100%
+      3px no-repeat,
+      repeating-linear-gradient(90deg, var(--plate-corner) 0 1px, transparent 1px 4px) bottom / 100%
+      3px no-repeat,
+      repeating-linear-gradient(0deg, var(--plate-corner) 0 1px, transparent 1px 4px) left / 3px
+      100% no-repeat,
+      repeating-linear-gradient(0deg, var(--plate-corner) 0 1px, transparent 1px 4px) right / 3px
+      100% no-repeat;
+    opacity: 0.8;
+  }
+
+  .cartel-plate::after {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    pointer-events: none;
+    background-image:
+      conic-gradient(
+        from 0deg,
+        var(--plate-corner) 0 7%,
+        transparent 7% 18%,
+        var(--plate-corner) 18% 25%,
+        transparent 25% 43%,
+        var(--plate-corner) 43% 50%,
+        transparent 50% 68%,
+        var(--plate-corner) 68% 75%,
+        transparent 75% 93%,
+        var(--plate-corner) 93% 100%
+      ),
+      conic-gradient(
+        from 0deg,
+        var(--plate-corner) 0 7%,
+        transparent 7% 18%,
+        var(--plate-corner) 18% 25%,
+        transparent 25% 43%,
+        var(--plate-corner) 43% 50%,
+        transparent 50% 68%,
+        var(--plate-corner) 68% 75%,
+        transparent 75% 93%,
+        var(--plate-corner) 93% 100%
+      ),
+      conic-gradient(
+        from 0deg,
+        var(--plate-corner) 0 7%,
+        transparent 7% 18%,
+        var(--plate-corner) 18% 25%,
+        transparent 25% 43%,
+        var(--plate-corner) 43% 50%,
+        transparent 50% 68%,
+        var(--plate-corner) 68% 75%,
+        transparent 75% 93%,
+        var(--plate-corner) 93% 100%
+      ),
+      conic-gradient(
+        from 0deg,
+        var(--plate-corner) 0 7%,
+        transparent 7% 18%,
+        var(--plate-corner) 18% 25%,
+        transparent 25% 43%,
+        var(--plate-corner) 43% 50%,
+        transparent 50% 68%,
+        var(--plate-corner) 68% 75%,
+        transparent 75% 93%,
+        var(--plate-corner) 93% 100%
+      );
+    background-size: 10px 10px;
+    background-position:
+      0 0,
+      100% 0,
+      0 100%,
+      100% 100%;
+    background-repeat: no-repeat;
+    opacity: 0.55;
+  }
+
+  /* La boîte de gravure du Cartel : elle garde le dessin au premier plan et
+     neutralise le masque d'encre. */
+  .cartel-frame {
+    position: relative;
+  }
+
+  /* Le cartouche du titre : filet supérieur, puis le double filet à fleuron. */
+  .cartel-title::before {
+    content: "";
+    display: block;
+    width: 100%;
+    height: 1px;
+    margin-block-end: 4%;
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--plate-metal, var(--color-brass)) 70%, transparent),
+      transparent 74%
+    );
+  }
+
+  .cartel-rule {
+    position: relative;
+    width: 56%;
+    height: 9px;
+    margin-top: 3%;
+    background:
+      linear-gradient(var(--plate-corner) 0 0) top / 100% 1px no-repeat,
+      linear-gradient(var(--plate-corner) 0 0) bottom / 100% 1px no-repeat;
+  }
+
+  .cartel-rule::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    width: 5px;
+    height: 5px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background-color: var(--plate-corner);
+    box-shadow: 0 0 0 2px var(--color-vellum);
+    pointer-events: none;
+  }
+
   .enter-salon {
     animation: enter-salon 180ms var(--ease-cabinet) backwards;
   }
@@ -580,6 +1118,71 @@
   }
 }
 
+/* La lumière de la pièce suit le défilement : aucun temps fixe, donc aucune
+   course si `animation-timeline` n'est pas supporté. */
+@keyframes room-drift {
+  from {
+    transform: translate3d(0, -2%, 0) scale(1.06);
+  }
+  to {
+    transform: translate3d(0, 2%, 0) scale(1.1);
+  }
+}
+
+@keyframes reveal-halo {
+  from {
+    opacity: 0.9;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+/* ── Traversée des salles ─────────────────────────────────────────────────── */
+
+@keyframes salon-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes salon-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: salon-out 180ms var(--ease-cabinet) both;
+  }
+
+  ::view-transition-new(root) {
+    animation: salon-in 220ms var(--ease-cabinet) both;
+  }
+}
+
+/* Quand la traversée existe — la classe n'est posée par `main.tsx` que si le
+   navigateur expose `startViewTransition` —, `.enter-salon` ferait un second
+   mouvement : on l'éteint. Sans animation, `main` garde `transform: none`,
+   l'invariant du banc est donc préservé. Sans support, la classe est absente et
+   `.enter-salon` rejoue son entrée. */
+.vt-enabled .enter-salon {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .enter-salon,
   .enter-plate,
@@ -596,6 +1199,12 @@
     transform: none;
   }
   .charge-out {
+    animation: none;
+  }
+  body::before,
+  .reveal-halo::after,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     animation: none;
   }
 }

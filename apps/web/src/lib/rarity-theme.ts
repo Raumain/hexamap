@@ -65,7 +65,7 @@ export const RARITY_THEME: Record<Rarity, RarityTheme> = {
     label: RARITY_LABELS.MYTHIQUE,
     metal: RARITY_ACCENT_HEX.MYTHIQUE,
     initial: 'M',
-    borderWidth: 2,
+    borderWidth: 3,
     sealInk: 'ink',
     treatment: 'electrum',
   },
