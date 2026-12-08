@@ -278,12 +278,30 @@ article.exhibit                 ← le carton de montage (métal de rareté)
   serveur replie `contour_url` dans `blasonUrl` (`blasonOf`), donc un blason est souvent un
   contour transparent ; posé sur la gravure en `mix-blend-multiply`, les deux dessins se
   confondent en une bouillie. `DetailedPlate` n'emploie donc **aucun mode de fusion** et porte
-  son propre budget de **26 nœuds non-SVG**. La collection, le marché, les emplacements et le
-  chapiteau du Relevé gardent l'unique planche fluide.
+  son propre budget de **26 nœuds non-SVG**. Son cadre est orné sans un nœud de plus : anneau
+  guilloché et quatre fleurons en `::before` / `::after`, et double filet à fleuron sous le titre.
+  Ces ornements vivent **dans la marge du cadre**, et le rembourrage du Cartel
+  (`px-[6.5%] pt-[5.5%] pb-[5%]`) les tient à distance de l'en-tête et du pied à toutes les
+  tailles : aucun texte ne se superpose à un ornement. Aucune ligne d'édition, aucun libellé
+  décoratif : le code de référence est déjà en en-tête et la rareté au pied. La grande zone
+  de gravure rend **la même gravure** que la planche compacte. La collection, le marché, les
+  emplacements et le chapiteau du Relevé gardent l'unique planche fluide.
 - Tailles de référence : registre **96 px**, lot du Comptoir **132 px**, emplacement de La
   Planche **132 px**, chapiteau du Relevé **240 px**, tiroir **56 px**.
-- Carton : `bg-cabinet-raised`, bord `1px` du métal de rareté, `p-[3px]`, rayon `2px`.
-- Planche : `bg-vellum`, filet intérieur `1px` `vellum-edge` à 3 px du bord.
+- Carton : **une plaque de métal massif**, pas une bordure de couleur. `background-color` de
+  repli `color-mix(in oklab, var(--plate-metal) 24%, var(--color-cabinet-raised))`, et cinq
+  arrêts de `linear-gradient` sur `--plate-metal` (clair en haut-gauche, reflet à 68 %, sombre
+  en bas-droite) sous le cône de lumière : une silhouette découpée laisse voir du **métal**,
+  jamais le fond sombre de la salle. Bord de `1` à `4 px` du métal de rareté selon le palier
+  (§7.3), `p-[5px]`, rayon `2px`, gaufrage `inset 0 1px 0` clair / `inset 0 -1px 0` sombre
+  (jetons `--plate-bevel-light` et `--plate-bevel-dark`, consommés par `cardShellProps`), avec
+  la lueur de métal du palier.
+- Planche : `bg-vellum` gaufré (deux lumières chaudes et une fibre, sans ornement de marge) et
+  filet intérieur du métal (`.plate-field`, §7.3), silhouette propre au palier, centre en vélin
+  clair. La
+  silhouette n'a **plus d'encoches en V** — elles se lisaient comme un défaut d'impression sur
+  une capture : chanfreins seuls, de `1,5cqi` (cuivre) à `3cqi` (or), et le sommet en arc de
+  l'électrum avec un chanfrein bas de `2,5cqi`. L'étain reste un rectangle.
 - Nom : `font-display`, 18–20 px, `leading-[1.08]`, `line-clamp-2`, encre `ink`.
 - Pied : catégorie + référence à gauche (mono 10 px), score à droite en Fraunces.
 - **Aucune** étoile, **aucun** badge coloré, **aucun** fond dégradé plein cadre.
@@ -293,12 +311,27 @@ article.exhibit                 ← le carton de montage (métal de rareté)
 Chaque catégorie possède une **gravure** différente, dessinée en SVG inline, monochrome
 encre, à faible opacité, derrière le texte. Aucune image externe.
 
+Les quatre gravures vivent dans un **module unique**, `apps/web/src/components/ui/cards/engravings.tsx` :
+la planche compacte et le Cartel rendent le **même** dessin, à une opacité près. Aucun aléatoire
+au rendu, aucun appel réseau. Les hachures passent par des `<pattern>` et non par des centaines de
+traits ; les traits fins portent `vector-effect="non-scaling-stroke"`, donc restent nets de 70 px
+(variante `decorative`) à 460 px (Cartel).
+
 | Catégorie | Gravure | Composition |
 | :--- | :--- | :--- |
-| **Région** | *La planche topographique* | Courbes de niveau concentriques + rose des vents discrète en bas à droite. Nom en haut, grand. |
-| **Département** | *L'écu* | Écu héraldique centré (clip-path), code à l'intérieur en Fraunces, devise de filets autour. |
-| **Commune** | *La vue* | Silhouette de village **générée de façon déterministe depuis le code INSEE** : collines, clocher, toits, un astre. Deux communes différentes ne se ressemblent jamais. |
-| **Rue** | *Le spécimen* | Le nom en grand Fraunces italique, posé sur un fragment de carte (trois rues, un pâté de maisons), avec le nombre d'occurrences tamponné. |
+| **Région** | *La planche topographique* | Sept à huit courbes de niveau autour d'un sommet, graticule de six méridiens et sept parallèles, côte hachurée à la trame marine, **rose des vents à huit branches** (deux cercles, seize graduations, quatre pointes pleines), échelle graduée, trois villes en couronnes, cartouche de coordonnées. |
+| **Département** | *L'écu* | Écu héraldique (champ hachuré à 45°, chef en sens inverse, chevron, filet intérieur en pointillé), couronne à trois pointes, **lambrequins** en volutes symétriques, banderole de devise à plis, deux tenants-colonnes. |
+| **Commune** | *La vue* | Village **généré de façon déterministe depuis le code INSEE** : trois plans de collines, **neuf à douze bâtiments** avec toits, cheminées et fenêtres, clocher à flèche et croix, trois arbres, rivière à deux rives et rides, champs labourés en sillons, ciel hachuré, soleil à huit rayons, deux oiseaux. |
+| **Rue** | *Le spécimen* | Double filet et fleuron, coin corné, tampon circulaire de la maison (deux cercles, seize graduations), tracé pointillé de la voie et ses plots, deux îlots hachurés, signature à la plume, marques d'imprimeur en marge, barres de série, bande de losanges au pied. |
+
+La gravure est aussi une **encre**. La classe `plate-art`, portée par `BASE` dans
+`engravings.tsx`, la dissout sous le texte au lieu de la laisser traverser le nom et le score :
+`mask-image: linear-gradient(to bottom, #000 0 58%, transparent 82%)`. Deux surfaces réservent
+déjà leur bande au dessin — le bandeau d'une Commune (`.plate-band`) et la zone de gravure du
+Cartel (`.cartel-frame`) — et y neutralisent le masque (`mask-image: none`) : la gravure y est
+contenue par sa boîte, et le masque couperait le premier plan du village. L'encre monte à
+**0,42** d'opacité sur le `<svg>` (attribut `opacity`), les hachures des `<pattern>` restant
+entre 0,12 et 0,18 : le papier reste clair et le dessin se lit à 70 px.
 
 La génération déterministe de la vue communale est le cœur de l'identité : elle transforme
 une collection de 35 000 lignes en 35 000 objets distincts. Elle vit dans
@@ -308,11 +341,18 @@ aucun aléatoire au rendu.
 ```ts
 // signature livrée
 export function communeVignette(codeInsee: string): {
-  ridges: string;   // deux crêtes, fermées sur la ligne de sol
-  roofline: string; // toits et murs du village
+  ridges: string;   // crête lointaine, fermée sur la ligne de sol
+  hills: string;    // colline médiane
+  roofline: string; // toits et murs agrégés (compatibilité)
+  buildings: Array<{ x: number; w: number; h: number; roof: number; chimney: boolean; windows: number }>;
   steeple: { x: number; height: number; width: number };
+  trees: Array<{ x: number; r: number }>;
+  river: string;      // lit de la rivière
+  riverBank: string;  // rive éloignée
+  fields: string[];   // sillons du premier plan
+  birds: string[];    // deux oiseaux, déjà tracés
   orb: { cx: number; cy: number; r: number };
-  light: number;    // orientation de la lumière, 0–1
+  light: number;      // orientation de la lumière, 0–1
 };
 ```
 
@@ -325,11 +365,55 @@ information portée par la couleur seule.
 | Palier | Métal | Hex | Traitement |
 | :--- | :--- | :--- | :--- |
 | `COMMUNE` | Étain | `#8f979a` | filet 1 px |
-| `INHABITUELLE` | Cuivre | `#b2703f` | filet 1 px |
-| `RARE` | Argent | `#d3d9dd` | filet 2 px + halo de métal |
-| `EPIQUE` | Émail | `#3e5a8a` | filet 2 px + halo de métal |
-| `LEGENDAIRE` | Or | `#c9a227` | filet 2 px + halo d'or |
-| `MYTHIQUE` | Électrum | `#e8ce8c` | filet 2 px + halo d'électrum, **balayage de lumière** animé (8 s, `ease-in-out`, `prefers-reduced-motion` respecté) |
+| `INHABITUELLE` | Cuivre | `#b2703f` | filet 2 px |
+| `RARE` | Argent | `#d3d9dd` | filet 2 px + halo d'argent |
+| `EPIQUE` | Émail | `#3e5a8a` | filet 3 px + halo d'émail |
+| `LEGENDAIRE` | Or | `#c9a227` | filet 3 px + halo d'or |
+| `MYTHIQUE` | Électrum | `#e8ce8c` | filet 4 px + halo d'électrum, **balayage de lumière** animé (8 s, `ease-in-out`, `prefers-reduced-motion` respecté) |
+
+**L'échelle des filets est 1 / 2 / 2 / 3 / 3 / 4.** Elle monte d'un cran à chaque paire
+de paliers : la rareté se lit d'un coup d'œil, même à 56 px, avant que le sceau ou le
+libellé ne soient lus. Elle vit dans `borderWidth` de `rarity-theme.ts`.
+
+**La lueur est un traitement, pas une couleur.** `cardShellProps` pose, par palier, un
+`box-shadow` statique (aucun `filter`) qui s'ajoute à `var(--shadow-lifted)` :
+étain `0 0 0 1px <metal>22`, cuivre `… <metal>3a, 0 0 14px -8px <metal>66`, argent
+`… 48 / 70`, émail `… 55 / 78`, or `0 0 0 2px 60 / 88`, électrum `0 0 0 2px 70 / a6`. La
+levée du carton reste en fin de liste, donc intacte.
+
+**Le cadre est une pièce de métal frappé, pas un liseré.** L'article porte
+`--plate-metal`, `data-treatment` (posé par `cardShellProps`) et l'anneau conique de
+`.plate-edge::after`, dont les **douze arrêts** alternent métal éclairci, métal nu, métal
+ombré et métal très ombré en `color-mix` : c'est un reflet d'acier tourné. L'anneau mesure
+**2 px** pour les paliers à filet de 3 et 4 px (`email`, `or`, `electrum`) et **1 px** sinon.
+`.sheen` (électrum) en reste exclu : son balayage occupe déjà `::after`.
+
+**Le vélin est du papier gaufré.** `.plate-field` superpose deux lumières chaudes, une fibre
+diagonale et un gaufrage (`inset 0 1px 0` blanc à 55 %, `inset 0 -1px 0` noir à 12 %), tous en
+dégradés. Le filet intérieur du métal reste. **Aucun ornement de marge** : ni bande guillochée
+ni équerre de coin — l'en-tête s'écrit à 3,5–4,5 % du papier, et un ornement qui y vit se
+superposerait au texte. Les ornements de marge appartiennent au seul **cadre du Cartel**
+(anneau et fleurons, `.cartel-plate::before` / `::after`), qui en écarte son texte par un
+rembourrage plus large. Le centre demeure du vélin clair, donc
+`ink` / `ink-soft` / `ink-faint` gardent leur contraste (§12). Aucun nœud DOM : une classe, des
+variables et des dégradés.
+
+**Chaque palier a sa silhouette.** Le vélin est découpé en unités `cqi`, donc proportionné à la
+largeur du carton, jamais à sa hauteur :
+
+| Traitement | Silhouette |
+| :--- | :--- |
+| `etain` | rectangle, aucune découpe |
+| `cuivre` | chanfrein `2cqi` aux quatre coins |
+| `argent` | chanfrein `3cqi` |
+| `email` | chanfrein `4cqi` + encoche en V au milieu du bord haut |
+| `or` | chanfrein `5cqi` + encoches en V en haut et en bas |
+| `electrum` | sommet en **arc** (`border-radius: 42% 42% 3px 3px / 14% 14% 3px 3px`) |
+
+Les chanfreins restent sous la marge de 4,5 %, donc aucun texte n'est rogné ; l'arc de
+l'électrum, plus profond, est compensé par un rembourrage haut de 12 % qui fait descendre
+l'en-tête et le blason sous la courbe. Vérifié à 70 px (variante `decorative`, sans texte) comme
+dans le Cartel.
 
 Les six valeurs vivent dans `RARITY_ACCENT_HEX` (`packages/shared/src/rarity.ts`) : c'est
 l'unique propriétaire des hexadécimaux de rareté. `rarity-theme.ts` y ajoute l'initiale du
@@ -347,7 +431,7 @@ En bas à droite de chaque planche, un **sceau de cire** :
 
 - disque plein dans le métal du palier ;
 - initiale du palier en Fraunces, en `ink` sur métal clair et `vellum` sur métal sombre ;
-- anneau interne `1px` en `box-shadow` ;
+- anneau de métal net `1,5 px` (`::before`, `inset: 0`, en `color-mix` à 78 % du métal) ;
 - diamètre `clamp(15px, 7.5cqi, 22px)` : il suit la planche ;
 - `aria-label` complet sur le nœud (« Rareté : Peu commune »), pas de `title`.
 
@@ -760,6 +844,33 @@ planche —, parce qu'un `hover:` ne se déclenche jamais au doigt. Corollaire :
 ne s'écrit que sous `@media (hover: hover) and (pointer: fine)`. `.exhibit:hover` y est enfermé,
 et `.exhibit:active` s'enfonce d'un pixel (`translateY(-1px) scale(0.985)`), sans quoi un appui
 sur téléphone laissait la planche levée de 3 px, de façon collante.
+
+### 10.1 Le Cabinet vivant (ornements)
+
+Quatre ornements, sans nouveau jeton et sans un nœud de plus : tout passe par
+`::before`/`::after`.
+
+- **La lumière de la pièce** (`body::before`) — deux cônes très doux, laiton chaud en haut à
+  gauche et verdigris froid en bas à droite, posés sous le contenu (`z-index: -1`). Ils dérivent
+  au défilement par `animation-timeline: scroll(root block)` ; sans support, la couche reste
+  immobile, faute de durée.
+- **La traversée des salles** — opt-in par lien de salle : le rail, la barre basse et la
+  feuille portent `viewTransition` sur leurs `<Link>` (TanStack Router 1.171), et aucune
+  navigation d'état (recherche du Cadastre, niveau de L'Atlas) ne la déclenche. Fondu de
+  180 ms sortant (`translateY(-6px)`) et 220 ms entrant (`translateY(8px)`), `--ease-cabinet`.
+  La classe `.vt-enabled` n'est posée sur `<html>` que si le navigateur expose
+  `startViewTransition` ; elle éteint `.enter-salon`, qui rejoue son entrée sans support.
+  Un seul mouvement, et `main` garde `transform: none` après l'entrée.
+- **Le biseau de planche** (`.plate-edge`) — un filet conique d'un pixel, masqué en anneau, qui
+  frappe le métal du cadre. Mythique garde son balayage `sheen`.
+- **Le halo de révélation** (`.reveal-halo`) — un éclat de laiton de 420 ms, une seule fois, sur
+  la case révélée. `isolation: isolate` sur la case et `z-index: -1` sur le pseudo le passent
+  **derrière** le contenu, à 0,7 d'opacité de crête : il éclaire la case sans jamais voiler le
+  nom ni le score.
+
+Garde-fous : seuls `transform` et `opacity` s'animent, aucune animation dans une liste
+virtualisée, chaque mouvement est coupé sous `prefers-reduced-motion: reduce`, et le budget DOM
+d'une planche est inchangé.
 
 ---
 

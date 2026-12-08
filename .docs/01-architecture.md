@@ -435,6 +435,11 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   l'encre lisible : il ne redéfinit ni la liste, ni le texte, ni une couleur.
   `packages/spec/src/rarity.spec.ts` verrouille la parité six paliers, les libellés exacts, le
   format hexadécimal et la somme de `RARITY_WEIGHTS` à 100.
+- **Le carton est frappé, la gravure est partagée.** `data-treatment` (posé par
+  `cardShellProps`) choisit l'anneau de métal teinté et la silhouette `cqi` du vélin ;
+  `.plate-field` porte le papier gaufré, la guilloche et les équerres. Les quatre gravures
+  vivent dans `components/ui/cards/engravings.tsx` et servent la planche compacte comme le
+  Cartel : internes SVG hors budget, aucun `filter` ni `mix-blend-mode` ajouté.
 - **Deux marques, deux rôles.** `apps/web/src/components/ui/rarity-seal.tsx` est l'unique sceau
   de rareté ; `apps/web/src/components/ui/rarity-badge.tsx` reste le libellé inline. Aucun
   composant ne redessine un sceau ni n'écrit un libellé de rareté à la main.
@@ -515,8 +520,8 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   une décision responsive ; `packages/e2e` assert quatre colonnes distinctes et quatre lignes
   distinctes. Aucun texte visible ne descend sous **10 px**. Sous
   `@container (max-width: 110px)`, la classe `.plate-optional` efface tout ce qui n'est pas la
-  lecture d'identité : le libellé de catégorie, les replis d'en-tête — code de référence d'une
-  région ou d'un département, « Écu », « Spécimen » —, la ligne de population d'une Commune et la
+  lecture d'identité : le libellé de catégorie, le repli d'en-tête d'une région ou d'un
+  département (son code de référence), la ligne de population d'une Commune et la
   densité seconde (unités `pts`, occurrences d'une rue, code de pied). Restent le nom, le score,
   le sceau de rareté, et le blason quand il existe. `.plate-band` porte la hauteur du bandeau de
   vue d'une Commune — 38 % au repos, **30 %** sous 110 px, les deux valeurs dans `styles.css` et
@@ -541,6 +546,24 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   grattage, `loadMaskedTicket` de `services/ticket.ts` pour la lecture persistée — et le repli
   `blason_url ?? contour_url` n'a qu'un propriétaire, l'aide `blasonOf`, partagée par
   `resolveCardAssets` et `resolveCardMeta`.
+
+- **Les ornements du « Cabinet vivant » ne changent ni les jetons ni le DOM.** La lumière de
+  pièce (`body::before`), le biseau de planche (`.plate-edge`), le liseré de cire du sceau et le
+  halo de révélation (`.reveal-halo`) vivent dans `apps/web/src/styles.css`, en
+  `::before`/`::after` ; le budget de ≤ 18 nœuds par planche est donc intact. L'échelle des filets
+  (1 / 2 / 2 / 3 / 3 / 4), la lueur de métal par traitement et la bande d'édition `.plate-field`
+  (métal passé par la variable `--plate-metal`) s'y ajoutent, toujours en classes et
+  pseudo-éléments, et le halo de révélation devient un anneau qui passe au-dessus du vélin
+  (`z-index: 1`, sous le bouton `z-10`) sans voiler le texte. Aucune animation
+  dans une liste virtualisée, et chaque mouvement est coupé sous `prefers-reduced-motion`.
+  `apps/web/src/main.tsx` ne pose **pas** de `defaultViewTransition` global : la traversée
+  est un **opt-in** porté par les seuls `<Link>` de salle du rail, de la barre basse et de la
+  feuille (`viewTransition`, accepté par TanStack Router 1.171). Aucune navigation d'état —
+  écriture de recherche du Cadastre, niveau de L'Atlas — ne la déclenche, sans quoi un clic
+  figerait la carte dans un snapshot. La classe `.vt-enabled` n'est posée sur `<html>` que si
+  `'startViewTransition' in document`, et c'est elle, non plus une règle `@supports`, qui
+  éteint `.enter-salon` : `main` ne conserve donc aucun `transform` après l'entrée en salle,
+  et le repli sans support rejoue l'entrée ordinaire.
 
 ### 4.10 Installation — manifeste, icônes, service worker
 
