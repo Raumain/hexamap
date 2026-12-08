@@ -38,7 +38,7 @@ export function Sidebar() {
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-veil bg-cabinet-raised pl-[env(safe-area-inset-left)] md:flex">
       <div className="pt-[env(safe-area-inset-top)]">
         <div className="flex items-start justify-between gap-2 px-5 pb-5 pt-6">
-          <Link to="/releve" className="flex min-w-0 items-center gap-3 text-brass">
+          <Link to="/releve" viewTransition className="flex min-w-0 items-center gap-3 text-brass">
             <HexSeal size={30} />
             <span className="flex flex-col">
               <span className="font-mono text-[11px] uppercase tracking-[0.3em] text-vellum">
@@ -65,6 +65,7 @@ export function Sidebar() {
                   <li key={item.to}>
                     <Link
                       to={item.to}
+                      viewTransition
                       aria-current={active ? 'page' : undefined}
                       className={[
                         'press group relative flex items-center gap-3 rounded-[3px] px-3 py-2.5 text-[13.5px]',
@@ -95,6 +96,7 @@ export function Sidebar() {
                   <li key={item.to}>
                     <Link
                       to={item.to}
+                      viewTransition
                       aria-current={active ? 'page' : undefined}
                       className={[
                         'press active:bg-cabinet-sunk flex items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px]',

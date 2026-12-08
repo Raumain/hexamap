@@ -1,6 +1,6 @@
 import type { PalmaresBadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/shared';
 import type { CSSProperties } from 'react';
-import { RARITY_THEME } from '../../../lib/rarity-theme';
+import { RARITY_THEME, type RarityTheme } from '../../../lib/rarity-theme';
 
 /**
  * Source d'une carte, telle que la rend l'API (`user_cards.source`).
@@ -35,9 +35,14 @@ export interface CardShellOptions {
 
 export interface CardShellProps {
   className: string;
-  style: CSSProperties;
+  style: CSSProperties & Record<'--plate-metal', string>;
   'aria-hidden'?: true;
   'data-source'?: CardSource;
+  /**
+   * Traitement du métal (`etain` … `electrum`). Il pilote en CSS la silhouette
+   * du vélin, l'anneau frappé et la gravure de coin — sans un nœud de plus.
+   */
+  'data-treatment': RarityTheme['treatment'];
 }
 
 /**
@@ -54,20 +59,22 @@ export function cardShellProps({
 }: CardShellOptions): CardShellProps {
   const theme = RARITY_THEME[rarity];
 
-  // Double cadre : les paliers hauts ajoutent un halo de métal statique (aucun filtre).
-  const halo =
-    theme.treatment === 'electrum'
-      ? `0 0 0 2px ${theme.metal}66`
-      : theme.treatment === 'or'
-        ? `0 0 0 2px ${theme.metal}40`
-        : theme.borderWidth === 2
-          ? `0 0 0 2px ${theme.metal}24`
-          : undefined;
+  // Lueur par traitement : un halo de métal statique (aucun filtre) qui monte
+  // d'un cran à chaque palier. La rareté se lit d'un coup d'œil, même à 56 px.
+  const haloByTreatment: Record<RarityTheme['treatment'], string> = {
+    etain: `0 0 0 1px ${theme.metal}22`,
+    cuivre: `0 0 0 1px ${theme.metal}3a, 0 0 14px -8px ${theme.metal}66`,
+    argent: `0 0 0 1px ${theme.metal}48, 0 0 16px -8px ${theme.metal}70`,
+    email: `0 0 0 1px ${theme.metal}55, 0 0 20px -8px ${theme.metal}78`,
+    or: `0 0 0 2px ${theme.metal}60, 0 0 24px -8px ${theme.metal}88`,
+    electrum: `0 0 0 2px ${theme.metal}70, 0 0 28px -6px ${theme.metal}a6`,
+  };
+  const halo = haloByTreatment[theme.treatment];
 
   const frame = decorative ? 'aspect-[4/5]' : ratio === 'plate' ? 'min-h-[19rem]' : 'aspect-[5/7]';
 
   const classes = [
-    'exhibit group/card relative flex select-none flex-col overflow-hidden rounded-[2px] p-[3px]',
+    'exhibit plate-edge group/card relative flex select-none flex-col overflow-hidden rounded-[2px] p-[5px]',
     frame,
     locked ? 'opacity-60 saturate-[0.35]' : '',
     theme.treatment === 'electrum' ? 'sheen' : '',
@@ -82,10 +89,15 @@ export function cardShellProps({
       borderStyle: 'solid',
       borderWidth: theme.borderWidth,
       borderColor: theme.metal,
-      ...(halo ? { boxShadow: `${halo}, var(--shadow-lifted)` } : {}),
+      // Le carton est une plaque de métal massif : une silhouette découpée laisse
+      // voir le métal, jamais le fond sombre. Le gaufrage vient de deux jetons CSS.
+      boxShadow: `inset 0 1px 0 var(--plate-bevel-light), inset 0 -1px 0 var(--plate-bevel-dark), ${halo}, var(--shadow-lifted)`,
+      // Le métal passe au filet intérieur via `.plate-field`.
+      '--plate-metal': theme.metal,
     },
     ...(decorative ? { 'aria-hidden': true as const } : {}),
     ...(source ? { 'data-source': source } : {}),
+    'data-treatment': theme.treatment,
   };
 }
 

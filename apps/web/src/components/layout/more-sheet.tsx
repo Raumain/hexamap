@@ -59,6 +59,7 @@ export function MoreSheet({ pathname, onClose }: MoreSheetProps) {
                 <li key={item.to}>
                   <Link
                     to={item.to}
+                    viewTransition
                     onClick={onClose}
                     aria-current={active ? 'page' : undefined}
                     className={[

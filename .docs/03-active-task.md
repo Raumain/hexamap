@@ -510,6 +510,236 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-08 — Retours du 2026-12-08 · angles et libellés
+
+Branche `feat/cabinet-vivant`, **non commité**. Purement web et documentaire : aucun fichier de
+`packages/`, aucune migration, aucune route, aucun nœud DOM ajouté (le retrait en **retire**).
+
+**Les ornements sortent du papier.** `.plate-field` perdait son texte sous une bande guillochée de
+10 px en tête et huit équerres de coin. L'en-tête d'une planche s'écrit à 3,5–4,5 % du papier, donc
+la bande et les équerres se superposaient au libellé et au code. Ils sont **supprimés** : il reste
+les deux lumières chaudes, la fibre diagonale (des matières), le gaufrage et le filet intérieur du
+métal. `--plate-corner` reste déclarée, c'est le cadre du Cartel qui la consomme.
+
+**Le Cartel garde ses ornements, son texte s'en écarte.** L'anneau guilloché est à `inset: 4px`, les
+fleurons à `inset: 7px` + 10 px. Le rembourrage passe de `px-[5%] pt-[4%] pb-[4%]` à
+`px-[6.5%] pt-[5.5%] pb-[5%]` : à 300 px, les fleurons occupent les 17 derniers pixels et le texte
+commence à 19,5 px ; à 460 px, 17 contre 29,9 px. Aucun texte ne touche plus un ornement.
+
+**Les textes qui n'apportaient rien disparaissent.** « Spécimen » (en-tête d'une Rue), le paragraphe
+« Gravure · La vue » du Cartel, et **toute la ligne d'édition** (`Édition … · N° … · Hexamap`) qui
+répétait le code déjà en en-tête et la rareté déjà au pied. Conséquence : le champ `plate` de
+`CATEGORY_META` n'avait plus d'utilisateur, il est retiré du type et des quatre entrées. Le repli
+« Écu » d'un Département sans blason suit la même règle et disparaît : ce n'est pas une donnée. Le
+bloc CSS `.cartel-body::before` (et son `flex-wrap`) est supprimé avec `data-edition`.
+
+**Fichiers.** `apps/web/src/styles.css`, `components/ui/cards/{detailed-plate,rue-card,
+departement-card,card-shell}.tsx`/`.ts`, `lib/category-theme.ts`, `DESIGN_SYSTEM.md` §7,
+`.docs/01-architecture.md` §4.9, ce journal.
+
+**Budget DOM.** Aucun nœud ajouté : « Spécimen », « Gravure · … », la ligne d'édition et « Écu »
+étaient des nœuds ou des pseudo-éléments de moins. Les planches restent à **16 / 17 / 16 / 17**
+nœuds non-SVG pour Région, Département, Commune, Rue (limite 18) ; le Cartel reste sous 26.
+
+**Le mot « rue » du Cartel suit la même règle.** La colonne du sceau affichait « rue » en italique,
+en doublon de l'en-tête « RUE » (les autres catégories y portent leur blason). Elle disparaît pour
+une Rue : la colonne n'est plus rendue, le titre prend toute la largeur. Un nœud de moins.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes après formatage Biome : **894
+spécifications** sur 56 fichiers, 0 échec (6 430 `expect()`), p95 du résumé d'Atlas **23,6 ms**
+pour 200 ms. `bun run build` vert, feuille **85,33 Ko bruts / 16,06 Ko gzip** (elle perd 2,5 Ko avec
+les ornements retirés). Le budget DOM ne peut que baisser : le lot retire quatre textes et un
+pseudo-élément, les planches restent **≤ 16 nœuds** pour une limite de 18.
+
+**Ajustement de l'arc mythique (même jour).** Le sommet du vélin électrum passe de
+`42% 42% … / 14% 14% …` à `36% 36% … / 12% 12% …` : la courbe est un peu moins haute, l'en-tête
+et le blason restent sous l'arc (rembourrage de 12 % conservé). Capture `mythique-arc.png`.
+
+**Filets amincis (même jour).** L'échelle `borderWidth` passe de `1/2/2/3/3/4` à **`1/1/2/2/2/3`** :
+dans les listes, les cadres se lisaient trop lourds. L'anneau de métal de 2 px n'est conservé que
+pour l'électrum (3 px de filet) ; les paliers à 2 px retrouvent un anneau de 1 px, sans quoi il
+mangeait le motif à 56 px. La rareté reste lisible par la couleur, la lueur et la silhouette.
+
+**Captures relues (règle 10).** `planche-1…4.png` : plus de bande ni d'équerres sur le vélin, les
+libellés « RÉGION »/« RUE » et les codes ne touchent plus un ornement. `cartel-planche.png` montre
+le Cartel d'une Commune réelle (Wolfgantzen, obtenue par un compte de sonde) : en-tête, gravure,
+blason, cartouche et pied sont dégagés des fleurons, et il n'y a plus ni ligne d'édition, ni
+« Gravure ». La branche « Rue » du Cartel (colonne du sceau retirée) est vérifiée par le typecheck
+et par revue, pas par une capture : le tirage du compte de sonde n'a pas rendu de rue.
+
+### 2026-12-08 — Les planches deviennent des objets frappés
+
+Branche `feat/cabinet-vivant`, **non commité**. Aucun fichier de `packages/`, aucune migration,
+aucune route, aucune dépendance : uniquement `apps/web` et la documentation.
+
+**Le cadre ne ressemble plus à une bordure.** `styles.css` remplace le biseau neutre de
+`.plate-edge::after` par un `conic-gradient` de douze arrêts teinté par `--plate-metal` (reflet
+d'acier), à 2 px sur `email`/`or`/`electrum`, 1 px ailleurs. `.plate-field` devient du papier
+gaufré : deux lumières chaudes, une fibre, une bande guillochée de 10 px, huit équerres de coin
+et un gaufrage, tous en dégradés — zéro nœud. `cardShellProps` pose `data-treatment`, qui choisit
+la silhouette `cqi` du vélin : rectangle (étain), chanfreins 2/3/4/5 cqi, encoches en V (émail,
+or), sommet en arc (électrum, avec 12 % de rembourrage pour que l'en-tête ne soit jamais rogné).
+
+**Les gravures sont refaites.** `components/ui/cards/engravings.tsx` centralise les quatre
+dessins, partagés par la planche compacte et le Cartel : topographie avec rose des vents à huit
+branches, écu avec lambrequins et couronne, village déterministe à neuf-douze bâtiments (clocher,
+rivière, sillons, oiseaux), spécimen typographique avec tampon et signature. Les hachures passent
+par `<pattern>` ; les traits fins restent `non-scaling-stroke`. `commune-vignette.ts` expose les
+nouvelles géométries, toujours sans aléatoire au rendu.
+
+**Le Cartel.** Cadre orné en pseudo-éléments (anneau guilloché, fleurons d'angle), ligne
+d'édition lue depuis `data-edition`, double filet à fleuron, zone de gravure agrandie et grand
+sceau. **Aucun nœud React ajouté** : le budget de 26 reste tenu par construction, comme celui de
+18 des planches (16/17/16/17 avant, inchangés).
+
+**Fichiers.** `apps/web/src/styles.css`, `components/ui/cards/{card-shell,engravings,
+region-card,departement-card,commune-card,rue-card,detailed-plate}.tsx`,
+`lib/commune-vignette.ts`, `DESIGN_SYSTEM.md` §7, `.docs/01-architecture.md` §4.9, ce journal.
+
+**Non fait (règle 10).** Aucune exécution : `ci:check`, le budget DOM et les captures sont à
+jouer dans Docker par le titulaire. Le budget est structurellement inchangé (aucun élément
+ajouté), mais il n'a pas été re-mesuré ici.
+
+### 2026-12-08 — Ajustements du 2026-12-08 : marque du ticket, halo, cadres
+
+Branche `feat/cabinet-vivant`, **non commité**. Purement web et cosmétique : aucun fichier
+de `packages/`, aucune migration, aucune route, aucun nœud DOM ajouté.
+
+**La marque du ticket était fausse.** Le support métallique d'une case dessinait
+`HEXAGONE` (`scratch-cell.tsx`) ; il porte désormais `HEXAMAP`, centré par `textAlign`
+comme avant (aucune largeur calculée ni `letterSpacing`, donc rien d'autre à ajuster).
+La seule autre occurrence affichable de « HEXAGONE » n'existe pas : les autres sont des
+commentaires et le mot « hexagone » au sens géométrique (sceaux). La fixture
+`packages/spec/fixtures/web-dist/index.html` n'a pas été touchée.
+
+**Le halo de révélation ne se voyait jamais.** `.reveal-halo::after` était en
+`z-index: -1` dans un contexte `isolation: isolate` : le fond opaque de la planche
+(`bg-vellum`) le recouvrait. Il passe au-dessus du contenu (`z-index: 1`, toujours sous
+le bouton d'ouverture en `z-10`) et devient un **anneau** (transparent au centre,
+color-mix de laiton sur le pourtour) : 460 ms `var(--ease-cabinet)`, `scale(0.88)` →
+`scale(1.12)`, crête d'opacité 0,9, `forwards`. L'animation ne touche que `opacity` et
+`transform`, `pointer-events: none` reste, et la branche `prefers-reduced-motion` coupe
+l'animation.
+
+**Les planches manquaient de relief.** Quatre changements sans un nœud de plus :
+l'échelle des filets (`borderWidth` 1 / 2 / 2 / 3 / 3 / 4), une lueur de métal par
+traitement en `box-shadow` statique (aucun filtre, `var(--shadow-lifted)` conservée), une
+bande d'édition de 3 px et un filet intérieur via `.plate-field` (métal passé par
+`--plate-metal`, typé sans `any`), et un anneau de métal net dans le sceau (`::before`).
+La classe `.plate-field` est posée sur le `<div>` de vélin des quatre planches **et** de
+leurs variantes `decorative`. `detailed-plate.tsx` (Le Cartel) n'a pas été enrichi : sa
+composition en quatre zones réservées se passerait mal d'une bande en tête qui
+concurrencerait la bande de gravure.
+
+**Assertions.** Aucune n'encode l'ancienne échelle : `design-system.spec.ts` asserte
+seulement `borderTopWidth >= 1`, ce qui reste vrai. Le budget de ≤ 18 nœuds est inchangé
+(classes et pseudo-éléments uniquement). Contraste : le centre de la planche reste du
+vélin clair, donc le libellé de catégorie et le score gardent `text-ink`.
+
+**Fichiers.** `apps/web/src/components/scratch-cell.tsx`,
+`apps/web/src/lib/rarity-theme.ts`, `apps/web/src/components/ui/cards/card-shell.ts`,
+`region-card.tsx`, `departement-card.tsx`, `commune-card.tsx`, `rue-card.tsx`,
+`apps/web/src/styles.css`, `DESIGN_SYSTEM.md` §7, `.docs/01-architecture.md` §4.9, ce
+journal.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes après formatage Biome : **894
+spécifications** sur 56 fichiers, 0 échec (6 441 `expect()`), p95 du résumé d'Atlas **32,4 ms**
+pour 200 ms. `bun run build` vert (feuille 78,94 Ko bruts / 15,09 Ko gzip ; service worker et PWA
+générés).
+
+**Le halo, vérifié pour de vrai.** La sonde de navigateur lit le pseudo calculé
+(`background-image` = anneau, `opacity: 0.9`, `z-index: 1`, animation `reveal-halo` en cours) ;
+l'animation figée à 40 ms et 120 ms montre l'anneau de laiton par-dessus le vélin
+(`.docs/sessions/cabinet-vivant/captures/halo-fige-40ms.png`, `halo-fige-120ms.png`). Les
+premières captures « manquées » venaient de la latence de la capture elle-même : à 460 ms de
+fondu, l'instantané tombait après la fin. La marque du ticket (`HEXAMAP` gravé sur le support)
+n'a pas pu être photographiée sans ouvrir un vrai ticket ; elle est vérifiée par le code et par
+l'absence de toute autre occurrence affichable. Captures de planches :
+`planche-1.png` … `planche-4.png` (Mythique, Épique, Légendaire, Rare).
+
+**Correctifs sur captures (même jour).** Trois défauts vus sur captures réelles, plus un
+typecheck rouge. Le carton devient une **plaque de métal massif** (`background-image` à cinq
+arrêts sur `--plate-metal`, `p-[5px]`, gaufrage `inset` clair/sombre) : une silhouette découpée
+laisse voir du métal, plus le fond noir de la salle. Les encoches en V des silhouettes sont
+supprimées et l'échelle des chanfreins ramenée à 1,5–3 cqi (électrum : arc + chanfrein bas
+2,5 cqi). La gravure reçoit `.plate-art`, un masque qui la dissout sous le nom et le score
+(`#000 0 58% → transparent 82%`, neutralisé dans le bandeau d'une Commune et la zone du
+Cartel), et son encre monte à 0,42 (hachures 0,12–0,18). Au Cartel, la ligne d'édition quitte
+la gravure pour une rangée pleine largeur entre deux filets (`.cartel-body::before`), et le
+libellé de pied devient « Gravure · La vue ». Le typecheck est réparé sans toucher au dessin :
+deux tableaux de points passent en constantes typées `Array<[number, number]>`. Aucun nœud DOM
+ajouté.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes après formatage Biome : **894
+spécifications** sur 56 fichiers, 0 échec (6 439 `expect()`), p95 du résumé d'Atlas **31,2 ms**
+pour 200 ms. `bun run build` vert (feuille 87,84 Ko bruts / 16,32 Ko gzip ; `Card-*.js` passe à
+49,24 Ko, les gravures vivant désormais dans un module partagé). **Budget DOM mesuré au
+navigateur** : 16 / 17 / 16 / 17 nœuds non-SVG pour Région, Département, Commune, Rue — la limite
+est 18.
+
+**Captures relues (règle 10).** `planche-1.png` (Mythique : plaque d'or et sommet en arc),
+`planche-2.png` (Épique : plaque d'émail et chanfreins), `planche-3.png`, `planche-4.png`.
+Les découpes laissent voir **du métal**, plus du noir, et
+`plate-art` dissout la gravure sous le nom. Le Cartel a été photographié sur une **vraie carte**,
+obtenue par un compte de sonde créé en base de développement (`sonde.<horodatage>@hexamap.local`,
+un ticket, une carte) : `cartel-planche.png` montre la ligne « ÉDITION … · N° … · HEXAMAP » hors
+de la gravure, le cartouche, la silhouette et le pied. Ces comptes de sonde restent en base de
+développement et peuvent être supprimés sans conséquence ; ils ne touchent aucun référentiel.
+
+### 2026-12-08 — Le Cabinet vivant : lumière, traversée et ornements
+
+Branche `feat/cabinet-vivant`, **non commité**. Lot purement cosmétique : l'esthétique du
+cabinet est conservée au pixel, seuls des ornements s'ajoutent. Aucune dépendance, aucune
+migration, aucune route.
+
+**Le constat.** Les planches, le vélin et les métaux étaient posés, mais la pièce était
+statique : aucun relief sur le cadre d'une planche, aucun liseré de cire au sceau, aucune
+transition entre les salles, et la barre de défilement gardait le gris du navigateur.
+
+**Ce qui s'ajoute, sans un nœud de plus.** `apps/web/src/styles.css` reçoit la lumière de pièce
+(`body::before`, deux cônes laiton/verdigris, dérive au défilement par `animation-timeline`),
+la barre de défilement de laiton, les fleurons du `.brass-rule`, le trait du `.salon-eyebrow`,
+le biseau de métal frappé des planches (`.plate-edge`, exclu de `.sheen` pour ne pas lui disputer
+`::after`), le liseré de cire irrégulier du sceau (`.rarity-seal`) et le halo de révélation
+(`.reveal-halo`). `apps/web/src/main.tsx` active `defaultViewTransition` (TanStack Router 1.171
+l'accepte : `defaultViewTransition?: boolean | ViewTransitionOptions` dans `router-core`).
+
+**Fichiers.** `apps/web/src/styles.css`, `apps/web/src/main.tsx`,
+`apps/web/src/components/ui/cards/card-shell.ts` (classe `plate-edge`),
+`apps/web/src/components/ui/rarity-seal.tsx` (classe + variable `--seal-metal`),
+`apps/web/src/components/revealed-cell.tsx` (classe `reveal-halo`), `DESIGN_SYSTEM.md` §10.1,
+`.docs/01-architecture.md` §4.9, ce journal.
+
+**Garde-fous tenus.** Aucune couleur littérale dans les composants TSX ; aucun `filter`,
+`backdrop-filter` ni `mix-blend-mode` ajouté ; budget DOM inchangé (tout est pseudo-élément) ;
+`.enter-salon` neutralisé sous View Transitions, donc `main` garde `transform: none` après
+l'entrée ; chaque animation est coupée sous `prefers-reduced-motion: reduce`.
+
+**Correctifs après revue indépendante (même jour).** La traversée passe d'un défaut global à un
+opt-in : `defaultViewTransition` quitte `createRouter`, et seuls les `<Link>` de salle du rail, de
+la barre basse et de la feuille portent `viewTransition` — les quatre `navigate(..., { replace: true })`
+de L'Atlas et les écritures de recherche du Cadastre n'en déclenchent donc plus, ce qui figeait la
+carte dans un snapshot. `.vt-enabled`, posée seulement si `'startViewTransition' in document`,
+remplace la règle `@supports` qui éteignait `.enter-salon`. L'ombre du sceau quitte le TSX pour
+`.rarity-seal` (plus aucune couleur littérale dans `rarity-seal.tsx`), le liseré de cire revient à
+`inset: -2px` pour ne pas mordre le cadre, `.plate-edge` pose `position: relative` et son pseudo
+`box-sizing: border-box`, le halo de révélation passe derrière le contenu (`isolation` + `z-index:
+-1`, crête à 0,7), `room-drift` reçoit `animation-duration: auto` pour que la dérive ne soit pas
+résolue à `0s`, et la barre de défilement aligne Firefox et Chromium sur la même recette laiton,
+un peu plus contrastée.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes, par deux fois (avant et après les correctifs
+de revue) : lint, typecheck, base préparée, **894 spécifications** sur 56 fichiers, 0 échec
+(6 427 `expect()`), p95 du résumé d'Atlas **13,6 ms** puis **22,3 ms** pour un seuil de 200 ms.
+`bun run build` vert (API 3,91 Mo ; web, service worker et PWA ; feuille 77,26 Ko bruts /
+14,85 Ko gzip). Vérification navigateur : `document.startViewTransition` présent, `html.vt-enabled`
+posée, un clic sur un lien de salle déclenche **exactement une** View Transition, `<main>` rend
+`transform: none`, aucune erreur console. Captures relues (règle 10) dans
+`.docs/sessions/cabinet-vivant/captures/` : `planche-1.png` à `planche-4.png`,
+`cartel-planche.png`, `mythique-arc.png` et `halo-fige-40ms.png`. Le banc E2E complet n'a pas été rejoué :
+le lot ne touche ni requête, ni donnée, ni parcours métier, et `design-system.spec.ts` (budget DOM)
+reste inchangé — à jouer avant la fusion.
+
 ### 2026-12-08 — La campagne promo, quatre films verticaux
 
 `.docs/sessions/promo-campagne/` — quatre films 1080 × 1920, 30 i/s, H.264 High, avec
