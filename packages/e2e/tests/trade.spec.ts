@@ -60,18 +60,20 @@ async function cardIds(page: Page): Promise<string[]> {
 
 /**
  * Les deux listes du troc sont virtualisées : une carte hors viewport n'existe
- * pas dans le DOM. Le pointeur est posé au centre de la modale — la liste y
- * occupe la zone centrale —, puis la molette descend jusqu'à ce que la planche
- * cherchée soit rendue.
+ * pas dans le DOM. Le défilement est ancré sur la **dernière ligne rendue** et
+ * jamais sur le centre de la modale : la collection propre porte des dizaines
+ * de cartes, donc un point fixe de la fenêtre ne garantit pas de tomber sur la
+ * liste. Chaque tour descend le conteneur jusqu'à ce que la planche soit rendue.
  */
 async function pickCard(page: Page, dialog: Locator, name: RegExp): Promise<void> {
   const target = dialog.getByRole('button', { name });
-  const box = await dialog.boundingBox();
-  if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 
   for (let attempt = 0; attempt < 80; attempt += 1) {
     if ((await target.count()) > 0) break;
-    await page.mouse.wheel(0, 240);
+
+    const last = dialog.getByRole('button', { name: / pts$/ }).last();
+    if ((await last.count()) === 0) break;
+    await last.evaluate((node) => node.scrollIntoView({ block: 'end' }));
     await page.waitForTimeout(30);
   }
 
