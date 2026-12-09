@@ -7,7 +7,7 @@
 
 # L'achat du Comptoir se confirme
 
-**Statut : livré sur `feat/market-confirmation-achat` (depuis `main`), PR ouverte vers `main`.**
+**Statut : livré sur `feat/market-confirmation-achat` (depuis `main`), PR #127 vers `main`.**
 L'achat partait au premier clic sur
 « Acquérir » : un appui par erreur débitait le solde sans retour. Le clic ouvre désormais une
 feuille de confirmation ; seul le bouton « Acheter » de cette feuille envoie la requête.
