@@ -638,6 +638,46 @@ n'existe que dans `compose.yml`, et l'image `prod` ne contient **aucune source**
 
       Aucune ligne à zéro, et la génération d'un ticket cesse de répondre `503`.
 
+#### 8.6.1 Rattrapage des scores de rénovation
+
+Le budget de rénovation (`.docs/01-architecture.md` §2.4) ne s'applique qu'aux cartes révélées
+après le correctif du 2026-12-07 ; celles d'avant portent encore `score_base` malgré une rareté
+élevée d'un palier. Comme `db-migrate.js`, le script de rattrapage est **bundlé dans l'image
+`prod`** : il est livré en `/app/backfill-renovation.js`, sans sources ni `node_modules`
+(`Dockerfile:52-54` et `:69-70`). Il n'est **jamais** lancé au démarrage — c'est un outil
+d'opérateur, absent de `prod-entrypoint.sh`.
+
+`DATABASE_URL` est déjà présent dans l'environnement du conteneur `api` (c'est celui que lit
+l'API) ; aucune variable supplémentaire n'est nécessaire.
+
+- [ ] **[vérif VPS]** Lancer le **dry-run** d'abord, et relire le rapport :
+
+      ```sh
+      docker compose -f docker-compose.prod.yml exec api bun /app/backfill-renovation.js
+      ```
+
+      Le dry-run **n'écrit rien** : il liste les cartes balayées, les corrigeables **séparées par
+      voie** (référentiel exact, puis barème inversé pour une base qui a bougé), les ambiguës
+      (signalées, jamais devinées) et les jours qui seraient figés.
+
+- [ ] **[vérif VPS]** Appliquer une fois le rapport validé :
+
+      ```sh
+      docker compose -f docker-compose.prod.yml exec api bun /app/backfill-renovation.js --apply
+      ```
+
+      `--apply` fige d'abord les jours passés encore réglables qui contiennent une carte corrigée
+      (le classement quotidien lit `user_cards.score`), et ne réécrit **jamais** `tableaux.score`
+      d'une semaine close.
+
+      Le script est **idempotent** : rejouer la commande en dry-run doit annoncer
+      `Corrigées : 0`. `--card <id>` (répétable) restreint le balayage à des cartes précises.
+
+      `--no-infer` coupe la **voie du barème inversé** : ne restent que les corrections par le
+      référentiel (base inchangée), qui est la voie exacte et prioritaire. Le rapport sépare
+      toujours « corrigeables (référentiel) » et « corrigeables (barème) », et « corrigées » par
+      origine.
+
 ### 8.7 Le webhook Stripe
 
 Le chemin est **public** et l'est par construction : `shopWebhookRoutes` est monté dans

@@ -94,6 +94,39 @@ Exemples normatifs :
 - Commune 100 hab. → 400 pts ; 1 000 → 900 ; 10 000 → 1 600 ; 100 000 → 2 500 ; 1 000 000 → 3 600.
 - Rue présente dans 10 000 communes → 600 pts ; 1 000 → 750 ; 100 → 1 000 ; 10 → 1 500 ; 1 → 3 000.
 
+**Correction rétroactive des scores de rénovation.** Les cartes COMMUNE ou RUE révélées **avant**
+le correctif du 2026-12-07 portent encore `score_base` alors que leur rareté a déjà été élevée d'un
+palier : le score n'a pas été recalculé. Le rattrapage (`apps/api/src/services/renovation-backfill.ts`,
+domaine pur dans `packages/shared/src/renovation-backfill.ts`) décide par **deux voies**, jamais par
+une heuristique :
+
+1. **Voie référentielle, exacte et prioritaire.** La base du référentiel n'a pas bougé : une carte
+   locale (`COMMUNE`/`RUE`), `source ≠ 'CRAFT'`, dont le `score` vaut exactement `score_base` et dont
+   la rareté vaut **le palier immédiatement supérieur** à la rareté intrinsèque du lieu gagne
+   `renovationBonus(rarete, card.rarity)`, jamais de baisse (`origin: 'REFERENCE'`).
+2. **Voie du barème, pour une base qui a bougé.** Quand `score_base` a été recalculé depuis l'octroi,
+   le score de la carte ne coïncide plus avec la base du référentiel, mais il dit encore de quel
+   palier il est la base : `scoreBaseMatch` (`packages/shared/src/renovation-bases.ts`) inverse le
+   barème et, si `palier(score) = rareté − 1`, la carte est corrigée du même différentiel
+   (`origin: 'INVERSION'`). Un score qui tombe **sur une borne de deux paliers** est **signalé et
+   laissé intact** (`BOUNDARY`), jamais deviné ; il en va de même d'un score qui n'est la base
+   d'aucun palier (`NOT_A_BASE`).
+
+Une carte de L'Atelier, une région ou un département ne sont jamais corrigés. Un écart différent
+d'un palier (`TIER_GAP`) reste signalé, jamais deviné. La voie du barème se coupe à l'exécution par
+`--no-infer` (`bun run --cwd apps/api backfill:renovation --no-infer`) : seules les corrections
+référentielles sont alors décidées puis écrites. Le rapport sépare toujours « corrigeables
+(référentiel) » et « corrigeables (barème) », et « corrigées » par origine.
+
+**Aucun paiement rétroactif.** Les tableaux d'une semaine **close** ne sont jamais réécrits (le
+classement hebdomadaire lit `tableaux.score`), et avant d'écrire le nouveau `user_cards.score` — que
+lit le classement **quotidien** — chaque jour passé encore réglable (dans la fenêtre de
+l'ordonnanceur) qui contient une révélation d'une carte corrigée est **réglé** aux valeurs d'avant,
+donc figé. La semaine courante et le jour courant sont réécrits : c'est permis. Toute la phase
+d'écriture tient dans une seule transaction sous `pg_advisory_xact_lock` sur la clé de
+l'ordonnanceur du Palmarès, pour ne jamais courir contre un règlement. La CLI
+(`bun run --cwd apps/api backfill:renovation`) est en **dry-run par défaut** ; `--apply` écrit.
+
 ### 2.5 Tableau et synergie territoriale
 
 Un tableau expose 4 cartes : Région + Département + Commune + Rue. On additionne les 4 scores, puis on applique le multiplicateur d'alignement `M` :
