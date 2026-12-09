@@ -12,8 +12,10 @@ import {
   resolveCardNoms,
 } from '../services/draw';
 import { emitNotification } from '../services/notifications';
+import { evaluateCadastre, evaluateMecene, secretTitle } from '../services/secrets';
 import { expireOffersForUser, findOpenOfferForCard } from '../services/trade';
 import { badgeSchema } from './cards';
+import { unlockedSecretSchema } from './secrets';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
@@ -34,7 +36,12 @@ const raritySchema = t.Union([
 const statusSchema = t.Union([t.Literal('OPEN'), t.Literal('SOLD'), t.Literal('CANCELLED')]);
 
 const sellerSchema = t.Object(
-  { id: t.String(), pseudo: t.Union([t.String(), t.Null()]) },
+  {
+    id: t.String(),
+    pseudo: t.Union([t.String(), t.Null()]),
+    // Le titre est déjà résolu en libellé par le service : jamais une clé.
+    title: t.Union([t.String(), t.Null()]),
+  },
   { additionalProperties: false },
 );
 
@@ -84,6 +91,7 @@ interface ListingRow {
   buyerId: string | null;
   sellerId: string;
   sellerPseudo: string | null;
+  sellerTitle: string | null;
   cardId: string;
   cardCategory: CardCategory;
   cardRefCode: string;
@@ -100,6 +108,7 @@ const LISTING_SELECT = [
   'ml.buyer_id as buyerId',
   'seller.id as sellerId',
   'seller.pseudo as sellerPseudo',
+  'seller_profile.title as sellerTitle',
   'uc.id as cardId',
   'uc.category as cardCategory',
   'uc.ref_code as cardRefCode',
@@ -122,7 +131,11 @@ function toListing(
     createdAt: row.createdAt.toISOString(),
     soldAt: row.soldAt?.toISOString() ?? null,
     buyerId: row.buyerId,
-    seller: { id: row.sellerId, pseudo: row.sellerPseudo },
+    seller: {
+      id: row.sellerId,
+      pseudo: row.sellerPseudo,
+      title: secretTitle(row.sellerTitle ?? null),
+    },
     card: {
       id: row.cardId,
       category: row.cardCategory,
@@ -142,6 +155,7 @@ async function fetchListing(exec: Executor, listingId: string) {
   const row = await exec
     .selectFrom('market_listings as ml')
     .innerJoin('user as seller', 'seller.id', 'ml.seller_id')
+    .leftJoin('user_profiles as seller_profile', 'seller_profile.user_id', 'seller.id')
     .innerJoin('user_cards as uc', 'uc.id', 'ml.user_card_id')
     .select([...LISTING_SELECT])
     .where('ml.id', '=', listingId)
@@ -176,6 +190,7 @@ async function queryListings(exec: Executor, filters: ListFilters) {
   let page = exec
     .selectFrom('market_listings as ml')
     .innerJoin('user as seller', 'seller.id', 'ml.seller_id')
+    .leftJoin('user_profiles as seller_profile', 'seller_profile.user_id', 'seller.id')
     .innerJoin('user_cards as uc', 'uc.id', 'ml.user_card_id');
 
   let count = exec
@@ -514,13 +529,28 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             .where('id', '=', card.id)
             .execute();
 
+          // L'acheteur acquiert une carte : le Cadastre se réévalue dans la
+          // même transaction. Le vendeur, lui, n'acquiert rien — mais il peut
+          // avoir cédé une légendaire pour un écu, ce qui fait de lui un Mécène.
+          // Les secrets débloqués remontent à la réponse : l'achat au Comptoir
+          // doit révéler ce qu'il vient d'ouvrir, comme la planche.
+          const unlocked = await evaluateCadastre(trx, buyer.id);
+          await evaluateMecene(trx, seller.id, {
+            rarity: card.rarity,
+            price: listing.price,
+          });
+
           await trx
             .updateTable('market_listings')
             .set({ status: 'SOLD', buyer_id: buyer.id, sold_at: new Date() })
             .where('id', '=', listing.id)
             .execute();
 
-          return { price: listing.price, balanceAfter: balance - listing.price };
+          return {
+            price: listing.price,
+            balanceAfter: balance - listing.price,
+            unlocked,
+          };
         });
 
         const listing = await fetchListing(db, params.id);
@@ -528,7 +558,7 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
           throw new HttpError(404, 'LISTING_NOT_FOUND', 'Annonce introuvable.');
         }
 
-        return { listing, balance: result.balanceAfter };
+        return { listing, balance: result.balanceAfter, unlocked: result.unlocked };
       } catch (error) {
         if (error instanceof HttpError) {
           set.status = error.status;
@@ -541,7 +571,13 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
       params: t.Object({ id: t.String({ format: 'uuid' }) }),
       response: {
         200: t.Object(
-          { listing: listingSchema, balance: t.Integer() },
+          {
+            listing: listingSchema,
+            balance: t.Integer(),
+            // Un achat peut débloquer un easter egg (le Cadastre) : le tableau
+            // est vide quand rien n'a été acquis.
+            unlocked: t.Array(unlockedSecretSchema),
+          },
           { additionalProperties: false },
         ),
         401: errorSchema,

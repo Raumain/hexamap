@@ -8,6 +8,7 @@ import { ProposeTradeDialog } from './propose-trade';
 interface FriendTradePanelProps {
   friendId: string;
   pseudo: string;
+  title: string | null;
 }
 
 /**
@@ -16,7 +17,7 @@ interface FriendTradePanelProps {
  * défiler les cartes de l'ami puis les siennes — c'est elle qui charge, la ligne
  * de l'ami ne porte plus de grille.
  */
-export function FriendTradePanel({ friendId, pseudo }: FriendTradePanelProps) {
+export function FriendTradePanel({ friendId, pseudo, title }: FriendTradePanelProps) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function FriendTradePanel({ friendId, pseudo }: FriendTradePanelProps) {
         <ProposeTradeDialog
           open
           onOpenChange={setOpen}
-          friend={{ id: friendId, pseudo }}
+          friend={{ id: friendId, pseudo, title }}
           onProposed={() => {
             setNotice(TROC.sent);
             void queryClient.invalidateQueries({ queryKey: friendTradeCardsQueryKey(friendId) });

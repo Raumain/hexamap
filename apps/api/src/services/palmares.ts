@@ -15,6 +15,7 @@ import { type CardBadge, loadCardBadges } from './card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
 import type { Executor } from './draw';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
+import { secretTitle } from './secrets';
 import { eligibilityOf } from './tableaux';
 
 export interface PalmaresCard {
@@ -36,7 +37,7 @@ export interface PalmaresEntry {
   score: number;
   createdAt: string;
   yours: boolean;
-  player: { id: string; pseudo: string; profilePublic: boolean };
+  player: { id: string; pseudo: string; profilePublic: boolean; title: string | null };
   cards: PalmaresCard[];
   card: PalmaresCard | null;
 }
@@ -74,6 +75,7 @@ interface WeekRow {
   pseudo: string | null;
   user_name: string;
   profile_public: boolean | null;
+  title: string | null;
 }
 
 export interface WeekCardRow {
@@ -92,6 +94,7 @@ export interface WeekEntry {
   userId: string;
   pseudo: string;
   profilePublic: boolean;
+  title: string | null;
   cardsBySlot: Record<TableauSlot, WeekCardRow | null>;
 }
 
@@ -106,6 +109,7 @@ export interface DayEntry {
   userId: string;
   pseudo: string;
   profilePublic: boolean;
+  title: string | null;
   score: number;
   card: WeekCardRow;
   revealedAt: Date;
@@ -235,6 +239,7 @@ export async function collectWeekEntries(
       'user.pseudo',
       'user.name as user_name',
       'user_profiles.profile_public',
+      'user_profiles.title',
     ])
     .where('tableaux.created_at', '>=', range.start)
     .where('tableaux.created_at', '<', range.end)
@@ -299,6 +304,7 @@ export async function collectWeekEntries(
       userId: row.user_id,
       pseudo: row.pseudo ?? row.user_name,
       profilePublic: row.profile_public ?? true,
+      title: secretTitle(row.title ?? null),
       cardsBySlot,
     });
   }
@@ -330,6 +336,7 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
       'u.pseudo as pseudo',
       'u.name as user_name',
       'p.profile_public as profile_public',
+      'p.title as title',
       'c.id as card_id',
       'c.category as category',
       'c.ref_code as ref_code',
@@ -354,6 +361,7 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
       userId: row.user_id,
       pseudo: row.pseudo ?? row.user_name,
       profilePublic: row.profile_public ?? true,
+      title: secretTitle(row.title ?? null),
       score: row.score,
       card: {
         id: row.card_id,
@@ -430,6 +438,7 @@ export async function loadPalmares(
       id: entry.userId,
       pseudo: entry.pseudo,
       profilePublic: entry.profilePublic,
+      title: entry.title,
     },
     cards: TABLEAU_SLOTS.flatMap((slot) => {
       const card = entry.cardsBySlot[slot];
@@ -495,6 +504,7 @@ export async function loadPalmaresDay(now: Date, viewerId: string): Promise<Palm
         id: entry.userId,
         pseudo: entry.pseudo,
         profilePublic: entry.profilePublic,
+        title: entry.title,
       },
       cards: [card],
       card,

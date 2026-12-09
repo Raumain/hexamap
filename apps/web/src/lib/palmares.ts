@@ -65,7 +65,7 @@ export interface PalmaresEntry {
   score: number;
   createdAt: string;
   yours: boolean;
-  player: { id: string; pseudo: string; profilePublic: boolean };
+  player: { id: string; pseudo: string; profilePublic: boolean; title: string | null };
   cards: PalmaresCard[];
   card: PalmaresCard | null;
 }

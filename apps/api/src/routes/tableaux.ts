@@ -8,6 +8,7 @@ import {
   TABLEAU_SLOTS,
   type TableauSlot,
 } from '@hexamap/shared';
+import { tableauSecrets } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
@@ -15,6 +16,7 @@ import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from '../services/config';
 import { cardNomKey, resolveCardNoms } from '../services/draw';
+import { unlockSecrets } from '../services/secrets';
 import {
   buildTableauGeography,
   type CardRow,
@@ -26,6 +28,7 @@ import {
   signatureOfSelected,
 } from '../services/tableaux';
 import { badgeSchema } from './cards';
+import { unlockedSecretSchema } from './secrets';
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
@@ -137,6 +140,8 @@ const tableauSchema = t.Object(
     alignment: alignmentSchema,
     total: t.Integer(),
     eligibility: eligibilitySchema,
+    // Additif : les secrets débloqués par **cette** écriture, tableau vide sinon.
+    unlocked: t.Array(unlockedSecretSchema),
   },
   { additionalProperties: false },
 );
@@ -840,6 +845,12 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           const noms = await resolveCardNoms(trx, owned);
           const eligibility = await registerComposition(trx, user.id, cards);
 
+          const secretKeys = tableauSecrets({
+            rarities: owned.map((row) => row.rarity),
+            multiplier: evaluation.alignment.multiplier,
+          });
+          const unlocked = await unlockSecrets(trx, user.id, secretKeys);
+
           return {
             id: inserted.id,
             name: inserted.name,
@@ -853,6 +864,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
             alignment: evaluation.alignment,
             total: evaluation.total,
             eligibility,
+            unlocked,
           };
         });
 
@@ -1002,6 +1014,12 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           const noms = await resolveCardNoms(trx, owned);
           const eligibility = await registerComposition(trx, user.id, cards);
 
+          const secretKeys = tableauSecrets({
+            rarities: owned.map((row) => row.rarity),
+            multiplier: evaluation.alignment.multiplier,
+          });
+          const unlocked = await unlockSecrets(trx, user.id, secretKeys);
+
           return {
             id: updated.id,
             name: updated.name,
@@ -1015,6 +1033,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
             alignment: evaluation.alignment,
             total: evaluation.total,
             eligibility,
+            unlocked,
           };
         });
 

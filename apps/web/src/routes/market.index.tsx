@@ -4,12 +4,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { useCallback, useRef, useState } from 'react';
 import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
+import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
+import { PlayerName } from '../components/ui/player-name';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { CURRENCY, listingsCountLabel, MARKET } from '../content/market';
 import { CATEGORY_LABELS } from '../content/tickets';
+import { accountProfileQueryKey } from '../lib/account';
 import { collectionQueryKey } from '../lib/collection';
 import type { MarketFilters, MarketListing } from '../lib/market';
 import {
@@ -19,6 +22,7 @@ import {
   marketListingsQueryOptions,
   myListingsQueryKey,
 } from '../lib/market';
+import { secretsQueryKey, type UnlockedSecret } from '../lib/secrets';
 import { sessionQueryKey, useSessionState } from '../lib/session';
 import { tableauxListQueryKey } from '../lib/tableaux';
 import { collectionStatsQueryKey } from '../lib/tickets';
@@ -83,6 +87,7 @@ function MarketBody({ userId }: { userId: string }) {
   const [rarity, setRarity] = useState<Rarity | ''>('');
   const [offset, setOffset] = useState(0);
   const [buyTarget, setBuyTarget] = useState<MarketListing | null>(null);
+  const [revealedSecrets, setRevealedSecrets] = useState<UnlockedSecret[]>([]);
   const buyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const limit = 20;
 
@@ -97,14 +102,22 @@ function MarketBody({ userId }: { userId: string }) {
 
   const buyMutation = useMutation({
     mutationFn: buyListing,
-    onSuccess: () => {
+    onSuccess: (data) => {
       setBuyTarget(null);
+      // Un achat peut compléter le Cadastre : la réponse porte alors les
+      // secrets acquis, révélés comme après une planche.
+      if (data.unlocked.length > 0) {
+        setRevealedSecrets(data.unlocked);
+      }
       void queryClient.invalidateQueries({ queryKey: marketListingsQueryKey });
       void queryClient.invalidateQueries({ queryKey: myListingsQueryKey });
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
       void queryClient.invalidateQueries({ queryKey: collectionStatsQueryKey });
       void queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+      // Un déblocage change la liste des secrets et le titre disponible.
+      void queryClient.invalidateQueries({ queryKey: secretsQueryKey });
+      void queryClient.invalidateQueries({ queryKey: accountProfileQueryKey });
     },
   });
 
@@ -244,6 +257,10 @@ function MarketBody({ userId }: { userId: string }) {
         }}
         onOpenChange={handleBuyOpenChange}
       />
+
+      {revealedSecrets.length > 0 ? (
+        <SecretRevealModal secrets={revealedSecrets} onClose={() => setRevealedSecrets([])} />
+      ) : null}
     </div>
   );
 }
@@ -323,8 +340,12 @@ function ListingCard({ listing, isOwn, buyPending, onBuy }: ListingCardProps) {
           <p className="mt-2 font-mono text-[10px] tabular-nums text-vellum/60">
             {MARKET.scoreLabel} · {scoreFormatter.format(listing.card.score)}
           </p>
-          <p className="mt-1 truncate font-mono text-[10px] text-vellum/60">
-            {MARKET.sellerLabel} · {listing.seller.pseudo ?? MARKET.sellerAnonymous}
+          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[10px] text-vellum/60">
+            <span>{MARKET.sellerLabel} ·</span>
+            <PlayerName
+              pseudo={listing.seller.pseudo ?? MARKET.sellerAnonymous}
+              title={listing.seller.title}
+            />
           </p>
         </div>
       </div>

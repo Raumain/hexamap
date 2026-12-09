@@ -6,6 +6,7 @@ import { db } from './db';
 import { env } from './env';
 import { accountDeletionEnabled } from './lib/account-switch';
 import { sendVerificationMail } from './lib/mailer';
+import { recordSessionActivity } from './services/secrets';
 
 // Accès dev depuis le LAN : le web est servi sur 5174 et joint via l'IP de la
 // machine. Better Auth accepte les motifs à wildcard ; `192.168.*.*` n'accepte
@@ -149,6 +150,24 @@ export const auth = betterAuth({
           }
 
           return { data: { ...user, pseudo } };
+        },
+      },
+    },
+    session: {
+      create: {
+        // `user.last_seen_at` n'était écrit nulle part : il l'est ici, à la
+        // création de session. La lecture de l'ancienne valeur et la détection
+        // du Revenant se font dans `recordSessionActivity`, avant l'écriture.
+        //
+        // L'évaluation est enveloppée : une prime qui échoue ne doit jamais
+        // empêcher un joueur de se connecter. L'erreur reste tracée, pour ne
+        // pas masquer un vrai défaut de configuration.
+        after: async (session) => {
+          try {
+            await db.transaction().execute((trx) => recordSessionActivity(trx, session.userId));
+          } catch (error) {
+            console.warn('[hexamap] activité de session non enregistrée', error);
+          }
         },
       },
     },

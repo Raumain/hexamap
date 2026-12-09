@@ -1,15 +1,17 @@
 import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { AccountSection } from '../components/account/account-section';
 import { ReferralSection } from '../components/account/referral-section';
+import { SecretsSection } from '../components/account/secrets-section';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { PushOptin } from '../components/push/push-optin';
 import { TextField } from '../components/text-field';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
+import { PlayerName } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   ACCOUNT_BIO_MAX_LENGTH,
@@ -74,6 +76,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
   // recopié.
   const confirmationPseudo = user.pseudo ?? '';
   const capabilities = useQuery(accountCapabilitiesQueryOptions());
+  const profileQuery = useQuery(accountProfileQueryOptions());
   const deletionOpen = capabilities.data?.deletion === true;
 
   return (
@@ -90,11 +93,12 @@ function AccountRoom({ user }: { user: SessionUser }) {
       </header>
 
       <div className="mt-8 space-y-6">
-        <IdentitySection currentPseudo={pseudo} />
+        <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
         <EmailSection user={user} />
         <PasswordSection />
         <ProfileSection />
         <BadgesSection userId={user.id} />
+        <SecretsSection userId={user.id} />
         <ReferralSection />
         <AccountSection title={PUSH_ROOM.title} description={PUSH_ROOM.description}>
           <PushOptin />
@@ -112,7 +116,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
   );
 }
 
-function CurrentValue({ label, value }: { label: string; value: string }) {
+function CurrentValue({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
       <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">{label}</p>
@@ -140,7 +144,13 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
   );
 }
 
-function IdentitySection({ currentPseudo }: { currentPseudo: string }) {
+function IdentitySection({
+  currentPseudo,
+  title,
+}: {
+  currentPseudo: string;
+  title: string | null;
+}) {
   const [value, setValue] = useState(currentPseudo);
   const [notice, setNotice] = useState<Notice | null>(null);
   const invalidateSession = useInvalidateSession();
@@ -166,7 +176,10 @@ function IdentitySection({ currentPseudo }: { currentPseudo: string }) {
       title={ACCOUNT_ROOM.identity.title}
       description={ACCOUNT_ROOM.identity.description}
     >
-      <CurrentValue label={ACCOUNT_ROOM.identity.currentLabel} value={currentPseudo} />
+      <CurrentValue
+        label={ACCOUNT_ROOM.identity.currentLabel}
+        value={<PlayerName pseudo={currentPseudo} title={title} />}
+      />
 
       <form
         noValidate

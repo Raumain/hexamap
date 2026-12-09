@@ -3,6 +3,7 @@ import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { FormError } from '../components/form-error';
 import { FriendTradePanel } from '../components/trade/friend-trade-panel';
+import { PlayerName, PlayerNameInText } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { FRIENDS } from '../content/friends';
 import {
@@ -267,6 +268,7 @@ function FriendsBody() {
               <FriendTradePanel
                 friendId={entry.player.id}
                 pseudo={entry.player.pseudo ?? FRIENDS.unknownPseudo}
+                title={entry.player.title}
               />
               <button
                 type="button"
@@ -290,7 +292,11 @@ function FriendsBody() {
                 <fieldset className="flex min-w-0 flex-wrap items-center gap-2 rounded-[2px] border border-oxide/40 bg-cabinet-sunk/60 p-2">
                   <legend className="sr-only">{FRIENDS.confirm.blockLabel}</legend>
                   <p className="min-w-0 text-[13px] leading-snug text-vellum/80">
-                    {FRIENDS.confirm.block(entry.player.pseudo ?? FRIENDS.unknownPseudo)}
+                    <PlayerNameInText
+                      render={FRIENDS.confirm.block}
+                      pseudo={entry.player.pseudo ?? FRIENDS.unknownPseudo}
+                      title={entry.player.title}
+                    />
                   </p>
                   <button
                     type="button"
@@ -351,17 +357,23 @@ function EntryRow({ entry, children }: { entry: FriendEntry; children: ReactNode
   // dessein (architecture §2.9), donc un lien serait un lien mort.
   return (
     <li className="flex flex-col gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
-      {entry.player.profile_public ? (
-        <Link
-          to="/players/$playerId"
-          params={{ playerId: entry.player.id }}
-          className="min-w-0 truncate font-display text-[15px] text-vellum underline-offset-4 hover:underline focus-visible:underline"
-        >
-          {pseudo}
-        </Link>
-      ) : (
-        <span className="min-w-0 truncate font-display text-[15px] text-vellum">{pseudo}</span>
-      )}
+      <PlayerName
+        className="min-w-0"
+        pseudo={
+          entry.player.profile_public ? (
+            <Link
+              to="/players/$playerId"
+              params={{ playerId: entry.player.id }}
+              className="min-w-0 truncate font-display text-[15px] text-vellum underline-offset-4 hover:underline focus-visible:underline"
+            >
+              {pseudo}
+            </Link>
+          ) : (
+            <span className="min-w-0 truncate font-display text-[15px] text-vellum">{pseudo}</span>
+          )
+        }
+        title={entry.player.title}
+      />
       <div className="flex flex-wrap gap-2">{children}</div>
     </li>
   );

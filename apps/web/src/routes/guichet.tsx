@@ -4,6 +4,7 @@ import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { FormError } from '../components/form-error';
 import { TradeOffersPanel } from '../components/trade/trade-offers-panel';
+import { PlayerNameInText } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { GUICHIET } from '../content/guichet';
 import {
@@ -231,7 +232,9 @@ function NotificationRow({
               className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-brass"
             />
           ) : null}
-          <span className="min-w-0">{describeNotification(item)}</span>
+          <span className="min-w-0">
+            <NotificationDescription item={item} />
+          </span>
         </p>
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/50">
           <time dateTime={item.createdAt}>{formatWhen(item.createdAt)}</time>
@@ -298,6 +301,26 @@ function stringField(payload: Record<string, unknown>, key: string): string | nu
 function numberField(payload: Record<string, unknown>, key: string): number | null {
   const value = payload[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Le texte d'un avis. Quand il nomme un joueur, le titre de profil se pose juste
+ * après le pseudo ; un avis sans nom (vente, médaille) garde sa phrase entière.
+ */
+function NotificationDescription({ item }: { item: NotificationItem }) {
+  const pseudo = stringField(item.payload, 'pseudo');
+
+  if (pseudo === null) {
+    return <>{describeNotification(item)}</>;
+  }
+
+  return (
+    <PlayerNameInText
+      render={() => describeNotification(item)}
+      pseudo={pseudo}
+      title={stringField(item.payload, 'title')}
+    />
+  );
 }
 
 /**

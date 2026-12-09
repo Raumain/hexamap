@@ -12,6 +12,7 @@ import {
 } from './draw';
 import { pairCondition } from './friends';
 import { emitNotification } from './notifications';
+import { evaluateCadastre, secretTitle } from './secrets';
 
 /** Carte telle qu'une offre la rend : assez pour dessiner une planche, rien de plus. */
 export interface TradeCardView {
@@ -32,8 +33,8 @@ export interface TradeOfferView {
   createdAt: string;
   respondedAt: string | null;
   expiresAt: string;
-  proposer: { id: string; pseudo: string | null };
-  receiver: { id: string; pseudo: string | null };
+  proposer: { id: string; pseudo: string | null; title: string | null };
+  receiver: { id: string; pseudo: string | null; title: string | null };
   offeredCard: TradeCardView;
   requestedCard: TradeCardView;
 }
@@ -46,8 +47,10 @@ interface TradeRow {
   expiresAt: Date;
   proposerId: string;
   proposerPseudo: string | null;
+  proposerTitle: string | null;
   receiverId: string;
   receiverPseudo: string | null;
+  receiverTitle: string | null;
   offeredId: string;
   offeredCategory: CardCategory;
   offeredRefCode: string;
@@ -68,8 +71,10 @@ const OFFER_SELECT = [
   't.expires_at as expiresAt',
   't.proposer_id as proposerId',
   'proposer.pseudo as proposerPseudo',
+  'proposer_profile.title as proposerTitle',
   't.receiver_id as receiverId',
   'receiver.pseudo as receiverPseudo',
+  'receiver_profile.title as receiverTitle',
   'offered.id as offeredId',
   'offered.category as offeredCategory',
   'offered.ref_code as offeredRefCode',
@@ -86,7 +91,9 @@ function offersBase(exec: Executor) {
   return exec
     .selectFrom('trade_offers as t')
     .innerJoin('user as proposer', 'proposer.id', 't.proposer_id')
+    .leftJoin('user_profiles as proposer_profile', 'proposer_profile.user_id', 'proposer.id')
     .innerJoin('user as receiver', 'receiver.id', 't.receiver_id')
+    .leftJoin('user_profiles as receiver_profile', 'receiver_profile.user_id', 'receiver.id')
     .innerJoin('user_cards as offered', 'offered.id', 't.offered_card_id')
     .innerJoin('user_cards as requested', 'requested.id', 't.requested_card_id');
 }
@@ -132,8 +139,16 @@ async function toOffers(exec: Executor, rows: TradeRow[]): Promise<TradeOfferVie
       createdAt: row.createdAt.toISOString(),
       respondedAt: row.respondedAt?.toISOString() ?? null,
       expiresAt: row.expiresAt.toISOString(),
-      proposer: { id: row.proposerId, pseudo: row.proposerPseudo },
-      receiver: { id: row.receiverId, pseudo: row.receiverPseudo },
+      proposer: {
+        id: row.proposerId,
+        pseudo: row.proposerPseudo,
+        title: secretTitle(row.proposerTitle ?? null),
+      },
+      receiver: {
+        id: row.receiverId,
+        pseudo: row.receiverPseudo,
+        title: secretTitle(row.receiverTitle ?? null),
+      },
       offeredCard: toCard(
         row.offeredId,
         row.offeredCategory,
@@ -356,13 +371,17 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-async function readPseudo(exec: Executor, userId: string): Promise<string | null> {
+async function readIdentity(
+  exec: Executor,
+  userId: string,
+): Promise<{ pseudo: string | null; title: string | null }> {
   const row = await exec
     .selectFrom('user')
-    .select('pseudo')
-    .where('id', '=', userId)
+    .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
+    .select(['user.pseudo as pseudo', 'user_profiles.title as title'])
+    .where('user.id', '=', userId)
     .executeTakeFirst();
-  return row?.pseudo ?? null;
+  return { pseudo: row?.pseudo ?? null, title: secretTitle(row?.title ?? null) };
 }
 
 export interface ProposeTradeInput {
@@ -454,7 +473,7 @@ export async function proposeTrade(
         payload: {
           offerId: inserted.id,
           playerId: userId,
-          pseudo: await readPseudo(trx, userId),
+          ...(await readIdentity(trx, userId)),
         },
       });
 
@@ -584,6 +603,10 @@ export async function acceptTrade(userId: string, offerId: string): Promise<Trad
       .set({ user_id: offer.proposer_id })
       .where('id', '=', requested.id)
       .execute();
+
+    // Chaque partie acquiert une carte : les deux Cadastres se réévaluent.
+    await evaluateCadastre(trx, offer.receiver_id);
+    await evaluateCadastre(trx, offer.proposer_id);
 
     await trx
       .updateTable('trade_offers')

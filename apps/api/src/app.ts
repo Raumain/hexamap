@@ -28,6 +28,7 @@ import { profileRoutes } from './routes/profile';
 import { pushRoutes } from './routes/push';
 import { refRoutes } from './routes/ref';
 import { referralRoutes } from './routes/referral';
+import { secretRoutes } from './routes/secrets';
 import { seoRoutes } from './routes/seo';
 import { shopCheckoutRoutes, shopWebhookRoutes } from './routes/shop';
 import { tableauRoutes } from './routes/tableaux';
@@ -74,6 +75,7 @@ function buildProtectedRoutes(provider: PaymentProvider) {
       .use(chargeRoutes)
       .use(friendRoutes)
       .use(achievementRoutes)
+      .use(secretRoutes)
       .use(profileRoutes)
       .use(accountRoutes)
       .use(notificationRoutes)

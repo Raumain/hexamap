@@ -1,6 +1,7 @@
 import type { Database, FriendshipStatus } from '@hexamap/db';
 import { type ExpressionBuilder, type Kysely, sql } from 'kysely';
 import { emitNotification } from './notifications';
+import { secretTitle } from './secrets';
 
 export type FriendErrorCode =
   | 'SELF_FRIENDSHIP'
@@ -24,7 +25,7 @@ export interface FriendEntry {
    * dessein, et proposer le lien quand même produirait un lien mort
    * (`.docs/01-architecture.md` §2.9, retour R-003).
    */
-  player: { id: string; pseudo: string | null; profile_public: boolean };
+  player: { id: string; pseudo: string | null; profile_public: boolean; title: string | null };
 }
 
 export interface FriendLists {
@@ -43,6 +44,8 @@ export interface PlayerRef {
    * exactement le défaut SQL (`.docs/02-database.md` §4.9).
    */
   profile_public: boolean;
+  /** Le titre actif du joueur, déjà résolu en libellé — jamais la clé. */
+  title: string | null;
 }
 
 interface FriendshipRow {
@@ -104,7 +107,7 @@ export async function findPlayerByPseudo(
   const rows = await db
     .selectFrom('user')
     .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
-    .select(['user.id', 'user.pseudo', 'user_profiles.profile_public'])
+    .select(['user.id', 'user.pseudo', 'user_profiles.profile_public', 'user_profiles.title'])
     .where(sql<boolean>`lower(pseudo) = lower(${pseudo})`)
     .limit(2)
     .execute();
@@ -112,7 +115,12 @@ export async function findPlayerByPseudo(
   const row = rows.length === 1 ? rows[0] : undefined;
   if (!row) return null;
 
-  return { id: row.id, pseudo: row.pseudo, profile_public: row.profile_public ?? true };
+  return {
+    id: row.id,
+    pseudo: row.pseudo,
+    profile_public: row.profile_public ?? true,
+    title: secretTitle(row.title ?? null),
+  };
 }
 
 export async function isBlockedBetween(
@@ -139,6 +147,7 @@ function toEntry(row: FriendshipRow, other: PlayerRef): FriendEntry {
       id: other.id,
       pseudo: other.pseudo,
       profile_public: other.profile_public,
+      title: other.title,
     },
   };
 }
@@ -162,13 +171,18 @@ async function readPlayer(db: Kysely<Database>, id: string): Promise<PlayerRef |
   const row = await db
     .selectFrom('user')
     .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
-    .select(['user.id', 'user.pseudo', 'user_profiles.profile_public'])
+    .select(['user.id', 'user.pseudo', 'user_profiles.profile_public', 'user_profiles.title'])
     .where('user.id', '=', id)
     .executeTakeFirst();
 
   if (!row) return undefined;
 
-  return { id: row.id, pseudo: row.pseudo, profile_public: row.profile_public ?? true };
+  return {
+    id: row.id,
+    pseudo: row.pseudo,
+    profile_public: row.profile_public ?? true,
+    title: secretTitle(row.title ?? null),
+  };
 }
 
 async function isOverDailyCap(
@@ -221,7 +235,7 @@ export async function listFriends(db: Kysely<Database>, userId: string): Promise
       ? await db
           .selectFrom('user')
           .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
-          .select(['user.id', 'user.pseudo', 'user_profiles.profile_public'])
+          .select(['user.id', 'user.pseudo', 'user_profiles.profile_public', 'user_profiles.title'])
           .where('user.id', 'in', otherIds)
           .execute()
       : [];
@@ -232,6 +246,7 @@ export async function listFriends(db: Kysely<Database>, userId: string): Promise
         id: player.id,
         pseudo: player.pseudo,
         profile_public: player.profile_public ?? true,
+        title: secretTitle(player.title ?? null),
       },
     ]),
   );
@@ -315,13 +330,17 @@ export async function sendRequest(
           userId,
           kind: 'FRIEND_ACCEPTED',
           ref: targetId,
-          payload: { playerId: targetId, pseudo: target.pseudo },
+          payload: { playerId: targetId, pseudo: target.pseudo, title: target.title },
         });
         await emitNotification(trx, {
           userId: targetId,
           kind: 'FRIEND_ACCEPTED',
           ref: userId,
-          payload: { playerId: userId, pseudo: requester?.pseudo ?? null },
+          payload: {
+            playerId: userId,
+            pseudo: requester?.pseudo ?? null,
+            title: requester?.title ?? null,
+          },
         });
 
         return { ok: true, value: { request: toEntry(accepted, target), created: false } };
@@ -370,7 +389,11 @@ export async function sendRequest(
         userId: targetId,
         kind: 'FRIEND_REQUEST',
         ref: userId,
-        payload: { playerId: userId, pseudo: requester?.pseudo ?? null },
+        payload: {
+          playerId: userId,
+          pseudo: requester?.pseudo ?? null,
+          title: requester?.title ?? null,
+        },
       });
 
       return { ok: true, value: { request: toEntry(reopened, target), created: false } };
@@ -394,7 +417,11 @@ export async function sendRequest(
         userId: targetId,
         kind: 'FRIEND_REQUEST',
         ref: userId,
-        payload: { playerId: userId, pseudo: requester?.pseudo ?? null },
+        payload: {
+          playerId: userId,
+          pseudo: requester?.pseudo ?? null,
+          title: requester?.title ?? null,
+        },
       });
       return { ok: true, value: { request: toEntry(inserted, target), created: true } };
     }
@@ -457,7 +484,11 @@ async function respondTo(
         userId: otherId,
         kind: 'FRIEND_ACCEPTED',
         ref: userId,
-        payload: { playerId: userId, pseudo: accepter?.pseudo ?? null },
+        payload: {
+          playerId: userId,
+          pseudo: accepter?.pseudo ?? null,
+          title: accepter?.title ?? null,
+        },
       });
     }
 

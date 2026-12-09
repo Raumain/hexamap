@@ -4,6 +4,7 @@ import { creditBonusCharges } from './charges';
 import { readPalmaresConfig } from './config';
 import type { Executor } from './draw';
 import { collectDayEntries, collectWeekEntries, type DayEntry, type WeekEntry } from './palmares';
+import { evaluateEternelSecond } from './secrets';
 
 /** Clé du grand-livre d'une prime hebdomadaire. */
 function weekReason(label: string): string {
@@ -157,6 +158,11 @@ async function settleWeekInside(
       })
       .onConflict((oc) => oc.doNothing())
       .execute();
+
+    // Les badges de la semaine sont écrits : l'Éternel second se juge sur les
+    // trois derniers libellés, dans la même transaction. Aucun joueur hors
+    // ARGENT ne peut le satisfaire, la clé n'est donc insérée qu'une fois.
+    await evaluateEternelSecond(exec, winner.userId, label);
 
     // Le règlement est le **seul** écrivain de la couronne.
     await exec

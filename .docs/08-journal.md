@@ -6904,3 +6904,62 @@ route échoue.
 5. Banc E2E complet sur base neuve — 201/201 verts (10,3 min).
 
 ---
+
+## 2026-12-09 — Les Easter eggs, dix succès secrets
+
+Dix succès invisibles avant déblocage, qui versent des écus **une seule fois par compte** et parfois
+un titre. Aucun catalogue, aucun compteur, aucun indice : la découverte ouvre une modale, puis une
+section privée du profil.
+
+## Ce qui a changé
+
+- Migration `0027_secrets` — `user_secrets` (clé primaire `(user_id, secret_key)`),
+  `user_profiles.title`, `user.last_seen_at`. Contrat en `02` §4.15, §2 et §4.6
+  (`reason = SECRET`, neutre).
+- `packages/shared/src/secrets.ts` — dix définitions et quatre prédicats de tableau, **hors du
+  barrel** : un test prouve que `@hexamap/shared` n'en expose aucun, donc le web ne l'embarque pas.
+- `apps/api/src/services/secrets.ts` — `unlockSecrets` (verrou `user`, `on conflict do nothing
+  returning`, grand-livre, une mise à jour du solde, interrupteur des versements) et les conditions
+  du grattage, du Cadastre, du Palmarès, du marché et de la session.
+- Hooks : tableaux, grattage, acquisition de carte, règlement du Palmarès, vente au marché,
+  création de session. `GET /secrets` privé ; `PATCH /profile/title` validé contre `user_secrets` ;
+  la réponse `201` des tableaux porte `unlocked`.
+- Front : titre avant le pseudo, section « Secrets » invisible tant qu'aucun secret n'est trouvé,
+  modale de révélation, sélecteur de titre.
+- Total : **11 030 écus à vie**, cinq titres.
+
+## Décisions
+
+- Le score remarquable (repdigit, suite) est **impossible** : tout score est un multiple de 25.
+  Remplacé par Le Carré magique (×5 avec quatre épiques).
+- Le Cadastre se compte par catégorie : la carte Gironde ne vaut pas la carte Nouvelle-Aquitaine.
+- `UNIFORME` se débloque sur quatre communes (9 % des mains), assumé, une fois 250 écus.
+- `VENDREDI_13` exige la minute 13 h 13 : c'est un mythe, pas une récompense atteignable.
+- Une spec existante a été resserrée (`palmares-competitif.spec.ts` filtre `PALMARES`) parce qu'un
+  tableau de quatre communes débloque désormais `UNIFORME` ; `account.spec.ts` accueille `title`.
+
+## Vérification (Docker uniquement)
+
+1. `bun run ci:check` — **6/6**, 999 specs, 2 mesures de charge, p95 Atlas 19,1 ms.
+2. Aucun import de `@hexamap/shared/secrets` dans `apps/web`.
+3. **Vérification navigateur non faite** : aucun navigateur disponible dans la session. Le
+   déblocage est prouvé par `secrets-api.spec.ts`, `secrets-title.spec.ts`,
+   `secrets-conditions.spec.ts` et `secrets-5b.spec.ts` ; la modale et la section privée restent à
+   voir à l'écran.
+4. Aucun commit : la livraison n'a pas été demandée.
+
+### Décision finale — le Cadastre reste strict (18 régions, 101 départements)
+
+La couverture géographique a été essayée puis rejetée : elle débloquait le secret avec 33 cartes de
+département, parce que les cartes de commune couvraient les départements manquants. La règle finale
+est « une carte RÉGION pour chacune des 18 régions **et** une carte DÉPARTEMENT pour chacun des 101
+départements, quelle que soit la rareté » ; communes et rues ne comptent pas. Le référentiel de dev a
+été nettoyé de ses lignes de test (`fe52d8a6`, `ee368bb0`) et annonce désormais 18 et 101. Tests et
+description à jour, `ci:check` 6/6, 1001 specs.
+
+Le déblocage de `Raumain` et son versement de 3 000 écus ont été annulés pour rester cohérents avec
+la règle. Le compte garde `UNIFORME` et `CARRE_MYTHIQUE`, 8 régions sur 18 et 33 départements sur
+101. Les 18 cartes `DEPARTEMENT` et les 6 cartes hautes en `source='REWARD'` restent comme jeu de
+test : elles se retirent par `delete from user_cards where user_id=(…'raumain') and source='REWARD'`.
+
+---

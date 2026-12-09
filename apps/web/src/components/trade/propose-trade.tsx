@@ -17,6 +17,7 @@ import {
 } from '../../lib/trade-picker';
 import { FormError } from '../form-error';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
+import { PlayerNameInText } from '../ui/player-name';
 import { Sheet } from '../ui/sheet';
 import { CardChoiceList } from './card-choice-list';
 import { CardPickerToolbar } from './card-picker-toolbar';
@@ -75,7 +76,7 @@ export interface ProposeTradeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   requested?: ChosenCard | null;
-  friend?: { id: string; pseudo: string } | null;
+  friend?: { id: string; pseudo: string; title: string | null } | null;
   onProposed?: () => void;
 }
 
@@ -210,7 +211,11 @@ export function ProposeTradeDialog({
           {step === 'requested' && friend ? (
             <>
               <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
-                {TROC.friend.requestStepTitle(friend.pseudo)}
+                <PlayerNameInText
+                  render={TROC.friend.requestStepTitle}
+                  pseudo={friend.pseudo}
+                  title={friend.title}
+                />
               </p>
               {friendCards.isPending ? (
                 <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">

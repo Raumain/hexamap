@@ -15,6 +15,7 @@ import {
 import { FormError } from '../form-error';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { Card } from '../ui/Card';
+import { PlayerNameInText } from '../ui/player-name';
 
 const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
 
@@ -193,10 +194,17 @@ function OfferRow({ box, offer, busy, onAccept, onDecline, onWithdraw }: OfferRo
           <OfferPlate card={offer.requestedCard} />
         </figure>
       </div>
-      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
-        {`${(box === 'received' ? TROC.from : TROC.to)(counterpart.pseudo ?? 'un joueur')} · ${TROC.status[offer.status]}${
-          pending ? ` · ${TROC.expires(DATE_FORMAT.format(new Date(offer.expiresAt)))}` : ''
-        }`}
+      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+        <PlayerNameInText
+          render={(name) => (box === 'received' ? TROC.from : TROC.to)(name)}
+          pseudo={counterpart.pseudo ?? 'un joueur'}
+          title={counterpart.title}
+        />
+        <span aria-hidden="true">·</span>
+        <span>
+          {TROC.status[offer.status]}
+          {pending ? ` · ${TROC.expires(DATE_FORMAT.format(new Date(offer.expiresAt)))}` : ''}
+        </span>
       </p>
 
       {pending ? (

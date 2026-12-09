@@ -5,6 +5,7 @@ import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Fragment, type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import { FormError } from '../components/form-error';
+import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
 import type { TableauSelection } from '../components/tableau/combo-board';
 import { MultiplierPanel } from '../components/tableau/multiplier-panel';
 import { TextField } from '../components/text-field';
@@ -26,12 +27,14 @@ import {
   TABLEAUX_LIST,
 } from '../content/tableau';
 import { CATEGORY_LABELS } from '../content/tickets';
+import { accountProfileQueryKey } from '../lib/account';
 import { CATEGORY_META, type CategoryMeta } from '../lib/category-theme';
 import {
   type CollectionCard,
   collectionErrorMessage,
   collectionQueryOptions,
 } from '../lib/collection';
+import { secretsQueryKey } from '../lib/secrets';
 import { useSessionState } from '../lib/session';
 import { tableauDrawerRows } from '../lib/tableau-drawer';
 import {
@@ -230,6 +233,7 @@ function TableauBuilder({
   const [openSlot, setOpenSlot] = useState<TableauSlot | null>(null);
   const [name, setName] = useState(existing?.name ?? '');
   const [created, setCreated] = useState<CreatedTableau | null>(null);
+  const [revealedSecrets, setRevealedSecrets] = useState<CreatedTableau['unlocked']>([]);
 
   const preview = useQuery(tableauPreviewQueryOptions(selection));
   const candidatesQuery = useQuery(tableauCandidatesQueryOptions(openSlot, selection));
@@ -256,7 +260,15 @@ function TableauBuilder({
       existing ? updateTableau(existing.id, input) : createTableau(input),
     onSuccess: (data) => {
       setCreated(data);
+      if (data.unlocked.length > 0) {
+        setRevealedSecrets(data.unlocked);
+      }
       void queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
+      // Un déblocage change la liste des secrets et le titre disponible : les
+      // surfaces qui les lisent doivent se relire au prochain passage.
+      void queryClient.invalidateQueries({ queryKey: secretsQueryKey });
+      void queryClient.invalidateQueries({ queryKey: accountProfileQueryKey });
+      void queryClient.invalidateQueries({ queryKey: ['players', 'detail'] });
     },
   });
 
@@ -277,6 +289,7 @@ function TableauBuilder({
     setSelection({});
     setName('');
     setCreated(null);
+    setRevealedSecrets([]);
   }
 
   function handleSave() {
@@ -295,7 +308,14 @@ function TableauBuilder({
   }
 
   if (created) {
-    return <CreatedPanel tableau={created} onReset={resetBuilder} />;
+    return (
+      <>
+        <CreatedPanel tableau={created} onReset={resetBuilder} />
+        {revealedSecrets.length > 0 ? (
+          <SecretRevealModal secrets={revealedSecrets} onClose={() => setRevealedSecrets([])} />
+        ) : null}
+      </>
+    );
   }
 
   return (

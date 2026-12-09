@@ -898,7 +898,10 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
     expect(settlement.period_label).toBe(label);
 
     for (const player of players) {
-      expect(await ledgerReasons(player.userId)).toHaveLength(0);
+      // Composer un tableau de quatre communes débloque le secret `UNIFORME` :
+      // son versement est légitime et n'est pas un paiement du Palmarès.
+      const reasons = await ledgerReasons(player.userId);
+      expect(reasons.filter((reason) => reason.startsWith('PALMARES'))).toHaveLength(0);
       expect(await badgesOf(player.userId)).toHaveLength(0);
       expect(await bonusOf(player.userId)).toBe(0);
     }
@@ -974,7 +977,10 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
       expect(outcome.settled).toBe(true);
 
       for (const player of podium) {
-        expect(await ledgerReasons(player.userId)).toHaveLength(0);
+        // Le secret `UNIFORME` a pu être versé à la composition ; seule
+        // l'absence de versement du Palmarès est exigée ici.
+        const reasons = await ledgerReasons(player.userId);
+        expect(reasons.filter((reason) => reason.startsWith('PALMARES'))).toHaveLength(0);
         expect(await bonusOf(player.userId)).toBe(0);
         expect(await badgesOf(player.userId)).toHaveLength(1);
       }

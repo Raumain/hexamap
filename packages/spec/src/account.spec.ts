@@ -777,13 +777,21 @@ describe('Comptes §2.9 — la lecture des réglages de vitrine', () => {
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as {
-      profile: { pseudo: string | null; bio: string | null; profilePublic: boolean };
+      profile: {
+        pseudo: string | null;
+        bio: string | null;
+        profilePublic: boolean;
+        title: string | null;
+      };
     };
     expect(Object.keys(body)).toEqual(['profile']);
-    expect(Object.keys(body.profile).sort()).toEqual(['bio', 'profilePublic', 'pseudo']);
+    // `title` a rejoint la vitrine avec les Easter eggs (lot 4a) : un compte
+    // neuf n'en a pas choisi, la lecture rend `null` comme pour la bio.
+    expect(Object.keys(body.profile).sort()).toEqual(['bio', 'profilePublic', 'pseudo', 'title']);
     expect(body.profile.pseudo).toBe(account.pseudo);
     expect(body.profile.bio).toBeNull();
     expect(body.profile.profilePublic).toBe(true);
+    expect(body.profile.title).toBeNull();
 
     const rows = await db
       .selectFrom('user_profiles')

@@ -7,6 +7,7 @@ import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
+import { PlayerName as NameWithTitle } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   PALMARES,
@@ -389,16 +390,16 @@ function DayBoard({ palmares }: { palmares: Palmares }) {
 }
 
 function PlayerName({ player, className }: { player: PalmaresEntry['player']; className: string }) {
-  if (player.profilePublic) {
-    return (
-      <Link to="/players/$playerId" params={{ playerId: player.id }} className={className}>
-        {player.pseudo}
-      </Link>
-    );
-  }
+  const pseudo = player.profilePublic ? (
+    <Link to="/players/$playerId" params={{ playerId: player.id }} className={className}>
+      {player.pseudo}
+    </Link>
+  ) : (
+    // Une vitrine privée répond 404 par dessein (`.docs/01-architecture.md` §2.9).
+    <span className={className}>{player.pseudo}</span>
+  );
 
-  // Une vitrine privée répond 404 par dessein (`.docs/01-architecture.md` §2.9).
-  return <span className={className}>{player.pseudo}</span>;
+  return <NameWithTitle pseudo={pseudo} title={player.title} />;
 }
 
 function EmptyState({ title, description }: { title: string; description: string }) {

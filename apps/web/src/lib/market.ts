@@ -94,7 +94,13 @@ export const myListingsQueryOptions = queryOptions({
 export async function buyListing(id: string) {
   const { data, error } = await api.api.v1.market.listings({ id }).buy.post();
   if (error) throwMarketError(error);
-  if (data && typeof data === 'object' && 'listing' in data && 'balance' in data) {
+  if (
+    data &&
+    typeof data === 'object' &&
+    'listing' in data &&
+    'balance' in data &&
+    'unlocked' in data
+  ) {
     return data;
   }
   throwMarketError(data);
