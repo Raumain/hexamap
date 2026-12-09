@@ -10,7 +10,7 @@ import { ATLAS_SHARE_KINDS, type AtlasShareKind } from './atlas-share';
  * pas atteindre le collecteur.
  */
 
-export const ANALYTICS_EVENTS = ['signup', 'atlas_share'] as const;
+export const ANALYTICS_EVENTS = ['signup', 'atlas_share', 'card_share'] as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
@@ -23,6 +23,7 @@ type FieldKind = 'boolean' | 'share-kind';
 const EVENT_FIELDS: Readonly<Record<AnalyticsEvent, Readonly<Record<string, FieldKind>>>> = {
   signup: { ref: 'boolean' },
   atlas_share: { kind: 'share-kind', native: 'boolean' },
+  card_share: { native: 'boolean' },
 };
 
 export function isAnalyticsEvent(value: string): value is AnalyticsEvent {

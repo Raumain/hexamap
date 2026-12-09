@@ -283,10 +283,11 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   ne crédite que des écus gagnés : la récompense ne peut pas glisser vers la vente à prime
   (`.docs/06-cadre-juridique.md`). L'écart avec la recommandation « cartes ou charges » y est
   consigné et borné par le plafond.
-- **Deux surfaces seulement.** La section « Parrainage » de `/compte` montre le lien, le nombre de
-  filleuls, le solde de primes du mois et les règles ; le partage de `/atlas` remplace l'URL nue par
-  ce lien, et son texte d'invitation ne porte que le pseudo, les compteurs et le lien — jamais le
-  courriel, le solde ou un identifiant de carte.
+- **Le lien là où le joueur partage.** La section « Parrainage » de `/compte` montre le lien, le
+  nombre de filleuls, le solde de primes du mois et les règles ; le partage de `/atlas` et le
+  partage d'une carte depuis Le Cartel remplacent l'URL nue par ce lien. Leurs textes d'invitation
+  ne portent que le pseudo ou la carte, les compteurs et le lien — jamais le courriel, le solde ou
+  un identifiant de carte.
 
 ---
 
@@ -369,10 +370,12 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **La mesure est agrégée, nommée, et ne porte aucune donnée personnelle.** Umami est
   auto-hébergé (`stats.hexamap.fr`) et chargé par `apps/web/index.html`, sans cookie. Le
   **rejeu de session n'est pas chargé** : l'exemption de consentement qui couvre une
-  statistique anonyme ne couvre pas l'enregistrement d'un parcours individuel. Deux
+  statistique anonyme ne couvre pas l'enregistrement d'un parcours individuel. Trois
   événements seulement, dont le vocabulaire est fermé par `packages/shared/src/analytics.ts` :
-  `signup` (`ref: boolean`, lu avant la réclamation d'invitation) et `atlas_share`
-  (`kind`, `native`). La charge utile est une **liste blanche** : un champ non déclaré est
+  `signup` (`ref: boolean`, lu avant la réclamation d'invitation), `atlas_share`
+  (`kind`, `native`) et `card_share` (`native: boolean`, émis par le partage d'une carte
+  depuis Le Cartel, jamais sur une annulation). La charge utile est une **liste blanche** : un
+  champ non déclaré est
   écarté, donc une adresse électronique passée par mégarde ne peut pas atteindre le
   collecteur. `track()` est un no-op si le collecteur est absent, bloqué ou en erreur — une
   mesure ne casse jamais le parcours qu'elle mesure. Une annulation de partage (`AbortError`)
@@ -720,6 +723,21 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
 - **L'Open Graph côté serveur reste hors périmètre** : servir un `og:image` à un robot qui
   n'exécute pas le JavaScript demande la chaîne de rendu absente, et fera l'objet d'une phase
   séparée.
+- **Le partage d'une carte vit dans Le Cartel, et compose dans le navigateur.**
+  `lib/share-canvas.ts` porte la plomberie commune aux deux partages (jetons, polices, découpe et
+  ajustement du texte, chargement d'image, encodage) ; `lib/card-share.ts` compose une image
+  **1080 × 1350** depuis les jetons de `styles.css`, `RARITY_ACCENT_HEX` et les libellés du
+  domaine (`CATEGORY_META`, `RARITY_THEME`). Aucune chaîne de rendu serveur n'est ajoutée.
+  **Le texte partagé ne lie jamais `/card/:id`** : cette route répond `403 CARD_NOT_VISIBLE` à un
+  tiers. `cardShareInvitation` se termine donc par le lien de parrainage du joueur
+  (`…/register?ref=<code>`), résolu **au clic** par `referralShareUrl` (`queryClient.fetchQuery`
+  des options de `lib/referral.ts`) et non au montage — ouvrir une carte ne crée pas de code pour
+  chaque visite. Une route en échec ou un code absent rend l'origine publique, silencieusement.
+  L'image ne porte que le nom du lieu, la catégorie, la référence publique, la rareté, le score,
+  le blason et le pseudo affichable du propriétaire — même liste de non-exposition que L'Atlas,
+  jamais de courriel, de solde ni d'identifiant de possession. Le repli est le même que L'Atlas
+  (téléchargement + copie), une annulation n'émet **aucun** événement, et `card_share` ne porte
+  que `native`.
 - **Preuves.** `packages/spec/src/share-atlas.spec.ts` (dimensions, libellés, noms de fichier,
   ratio borné, invitation, accords français, absence de `@`), cas neufs d'`atlas-api.spec.ts` pour
   l'endpoint et son unique instruction, et `packages/e2e/tests/atlas-share.spec.ts`, qui lit
