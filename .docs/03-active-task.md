@@ -5,6 +5,37 @@
 
 ---
 
+# Rattrapage des scores de rénovation
+
+**Statut : implémenté sur `fix/backfill-renovation-score` (depuis `main`), non commité.**
+
+Les cartes COMMUNE/RUE rénovées **avant** le correctif du 2026-12-07 portaient encore `score_base`
+alors que leur rareté avait déjà été élevée d'un palier. Le lot rattrape ces scores (jamais de
+baisse) sans jamais payer rétroactivement : une semaine close n'est jamais réécrite, et les jours
+passés concernés sont réglés **avant** la correction.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | le domaine pur | `packages/shared/src/renovation-backfill.ts` (neuf), `packages/shared/src/index.ts` |
+| 2 | la spec pure | `packages/spec/src/renovation-backfill.spec.ts` (neuf) |
+| 3 | l'orchestration | `apps/api/src/services/renovation-backfill.ts` (neuf) |
+| 4 | la CLI | `apps/api/src/scripts/backfill-renovation.ts` (neuf), `apps/api/package.json` (`backfill:renovation`) |
+| 5 | la spec d'intégration | `packages/spec/src/renovation-backfill-api.spec.ts` (neuf) |
+| 6 | le contrat | `.docs/01-architecture.md` §2.4 |
+
+**Dry-run par défaut.** `bun run --cwd apps/api backfill:renovation` liste ; `--apply` écrit ;
+`--card <id>` (répétable) restreint à des cartes. Aucune migration, aucune colonne.
+
+**En production** : `docker compose -f docker-compose.prod.yml exec api bun /app/backfill-renovation.js` (dry-run), puis `--apply` ; `--no-infer` coupe la voie du barème (seules les corrections référentielles sont écrites). Le bundle est livré à côté de `db-migrate.js`.
+
+**Mesures, dans Docker.** `ci:check` vert aux cinq étapes — lint 465 fichiers, typecheck sur les
+six workspaces, base préparée, **932 spécifications** sur 59 fichiers, 0 échec (6 586 `expect()`),
+p95 du résumé d'Atlas **34,9 ms** pour un seuil de 200 ms, charge d'un département de 900 communes
+**360 927 octets**. Rapport à blanc sur la base de dev : **532 cartes balayées, 0 corrigeable par
+le référentiel, 3 corrigeables par le barème** (les rues dont la base du référentiel avait bougé,
+jusqu'ici signalées ambiguës), **16 déjà correctes, 0 ambiguë**, 0 tableau de la semaine courante
+concerné, 0 jour figé.
+
 # L'achat du Comptoir se confirme
 
 **Statut : livré sur `feat/market-confirmation-achat` (depuis `main`), PR #127 vers `main`.**
@@ -549,6 +580,41 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-09 — Le rattrapage des scores de rénovation
+
+Branche `fix/backfill-renovation-score`, partie de `main`. Rien n'est commité : le découpage
+appartient au titulaire.
+
+**Le défaut, sans base.** `resolveCardMeta` applique `renovationBonus` depuis le correctif du
+2026-12-07 ; les cartes COMMUNE/RUE révélées avant portent encore `score_base` malgré une rareté
+élevée d'un palier. Le score est donc inférieur de 200 à 1 500 points au barème.
+
+**La décision est pure, l'écriture est gardée.** `evaluateRenovationBackfill` tranche carte par
+carte : corrigeable par la voie référentielle (`score = score_base`, palier suivant exact) ou, quand
+la base du référentiel a bougé, par la voie du barème (`palier(score) = rareté − 1`) ;
+`ALREADY_CORRECTED` rend le rejeu idempotent ; `TIER_GAP`, `BOUNDARY` et `NOT_A_BASE`
+sont signalés sans être touchés ; CRAFT, région et département sont exclus. Le service ne réécrit jamais
+`tableaux.score` d'une semaine close et, avant `user_cards.score`, il règle les jours passés
+concernés (le classement quotidien lit la carte, pas le tableau), tout sous
+`pg_advisory_xact_lock` sur la clé de l'ordonnanceur. La CLI est en dry-run par défaut.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes : lint 465 fichiers, typecheck six
+workspaces, base préparée, **932 spécifications** sur 59 fichiers, 0 échec (6 586 `expect()`),
+p95 du résumé d'Atlas **34,9 ms** pour un seuil de 200 ms, charge d'un département de 900 communes
+**360 927 octets**. La revue indépendante n'a trouvé aucun bloquant et un défaut de robustesse,
+corrigé : le `::bigint` des rues est désormais gardé dans un `case` (comme `orphan_user_cards`),
+et la spec sème une rue rénovée corrigée et une rue au `ref_code` non numérique qui ne lève pas.
+
+**Rapport à blanc sur la base de dev.** 532 cartes balayées, **0 corrigeable par le référentiel,
+3 corrigeables par le barème**, **16 déjà correctes, 0 ambiguë** — les 3 s'écriraient sous
+`--apply` (les rues dont la base du référentiel avait bougé, jusqu'ici signalées ambiguës), le
+reste est reconnu à jour ou déjà corrigé. Aucun tableau de la semaine courante ne cite une carte
+corrigée, et aucun jour passé n'est figé sur ce jeu. Le `--apply` appartient au titulaire.
+
+**Non fait, et pourquoi.** Le banc E2E n'est pas rejoué : le lot n'ajoute ni route, ni écran, ni
+chemin de données traversé par un navigateur, et le backfill n'écrit jamais sur la base E2E. La
+vérification visuelle n'a pas d'objet, faute de surface.
 
 ### 2026-12-09 — L'anneau du Cartel suit l'arc de l'électrum
 
