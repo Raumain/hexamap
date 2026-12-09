@@ -516,6 +516,20 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   pas un `Link`, parce qu'il ouvre au lieu de naviguer. Chaque route rend **un seul**
   `main` ; les salles sont nommées dans l'interface (Le Relevé, Le Cadastre, La Planche, Le
   Comptoir, Le Seuil).
+- **Les surfaces superposées partagent une primitive.** `apps/web/src/components/ui/sheet.tsx`
+  porte le châssis des huit overlays — feuille des salles secondaires, tiroir d'emplacement,
+  proposition de troc, confirmation d'achat, suppression d'un tableau, partage de L'Atlas, modale
+  de révélation, célébration : voile, entrée, sortie, `Échap`, appui sur le fond et glissement de
+  fermeture. Trois entrées — `overlay-enter` (collé en bas, monte), `overlay-enter-mobile` (bas sur
+  mobile, fondu au-delà de `48rem`), `overlay-enter-fade` (centré) — et une sortie **en
+  transition** écrite par la primitive : descente si le panneau est collé au bord bas, fondu s'il
+  est centré, jamais un `transform` sur un panneau centré (il écraserait son centrage). Le
+  glissement n'existe que pour un panneau collé en bas — seuil 28 % de sa hauteur ou 0,55 px/ms —
+  et il écoute `window` en phase de capture, filtré par `pointerId` : posé sur l'élément, il se
+  perdait au premier mouvement ample (zone de 64 px, et WebKit n'accorde pas la capture de
+  pointeur). Le voile est `fixed inset-0 -z-10` : au-dessus de la page, sous un panneau statique.
+  Chaque appelant garde son ancrage, ses classes et son contenu ; la primitive ne possède que la
+  mécanique.
 - **Politique d'effets.** Dégradés et ombres douces sont autorisés sur les surfaces (cônes de
   lumière, vignettage, fibre du vélin) et **interdits dans une liste virtualisée** comme
   autour du canvas de grattage : ni `filter`, ni `backdrop-filter`, ni `mix-blend-mode` par

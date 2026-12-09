@@ -581,9 +581,19 @@ Une **table de travail**, pas un formulaire.
 - **Colonne droite** : la **plaque de calcul**. Trois lignes — base, multiplicateur, total —
   le total en Fraunces 48 px. Le multiplicateur `×N` est frappé dans un **sceau de cire**
   oxblood. `aria-live="polite"` sur la plaque.
-- **Le tiroir de planches** : un panneau qui monte du bas (`translate-y`), fond
-  `cabinet-raised`, filet haut de laiton, liste virtualisée de mini-planches filtrées par
-  l'emplacement actif. Fermeture par `Échap`, clic hors panneau, ou bouton.
+- **Le tiroir de planches** : une surface superposée servie par la **primitive partagée
+  `apps/web/src/components/ui/sheet.tsx`** — la même qui porte la feuille des salles
+  secondaires, la proposition de troc, la confirmation d'achat, la suppression de tableau, le
+  partage de L'Atlas, la modale de révélation et la célébration. Fond `cabinet-raised`, filet
+  haut de laiton, liste virtualisée de mini-planches filtrées par l'emplacement actif. Trois
+  entrées : `overlay-enter` (collé en bas, monte), `overlay-enter-mobile` (bas sur mobile,
+  fondu au-delà de `48rem`), `overlay-enter-fade` (centré, fondu). La sortie est une
+  transition pilotée par la primitive : descente si le panneau est collé au bas, fondu s'il
+  est centré — **jamais un `transform` sur un panneau centré**, le centrage serait écrasé. Le
+  glissement de fermeture n'existe que pour un panneau collé au bas, au-delà de 28 % de la
+  hauteur ou de 0,55 px/ms. Le voile est `fixed inset-0 -z-10` à dessein : il reste au-dessus
+  de la page et sous un panneau statique. Fermeture aussi par `Échap`, clic hors panneau ou
+  bouton.
 
 ### 8.4 Le Comptoir — `/market`
 
@@ -799,6 +809,14 @@ viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
   seconde liste n'est à tenir. **Le pied de la feuille porte aussi le lien vers Mon compte**,
   séparé de la liste par un filet, comme le pied du rail (§9.1) : le compte n'est pas une salle
   et n'entre donc pas dans `SECONDARY_NAV`.
+- **La feuille monte et redescend, ou se referme au doigt.** À l'ouverture elle naît sous
+  le bord bas et monte (`sheet-enter`, 240 ms `--ease-cabinet`, le voile en fondu) ; à la
+  fermeture elle redescend avant que le composant ne la démonte. La sortie est une
+  **transition**, pas une animation, parce qu'elle part parfois d'un geste. La feuille se
+  ferme par un **glissement vers le bas** depuis sa poignée et son en-tête (seuil 28 % de
+  sa hauteur, ou 0,55 px/ms) ; la liste garde son défilement natif, le glissement ne
+  capte que la zone de la poignée. Sous `prefers-reduced-motion: reduce`, entrée et sortie
+  sont neutralisées et la fermeture est immédiate.
 - **La cloche vit dans l'en-tête mobile, pas dans un sixième onglet.** La barre basse garde
   ses quatre salles principales et le contrôle `Plus` : un onglet de plus aurait réduit chaque
   cible sous 44 px et fait du Guichet une salle de travail. La cloche de l'en-tête porte le
