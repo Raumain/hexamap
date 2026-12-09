@@ -98,7 +98,7 @@ export function RevealedCellModal({ cell, onClose }: RevealedCellModalProps) {
                 className="mx-auto mt-5 w-full max-w-[268px]"
               />
               {card.blasonCredit ? (
-                <p className="mt-3 font-mono text-[10px] leading-relaxed text-vellum/60">
+                <p className="mt-3 break-words font-mono text-[10px] leading-relaxed text-vellum/60">
                   {card.blasonCredit}
                 </p>
               ) : null}

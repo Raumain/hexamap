@@ -148,7 +148,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
       </header>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <div className="lg:sticky lg:top-8 lg:self-start">
+        <div className="min-w-0 lg:sticky lg:top-8 lg:self-start">
           <CardMount card={card} />
         </div>
 
@@ -202,7 +202,7 @@ function CardMount({ card }: { card: CardDetail }) {
         <div aria-hidden="true" className="brass-rule w-10 opacity-60" />
       </div>
       {card.blasonCredit ? (
-        <p className="relative mt-3 text-center font-mono text-[9px] leading-relaxed text-vellum/55">
+        <p className="relative mt-3 break-words text-center font-mono text-[9px] leading-relaxed text-vellum/55">
           {card.blasonCredit}
         </p>
       ) : null}
