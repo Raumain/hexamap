@@ -550,6 +550,32 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-09 — L'anneau du Cartel suit l'arc de l'électrum
+
+Branche `fix/mythique-anneau-arc`, partie de `main` (`c154c46`).
+
+**Le défaut.** Sur une carte MYTHIQUE, `data-treatment="electrum"` courbe le vélin (`.plate-field`,
+`border-radius: 36% 36% 3px 3px / 12% 12% 3px 3px`, plus le `clip-path` à chanfrein bas). Les quatre
+filets guillochés de `.cartel-plate::before` restaient un rectangle : celui du haut filait droit
+**sous** la courbure, et ses extrémités tombaient hors du rognage latéral. L'anneau cessait de se
+lire comme un cadre sur ce seul palier.
+
+**Le correctif** est une règle, placée juste après `.cartel-plate::before` dans `@layer utilities` :
+`[data-treatment="electrum"] > .cartel-plate::before` remet `background: none` — le raccourci efface
+bien les quatre bandes — et pose une bordure `1px dotted var(--plate-corner)` au **même rayon** que
+la planche. La bordure est la seule forme que le navigateur fait tourner avec le rayon de bordure ;
+son pas est un peu plus serré que les bandes à 1 px sur 4 px, c'est le prix d'un tracé qui tourne.
+Aucune couleur littérale, aucun jeton ajouté, aucun composant TSX, aucune migration. Les autres
+paliers ne bougent pas : leur sommet est droit ou chanfreiné, et les bandes y sont justes.
+
+**Vérifié à l'œil, hors application.** Les règles réelles ont été rendues dans un banc isolé
+(Chromium headless, mêmes déclarations) : le pointillé passe d'une ligne droite sous l'arc à une
+courbe qui l'épouse. Aucune capture sur une vraie planche Mythique : la base de développement
+n'expose ni carte Mythique ni session utilisable, et le banc E2E ne couvre pas ce cas — c'est le
+seul contrôle restant, sur le Cartel d'une Mythique. `bun run lint` (Docker) est vert (459 fichiers).
+
+Fichiers : `apps/web/src/styles.css`, `DESIGN_SYSTEM.md` §7.1, cette entrée.
+
 ### 2026-12-09 — L'achat du Comptoir passe par une confirmation
 
 Arbre `main`, lot livré sur `feat/market-confirmation-achat` ; le découpage appartient au titulaire.

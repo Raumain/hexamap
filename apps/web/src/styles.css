@@ -894,6 +894,18 @@
     opacity: 0.8;
   }
 
+  /* Sur l'électrum, le sommet du vélin est un arc : quatre filets droits
+     passeraient sous la courbure et seraient rognés sur les côtés. L'anneau
+     prend donc une bordure `dotted`, la seule forme que le navigateur fait
+     tourner avec le rayon, et son rayon est celui de la planche. Le pas est un
+     peu plus serré que les bandes à 1 px sur 4 px : c'est le prix d'un tracé
+     qui tourne. */
+  [data-treatment="electrum"] > .cartel-plate::before {
+    background: none;
+    border: 1px dotted var(--plate-corner);
+    border-radius: 36% 36% 3px 3px / 12% 12% 3px 3px;
+  }
+
   .cartel-plate::after {
     content: "";
     position: absolute;
