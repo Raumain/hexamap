@@ -9,6 +9,7 @@ import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { cardNomKey, type Executor, resolveCardAssets, resolveCardNoms } from './draw';
+import { secretTitle } from './secrets';
 
 /**
  * Les archives du Palmarès lisent le **règlement gelé**
@@ -39,7 +40,7 @@ export interface ArchiveWinner {
   rank: number;
   score: number;
   tableauId: string | null;
-  player: { id: string; pseudo: string; profilePublic: boolean };
+  player: { id: string; pseudo: string; profilePublic: boolean; title: string | null };
   cards: ArchiveCard[];
 }
 
@@ -157,6 +158,7 @@ export async function loadPalmaresArchive(label: string): Promise<PalmaresArchiv
             'user.id as id',
             'user.pseudo as pseudo',
             'user_profiles.profile_public as profile_public',
+            'user_profiles.title as title',
           ])
           .where('user.id', 'in', userIds)
           .execute();
@@ -230,6 +232,7 @@ export async function loadPalmaresArchive(label: string): Promise<PalmaresArchiv
           id: winner.userId,
           pseudo: user?.pseudo ?? 'Joueur',
           profilePublic: user?.profile_public !== false,
+          title: secretTitle(user?.title ?? null),
         },
         cards:
           card !== undefined

@@ -8,6 +8,12 @@ import { rarityUp, resolveCardMeta } from '../services/draw';
 import { qualifyReferral } from '../services/referral';
 import { pickIndex } from '../services/rng';
 import {
+  evaluateCadastre,
+  hasPerseverance,
+  isVendredi13,
+  unlockSecrets,
+} from '../services/secrets';
+import {
   expireStaleTicket,
   generateTicket,
   insertUserCard,
@@ -381,6 +387,16 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
 
           await revealCell(body.cellIndex, cell, true);
           await qualifyReferral(trx, userId, new Date());
+
+          // Les secrets d'état sont évalués après les révélations : la carte
+          // éventuellement mythique du ticket courant compte dans la fenêtre.
+          if (isVendredi13(new Date())) {
+            await unlockSecrets(trx, userId, ['VENDREDI_13']);
+          }
+          if (await hasPerseverance(trx, userId)) {
+            await unlockSecrets(trx, userId, ['PERSEVERANCE']);
+          }
+          await evaluateCadastre(trx, userId);
 
           let status: TicketStatus = row.status;
           if (scrapesRemaining === 0) {

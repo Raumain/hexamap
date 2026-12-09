@@ -9,6 +9,7 @@ import {
   resolveCardNoms,
   resolveCardPostalCodes,
 } from '../services/draw';
+import { secretTitle } from '../services/secrets';
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
@@ -84,7 +85,12 @@ const errorSchema = t.Object(
 );
 
 const ownerSchema = t.Object(
-  { id: t.String(), pseudo: t.Union([t.String(), t.Null()]) },
+  {
+    id: t.String(),
+    pseudo: t.Union([t.String(), t.Null()]),
+    // Le titre est déjà résolu en libellé par le service : jamais une clé.
+    title: t.Union([t.String(), t.Null()]),
+  },
   { additionalProperties: false },
 );
 
@@ -335,8 +341,9 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       const [owner, detail, noms, assets, badges] = await Promise.all([
         db
           .selectFrom('user')
-          .select(['id', 'pseudo'])
-          .where('id', '=', card.user_id)
+          .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
+          .select(['user.id as id', 'user.pseudo as pseudo', 'user_profiles.title as title'])
+          .where('user.id', '=', card.user_id)
           .executeTakeFirst(),
         resolveCardDetail(db, card.category, card.ref_code),
         resolveCardNoms(db, refs),
@@ -359,7 +366,11 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           locked: card.locked,
           blasonUrl: asset?.blasonUrl ?? null,
           blasonCredit: asset?.blasonCredit ?? null,
-          owner: { id: owner?.id ?? card.user_id, pseudo: owner?.pseudo ?? null },
+          owner: {
+            id: owner?.id ?? card.user_id,
+            pseudo: owner?.pseudo ?? null,
+            title: secretTitle(owner?.title ?? null),
+          },
           detail,
           listing: listing
             ? {

@@ -11,6 +11,7 @@ import { creditBonusCharges } from './charges';
 import { readReferralConfig } from './config';
 import type { Executor } from './draw';
 import { emitNotification } from './notifications';
+import { secretTitle } from './secrets';
 
 const CODE_ATTEMPTS = 5;
 
@@ -251,8 +252,9 @@ export async function qualifyReferral(
 
   const referred = await exec
     .selectFrom('user')
-    .select('pseudo')
-    .where('id', '=', userId)
+    .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
+    .select(['user.pseudo as pseudo', 'user_profiles.title as title'])
+    .where('user.id', '=', userId)
     .executeTakeFirst();
 
   await emitNotification(exec, {
@@ -262,6 +264,7 @@ export async function qualifyReferral(
     payload: {
       playerId: userId,
       pseudo: referred?.pseudo ?? null,
+      title: secretTitle(referred?.title ?? null),
       ecus: config.rewardEcus,
       bonusCharges: config.bonusCharges,
     },

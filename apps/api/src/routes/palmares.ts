@@ -44,7 +44,13 @@ export const palmaresCardSchema = t.Object(
 );
 
 export const playerSchema = t.Object(
-  { id: t.String(), pseudo: t.String(), profilePublic: t.Boolean() },
+  {
+    id: t.String(),
+    pseudo: t.String(),
+    profilePublic: t.Boolean(),
+    // Le titre est déjà résolu en libellé par le service : jamais une clé.
+    title: t.Union([t.String(), t.Null()]),
+  },
   { additionalProperties: false },
 );
 

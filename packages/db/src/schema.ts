@@ -17,6 +17,8 @@ export interface UserTable {
   updatedAt: Date;
   pseudo: string | null;
   currency: number | null;
+  /** Écrit à la création de session ; sert au secret `REVENANT` (`0027_secrets`). */
+  last_seen_at: Date | null;
 }
 
 export interface SessionTable {
@@ -224,7 +226,15 @@ export interface UserProfileTable {
   user_id: string;
   bio: string | null;
   profile_public: Generated<boolean>;
+  /** Une clé de secret débloqué, jamais du texte libre (`0027_secrets`). */
+  title: string | null;
   updated_at: Generated<Date>;
+}
+
+export interface UserSecretTable {
+  user_id: string;
+  secret_key: string;
+  unlocked_at: Generated<Date>;
 }
 
 export type NotificationKind =
@@ -367,4 +377,5 @@ export interface Database {
   user_badges: UserBadgeTable;
   user_referral_codes: UserReferralCodeTable;
   referrals: ReferralTable;
+  user_secrets: UserSecretTable;
 }

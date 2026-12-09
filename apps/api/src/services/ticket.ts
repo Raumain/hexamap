@@ -13,6 +13,7 @@ import {
   weightedRarity,
 } from './draw';
 import { type Rng, shuffle } from './rng';
+import { evaluateCadastre } from './secrets';
 
 export interface TicketCardRef {
   category: CardCategory;
@@ -613,6 +614,10 @@ export async function generateTicket(
       distance: manhattanDistance(cardIndex, treasureIndex),
     })
     .execute();
+
+  // Le ticket offre une carte dès sa création : le Cadastre s'évalue ici aussi,
+  // dans la transaction d'achat du ticket.
+  await evaluateCadastre(exec, userId);
 
   return { ticketId };
 }

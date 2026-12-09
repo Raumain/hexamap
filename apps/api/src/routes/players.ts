@@ -93,6 +93,8 @@ const playerSchema = t.Object(
     displayName: t.String(),
     memberSince: t.String(),
     bio: t.Union([t.String(), t.Null()]),
+    // Le titre est déjà résolu en libellé par le service : jamais une clé.
+    title: t.Union([t.String(), t.Null()]),
     cardsOwned: t.Integer(),
     completeness: t.Array(completenessSchema),
     bestTableau: t.Union([bestTableauSchema, t.Null()]),

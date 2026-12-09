@@ -26,6 +26,8 @@ const playerSchema = t.Object(
     // publique, une vitrine privée répondant `404` par dessein (architecture §2.9).
     // Le drapeau doit donc traverser un schéma `response` fermé, sinon il est retiré.
     profile_public: t.Boolean(),
+    // Le titre est déjà résolu en libellé par le service : jamais une clé.
+    title: t.Union([t.String(), t.Null()]),
   },
   { additionalProperties: false },
 );

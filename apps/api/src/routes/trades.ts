@@ -39,7 +39,12 @@ const statusSchema = t.Union([
 ]);
 
 const partySchema = t.Object(
-  { id: t.String(), pseudo: t.Union([t.String(), t.Null()]) },
+  {
+    id: t.String(),
+    pseudo: t.Union([t.String(), t.Null()]),
+    // Le titre est déjà résolu en libellé par le service : jamais une clé.
+    title: t.Union([t.String(), t.Null()]),
+  },
   { additionalProperties: false },
 );
 

@@ -11,6 +11,7 @@ import {
 import { sql } from 'kysely';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { blasonOf, type Executor } from './draw';
+import { secretTitle } from './secrets';
 
 /** Relation du lecteur avec le joueur affiché ; `null` quand les amitiés ne sont pas migrées. */
 export type FriendState = 'SELF' | 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'FRIENDS' | null;
@@ -62,6 +63,11 @@ export interface PlayerProfile {
   displayName: string;
   memberSince: string;
   bio: string | null;
+  /**
+   * Le titre public du joueur, déjà résolu en libellé : la clé stockée ne sort
+   * jamais d'ici. `null` tant que le joueur n'en a pas choisi un.
+   */
+  title: string | null;
   cardsOwned: number;
   completeness: ProfileCompleteness[];
   bestTableau: PlayerBestTableau | null;
@@ -633,7 +639,7 @@ export async function loadPlayerProfile(
 
   const profileRow = await exec
     .selectFrom('user_profiles')
-    .select(['bio', 'profile_public'])
+    .select(['bio', 'profile_public', 'title'])
     .where('user_id', '=', playerId)
     .executeTakeFirst();
 
@@ -685,6 +691,7 @@ export async function loadPlayerProfile(
     displayName: pseudo,
     memberSince: user.createdAt.toISOString(),
     bio: profileRow?.bio ?? null,
+    title: secretTitle(profileRow?.title ?? null),
     cardsOwned: cardRows.length,
     completeness,
     bestTableau,
@@ -700,6 +707,8 @@ export async function loadPlayerProfile(
 export interface AccountProfileSettings {
   bio: string | null;
   profilePublic: boolean;
+  /** Le titre actif, résolu en libellé ; la clé stockée ne sort pas du service. */
+  title: string | null;
 }
 
 /**
@@ -713,9 +722,13 @@ export async function loadAccountProfileSettings(
 ): Promise<AccountProfileSettings> {
   const row = await exec
     .selectFrom('user_profiles')
-    .select(['bio', 'profile_public'])
+    .select(['bio', 'profile_public', 'title'])
     .where('user_id', '=', userId)
     .executeTakeFirst();
 
-  return { bio: row?.bio ?? null, profilePublic: row?.profile_public ?? true };
+  return {
+    bio: row?.bio ?? null,
+    profilePublic: row?.profile_public ?? true,
+    title: secretTitle(row?.title ?? null),
+  };
 }
