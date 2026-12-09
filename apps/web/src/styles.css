@@ -1021,6 +1021,34 @@
     animation: enter-plate 420ms var(--ease-cabinet) both;
   }
 
+  /* Les trois entrées d'un overlay. Un panneau collé au bord bas monte du bas ;
+     un panneau centré n'apparaît qu'en fondu, pour ne jamais combattre le
+     `transform` qui le centre. La sortie est une transition écrite par
+     `components/ui/sheet.tsx`, parce qu'elle part parfois du doigt. */
+  .overlay-enter {
+    animation: sheet-enter 240ms var(--ease-cabinet) backwards;
+  }
+
+  .overlay-enter-mobile {
+    animation: sheet-enter 240ms var(--ease-cabinet) backwards;
+  }
+
+  .overlay-enter-fade {
+    animation: overlay-fade-in 200ms ease-out backwards;
+  }
+
+  @media (width >= 48rem) {
+    .overlay-enter-mobile {
+      animation-name: overlay-fade-in;
+      animation-duration: 200ms;
+      animation-timing-function: ease-out;
+    }
+  }
+
+  .sheet-veil {
+    animation: sheet-veil-in 240ms ease-out backwards;
+  }
+
   /* Le retour d'appui (DESIGN_SYSTEM.md §10) : la seule transition qu'un doigt perçoit,
      puisque `hover:` ne se déclenche jamais au tactile. Aucun rebond, aucun clignotement. */
   .press {
@@ -1106,6 +1134,33 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheet-enter {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -1211,6 +1266,12 @@
     transform: none;
   }
   .charge-out {
+    animation: none;
+  }
+  .overlay-enter,
+  .overlay-enter-mobile,
+  .overlay-enter-fade,
+  .sheet-veil {
     animation: none;
   }
   body::before,
