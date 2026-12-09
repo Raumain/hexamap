@@ -8,6 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useMemo, useState } from 'react';
+import { CardShareButton } from '../components/card-share-button';
 import { FormError } from '../components/form-error';
 import { TextField } from '../components/text-field';
 import { ProposeTrade } from '../components/trade/propose-trade';
@@ -87,6 +88,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
   const router = useRouter();
   const detailQuery = useQuery(cardDetailQueryOptions(cardId));
   const collectionQuery = useQuery(collectionQueryOptions);
+  const [shareNotice, setShareNotice] = useState('');
 
   const exemplaireCount = useMemo(() => {
     const card = detailQuery.data;
@@ -126,16 +128,38 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
   return (
     <section className="space-y-10">
       <header>
-        <div className="flex items-start justify-between gap-4">
-          <p className="salon-eyebrow">{CARD_DETAIL.eyebrow}</p>
-          <button
-            type="button"
-            onClick={() => router.history.back()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
-          >
-            <span aria-hidden="true">←</span> {CARD_DETAIL.back}
-          </button>
+        <div className="flex items-center justify-between gap-3">
+          <p className="salon-eyebrow min-w-0">{CARD_DETAIL.eyebrow}</p>
+          <div className="flex shrink-0 items-center gap-1">
+            <CardShareButton
+              card={{
+                nom: card.nom,
+                category: card.category,
+                refCode: card.refCode,
+                rarity: card.rarity,
+                score: card.score,
+                blasonUrl: card.blasonUrl,
+                ownerPseudo: card.owner.pseudo,
+              }}
+              onStatus={setShareNotice}
+            />
+            <button
+              type="button"
+              onClick={() => router.history.back()}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            >
+              <span aria-hidden="true">←</span> {CARD_DETAIL.back}
+            </button>
+          </div>
         </div>
+
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-2 min-h-[1.25rem] break-words text-xs text-brass"
+        >
+          {shareNotice}
+        </p>
 
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
           {card.nom}
@@ -143,7 +167,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
         <div className="brass-rule mt-5 w-24" />
         <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/70">
           {CATEGORY_LABELS[card.category]} · {RARITY_LABELS[card.rarity]} ·{' '}
-          {scoreFormatter.format(card.score)} pts
+          {scoreFormatter.format(card.score)} {CARD_DETAIL.scoreUnit}
         </p>
       </header>
 

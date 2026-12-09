@@ -9,8 +9,9 @@ import {
 } from '@hexamap/shared';
 
 describe('Mesure §A — le vocabulaire est fermé', () => {
-  it('deux événements, sans doublon', () => {
-    expect(ANALYTICS_EVENTS).toEqual(['signup', 'atlas_share']);
+  it('trois événements, sans doublon', () => {
+    // Le contrat s’étend avec `card_share` : vocabulaire fermé, ordre figé.
+    expect(ANALYTICS_EVENTS).toEqual(['signup', 'atlas_share', 'card_share']);
     expect(new Set(ANALYTICS_EVENTS).size).toBe(ANALYTICS_EVENTS.length);
   });
 
@@ -66,6 +67,14 @@ describe('Mesure §A — la charge utile ne peut pas fuiter', () => {
   it('sans donnée, la charge utile est vide', () => {
     expect(analyticsPayload('signup')).toEqual({});
     expect(analyticsPayload('atlas_share', {})).toEqual({});
+  });
+
+  it('un partage de carte ne retient que son canal', () => {
+    expect(analyticsPayload('card_share', { native: true })).toEqual({ native: true });
+  });
+
+  it('un partage de carte écarte tout champ non déclaré', () => {
+    expect(analyticsPayload('card_share', { native: 'oui', extra: 'x' })).toEqual({});
   });
 
   it('aucune valeur libre ne traverse, quel que soit le champ', () => {

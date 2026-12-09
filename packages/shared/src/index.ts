@@ -5,6 +5,7 @@ export * from './atelier';
 export * from './atlas';
 export * from './atlas-share';
 export * from './badges';
+export * from './card-share';
 export * from './charges';
 export * from './commune-code';
 export * from './exemplaires';
