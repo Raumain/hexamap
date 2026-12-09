@@ -13,6 +13,8 @@ export const CARD_DETAIL = {
   editionLabel: 'Édition',
   editionLink: 'Comprendre les six éditions',
   scoreLabel: 'Score',
+  /** L'unité du score, seule source du mot : le Cartel et l'image partagée la lisent ici. */
+  scoreUnit: 'pts',
   refLabel: 'Référence',
   acquiredLabel: 'Acquise le',
   badgeLabel: 'Distinction',
@@ -50,6 +52,13 @@ export const CARD_DETAIL = {
   buy: 'Acquérir',
   buying: 'Achat en cours…',
   goCollection: 'Retour au cadastre',
+  shareAction: 'Partager cette carte',
+  shareTitle: 'Une carte Hexamap',
+  sharePending: 'Composition de l’image…',
+  shareDownloaded: 'Image téléchargée.',
+  shareDownloadedCopied: 'Image téléchargée et texte copié.',
+  shareError: 'L’image n’a pas pu être composée. Réessayez.',
+  shareInvitationLine: 'Grattez votre ticket, collectez les lieux de France.',
 } as const;
 
 export const CARD_SOURCE_LABELS = {

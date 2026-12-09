@@ -6,8 +6,8 @@
  * jamais bloquer une inscription réussie. Le code mémorisé n’est effacé qu’après
  * une réponse aboutie, pour qu’un nouvel essai reste possible.
  */
-import { normalizeReferralCode } from '@hexamap/shared';
-import { queryOptions } from '@tanstack/react-query';
+import { normalizeReferralCode, referralLink } from '@hexamap/shared';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { REFERRAL_ROOM } from '../content/referral';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
@@ -130,4 +130,19 @@ export function referralQueryOptions() {
     staleTime: 60_000,
     retry: false,
   });
+}
+
+/**
+ * Le lien à partager, résolu au geste et jamais au montage : ouvrir la page
+ * d'une carte ne crée pas de code de parrainage pour chaque visite. Un échec de
+ * la route, ou un code absent, rend l'origine nue — sans annonce, sans erreur,
+ * et sans jamais bloquer le partage.
+ */
+export async function referralShareUrl(queryClient: QueryClient, origin: string): Promise<string> {
+  try {
+    const summary = await queryClient.fetchQuery(referralQueryOptions());
+    return referralLink(origin, summary.code);
+  } catch {
+    return origin;
+  }
 }
