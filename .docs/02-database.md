@@ -51,6 +51,7 @@
 | Colonne `bonus_charges` sur `user_scratch_charges` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
 | Index `ticket_reveals_revealed_at_idx`, `currency_ledger_palmares_uniq`, recréation de `user_scratch_charges_empty_idx` | **Migrée** (2026-12-03) | `packages/db/migrations/0025_palmares_competitif.ts` |
 | `user_referral_codes`, `referrals` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
+| `user_secrets`, colonnes `user_profiles.title` et `"user".last_seen_at` | **Migrée** (2026-12-09) | `packages/db/migrations/0027_secrets.ts` |
 | Index `currency_ledger_referral_uniq`, clés `REFERRAL_*` dans `game_config` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
@@ -367,6 +368,7 @@ create index currency_ledger_user_idx on currency_ledger (user_id, created_at de
 | `PALMARES_WEEK:<YYYY-Www>` | prime hebdomadaire du Palmarès (phase 44), une par joueur et par semaine | positif |
 | `PALMARES_DAY:<YYYY-MM-DD>` | prime quotidienne du Palmarès (phase 44), une par joueur et par jour | positif |
 | `REFERRAL:<referred_user_id>` | prime de parrainage (phase 47), une seule fois par filleul qualifié | positif |
+| `SECRET` | prime d'un succès secret (tâche Easter eggs), valeur neutre qui ne nomme jamais la clé | positif |
 
 `provider_ref` est, **pour les deux motifs**, l'identifiant de session Checkout Stripe
 (`session.id`) : le remboursement porte donc la même référence que le crédit, ce qui rend la
@@ -899,6 +901,44 @@ create unique index if not exists currency_ledger_referral_uniq
   notifié : sa charge bonus se voit dans son carnet.
 
 ---
+
+### 4.15 Succès secrets (migration `0027`)
+
+> **Statut : Contrat (2026-12-09).** `0027_secrets` applique ce DDL. Son `up` est rejouable,
+> comme celui de `0026`. Le catalogue des dix secrets et leurs conditions vivent dans
+> `apps/api`, jamais dans `packages/shared` ni dans le bundle web.
+
+```sql
+create table if not exists user_secrets (
+  user_id text not null references "user" ("id") on delete cascade,
+  secret_key text not null,
+  unlocked_at timestamptz not null default now(),
+  primary key (user_id, secret_key)
+);
+
+create index if not exists user_secrets_user_idx
+  on user_secrets (user_id);
+
+alter table user_profiles add column if not exists title text;
+alter table "user" add column if not exists last_seen_at timestamptz;
+```
+
+- **L'idempotence vient de la clé, pas du grand-livre.** La révélation d'un secret est un
+  `insert … on conflict (user_id, secret_key) do nothing returning` : seule la ligne réellement
+  insérée autorise le crédit. Un rejeu, ou deux appels simultanés sur la même transaction,
+  n'écrivent ni ne paient deux fois. `currency_ledger` ne gagne donc aucun index partiel pour ce
+  motif.
+- **`currency_ledger.reason` reste neutre : `SECRET`.** La clé du secret n'est **jamais** écrite
+  dans le grand-livre : un historique visible ne doit pas vendre la mèche. La valeur est ajoutée
+  à la liste fermée du §4.6 et ne prend aucun préfixe.
+- **`user_profiles.title` stocke une clé, jamais du texte libre.** La colonne porte une clé de
+  `user_secrets` débloqué ; le serveur la valide contre les lignes réelles du joueur, jamais
+  contre une liste envoyée par le client. Un titre public n'apparaît que si le joueur l'a choisi.
+- **`"user".last_seen_at` mesure le retour.** Écrit à la création de session, il sert au seul
+  secret `REVENANT`, qui compare trente jours d'absence au retour du joueur.
+- **`user_secrets` ne sort jamais.** La table n'est jointe ni au profil public, ni aux amis, ni au
+  Palmarès, ni à un export. Aucun endpoint ne renvoie un secret verrouillé — ni clé, ni libellé,
+  ni total. La section privée du profil ne liste que les secrets déjà débloqués.
 
 ## 5. Schéma des référentiels (import Open Data)
 
