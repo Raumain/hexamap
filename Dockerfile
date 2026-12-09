@@ -50,6 +50,8 @@ RUN bun run --cwd apps/api build
 RUN bun run --cwd apps/web build
 # Script de migration embarqué : même bundle, pas besoin des sources TS en prod.
 RUN bun build packages/db/src/migrate.ts --outdir apps/api/dist-db --target bun
+# Outil d'opérateur embarqué : rattrapage des scores de rénovation (jamais au démarrage).
+RUN bun build apps/api/src/scripts/backfill-renovation.ts --outdir apps/api/dist-db --target bun
 
 # --------------------------------------------------------------------------
 # Production : un seul conteneur, à la fois API et serveur de la SPA.
@@ -67,6 +69,7 @@ ENV NODE_ENV=production \
 # L'application est bundlée : ni node_modules ni sources ne sont nécessaires.
 COPY --from=build --chown=bun:bun /app/apps/api/dist/index.js ./dist/index.js
 COPY --from=build --chown=bun:bun /app/apps/api/dist-db/migrate.js ./db-migrate.js
+COPY --from=build --chown=bun:bun /app/apps/api/dist-db/backfill-renovation.js ./backfill-renovation.js
 # Sortie Vite : servie par l'API sous `/`.
 COPY --from=build --chown=bun:bun /app/apps/web/dist ./public
 COPY --chown=bun:bun scripts/prod-entrypoint.sh ./prod-entrypoint.sh
