@@ -5,6 +5,56 @@
 
 ---
 
+# Les surfaces superposées montent et se referment au doigt
+
+**Statut : implémenté sur `main` (arbre de travail), non commité.**
+
+Huit surfaces superposées partageaient huit mécaniques recopiées, aucune animée. Elles passent
+toutes par une primitive unique, `apps/web/src/components/ui/sheet.tsx` : voile, entrée, sortie,
+`Échap`, appui sur le fond et **fermeture au glissement vers le bas** sur mobile.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | la primitive | `apps/web/src/components/ui/sheet.tsx` (neuf), `apps/web/src/styles.css` (`.overlay-enter`, `.overlay-enter-mobile`, `.overlay-enter-fade`, `@keyframes overlay-fade-in`, neutralisation sous `prefers-reduced-motion`) |
+| 2 | les huit surfaces | `components/layout/more-sheet.tsx`, `routes/tableau.tsx`, `components/trade/propose-trade.tsx`, `components/market/confirm-buy-dialog.tsx`, `routes/tableaux.tsx`, `components/atlas-share.tsx`, `components/revealed-cell-modal.tsx`, `routes/tickets.$ticketId.tsx` |
+| 3 | le câblage | `components/layout/bottom-tab-bar.tsx` (`SheetHandle`) |
+| 4 | le contrat | `DESIGN_SYSTEM.md` §8.3, `.docs/01-architecture.md` §4.9 |
+| 5 | le banc | `packages/e2e/tests/mobile.spec.ts` (quatre cas neufs), attentes d'arrêt dans `design-system.spec.ts` et `atlas-share.spec.ts`, hygiène de `palmares.spec.ts` |
+
+**Ce que la primitive possède, et ce qu'elle ne possède pas.** Elle porte le châssis : voile,
+panneau, entrée, sortie, `Échap`, appui sur le fond, glissement, poignée optionnelle, verrou de
+fermeture pour une mutation en vol. Chaque appelant garde son **ancrage, ses classes et son
+contenu** — un `panelClassName` recopié à l'identique, un `header={(close) => …}` et des enfants.
+Aucune surface n'a changé de largeur, de hauteur ni de vocabulaire.
+
+**Trois entrées, parce qu'il y a trois ancrages.** `overlay-enter` monte du bas pour un panneau
+collé au bord bas à toute largeur (feuille des salles, tiroir d'emplacement). `overlay-enter-mobile`
+monte sur mobile et **n'apparaît qu'en fondu au-delà de `48rem`**, là où le panneau devient centré :
+une translation combattrait le `transform` qui le centre. `overlay-enter-fade` ne fait que le fondu,
+pour les panneaux centrés à toute largeur.
+
+**La sortie est une transition, jamais une animation.** Elle part d'un clic comme d'un doigt, donc
+la primitive la calcule : descente de la course restante si le panneau est collé au bord bas,
+fondu sinon — et **jamais un `transform` sur un panneau centré**, qui écraserait son centrage.
+Sous `prefers-reduced-motion`, la fermeture est immédiate.
+
+**Le geste écoute `window`, et n'existe que pour un panneau posé en bas.** C'est `motion` qui le
+décide, jamais une mesure de géométrie (un panneau dans un conteneur rembourré n'est jamais à un
+pixel du bord). Les `pointermove`/`pointerup`/`pointercancel` sont filtrés par `pointerId` ;
+posés sur l'élément, ils se perdaient au premier mouvement ample — la zone de préhension fait
+64 px, et **WebKit n'accorde pas la capture de pointeur**. Seuils : 28 % de la hauteur, ou
+0,55 px/ms ; en deçà, retour élastique de 220 ms.
+
+**Mesures, dans Docker.** `ci:check` vert aux cinq étapes — lint 466 fichiers, typecheck six
+workspaces, base préparée, **932 spécifications** sur 59 fichiers, 0 échec (6 588 `expect()`),
+p95 du résumé d'Atlas **30,6 ms** pour un seuil de 200 ms. **Banc E2E complet : 198 cas, 0 échec,
+0 instable** — `chromium` 132, `pwa` 8, `Pixel 7` 29, `iPhone 13` 29.
+
+**Vérification visuelle (règle 10).** `.docs/sessions/feuille-montante/captures/` :
+`feuille-a-mi-course-pixel7.png` et `-iphone13.png` (la feuille figée à mi-course, le texte de la
+salle se lit au-dessus de son bord), et `tiroir-ouvert-390.png` (le tiroir d'emplacement au repos
+à 390 px : poignée, en-tête, recherche, deux planches, aucun débordement).
+
 # Rattrapage des scores de rénovation
 
 **Statut : implémenté sur `fix/backfill-renovation-score` (depuis `main`), non commité.**
@@ -580,6 +630,108 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-09 — Les huit surfaces superposées passent par un seul châssis
+
+Arbre `main`, non commité.
+
+**La demande.** « Il faut partout » : le même geste que la feuille « Plus » pour le tiroir des
+planches (ajouter une région, un département, une commune, une rue) et pour les propositions de
+troc — puis pour les autres.
+
+**Un inventaire avant une ligne de code.** Huit surfaces, quatre ancrages : collé en bas à toute
+largeur (feuille des salles, tiroir d'emplacement), bas sur mobile et centré au-delà (troc,
+confirmation d'achat), centré verticalement (partage de L'Atlas, suppression d'un tableau,
+révélation, célébration). Chacune réécrivait son voile, son `Échap` et sa fermeture. La primitive
+`components/ui/sheet.tsx` prend la mécanique, les appelants gardent leur mise en page : aucun
+`panelClassName` n'a changé, et les huit surfaces se relisent à l'identique.
+
+**Deux vrais défauts trouvés par le banc, pas par le typecheck.**
+1. **Le voile passait devant les panneaux centrés non positionnés** : `fixed inset-0`, il se peignait
+   au-dessus d'un panneau statique posé dans une grille de centrage, et Playwright le voyait
+   intercepter chaque clic (`sheet-veil … intercepts pointer events`) sur la modale de célébration
+   et sur le partage d'Atlas. Il porte désormais `-z-10` : le conteneur forme un contexte
+   d'empilement, le voile reste au-dessus de la page et sous tous ses enfants.
+2. **L'entrée animée faisait mesurer des panneaux en vol.** Deux cas de géométrie (tiroir dans la
+   fenêtre, lignes qui ne se recouvrent pas) lisaient `boundingBox()` pendant les 240 ms de montée :
+   `458,56` puis `482,27` pour un plafond de `421`. Les helpers attendent maintenant l'arrêt
+   (`transform → 'none'`, ou `opacity → '1'` pour un fondu) — aucune assertion relâchée.
+
+**Un défaut d'hygiène du banc, révélé par le même passage.** `palmares.spec.ts` a échoué une fois
+sur « la salle retient le meilleur tableau du joueur » : une autre spec laissait un tableau au même
+compte, de score supérieur, qui coiffait le tableau aligné soumis. Le cas nettoie désormais les
+tableaux du joueur avant de soumettre, comme `palmares-competitif.spec.ts`. Le défaut était latent,
+pas causé par ce lot.
+
+**Quatre cas neufs.** « la feuille des salles secondaires monte du bas » (parcourt l'animation :
+`getAnimations()`, pause, `currentTime` 0 → 120 → 240, montée strictement monotone et course égale
+à la hauteur, plus une image figée à mi-course) ; « un glissement vers le bas referme la feuille » ;
+« un glissement trop court laisse la feuille ouverte » (retour élastique) ; « le tiroir de sélection
+se referme au glissement ». Les deux gestes sont réels sur les deux moteurs — CDP sur Chromium,
+souris sur WebKit — et `dragSheetDown` part du centre de la poignée, jamais d'un décalage fixe.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 466 fichiers, typecheck six
+workspaces, base préparée, **932 spécifications** sur 59 fichiers, 0 échec (6 588 `expect()`), p95
+du résumé d'Atlas **30,6 ms** pour 200 ms. Banc E2E complet sur base neuve (`down -v`,
+`up -d --build`) : **198 cas, 0 échec, 0 instable** (`chromium` 132, `pwa` 8, `Pixel 7` 29,
+`iPhone 13` 29).
+
+**Ce qui n'est pas fait.** Un panneau centré ne se tire pas vers le bas — il n'a pas de course, et
+le laisser suivre le doigt serait un mensonge ; il s'efface. La page derrière un overlay continue
+de défiler (comportement antérieur, hors périmètre). Et le glissement ne part que de la poignée et
+de l'en-tête : glisser la **liste** vers le bas demanderait `touch-action: none` sur elle, donc un
+défilement réécrit à la main.
+
+### 2026-12-09 — La feuille « Plus » monte et se referme au doigt
+
+Arbre `main`, non commité.
+
+**La demande.** Le menu du bouton « Plus » apparaissait d'un coup. Il devait monter du bas avec une
+animation douce, et se fermer en le faisant descendre au doigt sur mobile.
+
+**Deux mouvements, deux natures.** L'entrée est un `@keyframes` (`.sheet-enter`, 240 ms,
+`var(--ease-cabinet)`, `backwards`) : une feuille qui naît à `translateY(100%)` n'a pas besoin
+d'état pour démarrer. La sortie est une **transition écrite par le composant**, parce qu'elle part
+parfois du doigt : `requestClose(fromOffset)` reprend la feuille là où le glissement l'a laissée,
+calcule sa durée sur la course restante, fait fondre le voile, et n'appelle `onClose` qu'à la fin.
+Sous `prefers-reduced-motion`, elle est immédiate. Le cinquième contrôle passe par la même poignée
+(`MoreSheetHandle`) pour ne pas démonter la feuille d'un coup quand on rappuie dessus.
+
+**Le défaut que le banc a trouvé n'était pas dans le test.** Le premier glissement échouait sur
+Pixel 7, puis sur iPhone 13 après correction du premier. Deux sondes successives ont nommé la
+cause, sans la deviner : la première a montré que la feuille était encore **en vol** au moment où
+le test mesurait sa boîte (le doigt partait dans la liste) ; la seconde, sur WebKit, a montré un
+`pointerdown` reçu puis **aucun** `pointermove` — le premier mouvement de 50 px sortait d'une zone
+de 64 px, et WebKit n'accordait pas la capture de pointeur, donc le geste se terminait sur un `<a>`.
+Le correctif est dans le composant, pas dans le cas : les `pointermove`/`pointerup`/`pointercancel`
+sont écoutés sur `window` en phase de capture et filtrés par `pointerId`. Un vrai iPhone aurait eu
+le même défaut.
+
+**Trois cas neufs, dont un qui mesure le mouvement.** « la feuille monte du bas » parcourt
+l'animation (`getAnimations()`, pause, `currentTime` 0 → 120 → 240), asserte que la position décroît
+strictement et que la course vaut la hauteur de la feuille, puis fige une image à mi-course. « un
+glissement vers le bas referme la feuille » joue un vrai geste — CDP sur Chromium, souris sur
+WebKit — et vérifie le démontage et le retour du focus. « un glissement trop court laisse la feuille
+ouverte » prouve le retour élastique : la feuille revient à son ordonnée d'origine. Le helper
+`dragSheetDown` attend l'arrivée de la feuille et part du **centre de la poignée**, jamais d'un
+décalage fixe.
+
+**Mesuré dans Docker.** `ci:check` vert aux cinq étapes — lint 465 fichiers, typecheck six
+workspaces, base préparée, **932 spécifications** sur 59 fichiers, 0 échec (6 597 `expect()`), p95
+du résumé d'Atlas **13,6 ms** pour 200 ms. Banc E2E complet sur base neuve : **196 cas, 0 échec,
+0 instable** (`chromium` 132, `pwa` 8, `Pixel 7` 28, `iPhone 13` 28).
+
+**Captures relues.** `.docs/sessions/feuille-montante/captures/feuille-a-mi-course-pixel7.png` et
+`-iphone13.png`. Sur la première, la ligne de la salle « Chaque bordereau porte seize cases de
+carbone et… » se lit au-dessus du bord de la feuille et « Mon compte » est coupé par le bas de la
+fenêtre : la feuille est plus bas que son arrivée, donc elle monte. Les deux moteurs donnent la même
+image.
+
+**Ce qui n'est pas fait.** La feuille ne verrouille pas le défilement de la page derrière elle —
+comportement antérieur, hors périmètre, et le voile couvre l'écran. Seuls la poignée et l'en-tête
+sont saisissables : glisser la liste vers le bas ferme la feuille sur iOS, mais le permettre
+demanderait `touch-action: none` sur la liste, donc un défilement réécrit à la main, ce que la
+salle n'a pas.
 
 ### 2026-12-09 — Le Cartel ne déborde plus sur mobile
 

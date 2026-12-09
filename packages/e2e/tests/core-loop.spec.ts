@@ -125,9 +125,15 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
-    // Le dialogue appartient à <body>, jamais à <main> (§4.9, BUG-007).
+    // Le dialogue appartient à <body>, jamais à <main> (§4.9, BUG-007). Le châssis
+    // `Sheet` l'enveloppe dans un conteneur `[role="presentation"]` — lui-même
+    // porté par `document.body` : c'est ce conteneur qui doit être hors de `main`.
     expect(await dialog.evaluate((node) => node.closest('main') === null)).toBe(true);
-    expect(await dialog.evaluate((node) => node.parentElement === document.body)).toBe(true);
+    expect(
+      await dialog.evaluate(
+        (node) => node.closest('[role="presentation"]')?.parentElement === document.body,
+      ),
+    ).toBe(true);
 
     // Aucun ancêtre transformé : <main> reste en `transform: none`.
     const main = page.getByRole('main');

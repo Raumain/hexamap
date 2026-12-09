@@ -639,7 +639,11 @@ async function openSlotDrawer(page: Page): Promise<void> {
     .or(page.getByRole('button', { name: 'Modifier' }))
     .first();
   await trigger.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // L'entrée dure 240 ms : une géométrie lue pendant le vol mesure la feuille
+  // en mouvement. On attend l'arrêt réel, jamais un délai fixe.
+  await expect.poll(() => readComputedStyle(dialog, 'transform')).toBe('none');
 }
 
 test.describe('mobile — les overlays restent ancrés à la fenêtre', () => {
@@ -721,6 +725,8 @@ test.describe('mobile — les lignes du tiroir contiennent leur planche', () => 
       await triggers.nth(slot).click();
       const drawer = page.getByRole('dialog');
       await expect(drawer).toBeVisible();
+      // Même attente que `openSlotDrawer` : les lignes ne se mesurent qu'au repos.
+      await expect.poll(() => readComputedStyle(drawer, 'transform')).toBe('none');
 
       const rows = drawer.locator('button[data-index]');
       // Un emplacement dont la catégorie manque au compte ouvre un tiroir vide :
@@ -936,6 +942,195 @@ test('mobile — la feuille se ferme par Échap et rend le focus', async ({ page
 
   // La sortie rend le focus au déclencheur, pas au document.
   await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toBeFocused();
+});
+
+/* ── 9 bis. La feuille monte du bas et se referme au doigt ───────────────── */
+
+/**
+ * Glisse la feuille vers le bas depuis sa poignée. Chromium passe par le vrai
+ * toucher (CDP produit des `pointermove` de type `touch`) ; WebKit n'expose pas
+ * CDP et reçoit la souris, qui émet les mêmes `pointerdown`/`pointermove`.
+ */
+async function dragSheetDown(page: Page, sheet: Locator, distance: number): Promise<void> {
+  // La feuille doit être arrivée : pendant l'animation d'entrée sa boîte est
+  // décalée vers le bas, et le doigt tomberait dans la liste au lieu de la
+  // poignée. `backwards` ne laisse ensuite aucun `transform` derrière lui.
+  await expect.poll(() => readComputedStyle(sheet, 'transform')).toBe('none');
+
+  // Le départ est pris au centre de la zone de préhension — poignée et en-tête —,
+  // jamais dans la liste : celle-ci garde son défilement natif.
+  const handle = sheet.locator(':scope > div').first();
+  const box = requireBox(await handle.boundingBox(), 'la poignée de la feuille');
+  const x = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  const steps = 6;
+
+  const engine = page.context().browser()?.browserType().name();
+
+  if (engine === 'chromium') {
+    const client = await page.context().newCDPSession(page);
+    try {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y: startY }],
+      });
+      for (let step = 1; step <= steps; step += 1) {
+        await strokePause();
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: startY + (distance * step) / steps }],
+        });
+      }
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await client.detach();
+    }
+    return;
+  }
+
+  await page.mouse.move(x, startY);
+  await page.mouse.down();
+  for (let step = 1; step <= steps; step += 1) {
+    await strokePause();
+    await page.mouse.move(x, startY + (distance * step) / steps);
+  }
+  await page.mouse.up();
+}
+
+test('mobile — la feuille des salles secondaires monte du bas', async ({ page }) => {
+  await page.goto('/releve');
+  await openMoreSheet(page);
+
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+
+  // L'entrée est une animation déclarée, pas un fondu : la feuille naît sous le
+  // bord bas et remonte. `animation-name` survit à la fin de l'animation, donc
+  // la mesure ne dépend d'aucune course.
+  await expect(sheet).toHaveCSS('animation-name', 'sheet-enter');
+  await expect(sheet).toHaveCSS('animation-duration', '0.24s');
+
+  // Le mouvement lui-même : l'animation est mise sur pause puis parcourue, ce
+  // qui donne trois positions exactes au lieu d'un instantané pris au hasard.
+  const rise = await sheet.evaluate((node) => {
+    const animation = node.getAnimations()[0];
+    if (animation === undefined) return null;
+    animation.pause();
+    animation.currentTime = 0;
+    const start = node.getBoundingClientRect().top;
+    animation.currentTime = 120;
+    const middle = node.getBoundingClientRect().top;
+    animation.currentTime = 240;
+    const end = node.getBoundingClientRect().top;
+    const height = node.getBoundingClientRect().height;
+    animation.finish();
+    return { start, middle, end, height };
+  });
+
+  expect(rise, "La feuille doit porter l'animation d'entrée").not.toBeNull();
+  if (rise === null) return;
+
+  // Elle monte, jamais l'inverse, et son premier état est une hauteur entière
+  // sous sa position finale : c'est bien un glissement depuis le bas.
+  expect(rise.start, 'La feuille doit naître sous le bord bas').toBeGreaterThan(rise.middle);
+  expect(rise.middle, 'La feuille doit monter, pas descendre').toBeGreaterThan(rise.end);
+  expect(rise.start - rise.end, 'La course vaut la hauteur de la feuille').toBeGreaterThan(
+    rise.height * 0.9,
+  );
+
+  // Preuve visuelle : la feuille figée à mi-course, au-dessus de la salle.
+  // La mesure précédente a terminé l'animation, donc elle n'est plus listée :
+  // on la rejoue avant de la figer, sans quoi la capture montrerait la feuille
+  // déjà posée. La capture est écrite sur le disque en plus d'être jointe :
+  // Playwright 1.65 garde un `body` en mémoire, et `find` ne verrait rien.
+  await sheet.evaluate((node) => {
+    node.style.animation = 'none';
+    void node.getBoundingClientRect();
+    node.style.animation = '';
+    const animation = node.getAnimations()[0];
+    if (animation === undefined) return;
+    animation.pause();
+    animation.currentTime = 120;
+  });
+  const midCourse = await page.screenshot({
+    path: test.info().outputPath('feuille-a-mi-course-390.png'),
+  });
+  await test.info().attach('feuille-a-mi-course-390.png', {
+    contentType: 'image/png',
+    body: midCourse,
+  });
+  await sheet.evaluate((node) => {
+    const animation = node.getAnimations()[0];
+    if (animation !== undefined) animation.finish();
+  });
+
+  // Arrivée au repos : `backwards` ne laisse aucun `transform` derrière lui.
+  await expect.poll(() => readComputedStyle(sheet, 'transform')).toBe('none');
+
+  // Et la feuille est bien ancrée au bord bas de la fenêtre.
+  const box = requireBox(await sheet.boundingBox(), 'la feuille des salles secondaires');
+  expect(Math.abs(box.y + box.height - viewportHeight(page))).toBeLessThanOrEqual(1);
+});
+
+test('mobile — un glissement vers le bas referme la feuille', async ({ page }) => {
+  await page.goto('/releve');
+  await openMoreSheet(page);
+
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+  const box = requireBox(await sheet.boundingBox(), 'la feuille des salles secondaires');
+
+  // Bien au-delà du seuil (28 % de la hauteur) : le geste ferme, il ne revient pas.
+  await dragSheetDown(page, sheet, Math.round(box.height * 0.6));
+
+  await expect(sheet).toBeHidden();
+  // La sortie rend le focus au déclencheur, comme le fait Échap.
+  await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toBeFocused();
+});
+
+test('mobile — un glissement trop court laisse la feuille ouverte', async ({ page }) => {
+  await page.goto('/releve');
+  await openMoreSheet(page);
+
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+  await expect.poll(() => readComputedStyle(sheet, 'transform')).toBe('none');
+  const before = requireBox(await sheet.boundingBox(), 'la feuille des salles secondaires');
+
+  // 24 px : sous le seuil de 28 %, et trop lent pour la vitesse de fermeture.
+  await dragSheetDown(page, sheet, 24);
+
+  await expect(sheet).toBeVisible();
+  // Le retour élastique ramène la feuille exactement à sa place.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return box === null ? -1 : Math.round(box.y);
+    })
+    .toBe(Math.round(before.y));
+});
+
+test('mobile — le tiroir de sélection se referme au glissement', async ({ page }) => {
+  await page.goto('/tableau');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+
+  // Le tiroir est la même primitive que la feuille : `openSlotDrawer` attend déjà
+  // son arrivée, et le glissement part de sa poignée.
+  await openSlotDrawer(page);
+  const drawer = page.getByRole('dialog');
+  await expect(drawer).toBeVisible();
+
+  const box = requireBox(await drawer.boundingBox(), 'le tiroir de sélection');
+
+  // Preuve visuelle : le tiroir ouvert, au repos, sur un téléphone.
+  await test.info().attach('tiroir-ouvert-390.png', {
+    contentType: 'image/png',
+    body: await page.screenshot({
+      path: test.info().outputPath('tiroir-ouvert-390.png'),
+    }),
+  });
+
+  // Bien au-delà du seuil de 28 % : le geste ferme le tiroir.
+  await dragSheetDown(page, drawer, Math.round(box.height * 0.6));
+
+  await expect(drawer).toBeHidden();
 });
 
 test.describe('mobile — sans session', () => {

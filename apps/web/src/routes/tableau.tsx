@@ -3,7 +3,7 @@ import { slotMatchesCategory, TABLEAU_SLOT_LABELS, TABLEAU_SLOTS } from '@hexama
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useId, useMemo, useRef, useState } from 'react';
 import { FormError } from '../components/form-error';
 import type { TableauSelection } from '../components/tableau/combo-board';
 import { MultiplierPanel } from '../components/tableau/multiplier-panel';
@@ -11,9 +11,9 @@ import { TextField } from '../components/text-field';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
-import { OverlayPortal } from '../components/ui/overlay-portal';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { Sheet } from '../components/ui/sheet';
 import { exemplairesMark } from '../content/collection';
 import {
   compatibilityReason,
@@ -617,132 +617,120 @@ function CardDrawer({
     overscan: 8,
   });
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
   const virtualItems = rowVirtualizer.getVirtualItems();
 
   return (
-    <OverlayPortal>
-      <div className="fixed inset-0 z-40" role="presentation">
-        <div className="absolute inset-0 bg-cabinet/80" onClick={onClose} aria-hidden="true" />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          className="fixed inset-x-0 bottom-0 z-40 flex max-h-[76vh] flex-col rounded-t-panel border-t border-brass/30 bg-cabinet-raised p-5 shadow-lifted md:left-[232px]"
-        >
-          <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-veil-strong" />
-
-          <div className="flex items-start justify-between gap-4">
-            <h2 id={titleId} className="font-display text-xl text-vellum">
-              {drawerTitleLabel(TABLEAU_SLOT_LABELS[slot])}
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={TABLEAU.drawerClose}
-              className="rounded-[2px] border border-veil px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
-            >
-              {TABLEAU.drawerClose}
-            </button>
-          </div>
-
-          <div className="mt-4 border-b border-veil pb-4">
-            <TextField
-              label={TABLEAU.searchLabel}
-              placeholder={TABLEAU.searchPlaceholder}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              tone="dark"
-            />
-            <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
-              {resultsLabel(rows.length)}
-            </p>
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
-              {considered
-                ? compatibleCount === 0
-                  ? TABLEAU.compatibilityNone
-                  : TABLEAU.compatibilitySort
-                : TABLEAU.compatibilityRarityOnly}
-            </p>
-          </div>
-
-          {rows.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center">
-              <p className="font-display text-base italic text-vellum/60">{TABLEAU.noResults}</p>
-            </div>
-          ) : (
-            <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto pt-3">
-              <div style={{ position: 'relative', height: rowVirtualizer.getTotalSize() }}>
-                {virtualItems.map((virtualItem) => {
-                  const row = rows[virtualItem.index];
-                  if (!row) return null;
-                  const card = row.card;
-                  return (
-                    <button
-                      key={row.id}
-                      ref={rowVirtualizer.measureElement}
-                      data-index={virtualItem.index}
-                      type="button"
-                      onClick={() => onSelect(slot, card)}
-                      className="absolute top-0 left-0 flex w-full items-center gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 px-3 py-2 text-left transition-colors duration-150 hover:border-brass/40"
-                      style={{ transform: `translateY(${virtualItem.start}px)` }}
-                    >
-                      <Card
-                        type={card.category}
-                        rarity={card.rarity}
-                        name={card.nom}
-                        score={card.score}
-                        refCode={card.refCode}
-                        blasonUrl={card.blasonUrl}
-                        blasonCredit={card.blasonCredit}
-                        locked={card.locked}
-                        variant="compact"
-                        decorative
-                        className="w-14 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
-                        <div className="mt-0.5 flex items-center gap-2">
-                          <p className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
-                            {CATEGORY_LABELS[card.category]} · {card.refCode}
-                          </p>
-                          {row.count > 1 ? (
-                            <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass">
-                              {exemplairesMark(row.count)}
-                            </span>
-                          ) : null}
-                          {row.compatible ? (
-                            <span
-                              title={reason}
-                              className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass"
-                            >
-                              {TABLEAU.compatible}
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <RaritySeal rarity={card.rarity} size={18} />
-                        <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">
-                          {scoreFormatter.format(card.score)}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+    <Sheet
+      onClose={onClose}
+      labelledBy={titleId}
+      motion="rise"
+      grip
+      containerClassName="fixed inset-0 z-40"
+      panelClassName="fixed inset-x-0 bottom-0 z-40 flex max-h-[76vh] flex-col rounded-t-panel border-t border-brass/30 bg-cabinet-raised p-5 shadow-lifted md:left-[232px]"
+      header={(close) => (
+        <div className="flex items-start justify-between gap-4">
+          <h2 id={titleId} className="font-display text-xl text-vellum">
+            {drawerTitleLabel(TABLEAU_SLOT_LABELS[slot])}
+          </h2>
+          <button
+            type="button"
+            onClick={close}
+            aria-label={TABLEAU.drawerClose}
+            className="rounded-[2px] border border-veil px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+          >
+            {TABLEAU.drawerClose}
+          </button>
         </div>
+      )}
+    >
+      <div className="mt-4 border-b border-veil pb-4">
+        <TextField
+          label={TABLEAU.searchLabel}
+          placeholder={TABLEAU.searchPlaceholder}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          tone="dark"
+        />
+        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+          {resultsLabel(rows.length)}
+        </p>
+        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
+          {considered
+            ? compatibleCount === 0
+              ? TABLEAU.compatibilityNone
+              : TABLEAU.compatibilitySort
+            : TABLEAU.compatibilityRarityOnly}
+        </p>
       </div>
-    </OverlayPortal>
+
+      {rows.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-6 text-center">
+          <p className="font-display text-base italic text-vellum/60">{TABLEAU.noResults}</p>
+        </div>
+      ) : (
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto pt-3">
+          <div style={{ position: 'relative', height: rowVirtualizer.getTotalSize() }}>
+            {virtualItems.map((virtualItem) => {
+              const row = rows[virtualItem.index];
+              if (!row) return null;
+              const card = row.card;
+              return (
+                <button
+                  key={row.id}
+                  ref={rowVirtualizer.measureElement}
+                  data-index={virtualItem.index}
+                  type="button"
+                  onClick={() => onSelect(slot, card)}
+                  className="absolute top-0 left-0 flex w-full items-center gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 px-3 py-2 text-left transition-colors duration-150 hover:border-brass/40"
+                  style={{ transform: `translateY(${virtualItem.start}px)` }}
+                >
+                  <Card
+                    type={card.category}
+                    rarity={card.rarity}
+                    name={card.nom}
+                    score={card.score}
+                    refCode={card.refCode}
+                    blasonUrl={card.blasonUrl}
+                    blasonCredit={card.blasonCredit}
+                    locked={card.locked}
+                    variant="compact"
+                    decorative
+                    className="w-14 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <p className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
+                        {CATEGORY_LABELS[card.category]} · {card.refCode}
+                      </p>
+                      {row.count > 1 ? (
+                        <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass">
+                          {exemplairesMark(row.count)}
+                        </span>
+                      ) : null}
+                      {row.compatible ? (
+                        <span
+                          title={reason}
+                          className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass"
+                        >
+                          {TABLEAU.compatible}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <RaritySeal rarity={card.rarity} size={18} />
+                    <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">
+                      {scoreFormatter.format(card.score)}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </Sheet>
   );
 }
 

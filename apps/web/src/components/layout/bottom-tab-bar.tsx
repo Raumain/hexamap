@@ -1,7 +1,7 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useSessionState } from '../../lib/session';
-import { MoreSheet } from './more-sheet';
+import { MoreSheet, type MoreSheetHandle } from './more-sheet';
 import { isNavItemActive, isSecondaryRoom, MORE_SHEET, PRIMARY_NAV } from './nav-items';
 
 function TabGlyph({ path, strokeWidth = 1.3 }: { path: string; strokeWidth?: number }) {
@@ -28,6 +28,7 @@ export function BottomTabBar() {
   const sessionState = useSessionState();
   const [open, setOpen] = useState(false);
   const plusRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<MoreSheetHandle>(null);
 
   function close() {
     setOpen(false);
@@ -72,7 +73,7 @@ export function BottomTabBar() {
             type="button"
             aria-haspopup="dialog"
             aria-expanded={open}
-            onClick={() => (open ? close() : setOpen(true))}
+            onClick={() => (open ? sheetRef.current?.requestClose() : setOpen(true))}
             className={[
               'press active:bg-cabinet-sunk relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 px-1 pb-1.5 pt-2',
               secondaryActive ? 'text-brass' : 'text-vellum/70',
@@ -89,7 +90,7 @@ export function BottomTabBar() {
         ) : null}
       </nav>
 
-      {open ? <MoreSheet pathname={pathname} onClose={close} /> : null}
+      {open ? <MoreSheet ref={sheetRef} pathname={pathname} onClose={close} /> : null}
     </>
   );
 }
