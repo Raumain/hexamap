@@ -17,7 +17,8 @@
     "start": "bun dist/index.js",
     "typecheck": "tsc --noEmit",
     "auth:generate": "bunx auth@latest generate --adapter kysely",
-    "vapid:generate": "bun src/scripts/vapid.ts"
+    "vapid:generate": "bun src/scripts/vapid.ts",
+    "backfill:renovation": "bun src/scripts/backfill-renovation.ts"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
