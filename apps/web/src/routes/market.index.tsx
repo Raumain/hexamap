@@ -2,7 +2,8 @@ import type { Category, Rarity } from '@hexamap/shared';
 import { CATEGORY, RARITY, RARITY_LABELS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
 import { RarityBadge } from '../components/ui/rarity-badge';
@@ -81,6 +82,8 @@ function MarketBody({ userId }: { userId: string }) {
   const [category, setCategory] = useState<Category | ''>('');
   const [rarity, setRarity] = useState<Rarity | ''>('');
   const [offset, setOffset] = useState(0);
+  const [buyTarget, setBuyTarget] = useState<MarketListing | null>(null);
+  const buyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const limit = 20;
 
   const filters: MarketFilters = {
@@ -95,6 +98,7 @@ function MarketBody({ userId }: { userId: string }) {
   const buyMutation = useMutation({
     mutationFn: buyListing,
     onSuccess: () => {
+      setBuyTarget(null);
       void queryClient.invalidateQueries({ queryKey: marketListingsQueryKey });
       void queryClient.invalidateQueries({ queryKey: myListingsQueryKey });
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
@@ -103,6 +107,12 @@ function MarketBody({ userId }: { userId: string }) {
       void queryClient.invalidateQueries({ queryKey: sessionQueryKey });
     },
   });
+
+  const handleBuyOpenChange = useCallback((next: boolean) => {
+    if (!next) {
+      setBuyTarget(null);
+    }
+  }, []);
 
   if (listingsQuery.isPending) {
     return <p className="text-sm text-vellum/70">{MARKET.loading}</p>;
@@ -199,7 +209,7 @@ function MarketBody({ userId }: { userId: string }) {
         </div>
       </div>
 
-      {buyMutation.error ? (
+      {buyMutation.error && buyTarget === null ? (
         <div role="alert" className="text-sm text-danger">
           {marketErrorMessage(buyMutation.error)}
         </div>
@@ -212,10 +222,28 @@ function MarketBody({ userId }: { userId: string }) {
             listing={listing}
             isOwn={listing.seller.id === userId}
             buyPending={buyMutation.isPending && buyMutation.variables === listing.id}
-            onBuy={() => buyMutation.mutate(listing.id)}
+            onBuy={(trigger) => {
+              buyMutation.reset();
+              buyTriggerRef.current = trigger;
+              setBuyTarget(listing);
+            }}
           />
         ))}
       </ul>
+
+      <ConfirmBuyDialog
+        open={buyTarget !== null}
+        listing={buyTarget}
+        pending={buyMutation.isPending}
+        error={buyMutation.error ? marketErrorMessage(buyMutation.error) : null}
+        triggerRef={buyTriggerRef}
+        onConfirm={() => {
+          if (buyTarget !== null) {
+            buyMutation.mutate(buyTarget.id);
+          }
+        }}
+        onOpenChange={handleBuyOpenChange}
+      />
     </div>
   );
 }
@@ -258,7 +286,7 @@ interface ListingCardProps {
   listing: MarketListing;
   isOwn: boolean;
   buyPending: boolean;
-  onBuy: () => void;
+  onBuy: (trigger: HTMLButtonElement) => void;
 }
 
 function ListingCard({ listing, isOwn, buyPending, onBuy }: ListingCardProps) {
@@ -326,7 +354,7 @@ function ListingCard({ listing, isOwn, buyPending, onBuy }: ListingCardProps) {
         ) : (
           <button
             type="button"
-            onClick={onBuy}
+            onClick={(event) => onBuy(event.currentTarget)}
             disabled={buyPending}
             aria-busy={buyPending || undefined}
             aria-label={`${MARKET.buy} ${listing.card.nom}`}
