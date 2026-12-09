@@ -5,6 +5,46 @@
 
 ---
 
+# L'achat du Comptoir se confirme
+
+**Statut : livré sur `feat/market-confirmation-achat` (depuis `main`), PR #127 vers `main`.**
+L'achat partait au premier clic sur
+« Acquérir » : un appui par erreur débitait le solde sans retour. Le clic ouvre désormais une
+feuille de confirmation ; seul le bouton « Acheter » de cette feuille envoie la requête.
+
+| Lot | Objet | Fichiers |
+| --- | --- | --- |
+| 1 | la feuille de confirmation | `apps/web/src/components/market/confirm-buy-dialog.tsx` (neuf) |
+| 2 | le câblage | `apps/web/src/routes/market.index.tsx` (`buyTarget`, `buyTriggerRef`, `handleBuyOpenChange`, `onBuy(trigger)`) |
+| 3 | les libellés | `apps/web/src/content/market.ts` (`buyConfirm*`, `priceLabel`, `pointsLabel`) |
+| 4 | le banc | `packages/e2e/tests/market-buy.spec.ts` (neuf), `packages/e2e/tests/mobile.spec.ts` (double-appui rejoué à travers la feuille) |
+
+**La feuille.** `OverlayPortal`, `role="dialog"`, `aria-modal="true"`, titre et avertissement liés
+par `useId` (`aria-labelledby` / `aria-describedby`), fermeture par « Annuler », `Escape` et clic
+sur le fond. Le focus initial va sur **« Annuler »**, jamais sur l'achat : un
+Entrée réflexe ne doit pas débiter le solde ; à la fermeture, il revient au bouton « Acquérir »
+d'origine (la ref de la route, ou l'élément actif capturé à l'ouverture, un appui tactile ne
+focalisant pas toujours le bouton). Pendant la requête, les deux boutons sont désactivés, l'achat
+porte `aria-busy` et affiche « Achat… ». Un échec laisse la feuille ouverte et affiche
+`marketErrorMessage` **dans** la feuille ; le bandeau global ne sert plus qu'une fois la feuille
+refermée. Aucune couleur littérale : uniquement les jetons (`cabinet`, `vellum`, `brass`, `danger`).
+
+**Mesures, dans Docker.** `bun run lint` vert (458 fichiers), `bun run typecheck` vert sur les six
+workspaces, `bun run --cwd apps/web build` vert (API, web, service worker, PWA), `bun test
+packages/spec` **896 pass / 0 fail** sur 57 fichiers (6 456 `expect()`, p95 du résumé d'Atlas
+103,8 ms pour 200 ms). Banc E2E ciblé sur base neuve (`down -v`, `up -d --build`), **3 cas, 0
+échec** : le cas neuf `market-buy.spec.ts` et le double-appui de `mobile.spec.ts`, rejoué à travers
+la feuille, sur `Pixel 7` et `iPhone 13`.
+
+**Vérification visuelle (règle 10).** La capture du cas neuf,
+`packages/e2e/test-results/market-buy-…/confirmer-achat-1280.png`, a été relue : titre, rappel de
+la carte (nom, catégorie et code, sceau Rare, score), prix « 421 écus » en laiton, avertissement,
+« Annuler » et « Acheter », fond voilé, aucun débordement à 1280 px. Aucune capture à 390 px n'a
+été prise : le banc mobile exécute le double-appui, pas la feuille, et la feuille est en
+`max-w-md` + `p-4`, donc plus étroite que la fenêtre à 390 px par construction.
+
+---
+
 # Correctif — Les arrondissements PLM sont une seule commune
 
 **Statut : livré sur `fix/import-plm-arrondissements` (depuis `main`, `3d3a175`).**
@@ -509,6 +549,54 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 ---
 
 # Journal
+
+### 2026-12-09 — L'achat du Comptoir passe par une confirmation
+
+Arbre `main`, lot livré sur `feat/market-confirmation-achat` ; le découpage appartient au titulaire.
+
+**Le défaut.** `onBuy` appelait `buyMutation.mutate(listing.id)` directement : le premier appui sur
+« Acquérir » débitait le solde et transférait la carte, sans retour. Un achat par erreur était
+irréversible, et le seul rempart était un second clic impossible.
+
+**La feuille.** `components/market/confirm-buy-dialog.tsx` reprend le motif de `propose-trade`
+(`OverlayPortal`, `role="dialog"`, `aria-modal`, `aria-labelledby`/`aria-describedby` par `useId`,
+`Escape` dans un `useEffect`, focus rendu à la fermeture). Deux écarts voulus : le **focus initial
+va sur « Annuler »** — un Entrée réflexe ne doit pas acheter —, et la fermeture rend le focus au
+bouton déclencheur, capté par une ref posée dans la route (`onBuy(trigger)` transmet
+`event.currentTarget`, un appui tactile ne focalisant pas toujours le bouton). L'erreur de la
+mutation s'affiche **dans** la feuille (`role="alert"`, `marketErrorMessage`) ; le bandeau global de
+la salle ne réapparaît qu'une fois la feuille refermée, pour ne pas doubler l'annonce aux lecteurs
+d'écran.
+
+**Aucun texte en dur.** Cinq clés et un formateur ajoutés à `MARKET` (`buyConfirmTitle`,
+`buyConfirmWarning`, `buyConfirmConfirm`, `buyConfirmCancel`, `priceLabel`, `pointsLabel`). Une
+sixième, `buyConfirmClose`, a été retirée avec son bouton « Fermer » : il faisait doublon avec
+« Annuler » et n'ajoutait rien, le dialogue se fermant déjà par « Annuler », `Escape` et le clic sur
+le fond. Aucune couleur littérale : `cabinet`, `vellum`, `brass`, `danger`, `shadow-lifted`.
+
+**Le banc : la fixture n'est pas touchée.** `market-fixture.ts` ne porte qu'**une** annonce, que le
+cas « double-appui » consomme déjà (route réelle, achat possible dès que le solde le permet) ;
+l'ajouter au fixture aurait fait disputer une seule ligne à deux cas parallèles. `market-buy.spec.ts`
+sème donc sa propre annonce du vendeur E2E (prix 421, nettoyage des restes puis insertion),
+crédite l'acheteur du **prix exact** et restaure son solde au teardown ; il n'écrit aucun
+référentiel. Il asserte les quatre temps : le clic ouvre la feuille **sans requête** et le focus est
+sur « Annuler », « Annuler » ferme et rend le focus, `Escape` ferme sans acheter, puis « Acheter »
+envoie exactement une requête et l'annonce quitte la salle. `mobile.spec.ts` a été **réécrit** sans
+être relâché : il ouvre la feuille, vérifie que `buyCalls` vaut 0 à l'ouverture, puis double-clique
+le bouton d'achat de la feuille (`/Acheter|Achat…/`, puisque son libellé change pendant l'attente)
+et exige `buyCalls === 1`.
+
+**Mesuré dans Docker.** `lint` vert (458 fichiers, après un premier passage rouge sur un seul
+retour à la ligne de `market-buy.spec.ts`), `typecheck` vert sur les six workspaces, `build` web vert
+(API, web, service worker, PWA), `bun test packages/spec` **896 pass / 0 fail** (57 fichiers,
+6 456 `expect()`, p95 du résumé d'Atlas 103,8 ms). Banc E2E ciblé sur base neuve (`down -v`,
+`up -d --build`) : **3 cas, 0 échec, 0 instable** (chromium 1, Pixel 7 1, iPhone 13 1).
+
+**Ce qui n'est pas fait.** Le banc E2E **complet** n'a pas été rejoué, seul le sous-ensemble marché
+(3 cas) l'a été ; le changement ne touche ni requête, ni donnée, ni route d'API, et le double-appui
+couvre le seul cas voisin. Aucune capture à 390 px de la feuille : la feuille est en `max-w-md` et
+`p-4`, donc plus étroite que la fenêtre à 390 px, et le banc mobile n'ouvre pas la feuille.
+
 
 ### 2026-12-08 — Retours du 2026-12-08 · angles et libellés
 

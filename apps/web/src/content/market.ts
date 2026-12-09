@@ -13,6 +13,10 @@ export function balanceLabel(balance: number): string {
   return priceLabel(balance);
 }
 
+export function pointsLabel(score: number): string {
+  return `${priceFormatter.format(score)} pts`;
+}
+
 export function listingsCountLabel(shown: number, total: number): string {
   const shownText = shown === 1 ? '1 annonce affichée' : `${shown} annonces affichées`;
   const totalText = total === 1 ? '1 annonce' : `${total} annonces`;
@@ -34,6 +38,11 @@ export const MARKET = {
   allValues: 'Toutes',
   buy: 'Acquérir',
   buying: 'Achat…',
+  buyConfirmTitle: "Confirmer l'achat",
+  buyConfirmWarning: 'Cette action débitera votre solde et ne peut pas être annulée.',
+  buyConfirmConfirm: 'Acheter',
+  buyConfirmCancel: 'Annuler',
+  priceLabel: 'Prix',
   ownListing: 'Votre annonce',
   previous: 'Précédent',
   next: 'Suivant',
