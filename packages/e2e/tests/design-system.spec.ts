@@ -658,7 +658,10 @@ async function openSlotDrawer(page: Page): Promise<void> {
     .or(page.getByRole('button', { name: 'Modifier' }))
     .first();
   await trigger.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  // L'entrée dure 240 ms : le tiroir doit être au repos avant d'être mesuré.
+  await expect.poll(() => dialog.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
 }
 
 test('design system — main ne conserve aucun transform après l’entrée en salle', async ({

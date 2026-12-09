@@ -59,6 +59,9 @@ async function openShare(page: Page): Promise<Locator> {
 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  // La modale apparaît en fondu (200 ms, sans `transform`) : on attend la fin du
+  // fondu avant de mesurer une boîte.
+  await expect.poll(() => dialog.evaluate((node) => getComputedStyle(node).opacity)).toBe('1');
   await expect(dialog.getByRole('heading', { level: 2, name: MODAL_TITLE })).toBeVisible();
   return dialog;
 }
