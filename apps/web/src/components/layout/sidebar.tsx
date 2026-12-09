@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { CURRENCY, priceLabel } from '../../content/market';
+import { accountProfileQueryOptions } from '../../lib/account';
 import { signOut } from '../../lib/auth';
 import { useInvalidateSession, useSessionState } from '../../lib/session';
+import { PlayerName } from '../ui/player-name';
 import { HexSeal } from './hex-seal';
 import { ACCOUNT_NAV, isNavItemActive, PRIMARY_NAV, SECONDARY_NAV } from './nav-items';
 import { NotificationBell } from './notification-bell';
@@ -33,6 +36,12 @@ export function Sidebar() {
   const invalidateSession = useInvalidateSession();
   // Une session non vérifiée n'est pas une session absente : seul `authenticated` rend un utilisateur.
   const user = sessionState.status === 'authenticated' ? sessionState.user : undefined;
+  // Même requête que la salle du Compte : la clé est partagée, la pastille suit
+  // le titre sans ouvrir un appel dédié au rail.
+  const profileQuery = useQuery({
+    ...accountProfileQueryOptions(),
+    enabled: user !== undefined,
+  });
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-veil bg-cabinet-raised pl-[env(safe-area-inset-left)] md:flex">
@@ -131,9 +140,11 @@ export function Sidebar() {
               </span>
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="truncate font-display text-[13px] text-vellum/75">
-                {user.pseudo ?? user.name}
-              </span>
+              <PlayerName
+                className="min-w-0 truncate font-display text-[13px] text-vellum/75"
+                pseudo={user.pseudo ?? user.name}
+                title={profileQuery.data?.title ?? null}
+              />
               <button
                 type="button"
                 onClick={async () => {

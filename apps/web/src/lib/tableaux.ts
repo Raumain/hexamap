@@ -9,6 +9,7 @@ import { hasConstrainingSelection, TABLEAU_SLOTS } from '@hexamap/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from './api';
 import type { CollectionCard } from './collection';
+import type { UnlockedSecret } from './secrets';
 import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
@@ -85,6 +86,8 @@ export interface CreatedTableau {
   };
   alignment: TableauAlignment;
   total: number;
+  /** Les secrets débloqués par **cette** écriture ; vide si rien de neuf. */
+  unlocked: UnlockedSecret[];
 }
 
 export interface CreateTableauInput {

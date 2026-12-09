@@ -14,7 +14,7 @@ export interface ArchiveWinner {
   rank: number;
   score: number;
   tableauId: string | null;
-  player: { id: string; pseudo: string; profilePublic: boolean };
+  player: { id: string; pseudo: string; profilePublic: boolean; title: string | null };
   cards: PalmaresCard[];
 }
 

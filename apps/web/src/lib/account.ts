@@ -108,6 +108,8 @@ export async function deleteAccount(input: AccountDeletionInput): Promise<Accoun
 export interface AccountProfile {
   readonly bio: string | null;
   readonly profilePublic: boolean;
+  /** Le titre choisi, résolu en libellé par le serveur ; `null` si aucun. */
+  readonly title: string | null;
 }
 
 export interface AccountProfileInput {
@@ -122,7 +124,11 @@ export async function saveAccountProfile(input: AccountProfileInput): Promise<Ac
   });
   if (error) throwAccountError(error);
   if (data && typeof data === 'object' && 'profile' in data) {
-    return { bio: data.profile.bio, profilePublic: data.profile.profilePublic };
+    return {
+      bio: data.profile.bio,
+      profilePublic: data.profile.profilePublic,
+      title: data.profile.title,
+    };
   }
   throwAccountError(data);
 }
@@ -138,7 +144,11 @@ async function fetchAccountProfile(): Promise<AccountProfile> {
   const { data, error } = await api.api.v1.profile.get();
   if (error) throwAccountError(error);
   if (data && typeof data === 'object' && 'profile' in data) {
-    return { bio: data.profile.bio, profilePublic: data.profile.profilePublic };
+    return {
+      bio: data.profile.bio,
+      profilePublic: data.profile.profilePublic,
+      title: data.profile.title,
+    };
   }
   throwAccountError(data);
 }

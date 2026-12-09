@@ -5,8 +5,10 @@ import { Button } from '../components/button';
 import { ChargesMeter } from '../components/charges-meter';
 import { FormError } from '../components/form-error';
 import { Card } from '../components/ui/Card';
+import { PlayerName } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { CHARGES, scrapesLabel, TICKET } from '../content/tickets';
+import { accountProfileQueryOptions } from '../lib/account';
 import { chargesQueryKey, chargesQueryOptions } from '../lib/charges';
 import { useSessionState } from '../lib/session';
 import {
@@ -77,6 +79,12 @@ const CABINET_FACTS: { label: string; value: string }[] = [
 
 function DashboardPage() {
   const session = useSessionState();
+  // La même requête que la salle du Compte et le rail : la clé est partagée, et
+  // elle ne part qu'une fois la session établie.
+  const profileQuery = useQuery({
+    ...accountProfileQueryOptions(),
+    enabled: session.status === 'authenticated',
+  });
 
   if (session.status === 'loading') {
     return (
@@ -115,7 +123,12 @@ function DashboardPage() {
             épingler dans votre cadastre.
           </p>
           <h2 className="mt-5 font-display text-lg italic text-vellum/80">
-            Bienvenue, {user.pseudo}.
+            Bienvenue,{' '}
+            <PlayerName
+              pseudo={user.pseudo ?? user.name}
+              title={profileQuery.data?.title ?? null}
+            />
+            .
           </h2>
           <div className="mt-7">
             <CurrentTicketCta />

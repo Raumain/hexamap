@@ -5,6 +5,7 @@ import { useSeoHead } from '../components/seo-head';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
+import { ProfileTitle } from '../components/ui/profile-title';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   BADGE_METAL_ORDER,
@@ -128,9 +129,12 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           </button>
         </div>
 
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {player.displayName}
-        </h1>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
+            {player.displayName}
+          </h1>
+          {player.title ? <ProfileTitle title={player.title} /> : null}
+        </div>
         <div className="brass-rule mt-5 w-24" />
         <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
           {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}

@@ -5,6 +5,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
+import { PlayerName as NameWithTitle } from '../components/ui/player-name';
 import {
   PALMARES_ARCHIVES,
   palmaresArchiveWeekLabel,
@@ -148,13 +149,13 @@ function PlayerName({ player }: { player: ArchiveWinner['player'] }) {
   const className =
     'inline-flex min-h-11 items-center font-display text-lg text-brass transition-colors duration-150 hover:text-brass-pale';
 
-  if (player.profilePublic) {
-    return (
-      <Link to="/players/$playerId" params={{ playerId: player.id }} className={className}>
-        {player.pseudo}
-      </Link>
-    );
-  }
+  const pseudo = player.profilePublic ? (
+    <Link to="/players/$playerId" params={{ playerId: player.id }} className={className}>
+      {player.pseudo}
+    </Link>
+  ) : (
+    <span className={className}>{player.pseudo}</span>
+  );
 
-  return <span className={className}>{player.pseudo}</span>;
+  return <NameWithTitle pseudo={pseudo} title={player.title} />;
 }

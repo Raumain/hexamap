@@ -15,6 +15,7 @@ import { ProposeTrade } from '../components/trade/propose-trade';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
+import { PlayerName } from '../components/ui/player-name';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { CARD_DETAIL, CARD_SOURCE_LABELS, editionNote, stateLabel } from '../content/card-detail';
@@ -625,16 +626,24 @@ function BuyPanel({
         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
           {CARD_DETAIL.sellerLabel} ·{' '}
           {viewerId && card.owner.id !== viewerId ? (
-            <Link
-              to="/players/$playerId"
-              params={{ playerId: card.owner.id }}
-              aria-label={`Voir la vitrine de ${card.owner.pseudo ?? CARD_DETAIL.anonymous}`}
-              className="text-brass underline underline-offset-4 transition-colors duration-150 hover:text-brass-pale"
-            >
-              {card.owner.pseudo ?? CARD_DETAIL.anonymous}
-            </Link>
+            <PlayerName
+              pseudo={
+                <Link
+                  to="/players/$playerId"
+                  params={{ playerId: card.owner.id }}
+                  aria-label={`Voir la vitrine de ${card.owner.pseudo ?? CARD_DETAIL.anonymous}`}
+                  className="text-brass underline underline-offset-4 transition-colors duration-150 hover:text-brass-pale"
+                >
+                  {card.owner.pseudo ?? CARD_DETAIL.anonymous}
+                </Link>
+              }
+              title={card.owner.title}
+            />
           ) : (
-            (card.owner.pseudo ?? CARD_DETAIL.anonymous)
+            <PlayerName
+              pseudo={card.owner.pseudo ?? CARD_DETAIL.anonymous}
+              title={card.owner.title}
+            />
           )}
         </p>
       </div>
