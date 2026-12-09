@@ -603,12 +603,20 @@ test('market — un double-appui n’achète qu’une fois', async ({ page }) =>
   ).toBeVisible();
 
   const first = buy.first();
+  // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
+  // part au serveur.
   await first.click();
-  // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
-  await first.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+  const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
+  await expect(dialog).toBeVisible();
+  expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
 
-  const busy = await first.getAttribute('aria-busy');
-  const disabled = await first.isDisabled();
+  const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
+  await confirm.click();
+  // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
+  await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+
+  const busy = await confirm.getAttribute('aria-busy');
+  const disabled = await confirm.isDisabled();
   expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
   expect(buyCalls).toBe(1);
 });
