@@ -20,7 +20,9 @@
     "test:spec": "bun test packages/spec/src && bun test packages/spec/perf",
     "ci:check": "bun run scripts/ci-check.ts",
     "db:migrate": "bun run --cwd packages/db migrate",
-    "db:types": "bun run --cwd packages/db codegen"
+    "db:types": "bun run --cwd packages/db codegen",
+    "docs:index": "bun run scripts/docs-index.ts",
+    "docs:check": "bun run scripts/docs-index.ts --check"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

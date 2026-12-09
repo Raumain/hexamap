@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "instructions": [".docs/01-architecture.md", ".docs/02-database.md", ".docs/03-active-task.md"],
+  "instructions": [".docs/INDEX.md", ".docs/03-active-task.md"],
   "watcher": {
     "ignore": [
       "node_modules/**",

@@ -3,7 +3,7 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-12-04 (parrainage : `user_referral_codes`, `referrals`).
+> Dernière mise à jour : 2026-12-09 (types Kysely remplacés par un renvoi à `schema.ts`).
 
 ---
 
@@ -1084,380 +1084,31 @@ $$;
 
 ## 6. Types Kysely
 
-Source : `packages/db/src/schema.ts`. Ce fichier doit rester le miroir exact du SQL ci-dessus.
+Les types vivent dans **`packages/db/src/schema.ts`**, et nulle part ailleurs. Ce chapitre était leur
+**copie intégrale** ; il a été retiré le 2026-12-09 parce qu'une copie ne peut que diverger — `tsc`
+refuse déjà une table absente de `Database`, et Kysely n'accepte aucune colonne inventée.
 
-```ts
-import type { Generated } from 'kysely';
+Trois formes d'une même vérité, chacune avec son rôle :
 
-export type Rarity =
-  | 'COMMUNE'
-  | 'INHABITUELLE'
-  | 'RARE'
-  | 'EPIQUE'
-  | 'LEGENDAIRE'
-  | 'MYTHIQUE';
+| Forme | Rôle | Fait foi pour |
+| :--- | :--- | :--- |
+| §4 et §5 de ce document | contrat de conception, écrit **avant** la migration | décider |
+| `packages/db/migrations/*` | forme exécutable, appliquée par `db:prepare` | la base |
+| `packages/db/src/schema.ts` | forme typée, lue par Kysely | le compilateur |
 
-export type CardCategory = 'REGION' | 'DEPARTEMENT' | 'COMMUNE' | 'RUE';
-export type TicketStatus = 'ACTIVE' | 'EXHAUSTED' | 'EXPIRED';
-export type MarketStatus = 'OPEN' | 'SOLD' | 'CANCELLED';
-export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
-export type FriendshipStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
-
-export interface UserTable {
-  id: string;
-  name: string;
-  email: string;
-  emailVerified: boolean;
-  image: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-  pseudo: string | null;
-  currency: number | null;
-}
-
-export interface SessionTable {
-  id: string;
-  expiresAt: Date;
-  token: string;
-  createdAt: Date;
-  updatedAt: Date;
-  ipAddress: string | null;
-  userAgent: string | null;
-  userId: string;
-}
-
-export interface AccountTable {
-  id: string;
-  accountId: string;
-  providerId: string;
-  userId: string;
-  accessToken: string | null;
-  refreshToken: string | null;
-  idToken: string | null;
-  accessTokenExpiresAt: Date | null;
-  refreshTokenExpiresAt: Date | null;
-  scope: string | null;
-  password: string | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface VerificationTable {
-  id: string;
-  identifier: string;
-  value: string;
-  expiresAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface RateLimitTable {
-  id: string;
-  key: string;
-  count: number;
-  lastRequest: string;
-}
-
-export interface GameConfigTable {
-  key: string;
-  value: unknown;
-  updated_at: Generated<Date>;
-}
-
-export interface UserCardTable {
-  id: Generated<string>;
-  user_id: string;
-  category: CardCategory;
-  ref_code: string;
-  rarity: Rarity;
-  score: number;
-  acquired_at: Generated<Date>;
-  source: Generated<CardSource>;
-  locked: Generated<boolean>;
-}
-
-export interface TicketTable {
-  id: Generated<string>;
-  user_id: string;
-  status: Generated<TicketStatus>;
-  grid: unknown;
-  treasure_index: number;
-  scrapes_remaining: Generated<number>;
-  renovation_pending: Generated<boolean>;
-  created_at: Generated<Date>;
-  expires_at: Date | null;
-}
-
-export interface TicketRevealTable {
-  ticket_id: string;
-  cell_index: number;
-  card_user_id: string | null;
-  distance: number;
-  revealed_at: Generated<Date>;
-}
-
-export interface TableauTable {
-  id: Generated<string>;
-  user_id: string;
-  name: Generated<string>;
-  region_card_id: string | null;
-  departement_card_id: string | null;
-  commune_card_id: string | null;
-  rue_card_id: string | null;
-  /** `Generated` parce que la colonne porte un défaut SQL (`0`) : Kysely autorise l'omission. */
-  score: Generated<number>;
-  created_at: Generated<Date>;
-}
-
-export interface MarketListingTable {
-  id: Generated<string>;
-  seller_id: string;
-  user_card_id: string;
-  price: number;
-  status: Generated<MarketStatus>;
-  created_at: Generated<Date>;
-  sold_at: Date | null;
-  buyer_id: string | null;
-}
-
-export interface CurrencyLedgerTable {
-  id: Generated<string>;
-  user_id: string;
-  delta: number;
-  reason: string;
-  created_at: Generated<Date>;
-}
-
-export interface UserScratchChargeTable {
-  user_id: string;
-  charges: number;
-  last_regen_at: Generated<Date>;
-  /** Contrat `0025` — seau bonus : hors plafond, hors régénération, consommé avant `charges`. */
-  bonus_charges: Generated<number>;
-}
-
-export interface UserAchievementTable {
-  user_id: string;
-  achievement_key: string;
-  unlocked_at: Generated<Date>;
-}
-
-export interface FriendshipTable {
-  requester_id: string;
-  addressee_id: string;
-  status: Generated<FriendshipStatus>;
-  created_at: Generated<Date>;
-  responded_at: Date | null;
-}
-
-export interface BlockTable {
-  blocker_id: string;
-  blocked_id: string;
-  created_at: Generated<Date>;
-}
-
-export interface UserProfileTable {
-  user_id: string;
-  bio: string | null;
-  profile_public: Generated<boolean>;
-  updated_at: Generated<Date>;
-}
-
-export type NotificationKind =
-  | 'FRIEND_REQUEST'
-  | 'FRIEND_ACCEPTED'
-  | 'ACHIEVEMENT'
-  | 'MARKET_SOLD'
-  | 'MARKET_BOUGHT'
-  | 'TRADE_OFFER'
-  | 'TRADE_ACCEPTED'
-  | 'TRADE_DECLINED'
-  | 'TRADE_EXPIRED';
-
-export interface NotificationTable {
-  id: Generated<string>;
-  user_id: string;
-  kind: NotificationKind;
-  dedupe_key: string;
-  payload: unknown;
-  created_at: Generated<Date>;
-  read_at: Date | null;
-}
-
-export interface RefRegionTable {
-  code: string;
-  nom: string;
-  geom: unknown | null;
-  blason_url: string | null;
-  contour_url: string | null;
-  blason_credit: string | null;
-  path_d: string | null;
-  view_box: Generated<string>;
-}
-
-export interface RefDepartementTable {
-  code: string;
-  nom: string;
-  code_region: string;
-  population: number;
-  geom: unknown | null;
-  blason_url: string | null;
-  contour_url: string | null;
-  blason_credit: string | null;
-  path_d: string | null;
-  view_box: Generated<string>;
-}
-
-export interface RefCommuneTable {
-  code_insee: string;
-  nom: string;
-  code_departement: string;
-  code_region: string;
-  population: number;
-  latitude: number | null;
-  longitude: number | null;
-  rarete: Rarity;
-  score_base: number;
-  draw_bucket: Generated<number>;
-  geom: unknown | null;
-  blason_url: string | null;
-  contour_url: string | null;
-  blason_credit: string | null;
-  path_d: string | null;
-  view_box: Generated<string>;
-  code_postal: Generated<string | null>;
-}
-
-export interface RefOdonymeTable {
-  id: Generated<string>;
-  nom_normalise: string;
-  nom_affichage: string;
-  nb_communes: number;
-  rarete: Rarity;
-  score_base: number;
-  draw_bucket: Generated<number>;
-}
-
-export interface CommuneOdonymeTable {
-  code_insee: string;
-  odonyme_id: string;
-}
-
-export interface PushSubscriptionTable {
-  id: Generated<string>;
-  user_id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-  /** Jour UTC du dernier envoi, `YYYY-MM-DD` ; `null` tant qu'aucun envoi n'a eu lieu. */
-  last_sent_on: string | null;
-  /** Instant de régénération annoncé, pour ne pas réannoncer la même charge. */
-  last_notified_charge_at: Date | null;
-  last_sent_at: Date | null;
-  created_at: Generated<Date>;
-}
-
-export interface PushPreferencesTable {
-  user_id: string;
-  quiet_start: Generated<number>;
-  quiet_end: Generated<number>;
-  updated_at: Generated<Date>;
-}
-
-export type PalmaresPeriodKind = 'WEEK' | 'DAY';
-export type BadgeKey = 'OR' | 'ARGENT' | 'BRONZE';
-
-/** Contrat `0025` — registre des compositions, par joueur. */
-export interface TableauCompositionTable {
-  user_id: string;
-  signature: string;
-  composition: unknown;
-  first_submitted_at: Generated<Date>;
-  last_submitted_at: Generated<Date>;
-  last_crowned_period: string | null;
-}
-
-/** Contrat `0025` — idempotence du règlement et palmarès des périodes closes. */
-export interface PalmaresSettlementTable {
-  period_kind: PalmaresPeriodKind;
-  period_label: string;
-  settled_at: Generated<Date>;
-  winners: unknown;
-}
-
-/** Contrat `0025` — un badge par joueur et par période. */
-export interface UserBadgeTable {
-  user_id: string;
-  period_kind: PalmaresPeriodKind;
-  period_label: string;
-  badge_key: BadgeKey;
-  source_tableau_id: string | null;
-  source_card_id: string | null;
-  earned_at: Generated<Date>;
-}
-
-/** Contrat `0026` — un code de partage unique par joueur, créé paresseusement. */
-export interface UserReferralCodeTable {
-  user_id: string;
-  code: string;
-  created_at: Generated<Date>;
-}
-
-/** Contrat `0026` — un filleul n'a qu'un parrain ; `rewarded_at` porte l'idempotence. */
-export interface ReferralTable {
-  referred_id: string;
-  referrer_id: string;
-  code: string;
-  created_at: Generated<Date>;
-  qualified_at: Date | null;
-  rewarded_at: Date | null;
-}
-
-export interface Database {
-  user: UserTable;
-  session: SessionTable;
-  account: AccountTable;
-  verification: VerificationTable;
-  rateLimit: RateLimitTable;
-  game_config: GameConfigTable;
-  user_cards: UserCardTable;
-  tickets: TicketTable;
-  ticket_reveals: TicketRevealTable;
-  tableaux: TableauTable;
-  market_listings: MarketListingTable;
-  currency_ledger: CurrencyLedgerTable;
-  user_scratch_charges: UserScratchChargeTable;
-  user_achievements: UserAchievementTable;
-  friendships: FriendshipTable;
-  blocks: BlockTable;
-  user_profiles: UserProfileTable;
-  ref_regions: RefRegionTable;
-  ref_departements: RefDepartementTable;
-  ref_communes: RefCommuneTable;
-  ref_odonymes: RefOdonymeTable;
-  commune_odonymes: CommuneOdonymeTable;
-  push_subscriptions: PushSubscriptionTable;
-  push_preferences: PushPreferencesTable;
-  notifications: NotificationTable;
-  tableau_compositions: TableauCompositionTable;
-  palmares_settlements: PalmaresSettlementTable;
-  user_badges: UserBadgeTable;
-  user_referral_codes: UserReferralCodeTable;
-  referrals: ReferralTable;
-}
-```
-
-> `bigserial` est typé `Generated<string>` car le driver `pg` renvoie les `int8` en chaîne. Ne pas les convertir en `number` sans configuration explicite.
-
----
+Une règle que la copie portait et qui n'existe nulle part ailleurs est conservée ici :
+`bigserial` est typé `Generated<string>`, parce que le driver `pg` rend les `int8` en chaîne. Ne pas
+les convertir en `number` sans configuration explicite.
 
 ## 7. Invariants et requêtes de référence
 
 ### 7.1 Invariants
 
-- Un utilisateur a au plus **un ticket `ACTIVE`** (index unique partiel).
-- `treasure_index ∈ [0, 15]`.
-- `distance = |L1 - L2| + |C1 - C2| ∈ [0, 6]`.
+Ce que le schéma garantit déjà — index uniques partiels, `CHECK`, clés primaires, triggers de
+`0014_ref_integrity` — vit dans le DDL du §4 et du §5 et n'est pas répété ici. Ne restent que les
+règles qu'**aucune contrainte SQL ne peut exprimer** : transaction, ordre, idempotence, sémantique
+d'un horodatage.
+
 - **Le score d'un tableau est figé à chaque écriture** dans `tableaux.score` : `POST`, `PATCH` et
   la fonte de L'Atelier appellent `evaluateTableau` une seule fois, dans leur transaction. Aucune
   lecture ne recalcule ce total, et la période reste portée par `created_at` — une modification ou
@@ -1469,11 +1120,10 @@ export interface Database {
 - **La semaine est la semaine ISO 8601** (lundi 00:00:00.000 UTC → lundi suivant exclu) calculée
   depuis `tableaux.created_at`. Une semaine inexistante (`2027-W53`) est refusée, jamais repliée
   sur la semaine 1 de l'année suivante.
-- Une carte ne peut être dans qu'une seule annonce **ouverte** (index unique partiel `market_listings_open_card_idx`).
 - Un achat est atomique : débit acheteur, crédit vendeur, transfert de `user_cards.user_id`, statut `SOLD`, `buyer_id`, `sold_at`.
 - Les cartes verrouillées (`locked = true`) ne peuvent pas être vendues ou supprimées.
-- Une seule ligne `user_scratch_charges` par utilisateur ; `charges >= 0`, et le plafond est lu
-  dans `game_config`, jamais dans une contrainte.
+- Le plafond de charges est lu dans `game_config`, jamais écrit dans une contrainte :
+  c'est un réglage de jeu, pas une migration.
 - `last_regen_at` est l'instant de la dernière charge **créditée**. Il ne vaut `now()` que dans
   deux cas : le solde est au plafond (figeage), ou une charge vient d'être dépensée depuis le
   plafond (armement du compte à rebours).
@@ -1481,17 +1131,11 @@ export interface Database {
   transaction, avec `SELECT … FOR UPDATE` sur la ligne de charges.
 - `user_achievements (user_id, achievement_key)` est la clé d'idempotence du robinet : la ligne
   de `currency_ledger` s'écrit dans la même transaction, et une insertion en conflit ne paie pas.
-- Une seule ligne `friendships` par paire non ordonnée, quel que soit le sens de la demande.
 - Seules les relations `ACCEPTED` comptent pour les médailles sociales.
 - Un blocage interdit toute relation `PENDING` ou `ACCEPTED` entre les deux comptes.
 - `currency_ledger.reason` suit la liste fermée du §4.6 ; aucun autre préfixe n'est écrit.
 - Un rejeu `PURCHASE:<id>` n'écrit qu'une ligne : l'index partiel `currency_ledger_purchase_uniq`
   porte l'idempotence, et une insertion en conflit ne paie pas.
-- `"user".pseudo` est unique sans tenir compte de la casse dès que l'index `user_pseudo_lower_idx`
-  est migré.
-- **Aucune table de référentiel citée par une carte ne peut être vidée** : `TRUNCATE
-  ref_regions|ref_departements|ref_communes|ref_odonymes` lève `23503` dès qu'une ligne de
-  `user_cards` porte la catégorie correspondante (`0014_ref_integrity`).
 - **`path_d` n'est jamais calculé au runtime.** Il est dérivé de `geom` une seule fois, à l'import,
   et se lit ensuite tel quel : ni l'API ni le navigateur ne projettent ni ne simplifient une
   géométrie.
@@ -1513,9 +1157,6 @@ export interface Database {
 - **Le balayage à 90 jours ne supprime que les lignes plus anciennes que la rétention, et jamais
   celles d'un autre compte** : `delete … where user_id = ? and created_at < now() - interval
   '90 days'` s'exécute à la lecture de la salle, sans ordonnanceur.
-- **Un `endpoint` de poussée est unique globalement** : se réabonner depuis le même navigateur
-  réassigne la ligne, il n'en crée pas une seconde. Deux lignes pour un même appareil
-  enverraient deux notifications pour une seule charge.
 - **Le quota de poussée est porté par `push_subscriptions.last_sent_on`**, jamais par un cache
   mémoire : un redémarrage de l'API ne peut pas doubler l'envoi. Il est écrit **au moment d'un
   envoi tenté** — accepté ou refusé —, ce qui borne à un par jour les réessais sur un abonnement

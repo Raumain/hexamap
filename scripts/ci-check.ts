@@ -6,9 +6,16 @@ type Step = {
   readonly testDatabase: boolean;
 };
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 const steps: readonly Step[] = [
+  {
+    // Le contexte injecté est un coût payé à chaque session et par chaque sous-agent :
+    // l'index doit être à jour et le budget respecté. Étape la moins chère, donc la première.
+    label: 'Documentation',
+    command: ['bun', 'run', 'docs:check'],
+    testDatabase: false,
+  },
   { label: 'Lint', command: ['bunx', '@biomejs/biome', 'check', '.'], testDatabase: false },
   { label: 'Typecheck', command: ['bun', 'run', 'typecheck'], testDatabase: false },
   {
