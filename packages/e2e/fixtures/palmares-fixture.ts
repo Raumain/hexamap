@@ -40,7 +40,9 @@ const COMMUNE_CODE = 'E2E-C-RARE-0';
 const RUE_NORMALISEE = 'e2e-rue-inhabituelle-0';
 /** Commune de l'ex æquo quotidien : rareté et score de barème, jamais recalculés. */
 const DAY_COMMUNE_CODE = 'E2E-C-MYTHIQUE-0';
-const DAY_SCORE = 3_600;
+// Au-dessus du plafond réel d'une carte (≈ 4 414) : un tirage concurrent — un
+// département mythique à 3 620, observé — ne peut plus détrôner l'ex æquo semé.
+const DAY_SCORE = 5_000;
 /** Le joueur du jour moins bien classé : rendu au classement, jamais récompensé. */
 const DAY_FOLLOWER = {
   id: 'e2e-jour-suiveur',

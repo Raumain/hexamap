@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { createDb } from '../../db/src/index';
 
 // Le Palmarès est le seul endroit où `tableaux.score` est lu comme une vérité
 // figée : la salle ne recalcule rien, le rang vient du serveur. Un score figé
@@ -72,6 +73,15 @@ interface PalmaresBody {
   total: number;
   items: PalmaresItem[];
 }
+
+// Le cas efface les tableaux du compte courant avant de soumettre : la base du
+// banc est celle de la pile E2E, et le nettoyage passe par Kysely.
+const databaseUrl = process.env.DATABASE_URL;
+const db = createDb(databaseUrl ?? 'postgres://hexamap:hexamap@db:5432/hexamap_e2e');
+
+test.afterAll(async () => {
+  await db.destroy();
+});
 
 /** La feuille « Classement de la semaine » : la section la plus interne qui la porte. */
 function weekList(page: Page) {
@@ -187,6 +197,16 @@ async function currentUserId(page: Page): Promise<string> {
   return id ?? '';
 }
 
+/**
+ * Efface les tableaux du seul compte courant. La salle retient le **meilleur**
+ * tableau du joueur : un tableau laissé par un cas précédent, de score plus haut,
+ * prendrait la place de l'aligné et fausserait la prémisse — on nettoie donc avant
+ * de soumettre, comme `palmares-competitif.spec.ts`.
+ */
+async function clearOwnTableaux(userId: string): Promise<void> {
+  await db.deleteFrom('tableaux').where('user_id', '=', userId).execute();
+}
+
 function rowIndex(rows: string[], name: string): number {
   const index = rows.findIndex((row) => row.includes(name));
   expect(index, `aucune ligne « ${name} » dans la salle`).toBeGreaterThanOrEqual(0);
@@ -231,6 +251,13 @@ test('palmarès — deux tableaux soumis, un classement, un score figé', async 
   //    deux au mieux, puisque son département n'est pas celui de la commune.
   //    Même région, même commune, même rue : la seule différence est le lien
   //    département → commune, donc le multiplicateur du serveur.
+  //
+  //    Avant de soumettre, on efface les tableaux du joueur : la salle classe le
+  //    **meilleur** tableau, donc un tableau laissé par un cas précédent, de
+  //    score supérieur, coifferait l'aligné et fausserait l'assertion du §3.
+  const me = await currentUserId(page);
+  await clearOwnTableaux(me);
+
   const aligne = await submit(page, {
     name: ALIGNE,
     regionCardId: region.id,
@@ -267,7 +294,6 @@ test('palmarès — deux tableaux soumis, un classement, un score figé', async 
   // 3. Une entrée par joueur : le serveur retient le **meilleur** tableau
   //    éligible, donc la seconde soumission du même joueur n'est pas classée à
   //    part. C'est la règle du §2.5, et le total de la salle compte des joueurs.
-  const me = await currentUserId(page);
   const mine = firstRead.items.filter((item) => item.player.id === me);
   expect(mine.length, 'un joueur ne peut occuper qu’une entrée').toBe(1);
 
