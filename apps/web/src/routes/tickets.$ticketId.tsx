@@ -7,8 +7,8 @@ import { RevealedCell } from '../components/revealed-cell';
 import { RevealedCellModal } from '../components/revealed-cell-modal';
 import { ScratchCell } from '../components/scratch-cell';
 import { Card } from '../components/ui/Card';
-import { OverlayPortal } from '../components/ui/overlay-portal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { Sheet } from '../components/ui/sheet';
 import {
   CATEGORY_LABELS,
   lockedCellLabel,
@@ -68,12 +68,7 @@ function TicketPage() {
   useEffect(() => {
     if (!celebrationOpen) return;
     closeButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCelebration(null);
-    };
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
       gridRef.current?.focus();
     };
   }, [celebrationOpen]);
@@ -384,58 +379,55 @@ function TicketPage() {
       </div>
 
       {celebratedCard ? (
-        <OverlayPortal>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={TREASURE_HEADING_ID}
-            className="fixed inset-0 z-50 grid place-items-center bg-cabinet/85 p-6"
-            onPointerDown={(event) => {
-              if (event.target === event.currentTarget) setCelebration(null);
-            }}
-          >
-            <div className="w-full max-w-sm text-center">
-              <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
-                {TICKET.treasureEyebrow}
-              </p>
-              <Card
-                type={celebratedCard.category}
-                rarity={celebratedCard.rarity}
-                name={celebratedCard.nom || TICKET.treasureFallbackName}
-                score={celebratedCard.score}
-                className="enter-plate mx-auto mt-5 w-52"
-              />
-              <h2 id={TREASURE_HEADING_ID} className="mt-5 font-display text-lg text-vellum">
-                {celebratedCard.nom || TICKET.treasureFallbackName}
-              </h2>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  to="/collection"
-                  onClick={() => setCelebration(null)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
-                >
-                  {TICKET.treasureModalLink}
-                </Link>
-                <Link
-                  to="/atlas"
-                  search={atlasSearchForCard(celebratedCard)}
-                  onClick={() => setCelebration(null)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
-                >
-                  {TICKET.atlasLink}
-                </Link>
-                <button
-                  ref={closeButtonRef}
-                  type="button"
-                  onClick={() => setCelebration(null)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
-                >
-                  {TICKET.closeModal}
-                </button>
-              </div>
-            </div>
+        <Sheet
+          motion="fade"
+          labelledBy={TREASURE_HEADING_ID}
+          onClose={() => setCelebration(null)}
+          containerClassName="fixed inset-0 z-50 grid place-items-center p-6"
+          veilClassName="bg-cabinet/85"
+          panelClassName="w-full max-w-sm text-center"
+          header={() => (
+            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
+              {TICKET.treasureEyebrow}
+            </p>
+          )}
+        >
+          <Card
+            type={celebratedCard.category}
+            rarity={celebratedCard.rarity}
+            name={celebratedCard.nom || TICKET.treasureFallbackName}
+            score={celebratedCard.score}
+            className="enter-plate mx-auto mt-5 w-52"
+          />
+          <h2 id={TREASURE_HEADING_ID} className="mt-5 font-display text-lg text-vellum">
+            {celebratedCard.nom || TICKET.treasureFallbackName}
+          </h2>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/collection"
+              onClick={() => setCelebration(null)}
+              className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+            >
+              {TICKET.treasureModalLink}
+            </Link>
+            <Link
+              to="/atlas"
+              search={atlasSearchForCard(celebratedCard)}
+              onClick={() => setCelebration(null)}
+              className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+            >
+              {TICKET.atlasLink}
+            </Link>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              onClick={() => setCelebration(null)}
+              className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+            >
+              {TICKET.closeModal}
+            </button>
           </div>
-        </OverlayPortal>
+        </Sheet>
       ) : null}
 
       {openCell ? <RevealedCellModal cell={openCell} onClose={closeCell} /> : null}

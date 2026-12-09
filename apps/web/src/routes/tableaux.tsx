@@ -2,14 +2,14 @@ import type { TableauSlot } from '@hexamap/shared';
 import { TABLEAU_SLOT_LABELS, TABLEAU_SLOTS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { FormError } from '../components/form-error';
 import { AlignmentLinkList } from '../components/tableau/alignment-connector';
 import { outlineButtonClass } from '../components/ui/button-classes';
-import { OverlayPortal } from '../components/ui/overlay-portal';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { Sheet } from '../components/ui/sheet';
 import {
   deleteTableauAria,
   editTableauAria,
@@ -421,68 +421,48 @@ function ConfirmDeleteDialog({
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !pending) onClose();
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [pending, onClose]);
-
   return (
-    <OverlayPortal>
-      <div className="fixed inset-0 z-50" role="presentation">
-        <div
-          className="absolute inset-0 bg-cabinet/80"
-          aria-hidden="true"
-          onClick={() => {
-            if (!pending) onClose();
-          }}
-        />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={descriptionId}
-          className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-md -translate-y-1/2 rounded-sheet border border-veil bg-cabinet-raised p-6 shadow-lifted"
-        >
-          <h2 id={titleId} className="font-display text-xl text-vellum">
-            {TABLEAUX_LIST.deleteTitle}
-          </h2>
-          <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-vellum/70">
-            {TABLEAUX_LIST.deleteDescription}
-          </p>
-          <p className="mt-3 font-display text-lg text-vellum">
-            {tableau.name || TABLEAUX_LIST.unnamed}
-          </p>
+    <Sheet
+      motion="fade"
+      locked={pending}
+      labelledBy={titleId}
+      describedBy={descriptionId}
+      onClose={onClose}
+      containerClassName="fixed inset-0 z-50"
+      panelClassName="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-md -translate-y-1/2 rounded-sheet border border-veil bg-cabinet-raised p-6 shadow-lifted"
+      header={() => (
+        <h2 id={titleId} className="font-display text-xl text-vellum">
+          {TABLEAUX_LIST.deleteTitle}
+        </h2>
+      )}
+    >
+      <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-vellum/70">
+        {TABLEAUX_LIST.deleteDescription}
+      </p>
+      <p className="mt-3 font-display text-lg text-vellum">
+        {tableau.name || TABLEAUX_LIST.unnamed}
+      </p>
 
-          {error === null ? null : (
-            <div className="mt-4">
-              <FormError message={tableauErrorMessage(error)} />
-            </div>
-          )}
-
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={pending}
-              className={outlineButtonClass}
-            >
-              {TABLEAUX_LIST.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={onConfirm}
-              disabled={pending}
-              aria-busy={pending || undefined}
-              className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 bg-oxide/15 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-oxide transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {pending ? TABLEAUX_LIST.deletePending : TABLEAUX_LIST.deleteConfirm}
-            </button>
-          </div>
+      {error === null ? null : (
+        <div className="mt-4">
+          <FormError message={tableauErrorMessage(error)} />
         </div>
+      )}
+
+      <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <button type="button" onClick={onClose} disabled={pending} className={outlineButtonClass}>
+          {TABLEAUX_LIST.cancel}
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={pending}
+          aria-busy={pending || undefined}
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 bg-oxide/15 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-oxide transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {pending ? TABLEAUX_LIST.deletePending : TABLEAUX_LIST.deleteConfirm}
+        </button>
       </div>
-    </OverlayPortal>
+    </Sheet>
   );
 }
