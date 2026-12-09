@@ -280,6 +280,8 @@ article.exhibit                 ← le carton de montage (métal de rareté)
   confondent en une bouillie. `DetailedPlate` n'emploie donc **aucun mode de fusion** et porte
   son propre budget de **26 nœuds non-SVG**. Son cadre est orné sans un nœud de plus : anneau
   guilloché et quatre fleurons en `::before` / `::after`, et double filet à fleuron sous le titre.
+  Sur l'électrum, dont le sommet du vélin est un arc, l'anneau suit la courbure par une bordure
+  `dotted` (au rayon de la planche) plutôt que par ses bandes droites.
   Ces ornements vivent **dans la marge du cadre**, et le rembourrage du Cartel
   (`px-[6.5%] pt-[5.5%] pb-[5%]`) les tient à distance de l'en-tête et du pied à toutes les
   tailles : aucun texte ne se superpose à un ornement. Aucune ligne d'édition, aucun libellé
