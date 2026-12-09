@@ -20,6 +20,8 @@ export * from './rarity';
 export * from './rarity-examples';
 export * from './reference-codes';
 export * from './referral';
+export * from './renovation-backfill';
+export * from './renovation-bases';
 export * from './scoring';
 export * from './seo-meta';
 export * from './tableau';
