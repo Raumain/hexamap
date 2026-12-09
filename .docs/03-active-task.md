@@ -581,6 +581,35 @@ Aucun ne vivait dans le code du jeu ; tous venaient de l'outillage qui enchaîne
 
 # Journal
 
+### 2026-12-09 — Le Cartel ne déborde plus sur mobile
+
+Arbre `main`, non commité. Deux classes Tailwind, aucun fichier de `packages/`, aucune migration,
+aucune route.
+
+**Le défaut.** Sur `/card/:id`, une carte dont le blason porte un crédit long — l'URL
+`https://commons.wikimedia.org/wiki/File:Blason_département_Bouches-du-Rhône.svg` — élargissait la
+page : `documentElement.scrollWidth` valait **422 px** pour un viewport de 390 px, d'où un
+défilement horizontal, un vide à droite et une gouttière droite visuellement mangée.
+
+**La cause, mesurée et non devinée.** Le crédit est un `<p>` de `text-[9px]` monospace dont le
+dernier mot est une URL sans espace. Ce jeton insécable fixait le `min-content` du bloc
+`CardMount` à ≈ 402 px. La colonne gauche de la grille (`div.lg:sticky…`) n'avait pas `min-w-0` :
+son minimum automatique valait donc son `min-content`, et la piste unique de la grille s'élargissait
+à 402 px. Les quatre autres cartes essayées (commune longue, région longue, rue CRAFT + badge,
+département) ne débordaient pas : seul le crédit de blason déclenchait le défaut.
+
+**Le correctif.** `min-w-0` sur la colonne gauche de la grille (comme la droite l'avait déjà), pour
+qu'une piste puisse rétrécir quelle que soit sa donnée ; `break-words` sur le crédit du Cartel **et**
+sur celui de la modale de révélation (`components/revealed-cell-modal.tsx`), qui portait la même
+absence de garde. Le crédit reste lisible en entier, sur trois lignes.
+
+**Mesuré dans Docker, au navigateur.** Quatre cartes (département à crédit long, commune au nom
+long, rue CRAFT avec badge, région longue) × quatre largeurs (320, 360, 390, 414) :
+`scrollWidth === clientWidth` partout, avant comme après rechargement, et le crédit replie à la
+largeur de sa boîte. `ci:check` vert aux cinq étapes — **932 spécifications** sur 59 fichiers,
+0 échec (6 583 `expect()`), p95 du résumé d'Atlas **38,0 ms** pour 200 ms. Banc E2E complet sur
+base neuve (`down -v`, `up -d --build`) : **190 cas, 190 passés, 0 échec**.
+
 ### 2026-12-09 — Le rattrapage des scores de rénovation
 
 Branche `fix/backfill-renovation-score`, partie de `main`. Rien n'est commité : le découpage
