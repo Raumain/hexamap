@@ -40,3 +40,8 @@ export function track(event: AnalyticsEvent, data: AnalyticsData = {}): void {
 export function trackAtlasShare(kind: AtlasShareKind, native: boolean): void {
   track('atlas_share', { kind, native });
 }
+
+/** Le partage de l'image d'une carte depuis Le Cartel, natif ou par repli. */
+export function trackCardShare(native: boolean): void {
+  track('card_share', { native });
+}
