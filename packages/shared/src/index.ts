@@ -7,6 +7,7 @@ export * from './atlas-share';
 export * from './badges';
 export * from './card-share';
 export * from './charges';
+export * from './chronique';
 export * from './commune-code';
 export * from './exemplaires';
 export * from './notifications';

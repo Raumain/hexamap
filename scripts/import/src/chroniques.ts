@@ -1,0 +1,838 @@
+/**
+ * Les chroniques de lieu — articles Wikipédia FR et repères Wikidata.
+ *
+ * Le pipeline importe **avant** l'étape atlas : une chronique ne dépend que du
+ * référentiel (`ref_regions`, `ref_departements`, `ref_communes`), jamais d'une
+ * géométrie. Aucun appel externe ne part du runtime : ce module est le seul à
+ * parler à `query.wikidata.org`, `fr.wikipedia.org` et `www.wikidata.org`.
+ *
+ * Conventions reprises de `blasons.ts` : agent utilisateur unique, espacement
+ * global des requêtes, retry borné (408/425/429/5xx et réseau, `Retry-After`
+ * honoré), lecture JSON défensive, échec non bloquant ventilé par cause.
+ */
+
+import type { ChroniqueRefType, Database } from '@hexamap/db';
+import {
+  CHRONIQUE_LICENCE,
+  type ChroniqueFait,
+  extractChroniqueFaits,
+  parseChroniqueFaits,
+  truncateChroniqueResume,
+} from '@hexamap/shared';
+import { type Kysely, sql } from 'kysely';
+import { chunkArray } from './normalize';
+import type { ImportProgressWriter } from './progress';
+
+const WIKIDATA_SPARQL = 'https://query.wikidata.org/sparql';
+const WIKIPEDIA_API = 'https://fr.wikipedia.org/w/api.php';
+const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
+const USER_AGENT = 'HexamapImport/0.1 (https://github.com/hexamap)';
+
+/**
+ * Nombre de codes par requête SPARQL. Chaque lot tient lieu de `VALUES`, donc
+ * le coût est proportionnel au lot, jamais au référentiel : 500 codes restent
+ * très loin du plafond de 60 s du service de requêtes.
+ */
+export const SPARQL_CODES_CHUNK = 500;
+/**
+ * `prop=extracts` plafonne à 20 titres par requête (non-bot), même avec
+ * `exlimit=max` : demander 50 rendrait 30 extraits silencieusement absents.
+ * `wbgetentities` accepte davantage, mais chaque lot reste couplé à ses extraits.
+ */
+const EXTRACT_BATCH_SIZE = 20;
+const UPSERT_CHUNK_SIZE = 500;
+
+const RETRY_ATTEMPTS = 6;
+const RETRY_BACKOFF_BASE_MS = [500, 1_000, 2_000, 4_000, 8_000];
+const RETRY_BACKOFF_JITTER_MIN = 0.7;
+const RETRY_BACKOFF_JITTER_MAX = 1.3;
+const RETRY_AFTER_MAX_MS = 30_000;
+const REQUEST_MIN_INTERVAL_MS = 100;
+const BODY_PREVIEW_LENGTH = 120;
+
+export type ChroniqueLevel = 'regions' | 'departements' | 'communes';
+
+export interface ChroniqueOptions {
+  only?: ChroniqueLevel;
+  limit?: number;
+  /** Réécrit les chroniques déjà présentes au lieu de les ignorer. */
+  force?: boolean;
+  /**
+   * Sans effet : la sous-commande écrit toujours en upsert
+   * (`on conflict (ref_type, ref_code) do update set`). Accepté pour que les
+   * invocations du pipeline principal, qui portent `--merge`, restent valides.
+   */
+  merge?: boolean;
+  /** Suivi d'avancement optionnel, partagé avec le fichier d'état de l'API. */
+  progress?: ImportProgressWriter;
+}
+
+export interface ChroniqueLevelReport {
+  written: number;
+  skipped: number;
+  failed: number;
+  /**
+   * Entités du niveau que `--limit` a empêchées d'être **essayées** : le
+   * plafond s'applique aux codes à résoudre, avant toute requête. Elles ne sont
+   * ni écrites ni en échec.
+   */
+  nonTraitees: number;
+  /**
+   * Entités dont le lot SPARQL a échoué après les tentatives (5xx, réseau).
+   * Distinctes de `nonTraitees` (borne `--limit`) et des échecs : leur statut
+   * reste inconnu, pas « pas d'article ».
+   */
+  nonTraiteesSparql: number;
+  reasons: Record<string, number>;
+}
+
+export interface ChroniqueReport {
+  regions: ChroniqueLevelReport;
+  departements: ChroniqueLevelReport;
+  communes: ChroniqueLevelReport;
+  durationMs: number;
+}
+
+/** Ré-export de la surface pure, pour que les tests n'aient qu'un point d'entrée. */
+export { extractChroniqueFaits, parseChroniqueFaits, truncateChroniqueResume };
+
+const LEVEL_REF_TYPE: Record<ChroniqueLevel, ChroniqueRefType> = {
+  regions: 'REGION',
+  departements: 'DEPARTEMENT',
+  communes: 'COMMUNE',
+};
+
+const LEVEL_LABELS: Record<ChroniqueLevel, string> = {
+  regions: 'Chroniques des régions',
+  departements: 'Chroniques des départements',
+  communes: 'Chroniques des communes',
+};
+
+// `P374` est le code INSEE des communes ; départements et régions ont les leurs.
+const LEVEL_CODE_PROPERTY: Record<ChroniqueLevel, string> = {
+  regions: 'P2585',
+  departements: 'P2586',
+  communes: 'P374',
+};
+
+function emptyLevel(): ChroniqueLevelReport {
+  return { written: 0, skipped: 0, failed: 0, nonTraitees: 0, nonTraiteesSparql: 0, reasons: {} };
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Erreur de téléchargement typée, pour ventiler les causes d'échec dans le rapport. */
+class DownloadError extends Error {
+  readonly reason: string;
+
+  constructor(reason: string, message: string) {
+    super(message);
+    this.name = 'DownloadError';
+    this.reason = reason;
+  }
+}
+
+function httpReason(status: number): string {
+  if (status === 404) return 'HTTP 404';
+  if (status === 403) return 'HTTP 403';
+  if (status === 408) return 'HTTP 408';
+  if (status === 425) return 'HTTP 425';
+  if (status === 429) return 'HTTP 429';
+  if (status >= 500) return 'HTTP 5xx';
+  return `HTTP ${status}`;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || (status >= 500 && status < 600);
+}
+
+function isNetworkError(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  if (error instanceof Error) {
+    return /ECONNRESET|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|network|fetch failed|connection reset/i.test(
+      error.message,
+    );
+  }
+  return false;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Décode `Retry-After` (secondes ou date HTTP) en millisecondes, `null` si absent/invalide. */
+function parseRetryAfterMs(header: string | null): number | null {
+  if (header === null) return null;
+  const trimmed = header.trim();
+  if (trimmed === '') return null;
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : null;
+  }
+  const date = Date.parse(trimmed);
+  if (Number.isNaN(date)) return null;
+  return Math.max(0, date - Date.now());
+}
+
+function retryDelayMs(attempt: number, retryAfter: string | null): number {
+  const retryAfterMs = parseRetryAfterMs(retryAfter);
+  if (retryAfterMs !== null) return Math.min(retryAfterMs, RETRY_AFTER_MAX_MS);
+
+  const base =
+    RETRY_BACKOFF_BASE_MS[attempt] ??
+    RETRY_BACKOFF_BASE_MS[RETRY_BACKOFF_BASE_MS.length - 1] ??
+    8_000;
+  const jitter =
+    RETRY_BACKOFF_JITTER_MIN +
+    Math.random() * (RETRY_BACKOFF_JITTER_MAX - RETRY_BACKOFF_JITTER_MIN);
+  return Math.round(base * jitter);
+}
+
+/* Espacement global entre démarrages de requêtes externes, pour rester sous
+   les limites de débit de Wikimedia. Comme dans `blasons.ts`, il est propre à
+   ce module : deux étapes ne tournent jamais en parallèle. */
+let nextRequestAt = 0;
+
+async function throttleRequest(): Promise<void> {
+  const now = performance.now();
+  if (now < nextRequestAt) {
+    const wait = nextRequestAt - now;
+    nextRequestAt += REQUEST_MIN_INTERVAL_MS;
+    await sleep(wait);
+  } else {
+    nextRequestAt = now + REQUEST_MIN_INTERVAL_MS;
+  }
+}
+
+interface FetchOptions {
+  method?: 'GET' | 'POST';
+  body?: string;
+  headers: Record<string, string>;
+}
+
+async function fetchWithRetry(url: string, options: FetchOptions): Promise<Response> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < RETRY_ATTEMPTS; attempt += 1) {
+    try {
+      await throttleRequest();
+      const response = await fetch(url, {
+        method: options.method ?? 'GET',
+        body: options.body,
+        headers: options.headers,
+        redirect: 'follow',
+      });
+      if (isRetryableStatus(response.status)) {
+        lastError = new DownloadError(
+          httpReason(response.status),
+          `HTTP ${response.status} pour ${url}`,
+        );
+        await sleep(retryDelayMs(attempt, response.headers.get('retry-after')));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      if (!isNetworkError(error)) throw error;
+      lastError = error;
+      await sleep(retryDelayMs(attempt, null));
+    }
+  }
+
+  throw lastError instanceof DownloadError
+    ? lastError
+    : new DownloadError('réseau', 'Échec réseau après plusieurs tentatives');
+}
+
+/* ------------------------------------------------------------------ */
+/* Lecture JSON défensive                                              */
+/* ------------------------------------------------------------------ */
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function bodyPreview(text: string): string {
+  return text.slice(0, BODY_PREVIEW_LENGTH).replace(/\s+/g, ' ').trim();
+}
+
+async function readJsonResponse(response: Response, label: string): Promise<unknown> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error(`${label} : corps non JSON (HTTP ${response.status}) — «${bodyPreview(text)}»`);
+  }
+}
+
+async function fetchJson(url: string, label: string, accept: string): Promise<unknown> {
+  const response = await fetchWithRetry(url, {
+    headers: { accept, 'user-agent': USER_AGENT },
+  });
+  if (!response.ok) {
+    const reason = httpReason(response.status);
+    throw new DownloadError(reason, `${label} : ${reason}`);
+  }
+  return readJsonResponse(response, label);
+}
+
+/**
+ * Interroge le service SPARQL en **POST**. La requête voyage dans le corps
+ * (`application/x-www-form-urlencoded`), donc sa taille — environ 4 Ko pour un
+ * lot de 500 codes — n'est plus bornée par la longueur d'URL acceptée.
+ */
+async function fetchSparql(query: string): Promise<unknown> {
+  const response = await fetchWithRetry(WIKIDATA_SPARQL, {
+    method: 'POST',
+    body: new URLSearchParams({ query }).toString(),
+    headers: {
+      accept: 'application/sparql-results+json',
+      'content-type': 'application/x-www-form-urlencoded',
+      'user-agent': USER_AGENT,
+    },
+  });
+  if (!response.ok) {
+    const reason = httpReason(response.status);
+    throw new DownloadError(reason, `Wikidata SPARQL : ${reason}`);
+  }
+  return readJsonResponse(response, 'Wikidata SPARQL');
+}
+
+/* ------------------------------------------------------------------ */
+/* Wikidata SPARQL : code INSEE -> article frwiki                      */
+/* ------------------------------------------------------------------ */
+
+export interface ChroniqueArticle {
+  code: string;
+  itemId: string;
+  title: string;
+  sourceUrl: string;
+}
+
+/**
+ * Échappe une valeur pour un littéral SPARQL (`"…"`). Les codes INSEE ne
+ * contiennent que chiffres et lettres (`2A`, `2B` compris), mais un code lu en
+ * base est traité comme non fiable : antislash, guillemet et caractères de
+ * contrôle sont neutralisés.
+ */
+function sparqlStringLiteral(value: string): string {
+  const escaped = value
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/[\r\n\t]/g, ' ');
+  return `"${escaped}"`;
+}
+
+/**
+ * Requête de résolution des articles pour un **lot de codes déjà connus**.
+ *
+ * Aucun tri, aucune pagination : `values ?code` borne le travail à 500 codes,
+ * donc le service n'a jamais à ordonner l'ensemble du référentiel (~34 900
+ * communes) — c'est ce tri, et non le volume, qui frôlait le plafond de 60 s.
+ * `?item` reste projeté : il porte l'identifiant Wikidata de la fiche, dont
+ * dépendent les repères chiffrés.
+ */
+export function buildArticlesBatchQuery(level: ChroniqueLevel, codes: readonly string[]): string {
+  const property = LEVEL_CODE_PROPERTY[level];
+  const values = codes.map(sparqlStringLiteral).join(' ');
+  return `select distinct ?code ?item ?article where {
+  values ?code { ${values} }
+  ?item wdt:${property} ?code .
+  ?article schema:about ?item ; schema:isPartOf <https://fr.wikipedia.org/> .
+}`;
+}
+
+function titleFromArticleUri(uri: string): string {
+  const marker = '/wiki/';
+  const index = uri.indexOf(marker);
+  if (index === -1) return uri;
+  const raw = uri.slice(index + marker.length);
+  try {
+    return decodeURIComponent(raw).replace(/_/g, ' ').trim();
+  } catch {
+    return raw.replace(/_/g, ' ').trim();
+  }
+}
+
+/** Lit les liaisons SPARQL ; une ligne incomplète est ignorée, jamais devinée. */
+export function parseArticleBindings(payload: unknown): ChroniqueArticle[] {
+  const results = asRecord(asRecord(payload)?.results);
+  const bindings = asArray(results?.bindings);
+  const articles: ChroniqueArticle[] = [];
+
+  for (const binding of bindings) {
+    const row = asRecord(binding);
+    const code = asRecord(row?.code)?.value;
+    const item = asRecord(row?.item)?.value;
+    const article = asRecord(row?.article)?.value;
+    if (typeof code !== 'string' || typeof item !== 'string' || typeof article !== 'string') {
+      continue;
+    }
+
+    const itemId = item.slice(item.lastIndexOf('/') + 1);
+    if (!/^Q\d+$/.test(itemId)) continue;
+
+    articles.push({
+      code,
+      itemId,
+      title: titleFromArticleUri(article),
+      sourceUrl: article,
+    });
+  }
+
+  return articles;
+}
+
+/** Articles résolus, et les codes dont le lot n'a pas abouti. */
+export interface ResolvedArticles {
+  articles: Map<string, ChroniqueArticle>;
+  /**
+   * Codes dont le lot a échoué après les tentatives (5xx, réseau). Leur statut
+   * reste inconnu : ils ne sont ni « sans article » ni en échec par entité.
+   */
+  failedCodes: string[];
+}
+
+/**
+ * Résout les articles Wikipédia des entités demandées, par lots de
+ * `SPARQL_CODES_CHUNK` codes. Un lot qui échoue n'annule pas les autres : ses
+ * codes partent dans `failedCodes` et la boucle continue. Le coût d'un lot ne
+ * dépend que de sa taille, donc un `--limit` court ne paie plus le référentiel.
+ */
+async function resolveArticles(
+  level: ChroniqueLevel,
+  codes: readonly string[],
+  progress?: ImportProgressWriter,
+): Promise<ResolvedArticles> {
+  const byCode = new Map<string, ChroniqueArticle>();
+  const failedCodes: string[] = [];
+  if (codes.length === 0) return { articles: byCode, failedCodes };
+
+  let attempted = 0;
+
+  for (const batch of chunkArray(codes, SPARQL_CODES_CHUNK)) {
+    const first = batch[0] ?? '';
+    const last = batch[batch.length - 1] ?? '';
+
+    try {
+      const payload = await fetchSparql(buildArticlesBatchQuery(level, batch));
+      for (const article of parseArticleBindings(payload)) {
+        if (!byCode.has(article.code)) byCode.set(article.code, article);
+      }
+    } catch (error) {
+      failedCodes.push(...batch);
+      progress?.log(
+        `${LEVEL_LABELS[level]} : lot de ${batch.length.toLocaleString('fr-FR')} codes ` +
+          `« ${first} » → « ${last} » ignoré — ${failureReason(error)}`,
+      );
+    }
+
+    attempted += batch.length;
+    progress?.set(attempted, `${attempted.toLocaleString('fr-FR')} entités traitées`);
+    progress?.log(
+      `${LEVEL_LABELS[level]} : ${attempted.toLocaleString('fr-FR')} entités traitées · ` +
+        `${byCode.size.toLocaleString('fr-FR')} codes résolus`,
+    );
+  }
+
+  return { articles: byCode, failedCodes };
+}
+
+/* ------------------------------------------------------------------ */
+/* Wikipédia FR : extraits d'introduction                              */
+/* ------------------------------------------------------------------ */
+
+/** Clé de rapprochement d'un titre MediaWiki : espaces normalisés, casse ignorée. */
+function titleKey(title: string): string {
+  return title.replace(/_/g, ' ').trim().toLocaleLowerCase('fr');
+}
+
+function extractsUrl(titles: readonly string[]): string {
+  const params = new URLSearchParams({
+    action: 'query',
+    prop: 'extracts',
+    exintro: '1',
+    explaintext: '1',
+    exsentences: '3',
+    exlimit: 'max',
+    redirects: '1',
+    format: 'json',
+    formatversion: '2',
+    titles: titles.join('|'),
+  });
+  return `${WIKIPEDIA_API}?${params.toString()}`;
+}
+
+/** Lit les extraits par titre, dans la forme `formatversion=2`. */
+export function parseWikipediaExtracts(payload: unknown): Map<string, string> {
+  const query = asRecord(asRecord(payload)?.query);
+  const extracts = new Map<string, string>();
+
+  for (const page of asArray(query?.pages)) {
+    const record = asRecord(page);
+    const title = record?.title;
+    const extract = record?.extract;
+    if (typeof title !== 'string' || typeof extract !== 'string') continue;
+    if (extract.trim() === '') continue;
+    extracts.set(titleKey(title), extract);
+  }
+
+  return extracts;
+}
+
+/** Les renommages et normalisations que MediaWiki applique aux titres demandés. */
+export function parseWikipediaAliases(payload: unknown): Map<string, string> {
+  const query = asRecord(asRecord(payload)?.query);
+  const aliases = new Map<string, string>();
+
+  for (const entry of [...asArray(query?.normalized), ...asArray(query?.redirects)]) {
+    const record = asRecord(entry);
+    const from = record?.from;
+    const to = record?.to;
+    if (typeof from === 'string' && typeof to === 'string') {
+      aliases.set(titleKey(from), titleKey(to));
+    }
+  }
+
+  return aliases;
+}
+
+function resolveAlias(key: string, aliases: ReadonlyMap<string, string>): string {
+  let current = key;
+  for (let depth = 0; depth < 4; depth += 1) {
+    const next = aliases.get(current);
+    if (next === undefined || next === current) return current;
+    current = next;
+  }
+  return current;
+}
+
+async function fetchExtracts(articles: readonly ChroniqueArticle[]): Promise<Map<string, string>> {
+  const payload = await fetchJson(
+    extractsUrl(articles.map((article) => article.title)),
+    'Wikipédia FR',
+    'application/json',
+  );
+
+  const extracts = parseWikipediaExtracts(payload);
+  const aliases = parseWikipediaAliases(payload);
+  const byCode = new Map<string, string>();
+
+  for (const article of articles) {
+    const key = resolveAlias(titleKey(article.title), aliases);
+    const extract = extracts.get(key);
+    if (extract !== undefined) byCode.set(article.code, extract);
+  }
+
+  return byCode;
+}
+
+/* ------------------------------------------------------------------ */
+/* Wikidata : repères chiffrés                                         */
+/* ------------------------------------------------------------------ */
+
+function entitiesUrl(ids: readonly string[]): string {
+  const params = new URLSearchParams({
+    action: 'wbgetentities',
+    ids: ids.join('|'),
+    props: 'claims',
+    format: 'json',
+    formatversion: '2',
+  });
+  return `${WIKIDATA_API}?${params.toString()}`;
+}
+
+/** Rend les `claims` de chaque entité, keyed par identifiant `Q…`. */
+export function parseWikidataClaims(payload: unknown): Map<string, unknown> {
+  const entities = asRecord(asRecord(payload)?.entities);
+  const claims = new Map<string, unknown>();
+  if (entities === null) return claims;
+
+  for (const [id, entity] of Object.entries(entities)) {
+    if (!/^Q\d+$/.test(id)) continue;
+    claims.set(id, asRecord(entity)?.claims ?? null);
+  }
+
+  return claims;
+}
+
+async function fetchClaims(itemIds: readonly string[]): Promise<Map<string, unknown>> {
+  if (itemIds.length === 0) return new Map();
+  const payload = await fetchJson(entitiesUrl(itemIds), 'Wikidata', 'application/json');
+  return parseWikidataClaims(payload);
+}
+
+/* ------------------------------------------------------------------ */
+/* Upsert en base par lots                                             */
+/* ------------------------------------------------------------------ */
+
+interface ChroniqueRow {
+  refType: ChroniqueRefType;
+  refCode: string;
+  resume: string;
+  faits: ChroniqueFait[];
+  sourceTitre: string | null;
+  sourceUrl: string;
+  wikidataId: string | null;
+}
+
+async function upsertChroniques(
+  db: Kysely<Database>,
+  rows: readonly ChroniqueRow[],
+): Promise<number> {
+  let written = 0;
+
+  for (const chunk of chunkArray(rows, UPSERT_CHUNK_SIZE)) {
+    const tuples = chunk.map(
+      (row) => sql`(
+        ${row.refType},
+        ${row.refCode},
+        ${row.resume},
+        ${JSON.stringify(row.faits)}::jsonb,
+        ${row.sourceTitre},
+        ${row.sourceUrl},
+        ${CHRONIQUE_LICENCE},
+        ${row.wikidataId}
+      )`,
+    );
+
+    const result = await sql`
+      insert into ref_chroniques
+        (ref_type, ref_code, resume, faits, source_titre, source_url, licence, wikidata_id)
+      values ${sql.join(tuples)}
+      on conflict (ref_type, ref_code) do update set
+        resume = excluded.resume,
+        faits = excluded.faits,
+        source_titre = excluded.source_titre,
+        source_url = excluded.source_url,
+        licence = excluded.licence,
+        wikidata_id = excluded.wikidata_id,
+        fetched_at = now()
+    `.execute(db);
+
+    written += Number(result.numAffectedRows ?? chunk.length);
+  }
+
+  return written;
+}
+
+/* ------------------------------------------------------------------ */
+/* Orchestration                                                        */
+/* ------------------------------------------------------------------ */
+
+async function readLevelCodes(db: Kysely<Database>, level: ChroniqueLevel): Promise<string[]> {
+  if (level === 'regions') {
+    const rows = await db.selectFrom('ref_regions').select('code').orderBy('code').execute();
+    return rows.map((row) => row.code);
+  }
+
+  if (level === 'departements') {
+    const rows = await db.selectFrom('ref_departements').select('code').orderBy('code').execute();
+    return rows.map((row) => row.code);
+  }
+
+  const rows = await db
+    .selectFrom('ref_communes')
+    .select('code_insee')
+    .orderBy('code_insee')
+    .execute();
+  return rows.map((row) => row.code_insee);
+}
+
+async function readExistingCodes(
+  db: Kysely<Database>,
+  refType: ChroniqueRefType,
+): Promise<Set<string>> {
+  const rows = await db
+    .selectFrom('ref_chroniques')
+    .select('ref_code')
+    .where('ref_type', '=', refType)
+    .execute();
+  return new Set(rows.map((row) => row.ref_code));
+}
+
+function recordFailure(report: ChroniqueLevelReport, reason: string, count: number): void {
+  if (count <= 0) return;
+  report.failed += count;
+  report.reasons[reason] = (report.reasons[reason] ?? 0) + count;
+}
+
+function failureReason(error: unknown): string {
+  if (error instanceof DownloadError) return error.reason;
+  return `erreur : ${errorText(error).slice(0, 80)}`;
+}
+
+async function importLevel(
+  db: Kysely<Database>,
+  level: ChroniqueLevel,
+  options: ChroniqueOptions,
+  report: ChroniqueLevelReport,
+): Promise<void> {
+  const refType = LEVEL_REF_TYPE[level];
+  const progress = options.progress;
+  const codes = await readLevelCodes(db, level);
+
+  progress?.begin(`chroniques-${level}`, LEVEL_LABELS[level], codes.length);
+  progress?.log(`${LEVEL_LABELS[level]} — ${codes.length.toLocaleString('fr-FR')} entités`);
+
+  // Reprise **par les codes** : la base dit exactement ce qui est fait, sans
+  // curseur ni ordre. Un code déjà écrit n'est plus jamais demandé au
+  // référentiel. `--force` vide l'ensemble, donc tout est repris.
+  const existing = options.force ? new Set<string>() : await readExistingCodes(db, refType);
+
+  const wanted: string[] = [];
+  for (const code of codes) {
+    if (existing.has(code)) report.skipped += 1;
+    else wanted.push(code);
+  }
+
+  if (report.skipped > 0) {
+    progress?.log(
+      `${LEVEL_LABELS[level]} — reprise : ` +
+        `${report.skipped.toLocaleString('fr-FR')} codes déjà en base, ` +
+        `${wanted.length.toLocaleString('fr-FR')} à résoudre`,
+    );
+  }
+
+  // `--limit` borne les codes **avant** toute requête : un `--limit=5` ne coûte
+  // qu'un lot de cinq codes.
+  const attempted = options.limit === undefined ? wanted : wanted.slice(0, options.limit);
+  report.nonTraitees += wanted.length - attempted.length;
+
+  progress?.log(`${LEVEL_LABELS[level]} — résolution des articles`);
+  const resolved = await resolveArticles(level, attempted, progress);
+  report.nonTraiteesSparql += resolved.failedCodes.length;
+
+  const failed = new Set(resolved.failedCodes);
+  const targets: ChroniqueArticle[] = [];
+  let withoutArticle = 0;
+
+  for (const code of attempted) {
+    // Un lot en échec laisse ses codes au statut inconnu, jamais « sans article ».
+    if (failed.has(code)) continue;
+
+    const article = resolved.articles.get(code);
+    if (article === undefined) {
+      withoutArticle += 1;
+      continue;
+    }
+    targets.push(article);
+  }
+
+  recordFailure(report, 'pas d’article', withoutArticle);
+  const pending: ChroniqueRow[] = [];
+  let processed = 0;
+
+  for (const batch of chunkArray(targets, EXTRACT_BATCH_SIZE)) {
+    let extracts: Map<string, string>;
+    try {
+      extracts = await fetchExtracts(batch);
+    } catch (error) {
+      recordFailure(report, failureReason(error), batch.length);
+      processed += batch.length;
+      progress?.set(processed, `${processed.toLocaleString('fr-FR')} entités traitées`);
+      continue;
+    }
+
+    const ready: { article: ChroniqueArticle; resume: string }[] = [];
+    for (const article of batch) {
+      const raw = extracts.get(article.code);
+      if (raw === undefined) {
+        recordFailure(report, 'pas d’extrait', 1);
+        continue;
+      }
+      const resume = truncateChroniqueResume(raw);
+      if (resume === null) {
+        recordFailure(report, 'extrait trop court ou sans phrase complète', 1);
+        continue;
+      }
+      ready.push({ article, resume });
+    }
+
+    if (ready.length > 0) {
+      let claims = new Map<string, unknown>();
+      try {
+        claims = await fetchClaims(ready.map((row) => row.article.itemId));
+      } catch (error) {
+        // Les repères sont facultatifs : une panne Wikidata ne prive pas le texte.
+        progress?.log(`Repères indisponibles — ${failureReason(error)}`);
+      }
+
+      for (const { article, resume } of ready) {
+        pending.push({
+          refType,
+          refCode: article.code,
+          resume,
+          faits: extractChroniqueFaits(claims.get(article.itemId) ?? null),
+          sourceTitre: article.title,
+          sourceUrl: article.sourceUrl,
+          wikidataId: article.itemId,
+        });
+      }
+    }
+
+    if (pending.length >= UPSERT_CHUNK_SIZE) {
+      report.written += await upsertChroniques(db, pending.splice(0, pending.length));
+    }
+
+    processed += batch.length;
+    progress?.set(processed, `${processed.toLocaleString('fr-FR')} entités traitées`);
+  }
+
+  if (pending.length > 0) {
+    report.written += await upsertChroniques(db, pending.splice(0, pending.length));
+  }
+
+  const bounds: string[] = [];
+  if (report.nonTraitees > 0) {
+    bounds.push(`${report.nonTraitees.toLocaleString('fr-FR')} non traitées (limite)`);
+  }
+  if (report.nonTraiteesSparql > 0) {
+    bounds.push(
+      `${report.nonTraiteesSparql.toLocaleString('fr-FR')} non traitées (SPARQL indisponible)`,
+    );
+  }
+
+  progress?.log(
+    `${LEVEL_LABELS[level]} — ${report.written.toLocaleString('fr-FR')} écrites · ` +
+      `${report.skipped.toLocaleString('fr-FR')} déjà présentes · ` +
+      `${report.failed.toLocaleString('fr-FR')} échecs` +
+      bounds.map((bound) => ` · ${bound}`).join(''),
+  );
+}
+
+/**
+ * Importe les chroniques des niveaux demandés. Une entité sans article, sans
+ * extrait ou trop courte est comptée puis ignorée : l'échec d'une ligne ne
+ * bloque ni les autres lignes, ni les autres niveaux.
+ */
+export async function importChroniques(
+  db: Kysely<Database>,
+  options: ChroniqueOptions = {},
+): Promise<ChroniqueReport> {
+  const startedAt = performance.now();
+  const report: ChroniqueReport = {
+    regions: emptyLevel(),
+    departements: emptyLevel(),
+    communes: emptyLevel(),
+    durationMs: 0,
+  };
+
+  const levels: ChroniqueLevel[] = options.only
+    ? [options.only]
+    : ['regions', 'departements', 'communes'];
+
+  for (const level of levels) {
+    await importLevel(db, level, options, report[level]);
+  }
+
+  report.durationMs = performance.now() - startedAt;
+  return report;
+}

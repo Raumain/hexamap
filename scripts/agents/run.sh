@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lance une session OpenCode par phase du plan, chacune sur sa branche et son worktree.
 #
-# Le graphe des phases vit dans un plan TSV : `scripts/agents/phases.tsv` par défaut, le plan
-# de la v2 dans `scripts/v2/plan.tsv`. Le préambule commun est dans
+# Le graphe des phases vit dans un plan TSV : `scripts/agents/phases.tsv` par défaut. Le
+# préambule commun est dans
 # scripts/agents/prompts/_commun.md, et le brief de chaque phase dans prompts/<n>.md.
 #
 # Les branches sont EMPILÉES : une vague part de la branche d'accumulation de la vague
@@ -499,7 +499,7 @@ ensure_pr() {
 
   if ( cd "$ROOT" && gh pr create --draft --base "$parent" --head "$branch" \
         --title "Hexamap · phase $phase · $slug" \
-        --body "Phase $phase ($slug) de la v2. Base : $parent. Vérifications : voir le journal de session." \
+        --body "Phase $phase ($slug). Base : $parent. Vérifications : voir le journal de session." \
      ) >>"$LOGDIR/pr.log" 2>&1; then
     log "PR brouillon ouverte : $branch → $parent"
   else

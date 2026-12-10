@@ -27,6 +27,7 @@ import * as orphanScan from '../migrations/0024_orphan_scan';
 import * as palmaresCompetitif from '../migrations/0025_palmares_competitif';
 import * as referral from '../migrations/0026_referral';
 import * as secrets from '../migrations/0027_secrets';
+import * as chroniques from '../migrations/0028_chroniques';
 import type { Database } from './index';
 
 /**
@@ -63,6 +64,7 @@ const migrations: Record<string, Migration> = {
   '0025_palmares_competitif': palmaresCompetitif,
   '0026_referral': referral,
   '0027_secrets': secrets,
+  '0028_chroniques': chroniques,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

@@ -1,4 +1,4 @@
-import type { Rarity } from '@hexamap/shared';
+import { chroniqueCredit, type Rarity, wikidataCredit } from '@hexamap/shared';
 import { editionLabel } from './rarete';
 
 export const CARD_DETAIL = {
@@ -33,8 +33,12 @@ export const CARD_DETAIL = {
   reservesHint: "Ces rubriques seront renseignées lors d'une prochaine campagne d'inventaire.",
   reserveMarket: 'Cote du marché',
   reserveHolders: 'Détenteurs',
-  reserveChronicle: 'Chronique du lieu',
   reservePending: 'À paraître',
+  chroniqueTitle: 'Chronique du lieu',
+  chroniqueCredit: chroniqueCredit(),
+  chroniqueFactsCredit: wikidataCredit(),
+  chroniqueSourceFallback: 'Article Wikipédia',
+  chroniqueExternalHint: '(nouvelle fenêtre)',
   marketTitle: "Mise à l'offre",
   marketPriceLabel: 'Prix',
   marketPricePlaceholder: 'Prix en écus…',

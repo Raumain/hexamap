@@ -1,4 +1,5 @@
-import { CATEGORY, RARITY } from '@hexamap/shared';
+import type { CardCategory } from '@hexamap/db';
+import { CATEGORY, type ChroniqueRefType, parseChroniqueFaits, RARITY } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { authPlugin } from '../middleware/auth';
@@ -110,6 +111,62 @@ const detailSchema = t.Object(
 
 const marketStatusSchema = t.Union([t.Literal('OPEN'), t.Literal('SOLD'), t.Literal('CANCELLED')]);
 
+const chroniqueFaitSchema = t.Object(
+  { label: t.String(), valeur: t.String() },
+  { additionalProperties: false },
+);
+
+/** La chronique exposée : le crédit porte sa licence, jamais `fetched_at` ni `wikidata_id`. */
+const chroniqueSchema = t.Object(
+  {
+    resume: t.String(),
+    faits: t.Array(chroniqueFaitSchema),
+    sourceTitre: t.Union([t.String(), t.Null()]),
+    sourceUrl: t.String(),
+    licence: t.String(),
+  },
+  { additionalProperties: false },
+);
+
+/** Une carte RUE n'a pas de chronique : la clé polymorphe ne couvre que trois niveaux. */
+const CHRONIQUE_REF_TYPE: Record<CardCategory, ChroniqueRefType | null> = {
+  REGION: 'REGION',
+  DEPARTEMENT: 'DEPARTEMENT',
+  COMMUNE: 'COMMUNE',
+  RUE: null,
+};
+
+async function loadChronique(
+  category: CardCategory,
+  refCode: string,
+): Promise<{
+  resume: string;
+  faits: { label: string; valeur: string }[];
+  sourceTitre: string | null;
+  sourceUrl: string;
+  licence: string;
+} | null> {
+  const refType = CHRONIQUE_REF_TYPE[category];
+  if (refType === null) return null;
+
+  const row = await db
+    .selectFrom('ref_chroniques')
+    .select(['resume', 'faits', 'source_titre', 'source_url', 'licence'])
+    .where('ref_type', '=', refType)
+    .where('ref_code', '=', refCode)
+    .executeTakeFirst();
+
+  if (!row) return null;
+
+  return {
+    resume: row.resume,
+    faits: parseChroniqueFaits(row.faits),
+    sourceTitre: row.source_titre,
+    sourceUrl: row.source_url,
+    licence: row.licence,
+  };
+}
+
 const listingSummarySchema = t.Object(
   {
     id: t.String(),
@@ -145,6 +202,7 @@ const cardDetailSchema = t.Object(
         listing: t.Union([listingSummarySchema, t.Null()]),
         badge: t.Union([badgeSchema, t.Null()]),
         badges: t.Array(badgeSchema),
+        chronique: t.Union([chroniqueSchema, t.Null()]),
       },
       { additionalProperties: false },
     ),
@@ -338,7 +396,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       const refs = [{ category: card.category, ref_code: card.ref_code }];
       const key = cardNomKey(card.category, card.ref_code);
 
-      const [owner, detail, noms, assets, badges] = await Promise.all([
+      const [owner, detail, noms, assets, badges, chronique] = await Promise.all([
         db
           .selectFrom('user')
           .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
@@ -349,6 +407,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
         resolveCardNoms(db, refs),
         resolveCardAssets(db, refs),
         loadCardBadgeList(db, card.id),
+        loadChronique(card.category, card.ref_code),
       ]);
 
       const asset = assets.get(key);
@@ -382,6 +441,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
             : null,
           badge: badges[0] ?? null,
           badges,
+          chronique,
         },
       };
     },
