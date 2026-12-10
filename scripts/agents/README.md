@@ -60,7 +60,7 @@ Une grosse phase peut se jouer en **plusieurs sessions successives**, pour ne pa
 contexte dans une seule fenêtre. La 7e colonne du plan, `etapes`, dit combien :
 
 ```
-9	44	palmares-competitif	feat/v2-44-palmares-competitif	0025_palmares_competitif	ready	6
+9	44	palmares-competitif	feat/44-palmares-competitif	0025_palmares_competitif	ready	6
 ```
 
 La colonne est **optionnelle** : absente, vide ou non numérique, elle vaut `1`, et une ligne à six
