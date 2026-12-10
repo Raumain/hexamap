@@ -1,0 +1,41 @@
+{
+  // Typecheck exhaustif du dépôt, pour `bunx tsc --noEmit` à la racine.
+  //
+  // Pourquoi un tsconfig racine alors que chaque workspace a le sien : aucun
+  // config de workspace ne couvre `scripts/`, si bien que `scripts/*.ts`,
+  // `scripts/agents/*.ts` et `scripts/import/*.ts` n'étaient typés par personne
+  // (voir `.docs/08-journal.md`, phase 0 de la gate). Ce fichier les couvre,
+  // sans retirer aux workspaces leurs réglages propres.
+  //
+  // Ce n'est pas une seconde source de vérité : l'ensemble inclus ici est un
+  // sur-ensemble strict des configs de workspace, aux mêmes options héritées de
+  // `tsconfig.base.json`. La seule exception délibérée est `apps/web/src/sw.ts`,
+  // qui vit dans `self` et non dans `window` : ses globales entrent en collision
+  // avec `lib.dom`. Il garde donc son propre `apps/web/tsconfig.sw.json`, que
+  // `bun run typecheck` vérifie séparément.
+  //
+  // `.opencode/` est exclu : le plugin est chargé par l'hôte OpenCode, pas par
+  // ce dépôt, et son SDK (`@opencode-ai/plugin`) n'y est pas une dépendance.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["bun"],
+    "paths": {
+      "@/*": ["./apps/web/src/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": [
+    "**/node_modules",
+    "**/dist",
+    "apps/web/dev-dist",
+    "**/.bun",
+    "**/test-results",
+    "**/playwright-report",
+    "**/.blob-report",
+    "packages/e2e/.auth",
+    ".opencode",
+    "apps/web/src/sw.ts"
+  ]
+}
