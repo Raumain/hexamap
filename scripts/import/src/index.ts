@@ -6,8 +6,10 @@ import {
   BAN_CSV_DIR,
   blasonsUsage,
   type CliOptions,
+  chroniquesUsage,
   parseArgs,
   parseBlasonArgs,
+  parseChroniqueArgs,
   usage,
 } from './args';
 import { ATLAS_LEVELS, runAtlas } from './atlas';
@@ -15,6 +17,7 @@ import { fillAtlasGeometry } from './atlas-ign';
 import { backfillOverseasFrames, type OverseasReport } from './atlas-overseas';
 import { type BanCollectResult, type BanSource, type BanStats, collectOdonymes } from './ban';
 import { type BlasonReport, importBlasons, type LevelReport } from './blasons';
+import { type ChroniqueLevelReport, type ChroniqueReport, importChroniques } from './chroniques';
 import {
   connectDatabase,
   INSERT_CHUNK_SIZE,
@@ -366,6 +369,75 @@ function formatLevelReport(
   return parts.join(' · ');
 }
 
+function formatChroniqueLevel(report: ChroniqueLevelReport): string {
+  const parts = [`${formatCount(report.written)} écrites`];
+  parts.push(`${formatCount(report.skipped)} déjà présentes`);
+  parts.push(`${formatCount(report.failed)} échecs${formatReasons(report.reasons)}`);
+  if (report.nonTraitees > 0) {
+    parts.push(`${formatCount(report.nonTraitees)} non traitées (limite)`);
+  }
+  if (report.nonTraiteesSparql > 0) {
+    parts.push(`${formatCount(report.nonTraiteesSparql)} non traitées (SPARQL indisponible)`);
+  }
+  return parts.join(' · ');
+}
+
+function printChroniqueReport(report: ChroniqueReport): void {
+  const seconds = (report.durationMs / 1000).toFixed(1);
+  log(`Chroniques — terminé en ${seconds} s`);
+  log(`Régions — ${formatChroniqueLevel(report.regions)}`);
+  log(`Départements — ${formatChroniqueLevel(report.departements)}`);
+  log(`Communes — ${formatChroniqueLevel(report.communes)}`);
+}
+
+/**
+ * Décorateur local du mode `--chroniques` : le suivi d'avancement part dans le
+ * fichier d'état (`/data/import-status/status.json`) **et** sur la sortie
+ * standard, sinon l'opérateur qui lance la commande à la main ne voit rien.
+ * Le pipeline principal, lui, garde son writer d'origine : pas de bruit doublé.
+ */
+function teeProgress(writer: ImportProgressWriter): ImportProgressWriter {
+  return {
+    ...writer,
+    log(line) {
+      writer.log(line);
+      log(line);
+    },
+    set(done, message) {
+      writer.set(done, message);
+      if (message !== undefined) log(message);
+    },
+  };
+}
+
+/** `--chroniques` : l'étape chroniques seule, sans référentiel, BAN ni atlas. */
+async function runChroniques(argv: readonly string[]): Promise<void> {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log(chroniquesUsage());
+    return;
+  }
+
+  const options = parseChroniqueArgs(argv);
+  const levelCount = options.only === undefined ? 3 : 1;
+  const progress = createProgress(levelCount);
+  // Le suivi d'avancement reste dans le fichier d'état, mais passe aussi en console.
+  options.progress = teeProgress(progress);
+  options.progress.log(`Chroniques — niveau : ${options.only ?? 'tous'}`);
+
+  const db = connectDatabase();
+
+  try {
+    const report = await importChroniques(db, options);
+    printChroniqueReport(report);
+    progress.finish('Import des chroniques terminé');
+  } catch (error) {
+    progress.fail(error);
+    throw error;
+  } finally {
+    await db.destroy();
+  }
+}
+
 /**
  * Étape atlas — acquisition éventuelle de `geom`, puis projection en `path_d`.
  *
@@ -435,6 +507,11 @@ export async function main(argv: readonly string[]): Promise<void> {
     return;
   }
 
+  if (argv.includes('--chroniques')) {
+    await runChroniques(argv.filter((arg) => arg !== '--chroniques'));
+    return;
+  }
+
   const startedAt = performance.now();
   const options = parseArgs(argv);
 
@@ -455,7 +532,7 @@ export async function main(argv: readonly string[]): Promise<void> {
     return;
   }
 
-  const progress = createProgress(options.skipBan ? 1 : 3);
+  const progress = createProgress((options.skipBan ? 1 : 3) + (options.skipChroniques ? 0 : 1));
   progress.begin('reference', 'Référentiel géographique', null);
 
   log(
@@ -623,6 +700,19 @@ export async function main(argv: readonly string[]): Promise<void> {
       if (options.merge) {
         await pruneReference(db, 'RUE', [...collected.odonymeCommunes.keys()]);
       }
+    }
+
+    if (options.skipChroniques) {
+      log('Étape chroniques ignorée (--skip-chroniques)');
+      progress.log('Étape chroniques ignorée');
+    } else {
+      log('Chroniques — articles Wikipédia et repères Wikidata');
+      const report = await importChroniques(db, {
+        limit: options.pathsLimit ?? undefined,
+        force: options.pathsForce,
+        progress,
+      });
+      printChroniqueReport(report);
     }
 
     log('Atlas — géométrie puis tracés (`path_d`)');

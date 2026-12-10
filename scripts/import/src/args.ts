@@ -1,4 +1,5 @@
 import type { BlasonOptions } from './blasons';
+import type { ChroniqueOptions } from './chroniques';
 
 /** Répertoire des CSV BAN (un fichier par département + un fichier national). */
 export const BAN_CSV_DIR = 'https://adresse.data.gouv.fr/data/ban/adresses/latest/csv';
@@ -33,6 +34,8 @@ export interface CliOptions {
   pathsNoFetch: boolean;
   /** Ne traite que n entités par niveau de l'étape atlas. `null` = toutes. */
   pathsLimit: number | null;
+  /** Omet l'étape chroniques du pipeline principal (`--skip-chroniques`). */
+  skipChroniques: boolean;
   help: boolean;
 }
 
@@ -53,9 +56,14 @@ Options :
   --no-fetch             Avec l'étape atlas : n'acquiert aucune géométrie (aucun appel WFS),
                          calcule seulement \`path_d\` depuis \`geom\`.
   --force                Étape atlas : recalcule \`path_d\` même s'il existe déjà, et réécrit
-                         une \`geom\` déjà acquise.
+                         une \`geom\` déjà acquise. Étape chroniques : réécrit les chroniques
+                         déjà présentes.
   --limit=<n>            Étape atlas : ne calcule le tracé que pour n entités par niveau ;
                          l'acquisition de la géométrie reste complète (développement).
+                         Étape chroniques : ne traite que n entités par niveau.
+  --skip-chroniques      Omet l'étape chroniques du pipeline principal (articles Wikipédia
+                         et repères Wikidata). Elle tourne par défaut après la BAN, avant
+                         l'atlas.
   --help                 Affiche cette aide.
   --overseas             Ne traite que les groupes d'outre-mer : calcule leur cadre de groupe
                          (\`view_box\`) et leur \`path_d\`, sans toucher la métropole.`;
@@ -76,6 +84,7 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     pathsForce: false,
     pathsNoFetch: false,
     pathsLimit: null,
+    skipChroniques: false,
     help: false,
   };
 
@@ -100,6 +109,10 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     }
     if (arg === '--merge') {
       options.merge = true;
+      continue;
+    }
+    if (arg === '--skip-chroniques') {
+      options.skipChroniques = true;
       continue;
     }
     if (arg === '--paths-only') {
@@ -229,4 +242,55 @@ export function parseBlasonArgs(argv: readonly string[]): BlasonOptions {
 
 export function blasonsUsage(): string {
   return BLASONS_USAGE;
+}
+
+const CHRONIQUES_USAGE = `Usage : bun run --cwd scripts/import chroniques [options]
+
+Options :
+  --only=regions|departements|communes   Limite l'import à un niveau (défaut : les trois).
+  --limit=<n>           Ne traite que n entités par niveau (développement).
+  --force               Réécrit les chroniques déjà présentes.
+  --merge               Sans effet ici : la sous-commande écrit toujours en upsert
+                        (cohérence avec l'import principal).
+  --help                Affiche cette aide.`;
+
+export function parseChroniqueArgs(argv: readonly string[]): ChroniqueOptions {
+  const options: ChroniqueOptions = {};
+
+  for (const arg of argv) {
+    if (arg === '--merge') {
+      // Sans effet : l'import des chroniques écrit toujours en upsert. Le drapeau
+      // est accepté pour que les commandes documentées et le pipeline principal
+      // (qui le passent) ne divergent pas.
+      options.merge = true;
+      continue;
+    }
+    if (arg === '--force') {
+      options.force = true;
+      continue;
+    }
+    if (arg.startsWith('--only=')) {
+      const value = arg.slice('--only='.length).trim();
+      if (value !== 'regions' && value !== 'departements' && value !== 'communes') {
+        throw new Error(`--only attend regions, departements ou communes (reçu : ${value})`);
+      }
+      options.only = value;
+      continue;
+    }
+    if (arg.startsWith('--limit=')) {
+      const value = Number(arg.slice('--limit='.length).trim());
+      if (!Number.isInteger(value) || value < 0) {
+        throw new Error('--limit attend un entier positif ou nul');
+      }
+      options.limit = value;
+      continue;
+    }
+    throw new Error(`Argument inconnu : ${arg}\n\n${CHRONIQUES_USAGE}`);
+  }
+
+  return options;
+}
+
+export function chroniquesUsage(): string {
+  return CHRONIQUES_USAGE;
 }

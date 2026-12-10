@@ -53,6 +53,7 @@
 | `user_referral_codes`, `referrals` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
 | `user_secrets`, colonnes `user_profiles.title` et `"user".last_seen_at` | **Migrée** (2026-12-09) | `packages/db/migrations/0027_secrets.ts` |
 | Index `currency_ledger_referral_uniq`, clés `REFERRAL_*` dans `game_config` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
+| `ref_chroniques` | **Migrée** (2026-12-10) | `packages/db/migrations/0028_chroniques.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -939,6 +940,43 @@ alter table "user" add column if not exists last_seen_at timestamptz;
 - **`user_secrets` ne sort jamais.** La table n'est jointe ni au profil public, ni aux amis, ni au
   Palmarès, ni à un export. Aucun endpoint ne renvoie un secret verrouillé — ni clé, ni libellé,
   ni total. La section privée du profil ne liste que les secrets déjà débloqués.
+
+### 4.16 Chroniques de lieu (migration `0028`)
+
+> **Statut : Migrée (2026-12-10).** `0028_chroniques` applique ce DDL. Son `up` est rejouable.
+> Le texte est un résumé d'article Wikipédia FR (CC BY-SA 4.0, crédit et lien obligatoires),
+> les repères chiffrés viennent de Wikidata (CC0). L'import est la seule source ; aucune route
+> ne déclenche d'appel externe.
+
+```sql
+create table if not exists ref_chroniques (
+  ref_type text not null check (ref_type in ('REGION', 'DEPARTEMENT', 'COMMUNE')),
+  ref_code text not null,
+  resume text not null,
+  faits jsonb not null default '{}'::jsonb,
+  source_titre text,
+  source_url text not null,
+  licence text not null default 'CC BY-SA 4.0',
+  wikidata_id text,
+  fetched_at timestamptz not null default now(),
+  primary key (ref_type, ref_code)
+);
+```
+
+- **Clé polymorphe, sans clé étrangère.** Une chronique vise une région, un département ou une
+  commune ; `ref_type` dit lequel. Aucun `references` ne peut exprimer trois tables cibles : c'est
+  le même précédent que `user_cards(category, ref_code)`. L'import ne sème que des codes déjà
+  présents au référentiel, et une ligne orpheline se supprime par `(ref_type, ref_code)`.
+- **Le résumé est publié tel quel, non vide et borné à 600 caractères.** L'import coupe à la
+  dernière phrase complète sous la borne et ignore un extrait de moins de 80 caractères : une
+  entité sans article utile ne reçoit aucune chronique, jamais un texte tronqué au milieu d'un mot.
+  Les odonymes (`RUE`) sont hors périmètre.
+- **La licence est fixée à `CC BY-SA 4.0`.** `source_url` est obligatoire et `source_titre`
+  facultatif ; un résumé sans lien ne satisfait pas la licence. `wikidata_id` et `fetched_at`
+  restent internes au pipeline et ne sortent par aucune route.
+- **`faits` porte au plus trois entrées `{ label, valeur }`**, dans l'ordre fixe superficie →
+  altitude → gentilé. Une propriété Wikidata absente ou nulle ne laisse aucune entrée : jamais de
+  valeur « — ». Les unités sont formatées en français (`km²`, `m`, séparateurs `fr-FR`).
 
 ## 5. Schéma des référentiels (import Open Data)
 

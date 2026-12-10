@@ -7,7 +7,7 @@
  * développement.
  */
 
-import { createDb } from '@hexamap/db';
+import { createDb, sql } from '@hexamap/db';
 import { RARITY, type Rarity } from '@hexamap/shared';
 import { type AtlasLevel, geometryToPathD } from './atlas-projection';
 
@@ -137,6 +137,7 @@ try {
   await db.deleteFrom('ref_communes').where('code_insee', 'like', `${PREFIX}-%`).execute();
   await db.deleteFrom('ref_departements').where('code', 'like', `${PREFIX}-%`).execute();
   await db.deleteFrom('ref_regions').where('code', 'like', `${PREFIX}-%`).execute();
+  await db.deleteFrom('ref_chroniques').where('ref_code', 'like', `${PREFIX}-%`).execute();
 
   const regions = [regionA, regionB].map((code, index) => ({
     code,
@@ -186,6 +187,37 @@ try {
     }),
   );
   await db.insertInto('ref_communes').values(communes).execute();
+
+  // Une chronique déterministe par niveau testé : le Cartel la rend sous le
+  // Cartel, avec le crédit CC BY-SA 4.0. Le banc n'appelle jamais Wikipédia.
+  await db
+    .insertInto('ref_chroniques')
+    .values([
+      {
+        ref_type: 'REGION',
+        ref_code: regionA,
+        resume:
+          'La région E2E A est une fixture déterministe du banc : son article ne dépend d’aucun réseau.',
+        faits: sql`${JSON.stringify([{ label: 'Superficie', valeur: '12,0 km²' }])}::jsonb`,
+        source_titre: 'Région E2E A',
+        source_url: 'https://fr.wikipedia.org/wiki/R%C3%A9gion_E2E_A',
+        wikidata_id: 'Q1',
+      },
+      {
+        ref_type: 'COMMUNE',
+        ref_code: `${PREFIX}-C-COMMUNE-1`,
+        resume:
+          'La commune E2E est une fixture déterministe du banc : son article ne dépend d’aucun réseau.',
+        faits: sql`${JSON.stringify([
+          { label: 'Altitude', valeur: '170 m' },
+          { label: 'Gentilé', valeur: 'E2Éen' },
+        ])}::jsonb`,
+        source_titre: 'Commune E2E COMMUNE 1',
+        source_url: 'https://fr.wikipedia.org/wiki/Commune_E2E_COMMUNE_1',
+        wikidata_id: 'Q2',
+      },
+    ])
+    .execute();
 
   const odonymeRows = await db
     .insertInto('ref_odonymes')

@@ -41,14 +41,14 @@
 | 6. Commandes (toujours via Docker) | 13,2 Ko |
 | 7. Où écrire quoi | 0,5 Ko |
 
-### `.docs/02-database.md` — 74,1 Ko
+### `.docs/02-database.md` — 76,3 Ko
 
 | Section | Taille |
 | :--- | ---: |
 | 1. Règles | 1,4 Ko |
-| 2. Statut des tables | 4,0 Ko |
+| 2. Statut des tables | 4,1 Ko |
 | 3. Schéma Better Auth (généré) | 2,2 Ko |
-| 4. Schéma applicatif | 44,4 Ko |
+| 4. Schéma applicatif | 46,4 Ko |
 | 5. Schéma des référentiels (import Open Data) | 10,0 Ko |
 | 6. Types Kysely | 0,9 Ko |
 | 7. Invariants et requêtes de référence | 10,5 Ko |

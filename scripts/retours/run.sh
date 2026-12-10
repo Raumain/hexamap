@@ -7,7 +7,7 @@ ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
 # `.docs/10-retours-v2.md` : la vague 1 porte trois retours d'interface disjoints,
 # les suivantes en portent un chacune. `--parallel 1` est la façon de les jouer
 # « les unes à la suite des autres ».
-export BASE=${BASE:-v2}
+export BASE=${BASE:-main}
 export PLAN=${PLAN:-"$SCRIPT_DIR/plan.tsv"}
 export PROMPTS=${PROMPTS:-"$SCRIPT_DIR/prompts"}
 export WAVE_PREFIX=${WAVE_PREFIX:-feat/v2-retours-wave}
