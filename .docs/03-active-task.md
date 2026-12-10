@@ -48,8 +48,5 @@ La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secret
 6. **`market — un double-appui n'achète qu'une fois`** a été instable une fois, non expliqué.
 7. **Le service `dev` monte `./node_modules`** : `bun install` installe dans l'arbre principal.
 8. **L'Atelier** attend son découpage de commits et sa PR vers `main`.
-9. **Dette de complexité de la gate** : 39 fichiers sont grandfatés à 15 dans
-   `biome.json` (voir `GATE-NOTES.md` §5). Les refactoriser par fichier, en retirant
-   chacun de la liste au fur et à mesure.
 
 Une nouvelle tâche s'écrit ici ; son journal va dans `08`. À la clôture, la carte est archivée.

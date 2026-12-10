@@ -102,7 +102,9 @@ complexité reste **15** partout : il n'a jamais été relevé.
 
 | Règle | Périmètre exclu | Justification | Ce qui couvre à la place |
 | :--- | :--- | :--- | :--- |
-| `suspicious/noConsole` | `scripts/**`, `**/*.config.{ts,js,mjs}`, `**/vite.config.ts`, `**/playwright.config.ts` | Ces fichiers *sont* des outils en ligne de commande : la console est leur interface de sortie, pas un vestige de débogage. Ailleurs la règle reste en `warn` | — |
+| `suspicious/noConsole` → **`error`** | `apps/web/**` | Règle produit : **zéro log côté front**. Le seul appel existant (`lib/pwa.ts`, `onRegisterError`) a été retiré — un enregistrement de service worker qui échoue n'est pas bloquant et rien ne l'afficherait | — |
+| `suspicious/noConsole` → **`off`** | `scripts/**`, `apps/api/src/scripts/**`, `packages/db/src/**`, `packages/e2e/**`, `packages/spec/**`, `**/*.config.{ts,js,mjs}`, `**/vite.config.ts`, `**/playwright.config.ts` | Outils en ligne de commande, harnais de test et fixtures : la console **est** leur interface de sortie, elle n'y dérange pas | — |
+| `suspicious/noConsole` → **`warn`** (défaut) | `apps/api/**` | Back applicatif : la journalisation passera par un **vrai logger (type evlog)**. En attendant, `warn` signale sans bloquer — mesuré : **24 warnings**, tous ici | migration à faire vers evlog |
 | `complexity/noExcessiveCognitiveComplexity` | `scripts/**` | Scripts d'import Open Data et de démonstration : orchestration procédurale à usage unique, pas du code de bibliothèque. Extraire ces branches déplacerait des procédures documentées sans réduire le risque. Mesures au moment de la décision : 86, 48, 40, 28, 22, 16 | — (assumé : ce code n'est pas refactorisé) |
 
 `Bun` **n'est pas une exclusion** : Biome 2.6.10 expose `javascript.globals`, et
@@ -282,14 +284,25 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
 3. **`bun test` nu reste invalide** sur ce dépôt (collision avec les 29 specs Playwright de
    `packages/e2e`) : la gate scope la suite comme `bun run test`.
 4. **39 fichiers grandfatés** sur la complexité (§5) : la dette est nommée, pas payée.
-5. **`noConsole` produit 75 warnings** à chaque passage. Ils ne font pas échouer la gate
-   (niveau `warn`, conforme à la spec) mais rendent la sortie bruyante.
-6. **La couche `perf` est sensible à la contention.** Elle mesure un `p95` à comparer à 200 ms ;
-   sous charge elle expire. Mesuré pendant cette session : **1264 ms** (22,3 s de test) alors que
-   l'extraction de l'image Semgrep saturait la machine, puis **539 ms** (1,6 s) au repos. Le seuil
-   n'a pas été touché. En cas d'échec, rejouer la couche seule avant de conclure à une régression :
-   `docker compose --profile tools run --rm dev bun test packages/spec/perf`. Déjà signalé dans
-   `.docs/03-active-task.md` (points ouverts, n° 5).
+5. **`noConsole` produit 24 warnings** à chaque passage, tous dans `apps/api` : la
+   journalisation du back attend un vrai logger (type evlog) et passera alors en `error`.
+   Ils ne font pas échouer la gate (niveau `warn`).
+6. **La couche `perf` est sensible à la contention.** Elle mesure un `p95` à comparer à 200 ms.
+   Mesures de cette session, `[atlas] p95 du résumé sur 2 000 cartes` :
+
+   | Situation | Durée du test | p95 | Verdict |
+   | :--- | ---: | ---: | :--- |
+   | Machine au repos, couche seule (2 passages) | 1,68 s / 1,64 s | **36,5 ms / 30,3 ms** | marge de 5 à 6× |
+   | Extraction de l'image Semgrep en parallèle | 22,3 s | **1264 ms** | expiration |
+
+   Le seuil n'a pas été touché. En cas d'échec, rejouer la couche seule sur une machine au repos
+   avant de conclure à une régression :
+
+   ```sh
+   docker compose --profile tools run --rm -T \
+     -e DATABASE_URL=postgres://hexamap:hexamap@db:5432/hexamap_test \
+     dev bun test packages/spec/perf
+   ```
 7. **Le plugin OpenCode est typé et linté** comme le reste du dépôt (`@opencode-ai/plugin@1.18.29`
    est une devDependency, `.opencode/` est dans le programme TypeScript), mais il n'est **pas joué
    par la gate** : seul OpenCode le charge. Sa vérification est manuelle (voir §9).
@@ -307,7 +320,7 @@ Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modifi
 | Couche | Code de sortie mesuré | Détail |
 | :--- | :--- | :--- |
 | `docs` | 0 | index à jour, contexte injecté sous budget |
-| `biome` | 0 | 493 fichiers, **0 erreur**, 75 warnings `noConsole` (niveau `warn`, conforme) |
+| `biome` | 0 | 493 fichiers, **0 erreur**, 24 warnings `noConsole` (tous dans `apps/api`, niveau `warn`) |
 | `typecheck` | 0 | `tsc --noEmit` (racine, tout le dépôt) + `apps/web/tsconfig.sw.json` |
 | `madge` | 0 | « No circular dependency found » |
 | `knip` | 0 | aucun fichier/export/dépendance morts |
@@ -322,7 +335,8 @@ Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modifi
 
 | Règle | Périmètre | Nature |
 | :--- | :--- | :--- |
-| `suspicious/noConsole` | `scripts/**`, `**/*.config.*`, `vite.config.ts`, `playwright.config.ts` | la console est l'interface de ces outils |
+| `suspicious/noConsole` `error` | `apps/web/**` | zéro log côté front (règle produit) |
+| `suspicious/noConsole` `off` | `scripts/**`, `apps/api/src/scripts/**`, `packages/db/src/**`, `packages/e2e/**`, `packages/spec/**`, `**/*.config.*` | outils CLI et harnais : la console est leur sortie |
 | `complexity/noExcessiveCognitiveComplexity` | `scripts/**` | scripts d'orchestration à usage unique |
 | `complexity/noExcessiveCognitiveComplexity` | **39 fichiers nommés un par un** | dette héritée, seuil maintenu à 15 pour tout le reste |
 

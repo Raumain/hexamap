@@ -60,8 +60,22 @@
   },
   "overrides": [
     {
+      "includes": ["apps/web/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "error"
+          }
+        }
+      }
+    },
+    {
       "includes": [
         "scripts/**",
+        "apps/api/src/scripts/**",
+        "packages/db/src/**",
+        "packages/e2e/**",
+        "packages/spec/**",
         "**/*.config.ts",
         "**/*.config.js",
         "**/*.config.mjs",
