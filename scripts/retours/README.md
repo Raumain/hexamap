@@ -1,6 +1,6 @@
 # Retours — lancer une session par retour produit
 
-Les douze phases de la v2 sont fusionnées dans `v2`. Sept retours produit restent à traiter :
+Les douze phases de la v2 sont fusionnées dans `main`. Sept retours produit restent à traiter :
 `.docs/10-retours-v2.md` est leur contrat, une entrée par retour, et ce dossier le joue comme une
 suite de sessions OpenCode autonomes — une session par retour, une branche, un worktree.
 
@@ -27,10 +27,10 @@ R-002 est sans objet par décision du titulaire : il n'est pas planifié.
 
 ## Pourquoi les vagues sont séquentielles
 
-Une vague ne part pas de `v2` mais de la branche d'accumulation de la vague précédente : la
+Une vague ne part pas de `main` mais de la branche d'accumulation de la vague précédente : la
 phase 45 voit donc réellement le travail de la 44 dans son arbre. `--parallel 1` les joue les
-unes à la suite des autres, et `WAVE_PREFIX` reste `feat/v2-retours-wave` — brancher sur
-`feat/v2-wave` écraserait les branches de la campagne précédente.
+unes à la suite des autres, et `WAVE_PREFIX` reste `feat/v2-retours-wave` (nom historique) —
+brancher sur `feat/v2-wave` écraserait les branches de la campagne précédente.
 
 ## Lancement
 

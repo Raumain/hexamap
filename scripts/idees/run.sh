@@ -7,7 +7,7 @@ ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
 # empilées dans l'ordre des dépendances (voir `scripts/idees/README.md`).
 # `--parallel 2` joue les deux phases de la vague 1 et de la vague 3 en parallèle ;
 # les vagues 2 et 4 n'en portent qu'une.
-export BASE=${BASE:-v2}
+export BASE=${BASE:-main}
 export PLAN=${PLAN:-"$SCRIPT_DIR/plan.tsv"}
 export PROMPTS=${PROMPTS:-"$SCRIPT_DIR/prompts"}
 export WAVE_PREFIX=${WAVE_PREFIX:-feat/v2-idees-wave}

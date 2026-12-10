@@ -26,9 +26,9 @@ scripts/idees/
 
 ## Pourquoi les vagues sont séquentielles
 
-Une vague ne part pas de `v2` mais de la branche d'accumulation de la précédente : la 54 voit
+Une vague ne part pas de `main` mais de la branche d'accumulation de la précédente : la 54 voit
 donc réellement la salle créée par la 53 dans son arbre, et la 56 complète une page qui existe.
-`WAVE_PREFIX` vaut `feat/v2-idees-wave` — brancher sur `feat/v2-wave` ou
+`WAVE_PREFIX` vaut `feat/v2-idees-wave` (nom historique) — brancher sur `feat/v2-wave` ou
 `feat/v2-retours-wave` écraserait une campagne précédente.
 
 | Vague | Phases | Raison du regroupement |
@@ -46,10 +46,10 @@ donc réellement la salle créée par la 53 dans son arbre, et la 56 complète u
 ./scripts/idees/run.sh --phase 55 --keep        # reprendre une seule idée
 ```
 
-La porte est la même que pour la v2 : `ci:check` dans le worktree de chaque phase avec sa base
-de test, puis le banc Playwright sur la branche d'accumulation, puis une PR en brouillon par
-phase vers la branche de sa vague parente. Rien n'est fusionné automatiquement : la dernière
-branche `feat/v2-idees-wave-*` se relit et se fusionne à la main dans `v2`.
+La porte est la même que pour les campagnes précédentes : `ci:check` dans le worktree de chaque
+phase avec sa base de test, puis le banc Playwright sur la branche d'accumulation, puis une PR en
+brouillon par phase vers la branche de sa vague parente. Rien n'est fusionné automatiquement : la
+dernière branche `feat/v2-idees-wave-*` se relit et se fusionne à la main dans `main`.
 
 ## Deux idées qui ne sont pas des phases
 
