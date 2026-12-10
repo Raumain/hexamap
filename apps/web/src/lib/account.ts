@@ -3,7 +3,7 @@ import { accountErrorMessage } from '../content/account';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
-export class AccountApiError extends Error {
+class AccountApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -162,7 +162,7 @@ export function accountProfileQueryOptions() {
   });
 }
 
-export interface AccountCapabilities {
+interface AccountCapabilities {
   /** La fermeture de compte est-elle ouverte côté serveur ? */
   readonly deletion: boolean;
   /**
@@ -174,7 +174,7 @@ export interface AccountCapabilities {
   readonly emailVerification: boolean;
 }
 
-export const accountCapabilitiesQueryKey = ['account', 'capabilities'] as const;
+const accountCapabilitiesQueryKey = ['account', 'capabilities'] as const;
 
 /**
  * Ce que le serveur sait réellement faire maintenant — l'interrupteur de

@@ -4,7 +4,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class CardDetailApiError extends Error {
+class CardDetailApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -35,7 +35,7 @@ function throwCardDetailError(value: unknown): never {
 
 export const cardDetailQueryKey = (cardId: string) => ['cards', 'detail', cardId] as const;
 
-export async function fetchCardDetail(cardId: string) {
+async function fetchCardDetail(cardId: string) {
   const { data, error } = await api.api.v1.cards({ id: cardId }).get();
   if (error) throwCardDetailError(error);
   if (data && typeof data === 'object' && 'card' in data) {

@@ -5,9 +5,9 @@ import { isApiErrorValue } from './tickets';
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 /** Taille de page demandée au serveur ; le curseur porte la suite. */
-export const NOTIFICATIONS_PAGE_SIZE = 30;
+const NOTIFICATIONS_PAGE_SIZE = 30;
 
-export class NotificationsApiError extends Error {
+class NotificationsApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -39,7 +39,7 @@ function throwNotificationsError(value: unknown): never {
 export const notificationsQueryKey = ['notifications'] as const;
 export const unreadQueryKey = ['notifications', 'unread'] as const;
 
-export async function fetchNotifications(input: { limit?: number; cursor?: string | null }) {
+async function fetchNotifications(input: { limit?: number; cursor?: string | null }) {
   const limit = input.limit ?? NOTIFICATIONS_PAGE_SIZE;
   const cursor = input.cursor ?? null;
 
@@ -54,10 +54,10 @@ export async function fetchNotifications(input: { limit?: number; cursor?: strin
   throwNotificationsError(data);
 }
 
-export type NotificationsPage = NonNullable<Awaited<ReturnType<typeof fetchNotifications>>>;
+type NotificationsPage = NonNullable<Awaited<ReturnType<typeof fetchNotifications>>>;
 export type NotificationItem = NotificationsPage['items'][number];
 
-export async function fetchUnreadCount() {
+async function fetchUnreadCount() {
   const { data, error } = await api.api.v1.notifications['unread-count'].get();
   if (error) throwNotificationsError(error);
   if (data && typeof data === 'object' && 'unread' in data) {
@@ -65,8 +65,6 @@ export async function fetchUnreadCount() {
   }
   throwNotificationsError(data);
 }
-
-export type UnreadCount = NonNullable<Awaited<ReturnType<typeof fetchUnreadCount>>>;
 
 export async function markRead(id: string) {
   const { data, error } = await api.api.v1.notifications({ id }).read.post();

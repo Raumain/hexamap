@@ -3,11 +3,11 @@ import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
 export const collectionQueryKey = ['collection', 'cards'] as const;
-export const COLLECTION_CARD_LIMIT = 5000;
+const COLLECTION_CARD_LIMIT = 5000;
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class CollectionApiError extends Error {
+class CollectionApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -36,7 +36,7 @@ function throwCollectionError(value: unknown): never {
   throw new CollectionApiError(info.message, info.code);
 }
 
-export async function fetchCollectionCards() {
+async function fetchCollectionCards() {
   const { data, error } = await api.api.v1.cards.get({
     query: { limit: COLLECTION_CARD_LIMIT },
   });
@@ -47,7 +47,7 @@ export async function fetchCollectionCards() {
   throwCollectionError(data);
 }
 
-export type CollectionCardsResult = NonNullable<Awaited<ReturnType<typeof fetchCollectionCards>>>;
+type CollectionCardsResult = NonNullable<Awaited<ReturnType<typeof fetchCollectionCards>>>;
 export type CollectionCard = CollectionCardsResult['items'][number];
 
 export const collectionQueryOptions = queryOptions({

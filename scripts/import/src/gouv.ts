@@ -88,7 +88,7 @@ function buildQuery(params: Record<string, string>): string {
   return search.toString();
 }
 
-export async function fetchRegions(regionCodes: readonly string[] | null): Promise<RefRegionRow[]> {
+async function fetchRegions(regionCodes: readonly string[] | null): Promise<RefRegionRow[]> {
   const url = `${GEO_API_BASE}/regions?${buildQuery({ fields: 'nom,code' })}`;
   const raw = await fetchArray(url);
 
@@ -107,7 +107,7 @@ export async function fetchRegions(regionCodes: readonly string[] | null): Promi
   return rows;
 }
 
-export async function fetchDepartements(
+async function fetchDepartements(
   regionCodes: readonly string[] | null,
 ): Promise<RefDepartementRow[]> {
   const url = `${GEO_API_BASE}/departements?${buildQuery({ fields: DEPARTEMENT_FIELDS })}`;
@@ -142,7 +142,7 @@ interface FetchCommunesOptions {
   knownDepartementCodes: ReadonlySet<string>;
 }
 
-export async function fetchCommunes(options: FetchCommunesOptions): Promise<{
+async function fetchCommunes(options: FetchCommunesOptions): Promise<{
   rows: RefCommuneRow[];
   skipped: number;
 }> {
@@ -218,7 +218,7 @@ function readCentre(value: unknown): [number | null, number | null] {
 }
 
 /** Complète la population des départements à partir de la somme des communes. */
-export function withCommunePopulations(
+function withCommunePopulations(
   departements: readonly RefDepartementRow[],
   communes: readonly RefCommuneRow[],
 ): RefDepartementRow[] {

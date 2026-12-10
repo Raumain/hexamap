@@ -16,7 +16,7 @@ function isApiErrorValue(value: unknown): value is { code: string; message: stri
   );
 }
 
-export class ChargesApiError extends Error {
+class ChargesApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -45,7 +45,7 @@ function throwChargesError(value: unknown): never {
   throw new ChargesApiError(info.message, info.code);
 }
 
-export async function fetchCharges() {
+async function fetchCharges() {
   const { data, error } = await api.api.v1.charges.get();
   if (error) throwChargesError(error);
   if (data) return data;
@@ -63,8 +63,6 @@ export const chargesQueryOptions = queryOptions({
   retry: false,
 });
 
-export type Charges = Awaited<ReturnType<typeof fetchCharges>>;
-
-export function chargesErrorMessage(error: unknown): string {
+function _chargesErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : FALLBACK_MESSAGE;
 }

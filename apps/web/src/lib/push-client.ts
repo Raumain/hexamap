@@ -8,7 +8,7 @@ import { api } from './api';
  * de sondage — la poussée arrive par le service worker, jamais par une requête.
  */
 
-export interface PushConfig {
+interface PushConfig {
   enabled: boolean;
   publicKey: string | null;
 }
@@ -18,7 +18,7 @@ export interface PushPreferences {
   quietEnd: number;
 }
 
-export class PushApiError extends Error {
+class PushApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -50,13 +50,13 @@ function toApiError(value: unknown): PushApiError {
   return new PushApiError(FALLBACK_MESSAGE, null);
 }
 
-export async function fetchPushConfig(): Promise<PushConfig> {
+async function fetchPushConfig(): Promise<PushConfig> {
   const { data, error } = await api.api.v1.push.config.get();
   if (error) throw toApiError(error);
   return data;
 }
 
-export async function fetchPushPreferences(): Promise<PushPreferences> {
+async function fetchPushPreferences(): Promise<PushPreferences> {
   const { data, error } = await api.api.v1.push.preferences.get();
   if (error) throw toApiError(error);
   return data;
@@ -68,7 +68,7 @@ export async function savePushPreferences(input: PushPreferences): Promise<PushP
   return data;
 }
 
-export const pushConfigQueryKey = ['push', 'config'] as const;
+const pushConfigQueryKey = ['push', 'config'] as const;
 export const pushPreferencesQueryKey = ['push', 'preferences'] as const;
 
 export function pushConfigQueryOptions() {
@@ -128,7 +128,7 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 }
 
 /** `base64url` → octets : `applicationServerKey` n'accepte rien d'autre. */
-export function decodeApplicationServerKey(key: string): Uint8Array<ArrayBuffer> {
+function decodeApplicationServerKey(key: string): Uint8Array<ArrayBuffer> {
   const normalized = key.replace(/-/g, '+').replace(/_/g, '/');
   const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
   const binary = window.atob(padded);

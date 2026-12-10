@@ -9,7 +9,7 @@ export function priceLabel(price: number): string {
   return `${priceFormatter.format(price)} ${CURRENCY.unit}`;
 }
 
-export function balanceLabel(balance: number): string {
+function _balanceLabel(balance: number): string {
   return priceLabel(balance);
 }
 
@@ -92,7 +92,7 @@ export const LISTING_STATUS_LABELS: Record<'OPEN' | 'SOLD' | 'CANCELLED', string
   CANCELLED: 'Annulé',
 };
 
-export const LISTING_STATUS_STYLES: Record<'OPEN' | 'SOLD' | 'CANCELLED', string> = {
+const _LISTING_STATUS_STYLES: Record<'OPEN' | 'SOLD' | 'CANCELLED', string> = {
   OPEN: 'border-verdigris/50 text-verdigris',
   SOLD: 'border-brass/50 text-brass',
   CANCELLED: 'border-veil text-vellum/55',

@@ -27,7 +27,7 @@ export interface ShareTokens {
   oxide: string;
 }
 
-export const TOKEN_VARS: Record<keyof ShareTokens, string> = {
+const TOKEN_VARS: Record<keyof ShareTokens, string> = {
   cabinet: '--color-cabinet',
   cabinetRaised: '--color-cabinet-raised',
   vellum: '--color-vellum',
@@ -88,9 +88,9 @@ export function withAlpha(color: string, alpha: number): string {
 // Les polices auto-hébergées du cabinet.
 // ---------------------------------------------------------------------------
 
-export const DISPLAY_FONT = '"Fraunces", serif';
-export const BODY_FONT = '"Instrument Sans", sans-serif';
-export const MONO_FONT = '"JetBrains Mono", monospace';
+const DISPLAY_FONT = '"Fraunces", serif';
+const BODY_FONT = '"Instrument Sans", sans-serif';
+const MONO_FONT = '"JetBrains Mono", monospace';
 
 /**
  * Les couples graisse/taille attendus avant de dessiner. Une face variable est

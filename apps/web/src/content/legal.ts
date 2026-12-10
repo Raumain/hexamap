@@ -3,7 +3,7 @@
 // titulaire du site n'a qu'un endroit à compléter. Aucun autre fait n'est
 // inventé ici.
 
-export const PUBLISHER = {
+const PUBLISHER = {
   name: 'Thibaud',
   firstName: 'Romain',
   address: 'nd',
@@ -20,7 +20,7 @@ const LAST_UPDATED = '26 novembre 2026';
 
 const EDITOR = `${PUBLISHER.firstName} ${PUBLISHER.name}`;
 
-export interface LegalSegment {
+interface LegalSegment {
   readonly heading: string;
   readonly paragraphs: string[];
 }

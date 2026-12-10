@@ -72,4 +72,4 @@ export const RARITY_THEME: Record<Rarity, RarityTheme> = {
 };
 
 /** Accent de rareté, réexporté pour les usages non-Tailwind. */
-export const rarityAccent = (rarity: Rarity): string => RARITY_THEME[rarity].metal;
+const _rarityAccent = (rarity: Rarity): string => RARITY_THEME[rarity].metal;

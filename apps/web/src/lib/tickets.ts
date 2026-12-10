@@ -46,7 +46,7 @@ function throwTicketError(value: unknown): never {
   throw new TicketApiError(info.message, info.code);
 }
 
-export async function fetchCurrentTicket() {
+async function fetchCurrentTicket() {
   const { data, error } = await api.api.v1.tickets.current.get();
   if (error) {
     if (error.status === 404) return null;
@@ -79,8 +79,6 @@ export const currentTicketQueryOptions = queryOptions({
 
 export type Ticket = NonNullable<Awaited<ReturnType<typeof fetchCurrentTicket>>>;
 export type TicketCell = Ticket['cells'][number];
-export type ScratchResult = Awaited<ReturnType<typeof scratchTicketCell>>;
-
 export function ticketErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : FALLBACK_MESSAGE;
 }

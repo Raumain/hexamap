@@ -8,7 +8,7 @@ export const atelierQueryKey = ['atelier', 'groups'] as const;
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 const UNREACHABLE_MESSAGE = 'Le cabinet n’a pas répondu. Réessayez.';
 
-export class AtelierApiError extends Error {
+class AtelierApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -37,17 +37,15 @@ function throwAtelierError(value: unknown): never {
   throw new AtelierApiError(info.message, info.code);
 }
 
-export async function fetchAtelier() {
+async function fetchAtelier() {
   const { data, error } = await api.api.v1.atelier.get();
   if (error) throwAtelierError(error);
   if (data && typeof data === 'object' && 'groups' in data) return data;
   throwAtelierError(data);
 }
 
-export type AtelierResult = NonNullable<Awaited<ReturnType<typeof fetchAtelier>>>;
+type AtelierResult = NonNullable<Awaited<ReturnType<typeof fetchAtelier>>>;
 export type CraftGroup = AtelierResult['groups'][number];
-export type CraftSummary = AtelierResult['summary'];
-
 export const atelierQueryOptions = queryOptions({
   queryKey: atelierQueryKey,
   queryFn: fetchAtelier,
@@ -67,8 +65,6 @@ export async function craftCards(input: CraftInput) {
   if (data && typeof data === 'object' && 'craftedCard' in data) return data;
   throwAtelierError(data);
 }
-
-export type CraftResult = NonNullable<Awaited<ReturnType<typeof craftCards>>>;
 
 /**
  * La seule autorité sur un refus de fonte est le serveur : son message est rendu

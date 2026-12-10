@@ -31,7 +31,7 @@ interface ComboBoardProps {
   onRemove: (slot: TableauSlot) => void;
 }
 
-export function ComboBoard({ selection, alignment, onOpen, onRemove }: ComboBoardProps) {
+function _ComboBoard({ selection, alignment, onOpen, onRemove }: ComboBoardProps) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 items-stretch gap-3 md:gap-4 lg:grid-cols-4">

@@ -1,7 +1,5 @@
 import type { Category } from '@hexamap/shared';
-
 /** Les libellés de rareté appartiennent au domaine : une seule source. */
-export { RARITY_LABELS } from '@hexamap/shared';
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   REGION: 'Région',
@@ -82,7 +80,7 @@ export function scrapesLabel(count: number): string {
   return count === 1 ? '1 grattage restant' : `${count} grattages restants`;
 }
 
-export function cellLabel(index: number): string {
+function _cellLabel(index: number): string {
   return `Case ${index + 1} à gratter`;
 }
 

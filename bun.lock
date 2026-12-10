@@ -29,7 +29,6 @@
       },
       "devDependencies": {
         "@types/web-push": "^3.6.4",
-        "kysely-codegen": "^0.20.0",
       },
     },
     "apps/web": {
@@ -61,7 +60,6 @@
         "vite": "^8.4.2",
         "vite-plugin-pwa": "^2.0.0",
         "workbox-build": "^7.4.1",
-        "workbox-core": "^7.4.1",
         "workbox-expiration": "^7.4.1",
         "workbox-precaching": "^7.4.1",
         "workbox-routing": "^7.4.1",

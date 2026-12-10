@@ -8,7 +8,7 @@ import type {
 } from '@hexamap/shared';
 import { packByKey, ShopDisabledError, WebhookSignatureError } from '@hexamap/shared';
 
-export const FAKE_WEBHOOK_SECRET = 'whsec_spec_boutique';
+const FAKE_WEBHOOK_SECRET = 'whsec_spec_boutique';
 
 export class FakePaymentProvider implements PaymentProvider {
   readonly sessions = new Map<string, { userId: string; packKey: PackKey }>();

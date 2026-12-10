@@ -19,6 +19,7 @@
     "test": "bun test packages/spec/src && bun test packages/spec/perf",
     "test:spec": "bun test packages/spec/src && bun test packages/spec/perf",
     "ci:check": "bun run scripts/ci-check.ts",
+    "gate": "bash scripts/gate.sh",
     "db:migrate": "bun run --cwd packages/db migrate",
     "db:types": "bun run --cwd packages/db codegen",
     "docs:index": "bun run scripts/docs-index.ts",

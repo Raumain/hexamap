@@ -18,17 +18,15 @@
 
 import {
   BRAND_DESCRIPTION,
-  BRAND_TITLE,
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveDescription,
   palmaresArchiveTitle,
-  SITE_NAME,
   seoPageForPath,
 } from '@hexamap/shared';
 
 // La table vit dans `packages/shared` (module pur) : le web et l'API lisent la
 // même. Ces trois constantes restent ré-exportées pour les appelants existants.
-export { BRAND_DESCRIPTION, BRAND_TITLE, SITE_NAME };
+export { BRAND_DESCRIPTION };
 
 const INDEX = 'index, follow';
 const NOINDEX = 'noindex, nofollow';

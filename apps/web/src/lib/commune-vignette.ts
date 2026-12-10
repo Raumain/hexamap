@@ -9,7 +9,7 @@
  * rivière à deux rives, des champs labourés, deux oiseaux.
  */
 
-export interface CommuneBuilding {
+interface CommuneBuilding {
   x: number;
   w: number;
   h: number;
@@ -19,7 +19,7 @@ export interface CommuneBuilding {
   windows: number;
 }
 
-export interface CommuneTree {
+interface CommuneTree {
   x: number;
   r: number;
 }
@@ -197,4 +197,4 @@ export function communeVignette(codeInsee: string): CommuneVignette {
   };
 }
 
-export const COMMUNE_VIGNETTE_BOX = { width: WIDTH, height: HEIGHT, ground: GROUND };
+const _COMMUNE_VIGNETTE_BOX = { width: WIDTH, height: HEIGHT, ground: GROUND };

@@ -3,10 +3,10 @@ import type { ChroniqueOptions } from './chroniques';
 
 /** Répertoire des CSV BAN (un fichier par département + un fichier national). */
 export const BAN_CSV_DIR = 'https://adresse.data.gouv.fr/data/ban/adresses/latest/csv';
-export const DEFAULT_BAN_URL = `${BAN_CSV_DIR}/adresses-france.csv.gz`;
+const DEFAULT_BAN_URL = `${BAN_CSV_DIR}/adresses-france.csv.gz`;
 
 /** Régions importées par défaut en mode `--lite` (Bretagne). */
-export const LITE_REGION_CODES: readonly string[] = ['53'];
+const LITE_REGION_CODES: readonly string[] = ['53'];
 
 export interface CliOptions {
   lite: boolean;

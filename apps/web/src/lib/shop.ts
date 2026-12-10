@@ -4,7 +4,7 @@ import { BOUTIQUE } from '../content/boutique';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
-export class ShopApiError extends Error {
+class ShopApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -33,9 +33,9 @@ function throwShopError(value: unknown): never {
   throw new ShopApiError(info.message, info.code);
 }
 
-export const shopOrderQueryKey = (id: string) => ['shop', 'order', id] as const;
+const shopOrderQueryKey = (id: string) => ['shop', 'order', id] as const;
 
-export async function fetchShopOrder(id: string) {
+async function fetchShopOrder(id: string) {
   const { data, error } = await api.api.v1.shop.orders({ id }).get();
   if (error) throwShopError(error);
   if (data && typeof data === 'object' && 'status' in data) {
@@ -43,8 +43,6 @@ export async function fetchShopOrder(id: string) {
   }
   throwShopError(data);
 }
-
-export type ShopOrder = NonNullable<Awaited<ReturnType<typeof fetchShopOrder>>>;
 
 export function shopOrderQueryOptions(id: string) {
   return queryOptions({

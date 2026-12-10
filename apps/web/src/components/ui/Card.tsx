@@ -93,4 +93,3 @@ function CardBase({
 }
 
 export const Card = memo(CardBase);
-export default Card;

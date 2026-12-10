@@ -25,7 +25,7 @@ export interface PalmaresArchive {
   winners: ArchiveWinner[];
 }
 
-export interface ArchiveWeek {
+interface ArchiveWeek {
   label: string;
   settledAt: string;
 }
@@ -41,14 +41,14 @@ function messageOf(error: unknown): string {
   return FALLBACK_MESSAGE;
 }
 
-export async function fetchPalmaresArchive(label: string): Promise<PalmaresArchive> {
+async function fetchPalmaresArchive(label: string): Promise<PalmaresArchive> {
   const { data, error } = await api.api.v1.archives.palmares({ label }).get();
   if (error) throw new Error(messageOf(error));
   if (data && typeof data === 'object' && 'winners' in data) return data as PalmaresArchive;
   throw new Error(FALLBACK_MESSAGE);
 }
 
-export async function fetchArchiveWeeks(): Promise<ArchiveWeek[]> {
+async function fetchArchiveWeeks(): Promise<ArchiveWeek[]> {
   const { data, error } = await api.api.v1.archives.palmares.get();
   if (error) throw new Error(messageOf(error));
   if (data && typeof data === 'object' && 'weeks' in data) {
@@ -57,7 +57,7 @@ export async function fetchArchiveWeeks(): Promise<ArchiveWeek[]> {
   throw new Error(FALLBACK_MESSAGE);
 }
 
-export const palmaresArchiveQueryKey = (label: string) => ['palmares', 'archive', label] as const;
+const palmaresArchiveQueryKey = (label: string) => ['palmares', 'archive', label] as const;
 
 export function palmaresArchiveQueryOptions(label: string) {
   return queryOptions({
@@ -68,7 +68,7 @@ export function palmaresArchiveQueryOptions(label: string) {
   });
 }
 
-export const archiveWeeksQueryKey = ['palmares', 'archives'] as const;
+const archiveWeeksQueryKey = ['palmares', 'archives'] as const;
 
 export function archiveWeeksQueryOptions() {
   return queryOptions({

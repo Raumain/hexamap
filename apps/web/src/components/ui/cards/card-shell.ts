@@ -111,4 +111,4 @@ export function formatPopulation(population: number | null | undefined): string 
 }
 
 /** Finition de la gravure : encre brune, jamais noire. */
-export const ENGRAVING = 'text-ink';
+const _ENGRAVING = 'text-ink';

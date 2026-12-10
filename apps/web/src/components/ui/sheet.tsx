@@ -23,7 +23,7 @@ export interface SheetHandle {
  * - `fade` : centré à toute largeur, il apparaît et s'efface en fondu, sans
  *   jamais toucher au `transform` qui le centre.
  */
-export type SheetMotion = 'rise' | 'rise-mobile' | 'fade';
+type SheetMotion = 'rise' | 'rise-mobile' | 'fade';
 
 const ENTER_CLASS: Record<SheetMotion, string> = {
   rise: 'overlay-enter',

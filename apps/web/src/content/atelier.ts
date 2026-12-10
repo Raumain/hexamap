@@ -17,7 +17,7 @@ const percentFormatter = new Intl.NumberFormat('fr-FR', {
 const FIRST_RARITY: Rarity = RARITY[0];
 
 /** La chaîne des paliers de `COMMUNE` jusqu'à ce que `CRAFT_TRANSITIONS` s'arrête. */
-export const CRAFT_CHAIN: readonly Rarity[] = (() => {
+const CRAFT_CHAIN: readonly Rarity[] = (() => {
   const chain: Rarity[] = [FIRST_RARITY];
   let next = nextCraftRarity(FIRST_RARITY);
   while (next !== null) {
@@ -32,10 +32,10 @@ function lastOf(rarities: readonly Rarity[]): Rarity {
 }
 
 /** Le dernier palier produit par une fonte. */
-export const CRAFT_CEILING: Rarity = lastOf(CRAFT_CHAIN);
+const CRAFT_CEILING: Rarity = lastOf(CRAFT_CHAIN);
 
 /** Le palier que la fonte ne produit jamais. */
-export const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
+const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
 
 export const ATELIER = {
   eyebrow: 'La fonte des exemplaires',

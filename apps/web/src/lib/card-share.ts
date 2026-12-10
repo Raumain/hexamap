@@ -545,7 +545,7 @@ function paintUnderPlate(
  * `devicePixelRatio` est ignoré : la sortie est exactement la constante
  * partagée, jamais une image deux fois plus grande sur un écran dense.
  */
-export async function composeCardShareImage(card: CardShareCard): Promise<Blob> {
+async function composeCardShareImage(card: CardShareCard): Promise<Blob> {
   const tokens = readShareTokens();
   await loadShareFonts();
 

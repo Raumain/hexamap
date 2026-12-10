@@ -4,7 +4,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class AchievementsApiError extends Error {
+class AchievementsApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -33,9 +33,9 @@ function throwAchievementsError(value: unknown): never {
   throw new AchievementsApiError(info.message, info.code);
 }
 
-export const achievementsQueryKey = ['achievements'] as const;
+const achievementsQueryKey = ['achievements'] as const;
 
-export async function fetchAchievements() {
+async function fetchAchievements() {
   const { data, error } = await api.api.v1.achievements.get();
   if (error) throwAchievementsError(error);
   if (data && typeof data === 'object' && 'achievements' in data) {
@@ -44,7 +44,7 @@ export async function fetchAchievements() {
   throwAchievementsError(data);
 }
 
-export type AchievementsView = NonNullable<Awaited<ReturnType<typeof fetchAchievements>>>;
+type AchievementsView = NonNullable<Awaited<ReturnType<typeof fetchAchievements>>>;
 export type AchievementView = AchievementsView['achievements'][number];
 
 export function achievementsQueryOptions() {

@@ -16,7 +16,6 @@ import {
   CHRONIQUE_LICENCE,
   type ChroniqueFait,
   extractChroniqueFaits,
-  parseChroniqueFaits,
   truncateChroniqueResume,
 } from '@hexamap/shared';
 import { type Kysely, sql } from 'kysely';
@@ -92,9 +91,7 @@ export interface ChroniqueReport {
   communes: ChroniqueLevelReport;
   durationMs: number;
 }
-
 /** Ré-export de la surface pure, pour que les tests n'aient qu'un point d'entrée. */
-export { extractChroniqueFaits, parseChroniqueFaits, truncateChroniqueResume };
 
 const LEVEL_REF_TYPE: Record<ChroniqueLevel, ChroniqueRefType> = {
   regions: 'REGION',
@@ -309,7 +306,7 @@ async function fetchSparql(query: string): Promise<unknown> {
 /* Wikidata SPARQL : code INSEE -> article frwiki                      */
 /* ------------------------------------------------------------------ */
 
-export interface ChroniqueArticle {
+interface ChroniqueArticle {
   code: string;
   itemId: string;
   title: string;
@@ -362,7 +359,7 @@ function titleFromArticleUri(uri: string): string {
 }
 
 /** Lit les liaisons SPARQL ; une ligne incomplète est ignorée, jamais devinée. */
-export function parseArticleBindings(payload: unknown): ChroniqueArticle[] {
+function parseArticleBindings(payload: unknown): ChroniqueArticle[] {
   const results = asRecord(asRecord(payload)?.results);
   const bindings = asArray(results?.bindings);
   const articles: ChroniqueArticle[] = [];
@@ -391,7 +388,7 @@ export function parseArticleBindings(payload: unknown): ChroniqueArticle[] {
 }
 
 /** Articles résolus, et les codes dont le lot n'a pas abouti. */
-export interface ResolvedArticles {
+interface ResolvedArticles {
   articles: Map<string, ChroniqueArticle>;
   /**
    * Codes dont le lot a échoué après les tentatives (5xx, réseau). Leur statut
@@ -471,7 +468,7 @@ function extractsUrl(titles: readonly string[]): string {
 }
 
 /** Lit les extraits par titre, dans la forme `formatversion=2`. */
-export function parseWikipediaExtracts(payload: unknown): Map<string, string> {
+function parseWikipediaExtracts(payload: unknown): Map<string, string> {
   const query = asRecord(asRecord(payload)?.query);
   const extracts = new Map<string, string>();
 
@@ -488,7 +485,7 @@ export function parseWikipediaExtracts(payload: unknown): Map<string, string> {
 }
 
 /** Les renommages et normalisations que MediaWiki applique aux titres demandés. */
-export function parseWikipediaAliases(payload: unknown): Map<string, string> {
+function parseWikipediaAliases(payload: unknown): Map<string, string> {
   const query = asRecord(asRecord(payload)?.query);
   const aliases = new Map<string, string>();
 
@@ -550,7 +547,7 @@ function entitiesUrl(ids: readonly string[]): string {
 }
 
 /** Rend les `claims` de chaque entité, keyed par identifiant `Q…`. */
-export function parseWikidataClaims(payload: unknown): Map<string, unknown> {
+function parseWikidataClaims(payload: unknown): Map<string, unknown> {
   const entities = asRecord(asRecord(payload)?.entities);
   const claims = new Map<string, unknown>();
   if (entities === null) return claims;

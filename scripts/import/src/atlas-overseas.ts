@@ -24,7 +24,7 @@ import {
   viewBoxOfGeometries,
 } from './atlas-projection';
 
-export interface OverseasGroupReport {
+interface OverseasGroupReport {
   regionCode: string;
   regionNom: string;
   viewBox: string;

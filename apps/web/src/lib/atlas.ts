@@ -34,11 +34,11 @@ function throwAtlasError(value: unknown): never {
   throw new AtlasApiError(info.message, info.code);
 }
 
-export const atlasSummaryQueryKey = ['atlas', 'summary'] as const;
+const atlasSummaryQueryKey = ['atlas', 'summary'] as const;
 
-export const atlasDepartementQueryKey = (code: string) => ['atlas', 'departement', code] as const;
+const atlasDepartementQueryKey = (code: string) => ['atlas', 'departement', code] as const;
 
-export async function fetchAtlasSummary(): Promise<AtlasSummary> {
+async function fetchAtlasSummary(): Promise<AtlasSummary> {
   const { data, error } = await api.api.v1.atlas.summary.get();
   if (error) throwAtlasError(error);
   if (data && typeof data === 'object' && 'regions' in data && 'departements' in data) {
@@ -47,7 +47,7 @@ export async function fetchAtlasSummary(): Promise<AtlasSummary> {
   throwAtlasError(data);
 }
 
-export async function fetchAtlasDepartement(code: string): Promise<AtlasDepartementDetail> {
+async function fetchAtlasDepartement(code: string): Promise<AtlasDepartementDetail> {
   const { data, error } = await api.api.v1.atlas.departements({ code }).get();
   if (error) throwAtlasError(error);
   if (data && typeof data === 'object' && 'communes' in data) {

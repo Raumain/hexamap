@@ -4,7 +4,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class PlayerProfileApiError extends Error {
+class PlayerProfileApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -35,7 +35,7 @@ function throwPlayerProfileError(value: unknown): never {
 
 export const playerProfileQueryKey = (playerId: string) => ['players', 'detail', playerId] as const;
 
-export async function fetchPlayerProfile(playerId: string) {
+async function fetchPlayerProfile(playerId: string) {
   const { data, error } = await api.api.v1.players({ id: playerId }).get();
   if (error) throwPlayerProfileError(error);
   if (data && typeof data === 'object' && 'player' in data) {

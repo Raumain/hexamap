@@ -1,6 +1,6 @@
 import { SHOP_ENABLED } from '../../content/boutique';
 
-export type SalonPath =
+type SalonPath =
   | '/releve'
   | '/collection'
   | '/tableau'

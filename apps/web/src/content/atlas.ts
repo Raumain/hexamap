@@ -107,7 +107,7 @@ export const ATLAS_OBJECTIVE = {
 } as const;
 
 /** Un compteur de partage : sa clé, son libellé de tuile et ses deux noms. */
-export interface ShareTileCopy {
+interface ShareTileCopy {
   key: keyof ShareCounts;
   label: string;
   one: string;

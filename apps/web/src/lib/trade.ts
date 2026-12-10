@@ -4,7 +4,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class TradeApiError extends Error {
+class TradeApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -37,7 +37,7 @@ export type TradeBox = 'received' | 'sent';
 
 export const tradeOffersQueryKey = (box: TradeBox) => ['trades', box] as const;
 
-export async function fetchTradeOffers(box: TradeBox) {
+async function fetchTradeOffers(box: TradeBox) {
   const { data, error } = await api.api.v1.trades.get({ query: { box } });
   if (error) throwTradeError(error);
   if (data && typeof data === 'object' && 'offers' in data) {
@@ -46,7 +46,7 @@ export async function fetchTradeOffers(box: TradeBox) {
   throwTradeError(data);
 }
 
-export type TradeOffers = NonNullable<Awaited<ReturnType<typeof fetchTradeOffers>>>;
+type TradeOffers = NonNullable<Awaited<ReturnType<typeof fetchTradeOffers>>>;
 export type TradeOffer = TradeOffers[number];
 
 export function tradeOffersQueryOptions(box: TradeBox) {
@@ -68,7 +68,7 @@ export async function proposeTrade(input: { offeredCardId: string; requestedCard
 export const friendTradeCardsQueryKey = (friendId: string) =>
   ['trades', 'friends', friendId, 'cards'] as const;
 
-export async function fetchFriendTradeCards(friendId: string) {
+async function fetchFriendTradeCards(friendId: string) {
   const { data, error } = await api.api.v1.trades.friends({ friendId }).cards.get();
   if (error) throwTradeError(error);
   if (data && typeof data === 'object' && 'cards' in data && 'total' in data) {
@@ -76,8 +76,6 @@ export async function fetchFriendTradeCards(friendId: string) {
   }
   throwTradeError(data);
 }
-
-export type FriendTradeCards = NonNullable<Awaited<ReturnType<typeof fetchFriendTradeCards>>>;
 
 export function friendTradeCardsQueryOptions(friendId: string) {
   return queryOptions({
