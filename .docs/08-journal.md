@@ -7043,3 +7043,57 @@ acquis.
   couvert par le typecheck et la spec API, pas par un regard.
 
 ---
+
+## 2026-12-10 — Dette de complexité : les 39 fichiers grandfatés sont payés
+
+Suite directe de la gate : `biome.json` portait une entrée `overrides[]` nommant 39 fichiers dont
+la complexité cognitive dépassait 15 (59 fonctions, de 16 à 86). La liste est désormais **vide**.
+
+### La méthode
+
+Un tableau de bord de suivi n'était pas le sujet : le chantier est mécanique mais long, donc une
+session OpenCode par lot, **séquentielles**, dans l'arbre courant (aucun worktree, aucune branche,
+aucun commit). Douze lots, groupés par cohésion (lib API, services, routes, composants, routes
+web, specs, e2e), la plus lourde étant `atlas.tsx` (76), puis `friends.ts` (63) et
+`tickets.spec.ts` (62).
+
+Le contrat de chaque lot était mesuré, pas déclaré : la session devait retirer ses fichiers de la
+liste grandfatée **et** repasser `biome check` sur eux (règle de nouveau active), `tsc --noEmit`,
+puis les specs les couvrant. La boucle n'avançait pas si la mesure ne suivait pas.
+
+### Ce qui a été trouvé
+
+Trois relectures indépendantes (API 17 fichiers, front 15, specs/e2e 7) n'ont trouvé **qu'un écart
+de comportement réel** : `requestedSlots` (`routes/tableaux.ts`) filtrait `id === undefined` là où
+l'ancien code filtrait sur la véracité — un `?regionCardId=` **vide** serait devenu un
+`403 CARD_NOT_OWNED` au lieu d'être ignoré. Corrigé, sémantique d'origine rétablie sur les quatre
+emplacements.
+
+Les autres retours étaient des nits d'extraction (paramètres > 4, duplication d'un chargeur
+d'en-têtes), appliqués dans une passe de finition.
+
+### Deux points ouverts, assumés
+
+1. **Duplication des chargeurs de référentiels** : `routes/tableaux.ts` (`loadCardReferences`),
+   `services/tableaux.ts` (`loadGeographyReferences`) et `services/profile.ts`
+   (`chargerReferentiels`) réimplémentent les mêmes requêtes `ref_regions` / `ref_departements` /
+   `ref_communes` / `commune_odonymes`. Le refactor en ajoute une troisième forme. Un
+   `services/reference-loader.ts` partagé serait la bonne réponse ; hors périmètre de la
+   complexité, donc noté plutôt que fait.
+2. **Trois `biome-ignore` a11y préexistaient** (`atlas.tsx`, `collection.tsx`,
+   `card-picker-toolbar.tsx`) alors que `GATE-NOTES.md` affirmait « zéro annotation ». La doc est
+   corrigée et les trois sont listés avec leur justification ; les remplacer par du balisage
+   sémantique est un travail d'interface séparé.
+
+### Vérification (Docker uniquement)
+
+- `bun run gate` — **exit 0**, `=== gate: verte en 85s ===`, 9 couches vertes,
+  **1 032 specs / 0 échec**, 7 058 assertions, `biome` 0 erreur et **0 diagnostic de complexité**,
+  `perf` `p95 = 37,2 ms`.
+- Un passage intermédiaire a fait expirer `perf` (27,7 s de test) : la pile e2e tournait encore.
+  Rejouée seule, `p95 = 40,2 ms`. C'est la sensibilité à la contention déjà documentée (§10.6),
+  pas une régression.
+- **Vérification navigateur non faite** : les routes web refactorisées sont couvertes par le
+  typecheck et les specs, pas par un regard.
+
+---
