@@ -124,6 +124,189 @@ export interface TableauScore {
   total: number;
 }
 
+/** Identifiants des quatre emplacements d'un tableau. */
+type TableauRow = {
+  id: string;
+  region_card_id: string | null;
+  departement_card_id: string | null;
+  commune_card_id: string | null;
+  rue_card_id: string | null;
+};
+
+/** Référentiels résolus une fois pour un lot de cartes, indexés par code. */
+interface GeographyReferences {
+  regionByCode: Map<string, { code: string }>;
+  departementByCode: Map<string, { code: string; code_region: string | null }>;
+  communeByInsee: Map<string, { code_insee: string; code_departement: string | null }>;
+  odonymeByCommune: Map<string, CommuneOdonymeRef[]>;
+}
+
+/** Carte d'un emplacement, `null` quand l'emplacement est vide ou la carte absente. */
+function cardById(cardsById: Map<string, CardRow>, id: string | null): CardRow | null {
+  return id === null ? null : (cardsById.get(id) ?? null);
+}
+
+/** Les quatre cartes d'un tableau, résolues par identifiant. */
+function cardsOfTableau(tableau: TableauRow, cardsById: Map<string, CardRow>): SelectedCards {
+  return {
+    region: cardById(cardsById, tableau.region_card_id),
+    departement: cardById(cardsById, tableau.departement_card_id),
+    commune: cardById(cardsById, tableau.commune_card_id),
+    rue: cardById(cardsById, tableau.rue_card_id),
+  };
+}
+
+/** Scores des quatre emplacements, zéro quand la carte manque. */
+function scoresOf(cards: SelectedCards): {
+  region: number;
+  departement: number;
+  commune: number;
+  rue: number;
+} {
+  return {
+    region: cards.region?.score ?? 0,
+    departement: cards.departement?.score ?? 0,
+    commune: cards.commune?.score ?? 0,
+    rue: cards.rue?.score ?? 0,
+  };
+}
+
+/** Ligne de référence d'une carte, `null` quand la carte ou la ligne manque. */
+function referenceOf<T>(map: Map<string, T>, card: CardRow | null): T | null {
+  return card === null ? null : (map.get(card.ref_code) ?? null);
+}
+
+/** Codes de référence des cartes d'une catégorie donnée. */
+function codesOfCategory(cardRows: CardRow[], category: CardCategory): string[] {
+  return cardRows.filter((row) => row.category === category).map((row) => row.ref_code);
+}
+
+/** Cartes du joueur parmi les identifiants demandés. */
+async function loadPlayerCards(
+  exec: Executor,
+  cardIds: string[],
+  userId: string,
+): Promise<CardRow[]> {
+  if (cardIds.length === 0) {
+    return [];
+  }
+  return exec
+    .selectFrom('user_cards')
+    .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+    .where('id', 'in', cardIds)
+    .where('user_id', '=', userId)
+    .execute();
+}
+
+async function loadRegionRefs(exec: Executor, codes: string[]): Promise<{ code: string }[]> {
+  return codes.length === 0
+    ? Promise.resolve([] as { code: string }[])
+    : exec.selectFrom('ref_regions').select('code').where('code', 'in', codes).execute();
+}
+
+async function loadDepartementRefs(
+  exec: Executor,
+  codes: string[],
+): Promise<{ code: string; code_region: string | null }[]> {
+  return codes.length === 0
+    ? Promise.resolve([] as { code: string; code_region: string | null }[])
+    : exec
+        .selectFrom('ref_departements')
+        .select(['code', 'code_region'])
+        .where('code', 'in', codes)
+        .execute();
+}
+
+async function loadCommuneRefs(
+  exec: Executor,
+  codes: string[],
+): Promise<{ code_insee: string; code_departement: string | null }[]> {
+  return codes.length === 0
+    ? Promise.resolve([] as { code_insee: string; code_departement: string | null }[])
+    : exec
+        .selectFrom('ref_communes')
+        .select(['code_insee', 'code_departement'])
+        .where('code_insee', 'in', codes)
+        .execute();
+}
+
+async function loadCommuneOdonymes(
+  exec: Executor,
+  communeCodes: string[],
+  rueCodes: string[],
+): Promise<{ code_insee: string; odonyme_id: string }[]> {
+  return communeCodes.length === 0 || rueCodes.length === 0
+    ? Promise.resolve([] as { code_insee: string; odonyme_id: string }[])
+    : exec
+        .selectFrom('commune_odonymes')
+        .select(['code_insee', 'odonyme_id'])
+        .where('code_insee', 'in', communeCodes)
+        .where('odonyme_id', 'in', rueCodes)
+        .execute();
+}
+
+/** Indexe les odonymes par commune d'appartenance. */
+function indexOdonymesByCommune(
+  rows: Array<{ code_insee: string; odonyme_id: string }>,
+): Map<string, CommuneOdonymeRef[]> {
+  const odonymeByCommune = new Map<string, CommuneOdonymeRef[]>();
+  for (const row of rows) {
+    const list = odonymeByCommune.get(row.code_insee) ?? [];
+    list.push({ codeInsee: row.code_insee, odonymeId: row.odonyme_id });
+    odonymeByCommune.set(row.code_insee, list);
+  }
+  return odonymeByCommune;
+}
+
+/** Charge les quatre référentiels en un seul `Promise.all`, puis les indexe. */
+async function loadGeographyReferences(
+  exec: Executor,
+  cardRows: CardRow[],
+): Promise<GeographyReferences> {
+  const regionCodes = codesOfCategory(cardRows, 'REGION');
+  const departementCodes = codesOfCategory(cardRows, 'DEPARTEMENT');
+  const communeCodes = codesOfCategory(cardRows, 'COMMUNE');
+  const rueCodes = codesOfCategory(cardRows, 'RUE');
+
+  const [regionRefs, departementRefs, communeRefs, odonymeRefs] = await Promise.all([
+    loadRegionRefs(exec, regionCodes),
+    loadDepartementRefs(exec, departementCodes),
+    loadCommuneRefs(exec, communeCodes),
+    loadCommuneOdonymes(exec, communeCodes, rueCodes),
+  ]);
+
+  return {
+    regionByCode: new Map<string, { code: string }>(regionRefs.map((row) => [row.code, row])),
+    departementByCode: new Map<string, { code: string; code_region: string | null }>(
+      departementRefs.map((row) => [row.code, row]),
+    ),
+    communeByInsee: new Map<string, { code_insee: string; code_departement: string | null }>(
+      communeRefs.map((row) => [row.code_insee, row]),
+    ),
+    odonymeByCommune: indexOdonymesByCommune(odonymeRefs),
+  };
+}
+
+/** Score d'un tableau : construit les cartes, la géographie, puis évalue. */
+function scoreTableau(
+  tableau: TableauRow,
+  cardsById: Map<string, CardRow>,
+  refs: GeographyReferences,
+): TableauScore {
+  const cards = cardsOfTableau(tableau, cardsById);
+
+  const geography = buildTableauGeography(cards, {
+    region: referenceOf(refs.regionByCode, cards.region),
+    departement: referenceOf(refs.departementByCode, cards.departement),
+    commune: referenceOf(refs.communeByInsee, cards.commune),
+    odonymes: cards.commune ? (refs.odonymeByCommune.get(cards.commune.ref_code) ?? []) : [],
+  });
+
+  const evaluation = evaluateTableau(scoresOf(cards), geography);
+
+  return { multiplier: evaluation.alignment.multiplier, total: evaluation.total };
+}
+
 /**
  * Recalcule les scores des tableaux d'un joueur avec la même évaluation que la
  * salle de La Planche. Les référentiels sont résolus en quatre requêtes, puis
@@ -149,95 +332,11 @@ export async function loadTableauScores(exec: Executor, userId: string): Promise
     ])
     .filter((id): id is string => id !== null);
 
-  const cardRows: CardRow[] =
-    cardIds.length === 0
-      ? []
-      : await exec
-          .selectFrom('user_cards')
-          .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
-          .where('id', 'in', cardIds)
-          .where('user_id', '=', userId)
-          .execute();
+  const cardRows = await loadPlayerCards(exec, cardIds, userId);
   const cardsById = new Map(cardRows.map((row) => [row.id, row]));
+  const refs = await loadGeographyReferences(exec, cardRows);
 
-  const regionCodes = cardRows
-    .filter((row) => row.category === 'REGION')
-    .map((row) => row.ref_code);
-  const departementCodes = cardRows
-    .filter((row) => row.category === 'DEPARTEMENT')
-    .map((row) => row.ref_code);
-  const communeCodes = cardRows
-    .filter((row) => row.category === 'COMMUNE')
-    .map((row) => row.ref_code);
-  const rueCodes = cardRows.filter((row) => row.category === 'RUE').map((row) => row.ref_code);
-
-  const [regionRefs, departementRefs, communeRefs, odonymeRefs] = await Promise.all([
-    regionCodes.length === 0
-      ? Promise.resolve([] as { code: string }[])
-      : exec.selectFrom('ref_regions').select('code').where('code', 'in', regionCodes).execute(),
-    departementCodes.length === 0
-      ? Promise.resolve([] as { code: string; code_region: string | null }[])
-      : exec
-          .selectFrom('ref_departements')
-          .select(['code', 'code_region'])
-          .where('code', 'in', departementCodes)
-          .execute(),
-    communeCodes.length === 0
-      ? Promise.resolve([] as { code_insee: string; code_departement: string | null }[])
-      : exec
-          .selectFrom('ref_communes')
-          .select(['code_insee', 'code_departement'])
-          .where('code_insee', 'in', communeCodes)
-          .execute(),
-    communeCodes.length === 0 || rueCodes.length === 0
-      ? Promise.resolve([] as { code_insee: string; odonyme_id: string }[])
-      : exec
-          .selectFrom('commune_odonymes')
-          .select(['code_insee', 'odonyme_id'])
-          .where('code_insee', 'in', communeCodes)
-          .where('odonyme_id', 'in', rueCodes)
-          .execute(),
-  ]);
-
-  const regionByCode = new Map(regionRefs.map((row) => [row.code, row]));
-  const departementByCode = new Map(departementRefs.map((row) => [row.code, row]));
-  const communeByInsee = new Map(communeRefs.map((row) => [row.code_insee, row]));
-  const odonymeByCommune = new Map<string, CommuneOdonymeRef[]>();
-  for (const row of odonymeRefs) {
-    const list = odonymeByCommune.get(row.code_insee) ?? [];
-    list.push({ codeInsee: row.code_insee, odonymeId: row.odonyme_id });
-    odonymeByCommune.set(row.code_insee, list);
-  }
-
-  return tableaux.map((tableau) => {
-    const cards: SelectedCards = {
-      region: tableau.region_card_id ? (cardsById.get(tableau.region_card_id) ?? null) : null,
-      departement: tableau.departement_card_id
-        ? (cardsById.get(tableau.departement_card_id) ?? null)
-        : null,
-      commune: tableau.commune_card_id ? (cardsById.get(tableau.commune_card_id) ?? null) : null,
-      rue: tableau.rue_card_id ? (cardsById.get(tableau.rue_card_id) ?? null) : null,
-    };
-
-    const geography = buildTableauGeography(cards, {
-      region: cards.region ? (regionByCode.get(cards.region.ref_code) ?? null) : null,
-      departement: cards.departement
-        ? (departementByCode.get(cards.departement.ref_code) ?? null)
-        : null,
-      commune: cards.commune ? (communeByInsee.get(cards.commune.ref_code) ?? null) : null,
-      odonymes: cards.commune ? (odonymeByCommune.get(cards.commune.ref_code) ?? []) : [],
-    });
-
-    const scores = {
-      region: cards.region?.score ?? 0,
-      departement: cards.departement?.score ?? 0,
-      commune: cards.commune?.score ?? 0,
-      rue: cards.rue?.score ?? 0,
-    };
-    const evaluation = evaluateTableau(scores, geography);
-
-    return { multiplier: evaluation.alignment.multiplier, total: evaluation.total };
-  });
+  return tableaux.map((tableau) => scoreTableau(tableau, cardsById, refs));
 }
 
 /** Éligibilité d'une composition pour la semaine courante. */

@@ -201,6 +201,92 @@ async function applyPaymentEvent(event: PaymentEvent): Promise<void> {
   await refundPurchase(event);
 }
 
+interface ShopErrorBody {
+  code: string;
+  message: string;
+}
+
+/**
+ * Refuse un pack qui ferait dépasser le plafond quotidien d'écus. Rend `null`
+ * quand l'achat passe : la garde se joue avant l'aller-retour Stripe.
+ */
+async function enforceDailyPurchaseCap(
+  userId: string,
+  packEcus: number,
+): Promise<ShopErrorBody | null> {
+  const purchased = await db
+    .selectFrom('currency_ledger')
+    .select(sql<string>`coalesce(sum(delta), 0)::text`.as('total'))
+    .where('user_id', '=', userId)
+    .where('reason', 'like', 'PURCHASE:%')
+    .where(
+      sql<boolean>`created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`,
+    )
+    .executeTakeFirst();
+
+  const { dailyPurchaseCap } = await readShopConfig(db);
+
+  if (
+    dailyCapReached({
+      purchasedToday: Number(purchased?.total ?? '0'),
+      packEcus,
+      cap: dailyPurchaseCap,
+    })
+  ) {
+    return {
+      code: 'SHOP_DAILY_CAP_REACHED',
+      message: 'Plafond quotidien d’écus atteint : réessayez demain.',
+    };
+  }
+
+  return null;
+}
+
+/** Refus opposé au pack demandé, ou `null` quand la commande peut partir. */
+async function dailyCapRefusal(userId: string, packKey: PackKey): Promise<ShopErrorBody | null> {
+  const pack = packByKey(packKey);
+  if (!pack) return null;
+  return enforceDailyPurchaseCap(userId, pack.ecus);
+}
+
+/** Ouvre la session du prestataire ; une clé absente reste une boutique fermée. */
+async function openCheckoutSession(
+  provider: PaymentProvider,
+  input: {
+    userId: string;
+    packKey: PackKey;
+    successUrl: string;
+    cancelUrl: string;
+  },
+): Promise<CheckoutSession> {
+  try {
+    return await provider.createCheckoutSession(input);
+  } catch (error) {
+    // Une clé absente reste une boutique fermée (503), pas une panne.
+    if (error instanceof ShopDisabledError) throw error;
+    throw toProviderError(error);
+  }
+}
+
+/**
+ * Traduit une erreur de la route en refus typé, ou rend `null` quand elle ne
+ * relève pas du prestataire et doit remonter à Elysia comme avant.
+ */
+function checkoutFailure(error: unknown): { status: number; body: ShopErrorBody } | null {
+  if (error instanceof HttpError) {
+    return { status: error.status, body: { code: error.code, message: error.message } };
+  }
+  if (error instanceof ShopDisabledError) {
+    return { status: 503, body: { code: 'SHOP_DISABLED', message: error.message } };
+  }
+  // Panne du prestataire (prix inconnu, clé révoquée, devise refusée) :
+  // ce n'est pas une erreur du serveur, donc pas un 500 générique.
+  if (error instanceof ShopProviderError) {
+    return { status: 502, body: { code: 'SHOP_PROVIDER_ERROR', message: error.message } };
+  }
+  return null;
+}
+
 export function shopCheckoutRoutes(provider: PaymentProvider) {
   return new Elysia({ name: 'routes.shop.checkout', prefix: '/shop' })
     .use(authPlugin)
@@ -219,69 +305,28 @@ export function shopCheckoutRoutes(provider: PaymentProvider) {
 
           const origin = new URL(env.FRONTEND_URL ?? env.APP_URL).origin;
           const packKey: PackKey = body.packKey;
-          const pack = packByKey(packKey);
 
           // Garde d'entrée : elle précède l'aller-retour Stripe, hors transaction.
           // Un paiement déjà effectué reste crédité par le webhook.
-          if (pack) {
-            const purchased = await db
-              .selectFrom('currency_ledger')
-              .select(sql<string>`coalesce(sum(delta), 0)::text`.as('total'))
-              .where('user_id', '=', user.id)
-              .where('reason', 'like', 'PURCHASE:%')
-              .where(
-                sql<boolean>`created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`,
-              )
-              .executeTakeFirst();
-
-            const { dailyPurchaseCap } = await readShopConfig(db);
-
-            if (
-              dailyCapReached({
-                purchasedToday: Number(purchased?.total ?? '0'),
-                packEcus: pack.ecus,
-                cap: dailyPurchaseCap,
-              })
-            ) {
-              set.status = 429;
-              return {
-                code: 'SHOP_DAILY_CAP_REACHED',
-                message: 'Plafond quotidien d’écus atteint : réessayez demain.',
-              };
-            }
+          const refused = await dailyCapRefusal(user.id, packKey);
+          if (refused) {
+            set.status = 429;
+            return refused;
           }
 
-          let session: CheckoutSession;
-          try {
-            session = await provider.createCheckoutSession({
-              userId: user.id,
-              packKey,
-              successUrl: `${origin}/boutique/succes?session_id={CHECKOUT_SESSION_ID}`,
-              cancelUrl: `${origin}/boutique`,
-            });
-          } catch (error) {
-            // Une clé absente reste une boutique fermée (503), pas une panne.
-            if (error instanceof ShopDisabledError) throw error;
-            throw toProviderError(error);
-          }
+          const session = await openCheckoutSession(provider, {
+            userId: user.id,
+            packKey,
+            successUrl: `${origin}/boutique/succes?session_id={CHECKOUT_SESSION_ID}`,
+            cancelUrl: `${origin}/boutique`,
+          });
 
           return { url: session.url };
         } catch (error) {
-          if (error instanceof HttpError) {
-            set.status = error.status;
-            return { code: error.code, message: error.message };
-          }
-          if (error instanceof ShopDisabledError) {
-            set.status = 503;
-            return { code: 'SHOP_DISABLED', message: error.message };
-          }
-          // Panne du prestataire (prix inconnu, clé révoquée, devise refusée) :
-          // ce n'est pas une erreur du serveur, donc pas un 500 générique.
-          if (error instanceof ShopProviderError) {
-            set.status = 502;
-            return { code: 'SHOP_PROVIDER_ERROR', message: error.message };
-          }
-          throw error;
+          const failure = checkoutFailure(error);
+          if (!failure) throw error;
+          set.status = failure.status;
+          return failure.body;
         }
       },
       {

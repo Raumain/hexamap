@@ -204,6 +204,80 @@ async function loadCardRows(exec: Executor, ids: string[]): Promise<Map<string, 
   return new Map(rows.map((row) => [row.id, row as WeekCardRow]));
 }
 
+/** Les identifiants des cartes posées dans les tableaux, sans doublon. */
+function slotCardIdsOf(rows: readonly WeekRow[]): string[] {
+  const cardIds = rows.flatMap((row) =>
+    TABLEAU_SLOTS.flatMap((slot) => {
+      const id = row[SLOT_COLUMNS[slot]];
+      return id === null ? [] : [id];
+    }),
+  );
+  return [...new Set(cardIds)];
+}
+
+/** Les couronnes déjà posées, indexées par `user_id\0signature`. */
+async function loadCrowns(exec: Executor, userIds: string[]): Promise<Map<string, string>> {
+  const crowns = new Map<string, string>();
+  if (userIds.length === 0) return crowns;
+
+  const crownRows = await exec
+    .selectFrom('tableau_compositions')
+    .select(['user_id', 'signature', 'last_crowned_period'])
+    .where('user_id', 'in', userIds)
+    .where('last_crowned_period', 'is not', null)
+    .execute();
+  for (const row of crownRows) {
+    if (row.last_crowned_period !== null) {
+      crowns.set(`${row.user_id}\u0000${row.signature}`, row.last_crowned_period);
+    }
+  }
+  return crowns;
+}
+
+/** Les quatre cartes d'un tableau, résolues depuis le lot déjà chargé. */
+function cardsBySlotOf(
+  row: WeekRow,
+  cardsById: Map<string, WeekCardRow>,
+): Record<TableauSlot, WeekCardRow | null> {
+  const cardsBySlot = {} as Record<TableauSlot, WeekCardRow | null>;
+  for (const slot of TABLEAU_SLOTS) {
+    const id = row[SLOT_COLUMNS[slot]];
+    cardsBySlot[slot] = id === null ? null : (cardsById.get(id) ?? null);
+  }
+  return cardsBySlot;
+}
+
+/** Une composition couronnée dans la fenêtre de verrou est écartée, joueur par joueur. */
+function isEligibleForWeek(
+  row: WeekRow,
+  cardsBySlot: Record<TableauSlot, WeekCardRow | null>,
+  crowns: Map<string, string>,
+  label: string,
+  config: PalmaresConfig,
+): boolean {
+  const signature = tableauSignature(TABLEAU_SLOTS.map((slot) => cardsBySlot[slot]));
+  const crown = crowns.get(`${row.user_id}\u0000${signature}`) ?? null;
+  return eligibilityOf(crown, label, config).eligible;
+}
+
+/** L'entrée de semaine d'une ligne retenue. */
+function toWeekEntry(
+  row: WeekRow,
+  cardsBySlot: Record<TableauSlot, WeekCardRow | null>,
+): WeekEntry {
+  return {
+    tableauId: row.id,
+    name: row.name,
+    score: row.score,
+    createdAt: row.created_at,
+    userId: row.user_id,
+    pseudo: row.pseudo ?? row.user_name,
+    profilePublic: row.profile_public ?? true,
+    title: secretTitle(row.title ?? null),
+    cardsBySlot,
+  };
+}
+
 /**
  * Collecte le classement d'une semaine ISO. **Une entrée par joueur** : son
  * meilleur tableau **éligible**, dans l'ordre `score desc, created_at asc, id asc`
@@ -248,29 +322,10 @@ export async function collectWeekEntries(
     .orderBy('tableaux.id', 'asc')
     .execute();
 
-  const cardIds = rows.flatMap((row) =>
-    TABLEAU_SLOTS.flatMap((slot) => {
-      const id = row[SLOT_COLUMNS[slot]];
-      return id === null ? [] : [id];
-    }),
-  );
-  const cardsById = await loadCardRows(exec, [...new Set(cardIds)]);
+  const cardsById = await loadCardRows(exec, slotCardIdsOf(rows));
 
   const userIds = [...new Set(rows.map((row) => row.user_id))];
-  const crowns = new Map<string, string>();
-  if (userIds.length > 0) {
-    const crownRows = await exec
-      .selectFrom('tableau_compositions')
-      .select(['user_id', 'signature', 'last_crowned_period'])
-      .where('user_id', 'in', userIds)
-      .where('last_crowned_period', 'is not', null)
-      .execute();
-    for (const row of crownRows) {
-      if (row.last_crowned_period !== null) {
-        crowns.set(`${row.user_id}\u0000${row.signature}`, row.last_crowned_period);
-      }
-    }
-  }
+  const crowns = await loadCrowns(exec, userIds);
 
   const seen = new Set<string>();
   const entries: WeekEntry[] = [];
@@ -280,33 +335,15 @@ export async function collectWeekEntries(
       continue;
     }
 
-    const cardsBySlot = {} as Record<TableauSlot, WeekCardRow | null>;
-    for (const slot of TABLEAU_SLOTS) {
-      const id = row[SLOT_COLUMNS[slot]];
-      cardsBySlot[slot] = id === null ? null : (cardsById.get(id) ?? null);
-    }
-    const signature = tableauSignature(TABLEAU_SLOTS.map((slot) => cardsBySlot[slot]));
-    const crown = crowns.get(`${row.user_id}\u0000${signature}`) ?? null;
-    const eligibility = eligibilityOf(crown, label, palmaresConfig);
-    if (!eligibility.eligible) {
+    const cardsBySlot = cardsBySlotOf(row, cardsById);
+    if (!isEligibleForWeek(row, cardsBySlot, crowns, label, palmaresConfig)) {
       continue;
     }
 
     seen.add(row.user_id);
-    if (entries.length >= limit) {
-      continue;
+    if (entries.length < limit) {
+      entries.push(toWeekEntry(row, cardsBySlot));
     }
-    entries.push({
-      tableauId: row.id,
-      name: row.name,
-      score: row.score,
-      createdAt: row.created_at,
-      userId: row.user_id,
-      pseudo: row.pseudo ?? row.user_name,
-      profilePublic: row.profile_public ?? true,
-      title: secretTitle(row.title ?? null),
-      cardsBySlot,
-    });
   }
 
   return { label, range, entries, total: seen.size };
