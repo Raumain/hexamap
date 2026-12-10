@@ -20,7 +20,7 @@
       "entry": ["index.ts"]
     },
     ".": {
-      "entry": ["scripts/*.ts", "scripts/agents/dashboard.ts"]
+      "entry": ["scripts/*.ts", "scripts/agents/dashboard.ts", ".opencode/plugin/*.ts"]
     }
   }
 }

@@ -261,4 +261,58 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
    est une devDependency, `.opencode/` est dans le programme TypeScript), mais il n'est **pas joué
    par la gate** : seul OpenCode le charge. Sa vérification est manuelle (voir §9).
 
+## 11. Recette finale
 
+Commande unique, exécutée depuis l'hôte (elle se relance dans le service `dev`) :
+
+```sh
+bun run gate
+```
+
+Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modification acceptée ===`.
+
+| Couche | Code de sortie mesuré | Détail |
+| :--- | :--- | :--- |
+| `docs` | 0 | index à jour, contexte injecté sous budget |
+| `biome` | 0 | 493 fichiers, **0 erreur**, 75 warnings `noConsole` (niveau `warn`, conforme) |
+| `typecheck` | 0 | `tsc --noEmit` (racine, tout le dépôt) + `apps/web/tsconfig.sw.json` |
+| `madge` | 0 | « No circular dependency found » |
+| `knip` | 0 | aucun fichier/export/dépendance morts |
+| `semgrep` | — | **ignorée** : binaire absent (§4) |
+| `database` | 0 | `db:prepare`, 28 migrations dans l'ordre |
+| `tests` | 0 | `1032 pass / 0 fail` (+ table de couverture produite) |
+| `perf` | 0 | `2 pass / 0 fail` |
+
+### Liste finale des exclusions
+
+**Règles** — `biome.json`, `overrides[]` uniquement, jamais global (§3 et §5) :
+
+| Règle | Périmètre | Nature |
+| :--- | :--- | :--- |
+| `suspicious/noConsole` | `scripts/**`, `**/*.config.*`, `vite.config.ts`, `playwright.config.ts` | la console est l'interface de ces outils |
+| `complexity/noExcessiveCognitiveComplexity` | `scripts/**` | scripts d'orchestration à usage unique |
+| `complexity/noExcessiveCognitiveComplexity` | **39 fichiers nommés un par un** | dette héritée, seuil maintenu à 15 pour tout le reste |
+
+**Fichiers hors périmètre Biome** (§3) : `packages/spec/fixtures/web-dist`,
+`**/.docs/sessions`, `apps/web/src/routeTree.gen.ts`, `packages/db/src/types.generated.ts`.
+
+**Knip** (§6) : `ignoreDependencies: ["madge"]`, `ignoreFiles:
+["apps/web/src/lib/import-status.ts"]`, `ignore: [".docs/sessions/**",
+"packages/spec/fixtures/**"]`, plus des entrées explicites pour les points d'entrée réels.
+
+**Annotations de suppression** : **zéro**. Aucun `biome-ignore`, aucun `@ts-ignore`, aucun
+`@ts-expect-error`, aucun `as any` ajouté. Aucun `strict` ni `noUncheckedIndexedAccess`
+affaibli ; `skipLibCheck` était déjà à `true` avant la gate et n'a pas bougé.
+
+### Definition of Done
+
+| Critère | État |
+| :--- | :--- |
+| `bun run gate` exit 0 | ✅ |
+| `bunx tsc --noEmit` exit 0 avec `strict: true` | ✅ (racine créée, tout le dépôt couvert) |
+| `biome.json` durci committé, zéro `biome-ignore` | ✅ |
+| Aucune dépendance circulaire | ✅ |
+| `knip` clean | ✅ |
+| Plugin OpenCode chargé et testé | ✅ (`opencode plugin list` + harnais fonctionnel, §9) |
+| Un commit par phase | ✅ `gate(phase-0)` … `gate(phase-5)` |
+| `GATE-NOTES.md` à jour | ✅ |
