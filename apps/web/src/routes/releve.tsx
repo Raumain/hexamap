@@ -184,6 +184,102 @@ function DashboardPage() {
   );
 }
 
+interface ActiveTicketPanelProps {
+  ticket: { id: string; scrapesRemaining: number };
+}
+
+function ActiveTicketPanel({ ticket }: ActiveTicketPanelProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <p className="text-[15px] leading-relaxed text-vellum/75">Votre ticket est en cours.</p>
+        <p className="mt-1 font-mono text-[11px] tabular-nums text-vellum/65">
+          {scrapesLabel(ticket.scrapesRemaining)}
+        </p>
+      </div>
+      <Link
+        to="/tickets/$ticketId"
+        params={{ ticketId: ticket.id }}
+        className={`${plateLinkClass} w-full sm:w-auto sm:self-start`}
+      >
+        Reprendre mon ticket
+      </Link>
+    </div>
+  );
+}
+
+interface TicketErrorPanelProps {
+  error: unknown;
+  onRetry: () => void;
+}
+
+function TicketErrorPanel({ error, onRetry }: TicketErrorPanelProps) {
+  return (
+    <div className="rounded-sheet border border-veil bg-cabinet-raised p-5">
+      <FormError message={ticketErrorMessage(error)} />
+      <Button variant="secondary" className="mt-4" onClick={onRetry}>
+        {TICKET.retry}
+      </Button>
+    </div>
+  );
+}
+
+interface NoActiveTicketPanelProps {
+  charges: { charges: number; bonusCharges: number; cap: number } | null;
+  countdown: ReturnType<typeof useChargeCountdown>;
+  error: { message: string } | null;
+  isPending: boolean;
+  noCharge: boolean;
+  onCreate: () => void;
+}
+
+function NoActiveTicketPanel({
+  charges,
+  countdown,
+  error,
+  isPending,
+  noCharge,
+  onCreate,
+}: NoActiveTicketPanelProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      {charges === null ? null : (
+        <ChargesMeter
+          charges={countdown.charges}
+          bonusCharges={charges.bonusCharges}
+          cap={charges.cap}
+          nextChargeAt={countdown.nextChargeAt}
+        />
+      )}
+      <div>
+        <p className="text-[15px] leading-relaxed text-vellum/75">
+          Aucun ticket actif pour le moment.
+        </p>
+        <p className="mt-1 font-mono text-[11px] text-vellum/65">
+          Grattez pour découvrir vos cartes.
+        </p>
+        {error ? (
+          <div className="mt-3">
+            <FormError message={error.message} />
+          </div>
+        ) : null}
+      </div>
+      <Button
+        className="w-full sm:w-auto sm:self-start"
+        isPending={isPending}
+        disabled={noCharge}
+        aria-label={noCharge ? `${TICKET.getTicket} — ${CHARGES.empty}` : undefined}
+        onClick={onCreate}
+      >
+        {TICKET.getTicket}
+      </Button>
+      {noCharge ? (
+        <p className="font-mono text-[11px] text-oxide">{CHARGES.disabledReason}</p>
+      ) : null}
+    </div>
+  );
+}
+
 function CurrentTicketCta() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -228,73 +324,25 @@ function CurrentTicketCta() {
   const activeTicket = ticket && ticket.status === 'ACTIVE' ? ticket : null;
 
   if (activeTicket) {
-    return (
-      <div className="flex flex-col gap-4">
-        <div>
-          <p className="text-[15px] leading-relaxed text-vellum/75">Votre ticket est en cours.</p>
-          <p className="mt-1 font-mono text-[11px] tabular-nums text-vellum/65">
-            {scrapesLabel(activeTicket.scrapesRemaining)}
-          </p>
-        </div>
-        <Link
-          to="/tickets/$ticketId"
-          params={{ ticketId: activeTicket.id }}
-          className={`${plateLinkClass} w-full sm:w-auto sm:self-start`}
-        >
-          Reprendre mon ticket
-        </Link>
-      </div>
-    );
+    return <ActiveTicketPanel ticket={activeTicket} />;
   }
 
   if (ticketQuery.isError) {
     return (
-      <div className="rounded-sheet border border-veil bg-cabinet-raised p-5">
-        <FormError message={ticketErrorMessage(ticketQuery.error)} />
-        <Button variant="secondary" className="mt-4" onClick={() => void ticketQuery.refetch()}>
-          {TICKET.retry}
-        </Button>
-      </div>
+      <TicketErrorPanel error={ticketQuery.error} onRetry={() => void ticketQuery.refetch()} />
     );
   }
 
   const noCharge = charges !== null && countdown.charges === 0 && charges.bonusCharges === 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      {charges === null ? null : (
-        <ChargesMeter
-          charges={countdown.charges}
-          bonusCharges={charges.bonusCharges}
-          cap={charges.cap}
-          nextChargeAt={countdown.nextChargeAt}
-        />
-      )}
-      <div>
-        <p className="text-[15px] leading-relaxed text-vellum/75">
-          Aucun ticket actif pour le moment.
-        </p>
-        <p className="mt-1 font-mono text-[11px] text-vellum/65">
-          Grattez pour découvrir vos cartes.
-        </p>
-        {createMutation.error ? (
-          <div className="mt-3">
-            <FormError message={createMutation.error.message} />
-          </div>
-        ) : null}
-      </div>
-      <Button
-        className="w-full sm:w-auto sm:self-start"
-        isPending={createMutation.isPending}
-        disabled={noCharge}
-        aria-label={noCharge ? `${TICKET.getTicket} — ${CHARGES.empty}` : undefined}
-        onClick={() => createMutation.mutate()}
-      >
-        {TICKET.getTicket}
-      </Button>
-      {noCharge ? (
-        <p className="font-mono text-[11px] text-oxide">{CHARGES.disabledReason}</p>
-      ) : null}
-    </div>
+    <NoActiveTicketPanel
+      charges={charges}
+      countdown={countdown}
+      error={createMutation.error}
+      isPending={createMutation.isPending}
+      noCharge={noCharge}
+      onCreate={() => createMutation.mutate()}
+    />
   );
 }

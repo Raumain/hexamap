@@ -20,6 +20,140 @@ import {
 
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
 
+/** La gravure de fond, choisie par la catégorie de la planche. */
+function GravureDeCategorie({ category, label }: { category: Category; label: string }) {
+  if (category === 'REGION') return <RegionEngraving className="opacity-30" />;
+  if (category === 'DEPARTEMENT') return <DepartementEngraving className="opacity-25" />;
+  if (category === 'COMMUNE') return <CommuneEngraving refCode={label} />;
+  return <RueEngraving className="opacity-30" />;
+}
+
+/** Le repère de population d'un département, puis sa région. */
+function lignesDepartement(population: number | null, regionName: string | null): string[] {
+  const lignes: string[] = [];
+  if (population !== null && population !== undefined) {
+    lignes.push(`${formatPopulation(population)} hab.`);
+  }
+  if (regionName) lignes.push(regionName);
+  return lignes;
+}
+
+/** La population d'une commune — ou son code INSEE à défaut — puis ses parents. */
+function lignesCommune({
+  population,
+  label,
+  departementName,
+  regionName,
+}: {
+  population: number | null;
+  label: string;
+  departementName: string | null;
+  regionName: string | null;
+}): string[] {
+  const lignes = [
+    population === null || population === undefined
+      ? `INSEE ${label}`
+      : `${formatPopulation(population)} hab.`,
+  ];
+  const parents = [departementName, regionName].filter(Boolean).join(' · ');
+  if (parents) lignes.push(parents);
+  return lignes;
+}
+
+/** Le nombre d'occurrences d'une rue. */
+function lignesRue(occurrenceCount: number | null): string[] {
+  const lignes: string[] = [];
+  if (occurrenceCount !== null && occurrenceCount !== undefined) {
+    lignes.push(`Occurrences : ${formatNumber(occurrenceCount)}`);
+  }
+  return lignes;
+}
+
+/** Les lignes de lecture du cartouche, selon la catégorie de la planche. */
+function lignesDeDonnees({
+  category,
+  population,
+  label,
+  regionName,
+  departementName,
+  occurrenceCount,
+}: {
+  category: Category;
+  population: number | null;
+  label: string;
+  regionName: string | null;
+  departementName: string | null;
+  occurrenceCount: number | null;
+}): string[] {
+  if (category === 'DEPARTEMENT') return lignesDepartement(population, regionName);
+  if (category === 'COMMUNE') {
+    return lignesCommune({ population, label, departementName, regionName });
+  }
+  if (category === 'RUE') return lignesRue(occurrenceCount);
+  return [];
+}
+
+/**
+ * Le sceau du cartouche : un bouclier pour un département, un rond sinon.
+ *
+ * Une rue n'en a aucun : le composant rend alors `null`, encadrement compris.
+ */
+function SceauDePlanche({
+  category,
+  label,
+  blasonUrl,
+  blasonCredit,
+}: {
+  category: Category;
+  label: string;
+  blasonUrl: string | null;
+  blasonCredit: string | null;
+}) {
+  if (category === 'RUE') return null;
+
+  const sceau =
+    category === 'DEPARTEMENT' ? (
+      <div
+        className="flex aspect-[5/6] w-full items-center justify-center border border-ink/60 bg-vellum p-[8%]"
+        style={{ clipPath: SHIELD }}
+      >
+        {blasonUrl ? (
+          <img
+            src={blasonUrl}
+            alt=""
+            title={blasonCredit ?? undefined}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <span className="font-display text-[clamp(14px,10cqi,24px)] font-semibold leading-none tabular-nums text-ink">
+            {label}
+          </span>
+        )}
+      </div>
+    ) : (
+      <div className="flex aspect-square w-full items-center justify-center rounded-full border border-brass/50 bg-vellum p-[9%]">
+        {blasonUrl ? (
+          <img
+            src={blasonUrl}
+            alt=""
+            title={blasonCredit ?? undefined}
+            className="h-full w-full object-contain"
+          />
+        ) : (
+          <span className="font-mono text-[clamp(10px,3cqi,12px)] tabular-nums tracking-[0.1em] text-ink-faint">
+            {label}
+          </span>
+        )}
+      </div>
+    );
+
+  return (
+    <div className="flex w-[clamp(64px,30cqi,152px)] shrink-0 items-start justify-center">
+      {sceau}
+    </div>
+  );
+}
+
 export interface DetailedPlateProps {
   category: Category;
   rarity: Rarity;
@@ -78,72 +212,14 @@ export function DetailedPlate({
   const meta = CATEGORY_META[category];
   const shell = cardShellProps({ rarity, locked, className, ratio: 'plate', source });
 
-  const engraving =
-    category === 'REGION' ? (
-      <RegionEngraving className="opacity-30" />
-    ) : category === 'DEPARTEMENT' ? (
-      <DepartementEngraving className="opacity-25" />
-    ) : category === 'COMMUNE' ? (
-      <CommuneEngraving refCode={label} />
-    ) : (
-      <RueEngraving className="opacity-30" />
-    );
-
-  const dataLines: string[] = [];
-  if (category === 'DEPARTEMENT') {
-    if (population !== null && population !== undefined) {
-      dataLines.push(`${formatPopulation(population)} hab.`);
-    }
-    if (regionName) dataLines.push(regionName);
-  } else if (category === 'COMMUNE') {
-    dataLines.push(
-      population === null || population === undefined
-        ? `INSEE ${label}`
-        : `${formatPopulation(population)} hab.`,
-    );
-    const parents = [departementName, regionName].filter(Boolean).join(' · ');
-    if (parents) dataLines.push(parents);
-  } else if (category === 'RUE') {
-    if (occurrenceCount !== null && occurrenceCount !== undefined) {
-      dataLines.push(`Occurrences : ${formatNumber(occurrenceCount)}`);
-    }
-  }
-
-  const seal =
-    category === 'RUE' ? null : category === 'DEPARTEMENT' ? (
-      <div
-        className="flex aspect-[5/6] w-full items-center justify-center border border-ink/60 bg-vellum p-[8%]"
-        style={{ clipPath: SHIELD }}
-      >
-        {blasonUrl ? (
-          <img
-            src={blasonUrl}
-            alt=""
-            title={blasonCredit ?? undefined}
-            className="h-full w-full object-contain"
-          />
-        ) : (
-          <span className="font-display text-[clamp(14px,10cqi,24px)] font-semibold leading-none tabular-nums text-ink">
-            {label}
-          </span>
-        )}
-      </div>
-    ) : (
-      <div className="flex aspect-square w-full items-center justify-center rounded-full border border-brass/50 bg-vellum p-[9%]">
-        {blasonUrl ? (
-          <img
-            src={blasonUrl}
-            alt=""
-            title={blasonCredit ?? undefined}
-            className="h-full w-full object-contain"
-          />
-        ) : (
-          <span className="font-mono text-[clamp(10px,3cqi,12px)] tabular-nums tracking-[0.1em] text-ink-faint">
-            {label}
-          </span>
-        )}
-      </div>
-    );
+  const dataLines = lignesDeDonnees({
+    category,
+    population,
+    label,
+    regionName,
+    departementName,
+    occurrenceCount,
+  });
 
   return (
     <article {...shell} title={blasonCredit ?? undefined}>
@@ -158,15 +234,16 @@ export function DetailedPlate({
         </div>
 
         <div className="cartel-frame relative mt-[4.5%] h-[clamp(120px,46cqi,230px)] w-full overflow-hidden rounded-[1px] border border-ink/15 bg-vellum-2/50">
-          {engraving}
+          <GravureDeCategorie category={category} label={label} />
         </div>
 
         <div className="mt-[6%] flex items-start gap-[4%]">
-          {seal === null ? null : (
-            <div className="flex w-[clamp(64px,30cqi,152px)] shrink-0 items-start justify-center">
-              {seal}
-            </div>
-          )}
+          <SceauDePlanche
+            category={category}
+            label={label}
+            blasonUrl={blasonUrl}
+            blasonCredit={blasonCredit}
+          />
 
           <div className="cartel-title min-w-0 flex-1">
             <h3 className="font-display text-[clamp(20px,7.6cqi,34px)] font-semibold leading-[1.02] tracking-tight text-ink break-words line-clamp-3">

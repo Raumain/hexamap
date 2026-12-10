@@ -296,6 +296,163 @@ function departementFromCommune(commune: string | undefined): string | undefined
   return /^(\d{2}|2[AB])$/.test(departement) ? departement : undefined;
 }
 
+/** La clé d'un niveau : elle seule décide du focus rendu au titre. */
+function levelKeyOf(level: AtlasLevel): string {
+  return level.kind === 'national' ? 'national' : `${level.kind}-${level.code}`;
+}
+
+/** Le titre du niveau : le nom de l'entité ouverte, la France au national. */
+function levelTitleOf(level: AtlasLevel): string {
+  return level.kind === 'national' ? ATLAS_ROOM.nationalTitle : level.nom;
+}
+
+/** Le libellé du retour : vers la région parente, à défaut vers la France. */
+function backLabelFor(parent: AtlasLevel | undefined): string {
+  return parent !== undefined && parent.kind === 'region'
+    ? ATLAS_ROOM.backToRegion(parent.nom)
+    : ATLAS_ROOM.backToNational;
+}
+
+/** Le détail n'est affiché que s'il est bien celui du département ouvert. */
+function shownDetailFor(
+  detail: AtlasDepartementDetail | undefined,
+  openCode: string | null,
+): AtlasDepartementDetail | undefined {
+  return detail !== undefined && detail.code === openCode ? detail : undefined;
+}
+
+/**
+ * La commune sélectionnée **est** le paramètre d'adresse, rien d'autre : elle
+ * n'existe que si le département affiché la contient réellement. Aucun état
+ * local ne double donc l'URL — un clic, un lien profond et un rechargement
+ * produisent la même lecture, et un code INSEE absent du détail ne sélectionne
+ * rien, sans effet ni boucle.
+ */
+function resolveSelection(
+  level: AtlasLevel,
+  shownDetail: AtlasDepartementDetail | undefined,
+  commune: string | undefined,
+): { selectedCommune: string | null; selectedCommuneInfo: AtlasCommune | undefined } {
+  if (level.kind !== 'departement' || shownDetail === undefined || commune === undefined) {
+    return { selectedCommune: null, selectedCommuneInfo: undefined };
+  }
+  const info = shownDetail.communes.find((candidate) => candidate.codeInsee === commune);
+  return { selectedCommune: info === undefined ? null : commune, selectedCommuneInfo: info };
+}
+
+/** La région ouverte, ses départements et le nombre qu'il en possède. */
+function resolveRegion(
+  level: AtlasLevel,
+  summary: AtlasSummary | undefined,
+): {
+  region: AtlasSummaryRegion | undefined;
+  departements: AtlasSummaryDepartement[];
+  owned: number;
+} {
+  if (level.kind !== 'region' || summary === undefined) {
+    return { region: undefined, departements: [], owned: 0 };
+  }
+  const region = summary.regions.find((candidate) => candidate.code === level.code);
+  const departements =
+    region === undefined
+      ? []
+      : summary.departements.filter((departement) => departement.codeRegion === region.code);
+  const owned = departements.filter((departement) => departement.hasDepartementCard).length;
+  return { region, departements, owned };
+}
+
+/** La ligne d'état du niveau : une phrase, jamais laissée vide par erreur. */
+function statusLineFor({
+  level,
+  summary,
+  region,
+  regionDepartements,
+  regionOwned,
+  shownDetail,
+  detailPending,
+}: {
+  level: AtlasLevel;
+  summary: AtlasSummary | undefined;
+  region: AtlasSummaryRegion | undefined;
+  regionDepartements: readonly AtlasSummaryDepartement[];
+  regionOwned: number;
+  shownDetail: AtlasDepartementDetail | undefined;
+  detailPending: boolean;
+}): string {
+  if (level.kind === 'national') {
+    return summary === undefined
+      ? ''
+      : nationalSummary(summary.regions.length, summary.departements.length);
+  }
+  if (level.kind === 'region') {
+    return region === undefined
+      ? ''
+      : regionSummary(region.nom, regionDepartements.length, regionOwned);
+  }
+  if (shownDetail !== undefined) {
+    return departementSummary(
+      shownDetail.nom,
+      shownDetail.communes.length,
+      shownDetail.communesOwned,
+    );
+  }
+  return detailPending ? ATLAS_ROOM.loadingDepartement : '';
+}
+
+/** Un résumé chargé, mais vide, n'a rien à dessiner : il n'affiche que le vide. */
+function isEmptyAtlas(summary: AtlasSummary | undefined): boolean {
+  return summary !== undefined && summary.regions.length === 0 && summary.departements.length === 0;
+}
+
+/** Le résumé et le détail, quand ils sont là, sont-ils affichables ? */
+function hasLoadedLevel(summary: AtlasSummary | undefined): summary is AtlasSummary {
+  return summary !== undefined && !isEmptyAtlas(summary);
+}
+
+/** Le contour et les entités du niveau, calculés ensemble. */
+function mapContentFor(
+  level: AtlasLevel,
+  summary: AtlasSummary | undefined,
+  shownDetail: AtlasDepartementDetail | undefined,
+): { outline: MapOutline | null; entities: MapEntity[] } {
+  if (summary === undefined) return { outline: null, entities: [] };
+  return { outline: outlineOf(level, summary), entities: entitiesFor(level, summary, shownDetail) };
+}
+
+/** Les encarts d'outre-mer n'existent qu'au niveau national. */
+function overseasGroupsFor(level: AtlasLevel, summary: AtlasSummary | undefined): OverseasGroup[] {
+  if (level.kind !== 'national' || summary === undefined) return [];
+  return splitByFrame(nationalMapEntities(summary), summary.viewBox).groups.map(
+    ([viewBox, entities]) => ({ viewBox, entities, title: groupTitle(entities) }),
+  );
+}
+
+/** Le niveau décide du cadre : métropole, ou groupe d'outre-mer. */
+function mapFrameFor(level: AtlasLevel, summary: AtlasSummary | undefined): MapFrame {
+  return summary !== undefined && frameViewBoxFor(level, summary) !== summary.viewBox
+    ? 'groupe'
+    : 'metropole';
+}
+
+/** Le cadre rendu pendant le vol, ou celui du niveau, ou la France. */
+function displayedViewBoxFor(
+  transition: AtlasTransition | null,
+  viewBoxState: string | null,
+  summary: AtlasSummary | undefined,
+): string {
+  return transition?.from ?? viewBoxState ?? summary?.viewBox ?? FRANCE_VIEWBOX;
+}
+
+/**
+ * Le cadre de référence des gestes : celui que le niveau affiche — le recadrage
+ * de l'entité ouverte, jamais la France entière. C'est lui que « Recentrer la
+ * carte » restaure, et lui qui borne le glissement : sortir de ce cadre
+ * montrerait des zones que le niveau ne dessine pas.
+ */
+function baseViewBoxFor(level: AtlasLevel, summary: AtlasSummary | undefined): string {
+  return summary === undefined ? FRANCE_VIEWBOX : targetBoxFor(level, summary);
+}
+
 export const Route = createFileRoute('/atlas')({
   validateSearch: (search: Record<string, unknown>): AtlasSearch => ({
     region: readCodeParam(search.region),
@@ -372,7 +529,7 @@ function AtlasBoard() {
 
   const current = history.at(-1);
   const level: AtlasLevel = current ?? { kind: 'national' };
-  const levelKey = level.kind === 'national' ? 'national' : `${level.kind}-${level.code}`;
+  const levelKey = levelKeyOf(level);
   const parent = history.length > 1 ? history[history.length - 2] : undefined;
 
   const openCode = level.kind === 'departement' ? level.code : null;
@@ -427,95 +584,49 @@ function AtlasBoard() {
     }
   }, [summary, search.departement, search.region, search.commune]);
 
-  const shownDetail = detail !== undefined && detail.code === openCode ? detail : undefined;
-
+  const shownDetail = shownDetailFor(detail, openCode);
   // La commune sélectionnée **est** le paramètre d'adresse, rien d'autre : elle
   // n'existe que si le département affiché la contient réellement. Aucun état
   // local ne double donc l'URL — un clic, un lien profond et un rechargement
   // produisent la même lecture, et un code INSEE absent du détail ne sélectionne
   // rien, sans effet ni boucle.
-  const selectedCommune =
-    level.kind === 'departement' &&
-    shownDetail !== undefined &&
-    search.commune !== undefined &&
-    shownDetail.communes.some((commune) => commune.codeInsee === search.commune)
-      ? search.commune
-      : null;
+  const { selectedCommune, selectedCommuneInfo } = resolveSelection(
+    level,
+    shownDetail,
+    search.commune,
+  );
 
-  // Sa possession vient de la même ligne que le tableau.
-  const selectedCommuneInfo =
-    selectedCommune === null
-      ? undefined
-      : shownDetail?.communes.find((commune) => commune.codeInsee === selectedCommune);
+  const {
+    region,
+    departements: regionDepartements,
+    owned: regionOwned,
+  } = resolveRegion(level, summary);
 
-  const region: AtlasSummaryRegion | undefined =
-    level.kind === 'region' && summary !== undefined
-      ? summary.regions.find((candidate) => candidate.code === level.code)
-      : undefined;
+  const levelTitle = levelTitleOf(level);
+  const statusLine = statusLineFor({
+    level,
+    summary,
+    region,
+    regionDepartements,
+    regionOwned,
+    shownDetail,
+    detailPending: detailQuery.isPending,
+  });
 
-  const regionDepartements: AtlasSummaryDepartement[] =
-    region !== undefined && summary !== undefined
-      ? summary.departements.filter((departement) => departement.codeRegion === region.code)
-      : [];
-
-  const regionOwned = regionDepartements.filter(
-    (departement) => departement.hasDepartementCard,
-  ).length;
-
-  const levelTitle = level.kind === 'national' ? ATLAS_ROOM.nationalTitle : level.nom;
-
-  const backLabel =
-    parent !== undefined && parent.kind === 'region'
-      ? ATLAS_ROOM.backToRegion(parent.nom)
-      : ATLAS_ROOM.backToNational;
-
-  let statusLine = '';
-  if (level.kind === 'national') {
-    if (summary !== undefined) {
-      statusLine = nationalSummary(summary.regions.length, summary.departements.length);
-    }
-  } else if (level.kind === 'region') {
-    if (region !== undefined) {
-      statusLine = regionSummary(region.nom, regionDepartements.length, regionOwned);
-    }
-  } else if (shownDetail !== undefined) {
-    statusLine = departementSummary(
-      shownDetail.nom,
-      shownDetail.communes.length,
-      shownDetail.communesOwned,
-    );
-  } else if (detailQuery.isPending) {
-    statusLine = ATLAS_ROOM.loadingDepartement;
-  }
-
-  const isEmptyNational =
-    summary !== undefined && summary.regions.length === 0 && summary.departements.length === 0;
+  const isEmptyNational = isEmptyAtlas(summary);
 
   // Le contenu suit le niveau immédiatement : seuls le cadre et les fantômes
   // sont transitoires.
-  const outline = summary === undefined ? null : outlineOf(level, summary);
-  const entities = summary === undefined ? [] : entitiesFor(level, summary, shownDetail);
-  const overseasGroups: OverseasGroup[] =
-    level.kind === 'national' && summary !== undefined
-      ? splitByFrame(nationalMapEntities(summary), summary.viewBox).groups.map(
-          ([viewBox, groupEntities]) => ({
-            viewBox,
-            entities: groupEntities,
-            title: groupTitle(groupEntities),
-          }),
-        )
-      : [];
-  const mapFrame: MapFrame =
-    summary !== undefined && frameViewBoxFor(level, summary) !== summary.viewBox
-      ? 'groupe'
-      : 'metropole';
-  const displayedViewBox = transition?.from ?? viewBoxState ?? summary?.viewBox ?? FRANCE_VIEWBOX;
+  const { outline, entities } = mapContentFor(level, summary, shownDetail);
+  const overseasGroups = overseasGroupsFor(level, summary);
+  const mapFrame = mapFrameFor(level, summary);
+  const displayedViewBox = displayedViewBoxFor(transition, viewBoxState, summary);
 
   // Le cadre de référence des gestes : celui que le niveau affiche — le
   // recadrage de l'entité ouverte, jamais la France entière. C'est lui que
   // « Recentrer la carte » restaure, et lui qui borne le glissement : sortir de
   // ce cadre montrerait des zones que le niveau ne dessine pas.
-  const levelBaseViewBox = summary === undefined ? FRANCE_VIEWBOX : targetBoxFor(level, summary);
+  const levelBaseViewBox = baseViewBoxFor(level, summary);
   const mapReady = summary !== undefined;
 
   /**
@@ -773,74 +884,84 @@ function AtlasBoard() {
       animateTo(zoomBoxAt(box, 0.5, anchorU, anchorV, base, floor));
     };
 
+    /** Un second appui de la fenêtre de double appui annule le report en cours. */
+    const cancelPendingOnSecondTap = (event: PointerEvent): void => {
+      if (event.pointerType === 'mouse' || pendingEntity === null || lastTap === null) return;
+      const recent = Date.now() - lastTap.at <= DOUBLE_TAP_MS;
+      const close =
+        Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_DISTANCE;
+      if (recent && close) clearPendingEntity();
+    };
+
+    /** Le premier doigt pose le glissement, sur le cadre affiché. */
+    const startPan = (event: PointerEvent): void => {
+      moved = false;
+      suppressClick = false;
+      pinch = null;
+      beginGesture();
+      const box = currentBox();
+      pan = box === null ? null : { startX: event.clientX, startY: event.clientY, startBox: box };
+    };
+
+    /** Le second doigt pose le pincement, et déplace la carte à deux. */
+    const startPinch = (): void => {
+      const [first, second] = [...pointers.values()];
+      if (first === undefined || second === undefined) return;
+      const box = currentBox();
+      if (box === null) return;
+      for (const pointerId of pointers.keys()) capture(pointerId);
+      pan = null;
+      moved = true;
+      suppressClick = true;
+      pinch = {
+        distance: Math.hypot(second.x - first.x, second.y - first.y),
+        midX: (first.x + second.x) / 2,
+        midY: (first.y + second.y) / 2,
+        startBox: box,
+      };
+    };
+
     const onPointerDown = (event: PointerEvent): void => {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       lastPointerType = event.pointerType;
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       // Un second appui de la fenêtre de double appui annule le report en cours :
       // c'est lui qui zoome, jamais l'action du premier appui.
-      if (event.pointerType !== 'mouse' && pendingEntity !== null && lastTap !== null) {
-        const recent = Date.now() - lastTap.at <= DOUBLE_TAP_MS;
-        const close =
-          Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_DISTANCE;
-        if (recent && close) clearPendingEntity();
-      }
+      cancelPendingOnSecondTap(event);
       if (pointers.size === 1) {
-        moved = false;
-        suppressClick = false;
-        pinch = null;
-        beginGesture();
-        const box = currentBox();
-        pan = box === null ? null : { startX: event.clientX, startY: event.clientY, startBox: box };
+        startPan(event);
         return;
       }
-      if (pointers.size === 2) {
-        const [first, second] = [...pointers.values()];
-        if (first === undefined || second === undefined) return;
-        const box = currentBox();
-        if (box === null) return;
-        for (const pointerId of pointers.keys()) capture(pointerId);
-        pan = null;
-        moved = true;
-        suppressClick = true;
-        pinch = {
-          distance: Math.hypot(second.x - first.x, second.y - first.y),
-          midX: (first.x + second.x) / 2,
-          midY: (first.y + second.y) / 2,
-          startBox: box,
-        };
-      }
+      if (pointers.size === 2) startPinch();
     };
 
-    const onPointerMove = (event: PointerEvent): void => {
-      if (!pointers.has(event.pointerId)) return;
-      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      const rect = svg.getBoundingClientRect();
-      if (rect.width <= 0) return;
+    /** Le pincement, s'il est en cours : il consomme le mouvement. */
+    const trackPinch = (rect: DOMRect): boolean => {
+      if (pinch === null || pointers.size < 2) return false;
+      const [first, second] = [...pointers.values()];
+      if (first === undefined || second === undefined) return false;
+      const distance = Math.hypot(second.x - first.x, second.y - first.y);
+      if (distance <= 0 || pinch.distance <= 0) return false;
+      const midX = (first.x + second.x) / 2;
+      const midY = (first.y + second.y) / 2;
+      const scale = pinch.startBox.w / rect.width;
+      const anchorU = pinch.startBox.x + (pinch.midX - rect.left) * scale;
+      const anchorV = pinch.startBox.y + (pinch.midY - rect.top) * scale;
+      const zoomed = zoomBoxAt(
+        pinch.startBox,
+        pinch.distance / distance,
+        anchorU,
+        anchorV,
+        base,
+        floor,
+      );
+      // Les deux doigts emportent aussi leur milieu : pincer et glisser ensemble.
+      write(clampBox(panBox(zoomed, midX - pinch.midX, midY - pinch.midY, rect.width), base));
+      return true;
+    };
 
-      if (pinch !== null && pointers.size >= 2) {
-        const [first, second] = [...pointers.values()];
-        if (first === undefined || second === undefined) return;
-        const distance = Math.hypot(second.x - first.x, second.y - first.y);
-        if (distance <= 0 || pinch.distance <= 0) return;
-        const midX = (first.x + second.x) / 2;
-        const midY = (first.y + second.y) / 2;
-        const scale = pinch.startBox.w / rect.width;
-        const anchorU = pinch.startBox.x + (pinch.midX - rect.left) * scale;
-        const anchorV = pinch.startBox.y + (pinch.midY - rect.top) * scale;
-        const zoomed = zoomBoxAt(
-          pinch.startBox,
-          pinch.distance / distance,
-          anchorU,
-          anchorV,
-          base,
-          floor,
-        );
-        // Les deux doigts emportent aussi leur milieu : pincer et glisser ensemble.
-        write(clampBox(panBox(zoomed, midX - pinch.midX, midY - pinch.midY, rect.width), base));
-        return;
-      }
-
+    /** Le glissement d'un seul doigt, une fois le seuil franchi. */
+    const trackPan = (event: PointerEvent, rect: DOMRect): void => {
       if (pan === null) return;
       const dx = event.clientX - pan.startX;
       const dy = event.clientY - pan.startY;
@@ -852,39 +973,39 @@ function AtlasBoard() {
       write(clampBox(panBox(pan.startBox, dx, dy, rect.width), base));
     };
 
-    const onPointerUp = (event: PointerEvent): void => {
-      pointers.delete(event.pointerId);
+    const onPointerMove = (event: PointerEvent): void => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      if (trackPinch(rect)) return;
+      trackPan(event, rect);
+    };
+
+    /** Relâche la capture d'un pointeur, sans bruit pour un pointeur synthétique. */
+    const releasePointer = (pointerId: number): void => {
       try {
-        svg.releasePointerCapture(event.pointerId);
+        svg.releasePointerCapture(pointerId);
       } catch {
         // Idem : un pointeur synthétique n'a jamais été capturé.
       }
+    };
 
-      if (pointers.size > 0) {
-        if (pointers.size === 1) {
-          const remaining = [...pointers.values()][0];
-          const box = currentBox();
-          pinch = null;
-          moved = true;
-          suppressClick = true;
-          pan =
-            remaining === undefined || box === null
-              ? null
-              : { startX: remaining.x, startY: remaining.y, startBox: box };
-        }
-        return;
-      }
-
+    /** Un doigt reste : le glissement reprend depuis sa position. */
+    const resumePan = (): void => {
+      const remaining = [...pointers.values()][0];
       const box = currentBox();
-      if (box !== null) settle(box);
-      const isTap = pan !== null && !moved;
-      pan = null;
       pinch = null;
-      moved = false;
-      if (!isTap) {
-        lastTap = null;
-        return;
-      }
+      moved = true;
+      suppressClick = true;
+      pan =
+        remaining === undefined || box === null
+          ? null
+          : { startX: remaining.x, startY: remaining.y, startBox: box };
+    };
+
+    /** Un appui simple : soit il prolonge un double appui (zoom), soit il l'ouvre. */
+    const handleTap = (event: PointerEvent): void => {
       const now = Date.now();
       if (
         lastTap !== null &&
@@ -902,6 +1023,55 @@ function AtlasBoard() {
       lastTap = { at: now, x: event.clientX, y: event.clientY };
     };
 
+    const onPointerUp = (event: PointerEvent): void => {
+      pointers.delete(event.pointerId);
+      releasePointer(event.pointerId);
+
+      if (pointers.size > 0) {
+        if (pointers.size === 1) resumePan();
+        return;
+      }
+
+      const box = currentBox();
+      if (box !== null) settle(box);
+      const isTap = pan !== null && !moved;
+      pan = null;
+      pinch = null;
+      moved = false;
+      if (!isTap) {
+        lastTap = null;
+        return;
+      }
+      handleTap(event);
+    };
+
+    /** L'entité que le clic tactile désigne, quand il en désigne une. */
+    const entityFromClick = (event: MouseEvent): { kind: string; code: string } | null => {
+      const target = event.target;
+      if (!(target instanceof Element)) return null;
+      // Un clic sur le fond de la carte n'a aucune entité : il ne se diffère pas.
+      const entity = target.closest('[data-entity-kind]');
+      if (entity === null) return null;
+      const kind = entity.getAttribute('data-entity-kind');
+      const code = entity.getAttribute('data-entity-code');
+      if (kind === null || code === null) return null;
+      return { kind, code };
+    };
+
+    /** Diffère l'action : un second appui peut encore arriver et zoomer. */
+    const deferEntityAction = (event: MouseEvent, kind: string, code: string): void => {
+      // Le clic de compatibilité est étouffé, puis l'action rejouée explicitement
+      // si la fenêtre de double appui se referme sans lui.
+      event.stopPropagation();
+      event.preventDefault();
+      clearPendingEntity();
+      const timer = setTimeout(() => {
+        pendingEntity = null;
+        replayEntityAction.current(kind, code);
+      }, TOUCH_TAP_DEFER_MS);
+      pendingEntity = { timer, kind, code };
+    };
+
     const onClickCapture = (event: MouseEvent): void => {
       if (suppressClick) {
         suppressClick = false;
@@ -911,25 +1081,9 @@ function AtlasBoard() {
       }
       // Souris : le clic doit partir immédiatement, sans report ni latence ajoutée.
       if (lastPointerType === 'mouse') return;
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      // Un clic sur le fond de la carte n'a aucune entité : il ne se diffère pas.
-      const entity = target.closest('[data-entity-kind]');
+      const entity = entityFromClick(event);
       if (entity === null) return;
-      const kind = entity.getAttribute('data-entity-kind');
-      const code = entity.getAttribute('data-entity-code');
-      if (kind === null || code === null) return;
-      // Un appui tactile sur une entité est différé : un second appui peut encore
-      // arriver et zoomer. Le clic de compatibilité est étouffé, puis l'action
-      // rejouée explicitement si la fenêtre de double appui se referme sans lui.
-      event.stopPropagation();
-      event.preventDefault();
-      clearPendingEntity();
-      const timer = setTimeout(() => {
-        pendingEntity = null;
-        replayEntityAction.current(kind, code);
-      }, TOUCH_TAP_DEFER_MS);
-      pendingEntity = { timer, kind, code };
+      deferEntityAction(event, entity.kind, entity.code);
     };
 
     svg.addEventListener('pointerdown', onPointerDown);
@@ -1007,44 +1161,19 @@ function AtlasBoard() {
 
   return (
     <div className="mt-8 space-y-6">
-      <div className="space-y-3">
-        {history.length > 0 ? (
-          <button type="button" onClick={goBack} className={backButtonClass}>
-            {backLabel}
-          </button>
-        ) : null}
-        <h2
-          ref={levelTitleRef}
-          tabIndex={-1}
-          className="font-display text-2xl font-semibold text-vellum focus:outline-none"
-        >
-          {levelTitle}
-        </h2>
-        <p role="status" aria-live="polite" className="text-sm text-vellum/70">
-          {statusLine}
-        </p>
-      </div>
+      <AtlasLevelHeader
+        hasHistory={history.length > 0}
+        backLabel={backLabelFor(parent)}
+        levelTitle={levelTitle}
+        levelTitleRef={levelTitleRef}
+        statusLine={statusLine}
+        onBack={goBack}
+      />
 
-      {summaryQuery.isPending ? (
-        <div className="space-y-6">
-          <AtlasMap viewBox={FRANCE_VIEWBOX} frame="metropole" entities={[]} />
-          <p className="text-sm text-vellum/70">{ATLAS_ROOM.loadingSummary}</p>
-        </div>
-      ) : null}
+      {summaryQuery.isPending ? <AtlasSummaryLoading /> : null}
 
       {summaryQuery.isError ? (
-        <div className="space-y-4 rounded-sheet border border-danger/45 bg-danger/10 p-5 md:p-6">
-          <p role="alert" className="text-sm text-vellum">
-            {atlasErrorMessage(summaryQuery.error)}
-          </p>
-          <button
-            type="button"
-            onClick={() => void summaryQuery.refetch()}
-            className={retryButtonClass}
-          >
-            {ATLAS_ROOM.retry}
-          </button>
-        </div>
+        <AtlasQueryError error={summaryQuery.error} onRetry={() => void summaryQuery.refetch()} />
       ) : null}
 
       {isEmptyNational ? (
@@ -1053,106 +1182,270 @@ function AtlasBoard() {
         </p>
       ) : null}
 
-      {summary !== undefined && !isEmptyNational ? (
-        <div className="space-y-6">
-          <ObjectivePanel summary={summary} onOpenDepartement={openDepartement} />
-
-          <p className="text-xs text-vellum/60">{ATLAS_ROOM.gestureHint}</p>
-
-          <AtlasMap
-            svgRef={mapSvgRef}
-            viewBox={displayedViewBox}
-            frame={mapFrame}
-            entities={entities}
-            outline={outline}
-            ghosts={transition?.ghosts ?? []}
-            ghostOutline={transition?.ghostOutline ?? null}
-            onOpenDepartement={openDepartement}
-            onOpenRegion={openRegion}
-            onSelectCommune={level.kind === 'departement' ? toggleCommune : undefined}
-            selectedCommune={level.kind === 'departement' ? selectedCommune : null}
-            onRecenter={recenterMap}
-            mapDisplaced={mapDisplaced}
-          />
-
-          {overseasGroups.length > 0 ? (
-            <OverseasInsets
-              groups={overseasGroups}
-              onOpenDepartement={openDepartement}
-              onOpenRegion={openRegion}
-            />
-          ) : null}
-
-          {level.kind === 'national' ? (
-            <NationalTable summary={summary} onOpen={openDepartement} onOpenRegion={openRegion} />
-          ) : null}
-
-          {level.kind === 'region' ? (
-            region === undefined || regionDepartements.length === 0 ? (
-              <p className="rounded-sheet border border-veil bg-cabinet-raised p-5 text-sm leading-relaxed text-vellum/70">
-                {ATLAS_ROOM.emptyRegion}
-              </p>
-            ) : (
-              <RegionTable departements={regionDepartements} onOpen={openDepartement} />
-            )
-          ) : null}
-
-          {level.kind === 'departement' ? (
-            detailQuery.isError ? (
-              <div className="space-y-4 rounded-sheet border border-danger/45 bg-danger/10 p-5 md:p-6">
-                <p role="alert" className="text-sm text-vellum">
-                  {atlasErrorMessage(detailQuery.error)}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void detailQuery.refetch()}
-                  className={retryButtonClass}
-                >
-                  {ATLAS_ROOM.retry}
-                </button>
-              </div>
-            ) : shownDetail === undefined ? (
-              <div aria-busy="true" className="space-y-3">
-                <p className="text-sm text-vellum/70">{ATLAS_ROOM.loadingDepartement}</p>
-              </div>
-            ) : shownDetail.communes.length === 0 ? (
-              <p className="rounded-sheet border border-veil bg-cabinet-raised p-5 text-sm leading-relaxed text-vellum/70">
-                {ATLAS_ROOM.emptyDepartement}
-              </p>
-            ) : (
-              <>
-                {selectedCommuneInfo === undefined ? null : (
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-sheet border border-brass/40 bg-cabinet-raised px-4 py-3 text-sm text-vellum/80"
-                  >
-                    <span>
-                      {ATLAS_ROOM.selectedCommune(
-                        selectedCommuneInfo.nom,
-                        selectedCommuneInfo.ownedCards,
-                      )}
-                    </span>
-                    <Link
-                      to="/collection"
-                      search={{ commune: selectedCommuneInfo.codeInsee }}
-                      className={`${linkClass} font-mono text-[10px] uppercase tracking-[0.14em]`}
-                    >
-                      {ATLAS_ROOM.cadastreLink}
-                    </Link>
-                  </p>
-                )}
-                <DepartementTable
-                  detail={shownDetail}
-                  selectedCommune={selectedCommune}
-                  onSelect={toggleCommune}
-                />
-              </>
-            )
-          ) : null}
-        </div>
+      {hasLoadedLevel(summary) ? (
+        <AtlasLoadedLevel
+          view={{
+            level,
+            summary,
+            transition,
+            entities,
+            outline,
+            mapFrame,
+            displayedViewBox,
+            overseasGroups,
+            region,
+            regionDepartements,
+            shownDetail,
+            selectedCommune,
+            selectedCommuneInfo,
+            detailError: detailQuery.error,
+            mapDisplaced,
+          }}
+          actions={{
+            svgRef: mapSvgRef,
+            onOpenDepartement: openDepartement,
+            onOpenRegion: openRegion,
+            onSelectCommune: toggleCommune,
+            onRecenter: recenterMap,
+            onRetryDetail: () => void detailQuery.refetch(),
+          }}
+        />
       ) : null}
     </div>
+  );
+}
+
+interface AtlasLevelHeaderProps {
+  hasHistory: boolean;
+  backLabel: string;
+  levelTitle: string;
+  levelTitleRef: Ref<HTMLHeadingElement>;
+  statusLine: string;
+  onBack: () => void;
+}
+
+/** L'en-tête du niveau : le retour, le titre qui reprend le focus, l'état. */
+function AtlasLevelHeader({
+  hasHistory,
+  backLabel,
+  levelTitle,
+  levelTitleRef,
+  statusLine,
+  onBack,
+}: AtlasLevelHeaderProps) {
+  return (
+    <div className="space-y-3">
+      {hasHistory ? (
+        <button type="button" onClick={onBack} className={backButtonClass}>
+          {backLabel}
+        </button>
+      ) : null}
+      <h2
+        ref={levelTitleRef}
+        tabIndex={-1}
+        className="font-display text-2xl font-semibold text-vellum focus:outline-none"
+      >
+        {levelTitle}
+      </h2>
+      <p role="status" aria-live="polite" className="text-sm text-vellum/70">
+        {statusLine}
+      </p>
+    </div>
+  );
+}
+
+/** Le résumé n'est pas encore là : la carte vide tient la place. */
+function AtlasSummaryLoading() {
+  return (
+    <div className="space-y-6">
+      <AtlasMap viewBox={FRANCE_VIEWBOX} frame="metropole" entities={[]} />
+      <p className="text-sm text-vellum/70">{ATLAS_ROOM.loadingSummary}</p>
+    </div>
+  );
+}
+
+/** La même surface d'erreur pour le résumé et pour le détail d'un département. */
+function AtlasQueryError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div className="space-y-4 rounded-sheet border border-danger/45 bg-danger/10 p-5 md:p-6">
+      <p role="alert" className="text-sm text-vellum">
+        {atlasErrorMessage(error)}
+      </p>
+      <button type="button" onClick={onRetry} className={retryButtonClass}>
+        {ATLAS_ROOM.retry}
+      </button>
+    </div>
+  );
+}
+
+/** Tout ce qu'un niveau affiche, déjà résolu par `AtlasBoard`. */
+interface AtlasLevelView {
+  level: AtlasLevel;
+  summary: AtlasSummary;
+  transition: AtlasTransition | null;
+  entities: readonly MapEntity[];
+  outline: MapOutline | null;
+  mapFrame: MapFrame;
+  displayedViewBox: string;
+  overseasGroups: readonly OverseasGroup[];
+  region: AtlasSummaryRegion | undefined;
+  regionDepartements: readonly AtlasSummaryDepartement[];
+  shownDetail: AtlasDepartementDetail | undefined;
+  selectedCommune: string | null;
+  selectedCommuneInfo: AtlasCommune | undefined;
+  detailError: Error | null;
+  mapDisplaced: boolean;
+}
+
+/** Les actions d'un niveau : carte, tables et reprise sur erreur. */
+interface AtlasLevelActions {
+  svgRef: Ref<SVGSVGElement>;
+  onOpenDepartement: (departement: OpenDepartement) => void;
+  onOpenRegion: (region: OpenRegion) => void;
+  onSelectCommune: (code: string) => void;
+  onRecenter: () => void;
+  onRetryDetail: () => void;
+}
+
+/** Le niveau chargé : la carte, ses encarts, et la table du niveau. */
+function AtlasLoadedLevel({ view, actions }: { view: AtlasLevelView; actions: AtlasLevelActions }) {
+  const { level } = view;
+  return (
+    <div className="space-y-6">
+      <ObjectivePanel summary={view.summary} onOpenDepartement={actions.onOpenDepartement} />
+
+      <p className="text-xs text-vellum/60">{ATLAS_ROOM.gestureHint}</p>
+
+      <AtlasMap
+        svgRef={actions.svgRef}
+        viewBox={view.displayedViewBox}
+        frame={view.mapFrame}
+        entities={view.entities}
+        outline={view.outline}
+        ghosts={view.transition?.ghosts ?? []}
+        ghostOutline={view.transition?.ghostOutline ?? null}
+        onOpenDepartement={actions.onOpenDepartement}
+        onOpenRegion={actions.onOpenRegion}
+        onSelectCommune={level.kind === 'departement' ? actions.onSelectCommune : undefined}
+        selectedCommune={level.kind === 'departement' ? view.selectedCommune : null}
+        onRecenter={actions.onRecenter}
+        mapDisplaced={view.mapDisplaced}
+      />
+
+      {view.overseasGroups.length > 0 ? (
+        <OverseasInsets
+          groups={view.overseasGroups}
+          onOpenDepartement={actions.onOpenDepartement}
+          onOpenRegion={actions.onOpenRegion}
+        />
+      ) : null}
+
+      {level.kind === 'national' ? (
+        <NationalTable
+          summary={view.summary}
+          onOpen={actions.onOpenDepartement}
+          onOpenRegion={actions.onOpenRegion}
+        />
+      ) : null}
+
+      {level.kind === 'region' ? (
+        <AtlasRegionLevel
+          region={view.region}
+          departements={view.regionDepartements}
+          onOpen={actions.onOpenDepartement}
+        />
+      ) : null}
+
+      {level.kind === 'departement' ? (
+        <AtlasDepartementLevel
+          error={view.detailError}
+          detail={view.shownDetail}
+          selectedCommune={view.selectedCommune}
+          selectedCommuneInfo={view.selectedCommuneInfo}
+          onRetry={actions.onRetryDetail}
+          onSelect={actions.onSelectCommune}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+interface AtlasRegionLevelProps {
+  region: AtlasSummaryRegion | undefined;
+  departements: readonly AtlasSummaryDepartement[];
+  onOpen: (departement: OpenDepartement) => void;
+}
+
+/** Le niveau région : une région inconnue ou vide laisse son message. */
+function AtlasRegionLevel({ region, departements, onOpen }: AtlasRegionLevelProps) {
+  if (region === undefined || departements.length === 0) {
+    return (
+      <p className="rounded-sheet border border-veil bg-cabinet-raised p-5 text-sm leading-relaxed text-vellum/70">
+        {ATLAS_ROOM.emptyRegion}
+      </p>
+    );
+  }
+  return <RegionTable departements={departements} onOpen={onOpen} />;
+}
+
+interface AtlasDepartementLevelProps {
+  error: Error | null;
+  detail: AtlasDepartementDetail | undefined;
+  selectedCommune: string | null;
+  selectedCommuneInfo: AtlasCommune | undefined;
+  onRetry: () => void;
+  onSelect: (code: string) => void;
+}
+
+/** Le niveau département : erreur, chargement, vide, puis la table des communes. */
+function AtlasDepartementLevel({
+  error,
+  detail,
+  selectedCommune,
+  selectedCommuneInfo,
+  onRetry,
+  onSelect,
+}: AtlasDepartementLevelProps) {
+  if (error !== null) return <AtlasQueryError error={error} onRetry={onRetry} />;
+
+  if (detail === undefined) {
+    return (
+      <div aria-busy="true" className="space-y-3">
+        <p className="text-sm text-vellum/70">{ATLAS_ROOM.loadingDepartement}</p>
+      </div>
+    );
+  }
+
+  if (detail.communes.length === 0) {
+    return (
+      <p className="rounded-sheet border border-veil bg-cabinet-raised p-5 text-sm leading-relaxed text-vellum/70">
+        {ATLAS_ROOM.emptyDepartement}
+      </p>
+    );
+  }
+
+  return (
+    <>
+      {selectedCommuneInfo === undefined ? null : (
+        <p
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-sheet border border-brass/40 bg-cabinet-raised px-4 py-3 text-sm text-vellum/80"
+        >
+          <span>
+            {ATLAS_ROOM.selectedCommune(selectedCommuneInfo.nom, selectedCommuneInfo.ownedCards)}
+          </span>
+          <Link
+            to="/collection"
+            search={{ commune: selectedCommuneInfo.codeInsee }}
+            className={`${linkClass} font-mono text-[10px] uppercase tracking-[0.14em]`}
+          >
+            {ATLAS_ROOM.cadastreLink}
+          </Link>
+        </p>
+      )}
+      <DepartementTable detail={detail} selectedCommune={selectedCommune} onSelect={onSelect} />
+    </>
   );
 }
 
@@ -1552,44 +1845,16 @@ function MapSurface({
           />
         </>
       ) : (
-        entities.map((entity) => {
-          const selected = entity.kind === 'commune' && entity.code === selectedCommune;
-          const paint = entityPaint(entity, selected);
-          const handler =
-            entity.kind === 'departement'
-              ? onOpenDepartement === undefined
-                ? undefined
-                : () => onOpenDepartement({ code: entity.code, nom: entity.name })
-              : entity.kind === 'region'
-                ? onOpenRegion === undefined
-                  ? undefined
-                  : () => onOpenRegion({ code: entity.code, nom: entity.name })
-                : onSelectCommune === undefined
-                  ? undefined
-                  : () => onSelectCommune(entity.code);
-          return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: le SVG est aria-hidden et purement décoratif ; l'ouverture de l'entité est doublée par le bouton de la table équivalente, seul chemin accessible.
-            <path
-              key={entity.key}
-              d={entity.pathD}
-              data-entity-code={entity.code}
-              data-entity-kind={entity.kind}
-              data-possession={entity.possessed ? 'true' : 'false'}
-              data-selected={selected ? 'true' : undefined}
-              fillOpacity={paint.fillOpacity}
-              strokeWidth={paint.strokeWidth}
-              vectorEffect="non-scaling-stroke"
-              onClick={handler}
-              className={`${paint.fillClass} ${paint.strokeClass} transition-[fill-opacity,stroke] duration-300 motion-reduce:transition-none ${
-                handler === undefined
-                  ? ''
-                  : entity.kind === 'commune'
-                    ? 'cursor-pointer hover:stroke-vellum'
-                    : 'cursor-pointer hover:stroke-brass'
-              }`}
-            />
-          );
-        })
+        entities.map((entity) => (
+          <MapEntityPath
+            key={entity.key}
+            entity={entity}
+            selected={entity.kind === 'commune' && entity.code === selectedCommune}
+            onOpenDepartement={onOpenDepartement}
+            onOpenRegion={onOpenRegion}
+            onSelectCommune={onSelectCommune}
+          />
+        ))
       )}
       {outline === null ? null : (
         <path
@@ -1605,6 +1870,69 @@ function MapSurface({
         />
       )}
     </svg>
+  );
+}
+
+interface MapEntityPathProps {
+  entity: MapEntity;
+  selected: boolean;
+  onOpenDepartement?: (departement: OpenDepartement) => void;
+  onOpenRegion?: (region: OpenRegion) => void;
+  onSelectCommune?: (code: string) => void;
+}
+
+/** L'action d'un tracé : ouvrir l'entité de son niveau, ou sélectionner sa commune. */
+function mapEntityHandler(
+  entity: MapEntity,
+  onOpenDepartement: MapEntityPathProps['onOpenDepartement'],
+  onOpenRegion: MapEntityPathProps['onOpenRegion'],
+  onSelectCommune: MapEntityPathProps['onSelectCommune'],
+): (() => void) | undefined {
+  if (entity.kind === 'departement') {
+    return onOpenDepartement === undefined
+      ? undefined
+      : () => onOpenDepartement({ code: entity.code, nom: entity.name });
+  }
+  if (entity.kind === 'region') {
+    return onOpenRegion === undefined
+      ? undefined
+      : () => onOpenRegion({ code: entity.code, nom: entity.name });
+  }
+  return onSelectCommune === undefined ? undefined : () => onSelectCommune(entity.code);
+}
+
+/** La classe du curseur : seules les entités actionnables se signalent. */
+function entityPointerClass(handler: (() => void) | undefined, kind: MapEntityKind): string {
+  if (handler === undefined) return '';
+  return kind === 'commune'
+    ? 'cursor-pointer hover:stroke-vellum'
+    : 'cursor-pointer hover:stroke-brass';
+}
+
+/** Un tracé cliquable de la carte, peint selon sa possession et sa sélection. */
+function MapEntityPath({
+  entity,
+  selected,
+  onOpenDepartement,
+  onOpenRegion,
+  onSelectCommune,
+}: MapEntityPathProps) {
+  const paint = entityPaint(entity, selected);
+  const handler = mapEntityHandler(entity, onOpenDepartement, onOpenRegion, onSelectCommune);
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: le SVG est aria-hidden et purement décoratif ; l'ouverture de l'entité est doublée par le bouton de la table équivalente, seul chemin accessible.
+    <path
+      d={entity.pathD}
+      data-entity-code={entity.code}
+      data-entity-kind={entity.kind}
+      data-possession={entity.possessed ? 'true' : 'false'}
+      data-selected={selected ? 'true' : undefined}
+      fillOpacity={paint.fillOpacity}
+      strokeWidth={paint.strokeWidth}
+      vectorEffect="non-scaling-stroke"
+      onClick={handler}
+      className={`${paint.fillClass} ${paint.strokeClass} transition-[fill-opacity,stroke] duration-300 motion-reduce:transition-none ${entityPointerClass(handler, entity.kind)}`}
+    />
   );
 }
 

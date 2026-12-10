@@ -14,7 +14,7 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
-import type { SortingState } from '@tanstack/react-table';
+import type { ReactTable, SortingState } from '@tanstack/react-table';
 import {
   createColumnHelper,
   createSortedRowModel,
@@ -210,6 +210,16 @@ const columns = columnHelper.columns([
     cell: (info) => (info.getValue() ? <LockedGlyph /> : null),
   }),
 ]);
+
+// Types dérivés de l'instance elle-même : la table porte les génériques des
+// fonctionnalités et de la ligne, on n'a pas à les répéter à la main.
+type CollectionTableInstance = ReactTable<typeof features, CollectionRow>;
+type CollectionHeaderInstance = ReturnType<
+  CollectionTableInstance['getHeaderGroups']
+>[number]['headers'][number];
+type CollectionRowInstance = ReturnType<CollectionTableInstance['getRowModel']>['rows'][number];
+type CollectionWindowVirtualizer = ReturnType<typeof useWindowVirtualizer>;
+type CollectionVirtualItem = ReturnType<CollectionWindowVirtualizer['getVirtualItems']>[number];
 
 const gridTemplate =
   'grid grid-cols-1 items-center gap-6 px-5 py-3 md:grid-cols-[140px_minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.7fr)_minmax(0,1.05fr)_minmax(0,0.9fr)_minmax(0,0.35fr)] md:gap-4 md:py-2';
@@ -705,31 +715,9 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
           <thead className="hidden border-b border-veil-strong bg-cabinet-sunk font-mono text-[9px] uppercase tracking-[0.16em] text-vellum/70 md:block">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className={gridTemplate}>
-                {headerGroup.headers.map((header) => {
-                  const sorted = header.column.getIsSorted();
-                  const ariaSort =
-                    sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none';
-                  return (
-                    <th key={header.id} aria-sort={ariaSort} className="text-left">
-                      {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                        <button
-                          type="button"
-                          onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex items-center gap-1 pb-1 text-left transition-colors duration-150 hover:text-brass"
-                        >
-                          <table.FlexRender header={header} />
-                          <span aria-hidden="true" className="text-brass">
-                            {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : ''}
-                          </span>
-                        </button>
-                      ) : (
-                        <span className="pb-1">
-                          <table.FlexRender header={header} />
-                        </span>
-                      )}
-                    </th>
-                  );
-                })}
+                {headerGroup.headers.map((header) => (
+                  <CollectionHeaderCell key={header.id} table={table} header={header} />
+                ))}
               </tr>
             ))}
           </thead>
@@ -741,25 +729,84 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
               const row = rows[item.index];
               if (!row) return null;
               return (
-                <tr
+                <CollectionVirtualRow
                   key={row.id}
-                  ref={rowVirtualizer.measureElement}
-                  data-index={item.index}
-                  className={`${gridTemplate} absolute top-0 left-0 w-full border-b border-veil transition-colors duration-150 hover:bg-cabinet-raised/70`}
-                  style={{ transform: `translateY(${item.start - scrollMargin}px)` }}
-                >
-                  {row.getAllCells().map((cell, index) => (
-                    <td key={cell.id} className={index === 0 ? undefined : 'hidden md:block'}>
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  ))}
-                </tr>
+                  table={table}
+                  row={row}
+                  item={item}
+                  virtualizer={rowVirtualizer}
+                  scrollMargin={scrollMargin}
+                />
               );
             })}
           </tbody>
         </table>
       </div>
     </div>
+  );
+}
+
+interface CollectionHeaderCellProps {
+  table: CollectionTableInstance;
+  header: CollectionHeaderInstance;
+}
+
+/** En-tête de colonne : le tri vit dans le bouton, l'état dans `aria-sort`. */
+function CollectionHeaderCell({ table, header }: CollectionHeaderCellProps) {
+  const sorted = header.column.getIsSorted();
+  const ariaSort = sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none';
+
+  return (
+    <th aria-sort={ariaSort} className="text-left">
+      {header.isPlaceholder ? null : header.column.getCanSort() ? (
+        <button
+          type="button"
+          onClick={header.column.getToggleSortingHandler()}
+          className="inline-flex items-center gap-1 pb-1 text-left transition-colors duration-150 hover:text-brass"
+        >
+          <table.FlexRender header={header} />
+          <span aria-hidden="true" className="text-brass">
+            {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : ''}
+          </span>
+        </button>
+      ) : (
+        <span className="pb-1">
+          <table.FlexRender header={header} />
+        </span>
+      )}
+    </th>
+  );
+}
+
+interface CollectionVirtualRowProps {
+  table: CollectionTableInstance;
+  row: CollectionRowInstance;
+  item: CollectionVirtualItem;
+  virtualizer: CollectionWindowVirtualizer;
+  scrollMargin: number;
+}
+
+/** Ligne virtualisée : sa position verticale vient du virtualiseur, sa mesure de la ligne. */
+function CollectionVirtualRow({
+  table,
+  row,
+  item,
+  virtualizer,
+  scrollMargin,
+}: CollectionVirtualRowProps) {
+  return (
+    <tr
+      ref={virtualizer.measureElement}
+      data-index={item.index}
+      className={`${gridTemplate} absolute top-0 left-0 w-full border-b border-veil transition-colors duration-150 hover:bg-cabinet-raised/70`}
+      style={{ transform: `translateY(${item.start - scrollMargin}px)` }}
+    >
+      {row.getAllCells().map((cell, index) => (
+        <td key={cell.id} className={index === 0 ? undefined : 'hidden md:block'}>
+          <table.FlexRender cell={cell} />
+        </td>
+      ))}
+    </tr>
   );
 }
 

@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { RevealedCell } from '../components/revealed-cell';
@@ -83,17 +83,11 @@ function TicketPage() {
       // foi. Revalider `current` ne rendrait rien — la route filtre sur `ACTIVE`
       // et répond 404, donc `null` — et remplacerait la planche par la carte
       // vide d'un compte neuf.
-      if (data.ticket.status === 'ACTIVE') {
-        void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
-      }
-      const primary = data.revealed.find((cell) => cell.index === variables.cellIndex);
-      if (primary) {
-        setAnnouncement(revealAnnouncement(variables.cellIndex, cellDisplayName(primary)));
-      }
-      if (data.effects.includes('TREASURE_FOUND')) {
-        const found = data.revealed.find((cell) => cell.kind === 'TREASURE');
-        if (found) setCelebration(found);
-      }
+      invaliderBordereauActif(data, queryClient);
+      const annonce = annonceRevelation(data, variables.cellIndex);
+      if (annonce) setAnnouncement(annonce);
+      const pepite = pepiteRevelee(data);
+      if (pepite) setCelebration(pepite);
     },
     onError: (_error, variables) => {
       firedCells.current.delete(variables.cellIndex);
@@ -107,9 +101,7 @@ function TicketPage() {
       void navigate({ to: '/tickets/$ticketId', params: { ticketId: ticket.id } });
     },
     onError: (error) => {
-      if (error instanceof TicketApiError && error.code === 'TICKET_ALREADY_ACTIVE') {
-        void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
-      }
+      invaliderSiBordereauActif(error, queryClient);
     },
   });
 
@@ -129,15 +121,10 @@ function TicketPage() {
 
   if (ticketQuery.isError) {
     return (
-      <section className="space-y-4">
-        <header className="space-y-3">
-          <p className="salon-eyebrow">Salle I · Le relevé</p>
-          <h1 className="font-display text-3xl text-vellum">Le relevé topographique</h1>
-          <div className="brass-rule w-24" />
-        </header>
-        <FormError message={ticketErrorMessage(ticketQuery.error)} />
-        <Button onClick={() => void ticketQuery.refetch()}>{TICKET.retry}</Button>
-      </section>
+      <EtatErreurTicket
+        message={ticketErrorMessage(ticketQuery.error)}
+        onRetry={() => void ticketQuery.refetch()}
+      />
     );
   }
 
@@ -145,46 +132,16 @@ function TicketPage() {
 
   if (!ticket) {
     return (
-      <section className="space-y-6">
-        <header className="space-y-3">
-          <p className="salon-eyebrow">Salle I · Le relevé</p>
-          <h1 className="font-display text-3xl text-vellum sm:text-4xl">Le relevé topographique</h1>
-          <div className="brass-rule w-24" />
-        </header>
-        <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
-          <h2 className="font-display text-2xl text-ink">{TICKET.emptyTitle}</h2>
-          <p className="mt-2 text-sm text-ink-soft">{TICKET.emptyDescription}</p>
-          <FormError message={createMutation.error ? createMutation.error.message : null} />
-          <Button
-            className="mt-5 border-2 border-brass bg-brass text-cabinet shadow-brass hover:bg-brass-pale"
-            isPending={createMutation.isPending}
-            onClick={() => createMutation.mutate()}
-          >
-            {TICKET.getTicket}
-          </Button>
-        </div>
-      </section>
+      <EtatVideTicket
+        error={createMutation.error}
+        isPending={createMutation.isPending}
+        onCreate={() => createMutation.mutate()}
+      />
     );
   }
 
   if (ticket.id !== ticketId) {
-    return (
-      <section className="space-y-4">
-        <header className="space-y-3">
-          <p className="salon-eyebrow">Salle I · Le relevé</p>
-          <h1 className="font-display text-3xl text-vellum sm:text-4xl">Le relevé topographique</h1>
-          <div className="brass-rule w-24" />
-        </header>
-        <p className="text-vellum/70">{TICKET.notCurrent}</p>
-        <Link
-          to="/tickets/$ticketId"
-          params={{ ticketId: ticket.id }}
-          className="inline-flex items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
-        >
-          {TICKET.goToCurrent}
-        </Link>
-      </section>
-    );
+    return <BordereauNonCourant ticketId={ticket.id} />;
   }
 
   const handleReveal = (cellIndex: number) => {
@@ -196,242 +153,499 @@ function TicketPage() {
   const isScratchable = ticket.status === 'ACTIVE' && ticket.scrapesRemaining > 0;
   const revealedCells = ticket.cells.filter((cell) => cell.revealed);
   const remaining = ticket.scrapesRemaining;
-  const pinsLabel = remaining === 1 ? '1 coup restant' : `${remaining} coups restants`;
+  const pinsLabel = libelleCoups(remaining);
   const treasure = ticket.cells.find((cell) => cell.revealed && cell.kind === 'TREASURE');
-  const treasureCard = treasure && treasure.kind === 'TREASURE' ? treasure.card : null;
-  const celebratedCard = celebration && celebration.kind === 'TREASURE' ? celebration.card : null;
+  const treasureCard = cartePepite(treasure);
+  const celebratedCard = cartePepite(celebration);
 
   return (
     <section className="space-y-6">
-      <header className="space-y-3">
-        <p className="salon-eyebrow">Salle I · Le relevé</p>
-        <h1 className="font-display text-3xl text-vellum sm:text-4xl">Le relevé topographique</h1>
-        <div className="brass-rule w-24" />
-        <p className="max-w-xl text-sm leading-relaxed text-vellum/70">{TICKET.subtitle}</p>
-      </header>
+      <EnteteReleve sousTitre={TICKET.subtitle} />
 
-      {ticket.status === 'EXHAUSTED' ? (
-        <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
-          <h2 className="font-display text-2xl text-ink">Ce bordereau est soldé.</h2>
-          <p className="mt-2 text-sm text-ink-soft">{TICKET.exhaustedDescription}</p>
-          <FormError message={createMutation.error ? createMutation.error.message : null} />
-          <div className="mt-5 flex flex-wrap items-center gap-4">
-            <Button
-              className="border-2 border-brass bg-brass text-cabinet shadow-brass hover:bg-brass-pale"
-              isPending={createMutation.isPending}
-              onClick={() => createMutation.mutate()}
-            >
-              {TICKET.newTicket}
-            </Button>
-            <Link
-              to="/collection"
-              className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-            >
-              Consulter la collection
-            </Link>
-            <Link
-              to="/atlas"
-              search={{}}
-              className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-            >
-              {TICKET.atlasLink}
-            </Link>
-          </div>
-        </div>
-      ) : null}
+      <PanneauSolde
+        visible={ticket.status === 'EXHAUSTED'}
+        error={createMutation.error}
+        isPending={createMutation.isPending}
+        onCreate={() => createMutation.mutate()}
+      />
 
-      <div className="mx-auto flex w-full max-w-2xl items-center justify-end">
-        <span className="flex items-center gap-2" role="img" aria-label={pinsLabel}>
-          {[0, 1, 2, 3].map((pin) => (
-            <span
-              key={pin}
-              aria-hidden="true"
-              className={[
-                'h-2 w-2 rounded-full',
-                pin < remaining ? 'bg-brass shadow-brass' : 'border border-brass/35',
-              ].join(' ')}
-            />
-          ))}
-        </span>
-      </div>
+      <IndicateurCoups remaining={remaining} label={pinsLabel} />
 
-      <FormError message={mutation.error ? mutation.error.message : null} />
+      <FormError message={messageErreur(mutation.error)} />
 
       <div className="mx-auto w-full max-w-2xl rounded-sheet border border-veil bg-cabinet-raised p-4 shadow-lifted md:p-6">
         <div className="vellum rounded-sheet p-4 md:p-5">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
-              Grille topographique
-            </p>
-            <div className="flex items-center gap-2">
-              <StatusBadge status={ticket.status} />
-              <button
-                type="button"
-                aria-pressed={sound}
-                aria-label={sound ? TICKET.soundOff : TICKET.soundOn}
-                onClick={() => setSound((value) => !value)}
-                className={[
-                  'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border transition-colors duration-150',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
-                  sound
-                    ? 'border-brass text-brass'
-                    : 'border-brass/35 text-ink-faint hover:border-brass/70',
-                ].join(' ')}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                >
-                  <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" />
-                  {sound ? <path d="M15.5 9.2a3.6 3.6 0 0 1 0 5.6" /> : <path d="M18 6 6 18" />}
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <fieldset
-            ref={gridRef}
-            tabIndex={-1}
-            className="grid grid-cols-4 gap-1.5 overscroll-none outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass md:gap-3"
-            aria-label={TICKET.gridAriaLabel}
-          >
-            {ticket.cells.map((cell) => {
-              if (cell.revealed) {
-                return <RevealedCell key={cell.index} cell={cell} onOpen={setOpenCell} />;
-              }
-              if (isScratchable) {
-                return (
-                  <ScratchCell
-                    key={cell.index}
-                    index={cell.index}
-                    sound={sound}
-                    pending={mutation.isPending && mutation.variables?.cellIndex === cell.index}
-                    onReveal={handleReveal}
-                  />
-                );
-              }
-              return <LockedCell key={cell.index} index={cell.index} />;
-            })}
-          </fieldset>
+          <EnteteGrille
+            status={ticket.status}
+            son={sound}
+            onBasculerSon={() => setSound((value) => !value)}
+          />
+          <GrilleGratte
+            gridRef={gridRef}
+            cells={ticket.cells}
+            grattable={isScratchable}
+            son={sound}
+            enAttente={mutation.isPending}
+            indexEnAttente={mutation.variables?.cellIndex}
+            onReveal={handleReveal}
+            onOpen={setOpenCell}
+          />
         </div>
 
-        {ticket.renovationPending ? (
-          <p className="mt-4 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass/80">
-            {TICKET.renovationPending}
-          </p>
-        ) : null}
+        <NoteRenovation enCours={ticket.renovationPending} />
 
-        {treasureCard && !celebrationOpen ? (
-          <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
-            <span>{TICKET.treasureFound}</span>
-            <Link
-              to="/collection"
-              className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
-            >
-              {TICKET.treasureFoundLink}
-            </Link>
-            <Link
-              to="/atlas"
-              search={atlasSearchForCard(treasureCard)}
-              className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
-            >
-              {TICKET.atlasLink}
-            </Link>
-          </p>
-        ) : null}
+        <LiensPepite card={treasureCard} masque={celebrationOpen} />
 
         <div className="brass-rule my-4" />
 
-        <div>
-          <p className="salon-eyebrow">Carnet de bord</p>
-          {revealedCells.length > 0 ? (
-            <ul className="mt-2">
-              {revealedCells.map((cell) => (
-                <li
-                  key={cell.index}
-                  className="flex items-baseline justify-between gap-3 border-b border-veil/50 py-1.5"
-                >
-                  <span className="font-mono text-[11px] text-vellum/75">
-                    <span className="text-vellum/55">R{cell.index + 1}</span>
-                    {' · '}
-                    {logEntry(cell)}
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-brass">
-                    {logDistance(cell)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 font-mono text-[11px] text-vellum/55">
-              Aucune case relevée pour l’instant.
-            </p>
-          )}
-        </div>
+        <CarnetBord cells={revealedCells} />
       </div>
 
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
 
-      {celebratedCard ? (
-        <Sheet
-          motion="fade"
-          labelledBy={TREASURE_HEADING_ID}
-          onClose={() => setCelebration(null)}
-          containerClassName="fixed inset-0 z-50 grid place-items-center p-6"
-          veilClassName="bg-cabinet/85"
-          panelClassName="w-full max-w-sm text-center"
-          header={() => (
-            <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
-              {TICKET.treasureEyebrow}
-            </p>
-          )}
-        >
-          <Card
-            type={celebratedCard.category}
-            rarity={celebratedCard.rarity}
-            name={celebratedCard.nom || TICKET.treasureFallbackName}
-            score={celebratedCard.score}
-            className="enter-plate mx-auto mt-5 w-52"
-          />
-          <h2 id={TREASURE_HEADING_ID} className="mt-5 font-display text-lg text-vellum">
-            {celebratedCard.nom || TICKET.treasureFallbackName}
-          </h2>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/collection"
-              onClick={() => setCelebration(null)}
-              className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
-            >
-              {TICKET.treasureModalLink}
-            </Link>
-            <Link
-              to="/atlas"
-              search={atlasSearchForCard(celebratedCard)}
-              onClick={() => setCelebration(null)}
-              className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
-            >
-              {TICKET.atlasLink}
-            </Link>
-            <button
-              ref={closeButtonRef}
-              type="button"
-              onClick={() => setCelebration(null)}
-              className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
-            >
-              {TICKET.closeModal}
-            </button>
-          </div>
-        </Sheet>
-      ) : null}
+      <CelebrationPepite
+        card={celebratedCard}
+        onClose={() => setCelebration(null)}
+        closeButtonRef={closeButtonRef}
+      />
 
       {openCell ? <RevealedCellModal cell={openCell} onClose={closeCell} /> : null}
     </section>
+  );
+}
+
+type ResultatGratte = Awaited<ReturnType<typeof scratchTicketCell>>;
+type CartePepite = ReturnType<typeof cartePepite>;
+
+function invaliderBordereauActif(resultat: ResultatGratte, queryClient: QueryClient): void {
+  if (resultat.ticket.status === 'ACTIVE') {
+    void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
+  }
+}
+
+function invaliderSiBordereauActif(error: Error, queryClient: QueryClient): void {
+  if (error instanceof TicketApiError && error.code === 'TICKET_ALREADY_ACTIVE') {
+    void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
+  }
+}
+
+function annonceRevelation(resultat: ResultatGratte, cellIndex: number): string | null {
+  const primary = resultat.revealed.find((cell) => cell.index === cellIndex);
+  if (!primary) return null;
+  return revealAnnouncement(cellIndex, cellDisplayName(primary));
+}
+
+function pepiteRevelee(resultat: ResultatGratte): TicketCell | null {
+  if (!resultat.effects.includes('TREASURE_FOUND')) return null;
+  return resultat.revealed.find((cell) => cell.kind === 'TREASURE') ?? null;
+}
+
+function cartePepite(cell: TicketCell | null | undefined) {
+  if (cell?.kind !== 'TREASURE') return null;
+  return cell.card;
+}
+
+function messageErreur(error: Error | null | undefined): string | null {
+  if (!error) return null;
+  return error.message;
+}
+
+function libelleCoups(restants: number): string {
+  return restants === 1 ? '1 coup restant' : `${restants} coups restants`;
+}
+
+function EnteteReleve({
+  sousTitre,
+  titreCompact = false,
+}: {
+  sousTitre?: string;
+  titreCompact?: boolean;
+}) {
+  return (
+    <header className="space-y-3">
+      <p className="salon-eyebrow">Salle I · Le relevé</p>
+      <h1
+        className={
+          titreCompact
+            ? 'font-display text-3xl text-vellum'
+            : 'font-display text-3xl text-vellum sm:text-4xl'
+        }
+      >
+        Le relevé topographique
+      </h1>
+      <div className="brass-rule w-24" />
+      {sousTitre ? (
+        <p className="max-w-xl text-sm leading-relaxed text-vellum/70">{sousTitre}</p>
+      ) : null}
+    </header>
+  );
+}
+
+function EtatErreurTicket({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <section className="space-y-4">
+      <EnteteReleve titreCompact />
+      <FormError message={message} />
+      <Button onClick={onRetry}>{TICKET.retry}</Button>
+    </section>
+  );
+}
+
+function EtatVideTicket({
+  error,
+  isPending,
+  onCreate,
+}: {
+  error: Error | null;
+  isPending: boolean;
+  onCreate: () => void;
+}) {
+  return (
+    <section className="space-y-6">
+      <EnteteReleve />
+      <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
+        <h2 className="font-display text-2xl text-ink">{TICKET.emptyTitle}</h2>
+        <p className="mt-2 text-sm text-ink-soft">{TICKET.emptyDescription}</p>
+        <FormError message={messageErreur(error)} />
+        <Button
+          className="mt-5 border-2 border-brass bg-brass text-cabinet shadow-brass hover:bg-brass-pale"
+          isPending={isPending}
+          onClick={onCreate}
+        >
+          {TICKET.getTicket}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function BordereauNonCourant({ ticketId }: { ticketId: string }) {
+  return (
+    <section className="space-y-4">
+      <EnteteReleve />
+      <p className="text-vellum/70">{TICKET.notCurrent}</p>
+      <Link
+        to="/tickets/$ticketId"
+        params={{ ticketId }}
+        className="inline-flex items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+      >
+        {TICKET.goToCurrent}
+      </Link>
+    </section>
+  );
+}
+
+function PanneauSolde({
+  visible,
+  error,
+  isPending,
+  onCreate,
+}: {
+  visible: boolean;
+  error: Error | null;
+  isPending: boolean;
+  onCreate: () => void;
+}) {
+  if (!visible) return null;
+  return (
+    <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
+      <h2 className="font-display text-2xl text-ink">Ce bordereau est soldé.</h2>
+      <p className="mt-2 text-sm text-ink-soft">{TICKET.exhaustedDescription}</p>
+      <FormError message={messageErreur(error)} />
+      <div className="mt-5 flex flex-wrap items-center gap-4">
+        <Button
+          className="border-2 border-brass bg-brass text-cabinet shadow-brass hover:bg-brass-pale"
+          isPending={isPending}
+          onClick={onCreate}
+        >
+          {TICKET.newTicket}
+        </Button>
+        <Link
+          to="/collection"
+          className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
+        >
+          Consulter la collection
+        </Link>
+        <Link
+          to="/atlas"
+          search={{}}
+          className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
+        >
+          {TICKET.atlasLink}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function IndicateurCoups({ remaining, label }: { remaining: number; label: string }) {
+  return (
+    <div className="mx-auto flex w-full max-w-2xl items-center justify-end">
+      <span className="flex items-center gap-2" role="img" aria-label={label}>
+        {[0, 1, 2, 3].map((pin) => (
+          <span
+            key={pin}
+            aria-hidden="true"
+            className={[
+              'h-2 w-2 rounded-full',
+              pin < remaining ? 'bg-brass shadow-brass' : 'border border-brass/35',
+            ].join(' ')}
+          />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function EnteteGrille({
+  status,
+  son,
+  onBasculerSon,
+}: {
+  status: Ticket['status'];
+  son: boolean;
+  onBasculerSon: () => void;
+}) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+        Grille topographique
+      </p>
+      <div className="flex items-center gap-2">
+        <StatusBadge status={status} />
+        <BoutonSon son={son} onBasculer={onBasculerSon} />
+      </div>
+    </div>
+  );
+}
+
+function BoutonSon({ son, onBasculer }: { son: boolean; onBasculer: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={son}
+      aria-label={son ? TICKET.soundOff : TICKET.soundOn}
+      onClick={onBasculer}
+      className={[
+        'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border transition-colors duration-150',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
+        son ? 'border-brass text-brass' : 'border-brass/35 text-ink-faint hover:border-brass/70',
+      ].join(' ')}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        aria-hidden="true"
+        className="h-4 w-4"
+      >
+        <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" />
+        {son ? <path d="M15.5 9.2a3.6 3.6 0 0 1 0 5.6" /> : <path d="M18 6 6 18" />}
+      </svg>
+    </button>
+  );
+}
+
+function GrilleGratte({
+  gridRef,
+  cells,
+  grattable,
+  son,
+  enAttente,
+  indexEnAttente,
+  onReveal,
+  onOpen,
+}: {
+  gridRef: RefObject<HTMLFieldSetElement | null>;
+  cells: readonly TicketCell[];
+  grattable: boolean;
+  son: boolean;
+  enAttente: boolean;
+  indexEnAttente: number | undefined;
+  onReveal: (cellIndex: number) => void;
+  onOpen: (cell: TicketCell) => void;
+}) {
+  return (
+    <fieldset
+      ref={gridRef}
+      tabIndex={-1}
+      className="grid grid-cols-4 gap-1.5 overscroll-none outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass md:gap-3"
+      aria-label={TICKET.gridAriaLabel}
+    >
+      {cells.map((cell) => (
+        <CelluleGrille
+          key={cell.index}
+          cell={cell}
+          grattable={grattable}
+          son={son}
+          enAttente={enAttente}
+          indexEnAttente={indexEnAttente}
+          onReveal={onReveal}
+          onOpen={onOpen}
+        />
+      ))}
+    </fieldset>
+  );
+}
+
+function CelluleGrille({
+  cell,
+  grattable,
+  son,
+  enAttente,
+  indexEnAttente,
+  onReveal,
+  onOpen,
+}: {
+  cell: TicketCell;
+  grattable: boolean;
+  son: boolean;
+  enAttente: boolean;
+  indexEnAttente: number | undefined;
+  onReveal: (cellIndex: number) => void;
+  onOpen: (cell: TicketCell) => void;
+}) {
+  if (cell.revealed) {
+    return <RevealedCell cell={cell} onOpen={onOpen} />;
+  }
+  if (grattable) {
+    return (
+      <ScratchCell
+        index={cell.index}
+        sound={son}
+        pending={enAttente && indexEnAttente === cell.index}
+        onReveal={onReveal}
+      />
+    );
+  }
+  return <LockedCell index={cell.index} />;
+}
+
+function NoteRenovation({ enCours }: { enCours: boolean }) {
+  if (!enCours) return null;
+  return (
+    <p className="mt-4 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass/80">
+      {TICKET.renovationPending}
+    </p>
+  );
+}
+
+function LiensPepite({ card, masque }: { card: CartePepite; masque: boolean }) {
+  if (!card || masque) return null;
+  return (
+    <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
+      <span>{TICKET.treasureFound}</span>
+      <Link
+        to="/collection"
+        className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+      >
+        {TICKET.treasureFoundLink}
+      </Link>
+      <Link
+        to="/atlas"
+        search={atlasSearchForCard(card)}
+        className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+      >
+        {TICKET.atlasLink}
+      </Link>
+    </p>
+  );
+}
+
+function CarnetBord({ cells }: { cells: readonly TicketCell[] }) {
+  return (
+    <div>
+      <p className="salon-eyebrow">Carnet de bord</p>
+      {cells.length > 0 ? (
+        <ul className="mt-2">
+          {cells.map((cell) => (
+            <li
+              key={cell.index}
+              className="flex items-baseline justify-between gap-3 border-b border-veil/50 py-1.5"
+            >
+              <span className="font-mono text-[11px] text-vellum/75">
+                <span className="text-vellum/55">R{cell.index + 1}</span>
+                {' · '}
+                {logEntry(cell)}
+              </span>
+              <span className="shrink-0 font-mono text-[11px] tabular-nums text-brass">
+                {logDistance(cell)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 font-mono text-[11px] text-vellum/55">
+          Aucune case relevée pour l’instant.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CelebrationPepite({
+  card,
+  onClose,
+  closeButtonRef,
+}: {
+  card: CartePepite;
+  onClose: () => void;
+  closeButtonRef: RefObject<HTMLButtonElement | null>;
+}) {
+  if (!card) return null;
+  return (
+    <Sheet
+      motion="fade"
+      labelledBy={TREASURE_HEADING_ID}
+      onClose={onClose}
+      containerClassName="fixed inset-0 z-50 grid place-items-center p-6"
+      veilClassName="bg-cabinet/85"
+      panelClassName="w-full max-w-sm text-center"
+      header={() => (
+        <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
+          {TICKET.treasureEyebrow}
+        </p>
+      )}
+    >
+      <Card
+        type={card.category}
+        rarity={card.rarity}
+        name={card.nom || TICKET.treasureFallbackName}
+        score={card.score}
+        className="enter-plate mx-auto mt-5 w-52"
+      />
+      <h2 id={TREASURE_HEADING_ID} className="mt-5 font-display text-lg text-vellum">
+        {card.nom || TICKET.treasureFallbackName}
+      </h2>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        <Link
+          to="/collection"
+          onClick={onClose}
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+        >
+          {TICKET.treasureModalLink}
+        </Link>
+        <Link
+          to="/atlas"
+          search={atlasSearchForCard(card)}
+          onClick={onClose}
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+        >
+          {TICKET.atlasLink}
+        </Link>
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onClose}
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+        >
+          {TICKET.closeModal}
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
