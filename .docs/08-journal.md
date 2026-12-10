@@ -6963,3 +6963,25 @@ la règle. Le compte garde `UNIFORME` et `CARRE_MYTHIQUE`, 8 régions sur 18 et 
 test : elles se retirent par `delete from user_cards where user_id=(…'raumain') and source='REWARD'`.
 
 ---
+## 2026-12-10 — Correctif : la mesure ne charge que sur le domaine public
+
+### Ce qui a changé
+
+- Le collecteur Umami n'est plus chargé par `apps/web/index.html` : `installAnalytics()`
+  (`apps/web/src/lib/analytics.ts`) l'installe, et seulement si `isAnalyticsHost()` reconnaît
+  l'hôte courant. Une build locale, une prévisualisation et le banc e2e (`hexamap.test`) n'émettent
+  donc plus de hits au vrai Umami.
+- `recorder.js` est retiré : le rejeu de session n'était pas censé être chargé, le code rejoint
+  enfin la documentation.
+- `ANALYTICS_HOSTS` et `isAnalyticsHost()` vivent dans `packages/shared/src/analytics.ts` et sont
+  couverts par `packages/spec/src/analytics.spec.ts` : casse et point racine tolérés, suffixes
+  trompeurs (`nothexamap.fr`, `hexamap.fr.evil.com`, `hexamap.fr:443`) refusés.
+
+### Vérification (Docker uniquement)
+
+- `bun test packages/spec/src/analytics.spec.ts` — 16 pass, 0 fail.
+- `bun run typecheck` — vert.
+- `.docs/INDEX.md` régénéré par `bun run docs:index`.
+- Aucun commit : la livraison n'a pas été demandée.
+
+---

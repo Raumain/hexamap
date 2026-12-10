@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import {
   ANALYTICS_EVENTS,
+  ANALYTICS_HOSTS,
   type AnalyticsData,
   ATLAS_SHARE_KINDS,
   analyticsPayload,
   isAnalyticsEvent,
+  isAnalyticsHost,
   isAtlasShareAnalyticsKind,
 } from '@hexamap/shared';
 
@@ -86,5 +88,35 @@ describe('Mesure §A — la charge utile ne peut pas fuiter', () => {
     };
     expect(analyticsPayload('signup', hostile)).toEqual({});
     expect(analyticsPayload('atlas_share', hostile)).toEqual({});
+  });
+});
+
+describe('Mesure §A — le collecteur ne s’installe que sur le domaine public', () => {
+  it('les hôtes publics sont reconnus', () => {
+    for (const host of ['hexamap.fr', 'www.hexamap.fr', 'HEXAMAP.FR', 'hexamap.fr.']) {
+      expect(isAnalyticsHost(host)).toBe(true);
+    }
+  });
+
+  it('un hôte local ou de banc ne mesure rien', () => {
+    for (const host of ['localhost', '127.0.0.1', 'hexamap.test', 'hexamap.local']) {
+      expect(isAnalyticsHost(host)).toBe(false);
+    }
+  });
+
+  it('un suffixe trompeur ne passe pas pour le domaine', () => {
+    for (const host of [
+      'nothexamap.fr',
+      'hexamap.fr.evil.com',
+      'www.hexamap.fr.evil.com',
+      'hexamap.fr:443',
+      '',
+    ]) {
+      expect(isAnalyticsHost(host)).toBe(false);
+    }
+  });
+
+  it('la liste ne contient que les deux hôtes publics', () => {
+    expect(ANALYTICS_HOSTS).toEqual(['hexamap.fr', 'www.hexamap.fr']);
   });
 });

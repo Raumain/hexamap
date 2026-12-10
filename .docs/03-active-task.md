@@ -6,7 +6,7 @@
 
 # Tâche en cours — Easter eggs
 
-Dix succès secrets, invisibles avant déblocage. Statut : **implémentée, gate verte (999 specs)**.
+Dix succès secrets, invisibles avant déblocage. Statut : **implémentée, gate verte (1 011 specs)**.
 La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secrets*.spec.ts` et
 `.docs/02-database.md` §4.15 — ce fichier ne les répète pas.
 

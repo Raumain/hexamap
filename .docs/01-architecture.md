@@ -368,9 +368,11 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   (défaut de Better Auth : 100 par fenêtre et par IP, atteint par un NAT partagé) au lieu de
   laisser un joueur authentifié être éjecté par le limiteur.
 - **La mesure est agrégée, nommée, et ne porte aucune donnée personnelle.** Umami est
-  auto-hébergé (`stats.hexamap.fr`) et chargé par `apps/web/index.html`, sans cookie. Le
-  **rejeu de session n'est pas chargé** : l'exemption de consentement qui couvre une
-  statistique anonyme ne couvre pas l'enregistrement d'un parcours individuel. Trois
+  auto-hébergé (`stats.hexamap.fr`) et installé par `apps/web/src/lib/analytics.ts`, sans
+  cookie, et seulement sur le domaine public (`hexamap.fr`, `www.hexamap.fr`) : une build
+  locale, une prévisualisation et le banc e2e (`hexamap.test`) n'émettent rien. Le **rejeu
+  de session n'est jamais chargé** : l'exemption de consentement qui couvre une statistique
+  anonyme ne couvre pas l'enregistrement d'un parcours individuel. Trois
   événements seulement, dont le vocabulaire est fermé par `packages/shared/src/analytics.ts` :
   `signup` (`ref: boolean`, lu avant la réclamation d'invitation), `atlas_share`
   (`kind`, `native`) et `card_share` (`native: boolean`, émis par le partage d'une carte

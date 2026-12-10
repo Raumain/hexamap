@@ -3,10 +3,14 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { NotFound } from './components/ui/not-found';
+import { installAnalytics } from './lib/analytics';
 import { registerPwa } from './lib/pwa';
 import { parseSearch, stringifySearch } from './lib/search-params';
 import { routeTree } from './routeTree.gen';
 import './styles.css';
+
+// La mesure n'existe que sur le domaine public ; ailleurs, elle ne charge rien.
+installAnalytics();
 
 const queryClient = new QueryClient();
 
