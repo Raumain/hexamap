@@ -49,7 +49,8 @@ contient que des règles et des pointeurs ; tout le reste vit dans `.docs/`.
 ## Commandes (toujours via Docker)
 
 ```sh
-docker compose --profile tools run --rm dev bun run ci:check     # gate complète
+bun run gate                                                    # gate déterministe (relance Docker)
+docker compose --profile tools run --rm dev bun run ci:check     # gate de la CI historique
 docker compose --profile tools run --rm dev bun run lint
 docker compose --profile tools run --rm dev bun run typecheck
 docker compose --profile tools run --rm dev bun test packages/spec
@@ -64,7 +65,7 @@ docker compose --profile tools run --rm dev bun run docs:index   # régénère .
 2. Vérifier que la tâche ne viole aucun contrat (surtout la DB).
 3. Écrire ou ajuster la spec avant l'implémentation si le comportement change.
 4. Implémenter.
-5. `ci:check` dans le conteneur.
+5. `bun run gate` (elle relance Docker d'elle-même).
 6. Mettre à jour le **statut** de `.docs/03-active-task.md` — une entrée de session s'écrit dans
    `.docs/08-journal.md`, jamais dans `03`.
 7. Ne pas commiter sans demande explicite.

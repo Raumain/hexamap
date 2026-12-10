@@ -78,8 +78,13 @@ fi
 # toute façon obligatoires : `.env` pointe la base vers l'hôte Docker `db`, que
 # l'hôte ne résout pas (`getaddrinfo ENOTFOUND db`). Depuis l'hôte, on se relance
 # donc une fois dans le service `dev`, qui partage le réseau `backend` avec `db`.
+#
+# `GATE_NO_REEXEC=1` désactive cette relance : c'est ce que fait la CI, qui
+# fournit déjà sa propre base de test et ne doit pas démarrer un second `db`.
 # ---------------------------------------------------------------------------
-if [ "${GATE_IN_DOCKER:-0}" != "1" ] && [ ! -f /.dockerenv ]; then
+if [ "${GATE_NO_REEXEC:-0}" != '1' ] &&
+  [ "${GATE_IN_DOCKER:-0}" != "1" ] &&
+  [ ! -f /.dockerenv ]; then
   if ! command -v docker >/dev/null 2>&1; then
     echo 'gate: docker est introuvable et la gate doit tourner dans le conteneur dev.' >&2
     exit 1
