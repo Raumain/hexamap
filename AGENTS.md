@@ -72,14 +72,15 @@ docker compose --profile tools run --rm dev bun run docs:index   # régénère .
 ## Git et publication
 
 Règle unique : **une phase se livre sur une branche dédiée, jamais sur sa branche de base.** La base
-de la v2 est `v2` ; `main` ne reçoit que des merges de release.
+est `main` ; `v2` n'est plus qu'un jalon historique, sans remote.
 
-1. Partir de la base à jour : `git switch <base> && git pull`.
+1. Partir de la base à jour : `git switch main && git pull`.
 2. Créer la branche annoncée dans `.docs/03-active-task.md` (`feat/…`).
 3. Commits atomiques, format `type(scope): impératif en français`.
 4. Avant de pousser : `ci:check` vert dans Docker.
-5. `git push -u origin <branche>`, puis PR vers la base. **Ne pas fusionner sans demande.**
-6. Une release fusionne `v2` dans `main` sur demande explicite, jamais automatiquement.
+5. `git push -u origin <branche>`, puis PR **draft** vers `main`. **Ne pas fusionner sans demande.**
+6. Une fusion dans `main` fait office de release ; elle se demande explicitement, jamais
+   automatiquement.
 
 Les étapes 2 à 5 ne valent que lorsque la livraison est demandée : la règle 8 (ne pas commiter sans
 demande) reste la règle par défaut et prime sur ce paragraphe.

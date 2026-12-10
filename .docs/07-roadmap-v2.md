@@ -2,10 +2,11 @@
 
 > **Source de vérité du plan de la v2.** Une phase qui contredit ce fichier commence par le
 > corriger, comme pour `.docs/02-database.md`.
-> Dernière mise à jour : 2026-11-22.
-> Branche de base : **`v2`**. Chaque phase se livre sur une branche `feat/v2-…` fusionnée dans
-> `v2`. Une release ne fusionne `v2` dans `main` que sur demande explicite, jamais
-> automatiquement : la v1 est en production et ne doit pas bouger sans décision.
+> Dernière mise à jour : 2026-12-10.
+> Branche de base : **`main`** (corrigé le 2026-12-10). Chaque phase se livre sur une branche
+> `feat/…` et ouvre une PR draft vers `main`. `v2` n'existe plus côté remote : c'est un jalon
+> historique, pas une base. Une fusion dans `main` se demande explicitement, jamais
+> automatiquement : la production ne doit pas bouger sans décision.
 
 ---
 
