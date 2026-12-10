@@ -28,7 +28,12 @@ const WIKIPEDIA_API = 'https://fr.wikipedia.org/w/api.php';
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const USER_AGENT = 'HexamapImport/0.1 (https://github.com/hexamap)';
 
-const SPARQL_PAGE_SIZE = 5_000;
+/**
+ * Nombre de codes par requête SPARQL. Chaque lot tient lieu de `VALUES`, donc
+ * le coût est proportionnel au lot, jamais au référentiel : 500 codes restent
+ * très loin du plafond de 60 s du service de requêtes.
+ */
+export const SPARQL_CODES_CHUNK = 500;
 /**
  * `prop=extracts` plafonne à 20 titres par requête (non-bot), même avec
  * `exlimit=max` : demander 50 rendrait 30 extraits silencieusement absents.
@@ -67,16 +72,15 @@ export interface ChroniqueLevelReport {
   skipped: number;
   failed: number;
   /**
-   * Entités du niveau qu'une borne a empêchées d'être **essayées** : pagination
-   * SPARQL arrêtée sur `maxRows` (`--limit`) avant épuisement, ou articles
-   * résolus au-delà de la limite. Elles ne sont ni écrites ni en échec.
+   * Entités du niveau que `--limit` a empêchées d'être **essayées** : le
+   * plafond s'applique aux codes à résoudre, avant toute requête. Elles ne sont
+   * ni écrites ni en échec.
    */
   nonTraitees: number;
   /**
-   * Entités que SPARQL n'a pas rendues parce que la pagination s'est
-   * interrompue après les tentatives (5xx, réseau). Distinctes de `nonTraitees`
-   * (borne `--limit`) et des échecs : leur statut reste inconnu, pas « pas
-   * d'article ».
+   * Entités dont le lot SPARQL a échoué après les tentatives (5xx, réseau).
+   * Distinctes de `nonTraitees` (borne `--limit`) et des échecs : leur statut
+   * reste inconnu, pas « pas d'article ».
    */
   nonTraiteesSparql: number;
   reasons: Record<string, number>;
@@ -202,13 +206,24 @@ async function throttleRequest(): Promise<void> {
   }
 }
 
-async function fetchWithRetry(url: string, headers: Record<string, string>): Promise<Response> {
+interface FetchOptions {
+  method?: 'GET' | 'POST';
+  body?: string;
+  headers: Record<string, string>;
+}
+
+async function fetchWithRetry(url: string, options: FetchOptions): Promise<Response> {
   let lastError: unknown;
 
   for (let attempt = 0; attempt < RETRY_ATTEMPTS; attempt += 1) {
     try {
       await throttleRequest();
-      const response = await fetch(url, { headers, redirect: 'follow' });
+      const response = await fetch(url, {
+        method: options.method ?? 'GET',
+        body: options.body,
+        headers: options.headers,
+        redirect: 'follow',
+      });
       if (isRetryableStatus(response.status)) {
         lastError = new DownloadError(
           httpReason(response.status),
@@ -259,14 +274,35 @@ async function readJsonResponse(response: Response, label: string): Promise<unkn
 
 async function fetchJson(url: string, label: string, accept: string): Promise<unknown> {
   const response = await fetchWithRetry(url, {
-    accept,
-    'user-agent': USER_AGENT,
+    headers: { accept, 'user-agent': USER_AGENT },
   });
   if (!response.ok) {
     const reason = httpReason(response.status);
     throw new DownloadError(reason, `${label} : ${reason}`);
   }
   return readJsonResponse(response, label);
+}
+
+/**
+ * Interroge le service SPARQL en **POST**. La requête voyage dans le corps
+ * (`application/x-www-form-urlencoded`), donc sa taille — environ 4 Ko pour un
+ * lot de 500 codes — n'est plus bornée par la longueur d'URL acceptée.
+ */
+async function fetchSparql(query: string): Promise<unknown> {
+  const response = await fetchWithRetry(WIKIDATA_SPARQL, {
+    method: 'POST',
+    body: new URLSearchParams({ query }).toString(),
+    headers: {
+      accept: 'application/sparql-results+json',
+      'content-type': 'application/x-www-form-urlencoded',
+      'user-agent': USER_AGENT,
+    },
+  });
+  if (!response.ok) {
+    const reason = httpReason(response.status);
+    throw new DownloadError(reason, `Wikidata SPARQL : ${reason}`);
+  }
+  return readJsonResponse(response, 'Wikidata SPARQL');
 }
 
 /* ------------------------------------------------------------------ */
@@ -282,8 +318,8 @@ export interface ChroniqueArticle {
 
 /**
  * Échappe une valeur pour un littéral SPARQL (`"…"`). Les codes INSEE ne
- * contiennent que chiffres et lettres (`2A`, `2B` compris), mais un curseur lu
- * en base est traité comme non fiable : antislash, guillemet et caractères de
+ * contiennent que chiffres et lettres (`2A`, `2B` compris), mais un code lu en
+ * base est traité comme non fiable : antislash, guillemet et caractères de
  * contrôle sont neutralisés.
  */
 function sparqlStringLiteral(value: string): string {
@@ -295,34 +331,22 @@ function sparqlStringLiteral(value: string): string {
 }
 
 /**
- * Requête de résolution des articles, paginée par **curseur** (`?code` croissant)
- * et non par `OFFSET` : la page suivante ne dépend que du dernier code reçu,
- * donc une reprise après incident ne repagine pas depuis zéro. `after` est
- * absent à la première page.
+ * Requête de résolution des articles pour un **lot de codes déjà connus**.
+ *
+ * Aucun tri, aucune pagination : `values ?code` borne le travail à 500 codes,
+ * donc le service n'a jamais à ordonner l'ensemble du référentiel (~34 900
+ * communes) — c'est ce tri, et non le volume, qui frôlait le plafond de 60 s.
+ * `?item` reste projeté : il porte l'identifiant Wikidata de la fiche, dont
+ * dépendent les repères chiffrés.
  */
-export function buildArticlesQuery(level: ChroniqueLevel, after?: string): string {
+export function buildArticlesBatchQuery(level: ChroniqueLevel, codes: readonly string[]): string {
   const property = LEVEL_CODE_PROPERTY[level];
-  const cursor = after === undefined ? '' : `\n  FILTER(?code > ${sparqlStringLiteral(after)})`;
-  return `select ?code ?item ?article where {
+  const values = codes.map(sparqlStringLiteral).join(' ');
+  return `select distinct ?code ?item ?article where {
+  values ?code { ${values} }
   ?item wdt:${property} ?code .
-  ?article schema:about ?item ; schema:isPartOf <https://fr.wikipedia.org/> .${cursor}
-} order by ?code limit ${SPARQL_PAGE_SIZE}`;
-}
-
-/**
- * Code de reprise d'un niveau : le plus grand code déjà en base, ou `undefined`
- * pour repartir du début (table vide, ou `--force`). La comparaison est
- * lexicographique ; les codes INSEE sont ASCII, l'ordre coïncide donc avec
- * `order by ?code` côté SPARQL.
- */
-export function resumeAfterCode(existing: Iterable<string>, force = false): string | undefined {
-  if (force) return undefined;
-
-  let max: string | undefined;
-  for (const code of existing) {
-    if (max === undefined || code > max) max = code;
-  }
-  return max;
+  ?article schema:about ?item ; schema:isPartOf <https://fr.wikipedia.org/> .
+}`;
 }
 
 function titleFromArticleUri(uri: string): string {
@@ -366,82 +390,59 @@ export function parseArticleBindings(payload: unknown): ChroniqueArticle[] {
   return articles;
 }
 
-/** Articles résolus, et comment la pagination s'est arrêtée. */
+/** Articles résolus, et les codes dont le lot n'a pas abouti. */
 export interface ResolvedArticles {
   articles: Map<string, ChroniqueArticle>;
-  /** `true` : `maxRows` a coupé la pagination, le reste du niveau n'a pas été demandé. */
-  truncated: boolean;
   /**
-   * `true` : une page a échoué après les tentatives. Les pages déjà résolues
-   * sont rendues telles quelles ; le reste du niveau n'a pas été demandé.
+   * Codes dont le lot a échoué après les tentatives (5xx, réseau). Leur statut
+   * reste inconnu : ils ne sont ni « sans article » ni en échec par entité.
    */
-  interrupted: boolean;
+  failedCodes: string[];
 }
 
 /**
- * Résout les articles Wikipédia des entités d'un niveau, page SPARQL par page,
- * par curseur. `resumeAfter` reprend juste après le dernier code déjà en base.
- * `maxRows` borne la pagination : la boucle s'arrête dès que le référentiel a
- * rendu assez de lignes distinctes, sans tronquer la page reçue.
- *
- * Une page qui échoue n'annule pas les précédentes : on rend ce qui a été
- * résolu avec `interrupted: true`, et l'appelant décide du sort du reste.
+ * Résout les articles Wikipédia des entités demandées, par lots de
+ * `SPARQL_CODES_CHUNK` codes. Un lot qui échoue n'annule pas les autres : ses
+ * codes partent dans `failedCodes` et la boucle continue. Le coût d'un lot ne
+ * dépend que de sa taille, donc un `--limit` court ne paie plus le référentiel.
  */
 async function resolveArticles(
   level: ChroniqueLevel,
-  maxRows?: number,
+  codes: readonly string[],
   progress?: ImportProgressWriter,
-  resumeAfter?: string,
 ): Promise<ResolvedArticles> {
   const byCode = new Map<string, ChroniqueArticle>();
-  let after = resumeAfter;
+  const failedCodes: string[] = [];
+  if (codes.length === 0) return { articles: byCode, failedCodes };
 
-  for (let pageIndex = 1; ; pageIndex += 1) {
-    const query = encodeURIComponent(buildArticlesQuery(level, after));
-    const url = `${WIKIDATA_SPARQL}?format=json&query=${query}`;
+  let attempted = 0;
 
-    let page: ChroniqueArticle[];
+  for (const batch of chunkArray(codes, SPARQL_CODES_CHUNK)) {
+    const first = batch[0] ?? '';
+    const last = batch[batch.length - 1] ?? '';
+
     try {
-      page = parseArticleBindings(
-        await fetchJson(url, 'Wikidata SPARQL', 'application/sparql-results+json'),
-      );
+      const payload = await fetchSparql(buildArticlesBatchQuery(level, batch));
+      for (const article of parseArticleBindings(payload)) {
+        if (!byCode.has(article.code)) byCode.set(article.code, article);
+      }
     } catch (error) {
+      failedCodes.push(...batch);
       progress?.log(
-        `${LEVEL_LABELS[level]} : page interrompue au code « ${after ?? 'début'} » — ` +
-          `${byCode.size.toLocaleString('fr-FR')} entités résolues conservées ` +
-          `(${failureReason(error)})`,
+        `${LEVEL_LABELS[level]} : lot de ${batch.length.toLocaleString('fr-FR')} codes ` +
+          `« ${first} » → « ${last} » ignoré — ${failureReason(error)}`,
       );
-      return { articles: byCode, truncated: false, interrupted: true };
     }
 
-    for (const article of page) {
-      if (!byCode.has(article.code)) byCode.set(article.code, article);
-    }
-
+    attempted += batch.length;
+    progress?.set(attempted, `${attempted.toLocaleString('fr-FR')} entités traitées`);
     progress?.log(
-      `${LEVEL_LABELS[level]} : ${byCode.size.toLocaleString('fr-FR')} entités résolues (page ${pageIndex})`,
+      `${LEVEL_LABELS[level]} : ${attempted.toLocaleString('fr-FR')} entités traitées · ` +
+        `${byCode.size.toLocaleString('fr-FR')} codes résolus`,
     );
-
-    // Une page incomplète signifie que le référentiel est épuisé : la borne
-    // n'a alors rien coupé, quel que soit `byCode.size`.
-    if (page.length < SPARQL_PAGE_SIZE) {
-      return { articles: byCode, truncated: false, interrupted: false };
-    }
-
-    if (maxRows !== undefined && byCode.size >= maxRows) {
-      progress?.log(
-        `${LEVEL_LABELS[level]} : pagination arrêtée sur la limite ` +
-          `(${byCode.size.toLocaleString('fr-FR')} entités) — le reste n'est pas essayé`,
-      );
-      return { articles: byCode, truncated: true, interrupted: false };
-    }
-
-    // Le curseur est le dernier code de la page : `?code` est trié, donc toute
-    // page suivante commence strictement après lui.
-    const last = page[page.length - 1];
-    if (last === undefined) return { articles: byCode, truncated: false, interrupted: false };
-    after = last.code;
   }
+
+  return { articles: byCode, failedCodes };
 }
 
 /* ------------------------------------------------------------------ */
@@ -681,77 +682,55 @@ async function importLevel(
   progress?.begin(`chroniques-${level}`, LEVEL_LABELS[level], codes.length);
   progress?.log(`${LEVEL_LABELS[level]} — ${codes.length.toLocaleString('fr-FR')} entités`);
 
-  // `existing` est un majorant des entités déjà écrites : demander
-  // `limit + existing.size` lignes au référentiel garantit qu'il reste encore
-  // `limit` entités nouvelles après déduplication. `--force` vide l'ensemble,
-  // donc le plafond retombe sur `limit`.
+  // Reprise **par les codes** : la base dit exactement ce qui est fait, sans
+  // curseur ni ordre. Un code déjà écrit n'est plus jamais demandé au
+  // référentiel. `--force` vide l'ensemble, donc tout est repris.
   const existing = options.force ? new Set<string>() : await readExistingCodes(db, refType);
-  const maxRows = options.limit === undefined ? undefined : options.limit + existing.size;
 
-  // Reprise sûre : l'écriture suit l'ordre `?code`, donc tout code inférieur ou
-  // égal au plus grand code en base a déjà été écrit, ou n'a pas d'article. On
-  // ne repagine donc pas les pages déjà obtenues — un incident SPARQL ne coûte
-  // que la page en cours, pas le niveau.
-  const resumeAfter = resumeAfterCode(existing, options.force === true);
-  if (resumeAfter !== undefined) {
+  const wanted: string[] = [];
+  for (const code of codes) {
+    if (existing.has(code)) report.skipped += 1;
+    else wanted.push(code);
+  }
+
+  if (report.skipped > 0) {
     progress?.log(
-      `${LEVEL_LABELS[level]} — reprise après le code « ${resumeAfter} » — ` +
-        `${existing.size.toLocaleString('fr-FR')} déjà en base`,
+      `${LEVEL_LABELS[level]} — reprise : ` +
+        `${report.skipped.toLocaleString('fr-FR')} codes déjà en base, ` +
+        `${wanted.length.toLocaleString('fr-FR')} à résoudre`,
     );
   }
 
-  progress?.log(`${LEVEL_LABELS[level]} — résolution des articles`);
-  let resolved: ResolvedArticles;
-  try {
-    resolved = await resolveArticles(level, maxRows, progress, resumeAfter);
-  } catch {
-    // Filet de sécurité : `resolveArticles` rend déjà les pages partielles. Ici,
-    // rien n'a pu être résolu, le niveau reste inconnu — ce n'est pas un échec
-    // HTTP par code.
-    report.nonTraiteesSparql += codes.length;
-    progress?.log(`${LEVEL_LABELS[level]} — SPARQL indisponible, niveau ignoré`);
-    return;
-  }
+  // `--limit` borne les codes **avant** toute requête : un `--limit=5` ne coûte
+  // qu'un lot de cinq codes.
+  const attempted = options.limit === undefined ? wanted : wanted.slice(0, options.limit);
+  report.nonTraitees += wanted.length - attempted.length;
 
-  const articles = resolved.articles;
+  progress?.log(`${LEVEL_LABELS[level]} — résolution des articles`);
+  const resolved = await resolveArticles(level, attempted, progress);
+  report.nonTraiteesSparql += resolved.failedCodes.length;
+
+  const failed = new Set(resolved.failedCodes);
   const targets: ChroniqueArticle[] = [];
   let withoutArticle = 0;
 
-  for (const code of codes) {
-    // Un code sous le curseur de reprise a été traité par une exécution
-    // précédente (écrit, sans article ou en échec) : SPARQL ne le renvoie plus,
-    // donc il ne peut pas être compté « pas d'article » ici.
-    if (resumeAfter !== undefined && code <= resumeAfter) {
-      report.skipped += 1;
-      continue;
-    }
+  for (const code of attempted) {
+    // Un lot en échec laisse ses codes au statut inconnu, jamais « sans article ».
+    if (failed.has(code)) continue;
 
-    const article = articles.get(code);
+    const article = resolved.articles.get(code);
     if (article === undefined) {
-      // Une pagination coupée laisse des codes hors de `articles` : ils n'ont
-      // jamais été essayés, donc ils ne sont pas « sans article ».
-      if (resolved.truncated) report.nonTraitees += 1;
-      else if (resolved.interrupted) report.nonTraiteesSparql += 1;
-      else withoutArticle += 1;
-      continue;
-    }
-    if (existing.has(code)) {
-      report.skipped += 1;
+      withoutArticle += 1;
       continue;
     }
     targets.push(article);
   }
 
   recordFailure(report, 'pas d’article', withoutArticle);
-
-  const restricted = options.limit === undefined ? targets : targets.slice(0, options.limit);
-  // Les entités résolues au-delà de la limite ne sont pas essayées non plus :
-  // sans cette ligne, le total du rapport serait inférieur au niveau.
-  report.nonTraitees += targets.length - restricted.length;
   const pending: ChroniqueRow[] = [];
   let processed = 0;
 
-  for (const batch of chunkArray(restricted, EXTRACT_BATCH_SIZE)) {
+  for (const batch of chunkArray(targets, EXTRACT_BATCH_SIZE)) {
     let extracts: Map<string, string>;
     try {
       extracts = await fetchExtracts(batch);

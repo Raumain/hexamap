@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import { chroniquesUsage, parseChroniqueArgs } from '@hexamap/import/src/args';
-import { buildArticlesQuery, resumeAfterCode } from '@hexamap/import/src/chroniques';
+import { buildArticlesBatchQuery, SPARQL_CODES_CHUNK } from '@hexamap/import/src/chroniques';
 import {
   cleanChroniqueExtract,
   extractChroniqueFaits,
@@ -334,49 +334,44 @@ describe('Chroniques — les arguments de la sous-commande', () => {
   });
 });
 
-describe('Chroniques — la pagination SPARQL avance par curseur, jamais par OFFSET', () => {
-  it('part du début sans `after`, en triant sur ?code', () => {
-    const query = buildArticlesQuery('communes');
+describe('Chroniques — la requête SPARQL est un lot de `values`, jamais une pagination', () => {
+  it('envoie les codes connus dans un `values`, sans tri ni borne globale', () => {
+    const query = buildArticlesBatchQuery('communes', ['01001', '01002', '2A004']);
 
+    expect(query).toContain('values ?code');
+    expect(query).toContain('"01001"');
+    expect(query).toContain('"01002"');
+    expect(query).toContain('"2A004"');
     expect(query).toContain('wdt:P374');
-    expect(query).toContain('order by ?code');
-    expect(query).toContain('limit 5000');
-    expect(query).not.toContain('FILTER');
-    expect(query).not.toContain('OFFSET');
-    expect(query).not.toContain('offset');
+    expect(query).toContain('schema:isPartOf <https://fr.wikipedia.org/>');
+    expect(query).toContain('distinct');
   });
 
-  it('filtre strictement après le dernier code reçu', () => {
-    const query = buildArticlesQuery('regions', '84');
+  it('ne trie pas et ne pagine pas : le lot borne le travail à lui seul', () => {
+    const query = buildArticlesBatchQuery('communes', ['01001']);
 
-    expect(query).toContain('wdt:P2585');
-    expect(query).toContain('FILTER(?code > "84")');
-    expect(query).not.toContain('OFFSET');
+    for (const forbidden of ['order by', 'ORDER BY', 'limit', 'LIMIT', 'offset', 'OFFSET']) {
+      expect(query, forbidden).not.toContain(forbidden);
+    }
+    for (const forbidden of ['filter', 'FILTER']) {
+      expect(query, forbidden).not.toContain(forbidden);
+    }
   });
 
-  it('prend le code du niveau demandé', () => {
-    expect(buildArticlesQuery('departements')).toContain('wdt:P2586');
+  it('prend le code de propriété du niveau demandé', () => {
+    expect(buildArticlesBatchQuery('regions', ['84'])).toContain('wdt:P2585');
+    expect(buildArticlesBatchQuery('departements', ['69'])).toContain('wdt:P2586');
+    expect(buildArticlesBatchQuery('communes', ['69123'])).toContain('wdt:P374');
   });
 
-  it('échappe un curseur non fiable au lieu de l’injecter brut', () => {
-    const query = buildArticlesQuery('communes', '2A"B');
+  it('échappe un code lu en base au lieu de l’injecter brut', () => {
+    const query = buildArticlesBatchQuery('communes', ['2A"B', 'a\\b']);
 
-    expect(query).toContain('FILTER(?code > "2A\\"B")');
-  });
-});
-
-describe('Chroniques — le code de reprise vient de la base', () => {
-  it('prend le plus grand code déjà écrit', () => {
-    expect(resumeAfterCode(['01', '2A', '2B', '84', '974'])).toBe('974');
-    expect(resumeAfterCode(new Set(['84']))).toBe('84');
+    expect(query).toContain('"2A\\"B"');
+    expect(query).toContain('"a\\\\b"');
   });
 
-  it('rend `undefined` sur un ensemble vide', () => {
-    expect(resumeAfterCode([])).toBeUndefined();
-    expect(resumeAfterCode(new Set<string>())).toBeUndefined();
-  });
-
-  it('rend `undefined` quand `--force` impose de repartir de zéro', () => {
-    expect(resumeAfterCode(['84'], true)).toBeUndefined();
+  it('découpe en lots de 500 codes', () => {
+    expect(SPARQL_CODES_CHUNK).toBe(500);
   });
 });
