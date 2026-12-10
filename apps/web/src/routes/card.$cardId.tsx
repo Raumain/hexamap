@@ -179,6 +179,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
         <div className="min-w-0 space-y-6">
           <CartelSheet card={card} exemplaireCount={exemplaireCount} />
+          {card.chronique ? <ChroniqueSheet chronique={card.chronique} /> : null}
           <DistinctionsSheet badges={card.badges} />
           <PlaceSheet card={card} />
           <ReservesSheet />
@@ -316,6 +317,51 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
   );
 }
 
+function ChroniqueSheet({ chronique }: { chronique: NonNullable<CardDetail['chronique']> }) {
+  return (
+    <section
+      aria-labelledby="chronique-du-lieu"
+      className="rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-7"
+    >
+      <h2 id="chronique-du-lieu" className="font-display text-xl text-vellum">
+        {CARD_DETAIL.chroniqueTitle}
+      </h2>
+
+      <p className="mt-4 text-[13px] leading-relaxed text-vellum/60">{chronique.resume}</p>
+
+      {chronique.faits.length > 0 ? (
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+          {chronique.faits.map((fait) => (
+            <div key={fait.label} className="min-w-0">
+              <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+                {fait.label}
+              </dt>
+              <dd className="mt-1 font-mono text-[13px] tabular-nums text-vellum">{fait.valeur}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
+      <p className="mt-5 text-[11px] leading-relaxed text-vellum/60">
+        <a
+          href={chronique.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${CARD_DETAIL.chroniqueCredit} ${CARD_DETAIL.chroniqueExternalHint}`}
+          className="text-brass underline underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
+        >
+          {CARD_DETAIL.chroniqueCredit}
+        </a>
+        {chronique.sourceTitre !== null ? <span> · {chronique.sourceTitre}</span> : null}
+      </p>
+
+      <p className="mt-1 text-[11px] leading-relaxed text-vellum/60">
+        {CARD_DETAIL.chroniqueFactsCredit}
+      </p>
+    </section>
+  );
+}
+
 function DistinctionsSheet({ badges }: { badges: CardDetail['badges'] }) {
   if (badges.length === 0) return null;
 
@@ -419,11 +465,7 @@ function PlaceSheet({ card }: { card: CardDetail }) {
   );
 }
 
-const RESERVES = [
-  CARD_DETAIL.reserveMarket,
-  CARD_DETAIL.reserveHolders,
-  CARD_DETAIL.reserveChronicle,
-] as const;
+const RESERVES = [CARD_DETAIL.reserveMarket, CARD_DETAIL.reserveHolders] as const;
 
 function ReservesSheet() {
   return (
@@ -431,7 +473,7 @@ function ReservesSheet() {
       <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.reservesTitle}</h2>
       <p className="mt-2 text-[13px] leading-relaxed text-vellum/60">{CARD_DETAIL.reservesHint}</p>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {RESERVES.map((label) => (
           <div
             key={label}
