@@ -103,8 +103,14 @@ complexité reste **15** partout : il n'a jamais été relevé.
 | Règle | Périmètre exclu | Justification | Ce qui couvre à la place |
 | :--- | :--- | :--- | :--- |
 | `suspicious/noConsole` | `scripts/**`, `**/*.config.{ts,js,mjs}`, `**/vite.config.ts`, `**/playwright.config.ts` | Ces fichiers *sont* des outils en ligne de commande : la console est leur interface de sortie, pas un vestige de débogage. Ailleurs la règle reste en `warn` | — |
-| `correctness/noUndeclaredVariables` | `apps/api/**`, `packages/db/**`, `packages/spec/**`, `scripts/**` | Faux positif systématique : `Bun` est une globale ambiante fournie par `@types/bun`, que Biome ne consomme pas (aucune option `globals` en 2.6.10, aucun domaine `bun`/`node`). Ces 4 périmètres sont les surfaces d'exécution Bun | `tsc --strict`, qui résout `Bun` via `@types/bun` sur exactement les mêmes fichiers |
 | `complexity/noExcessiveCognitiveComplexity` | `scripts/**` | Scripts d'import Open Data et de démonstration : orchestration procédurale à usage unique, pas du code de bibliothèque. Extraire ces branches déplacerait des procédures documentées sans réduire le risque. Mesures au moment de la décision : 86, 48, 40, 28, 22, 16 | — (assumé : ce code n'est pas refactorisé) |
+
+`Bun` **n'est pas une exclusion** : Biome 2.6.10 expose `javascript.globals`, et
+`biome.json` y déclare `"Bun"`. La règle `correctness/noUndeclaredVariables` reste donc
+active **partout**, sans override — mesuré : 0 diagnostic sur les 493 fichiers, alors
+qu'elle en produisait 7 avant la déclaration. (Mon premier relevé du schéma avait conclu à
+tort que l'option n'existait pas : la définition s'appelle `JsConfiguration`, pas
+`JavascriptConfiguration`.)
 
 Fichiers retirés du périmètre de Biome (`files.includes`), sans rapport avec une règle :
 
@@ -218,7 +224,30 @@ Lines / Uncovered Line #s`) mais **aucun seuil n'est configuré** — bun n'en a
 défaut. Il n'y a donc rien à « réduire » : ajouter un seuil serait un choix de politique, pas
 un durcissement de la gate. À trancher si le projet veut un jour un plancher.
 
-## 9. Limites connues
+## 9. Le plugin OpenCode
+
+Fichier : `.opencode/plugin/gate.ts`. Deux hooks, aucun des deux ne bloque une session.
+
+| Hook | Ce qu'il fait | Garde-fous |
+| :--- | :--- | :--- |
+| `tool.execute.after` (`edit`, `write`, `patch`, `multiedit`) | lance **uniquement** `biome check <fichier>` et ajoute `[GATE: BIOME]` + la sortie au résultat de l'outil | délai dur de **10 s**, jamais `tsc` ni la gate complète (une gate par édition ferait une boucle) ; fichier absent → silence ; extension non traitée par Biome → silence ; chemin hors dépôt → silence ; toute exception est avalée |
+| `event` (`session.idle`) | affiche un toast `bun run gate` si l'arbre Git a changé depuis le dernier rappel | ne bloque pas ; empreinte `git status --porcelain` mémorisée pour ne pas répéter le même message ; échec du toast ignoré |
+
+`TIMEOUTS.gate = 120_000` est déclaré pour un éventuel lancement complet, mais **aucun hook ne
+lance la gate** : le rappel est un toast, pas un processus.
+
+Vérifications faites :
+
+1. `opencode plugin list` voit le plugin (`local …/.opencode/plugin/gate.ts`) : il charge.
+2. Un fichier temporaire `export const value: any = 1;` passé au hook produit bien
+   `[GATE: BIOME]` **et** `noExplicitAny` dans la sortie de l'outil.
+3. Fichier inexistant : sortie d'outil intacte, pas d'exception.
+4. Fichier non TypeScript : sortie intacte.
+5. Deux `session.idle` consécutifs sur le même état Git : **un seul** toast.
+
+Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
+
+## 10. Limites connues
 
 1. **Semgrep absent** (§4) — la couche est inerte tant que le binaire n'est pas dans le PATH.
 2. **La gate tourne dans Docker** : sans le service `db`, les couches `database`, `tests` et
@@ -228,7 +257,8 @@ un durcissement de la gate. À trancher si le projet veut un jour un plancher.
 4. **39 fichiers grandfatés** sur la complexité (§5) : la dette est nommée, pas payée.
 5. **`noConsole` produit 75 warnings** à chaque passage. Ils ne font pas échouer la gate
    (niveau `warn`, conforme à la spec) mais rendent la sortie bruyante.
-6. **Le plugin OpenCode n'est pas couvert par `tsc`** : `.opencode/` est exclu du programme
-   TypeScript du dépôt, le SDK `@opencode-ai/plugin` n'y étant pas une dépendance.
+6. **Le plugin OpenCode est typé et linté** comme le reste du dépôt (`@opencode-ai/plugin@1.18.29`
+   est une devDependency, `.opencode/` est dans le programme TypeScript), mais il n'est **pas joué
+   par la gate** : seul OpenCode le charge. Sa vérification est manuelle (voir §9).
 
 

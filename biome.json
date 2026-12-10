@@ -77,16 +77,6 @@
       }
     },
     {
-      "includes": ["apps/api/**", "packages/db/**", "packages/spec/**", "scripts/**"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "noUndeclaredVariables": "off"
-          }
-        }
-      }
-    },
-    {
       "includes": ["scripts/**"],
       "linter": {
         "rules": {
@@ -152,7 +142,8 @@
       "quoteStyle": "single",
       "semicolons": "always",
       "trailingCommas": "all"
-    }
+    },
+    "globals": ["Bun"]
   },
   "css": {
     "parser": {

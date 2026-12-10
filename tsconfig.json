@@ -35,7 +35,6 @@
     "**/playwright-report",
     "**/.blob-report",
     "packages/e2e/.auth",
-    ".opencode",
     "apps/web/src/sw.ts"
   ]
 }
