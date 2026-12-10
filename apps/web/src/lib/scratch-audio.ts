@@ -101,7 +101,7 @@ function rampToSilence(): void {
  * Coupe le son et suspend le contexte : sans cela, une boucle de bruit blanc
  * continuerait de tourner toute la session après la fermeture du ticket.
  */
-export function suspendScratchAudio(): void {
+function suspendScratchAudio(): void {
   try {
     if (!context || !gain) return;
     const ctx = context;

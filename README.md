@@ -72,6 +72,42 @@ C'est exactement ce qu'exécute la CI (`.github/workflows/ci.yml` :
 `oven-sh/setup-bun@v2`, service `postgres:16-alpine`, `bun install --frozen-lockfile`,
 puis un unique `bun run ci:check`), et la seule case à cocher de la pull request.
 
+## Quality Gate
+
+`bun run gate` (`scripts/gate.sh`) est la gate déterministe du dépôt : **exit 0 = la
+modification est acceptée**, tout autre code = refusée. Elle s'arrête à la première couche
+rouge, du moins cher au plus cher, et chaque couche annonce son nom (`=== gate: biome ===`)
+pour qu'on sache immédiatement où ça casse.
+
+```sh
+bun run gate
+```
+
+Sans Docker lancé, elle se relance d'elle-même dans le service `dev` : les spécifications ont
+besoin du réseau Docker pour résoudre l'hôte `db`. À l'intérieur du conteneur, elle tourne
+directement.
+
+| Couche | Commande | Ce qu'un échec veut dire, et quoi faire |
+| :--- | :--- | :--- |
+| `docs` | `bun run docs:check` | `.docs/INDEX.md` ne correspond plus au dépôt → `bun run docs:index` |
+| `biome` | `biome check .` | lint, format ou ordre des imports → `bun run lint:fix`, puis **relire** le diff |
+| `typecheck` | `tsc --noEmit` (+ `apps/web/tsconfig.sw.json`) | une vraie erreur de type : corriger le code, **jamais** la config |
+| `madge` | `madge --circular` | un cycle d'imports : casser le cycle, pas le contourner |
+| `knip` | `knip` | export/fichier/dépendance morts : supprimer, ou déclarer une entrée réelle dans `knip.json` |
+| `semgrep` | `semgrep scan …` | secrets, motifs Node/React dangereux. Tourne hors du conteneur `dev` : binaire du `PATH`, sinon service Docker `semgrep` (voir `GATE-NOTES.md` §4) |
+| `database` | `bun run --cwd packages/db db:prepare` | `TEST_DATABASE_URL` absente, ou base de test injoignable |
+| `tests` | `bun test packages/spec/src --coverage` | une spécification est rouge : c'est elle qui a raison |
+| `perf` | `bun test packages/spec/perf` | la mesure de charge dépasse son budget |
+
+**Interdits.** Faire passer la gate ne se fait jamais en affaiblissant la vérification :
+pas de `// biome-ignore`, `// @ts-ignore`, `// @ts-expect-error`, `as any`, pas de `strict`
+désactivé, pas de seuil abaissé, pas de code supprimé pour éteindre un warning. Les seules
+exclusions admises sont ponctuelles (une règle, un périmètre nommé) et **chacune est justifiée
+dans [`GATE-NOTES.md`](GATE-NOTES.md)**.
+
+`bun run ci:check` reste la gate de la CI GitHub : la gate locale en est le sur-ensemble
+(docs, lint, typecheck, cycles, code mort, secrets, base, specs, charge).
+
 ## Déploiement (production)
 
 `docker-compose.prod.yml` décrit la pile définitive : PostgreSQL et **un unique

@@ -25,10 +25,13 @@ jobs:
           --health-retries 20
 
     env:
-      # Pas de DATABASE_URL ici : le gatekeeper refuse une base de test identique
-      # à la base de développement, et l'étape « Base de données » comme les
-      # spécifications reçoivent DATABASE_URL = TEST_DATABASE_URL juste avant
-      # leur exécution (scripts/ci-check.ts).
+      # La CI fournit elle-même sa base : la gate ne doit pas relancer un `db`
+      # dans Docker par-dessus le service ci-dessous.
+      GATE_NO_REEXEC: "1"
+      # Pas de DATABASE_URL ici : la gate refuse une base de test identique à la
+      # base de développement, et les étapes « Base de données » et
+      # « Spécifications » reçoivent DATABASE_URL = TEST_DATABASE_URL juste
+      # avant leur exécution (scripts/gate.sh).
       TEST_DATABASE_URL: postgres://hexamap:hexamap@localhost:5432/hexamap_test
       # Variables exigées par `apps/api/src/env.ts` dès qu'une spécification
       # importe l'application. Valeurs de CI uniquement : aucun secret réel.
@@ -47,5 +50,9 @@ jobs:
       - name: Installer les dépendances
         run: bun install --frozen-lockfile
 
-      - name: Gatekeeper qualité
-        run: bun run ci:check
+      # Gate unique, la même qu'en local : docs, biome, typecheck, cycles,
+      # code mort, secrets (Semgrep), base, spécifications, mesure de charge.
+      # Semgrep n'est pas installé ici : le service Docker `semgrep` de
+      # compose.yml prend le relais, à version épinglée.
+      - name: Quality gate
+        run: bun run gate

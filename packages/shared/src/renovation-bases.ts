@@ -36,6 +36,42 @@ function ordered(a: Rarity, b: Rarity): [Rarity, Rarity] {
 }
 
 /**
+ * Cas dégénéré (aux très grands `N`, le score de rue ≈ 400) : on ne parcourt
+ * pas, on évalue les deux bornes puis on **déduplique** les paliers. Un seul
+ * palier distinct est une base sûre (`rue 400` : les deux bornes sont COMMUNE) ;
+ * deux paliers ne s'arbitrent pas et restent ambigus.
+ */
+function scanWideInterval(lo: number, hi: number, rarityOf: (x: number) => Rarity): ScoreBaseMatch {
+  const lowRarity = rarityOf(lo);
+  const highRarity = rarityOf(hi);
+  if (lowRarity === highRarity) {
+    return { kind: 'BASE', rarity: lowRarity };
+  }
+  const [first, second] = ordered(lowRarity, highRarity);
+  return { kind: 'AMBIGUOUS', rarities: [first, second] };
+}
+
+/**
+ * Traduit les paliers rencontrés en décision. La fonction est monotone : au plus
+ * deux paliers voisins sont atteints.
+ */
+function matchFromFound(found: Rarity[]): ScoreBaseMatch {
+  if (found.length === 0) {
+    return { kind: 'NONE' };
+  }
+  if (found.length === 1) {
+    const only = found[0];
+    return only === undefined ? { kind: 'NONE' } : { kind: 'BASE', rarity: only };
+  }
+
+  found.sort((a, b) => RARITY.indexOf(a) - RARITY.indexOf(b));
+  const [first, second] = found;
+  return first === undefined || second === undefined
+    ? { kind: 'NONE' }
+    : { kind: 'AMBIGUOUS', rarities: [first, second] };
+}
+
+/**
  * Parcourt `[lo, hi]`, ne garde que les `x` dont l'arrondi vaut exactement
  * `score` (les intervalles se chevauchent aux bornes et le barème a des trous),
  * puis rend les paliers distincts rencontrés.
@@ -52,17 +88,7 @@ function scanInterval(
   }
 
   if (hi - lo + 1 > MAX_INTERVAL_WIDTH) {
-    // Cas dégénéré (aux très grands `N`, le score de rue ≈ 400) : on ne parcourt
-    // pas, on évalue les deux bornes puis on **déduplique** les paliers. Un seul
-    // palier distinct est une base sûre (`rue 400` : les deux bornes sont COMMUNE) ;
-    // deux paliers ne s'arbitrent pas et restent ambigus.
-    const lowRarity = rarityOf(lo);
-    const highRarity = rarityOf(hi);
-    if (lowRarity === highRarity) {
-      return { kind: 'BASE', rarity: lowRarity };
-    }
-    const [first, second] = ordered(lowRarity, highRarity);
-    return { kind: 'AMBIGUOUS', rarities: [first, second] };
+    return scanWideInterval(lo, hi, rarityOf);
   }
 
   const found: Rarity[] = [];
@@ -75,20 +101,7 @@ function scanInterval(
     }
   }
 
-  if (found.length === 0) {
-    return { kind: 'NONE' };
-  }
-  if (found.length === 1) {
-    const only = found[0];
-    return only === undefined ? { kind: 'NONE' } : { kind: 'BASE', rarity: only };
-  }
-
-  // La fonction est monotone : au plus deux paliers voisins sont atteints.
-  found.sort((a, b) => RARITY.indexOf(a) - RARITY.indexOf(b));
-  const [first, second] = found;
-  return first === undefined || second === undefined
-    ? { kind: 'NONE' }
-    : { kind: 'AMBIGUOUS', rarities: [first, second] };
+  return matchFromFound(found);
 }
 
 /**

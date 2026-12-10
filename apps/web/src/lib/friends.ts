@@ -4,7 +4,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class FriendsApiError extends Error {
+class FriendsApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -35,7 +35,7 @@ function throwFriendsError(value: unknown): never {
 
 export const friendsQueryKey = ['friends'] as const;
 
-export async function fetchFriends() {
+async function fetchFriends() {
   const { data, error } = await api.api.v1.friends.get();
   if (error) throwFriendsError(error);
   if (data && typeof data === 'object' && 'friends' in data) {
@@ -44,9 +44,9 @@ export async function fetchFriends() {
   throwFriendsError(data);
 }
 
-export type FriendsResult = NonNullable<Awaited<ReturnType<typeof fetchFriends>>>;
+type FriendsResult = NonNullable<Awaited<ReturnType<typeof fetchFriends>>>;
 export type FriendEntry = FriendsResult['friends'][number];
-export type FriendRequestStatus = FriendEntry['status'];
+type FriendRequestStatus = FriendEntry['status'];
 
 export interface SentRequest {
   readonly status: FriendRequestStatus;

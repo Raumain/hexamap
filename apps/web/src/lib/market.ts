@@ -5,7 +5,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class MarketApiError extends Error {
+class MarketApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -44,7 +44,7 @@ export interface MarketFilters {
   offset: number;
 }
 
-export async function fetchMarketListings(filters: MarketFilters) {
+async function fetchMarketListings(filters: MarketFilters) {
   const { data, error } = await api.api.v1.market.listings.get({
     query: {
       limit: filters.limit,
@@ -60,7 +60,7 @@ export async function fetchMarketListings(filters: MarketFilters) {
   throwMarketError(data);
 }
 
-export type MarketListingsResult = NonNullable<Awaited<ReturnType<typeof fetchMarketListings>>>;
+type MarketListingsResult = NonNullable<Awaited<ReturnType<typeof fetchMarketListings>>>;
 export type MarketListing = MarketListingsResult['items'][number];
 
 export function marketListingsQueryOptions(filters: MarketFilters) {
@@ -73,7 +73,7 @@ export function marketListingsQueryOptions(filters: MarketFilters) {
   });
 }
 
-export async function fetchMyListings() {
+async function fetchMyListings() {
   const { data, error } = await api.api.v1.market.listings.mine.get({
     query: { limit: 100 },
   });

@@ -34,7 +34,7 @@ export const ATLAS_VIEWBOX = 1000;
 export const ATLAS_METROPOLE_VIEW_BOX = '0 0 1000 1000';
 
 /** Rembourrage du cadre d'un groupe : 2 % de sa plus grande dimension, au moins 1 unité. */
-export const ATLAS_VIEW_BOX_PADDING_RATIO = 0.02;
+const ATLAS_VIEW_BOX_PADDING_RATIO = 0.02;
 
 export interface AtlasViewBox {
   readonly x: number;
@@ -43,7 +43,7 @@ export interface AtlasViewBox {
   readonly height: number;
 }
 
-export const ATLAS_PROJECTION = 'mercator-spherical-epsg3857-metropole';
+const _ATLAS_PROJECTION = 'mercator-spherical-epsg3857-metropole';
 
 export const ATLAS_METROPOLE_BOUNDS = {
   lonMin: -5.5,
@@ -59,7 +59,7 @@ export type AtlasLevel = 'REGION' | 'DEPARTEMENT' | 'COMMUNE';
  * plus la simplification doit être fine. Une commune de quatre kilomètres ne
  * supporte pas l'epsilon d'une région.
  */
-export const ATLAS_EPSILON: Record<AtlasLevel, number> = {
+const ATLAS_EPSILON: Record<AtlasLevel, number> = {
   REGION: 0.6,
   DEPARTEMENT: 0.35,
   COMMUNE: 0.2,
@@ -205,7 +205,7 @@ function segmentDistanceSquared(point: AtlasPoint, start: AtlasPoint, end: Atlas
  * Douglas-Peucker sur une polyligne **ouverte**. La pile est explicite : un
  * anneau de cinq mille sommets quasi alignés ferait déborder une récursion.
  */
-export function simplifyPath(points: readonly AtlasPoint[], epsilon: number): AtlasPoint[] {
+function simplifyPath(points: readonly AtlasPoint[], epsilon: number): AtlasPoint[] {
   const count = points.length;
 
   if (count <= 2) {
@@ -275,7 +275,7 @@ function samePoint(left: AtlasPoint, right: AtlasPoint): boolean {
  * donc sa version **projetée non simplifiée**, sinon un petit polygone
  * disparaîtrait de la carte.
  */
-export function simplifyRing(ring: readonly AtlasPoint[], epsilon: number): AtlasPoint[] {
+function simplifyRing(ring: readonly AtlasPoint[], epsilon: number): AtlasPoint[] {
   if (ring.length === 0) {
     return [];
   }

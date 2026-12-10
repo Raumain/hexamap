@@ -221,6 +221,47 @@ function TableauBody({ editingId }: { editingId?: string }) {
   return <TableauBuilder items={items} />;
 }
 
+/** Création ou mise à jour selon qu'une planche est éditée ; la règle ne vit qu'ici. */
+function persistTableau(existing: TableauListItem | null, input: CreateTableauInput) {
+  return existing ? updateTableau(existing.id, input) : createTableau(input);
+}
+
+/**
+ * Charge utile d'enregistrement : `null` tant que les quatre emplacements ne sont pas
+ * pourvus. Le nom vide reste facultatif, l'API le nomme elle-même.
+ */
+function buildTableauInput(selection: Selection, name: string): CreateTableauInput | null {
+  const { REGION: region, DEPARTEMENT: departement, COMMUNE: commune, RUE: rue } = selection;
+  if (!region || !departement || !commune || !rue) return null;
+  return {
+    name: name.trim() || undefined,
+    regionCardId: region.id,
+    departementCardId: departement.id,
+    communeCardId: commune.id,
+    rueCardId: rue.id,
+  };
+}
+
+/** Recalcul en cours : le serveur relit l'alignement, l'écran le dit sans le devancer. */
+function isRecalculating(preview: { isFetching: boolean; isPlaceholderData: boolean }): boolean {
+  return preview.isFetching && preview.isPlaceholderData;
+}
+
+/** Message d'échec d'enregistrement, `null` tant que la mutation n'a pas échoué. */
+function saveErrorMessage(mutation: { isError: boolean; error: unknown }): string | null {
+  return mutation.isError ? tableauErrorMessage(mutation.error) : null;
+}
+
+/** Bandeau de recalcul, affiché seulement pendant la relecture du serveur. */
+function TableauRecalculatingNotice({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <p role="status" className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+      {TABLEAU.recalculating}
+    </p>
+  );
+}
+
 function TableauBuilder({
   items,
   editing,
@@ -251,13 +292,12 @@ function TableauBuilder({
   const base = scores.region + scores.departement + scores.commune + scores.rue;
   const total = preview.data?.total ?? null;
   const complete = TABLEAU_SLOTS.every((slot) => selection[slot] !== undefined);
-  const recalculating = preview.isFetching && preview.isPlaceholderData;
+  const recalculating = isRecalculating(preview);
 
   const queryClient = useQueryClient();
 
   const saveMutation = useMutation({
-    mutationFn: (input: CreateTableauInput) =>
-      existing ? updateTableau(existing.id, input) : createTableau(input),
+    mutationFn: (input: CreateTableauInput) => persistTableau(existing, input),
     onSuccess: (data) => {
       setCreated(data);
       if (data.unlocked.length > 0) {
@@ -293,97 +333,48 @@ function TableauBuilder({
   }
 
   function handleSave() {
-    const region = selection.REGION;
-    const departement = selection.DEPARTEMENT;
-    const commune = selection.COMMUNE;
-    const rue = selection.RUE;
-    if (!region || !departement || !commune || !rue) return;
-    saveMutation.mutate({
-      name: name.trim() || undefined,
-      regionCardId: region.id,
-      departementCardId: departement.id,
-      communeCardId: commune.id,
-      rueCardId: rue.id,
-    });
+    const input = buildTableauInput(selection, name);
+    if (input === null) return;
+    saveMutation.mutate(input);
   }
 
   if (created) {
     return (
-      <>
-        <CreatedPanel tableau={created} onReset={resetBuilder} />
-        {revealedSecrets.length > 0 ? (
-          <SecretRevealModal secrets={revealedSecrets} onClose={() => setRevealedSecrets([])} />
-        ) : null}
-      </>
+      <TableauCreatedView
+        tableau={created}
+        secrets={revealedSecrets}
+        onReset={resetBuilder}
+        onClearSecrets={() => setRevealedSecrets([])}
+      />
     );
   }
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr]">
       <div className="min-w-0 space-y-6">
-        {existing ? (
-          <header className="rounded-sheet border border-brass/30 bg-cabinet-raised p-4 md:p-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass/80">
-              {TABLEAU.editingEyebrow}
-            </p>
-            <h2 className="mt-2 font-display text-2xl text-vellum">{TABLEAU.editingTitle}</h2>
-          </header>
-        ) : null}
+        {existing ? <TableauEditorHeader /> : null}
         <div className="rounded-sheet border border-veil bg-cabinet-raised p-4 md:p-6">
           <div className="flex flex-col gap-0">
-            {TABLEAU_SLOTS.map((slot, index) => {
-              const key = LINK_FOR_SLOT[slot];
-              const link =
-                key === undefined
-                  ? undefined
-                  : alignment?.breakdown.find((entry) => entry.key === key);
-
-              return (
-                <Fragment key={slot}>
-                  {index === 0 ? null : <SlotSeal link={link} />}
-                  <SlotRow
-                    slot={slot}
-                    card={selection[slot]}
-                    onOpen={() => setOpenSlot(slot)}
-                    onRemove={() => removeCard(slot)}
-                  />
-                </Fragment>
-              );
-            })}
+            <TableauSlotStack
+              selection={selection}
+              alignment={alignment}
+              onOpen={setOpenSlot}
+              onRemove={removeCard}
+            />
           </div>
         </div>
 
-        <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5">
-          <TextField
-            label={TABLEAU.nameLabel}
-            placeholder={TABLEAU.namePlaceholder}
-            value={name}
-            maxLength={80}
-            onChange={(event) => setName(event.target.value)}
-            tone="dark"
-          />
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!complete || saveMutation.isPending}
-            aria-busy={saveMutation.isPending || undefined}
-            className="inline-flex w-full items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saveMutation.isPending ? 'Enregistrement…' : existing ? TABLEAU.update : TABLEAU.save}
-          </button>
-          <FormError
-            message={saveMutation.isError ? tableauErrorMessage(saveMutation.error) : null}
-          />
-        </section>
+        <TableauSaveSection
+          name={name}
+          onNameChange={setName}
+          onSave={handleSave}
+          complete={complete}
+          isPending={saveMutation.isPending}
+          existing={existing !== null}
+          errorMessage={saveErrorMessage(saveMutation)}
+        />
 
-        {recalculating ? (
-          <p
-            role="status"
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
-          >
-            {TABLEAU.recalculating}
-          </p>
-        ) : null}
+        <TableauRecalculatingNotice visible={recalculating} />
       </div>
 
       <aside className="sticky top-6 space-y-4 self-start">
@@ -408,6 +399,116 @@ function TableauBuilder({
         />
       ) : null}
     </div>
+  );
+}
+
+/** Bandeau d'édition : la planche reprise depuis la liste s'annonce comme telle. */
+function TableauEditorHeader() {
+  return (
+    <header className="rounded-sheet border border-brass/30 bg-cabinet-raised p-4 md:p-6">
+      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass/80">
+        {TABLEAU.editingEyebrow}
+      </p>
+      <h2 className="mt-2 font-display text-2xl text-vellum">{TABLEAU.editingTitle}</h2>
+    </header>
+  );
+}
+
+interface TableauCreatedViewProps {
+  tableau: CreatedTableau;
+  secrets: CreatedTableau['unlocked'];
+  onReset: () => void;
+  onClearSecrets: () => void;
+}
+
+/** La planche enregistrée, et la révélation des succès qu'elle a pu débloquer. */
+function TableauCreatedView({
+  tableau,
+  secrets,
+  onReset,
+  onClearSecrets,
+}: TableauCreatedViewProps) {
+  return (
+    <>
+      <CreatedPanel tableau={tableau} onReset={onReset} />
+      {secrets.length > 0 ? <SecretRevealModal secrets={secrets} onClose={onClearSecrets} /> : null}
+    </>
+  );
+}
+
+interface TableauSlotStackProps {
+  selection: Selection;
+  alignment: TableauAlignment | null;
+  onOpen: (slot: TableauSlot) => void;
+  onRemove: (slot: TableauSlot) => void;
+}
+
+/** Les quatre emplacements dans l'ordre du GDD, chacun surmonté du sceau qui le lie. */
+function TableauSlotStack({ selection, alignment, onOpen, onRemove }: TableauSlotStackProps) {
+  return (
+    <>
+      {TABLEAU_SLOTS.map((slot, index) => {
+        const key = LINK_FOR_SLOT[slot];
+        const link =
+          key === undefined ? undefined : alignment?.breakdown.find((entry) => entry.key === key);
+
+        return (
+          <Fragment key={slot}>
+            {index === 0 ? null : <SlotSeal link={link} />}
+            <SlotRow
+              slot={slot}
+              card={selection[slot]}
+              onOpen={() => onOpen(slot)}
+              onRemove={() => onRemove(slot)}
+            />
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+interface TableauSaveSectionProps {
+  name: string;
+  onNameChange: (value: string) => void;
+  onSave: () => void;
+  complete: boolean;
+  isPending: boolean;
+  existing: boolean;
+  errorMessage: string | null;
+}
+
+/** Nom, enregistrement et retour d'erreur : la seule écriture de l'écran. */
+function TableauSaveSection({
+  name,
+  onNameChange,
+  onSave,
+  complete,
+  isPending,
+  existing,
+  errorMessage,
+}: TableauSaveSectionProps) {
+  return (
+    <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5">
+      <TextField
+        label={TABLEAU.nameLabel}
+        placeholder={TABLEAU.namePlaceholder}
+        value={name}
+        maxLength={80}
+        onChange={(event) => onNameChange(event.target.value)}
+        tone="dark"
+      />
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={!complete || isPending}
+        aria-busy={isPending || undefined}
+        className="inline-flex w-full items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {isPending ? 'Enregistrement…' : existing ? TABLEAU.update : TABLEAU.save}
+      </button>
+      <FormError message={errorMessage} />
+    </section>
   );
 }
 

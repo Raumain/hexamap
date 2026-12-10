@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [".docs/sessions/**", "packages/spec/fixtures/**"],
+  "ignoreFiles": ["apps/web/src/lib/import-status.ts"],
+  "ignoreDependencies": ["madge"],
+  "workspaces": {
+    "apps/web": {
+      "entry": ["src/main.tsx", "src/routes/**/*.tsx"]
+    },
+    "packages/db": {
+      "entry": ["migrations/**/*.ts"]
+    },
+    "packages/e2e": {
+      "entry": ["tests/**/*.spec.ts", "fixtures/*.ts"]
+    },
+    "packages/spec": {
+      "entry": ["src/**/*.spec.ts", "perf/**/*.spec.ts"]
+    },
+    "scripts/import": {
+      "entry": ["index.ts"]
+    },
+    ".": {
+      "entry": ["scripts/*.ts", "scripts/agents/dashboard.ts", ".opencode/plugin/*.ts"]
+    }
+  }
+}

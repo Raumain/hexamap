@@ -18,7 +18,7 @@ export interface UnlockedSecret {
   title?: string;
 }
 
-export interface SecretsView {
+interface SecretsView {
   secrets: UnlockedSecret[];
   /** Le libellé du titre actif, résolu par le serveur ; `null` si aucun. */
   activeTitle: string | null;
@@ -26,7 +26,7 @@ export interface SecretsView {
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class SecretsApiError extends Error {
+class SecretsApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -57,7 +57,7 @@ function throwSecretsError(value: unknown): never {
 
 export const secretsQueryKey = ['secrets'] as const;
 
-export async function fetchUnlockedSecrets(): Promise<SecretsView> {
+async function fetchUnlockedSecrets(): Promise<SecretsView> {
   const { data, error } = await api.api.v1.secrets.get();
   if (error) throwSecretsError(error);
   if (data && typeof data === 'object' && 'secrets' in data) {

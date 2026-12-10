@@ -44,9 +44,9 @@ function throwShareError(value: unknown): never {
   throw new AtlasApiError(FALLBACK_MESSAGE, null);
 }
 
-export const atlasShareQueryKey = ['atlas', 'share'] as const;
+const atlasShareQueryKey = ['atlas', 'share'] as const;
 
-export async function fetchAtlasShare(): Promise<AtlasShare> {
+async function fetchAtlasShare(): Promise<AtlasShare> {
   const { data, error } = await api.api.v1.atlas.share.get();
   if (error) throwShareError(error);
   if (data && typeof data === 'object' && 'counts' in data && 'regions' in data) {
@@ -169,7 +169,7 @@ function groupBody(group: MapGroup, tokens: ShareTokens): string {
  * sert (`pathD` / `viewBox`) ; la silhouette schématique ne prend sa place que
  * si le groupe n'a aucun tracé, comme dans la salle.
  */
-export function buildAtlasMapSvg(summary: AtlasSummary, tokens: ShareTokens): string {
+function buildAtlasMapSvg(summary: AtlasSummary, tokens: ShareTokens): string {
   const { metropole, overseas } = splitSummaryByFrame(summary);
   const strip = overseas.length > 0 ? SVG_OVERSEAS_STRIP : 0;
   const totalHeight = SVG_WIDTH + strip;

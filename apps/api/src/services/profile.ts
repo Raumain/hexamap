@@ -436,17 +436,9 @@ async function loadBestTableauSlots(
   return [slotAt(0), slotAt(1), slotAt(2), slotAt(3)];
 }
 
-/**
- * Meilleur tableau du joueur, recalculé avec les fonctions partagées de
- * `packages/shared/src/tableau.ts` : aucune formule n'est recopiée ici.
- * `null` quand le joueur n'a aucun tableau — un tableau troué reste rendu,
- * ses emplacements vides valant `null`.
- */
-async function loadBestTableau(
-  exec: Executor,
-  playerId: string,
-): Promise<PlayerBestTableau | null> {
-  const tableaux = await exec
+/** Les cinquante derniers tableaux du joueur, en liste blanche. */
+async function chargerTableauxCandidats(exec: Executor, playerId: string) {
+  return exec
     .selectFrom('tableaux')
     .select([
       'id',
@@ -460,11 +452,15 @@ async function loadBestTableau(
     .orderBy('created_at', 'desc')
     .limit(50)
     .execute();
+}
 
-  if (tableaux.length === 0) {
-    return null;
-  }
+type TableauCandidat = Awaited<ReturnType<typeof chargerTableauxCandidats>>[number];
 
+/** Les cartes de tous les candidats en une lecture, indexées par identifiant. */
+async function chargerCartesDesTableaux(
+  exec: Executor,
+  tableaux: TableauCandidat[],
+): Promise<Map<string, CardRow>> {
   const cardIds = [
     ...new Set(
       tableaux
@@ -487,90 +483,184 @@ async function loadBestTableau(
           .select(['id', 'category', 'ref_code', 'score'])
           .where('id', 'in', cardIds)
           .execute();
-  const cardsById = new Map(cards.map((card) => [card.id, card] as const));
+  return new Map(cards.map((card) => [card.id, card] as const));
+}
 
-  const selectionOf = (tableau: (typeof tableaux)[number]): SelectedCards => ({
+/** Les quatre positions d'un tableau, résolues depuis les cartes chargées. */
+function selectionDesCartes(
+  tableau: TableauCandidat,
+  cardsById: Map<string, CardRow>,
+): SelectedCards {
+  return {
     region: tableau.region_card_id ? (cardsById.get(tableau.region_card_id) ?? null) : null,
     departement: tableau.departement_card_id
       ? (cardsById.get(tableau.departement_card_id) ?? null)
       : null,
     commune: tableau.commune_card_id ? (cardsById.get(tableau.commune_card_id) ?? null) : null,
     rue: tableau.rue_card_id ? (cardsById.get(tableau.rue_card_id) ?? null) : null,
-  });
+  };
+}
 
-  const regions = new Set<string>();
-  const departements = new Set<string>();
-  const communes = new Set<string>();
-  const odonymes = new Set<string>();
-  const pairs: { commune: string; odonyme: string }[] = [];
+/** Les codes de référentiel à charger, une fois tous les candidats parcourus. */
+interface CodesReferentiels {
+  regions: Set<string>;
+  departements: Set<string>;
+  communes: Set<string>;
+  odonymes: Set<string>;
+  pairs: { commune: string; odonyme: string }[];
+}
+
+function collecterCodesReferentiels(
+  tableaux: TableauCandidat[],
+  cardsById: Map<string, CardRow>,
+): CodesReferentiels {
+  const codes: CodesReferentiels = {
+    regions: new Set<string>(),
+    departements: new Set<string>(),
+    communes: new Set<string>(),
+    odonymes: new Set<string>(),
+    pairs: [],
+  };
 
   for (const tableau of tableaux) {
-    const selection = selectionOf(tableau);
-    if (selection.region) regions.add(selection.region.ref_code);
-    if (selection.departement) departements.add(selection.departement.ref_code);
-    if (selection.commune) communes.add(selection.commune.ref_code);
-    if (selection.rue) odonymes.add(selection.rue.ref_code);
+    const selection = selectionDesCartes(tableau, cardsById);
+    if (selection.region) codes.regions.add(selection.region.ref_code);
+    if (selection.departement) codes.departements.add(selection.departement.ref_code);
+    if (selection.commune) codes.communes.add(selection.commune.ref_code);
+    if (selection.rue) codes.odonymes.add(selection.rue.ref_code);
     if (selection.commune && selection.rue) {
-      pairs.push({ commune: selection.commune.ref_code, odonyme: selection.rue.ref_code });
+      codes.pairs.push({ commune: selection.commune.ref_code, odonyme: selection.rue.ref_code });
     }
   }
 
-  const [regionRows, departementRows, communeRows, odonymeRows] = await Promise.all([
-    regions.size === 0
-      ? Promise.resolve([] as { code: string }[])
-      : exec
-          .selectFrom('ref_regions')
-          .select(['code'])
-          .where('code', 'in', [...regions])
-          .execute(),
-    departements.size === 0
-      ? Promise.resolve([] as { code_region: string; code: string }[])
-      : exec
-          .selectFrom('ref_departements')
-          .select(['code', 'code_region'])
-          .where('code', 'in', [...departements])
-          .execute(),
-    communes.size === 0
-      ? Promise.resolve([] as { code_insee: string; code_departement: string }[])
-      : exec
-          .selectFrom('ref_communes')
-          .select(['code_insee', 'code_departement'])
-          .where('code_insee', 'in', [...communes])
-          .execute(),
-    pairs.length === 0
-      ? Promise.resolve([] as { code_insee: string; odonyme_id: string }[])
-      : exec
-          .selectFrom('commune_odonymes')
-          .select(['code_insee', 'odonyme_id'])
-          .where('code_insee', 'in', [...new Set(pairs.map((pair) => pair.commune))])
-          .where('odonyme_id', 'in', [...odonymes])
-          .execute(),
-  ]);
+  return codes;
+}
 
-  const regionByCode = new Map(regionRows.map((row) => [row.code, row]));
-  const departementByCode = new Map(departementRows.map((row) => [row.code, row]));
-  const communeByInsee = new Map(communeRows.map((row) => [row.code_insee, row]));
+async function chargerRegions(exec: Executor, regions: Set<string>): Promise<{ code: string }[]> {
+  if (regions.size === 0) {
+    return [];
+  }
+  return exec
+    .selectFrom('ref_regions')
+    .select(['code'])
+    .where('code', 'in', [...regions])
+    .execute();
+}
+
+async function chargerDepartements(
+  exec: Executor,
+  departements: Set<string>,
+): Promise<{ code_region: string; code: string }[]> {
+  if (departements.size === 0) {
+    return [];
+  }
+  return exec
+    .selectFrom('ref_departements')
+    .select(['code', 'code_region'])
+    .where('code', 'in', [...departements])
+    .execute();
+}
+
+async function chargerCommunes(
+  exec: Executor,
+  communes: Set<string>,
+): Promise<{ code_insee: string; code_departement: string }[]> {
+  if (communes.size === 0) {
+    return [];
+  }
+  return exec
+    .selectFrom('ref_communes')
+    .select(['code_insee', 'code_departement'])
+    .where('code_insee', 'in', [...communes])
+    .execute();
+}
+
+async function chargerOdonymes(
+  exec: Executor,
+  codes: CodesReferentiels,
+): Promise<{ code_insee: string; odonyme_id: string }[]> {
+  if (codes.pairs.length === 0) {
+    return [];
+  }
+  return exec
+    .selectFrom('commune_odonymes')
+    .select(['code_insee', 'odonyme_id'])
+    .where('code_insee', 'in', [...new Set(codes.pairs.map((pair) => pair.commune))])
+    .where('odonyme_id', 'in', [...codes.odonymes])
+    .execute();
+}
+
+function grouperOdonymesParCommune(
+  rows: { code_insee: string; odonyme_id: string }[],
+): Map<string, CommuneOdonymeRef[]> {
   const odonymesByCommune = new Map<string, CommuneOdonymeRef[]>();
-  for (const row of odonymeRows) {
+  for (const row of rows) {
     const list = odonymesByCommune.get(row.code_insee) ?? [];
     list.push({ codeInsee: row.code_insee, odonymeId: row.odonyme_id });
     odonymesByCommune.set(row.code_insee, list);
   }
+  return odonymesByCommune;
+}
 
+/** Les référentiels des candidats, indexés par le code que porte chaque carte. */
+interface RéférentielsTableau {
+  regionByCode: Map<string, { code: string }>;
+  departementByCode: Map<string, { code_region: string; code: string }>;
+  communeByInsee: Map<string, { code_insee: string; code_departement: string }>;
+  odonymesByCommune: Map<string, CommuneOdonymeRef[]>;
+}
+
+async function chargerReferentiels(
+  exec: Executor,
+  codes: CodesReferentiels,
+): Promise<RéférentielsTableau> {
+  const [regionRows, departementRows, communeRows, odonymeRows] = await Promise.all([
+    chargerRegions(exec, codes.regions),
+    chargerDepartements(exec, codes.departements),
+    chargerCommunes(exec, codes.communes),
+    chargerOdonymes(exec, codes),
+  ]);
+
+  return {
+    regionByCode: new Map(regionRows.map((row) => [row.code, row])),
+    departementByCode: new Map(departementRows.map((row) => [row.code, row])),
+    communeByInsee: new Map(communeRows.map((row) => [row.code_insee, row])),
+    odonymesByCommune: grouperOdonymesParCommune(odonymeRows),
+  };
+}
+
+function geographieDeSelection(
+  selection: SelectedCards,
+  referentiels: RéférentielsTableau,
+): TableauGeography {
+  return buildGeography(selection, {
+    region: selection.region
+      ? (referentiels.regionByCode.get(selection.region.ref_code) ?? null)
+      : null,
+    departement: selection.departement
+      ? (referentiels.departementByCode.get(selection.departement.ref_code) ?? null)
+      : null,
+    commune: selection.commune
+      ? (referentiels.communeByInsee.get(selection.commune.ref_code) ?? null)
+      : null,
+    odonymes: selection.commune
+      ? (referentiels.odonymesByCommune.get(selection.commune.ref_code) ?? [])
+      : [],
+  });
+}
+
+function meilleurTableau(
+  tableaux: TableauCandidat[],
+  cardsById: Map<string, CardRow>,
+  referentiels: RéférentielsTableau,
+): Omit<PlayerBestTableau, 'slots'> | null {
   let best: Omit<PlayerBestTableau, 'slots'> | null = null;
 
   for (const tableau of tableaux) {
-    const selection = selectionOf(tableau);
+    const selection = selectionDesCartes(tableau, cardsById);
     // Un tableau troué reste candidat : un emplacement vide vaut 0 et abaisse
     // le multiplicateur, donc un tableau complet gagne toujours.
-    const geography = buildGeography(selection, {
-      region: selection.region ? (regionByCode.get(selection.region.ref_code) ?? null) : null,
-      departement: selection.departement
-        ? (departementByCode.get(selection.departement.ref_code) ?? null)
-        : null,
-      commune: selection.commune ? (communeByInsee.get(selection.commune.ref_code) ?? null) : null,
-      odonymes: selection.commune ? (odonymesByCommune.get(selection.commune.ref_code) ?? []) : [],
-    });
+    const geography = geographieDeSelection(selection, referentiels);
 
     const evaluation = evaluateTableau(
       {
@@ -592,6 +682,32 @@ async function loadBestTableau(
       };
     }
   }
+
+  return best;
+}
+
+/**
+ * Meilleur tableau du joueur, recalculé avec les fonctions partagées de
+ * `packages/shared/src/tableau.ts` : aucune formule n'est recopiée ici.
+ * `null` quand le joueur n'a aucun tableau — un tableau troué reste rendu,
+ * ses emplacements vides valant `null`.
+ */
+async function loadBestTableau(
+  exec: Executor,
+  playerId: string,
+): Promise<PlayerBestTableau | null> {
+  const tableaux = await chargerTableauxCandidats(exec, playerId);
+
+  if (tableaux.length === 0) {
+    return null;
+  }
+
+  const cardsById = await chargerCartesDesTableaux(exec, tableaux);
+  const referentiels = await chargerReferentiels(
+    exec,
+    collecterCodesReferentiels(tableaux, cardsById),
+  );
+  const best = meilleurTableau(tableaux, cardsById, referentiels);
 
   if (!best) {
     return null;

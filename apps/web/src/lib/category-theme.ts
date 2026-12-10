@@ -37,4 +37,4 @@ export const CATEGORY_META: Record<Category, CategoryMeta> = {
   },
 };
 
-export const categoryLabel = (category: Category): string => CATEGORY_META[category].label;
+const _categoryLabel = (category: Category): string => CATEGORY_META[category].label;

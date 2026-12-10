@@ -3,12 +3,12 @@ import { app } from '@hexamap/api/app';
 import { type createDb, sql } from '@hexamap/db';
 import type { AtlasSummary } from '@hexamap/shared';
 
-export const baseUrl = 'http://localhost:3000';
-export const origin = 'http://localhost:5174';
+const baseUrl = 'http://localhost:3000';
+const origin = 'http://localhost:5174';
 
 export type SpecDb = ReturnType<typeof createDb>;
 
-export interface AtlasSeeded {
+interface AtlasSeeded {
   regionCode: string;
   regionPathCode: string;
   departementCode: string;

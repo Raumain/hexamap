@@ -315,18 +315,36 @@ test.describe('atlas-share — 390 px', () => {
     // Aucun texte visible ne descend sous la lisibilité plancher.
     const offenders = await dialog.evaluate((node) => {
       const skipped = new Set(['SCRIPT', 'STYLE', 'SVG', 'PATH', 'TITLE', 'DESC']);
-      const tooSmall: string[] = [];
-      for (const element of Array.from(node.querySelectorAll('*'))) {
-        if (skipped.has(element.tagName)) continue;
-        const ownText = Array.from(element.childNodes)
+
+      // Texte porté en propre par le nœud, hors descendants.
+      const ownTextOf = (element: Element): string =>
+        Array.from(element.childNodes)
           .filter((child) => child.nodeType === Node.TEXT_NODE)
           .map((child) => (child.textContent ?? '').trim())
           .join('');
-        if (ownText === '') continue;
-        if (element.getClientRects().length === 0) continue;
+
+      // Taille du texte porté en propre par le nœud, ou null s'il n'en porte
+      // pas ou ne rend rien.
+      const visibleSizeOf = (element: Element): number | null => {
+        if (ownTextOf(element) === '') return null;
+        if (element.getClientRects().length === 0) return null;
         const size = Number.parseFloat(getComputedStyle(element).fontSize);
-        if (!Number.isFinite(size)) continue;
-        if (size < 10) tooSmall.push(`${element.tagName} à ${size} px`);
+        return Number.isFinite(size) ? size : null;
+      };
+
+      // Étiquette du texte trop petit, ou null si le nœud n'en porte pas.
+      const tooSmallLabel = (element: Element): string | null => {
+        const size = visibleSizeOf(element);
+        if (size === null) return null;
+        if (size >= 10) return null;
+        return `${element.tagName} à ${size} px`;
+      };
+
+      const tooSmall: string[] = [];
+      for (const element of Array.from(node.querySelectorAll('*'))) {
+        if (skipped.has(element.tagName)) continue;
+        const label = tooSmallLabel(element);
+        if (label !== null) tooSmall.push(label);
       }
       return tooSmall;
     });

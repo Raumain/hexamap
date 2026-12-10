@@ -398,46 +398,76 @@ interface PlaceBlock {
   value: string;
 }
 
+type CardDetailFields = CardDetail['detail'];
+
+function blocPopulation(detail: CardDetailFields): PlaceBlock | null {
+  if (detail.population === null) {
+    return null;
+  }
+
+  return {
+    label: CARD_DETAIL.populationLabel,
+    value: `${scoreFormatter.format(detail.population)} hab.`,
+  };
+}
+
+function blocDepartement(detail: CardDetailFields): PlaceBlock | null {
+  if (detail.codeDepartement === null && detail.nomDepartement === null) {
+    return null;
+  }
+
+  const nom = detail.nomDepartement ?? detail.codeDepartement ?? '—';
+  const code = detail.nomDepartement !== null ? detail.codeDepartement : null;
+
+  return {
+    label: CARD_DETAIL.departementLabel,
+    value: code === null || code === nom ? nom : `${nom} (${code})`,
+  };
+}
+
+function blocRegion(detail: CardDetailFields): PlaceBlock | null {
+  if (detail.nomRegion === null) {
+    return null;
+  }
+
+  return { label: CARD_DETAIL.regionLabel, value: detail.nomRegion };
+}
+
+function blocDecalageRue(card: CardDetail, detail: CardDetailFields): PlaceBlock | null {
+  if (card.category !== 'RUE' || detail.nbCommunes === null) {
+    return null;
+  }
+
+  const count = scoreFormatter.format(detail.nbCommunes);
+
+  return {
+    label: CARD_DETAIL.occurrencesLabel,
+    value: detail.nbCommunes === 1 ? `${count} commune` : `${count} communes`,
+  };
+}
+
+function blocCoordonnees(detail: CardDetailFields): PlaceBlock | null {
+  if (detail.latitude === null || detail.longitude === null) {
+    return null;
+  }
+
+  return {
+    label: CARD_DETAIL.coordinatesLabel,
+    value: `${coordinateFormatter.format(detail.latitude)}°, ${coordinateFormatter.format(detail.longitude)}°`,
+  };
+}
+
 function placeBlocks(card: CardDetail): PlaceBlock[] {
   const { detail } = card;
-  const blocks: PlaceBlock[] = [];
+  const blocs = [
+    blocPopulation(detail),
+    blocDepartement(detail),
+    blocRegion(detail),
+    blocDecalageRue(card, detail),
+    blocCoordonnees(detail),
+  ];
 
-  if (detail.population !== null) {
-    blocks.push({
-      label: CARD_DETAIL.populationLabel,
-      value: `${scoreFormatter.format(detail.population)} hab.`,
-    });
-  }
-
-  if (detail.codeDepartement !== null || detail.nomDepartement !== null) {
-    const nom = detail.nomDepartement ?? detail.codeDepartement ?? '—';
-    const code = detail.nomDepartement !== null ? detail.codeDepartement : null;
-    blocks.push({
-      label: CARD_DETAIL.departementLabel,
-      value: code === null || code === nom ? nom : `${nom} (${code})`,
-    });
-  }
-
-  if (detail.nomRegion !== null) {
-    blocks.push({ label: CARD_DETAIL.regionLabel, value: detail.nomRegion });
-  }
-
-  if (card.category === 'RUE' && detail.nbCommunes !== null) {
-    const count = scoreFormatter.format(detail.nbCommunes);
-    blocks.push({
-      label: CARD_DETAIL.occurrencesLabel,
-      value: detail.nbCommunes === 1 ? `${count} commune` : `${count} communes`,
-    });
-  }
-
-  if (detail.latitude !== null && detail.longitude !== null) {
-    blocks.push({
-      label: CARD_DETAIL.coordinatesLabel,
-      value: `${coordinateFormatter.format(detail.latitude)}°, ${coordinateFormatter.format(detail.longitude)}°`,
-    });
-  }
-
-  return blocks;
+  return blocs.filter((bloc): bloc is PlaceBlock => bloc !== null);
 }
 
 function PlaceSheet({ card }: { card: CardDetail }) {

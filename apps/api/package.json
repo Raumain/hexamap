@@ -33,7 +33,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/web-push": "^3.6.4",
-    "kysely-codegen": "^0.20.0"
+    "@types/web-push": "^3.6.4"
   }
 }

@@ -97,230 +97,393 @@ const cacheControlFor = (relative: string): string => {
 
 type FetchHandler = (request: Request) => Response | Promise<Response>;
 
-export const webRoutes = (root: string, authHandler?: FetchHandler) =>
-  new Elysia({ name: 'routes.web' }).get('/*', async ({ params, set, headers, request }) => {
-    const relative = params['*'] ?? '';
+type ServedFile = ReturnType<typeof Bun.file>;
 
-    // Better Auth est monté par `app.mount(auth.handler)` : Elysia l'enregistre
-    // comme une route `ALL /*`, qu'une route `GET /*` — plus spécifique par la
-    // méthode — masque. Les lectures de session (`GET /api/auth/get-session`)
-    // seraient donc interceptées par le repli SPA : on les lui rend ici.
-    if (authHandler && (relative === 'api/auth' || relative.startsWith('api/auth/'))) {
-      return authHandler(request);
-    }
+type RequestHeaders = Record<string, string | undefined>;
 
-    // Les autres préfixes de l'API ne retombent jamais sur la coquille SPA : une
-    // route inconnue sous `/api` ou `/blasons` doit répondre JSON.
-    if (relative === 'api' || relative.startsWith('api/') || relative.startsWith('blasons/')) {
-      set.status = 404;
-      return notFound;
-    }
+// `Vary` déjà posé par un autre greffon (le CORS) : seule une valeur textuelle
+// est exploitable, toute autre forme est ignorée.
+const varyString = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-    // Même garde que `routes/blasons.ts` : refus de `..`, backslash, chemin
-    // absolu, segment vide ou `.`. La racine du site (`''`) reste valide et
-    // désigne `index.html`. Une extension explicite hors liste blanche est
-    // refusée : seuls les chemins sans extension relèvent du routage SPA.
-    const isRoot = relative === '';
-    const segments = isRoot ? [] : relative.split('/');
-    const extension = isRoot ? 'html' : extensionOf(relative);
+const isAuthPath = (relative: string): boolean =>
+  relative === 'api/auth' || relative.startsWith('api/auth/');
 
-    if (
-      !isRoot &&
-      (relative.includes('..') ||
-        relative.includes('\\') ||
-        relative.startsWith('/') ||
-        segments.includes('') ||
-        segments.includes('.') ||
-        SYSTEM_ROOTS.has(segments[0] ?? '') ||
-        (extension !== '' && CONTENT_TYPES[extension] === undefined))
-    ) {
-      set.status = 404;
-      return notFound;
-    }
+const isApiPath = (relative: string): boolean =>
+  relative === 'api' || relative.startsWith('api/') || relative.startsWith('blasons/');
 
-    // CHEMIN EXPLICITE : seule une extension de la liste blanche est servie, et
-    // seulement si le fichier existe réellement sous `root`.
-    const absolute = resolve(root, isRoot ? 'index.html' : relative);
-    if (absolute !== root && !absolute.startsWith(`${root}/`)) {
-      set.status = 404;
-      return notFound;
-    }
+// Même garde que `routes/blasons.ts` : refus de `..`, backslash, chemin
+// absolu, segment vide ou `.`. La racine du site (`''`) reste valide et
+// désigne `index.html`. Une extension explicite hors liste blanche est
+// refusée : seuls les chemins sans extension relèvent du routage SPA.
+const isForbiddenPath = (relative: string, segments: string[], extension: string): boolean => {
+  if (relative === '') {
+    return false;
+  }
+  return (
+    relative.includes('..') ||
+    relative.includes('\\') ||
+    relative.startsWith('/') ||
+    segments.includes('') ||
+    segments.includes('.') ||
+    SYSTEM_ROOTS.has(segments[0] ?? '') ||
+    (extension !== '' && CONTENT_TYPES[extension] === undefined)
+  );
+};
 
-    const contentType = CONTENT_TYPES[extension];
-    if (!isRoot && extension !== '' && contentType !== undefined) {
-      const file = Bun.file(absolute);
-      if (await file.exists()) {
-        // Validateur faible : identité, gzip et br sont trois représentations
-        // sémantiquement équivalentes de la même ressource. Un validateur fort
-        // ne désignerait qu'une seule d'entre elles.
-        const etag = `W/"${file.size}-${file.lastModified}"`;
-        const currentVary = set.headers.Vary;
-        const vary = appendVary(
-          typeof currentVary === 'string' ? currentVary : null,
-          'accept-encoding',
-        );
+// Rend `null` quand le chemin résolu sort de `root` : une remontée `..` résiduelle
+// ne doit jamais atteindre un fichier du système.
+const safeResolve = (root: string, relative: string): string | null => {
+  const absolute = resolve(root, relative);
+  if (absolute !== root && !absolute.startsWith(`${root}/`)) {
+    return null;
+  }
+  return absolute;
+};
 
-        if (headers['if-none-match'] === etag) {
-          return new Response(null, {
-            status: 304,
-            headers: { ...SECURITY_HEADERS, ETag: etag, Vary: vary },
-          });
-        }
+type ExplicitAssetArgs = {
+  absolute: string;
+  relative: string;
+  isRoot: boolean;
+  extension: string;
+  headers: RequestHeaders;
+  method: string;
+  currentVary: unknown;
+};
 
-        // Une réponse HEAD n'a pas de corps : rien à encoder. La branche
-        // compressée retourne AVANT toute écriture dans `set.headers`, sinon
-        // Elysia fusionnerait la longueur non compressée par-dessus.
-        const encoding =
-          request.method === 'HEAD' ? null : negotiateEncoding(headers['accept-encoding'] ?? null);
+type AssetResult =
+  | { kind: 'response'; response: Response }
+  | { kind: 'stream'; file: ServedFile; contentType: string; etag: string; vary: string }
+  | { kind: 'notFound' }
+  | { kind: 'missing' };
 
-        if (encoding && isCompressibleType(contentType) && file.size >= COMPRESSION_MIN_BYTES) {
-          // CORS reflète l'origine et pose `Vary: Origin` dans son propre
-          // onAfterHandle, qui n'atteint pas une Response construite ici : la
-          // dimension est réintégrée explicitement, sans quoi un cache partagé
-          // servirait la variante d'une origine à une autre.
-          const varyWithOrigin = appendVary(
-            typeof currentVary === 'string' ? currentVary : null,
-            'origin',
-          );
-          const compressedVary = appendVary(varyWithOrigin, 'accept-encoding');
+/*
+ * Sert un fichier de la liste blanche qui existe réellement : validateur faible,
+ * 304, négociation d'encodage, puis soit une Response complète (compressée),
+ * soit les en-têtes que l'appelant pose sur le flux rendu.
+ */
+function serveFoundAsset(
+  args: ExplicitAssetArgs,
+  contentType: string,
+  file: ServedFile,
+): AssetResult {
+  // Validateur faible : identité, gzip et br sont trois représentations
+  // sémantiquement équivalentes de la même ressource. Un validateur fort
+  // ne désignerait qu'une seule d'entre elles.
+  const etag = `W/"${file.size}-${file.lastModified}"`;
+  const vary = appendVary(varyString(args.currentVary), 'accept-encoding');
 
-          const body = cachedCompression(
-            compressionCacheKey(absolute, file.size, file.lastModified, encoding),
-            () => compressBytes(new Uint8Array(readFileSync(absolute)), encoding),
-          );
+  if (args.headers['if-none-match'] === etag) {
+    return {
+      kind: 'response',
+      response: new Response(null, {
+        status: 304,
+        headers: { ...SECURITY_HEADERS, ETag: etag, Vary: vary },
+      }),
+    };
+  }
 
-          return new Response(body, {
-            status: 200,
-            headers: {
-              ...SECURITY_HEADERS,
-              'Content-Type': contentType,
-              'Cache-Control': cacheControlFor(relative),
-              ETag: etag,
-              'Content-Encoding': encoding,
-              Vary: compressedVary,
-              'Content-Length': String(body.byteLength),
-            },
-          });
-        }
+  // Une réponse HEAD n'a pas de corps : rien à encoder. La branche
+  // compressée retourne AVANT toute écriture dans `set.headers`, sinon
+  // Elysia fusionnerait la longueur non compressée par-dessus.
+  const encoding =
+    args.method === 'HEAD' ? null : negotiateEncoding(args.headers['accept-encoding'] ?? null);
 
-        set.headers['Content-Type'] = contentType;
-        set.headers['Cache-Control'] = cacheControlFor(relative);
-        // Longueur explicite : la réponse est un flux, dont la taille n'est pas
-        // déduite automatiquement par `app.handle`.
-        set.headers['Content-Length'] = String(file.size);
-        set.headers.ETag = etag;
-        set.headers.Vary = vary;
-        for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-          set.headers[key] = value;
-        }
-        return file;
-      }
-    }
+  const stream: AssetResult = { kind: 'stream', file, contentType, etag, vary };
+  if (encoding === null || !isCompressibleType(contentType)) {
+    return stream;
+  }
+  if (file.size < COMPRESSION_MIN_BYTES) {
+    return stream;
+  }
 
+  // CORS reflète l'origine et pose `Vary: Origin` dans son propre
+  // onAfterHandle, qui n'atteint pas une Response construite ici : la
+  // dimension est réintégrée explicitement, sans quoi un cache partagé
+  // servirait la variante d'une origine à une autre.
+  const varyWithOrigin = appendVary(varyString(args.currentVary), 'origin');
+  const compressedVary = appendVary(varyWithOrigin, 'accept-encoding');
+
+  const body = cachedCompression(
+    compressionCacheKey(args.absolute, file.size, file.lastModified, encoding),
+    () => compressBytes(new Uint8Array(readFileSync(args.absolute)), encoding),
+  );
+
+  return {
+    kind: 'response',
+    response: new Response(body, {
+      status: 200,
+      headers: {
+        ...SECURITY_HEADERS,
+        'Content-Type': contentType,
+        'Cache-Control': cacheControlFor(args.relative),
+        ETag: etag,
+        'Content-Encoding': encoding,
+        Vary: compressedVary,
+        'Content-Length': String(body.byteLength),
+      },
+    }),
+  };
+}
+
+/*
+ * CHEMIN EXPLICITE : seule une extension de la liste blanche est servie, et
+ * seulement si le fichier existe réellement sous `root`.
+ */
+async function serveExplicitAsset(args: ExplicitAssetArgs): Promise<AssetResult> {
+  const contentType = CONTENT_TYPES[args.extension];
+  if (args.isRoot || contentType === undefined) {
+    return { kind: 'missing' };
+  }
+
+  const file = Bun.file(args.absolute);
+  if (!(await file.exists())) {
     // Une extension de la liste blanche désigne un fichier réel : si le fichier
     // n'existe pas, la ressource est absente. Le repli SPA ne doit jamais la
     // couvrir — un chunk périmé répondrait 200 en `text/html`, et le navigateur
     // échouerait sur `Unexpected token '<'`.
-    if (!isRoot && contentType !== undefined) {
-      set.status = 404;
-      return notFound;
-    }
+    return { kind: 'notFound' };
+  }
 
-    // REPLI SPA : toute route cliente inconnue reçoit `index.html`. Si le build
-    // n'est pas présent, on répond 404 plutôt que de laisser Elysia lever.
-    const indexAbsolute = resolve(root, 'index.html');
-    const indexFile = Bun.file(indexAbsolute);
-    if (!(await indexFile.exists())) {
-      set.status = 404;
-      return notFound;
-    }
+  return serveFoundAsset(args, contentType, file);
+}
 
-    // Le document servi dépend du chemin : titre, description, canonique, Open
-    // Graph et JSON-LD sont injectés depuis la table SEO partagée. Le fichier
-    // statique reste le repli de marque du build, mais ce n'est pas lui qui part.
-    const pathname = isRoot ? '/' : `/${relative}`;
-    // Une page géographique porte un titre qui vient de la base : il est résolu
-    // avant l'injection, avec un index de dix minutes. Ailleurs, la table
-    // partagée décide — `undefined` la laisse faire.
-    const geoPage = await geoSeoPage(pathname);
-    const html = injectSeoHead(await indexFile.text(), pathname, {
-      origin: env.PUBLIC_ORIGIN,
-      googleVerification: env.GOOGLE_SITE_VERIFICATION,
-      bingVerification: env.BING_SITE_VERIFICATION,
-      page: geoPage ?? undefined,
+type SpaFallbackArgs = {
+  root: string;
+  relative: string;
+  isRoot: boolean;
+  headers: RequestHeaders;
+  method: string;
+  currentVary: unknown;
+};
+
+/*
+ * REPLI SPA : toute route cliente inconnue reçoit `index.html`. Si le build
+ * n'est pas présent, on répond 404 plutôt que de laisser Elysia lever : c'est
+ * `null` que l'appelant traduit en 404.
+ */
+async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null> {
+  const indexAbsolute = resolve(args.root, 'index.html');
+  const indexFile = Bun.file(indexAbsolute);
+  if (!(await indexFile.exists())) {
+    return null;
+  }
+
+  // Le document servi dépend du chemin : titre, description, canonique, Open
+  // Graph et JSON-LD sont injectés depuis la table SEO partagée. Le fichier
+  // statique reste le repli de marque du build, mais ce n'est pas lui qui part.
+  const pathname = args.isRoot ? '/' : `/${args.relative}`;
+  // Une page géographique porte un titre qui vient de la base : il est résolu
+  // avant l'injection, avec un index de dix minutes. Ailleurs, la table
+  // partagée décide — `undefined` la laisse faire.
+  const geoPage = await geoSeoPage(pathname);
+  const html = injectSeoHead(await indexFile.text(), pathname, {
+    origin: env.PUBLIC_ORIGIN,
+    googleVerification: env.GOOGLE_SITE_VERIFICATION,
+    bingVerification: env.BING_SITE_VERIFICATION,
+    page: geoPage ?? undefined,
+  });
+  const htmlBytes = new TextEncoder().encode(html);
+
+  // L'ETag porte le chemin (voir `spaFallbackEtag`) : un validateur partagé
+  // entre deux pages ferait servir la mauvaise sur un `If-None-Match`.
+  const indexEtag = spaFallbackEtag(indexFile.size, indexFile.lastModified, pathname);
+  const indexVary = appendVary(varyString(args.currentVary), 'accept-encoding');
+
+  if (args.headers['if-none-match'] === indexEtag) {
+    return new Response(null, {
+      status: 304,
+      headers: { ...SECURITY_HEADERS, ETag: indexEtag, Vary: indexVary },
     });
-    const htmlBytes = new TextEncoder().encode(html);
+  }
 
-    // L'ETag porte le chemin (voir `spaFallbackEtag`) : un validateur partagé
-    // entre deux pages ferait servir la mauvaise sur un `If-None-Match`.
-    const indexEtag = spaFallbackEtag(indexFile.size, indexFile.lastModified, pathname);
-    const currentIndexVary = set.headers.Vary;
-    const indexVary = appendVary(
-      typeof currentIndexVary === 'string' ? currentIndexVary : null,
-      'accept-encoding',
-    );
+  const indexEncoding =
+    args.method === 'HEAD' ? null : negotiateEncoding(args.headers['accept-encoding'] ?? null);
 
-    if (headers['if-none-match'] === indexEtag) {
-      return new Response(null, {
-        status: 304,
-        headers: { ...SECURITY_HEADERS, ETag: indexEtag, Vary: indexVary },
-      });
-    }
+  if (
+    indexEncoding &&
+    isCompressibleType(HTML_TYPE) &&
+    htmlBytes.byteLength >= COMPRESSION_MIN_BYTES
+  ) {
+    // Même raison que pour les assets : `Vary: Origin` du CORS n'atteint pas
+    // cette Response, la dimension est donc réintégrée ici.
+    const indexVaryWithOrigin = appendVary(varyString(args.currentVary), 'origin');
+    const indexCompressedVary = appendVary(indexVaryWithOrigin, 'accept-encoding');
 
-    const indexEncoding =
-      request.method === 'HEAD' ? null : negotiateEncoding(headers['accept-encoding'] ?? null);
+    // La clé de cache porte le chemin : deux pages partagent le même fichier,
+    // la même taille, le même mtime et le même encodage, mais pas le même
+    // corps. Sans le chemin, le cache servirait la page A pour la page B.
+    const cacheKey = `${compressionCacheKey(
+      indexAbsolute,
+      indexFile.size,
+      indexFile.lastModified,
+      indexEncoding,
+    )}\0${pathname}`;
 
-    if (
-      indexEncoding &&
-      isCompressibleType(HTML_TYPE) &&
-      htmlBytes.byteLength >= COMPRESSION_MIN_BYTES
-    ) {
-      // Même raison que pour les assets : `Vary: Origin` du CORS n'atteint pas
-      // cette Response, la dimension est donc réintégrée ici.
-      const indexVaryWithOrigin = appendVary(
-        typeof currentIndexVary === 'string' ? currentIndexVary : null,
-        'origin',
-      );
-      const indexCompressedVary = appendVary(indexVaryWithOrigin, 'accept-encoding');
+    const body = cachedCompression(cacheKey, () => compressBytes(htmlBytes, indexEncoding));
 
-      // La clé de cache porte le chemin : deux pages partagent le même fichier,
-      // la même taille, le même mtime et le même encodage, mais pas le même
-      // corps. Sans le chemin, le cache servirait la page A pour la page B.
-      const cacheKey = `${compressionCacheKey(
-        indexAbsolute,
-        indexFile.size,
-        indexFile.lastModified,
-        indexEncoding,
-      )}\0${pathname}`;
-
-      const body = cachedCompression(cacheKey, () => compressBytes(htmlBytes, indexEncoding));
-
-      return new Response(body, {
-        status: 200,
-        headers: {
-          ...SECURITY_HEADERS,
-          'Content-Type': HTML_TYPE,
-          'Cache-Control': cacheControlFor('index.html'),
-          ETag: indexEtag,
-          'Content-Encoding': indexEncoding,
-          Vary: indexCompressedVary,
-          'Content-Length': String(body.byteLength),
-        },
-      });
-    }
-
-    const identityHeaders: Record<string, string> = {
-      ...SECURITY_HEADERS,
-      'Content-Type': HTML_TYPE,
-      'Cache-Control': cacheControlFor('index.html'),
-      ETag: indexEtag,
-      Vary: indexVary,
-      'Content-Length': String(htmlBytes.byteLength),
-    };
-
-    // Une réponse HEAD annonce la longueur et les métadonnées, jamais le corps.
-    return new Response(request.method === 'HEAD' ? null : htmlBytes, {
+    return new Response(body, {
       status: 200,
-      headers: identityHeaders,
+      headers: {
+        ...SECURITY_HEADERS,
+        'Content-Type': HTML_TYPE,
+        'Cache-Control': cacheControlFor('index.html'),
+        ETag: indexEtag,
+        'Content-Encoding': indexEncoding,
+        Vary: indexCompressedVary,
+        'Content-Length': String(body.byteLength),
+      },
     });
+  }
+
+  const identityHeaders: Record<string, string> = {
+    ...SECURITY_HEADERS,
+    'Content-Type': HTML_TYPE,
+    'Cache-Control': cacheControlFor('index.html'),
+    ETag: indexEtag,
+    Vary: indexVary,
+    'Content-Length': String(htmlBytes.byteLength),
+  };
+
+  // Une réponse HEAD annonce la longueur et les métadonnées, jamais le corps.
+  return new Response(args.method === 'HEAD' ? null : htmlBytes, {
+    status: 200,
+    headers: identityHeaders,
+  });
+}
+
+type WebOutcome =
+  | { kind: 'response'; response: Response }
+  | { kind: 'stream'; file: ServedFile; contentType: string; etag: string; vary: string }
+  | { kind: 'notFound' };
+
+type WebRouteArgs = {
+  root: string;
+  relative: string;
+  isRoot: boolean;
+  headers: RequestHeaders;
+  method: string;
+  currentVary: unknown;
+  request: Request;
+  authHandler?: FetchHandler;
+};
+
+// Un `missing` d'asset n'est pas une décision : c'est le repli SPA qui tranche.
+const asWebOutcome = (asset: AssetResult): WebOutcome | null => {
+  if (asset.kind === 'missing') {
+    return null;
+  }
+  if (asset.kind === 'response') {
+    return { kind: 'response', response: asset.response };
+  }
+  if (asset.kind === 'stream') {
+    return {
+      kind: 'stream',
+      file: asset.file,
+      contentType: asset.contentType,
+      etag: asset.etag,
+      vary: asset.vary,
+    };
+  }
+  return { kind: 'notFound' };
+};
+
+async function assetThenSpa(
+  args: WebRouteArgs,
+  absolute: string,
+  extension: string,
+): Promise<WebOutcome> {
+  const asset = await serveExplicitAsset({
+    absolute,
+    relative: args.relative,
+    isRoot: args.isRoot,
+    extension,
+    headers: args.headers,
+    method: args.method,
+    currentVary: args.currentVary,
+  });
+  const outcome = asWebOutcome(asset);
+  if (outcome !== null) {
+    return outcome;
+  }
+
+  const spa = await serveSpaFallback({
+    root: args.root,
+    relative: args.relative,
+    isRoot: args.isRoot,
+    headers: args.headers,
+    method: args.method,
+    currentVary: args.currentVary,
+  });
+  if (spa === null) {
+    return { kind: 'notFound' };
+  }
+  return { kind: 'response', response: spa };
+}
+
+async function routeWeb(args: WebRouteArgs): Promise<WebOutcome> {
+  const { relative } = args;
+
+  // Better Auth est monté par `app.mount(auth.handler)` : Elysia l'enregistre
+  // comme une route `ALL /*`, qu'une route `GET /*` — plus spécifique par la
+  // méthode — masque. Les lectures de session (`GET /api/auth/get-session`)
+  // seraient donc interceptées par le repli SPA : on les lui rend ici.
+  if (args.authHandler && isAuthPath(relative)) {
+    return { kind: 'response', response: await args.authHandler(args.request) };
+  }
+
+  // Les autres préfixes de l'API ne retombent jamais sur la coquille SPA : une
+  // route inconnue sous `/api` ou `/blasons` doit répondre JSON.
+  if (isApiPath(relative)) {
+    return { kind: 'notFound' };
+  }
+
+  const segments = args.isRoot ? [] : relative.split('/');
+  const extension = args.isRoot ? 'html' : extensionOf(relative);
+
+  if (isForbiddenPath(relative, segments, extension)) {
+    return { kind: 'notFound' };
+  }
+
+  const absolute = safeResolve(args.root, args.isRoot ? 'index.html' : relative);
+  if (absolute === null) {
+    return { kind: 'notFound' };
+  }
+
+  return assetThenSpa(args, absolute, extension);
+}
+
+export const webRoutes = (root: string, authHandler?: FetchHandler) =>
+  new Elysia({ name: 'routes.web' }).get('/*', async ({ params, set, headers, request }) => {
+    const relative = params['*'] ?? '';
+    const outcome = await routeWeb({
+      root,
+      relative,
+      isRoot: relative === '',
+      headers,
+      method: request.method,
+      currentVary: set.headers.Vary,
+      request,
+      authHandler,
+    });
+
+    if (outcome.kind === 'notFound') {
+      set.status = 404;
+      return notFound;
+    }
+
+    if (outcome.kind === 'response') {
+      return outcome.response;
+    }
+
+    Object.assign(set.headers, {
+      'Content-Type': outcome.contentType,
+      'Cache-Control': cacheControlFor(relative),
+      // Longueur explicite : la réponse est un flux, dont la taille n'est pas
+      // déduite automatiquement par `app.handle`.
+      'Content-Length': String(outcome.file.size),
+      ETag: outcome.etag,
+      Vary: outcome.vary,
+      ...SECURITY_HEADERS,
+    });
+    return outcome.file;
   });

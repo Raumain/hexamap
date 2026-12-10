@@ -14,7 +14,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class TableauApiError extends Error {
+class TableauApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -57,7 +57,7 @@ export interface TableauPreview {
   complete: boolean;
 }
 
-export interface TableauSlotCard {
+interface TableauSlotCard {
   id: string;
   category: Category;
   refCode: string;
@@ -68,7 +68,7 @@ export interface TableauSlotCard {
   slot: TableauSlot;
 }
 
-export interface TableauEligibility {
+interface TableauEligibility {
   eligible: boolean;
   retryFromPeriod: string | null;
 }
@@ -98,7 +98,7 @@ export interface CreateTableauInput {
   rueCardId: string;
 }
 
-export function tableauPreviewQueryKey(ids: TableauPreviewIds) {
+function tableauPreviewQueryKey(ids: TableauPreviewIds) {
   return [
     'tableaux',
     'preview',
@@ -109,7 +109,7 @@ export function tableauPreviewQueryKey(ids: TableauPreviewIds) {
   ] as const;
 }
 
-export function selectionToPreviewIds(
+function selectionToPreviewIds(
   selection: Partial<Record<TableauSlot, CollectionCard>>,
 ): TableauPreviewIds {
   return {
@@ -120,7 +120,7 @@ export function selectionToPreviewIds(
   };
 }
 
-export async function fetchTableauPreview(ids: TableauPreviewIds): Promise<TableauPreview> {
+async function fetchTableauPreview(ids: TableauPreviewIds): Promise<TableauPreview> {
   const { data, error } = await api.api.v1.tableaux.preview.get({
     query: {
       regionCardId: ids.regionCardId ?? undefined,
@@ -161,14 +161,14 @@ export interface TableauCandidates {
 }
 
 /** Emplacement → champ d'identifiant correspondant dans `TableauPreviewIds`. */
-export const SLOT_CARD_ID_KEYS: Record<TableauSlot, keyof TableauPreviewIds> = {
+const SLOT_CARD_ID_KEYS: Record<TableauSlot, keyof TableauPreviewIds> = {
   REGION: 'regionCardId',
   DEPARTEMENT: 'departementCardId',
   COMMUNE: 'communeCardId',
   RUE: 'rueCardId',
 };
 
-export function tableauCandidatesQueryKey(slot: TableauSlot | null, ids: TableauPreviewIds) {
+function tableauCandidatesQueryKey(slot: TableauSlot | null, ids: TableauPreviewIds) {
   return [
     'tableaux',
     'candidates',
@@ -180,7 +180,7 @@ export function tableauCandidatesQueryKey(slot: TableauSlot | null, ids: Tableau
   ] as const;
 }
 
-export async function fetchTableauCandidates(
+async function fetchTableauCandidates(
   slot: TableauSlot,
   ids: TableauPreviewIds,
 ): Promise<TableauCandidates> {
@@ -284,7 +284,7 @@ export function tableauErrorMessage(error: unknown): string {
 
 export const tableauxListQueryKey = ['tableaux', 'list'] as const;
 
-export async function fetchTableaux() {
+async function fetchTableaux() {
   const { data, error } = await api.api.v1.tableaux.get();
   if (error) throwTableauError(error);
   if (data && typeof data === 'object' && 'items' in data) {
@@ -293,7 +293,7 @@ export async function fetchTableaux() {
   throwTableauError(data);
 }
 
-export type TableauxListResult = NonNullable<Awaited<ReturnType<typeof fetchTableaux>>>;
+type TableauxListResult = NonNullable<Awaited<ReturnType<typeof fetchTableaux>>>;
 export type TableauListItem = TableauxListResult['items'][number];
 
 export const tableauxQueryOptions = queryOptions({

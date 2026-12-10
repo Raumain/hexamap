@@ -81,6 +81,142 @@ function MarketMinePage() {
   );
 }
 
+type CardPickerCards = Parameters<typeof CardPicker>[0]['cards'];
+
+interface SellPriceFieldProps {
+  price: string;
+  priceError: string | null;
+  onPriceChange: (value: string) => void;
+}
+
+function SellPriceField({ price, priceError, onPriceChange }: SellPriceFieldProps) {
+  return (
+    <div className="space-y-1.5">
+      <label
+        htmlFor="sell-price"
+        className="block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
+      >
+        {MARKET_MINE.priceLabel}
+      </label>
+      <input
+        id="sell-price"
+        type="number"
+        min={1}
+        step={1}
+        inputMode="numeric"
+        placeholder={MARKET_MINE.pricePlaceholder}
+        value={price}
+        aria-invalid={priceError ? true : undefined}
+        aria-errormessage={priceError ? 'sell-price-error' : undefined}
+        aria-describedby={priceError ? 'sell-price-error' : undefined}
+        onChange={(event) => onPriceChange(event.target.value)}
+        className={`${fieldClass} ${priceError ? 'border-danger' : ''}`}
+      />
+      {priceError ? (
+        <p id="sell-price-error" className="text-sm text-danger">
+          {priceError}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface SellFormErrorStateProps {
+  error: unknown;
+  onRetry: () => void;
+}
+
+function SellFormErrorState({ error, onRetry }: SellFormErrorStateProps) {
+  return (
+    <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
+      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
+      <div role="alert" className="text-sm text-danger">
+        {collectionErrorMessage(error)}
+      </div>
+      <button type="button" onClick={onRetry} className={outlineButtonClass}>
+        {MARKET_MINE.retry}
+      </button>
+    </section>
+  );
+}
+
+function SellFormEmptyState() {
+  return (
+    <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
+      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
+      <p className="text-sm leading-relaxed text-vellum/70">
+        {MARKET_MINE.noUnlockedCards}{' '}
+        <Link
+          to="/collection"
+          className="text-brass transition-colors duration-150 hover:text-brass-pale"
+        >
+          {MARKET_MINE.seeCollection}
+        </Link>
+      </p>
+    </section>
+  );
+}
+
+function SellFormLoading() {
+  return <p className="text-sm text-vellum/70">{MARKET_MINE.loading}</p>;
+}
+
+interface SellFormBodyProps {
+  unlocked: CardPickerCards;
+  cardId: string;
+  price: string;
+  priceError: string | null;
+  formValid: boolean;
+  parsedPrice: number;
+  isPending: boolean;
+  error: unknown;
+  onCardChange: (cardId: string) => void;
+  onPriceChange: (price: string) => void;
+  onSubmit: (price: number) => void;
+}
+
+function SellFormBody({
+  unlocked,
+  cardId,
+  price,
+  priceError,
+  formValid,
+  parsedPrice,
+  isPending,
+  error,
+  onCardChange,
+  onPriceChange,
+  onSubmit,
+}: SellFormBodyProps) {
+  return (
+    <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
+      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
+
+      <div className="space-y-4">
+        <CardPicker cards={unlocked} value={cardId} onChange={onCardChange} />
+
+        <SellPriceField price={price} priceError={priceError} onPriceChange={onPriceChange} />
+
+        {error ? (
+          <div role="alert" className="text-sm text-danger">
+            {marketErrorMessage(error)}
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          disabled={!formValid || isPending}
+          aria-busy={isPending || undefined}
+          onClick={() => onSubmit(parsedPrice)}
+          className={primaryButtonClass}
+        >
+          {MARKET_MINE.sellSubmit}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function SellForm() {
   const queryClient = useQueryClient();
   const collectionQuery = useQuery(collectionQueryOptions);
@@ -118,96 +254,36 @@ function SellForm() {
   });
 
   if (collectionQuery.isPending) {
-    return <p className="text-sm text-vellum/70">{MARKET_MINE.loading}</p>;
+    return <SellFormLoading />;
   }
 
   if (collectionQuery.isError) {
     return (
-      <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-        <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
-        <div role="alert" className="text-sm text-danger">
-          {collectionErrorMessage(collectionQuery.error)}
-        </div>
-        <button
-          type="button"
-          onClick={() => void collectionQuery.refetch()}
-          className={outlineButtonClass}
-        >
-          {MARKET_MINE.retry}
-        </button>
-      </section>
+      <SellFormErrorState
+        error={collectionQuery.error}
+        onRetry={() => void collectionQuery.refetch()}
+      />
     );
   }
 
   if (unlocked.length === 0) {
-    return (
-      <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-        <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
-        <p className="text-sm leading-relaxed text-vellum/70">
-          {MARKET_MINE.noUnlockedCards}{' '}
-          <Link
-            to="/collection"
-            className="text-brass transition-colors duration-150 hover:text-brass-pale"
-          >
-            {MARKET_MINE.seeCollection}
-          </Link>
-        </p>
-      </section>
-    );
+    return <SellFormEmptyState />;
   }
 
   return (
-    <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
-
-      <div className="space-y-4">
-        <CardPicker cards={unlocked} value={cardId} onChange={setCardId} />
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor="sell-price"
-            className="block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
-          >
-            {MARKET_MINE.priceLabel}
-          </label>
-          <input
-            id="sell-price"
-            type="number"
-            min={1}
-            step={1}
-            inputMode="numeric"
-            placeholder={MARKET_MINE.pricePlaceholder}
-            value={price}
-            aria-invalid={priceError ? true : undefined}
-            aria-errormessage={priceError ? 'sell-price-error' : undefined}
-            aria-describedby={priceError ? 'sell-price-error' : undefined}
-            onChange={(event) => setPrice(event.target.value)}
-            className={`${fieldClass} ${priceError ? 'border-danger' : ''}`}
-          />
-          {priceError ? (
-            <p id="sell-price-error" className="text-sm text-danger">
-              {priceError}
-            </p>
-          ) : null}
-        </div>
-
-        {createMutation.error ? (
-          <div role="alert" className="text-sm text-danger">
-            {marketErrorMessage(createMutation.error)}
-          </div>
-        ) : null}
-
-        <button
-          type="button"
-          disabled={!formValid || createMutation.isPending}
-          aria-busy={createMutation.isPending || undefined}
-          onClick={() => createMutation.mutate({ userCardId: cardId, price: parsedPrice })}
-          className={primaryButtonClass}
-        >
-          {MARKET_MINE.sellSubmit}
-        </button>
-      </div>
-    </section>
+    <SellFormBody
+      unlocked={unlocked}
+      cardId={cardId}
+      price={price}
+      priceError={priceError}
+      formValid={formValid}
+      parsedPrice={parsedPrice}
+      isPending={createMutation.isPending}
+      error={createMutation.error}
+      onCardChange={setCardId}
+      onPriceChange={setPrice}
+      onSubmit={(montant) => createMutation.mutate({ userCardId: cardId, price: montant })}
+    />
   );
 }
 

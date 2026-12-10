@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 
 /** Géométrie unique du blason d'en-tête, partagée par les trois planches qui en portent un. */
-export const CARD_BLASON_CLASSES =
+const CARD_BLASON_CLASSES =
   'h-[clamp(18px,18cqi,44px)] w-[clamp(18px,18cqi,44px)] object-contain opacity-90 mix-blend-multiply';
 
 export interface CardBlasonProps {

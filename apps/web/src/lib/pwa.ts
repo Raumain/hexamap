@@ -22,9 +22,9 @@ export function registerPwa(): UpdateServiceWorker | undefined {
       updateWaiting = true;
       emit();
     },
-    onRegisterError(error) {
-      console.error('Service worker : enregistrement impossible', error);
-    },
+    // Aucun log côté front (`suspicious/noConsole` en `error` sur `apps/web`) :
+    // un enregistrement de service worker qui échoue n'est pas bloquant, la
+    // l'application reste utilisable en ligne, et rien ne l'afficherait.
   });
 
   return updateServiceWorker;

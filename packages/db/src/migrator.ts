@@ -28,7 +28,7 @@ import * as palmaresCompetitif from '../migrations/0025_palmares_competitif';
 import * as referral from '../migrations/0026_referral';
 import * as secrets from '../migrations/0027_secrets';
 import * as chroniques from '../migrations/0028_chroniques';
-import type { Database } from './index';
+import type { Database } from './schema';
 
 /**
  * Source unique de la liste des migrations. `0014` et `0015` ont été ajoutées par

@@ -30,7 +30,7 @@ export const COLLECTION = {
   },
 } as const;
 
-export function cardsShownLabel(shown: number, total: number): string {
+function cardsShownLabel(shown: number, total: number): string {
   const shownText = shown === 1 ? '1 carte affichée' : `${shown} cartes affichées`;
   const totalText = total === 1 ? '1 carte' : `${total} cartes`;
   return `${shownText} sur ${totalText}`;

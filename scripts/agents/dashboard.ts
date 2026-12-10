@@ -102,17 +102,25 @@ function parseEvents(text: string): RawEvent[] {
     // Une ligne sans saut final peut être en cours d'écriture : on l'ignore.
     if (index === lines.length - 1 && !endsWithNewline) continue;
 
-    let line = lines[index];
+    const raw = lines[index];
+    if (raw === undefined) continue;
+
+    let line = raw;
     if (line.endsWith('\r')) line = line.slice(0, -1);
     if (!line.trim()) continue;
 
     const fields = line.split('\t');
     if (fields.length < 5) continue;
 
-    const at = Number(fields[0]);
-    const phase = fields[1];
-    const step = fields[2];
-    const status = fields[3];
+    // `split` rend au moins un champ par segment : au-delà de quatre, les
+    // quatre premiers existent toujours. On le vérifie tout de même pour que
+    // l'invariant reste lisible au typeur.
+    const [rawAt, phase, step, status] = fields;
+    if (rawAt === undefined || phase === undefined || step === undefined || status === undefined) {
+      continue;
+    }
+
+    const at = Number(rawAt);
     const detail = fields.slice(4).join('\t');
 
     if (!Number.isFinite(at) || at <= 0) continue;
@@ -128,7 +136,7 @@ function parseEvents(text: string): RawEvent[] {
 
 function detailValue(detail: string, key: string): string | null {
   const match = detail.match(new RegExp(`(?:^|\\s)${key}=([^\\s]+)`));
-  return match ? match[1] : null;
+  return match?.[1] ?? null;
 }
 
 function stepKind(step: string): StepKind {
@@ -140,7 +148,12 @@ function stepKind(step: string): StepKind {
 
 function phaseParts(phase: string): { number: string | null; slug: string } {
   const separated = phase.match(/^(\d+)[-_. ](.+)$/);
-  if (separated) return { number: separated[1], slug: separated[2] };
+  if (separated) {
+    const [, number, slug] = separated;
+    // Le motif impose ces deux groupes ; le garde ne sert qu'à satisfaire le
+    // typeur si le motif venait à changer.
+    if (number !== undefined && slug !== undefined) return { number, slug };
+  }
   if (/^\d+$/.test(phase)) return { number: phase, slug: phase };
   return { number: null, slug: phase };
 }

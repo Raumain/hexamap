@@ -9,7 +9,7 @@
 
 export type ShareOutcome = 'shared' | 'cancelled' | 'unsupported';
 
-export function canShareImage(file: File): boolean {
+function canShareImage(file: File): boolean {
   if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') {
     return false;
   }

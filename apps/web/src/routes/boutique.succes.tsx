@@ -45,8 +45,36 @@ function BoutiqueSuccessPage() {
     staleTime: 0,
   });
 
-  const account = session.data?.user;
-  const status = order.data?.status;
+  const remaining = useRedirectionBoutique(order.data?.status, navigate);
+
+  return (
+    <section>
+      <header>
+        <p className="salon-eyebrow">{BOUTIQUE_SUCCESS.eyebrow}</p>
+        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
+          {BOUTIQUE_SUCCESS.title}
+        </h1>
+        <div className="brass-rule mt-5 w-24" />
+      </header>
+
+      <OrderStatusPanel
+        sessionId={sessionId}
+        isPending={order.isPending}
+        isError={order.isError}
+        error={order.error}
+        status={order.data?.status}
+        ecus={order.data?.ecus}
+        account={session.data?.user}
+        remaining={remaining}
+        onRefresh={() => void order.refetch()}
+      />
+    </section>
+  );
+}
+
+type NaviguerBoutique = ReturnType<typeof useNavigate>;
+
+function useRedirectionBoutique(status: string | undefined, navigate: NaviguerBoutique): number {
   const [remaining, setRemaining] = useState(REDIRECT_SECONDS);
 
   useEffect(() => {
@@ -70,80 +98,151 @@ function BoutiqueSuccessPage() {
     return () => window.clearInterval(timer);
   }, [status, navigate]);
 
+  return remaining;
+}
+
+interface CompteBoutique {
+  readonly currency?: number | null;
+}
+
+interface OrderOutcomeProps {
+  sessionId: string | undefined;
+  isPending: boolean;
+  isError: boolean;
+  error: unknown;
+  status: string | undefined;
+  ecus: number | null | undefined;
+  account: CompteBoutique | undefined;
+  remaining: number;
+}
+
+function OrderOutcome({
+  sessionId,
+  isPending,
+  isError,
+  error,
+  status,
+  ecus,
+  account,
+  remaining,
+}: OrderOutcomeProps) {
+  if (!sessionId) {
+    return (
+      <p role="status" className="text-sm text-vellum/80">
+        {BOUTIQUE_SUCCESS.missingSession}
+      </p>
+    );
+  }
+
+  if (isPending) {
+    return <p className="text-sm text-vellum/70">{BOUTIQUE_SUCCESS.loading}</p>;
+  }
+
+  if (isError) {
+    return (
+      <p role="alert" className="text-sm text-danger">
+        {checkoutErrorMessage(error)}
+      </p>
+    );
+  }
+
+  if (status === 'CREDITED') {
+    return <CreditedOrderPanel ecus={ecus} account={account} remaining={remaining} />;
+  }
+
+  return <PendingOrderPanel />;
+}
+
+interface CreditedOrderPanelProps {
+  ecus: number | null | undefined;
+  account: CompteBoutique | undefined;
+  remaining: number;
+}
+
+function CreditedOrderPanel({ ecus, account, remaining }: CreditedOrderPanelProps) {
   return (
-    <section>
-      <header>
-        <p className="salon-eyebrow">{BOUTIQUE_SUCCESS.eyebrow}</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {BOUTIQUE_SUCCESS.title}
-        </h1>
-        <div className="brass-rule mt-5 w-24" />
-      </header>
+    <>
+      <p role="status" className="font-mono text-[10px] uppercase tracking-[0.16em] text-ok">
+        {BOUTIQUE_SUCCESS.credited}
+      </p>
+      <p className="mt-2 font-display text-3xl tabular-nums text-brass">{priceLabel(ecus ?? 0)}</p>
+      <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+        {BOUTIQUE_SUCCESS.newBalance}
+      </p>
+      {account ? (
+        <p className="mt-1 font-display text-xl tabular-nums text-vellum/80">
+          {priceLabel(account.currency ?? 0)}
+        </p>
+      ) : (
+        <p className="mt-1 text-[13px] leading-relaxed text-vellum/60">
+          {BOUTIQUE_SUCCESS.balanceLoading}
+        </p>
+      )}
+      <p
+        role="status"
+        aria-live="polite"
+        className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+      >
+        {BOUTIQUE_SUCCESS.redirectIn(remaining)}
+      </p>
+    </>
+  );
+}
 
-      <div className="mt-8 rounded-sheet border border-veil bg-cabinet-raised p-6">
-        {!sessionId ? (
-          <p role="status" className="text-sm text-vellum/80">
-            {BOUTIQUE_SUCCESS.missingSession}
-          </p>
-        ) : order.isPending ? (
-          <p className="text-sm text-vellum/70">{BOUTIQUE_SUCCESS.loading}</p>
-        ) : order.isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {checkoutErrorMessage(order.error)}
-          </p>
-        ) : order.data.status === 'CREDITED' ? (
-          <>
-            <p role="status" className="font-mono text-[10px] uppercase tracking-[0.16em] text-ok">
-              {BOUTIQUE_SUCCESS.credited}
-            </p>
-            <p className="mt-2 font-display text-3xl tabular-nums text-brass">
-              {priceLabel(order.data.ecus ?? 0)}
-            </p>
-            <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
-              {BOUTIQUE_SUCCESS.newBalance}
-            </p>
-            {account ? (
-              <p className="mt-1 font-display text-xl tabular-nums text-vellum/80">
-                {priceLabel(account.currency ?? 0)}
-              </p>
-            ) : (
-              <p className="mt-1 text-[13px] leading-relaxed text-vellum/60">
-                {BOUTIQUE_SUCCESS.balanceLoading}
-              </p>
-            )}
-            <p
-              role="status"
-              aria-live="polite"
-              className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
-            >
-              {BOUTIQUE_SUCCESS.redirectIn(remaining)}
-            </p>
-          </>
-        ) : (
-          <>
-            <p role="status" className="text-sm text-vellum/80">
-              {BOUTIQUE_SUCCESS.pending}
-            </p>
-            <p className="mt-2 text-[13px] leading-relaxed text-vellum/60">
-              {BOUTIQUE_SUCCESS.pendingDetail}
-            </p>
-          </>
-        )}
+function PendingOrderPanel() {
+  return (
+    <>
+      <p role="status" className="text-sm text-vellum/80">
+        {BOUTIQUE_SUCCESS.pending}
+      </p>
+      <p className="mt-2 text-[13px] leading-relaxed text-vellum/60">
+        {BOUTIQUE_SUCCESS.pendingDetail}
+      </p>
+    </>
+  );
+}
 
-        {sessionId && (order.isError || (order.data && order.data.status === 'PENDING')) ? (
-          <button type="button" onClick={() => void order.refetch()} className={outlineButtonClass}>
-            {BOUTIQUE_SUCCESS.refresh}
-          </button>
-        ) : null}
+interface OrderStatusPanelProps extends OrderOutcomeProps {
+  onRefresh: () => void;
+}
 
-        {order.data?.status !== 'CREDITED' ? (
-          <div>
-            <Link to="/boutique" search={{ session_id: undefined }} className={outlineButtonClass}>
-              {BOUTIQUE_SUCCESS.backToShop}
-            </Link>
-          </div>
-        ) : null}
-      </div>
-    </section>
+function OrderStatusPanel({
+  sessionId,
+  isPending,
+  isError,
+  error,
+  status,
+  ecus,
+  account,
+  remaining,
+  onRefresh,
+}: OrderStatusPanelProps) {
+  return (
+    <div className="mt-8 rounded-sheet border border-veil bg-cabinet-raised p-6">
+      <OrderOutcome
+        sessionId={sessionId}
+        isPending={isPending}
+        isError={isError}
+        error={error}
+        status={status}
+        ecus={ecus}
+        account={account}
+        remaining={remaining}
+      />
+
+      {sessionId && (isError || status === 'PENDING') ? (
+        <button type="button" onClick={onRefresh} className={outlineButtonClass}>
+          {BOUTIQUE_SUCCESS.refresh}
+        </button>
+      ) : null}
+
+      {status !== 'CREDITED' ? (
+        <div>
+          <Link to="/boutique" search={{ session_id: undefined }} className={outlineButtonClass}>
+            {BOUTIQUE_SUCCESS.backToShop}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
 }

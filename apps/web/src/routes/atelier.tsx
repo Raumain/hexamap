@@ -142,211 +142,388 @@ function AtelierBody() {
     },
   });
 
-  const pendingKey = craft.isPending ? pendingKeyOf(craft.variables) : null;
+  const craftPending = craft.isPending;
+  const pendingKey = craftPending ? pendingKeyOf(craft.variables) : null;
+  const groups = atelierQuery.data?.groups ?? EMPTY_GROUPS;
 
   function startCraft(group: CraftGroup) {
     setNotice(null);
     craft.mutate({ category: group.category, refCode: group.refCode, rarity: group.rarity });
   }
 
-  const groups = atelierQuery.data?.groups ?? EMPTY_GROUPS;
+  function requestConfirm(group: CraftGroup) {
+    setNotice(null);
+    setConfirmingKey(group.key);
+  }
+
+  function cancelConfirm() {
+    setConfirmingKey(null);
+  }
 
   return (
     <div className="space-y-8">
       <RulePanel />
+      <CraftNotice notice={notice} />
+      <AtelierGroups
+        groups={groups}
+        truncated={atelierQuery.data?.truncated ?? false}
+        isPending={atelierQuery.isPending}
+        isError={atelierQuery.isError}
+        pendingKey={pendingKey}
+        confirmingKey={confirmingKey}
+        craftPending={craftPending}
+        onRetry={() => void atelierQuery.refetch()}
+        onStartCraft={startCraft}
+        onRequestConfirm={requestConfirm}
+        onCancel={cancelConfirm}
+      />
+    </div>
+  );
+}
 
-      {notice ? (
-        notice.tone === 'success' ? (
-          <div
-            role="status"
-            className="rounded-sheet border border-brass/40 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-vellum"
-          >
-            <p>{notice.message}</p>
-            {notice.detail ? (
-              <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">{notice.detail}</p>
-            ) : null}
-          </div>
-        ) : (
-          <p
-            role="alert"
-            className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
-          >
-            {notice.message}
-          </p>
-        )
+interface CraftNoticeProps {
+  notice: Notice | null;
+}
+
+function CraftNotice({ notice }: CraftNoticeProps) {
+  if (!notice) return null;
+
+  if (notice.tone === 'error') {
+    return (
+      <p
+        role="alert"
+        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
+      >
+        {notice.message}
+      </p>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      className="rounded-sheet border border-brass/40 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-vellum"
+    >
+      <p>{notice.message}</p>
+      {notice.detail ? (
+        <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">{notice.detail}</p>
       ) : null}
+    </div>
+  );
+}
 
-      {atelierQuery.isPending ? (
-        <p className="text-sm text-vellum/70">{ATELIER.loading}</p>
-      ) : atelierQuery.isError ? (
-        <div className="rounded-sheet border border-oxide/40 bg-cabinet-raised p-6">
-          <p className="text-sm text-vellum/75">{ATELIER.errorTitle}</p>
-          <button
-            type="button"
-            className={`${outlineButtonClass} mt-4`}
-            onClick={() => void atelierQuery.refetch()}
-          >
-            {ATELIER.retry}
-          </button>
-        </div>
-      ) : groups.length === 0 ? (
-        <section className="rounded-sheet border border-dashed border-veil bg-cabinet-sunk p-6">
-          <h2 className="font-display text-lg tracking-tight text-vellum">{ATELIER_EMPTY.title}</h2>
-          <p className="mt-2 text-sm leading-relaxed text-vellum/70">{ATELIER_EMPTY.description}</p>
-          <p className="mt-2 text-sm leading-relaxed text-vellum/60">{ATELIER_EMPTY.hint}</p>
-          <Link to="/collection" className={`${outlineButtonClass} mt-4`}>
-            {ATELIER_EMPTY.action}
+interface CraftHoldLinksProps {
+  blocked: CraftGroup['blocked'];
+}
+
+function CraftHoldLinks({ blocked }: CraftHoldLinksProps) {
+  const keys = CRAFT_HOLD_KEYS.filter((key) => blocked[key] > 0);
+
+  return (
+    <ul className="flex flex-wrap gap-x-4">
+      {keys.map((key) => (
+        <li key={key}>
+          <Link to={CRAFT_HOLDS[key].to} className={linkClass}>
+            Voir {CRAFT_HOLDS[key].room}
           </Link>
-        </section>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface ConfirmCraftButtonsProps {
+  group: CraftGroup;
+  busy: boolean;
+  craftPending: boolean;
+  onStartCraft: (group: CraftGroup) => void;
+  onCancel: () => void;
+}
+
+function ConfirmCraftButtons({
+  group,
+  busy,
+  craftPending,
+  onStartCraft,
+  onCancel,
+}: ConfirmCraftButtonsProps) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        className={primaryButtonClass}
+        aria-label={confirmActionLabel(group.nom, RARITY_LABELS[group.targetRarity])}
+        disabled={craftPending}
+        onClick={() => onStartCraft(group)}
+      >
+        {busy ? ATELIER_ACTIONS.crafting : ATELIER_ACTIONS.confirm}
+      </button>
+      <button
+        type="button"
+        className={outlineButtonClass}
+        disabled={craftPending}
+        onClick={onCancel}
+      >
+        {ATELIER_ACTIONS.cancel}
+      </button>
+    </div>
+  );
+}
+
+interface StartCraftButtonProps {
+  group: CraftGroup;
+  craftPending: boolean;
+  onRequestConfirm: (group: CraftGroup) => void;
+}
+
+function StartCraftButton({ group, craftPending, onRequestConfirm }: StartCraftButtonProps) {
+  return (
+    <button
+      type="button"
+      className={primaryButtonClass}
+      aria-label={craftActionLabel(group.nom)}
+      disabled={craftPending}
+      onClick={() => onRequestConfirm(group)}
+    >
+      {ATELIER_ACTIONS.craft}
+    </button>
+  );
+}
+
+interface BlockedCraftPanelProps {
+  group: CraftGroup;
+}
+
+function BlockedCraftPanel({ group }: BlockedCraftPanelProps) {
+  return (
+    <div className="space-y-2">
+      <p className="text-sm leading-relaxed text-vellum/75">
+        {blockedReasonLabel(group.blocked, group.missing)}
+      </p>
+      <CraftHoldLinks blocked={group.blocked} />
+    </div>
+  );
+}
+
+interface CraftGroupActionsProps {
+  group: CraftGroup;
+  busy: boolean;
+  confirming: boolean;
+  craftPending: boolean;
+  onStartCraft: (group: CraftGroup) => void;
+  onRequestConfirm: (group: CraftGroup) => void;
+  onCancel: () => void;
+}
+
+function CraftGroupActions({
+  group,
+  busy,
+  confirming,
+  craftPending,
+  onStartCraft,
+  onRequestConfirm,
+  onCancel,
+}: CraftGroupActionsProps) {
+  return (
+    <div className="min-w-[200px] flex-1 space-y-3">
+      {group.status === 'READY' ? (
+        confirming ? (
+          <ConfirmCraftButtons
+            group={group}
+            busy={busy}
+            craftPending={craftPending}
+            onStartCraft={onStartCraft}
+            onCancel={onCancel}
+          />
+        ) : (
+          <StartCraftButton
+            group={group}
+            craftPending={craftPending}
+            onRequestConfirm={onRequestConfirm}
+          />
+        )
+      ) : group.status === 'NEAR' ? (
+        <p className="text-sm leading-relaxed text-vellum/70">{missingLabel(group.missing)}</p>
       ) : (
-        <div className="space-y-4">
-          <h2 className={labelClass}>{ATELIER.groupsTitle}</h2>
-          {atelierQuery.data?.truncated ? (
-            <p className="text-sm text-vellum/60">{ATELIER.truncated}</p>
-          ) : null}
-          <ul className="space-y-4">
-            {groups.map((group) => {
-              const headingId = groupHeadingId(group.key);
-              const busy = pendingKey === group.key;
-              const confirming = confirmingKey === group.key;
-
-              return (
-                <li key={group.key}>
-                  <section
-                    aria-labelledby={headingId}
-                    aria-busy={busy}
-                    className="rounded-sheet border border-veil bg-cabinet-sunk p-4 md:p-5"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className={labelClass}>
-                          {CRAFT_STATUS_LABELS[group.status]} · {CATEGORY_LABELS[group.category]}
-                        </p>
-                        <h3
-                          id={headingId}
-                          className="mt-1 font-display text-xl tracking-tight text-vellum"
-                        >
-                          {group.nom}
-                        </h3>
-                      </div>
-                      <p className="font-mono text-sm tabular-nums text-brass">
-                        {exemplairesMark(group.total)}
-                      </p>
-                    </div>
-
-                    <div className="mt-4 flex flex-wrap items-start gap-4">
-                      <Card
-                        type={group.category}
-                        rarity={group.rarity}
-                        name={group.nom}
-                        score={group.score}
-                        refCode={group.refCode}
-                        blasonUrl={group.blasonUrl}
-                        blasonCredit={group.blasonCredit}
-                        variant="compact"
-                        className="w-[120px] shrink-0 md:w-[140px]"
-                      />
-
-                      <div className="shrink-0">
-                        <p className={labelClass}>{ATELIER.previewLabel}</p>
-                        <Card
-                          type={group.category}
-                          rarity={group.targetRarity}
-                          name={group.nom}
-                          score={group.targetScore}
-                          refCode={group.refCode}
-                          blasonUrl={group.blasonUrl}
-                          blasonCredit={group.blasonCredit}
-                          variant="compact"
-                          source="CRAFT"
-                          className="mt-2 w-[120px] md:w-[140px]"
-                        />
-                        <p className="mt-2 font-mono text-[11px] tabular-nums text-brass">
-                          {scoreFormatter.format(group.targetScore)} pts
-                        </p>
-                        <p className="font-mono text-[10px] tabular-nums text-vellum/60">
-                          dont {scoreFormatter.format(group.bonus)} de fonte
-                        </p>
-                        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-                          {RARITY_LABELS[group.targetRarity]}
-                        </p>
-                      </div>
-
-                      <div className="min-w-[200px] flex-1 space-y-3">
-                        {group.status === 'READY' ? (
-                          confirming ? (
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                className={primaryButtonClass}
-                                aria-label={confirmActionLabel(
-                                  group.nom,
-                                  RARITY_LABELS[group.targetRarity],
-                                )}
-                                disabled={craft.isPending}
-                                onClick={() => startCraft(group)}
-                              >
-                                {busy ? ATELIER_ACTIONS.crafting : ATELIER_ACTIONS.confirm}
-                              </button>
-                              <button
-                                type="button"
-                                className={outlineButtonClass}
-                                disabled={craft.isPending}
-                                onClick={() => setConfirmingKey(null)}
-                              >
-                                {ATELIER_ACTIONS.cancel}
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className={primaryButtonClass}
-                              aria-label={craftActionLabel(group.nom)}
-                              disabled={craft.isPending}
-                              onClick={() => {
-                                setNotice(null);
-                                setConfirmingKey(group.key);
-                              }}
-                            >
-                              {ATELIER_ACTIONS.craft}
-                            </button>
-                          )
-                        ) : group.status === 'NEAR' ? (
-                          <p className="text-sm leading-relaxed text-vellum/70">
-                            {missingLabel(group.missing)}
-                          </p>
-                        ) : (
-                          <div className="space-y-2">
-                            <p className="text-sm leading-relaxed text-vellum/75">
-                              {blockedReasonLabel(group.blocked, group.missing)}
-                            </p>
-                            <ul className="flex flex-wrap gap-x-4">
-                              {CRAFT_HOLD_KEYS.filter((key) => group.blocked[key] > 0).map(
-                                (key) => (
-                                  <li key={key}>
-                                    <Link to={CRAFT_HOLDS[key].to} className={linkClass}>
-                                      Voir {CRAFT_HOLDS[key].room}
-                                    </Link>
-                                  </li>
-                                ),
-                              )}
-                            </ul>
-                          </div>
-                        )}
-                        {group.blocked.tabled > 0 ? (
-                          <p className="text-sm leading-relaxed text-vellum/70">
-                            {elevatedLabel(group.blocked.tabled)}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  </section>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <BlockedCraftPanel group={group} />
       )}
+      {group.blocked.tabled > 0 ? (
+        <p className="text-sm leading-relaxed text-vellum/70">
+          {elevatedLabel(group.blocked.tabled)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface CraftGroupCardProps {
+  group: CraftGroup;
+  busy: boolean;
+  confirming: boolean;
+  craftPending: boolean;
+  onStartCraft: (group: CraftGroup) => void;
+  onRequestConfirm: (group: CraftGroup) => void;
+  onCancel: () => void;
+}
+
+function CraftGroupCard({
+  group,
+  busy,
+  confirming,
+  craftPending,
+  onStartCraft,
+  onRequestConfirm,
+  onCancel,
+}: CraftGroupCardProps) {
+  const headingId = groupHeadingId(group.key);
+
+  return (
+    <li>
+      <section
+        aria-labelledby={headingId}
+        aria-busy={busy}
+        className="rounded-sheet border border-veil bg-cabinet-sunk p-4 md:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className={labelClass}>
+              {CRAFT_STATUS_LABELS[group.status]} · {CATEGORY_LABELS[group.category]}
+            </p>
+            <h3 id={headingId} className="mt-1 font-display text-xl tracking-tight text-vellum">
+              {group.nom}
+            </h3>
+          </div>
+          <p className="font-mono text-sm tabular-nums text-brass">
+            {exemplairesMark(group.total)}
+          </p>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-start gap-4">
+          <Card
+            type={group.category}
+            rarity={group.rarity}
+            name={group.nom}
+            score={group.score}
+            refCode={group.refCode}
+            blasonUrl={group.blasonUrl}
+            blasonCredit={group.blasonCredit}
+            variant="compact"
+            className="w-[120px] shrink-0 md:w-[140px]"
+          />
+
+          <div className="shrink-0">
+            <p className={labelClass}>{ATELIER.previewLabel}</p>
+            <Card
+              type={group.category}
+              rarity={group.targetRarity}
+              name={group.nom}
+              score={group.targetScore}
+              refCode={group.refCode}
+              blasonUrl={group.blasonUrl}
+              blasonCredit={group.blasonCredit}
+              variant="compact"
+              source="CRAFT"
+              className="mt-2 w-[120px] md:w-[140px]"
+            />
+            <p className="mt-2 font-mono text-[11px] tabular-nums text-brass">
+              {scoreFormatter.format(group.targetScore)} pts
+            </p>
+            <p className="font-mono text-[10px] tabular-nums text-vellum/60">
+              dont {scoreFormatter.format(group.bonus)} de fonte
+            </p>
+            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+              {RARITY_LABELS[group.targetRarity]}
+            </p>
+          </div>
+
+          <CraftGroupActions
+            group={group}
+            busy={busy}
+            confirming={confirming}
+            craftPending={craftPending}
+            onStartCraft={onStartCraft}
+            onRequestConfirm={onRequestConfirm}
+            onCancel={onCancel}
+          />
+        </div>
+      </section>
+    </li>
+  );
+}
+
+interface AtelierGroupsProps {
+  groups: readonly CraftGroup[];
+  truncated: boolean;
+  isPending: boolean;
+  isError: boolean;
+  pendingKey: string | null;
+  confirmingKey: string | null;
+  craftPending: boolean;
+  onRetry: () => void;
+  onStartCraft: (group: CraftGroup) => void;
+  onRequestConfirm: (group: CraftGroup) => void;
+  onCancel: () => void;
+}
+
+function AtelierGroups({
+  groups,
+  truncated,
+  isPending,
+  isError,
+  pendingKey,
+  confirmingKey,
+  craftPending,
+  onRetry,
+  onStartCraft,
+  onRequestConfirm,
+  onCancel,
+}: AtelierGroupsProps) {
+  if (isPending) {
+    return <p className="text-sm text-vellum/70">{ATELIER.loading}</p>;
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-sheet border border-oxide/40 bg-cabinet-raised p-6">
+        <p className="text-sm text-vellum/75">{ATELIER.errorTitle}</p>
+        <button type="button" className={`${outlineButtonClass} mt-4`} onClick={onRetry}>
+          {ATELIER.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (groups.length === 0) {
+    return (
+      <section className="rounded-sheet border border-dashed border-veil bg-cabinet-sunk p-6">
+        <h2 className="font-display text-lg tracking-tight text-vellum">{ATELIER_EMPTY.title}</h2>
+        <p className="mt-2 text-sm leading-relaxed text-vellum/70">{ATELIER_EMPTY.description}</p>
+        <p className="mt-2 text-sm leading-relaxed text-vellum/60">{ATELIER_EMPTY.hint}</p>
+        <Link to="/collection" className={`${outlineButtonClass} mt-4`}>
+          {ATELIER_EMPTY.action}
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className={labelClass}>{ATELIER.groupsTitle}</h2>
+      {truncated ? <p className="text-sm text-vellum/60">{ATELIER.truncated}</p> : null}
+      <ul className="space-y-4">
+        {groups.map((group) => (
+          <CraftGroupCard
+            key={group.key}
+            group={group}
+            busy={pendingKey === group.key}
+            confirming={confirmingKey === group.key}
+            craftPending={craftPending}
+            onStartCraft={onStartCraft}
+            onRequestConfirm={onRequestConfirm}
+            onCancel={onCancel}
+          />
+        ))}
+      </ul>
     </div>
   );
 }

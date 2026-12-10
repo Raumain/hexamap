@@ -10,7 +10,7 @@ import { RarityBadge } from '../ui/rarity-badge';
  * troquable d'un ami (`FriendTradeCards['cards'][number]`) comme la sienne
  * (`CollectionCard`) s'y ramènent sans conversion.
  */
-export interface ChoiceCard {
+interface ChoiceCard {
   id: string;
   nom: string;
   score: number;

@@ -5,7 +5,7 @@ import { isApiErrorValue } from './tickets';
 
 const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
-export class PalmaresApiError extends Error {
+class PalmaresApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -87,9 +87,9 @@ export interface Palmares {
   items: PalmaresEntry[];
 }
 
-export const palmaresQueryKey = (period: PalmaresPeriod) => ['palmares', period] as const;
+const palmaresQueryKey = (period: PalmaresPeriod) => ['palmares', period] as const;
 
-export async function fetchPalmares(period: PalmaresPeriod): Promise<Palmares> {
+async function fetchPalmares(period: PalmaresPeriod): Promise<Palmares> {
   const { data, error } = await api.api.v1.palmares.get({
     query: period === 'day' ? { period: 'day' as const } : {},
   });

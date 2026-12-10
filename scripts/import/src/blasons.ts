@@ -37,7 +37,7 @@ const RETRY_BACKOFF_JITTER_MAX = 1.3;
 const RETRY_AFTER_MAX_MS = 30_000;
 const REQUEST_MIN_INTERVAL_MS = 100;
 
-export type BlasonLevel = 'communes' | 'departements' | 'regions';
+type BlasonLevel = 'communes' | 'departements' | 'regions';
 
 export interface BlasonOptions {
   only?: BlasonLevel;
@@ -72,7 +72,7 @@ export interface BlasonReport {
   durationMs: number;
 }
 
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }
@@ -95,12 +95,12 @@ async function fileExists(path: string): Promise<boolean> {
 }
 
 /** Formats écrits sur le volume `blasons` : SVG assaini ou raster converti en WebP. */
-export const IMAGE_EXTENSIONS = ['svg', 'webp'] as const;
+const IMAGE_EXTENSIONS = ['svg', 'webp'] as const;
 
-export type ImageExtension = (typeof IMAGE_EXTENSIONS)[number];
+type ImageExtension = (typeof IMAGE_EXTENSIONS)[number];
 
 /** Résultat d'un blason téléchargé : crédit d'attribution et extension réelle du fichier. */
-export interface BlasonOutcome {
+interface BlasonOutcome {
   credit: string;
   ext: ImageExtension;
 }
@@ -433,7 +433,7 @@ async function resolveLicenses(filenames: readonly string[]): Promise<Map<string
 /* Recherche Commons : repli après Wikidata (propriété P94)            */
 /* ------------------------------------------------------------------ */
 
-export type BlasonKind = 'departement' | 'region' | 'commune';
+type BlasonKind = 'departement' | 'region' | 'commune';
 
 // Wikidata ne référence pas toutes les entités (3 régions et 13 départements
 // manquants), et les fichiers Commons ne suivent aucun nommage standard
@@ -486,7 +486,7 @@ const SEARCH_ALLOWED_TOKENS = new Set([
 ]);
 
 /** Minuscules sans accent, extension ni ponctuation : « Grand-Est » → « grand est ». */
-export function normalizeForSearch(value: string): string {
+function normalizeForSearch(value: string): string {
   return value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -526,7 +526,7 @@ function hasUnexpectedTokens(normalizedTitle: string, normalizedName: string): b
  * désigne manifestement pas cette entité : nom absent, armorial de famille,
  * proposition, branche, ancienne entité…
  */
-export function scoreCommonsTitle(title: string, nom: string, kind: BlasonKind): number | null {
+function scoreCommonsTitle(title: string, nom: string, kind: BlasonKind): number | null {
   const cleanTitle = title.replace(/^File:/, '');
   const normalizedName = normalizeForSearch(nom);
   const normalizedTitle = normalizeForSearch(cleanTitle);
@@ -571,7 +571,7 @@ async function searchCommonsTitles(search: string): Promise<string[]> {
     .filter((title): title is string => typeof title === 'string' && title.length > 0);
 }
 
-export interface CommonsBlasonMatch {
+interface CommonsBlasonMatch {
   filename: string;
   info: LicenseInfo;
 }
@@ -581,7 +581,7 @@ export interface CommonsBlasonMatch {
  * puis, à défaut, `intitle:<nom> intitle:armoiries`. Retourne le meilleur titre
  * scoré avec ses métadonnées (licence, MIME, URL), `null` si rien de fiable.
  */
-export async function searchCommonsBlason(
+async function searchCommonsBlason(
   nom: string,
   kind: BlasonKind,
 ): Promise<CommonsBlasonMatch | null> {
@@ -647,7 +647,7 @@ function decodeHtmlEntities(input: string): string {
  * Convertit une valeur HTML (licence, auteur, crédit) en texte brut :
  * supprime les balises, décode les entités, compacte les espaces.
  */
-export function plainText(value: string): string {
+function plainText(value: string): string {
   return decodeHtmlEntities(value.replace(/<[^>]*>/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
@@ -878,7 +878,7 @@ function dropUnclosedDefs(svg: string): string {
  * qu'elle englobe sans retirer de texte ; une balise encore ouverte à la fin
  * fait rejeter le document (`null`) plutôt que produire un XML douteux.
  */
-export function dropOrphanClosingTags(svg: string): string | null {
+function dropOrphanClosingTags(svg: string): string | null {
   const stack: SvgTagToken[] = [];
   const orphans: SvgTagToken[] = [];
   let unclosedCount = 0;
@@ -1070,7 +1070,7 @@ function perpendicularDistance(point: Point, start: Point, end: Point): number {
   return Math.hypot(point.x - projectedX, point.y - projectedY);
 }
 
-export function simplify(points: readonly Point[], epsilon: number): Point[] {
+function simplify(points: readonly Point[], epsilon: number): Point[] {
   if (points.length <= 2) return [...points];
 
   const first = points[0];
@@ -1128,7 +1128,7 @@ function ringPath(ring: readonly Point[]): string {
  * Transforme un MultiPolygone (anneaux [lon, lat]) en SVG 100×100 simplifié,
  * projeté en équirectangulaire corrigé, `fill-rule="evenodd"` pour les trous.
  */
-export function contourSvg(polygons: readonly (readonly (readonly Point[])[])[]): string | null {
+function contourSvg(polygons: readonly (readonly (readonly Point[])[])[]): string | null {
   const lats: number[] = [];
   for (const polygon of polygons) {
     for (const ring of polygon) {
@@ -1450,7 +1450,7 @@ async function toWebp(buffer: Uint8Array): Promise<Uint8Array | null> {
   }
 }
 
-export interface DownloadedBlason {
+interface DownloadedBlason {
   data: string | Uint8Array;
   ext: ImageExtension;
 }
@@ -1534,7 +1534,7 @@ async function upsertCommunes(
  * Met à jour **uniquement** `contour_url` pour les codes fournis. Utilisé par la
  * reprise `--contours-only` : ne touche jamais `blason_url` ni `blason_credit`.
  */
-export async function updateContourUrls(
+async function updateContourUrls(
   db: Kysely<Database>,
   codes: ReadonlySet<string>,
 ): Promise<number> {

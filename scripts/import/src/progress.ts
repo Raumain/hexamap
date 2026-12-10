@@ -7,7 +7,7 @@ const MAX_LOG_LINES = 12;
 const MAX_LOG_LENGTH = 400;
 const MAX_ERROR_LENGTH = 800;
 
-export interface ImportProgress {
+interface ImportProgress {
   running: boolean;
   phase: string;
   phaseLabel: string;

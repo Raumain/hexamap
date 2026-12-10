@@ -23,7 +23,7 @@ export interface SheetHandle {
  * - `fade` : centré à toute largeur, il apparaît et s'efface en fondu, sans
  *   jamais toucher au `transform` qui le centre.
  */
-export type SheetMotion = 'rise' | 'rise-mobile' | 'fade';
+type SheetMotion = 'rise' | 'rise-mobile' | 'fade';
 
 const ENTER_CLASS: Record<SheetMotion, string> = {
   rise: 'overlay-enter',
@@ -40,6 +40,41 @@ const DRAG_SPRING_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const RISE_EXIT_MS = 260;
 /** Effacement d'un panneau centré, qui n'a aucune course à parcourir. */
 const FADE_EXIT_MS = 160;
+
+/** L'état d'un glissement de fermeture, vivant le temps d'un geste. */
+interface Glissement {
+  pointerId: number;
+  startY: number;
+  offset: number;
+  active: boolean;
+  startedAt: number;
+}
+
+/**
+ * Avance un glissement d'un mouvement de pointeur.
+ *
+ * Rend `false` tant que le geste n'a pas de course : un geste vers le haut ne
+ * fait rien, le panneau ne s'étire pas. Le premier mouvement assez bas arme le
+ * geste, coupe la transition et horodate son départ.
+ */
+function avanceGlissement(
+  glissement: Glissement,
+  clientY: number,
+  sheet: HTMLDivElement | null,
+): boolean {
+  glissement.offset = clientY - glissement.startY;
+  if (glissement.active) return true;
+  if (glissement.offset <= 4) return false;
+  glissement.active = true;
+  glissement.startedAt = performance.now();
+  if (sheet) sheet.style.transition = 'none';
+  return true;
+}
+
+/** Le geste ferme-t-il ? Assez loin, ou assez vite. */
+function depasseLeSeuilDeFermeture(offset: number, hauteur: number, ecoule: number): boolean {
+  return offset > hauteur * DRAG_DISMISS_RATIO || offset / ecoule > DRAG_DISMISS_VELOCITY;
+}
 
 interface SheetProps {
   /** Appelé à la fin du mouvement de sortie : c'est lui qui démonte. */
@@ -90,13 +125,7 @@ export function Sheet({
 }: SheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    startY: number;
-    offset: number;
-    active: boolean;
-    startedAt: number;
-  } | null>(null);
+  const dragRef = useRef<Glissement | null>(null);
   const frameRef = useRef(0);
   const timerRef = useRef(0);
   const closingRef = useRef(false);
@@ -194,44 +223,43 @@ export function Sheet({
   }, []);
 
   useEffect(() => {
-    function onMove(event: PointerEvent) {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
+    /**
+     * Libère le glissement d'un pointeur et le rend s'il vaut une course.
+     *
+     * La référence est remise à `null` avant toute décision : un geste terminé
+     * ne doit plus bouger le panneau, même s'il n'a jamais été armé.
+     */
+    function relache(pointerId: number): Glissement | null {
+      const glissement = dragRef.current;
+      if (!glissement || glissement.pointerId !== pointerId) return null;
+      dragRef.current = null;
+      return glissement.active ? glissement : null;
+    }
 
-      drag.offset = event.clientY - drag.startY;
-      if (!drag.active) {
-        // Un geste vers le haut ne fait rien : le panneau ne s'étire pas.
-        if (drag.offset <= 4) return;
-        drag.active = true;
-        drag.startedAt = performance.now();
-        const sheet = sheetRef.current;
-        if (sheet) sheet.style.transition = 'none';
-      }
+    function onMove(event: PointerEvent) {
+      const glissement = dragRef.current;
+      if (!glissement || glissement.pointerId !== event.pointerId) return;
+      if (!avanceGlissement(glissement, event.clientY, sheetRef.current)) return;
       if (!frameRef.current) frameRef.current = requestAnimationFrame(paint);
     }
 
     function onUp(event: PointerEvent) {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      dragRef.current = null;
-      if (!drag.active) return;
+      const glissement = relache(event.pointerId);
+      if (glissement === null) return;
 
-      const height = sheetRef.current?.offsetHeight ?? 0;
-      const elapsed = Math.max(1, performance.now() - drag.startedAt);
-      const velocity = drag.offset / elapsed;
+      const hauteur = sheetRef.current?.offsetHeight ?? 0;
+      const ecoule = Math.max(1, performance.now() - glissement.startedAt);
 
-      if (drag.offset > height * DRAG_DISMISS_RATIO || velocity > DRAG_DISMISS_VELOCITY) {
-        requestClose(Math.max(0, drag.offset));
+      if (depasseLeSeuilDeFermeture(glissement.offset, hauteur, ecoule)) {
+        requestClose(Math.max(0, glissement.offset));
         return;
       }
       settle();
     }
 
     function onCancel(event: PointerEvent) {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-      dragRef.current = null;
-      if (!drag.active) return;
+      const glissement = relache(event.pointerId);
+      if (glissement === null) return;
       settle();
     }
 

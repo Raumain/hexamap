@@ -112,6 +112,404 @@ function createGrain(seed: number): HTMLCanvasElement | null {
   return canvas;
 }
 
+function creerTamponDePinceau(radius: number, index: number): HTMLCanvasElement | null {
+  const size = Math.max(4, Math.ceil(radius * 2 + 8));
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const sctx = sprite.getContext('2d');
+  if (!sctx) return null;
+  const centre = size / 2;
+  const gradient = sctx.createRadialGradient(centre, centre, 0, centre, centre, radius);
+  // Vingt arrêts : à huit, le genou du plateau se lirait comme un anneau.
+  for (let i = 0; i <= SPRITE_STOPS; i += 1) {
+    const t = i / SPRITE_STOPS;
+    const a = t <= SPRITE_PLATEAU ? 1 : ((1 - t) / (1 - SPRITE_PLATEAU)) ** SPRITE_RIM_EXPONENT;
+    gradient.addColorStop(t, `rgba(0, 0, 0, ${Math.max(0, a).toFixed(4)})`);
+  }
+  sctx.fillStyle = gradient;
+  sctx.beginPath();
+  sctx.arc(centre, centre, radius, 0, Math.PI * 2);
+  sctx.fill();
+
+  const grain = createGrain(index * 31 + 7);
+  const pattern = grain ? sctx.createPattern(grain, 'repeat') : null;
+  if (pattern) {
+    // Le tampon hérite du grain : il raie au lieu de gommer rond.
+    sctx.globalCompositeOperation = 'destination-in';
+    sctx.globalAlpha = 1;
+    sctx.fillStyle = pattern;
+    sctx.fillRect(0, 0, size, size);
+    sctx.globalCompositeOperation = 'source-over';
+  }
+
+  // Bord déchiqueté : douze encoches le long de la circonférence.
+  const random = mulberry32(index * 7919 + 13);
+  const notch = Math.max(1, radius * 0.12);
+  sctx.globalAlpha = 0.35;
+  sctx.fillStyle = '#000000';
+  sctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 12; i += 1) {
+    const angle = random() * Math.PI * 2;
+    const distance = radius * (0.86 + random() * 0.14);
+    sctx.beginPath();
+    sctx.arc(
+      centre + Math.cos(angle) * distance,
+      centre + Math.sin(angle) * distance,
+      notch,
+      0,
+      Math.PI * 2,
+    );
+    sctx.fill();
+  }
+  sctx.globalAlpha = 1;
+  sctx.globalCompositeOperation = 'source-over';
+  return sprite;
+}
+
+function peindreMetal(ctx: CanvasRenderingContext2D, w: number, h: number, palette: Palette): void {
+  // 1. Le métal : haut éclairé, bas dans l'ombre.
+  const vertical = ctx.createLinearGradient(0, 0, 0, h);
+  vertical.addColorStop(0, palette.hi);
+  vertical.addColorStop(0.5, palette.mid);
+  vertical.addColorStop(1, palette.deep);
+  ctx.fillStyle = vertical;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function peindreBandeSpeculaire(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  // 2. La bande spéculaire : c'est elle qui fait lire du métal.
+  const dx = Math.cos(SPECULAR_ANGLE);
+  const dy = Math.sin(SPECULAR_ANGLE);
+  const span = Math.abs(w * dx) + Math.abs(h * dy);
+  const specular = ctx.createLinearGradient(
+    w / 2 - (dx * span) / 2,
+    h / 2 - (dy * span) / 2,
+    w / 2 + (dx * span) / 2,
+    h / 2 + (dy * span) / 2,
+  );
+  specular.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  specular.addColorStop(0.36, 'rgba(255, 255, 255, 0)');
+  specular.addColorStop(0.46, 'rgba(255, 255, 255, 0.10)');
+  specular.addColorStop(0.62, 'rgba(255, 255, 255, 0)');
+  specular.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = specular;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function peindreGrain(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number): void {
+  // 3. Le grain métallique, tuilé.
+  const grain = createGrain(seed);
+  const pattern = grain ? ctx.createPattern(grain, 'repeat') : null;
+  if (pattern) {
+    ctx.globalAlpha = GRAIN_ALPHA;
+    ctx.fillStyle = pattern;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function peindreSerigraphie(ctx: CanvasRenderingContext2D, w: number, h: number, hi: string): void {
+  // 4. Le motif imprimé : sérigraphie à peine visible.
+  ctx.globalAlpha = 0.02;
+  ctx.strokeStyle = hi;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = -h; x < w + h; x += HATCH_STEP) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + h, h);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function peindreBiseau(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  hi: string,
+  deep: string,
+): void {
+  // 5. Le biseau intérieur : lumière en haut à gauche, ombre en bas à droite.
+  ctx.lineWidth = 1;
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = hi;
+  ctx.beginPath();
+  ctx.moveTo(0.5, h - 0.5);
+  ctx.lineTo(0.5, 0.5);
+  ctx.lineTo(w - 0.5, 0.5);
+  ctx.stroke();
+  ctx.globalAlpha = 0.5;
+  ctx.strokeStyle = deep;
+  ctx.beginPath();
+  ctx.moveTo(w - 0.5, 0.5);
+  ctx.lineTo(w - 0.5, h - 0.5);
+  ctx.lineTo(0.5, h - 0.5);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function peindrePourtourUse(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  // 6. Le pourtour usé.
+  const vignette = ctx.createRadialGradient(
+    w / 2,
+    h / 2,
+    Math.min(w, h) * 0.15,
+    w / 2,
+    h / 2,
+    Math.max(w, h) * 0.75,
+  );
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, w, h);
+}
+
+function peindrePoussiereDeLaiton(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  // 7. La poussière de laiton : semis déterministe, aplats only.
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = DUST_GOLD;
+  for (let i = 0; i < 14; i += 1) {
+    const px = (((i * 73) % 97) / 97) * w;
+    const py = (((i * 41) % 89) / 89) * h;
+    const dotRadius = 0.6 + (i % 3) * 0.5;
+    ctx.beginPath();
+    ctx.arc(px, py, dotRadius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 0.2;
+  ctx.fillStyle = DUST_PALE;
+  for (let i = 0; i < 9; i += 1) {
+    const px = (((i * 59) % 83) / 83) * w;
+    const py = (((i * 31) % 71) / 71) * h;
+    ctx.beginPath();
+    ctx.arc(px, py, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function peindreMarqueDuTicket(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  // 8. L'identité du ticket.
+  ctx.save();
+  ctx.fillStyle = STAMP_INK;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(Math.min(w, h) * 0.42)}px "JetBrains Mono", monospace`;
+  ctx.fillText('?', w / 2, h / 2 - h * 0.06);
+  ctx.font = `700 ${Math.max(7, Math.round(Math.min(w, h) * 0.1))}px "JetBrains Mono", monospace`;
+  ctx.fillText('HEXAMAP', w / 2, h / 2 + h * 0.18);
+  ctx.restore();
+}
+
+function peindreSurfaceDuTicket(
+  ctx: CanvasRenderingContext2D,
+  options: { w: number; h: number; index: number; palette: Palette },
+): void {
+  const { w, h, index, palette } = options;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  peindreMetal(ctx, w, h, palette);
+  peindreBandeSpeculaire(ctx, w, h);
+  peindreGrain(ctx, w, h, index + 1);
+  peindreSerigraphie(ctx, w, h, palette.hi);
+  peindreBiseau(ctx, w, h, palette.hi, palette.deep);
+  peindrePourtourUse(ctx, w, h);
+  peindrePoussiereDeLaiton(ctx, w, h);
+  peindreMarqueDuTicket(ctx, w, h);
+}
+
+function mesurerCouvertureGrattee(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): number {
+  if (width === 0 || height === 0) return 0;
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let erased = 0;
+  let total = 0;
+  for (let y = 0; y < height; y += SCRATCH_COVERAGE_STRIDE) {
+    for (let x = 0; x < width; x += SCRATCH_COVERAGE_STRIDE) {
+      const alpha = data[(y * width + x) * 4 + 3] ?? 255;
+      total += 1;
+      if (alpha < 128) erased += 1;
+    }
+  }
+  if (total === 0) return 0;
+  return erased / total;
+}
+
+function rendreLesGravats(
+  dctx: CanvasRenderingContext2D,
+  debrisCanvas: HTMLCanvasElement,
+  particles: DebrisParticle[],
+  previousTime: number,
+  now: number,
+  size: { w: number; h: number },
+): { particles: DebrisParticle[]; time: number; animated: boolean } {
+  const { w, h } = size;
+  if (w === 0 || h === 0) {
+    return { particles: [], time: previousTime, animated: false };
+  }
+  const delta = previousTime === 0 ? 16 : Math.min(64, Math.max(1, now - previousTime));
+  const dpr = window.devicePixelRatio || 1;
+  // Effacer sous transformation identité : sinon l'arrondi du DPR laisse
+  // une bande de gravats figée sur les bords droit et bas.
+  dctx.setTransform(1, 0, 0, 1, 0, 0);
+  dctx.clearRect(0, 0, debrisCanvas.width, debrisCanvas.height);
+  dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  dctx.globalAlpha = 1;
+
+  const alive: DebrisParticle[] = [];
+  const scale = delta / 16;
+  for (const particle of particles) {
+    particle.life -= delta;
+    if (particle.life <= 0) continue;
+    particle.vy += DEBRIS_GRAVITY * scale;
+    particle.x += particle.vx * scale;
+    particle.y += particle.vy * scale;
+    if (particle.x < 0 || particle.x > w || particle.y < 0 || particle.y > h) continue;
+    dctx.globalAlpha = Math.min(1, particle.life / 180);
+    dctx.fillStyle = particle.colour;
+    dctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+    alive.push(particle);
+  }
+  dctx.globalAlpha = 1;
+
+  if (alive.length === 0) {
+    return { particles: alive, time: 0, animated: false };
+  }
+  return { particles: alive, time: now, animated: true };
+}
+
+function semerLesGravats(
+  particles: DebrisParticle[],
+  palette: Palette,
+  count: number,
+  trait: { x: number; y: number; dirX: number; dirY: number; len: number },
+  random: () => number,
+): void {
+  const { x, y, dirX, dirY, len } = trait;
+  const paletteList = [palette.mid, palette.deep, palette.hi];
+  // Normale au trait : les éclats partent sur les côtés, pas dans l'axe.
+  const normalX = len > 0 ? -dirY / len : 0;
+  const normalY = len > 0 ? dirX / len : -1;
+  const forwardX = len > 0 ? dirX / len : 0;
+  const forwardY = len > 0 ? dirY / len : 0;
+
+  for (let i = 0; i < count; i += 1) {
+    if (particles.length >= MAX_DEBRIS) {
+      particles.shift();
+    }
+    const side = random() < 0.5 ? -1 : 1;
+    const spread = 0.15 + random() * 0.45;
+    const goldFleck = random() < 0.25;
+    particles.push({
+      x,
+      y,
+      vx: normalX * side * spread - forwardX * 0.1,
+      vy: normalY * side * spread - forwardY * 0.1 - 0.25 - random() * 0.35,
+      life: 300 + random() * 200,
+      size: 0.8 + random() * 1.4,
+      colour: goldFleck
+        ? DUST_GOLD
+        : (paletteList[Math.floor(random() * paletteList.length)] ?? palette.mid),
+    });
+  }
+}
+
+function tamponnerLeTrait(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLCanvasElement,
+  from: Point,
+  to: Point,
+  now: number,
+  options: {
+    radius: number;
+    pressure: number;
+    lastTime: number;
+    moveCount: number;
+    index: number;
+    spawn: (
+      x: number,
+      y: number,
+      dirX: number,
+      dirY: number,
+      len: number,
+      speed: number,
+      random: () => number,
+    ) => void;
+  },
+): number {
+  const { radius, pressure, lastTime, moveCount, index, spawn } = options;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  const dt = Math.min(64, Math.max(1, now - lastTime));
+  const speed = len / dt;
+  const alpha = scratchStampAlpha(speed, pressure);
+  const step = scratchStampSpacing(radius);
+  const count = Math.min(160, Math.max(1, Math.ceil(len / step)));
+  const jitter = radius * 0.06;
+  const random = mulberry32((Math.floor(now) * 131 + moveCount * 17 + index * 7) >>> 0);
+
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.globalAlpha = alpha;
+  for (let i = 0; i < count; i += 1) {
+    const t = count === 1 ? 1 : i / (count - 1);
+    const px = from.x + dx * t + (random() - 0.5) * 2 * jitter;
+    const py = from.y + dy * t + (random() - 0.5) * 2 * jitter;
+    const scale = 0.94 + random() * 0.12;
+    const rotation = random() * Math.PI * 2;
+    const size = sprite.width * scale;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rotation);
+    ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+    ctx.restore();
+
+    spawn(px, py, dx, dy, len, speed, random);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+
+  return speed;
+}
+
+function estLHeureDeVibrer(now: number, last: number): boolean {
+  return typeof navigator.vibrate === 'function' && now - last >= HAPTIC_INTERVAL_MS;
+}
+
+function estomperLaCase(targets: Array<HTMLCanvasElement | null>, reducedMotion: boolean): void {
+  for (const target of targets) {
+    if (!target) continue;
+    if (reducedMotion) {
+      target.style.opacity = '0';
+    } else {
+      target.style.transition = `opacity ${DISSOLVE_MS}ms ease-out`;
+      target.style.opacity = '0';
+    }
+  }
+}
+
+function capturerLePointeur(canvas: HTMLCanvasElement, pointerId: number): void {
+  try {
+    canvas.setPointerCapture(pointerId);
+  } catch {
+    // Identifiant déjà relâché : la capture est un confort, pas un prérequis.
+  }
+}
+
+function rearmerLaCase(canvas: HTMLCanvasElement, debrisCanvas: HTMLCanvasElement | null): void {
+  canvas.style.transition = '';
+  canvas.style.opacity = '';
+  if (debrisCanvas) {
+    debrisCanvas.style.transition = '';
+    debrisCanvas.style.opacity = '';
+  }
+}
+
 export function ScratchCell({
   index,
   disabled = false,
@@ -173,61 +571,7 @@ export function ScratchCell({
 
     // Un seul tampon de pinceau par passe : le rayon suit la taille de la case.
     const buildSprite = (radius: number) => {
-      const size = Math.max(4, Math.ceil(radius * 2 + 8));
-      const sprite = document.createElement('canvas');
-      sprite.width = size;
-      sprite.height = size;
-      const sctx = sprite.getContext('2d');
-      if (!sctx) {
-        spriteRef.current = null;
-        return;
-      }
-      const centre = size / 2;
-      const gradient = sctx.createRadialGradient(centre, centre, 0, centre, centre, radius);
-      // Vingt arrêts : à huit, le genou du plateau se lirait comme un anneau.
-      for (let i = 0; i <= SPRITE_STOPS; i += 1) {
-        const t = i / SPRITE_STOPS;
-        const a = t <= SPRITE_PLATEAU ? 1 : ((1 - t) / (1 - SPRITE_PLATEAU)) ** SPRITE_RIM_EXPONENT;
-        gradient.addColorStop(t, `rgba(0, 0, 0, ${Math.max(0, a).toFixed(4)})`);
-      }
-      sctx.fillStyle = gradient;
-      sctx.beginPath();
-      sctx.arc(centre, centre, radius, 0, Math.PI * 2);
-      sctx.fill();
-
-      const grain = createGrain(index * 31 + 7);
-      const pattern = grain ? sctx.createPattern(grain, 'repeat') : null;
-      if (pattern) {
-        // Le tampon hérite du grain : il raie au lieu de gommer rond.
-        sctx.globalCompositeOperation = 'destination-in';
-        sctx.globalAlpha = 1;
-        sctx.fillStyle = pattern;
-        sctx.fillRect(0, 0, size, size);
-        sctx.globalCompositeOperation = 'source-over';
-      }
-
-      // Bord déchiqueté : douze encoches le long de la circonférence.
-      const random = mulberry32(index * 7919 + 13);
-      const notch = Math.max(1, radius * 0.12);
-      sctx.globalAlpha = 0.35;
-      sctx.fillStyle = '#000000';
-      sctx.globalCompositeOperation = 'destination-out';
-      for (let i = 0; i < 12; i += 1) {
-        const angle = random() * Math.PI * 2;
-        const distance = radius * (0.86 + random() * 0.14);
-        sctx.beginPath();
-        sctx.arc(
-          centre + Math.cos(angle) * distance,
-          centre + Math.sin(angle) * distance,
-          notch,
-          0,
-          Math.PI * 2,
-        );
-        sctx.fill();
-      }
-      sctx.globalAlpha = 1;
-      sctx.globalCompositeOperation = 'source-over';
-      spriteRef.current = sprite;
+      spriteRef.current = creerTamponDePinceau(radius, index);
     };
 
     const paint = () => {
@@ -256,122 +600,7 @@ export function ScratchCell({
       }
       particlesRef.current = [];
 
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-
-      // 1. Le métal : haut éclairé, bas dans l'ombre.
-      const vertical = ctx.createLinearGradient(0, 0, 0, h);
-      vertical.addColorStop(0, hi);
-      vertical.addColorStop(0.5, mid);
-      vertical.addColorStop(1, deep);
-      ctx.fillStyle = vertical;
-      ctx.fillRect(0, 0, w, h);
-
-      // 2. La bande spéculaire : c'est elle qui fait lire du métal.
-      const dx = Math.cos(SPECULAR_ANGLE);
-      const dy = Math.sin(SPECULAR_ANGLE);
-      const span = Math.abs(w * dx) + Math.abs(h * dy);
-      const specular = ctx.createLinearGradient(
-        w / 2 - (dx * span) / 2,
-        h / 2 - (dy * span) / 2,
-        w / 2 + (dx * span) / 2,
-        h / 2 + (dy * span) / 2,
-      );
-      specular.addColorStop(0, 'rgba(255, 255, 255, 0)');
-      specular.addColorStop(0.36, 'rgba(255, 255, 255, 0)');
-      specular.addColorStop(0.46, 'rgba(255, 255, 255, 0.10)');
-      specular.addColorStop(0.62, 'rgba(255, 255, 255, 0)');
-      specular.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = specular;
-      ctx.fillRect(0, 0, w, h);
-
-      // 3. Le grain métallique, tuilé.
-      const grain = createGrain(index + 1);
-      const pattern = grain ? ctx.createPattern(grain, 'repeat') : null;
-      if (pattern) {
-        ctx.globalAlpha = GRAIN_ALPHA;
-        ctx.fillStyle = pattern;
-        ctx.fillRect(0, 0, w, h);
-        ctx.globalAlpha = 1;
-      }
-
-      // 4. Le motif imprimé : sérigraphie à peine visible.
-      ctx.globalAlpha = 0.02;
-      ctx.strokeStyle = hi;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = -h; x < w + h; x += HATCH_STEP) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x + h, h);
-      }
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-
-      // 5. Le biseau intérieur : lumière en haut à gauche, ombre en bas à droite.
-      ctx.lineWidth = 1;
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = hi;
-      ctx.beginPath();
-      ctx.moveTo(0.5, h - 0.5);
-      ctx.lineTo(0.5, 0.5);
-      ctx.lineTo(w - 0.5, 0.5);
-      ctx.stroke();
-      ctx.globalAlpha = 0.5;
-      ctx.strokeStyle = deep;
-      ctx.beginPath();
-      ctx.moveTo(w - 0.5, 0.5);
-      ctx.lineTo(w - 0.5, h - 0.5);
-      ctx.lineTo(0.5, h - 0.5);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-
-      // 6. Le pourtour usé.
-      const vignette = ctx.createRadialGradient(
-        w / 2,
-        h / 2,
-        Math.min(w, h) * 0.15,
-        w / 2,
-        h / 2,
-        Math.max(w, h) * 0.75,
-      );
-      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vignette.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, w, h);
-
-      // 7. La poussière de laiton : semis déterministe, aplats only.
-      ctx.globalAlpha = 0.3;
-      ctx.fillStyle = DUST_GOLD;
-      for (let i = 0; i < 14; i += 1) {
-        const px = (((i * 73) % 97) / 97) * w;
-        const py = (((i * 41) % 89) / 89) * h;
-        const dotRadius = 0.6 + (i % 3) * 0.5;
-        ctx.beginPath();
-        ctx.arc(px, py, dotRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 0.2;
-      ctx.fillStyle = DUST_PALE;
-      for (let i = 0; i < 9; i += 1) {
-        const px = (((i * 59) % 83) / 83) * w;
-        const py = (((i * 31) % 71) / 71) * h;
-        ctx.beginPath();
-        ctx.arc(px, py, 0.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // 8. L'identité du ticket.
-      ctx.save();
-      ctx.fillStyle = STAMP_INK;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 ${Math.round(Math.min(w, h) * 0.42)}px "JetBrains Mono", monospace`;
-      ctx.fillText('?', w / 2, h / 2 - h * 0.06);
-      ctx.font = `700 ${Math.max(7, Math.round(Math.min(w, h) * 0.1))}px "JetBrains Mono", monospace`;
-      ctx.fillText('HEXAMAP', w / 2, h / 2 + h * 0.18);
-      ctx.restore();
-
+      peindreSurfaceDuTicket(ctx, { w, h, index, palette: paletteRef.current });
       buildSprite(radius);
     };
 
@@ -379,20 +608,7 @@ export function ScratchCell({
 
     const checkCoverage = () => {
       if (firedRef.current) return;
-      const width = canvas.width;
-      const height = canvas.height;
-      if (width === 0 || height === 0) return;
-      const data = ctx.getImageData(0, 0, width, height).data;
-      let erased = 0;
-      let total = 0;
-      for (let y = 0; y < height; y += SCRATCH_COVERAGE_STRIDE) {
-        for (let x = 0; x < width; x += SCRATCH_COVERAGE_STRIDE) {
-          const alpha = data[(y * width + x) * 4 + 3] ?? 255;
-          total += 1;
-          if (alpha < 128) erased += 1;
-        }
-      }
-      if (total > 0 && erased / total >= SCRATCH_REVEAL_THRESHOLD) {
+      if (mesurerCouvertureGrattee(ctx, canvas.width, canvas.height) >= SCRATCH_REVEAL_THRESHOLD) {
         dissolveAndReveal();
       }
     };
@@ -401,47 +617,19 @@ export function ScratchCell({
 
     const drawDebris = (now: number) => {
       debrisRafRef.current = null;
-      if (!debrisCanvas) return;
-      const dctx = debrisCanvas.getContext('2d');
-      if (!dctx) return;
-      const { w, h } = sizeRef.current;
-      if (w === 0 || h === 0) {
-        particlesRef.current = [];
-        return;
-      }
-      const delta =
-        debrisTimeRef.current === 0 ? 16 : Math.min(64, Math.max(1, now - debrisTimeRef.current));
-      debrisTimeRef.current = now;
-      const dpr = window.devicePixelRatio || 1;
-      // Effacer sous transformation identité : sinon l'arrondi du DPR laisse
-      // une bande de gravats figée sur les bords droit et bas.
-      dctx.setTransform(1, 0, 0, 1, 0, 0);
-      dctx.clearRect(0, 0, debrisCanvas.width, debrisCanvas.height);
-      dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      dctx.globalAlpha = 1;
-
-      const alive: DebrisParticle[] = [];
-      const scale = delta / 16;
-      for (const particle of particlesRef.current) {
-        particle.life -= delta;
-        if (particle.life <= 0) continue;
-        particle.vy += DEBRIS_GRAVITY * scale;
-        particle.x += particle.vx * scale;
-        particle.y += particle.vy * scale;
-        if (particle.x < 0 || particle.x > w || particle.y < 0 || particle.y > h) continue;
-        dctx.globalAlpha = Math.min(1, particle.life / 180);
-        dctx.fillStyle = particle.colour;
-        dctx.fillRect(particle.x, particle.y, particle.size, particle.size);
-        alive.push(particle);
-      }
-      dctx.globalAlpha = 1;
-      particlesRef.current = alive;
-
-      if (alive.length === 0) {
-        debrisTimeRef.current = 0;
-        return;
-      }
-      debrisRafRef.current = requestAnimationFrame(drawDebris);
+      const dctx = debrisCanvas ? debrisCanvas.getContext('2d') : null;
+      if (!dctx || !debrisCanvas) return;
+      const frame = rendreLesGravats(
+        dctx,
+        debrisCanvas,
+        particlesRef.current,
+        debrisTimeRef.current,
+        now,
+        sizeRef.current,
+      );
+      particlesRef.current = frame.particles;
+      debrisTimeRef.current = frame.time;
+      if (frame.animated) debrisRafRef.current = requestAnimationFrame(drawDebris);
     };
 
     const startDebris = () => {
@@ -462,33 +650,13 @@ export function ScratchCell({
     ) => {
       const count = scratchDebrisCount(speed);
       if (count === 0 || reducedMotionRef.current) return;
-      const palette = paletteRef.current;
-      const paletteList = [palette.mid, palette.deep, palette.hi];
-      // Normale au trait : les éclats partent sur les côtés, pas dans l'axe.
-      const normalX = len > 0 ? -dirY / len : 0;
-      const normalY = len > 0 ? dirX / len : -1;
-      const forwardX = len > 0 ? dirX / len : 0;
-      const forwardY = len > 0 ? dirY / len : 0;
-
-      for (let i = 0; i < count; i += 1) {
-        if (particlesRef.current.length >= MAX_DEBRIS) {
-          particlesRef.current.shift();
-        }
-        const side = random() < 0.5 ? -1 : 1;
-        const spread = 0.15 + random() * 0.45;
-        const goldFleck = random() < 0.25;
-        particlesRef.current.push({
-          x,
-          y,
-          vx: normalX * side * spread - forwardX * 0.1,
-          vy: normalY * side * spread - forwardY * 0.1 - 0.25 - random() * 0.35,
-          life: 300 + random() * 200,
-          size: 0.8 + random() * 1.4,
-          colour: goldFleck
-            ? DUST_GOLD
-            : (paletteList[Math.floor(random() * paletteList.length)] ?? palette.mid),
-        });
-      }
+      semerLesGravats(
+        particlesRef.current,
+        paletteRef.current,
+        count,
+        { x, y, dirX, dirY, len },
+        random,
+      );
       startDebris();
     };
 
@@ -497,49 +665,19 @@ export function ScratchCell({
     const stampStroke = (from: Point, to: Point, now: number) => {
       const sprite = spriteRef.current;
       if (!sprite) return;
-      const radius = brushRef.current;
-      const dx = to.x - from.x;
-      const dy = to.y - from.y;
-      const len = Math.hypot(dx, dy);
-      const dt = Math.min(64, Math.max(1, now - lastTimeRef.current));
-      const speed = len / dt;
-      const alpha = scratchStampAlpha(speed, pressureRef.current);
-      const step = scratchStampSpacing(radius);
-      const count = Math.min(160, Math.max(1, Math.ceil(len / step)));
-      const jitter = radius * 0.06;
-      const random = mulberry32(
-        (Math.floor(now) * 131 + moveCountRef.current * 17 + index * 7) >>> 0,
-      );
-
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.globalAlpha = alpha;
-      for (let i = 0; i < count; i += 1) {
-        const t = count === 1 ? 1 : i / (count - 1);
-        const px = from.x + dx * t + (random() - 0.5) * 2 * jitter;
-        const py = from.y + dy * t + (random() - 0.5) * 2 * jitter;
-        const scale = 0.94 + random() * 0.12;
-        const rotation = random() * Math.PI * 2;
-        const size = sprite.width * scale;
-
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(rotation);
-        ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-        ctx.restore();
-
-        spawnDebris(px, py, dx, dy, len, speed, random);
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-
+      const speed = tamponnerLeTrait(ctx, sprite, from, to, now, {
+        radius: brushRef.current,
+        pressure: pressureRef.current,
+        lastTime: lastTimeRef.current,
+        moveCount: moveCountRef.current,
+        index,
+        spawn: spawnDebris,
+      });
       if (soundRef.current) {
         primeScratchAudio();
         scratchTone(speed);
       }
-      if (
-        typeof navigator.vibrate === 'function' &&
-        now - lastHapticRef.current >= HAPTIC_INTERVAL_MS
-      ) {
+      if (estLHeureDeVibrer(now, lastHapticRef.current)) {
         lastHapticRef.current = now;
         navigator.vibrate(8);
       }
@@ -550,20 +688,17 @@ export function ScratchCell({
     const dissolveAndReveal = () => {
       if (firedRef.current) return;
       firedRef.current = true;
-      const targets: HTMLElement[] = [canvas];
-      if (debrisCanvas) targets.push(debrisCanvas);
-      if (reducedMotionRef.current) {
-        for (const target of targets) target.style.opacity = '0';
-      } else {
-        for (const target of targets) {
-          target.style.transition = `opacity ${DISSOLVE_MS}ms ease-out`;
-          target.style.opacity = '0';
-        }
-      }
+      estomperLaCase([canvas, debrisCanvas], reducedMotionRef.current);
       onRevealRef.current(index);
     };
 
     revealRef.current = dissolveAndReveal;
+
+    const checkCoverageIfDue = (now: number) => {
+      if (now - lastCoverageRef.current < COVERAGE_CHECK_MS) return;
+      lastCoverageRef.current = now;
+      checkCoverage();
+    };
 
     // ---- Une seule image en vol -------------------------------------------
 
@@ -580,10 +715,7 @@ export function ScratchCell({
       lastPointRef.current = point;
       lastTimeRef.current = now;
       moveCountRef.current += 1;
-      if (now - lastCoverageRef.current >= COVERAGE_CHECK_MS) {
-        lastCoverageRef.current = now;
-        checkCoverage();
-      }
+      checkCoverageIfDue(now);
     };
 
     const queuePoint = (clientX: number, clientY: number) => {
@@ -630,26 +762,16 @@ export function ScratchCell({
     // ---- Pointer Events ----------------------------------------------------
 
     const onPointerDown = (event: PointerEvent) => {
-      if (disabledRef.current) return;
       // Un seul pointeur gratte : un second doigt ne prend pas le relais.
-      if (drawingRef.current) return;
+      if (disabledRef.current || drawingRef.current) return;
       if (firedRef.current) {
         // La révélation a échoué côté serveur : la case se réarme sous le doigt,
         // sans quoi elle resterait blanche et inerte pour de bon.
         firedRef.current = false;
-        canvas.style.transition = '';
-        canvas.style.opacity = '';
-        if (debrisCanvas) {
-          debrisCanvas.style.transition = '';
-          debrisCanvas.style.opacity = '';
-        }
+        rearmerLaCase(canvas, debrisCanvas);
       }
       event.preventDefault();
-      try {
-        canvas.setPointerCapture(event.pointerId);
-      } catch {
-        // Identifiant déjà relâché : la capture est un confort, pas un prérequis.
-      }
+      capturerLePointeur(canvas, event.pointerId);
       drawingRef.current = true;
       activePointerRef.current = event.pointerId;
       pendingPointRef.current = null;
@@ -662,10 +784,7 @@ export function ScratchCell({
       // Un appui immobile doit effacer : len = 0, donc alpha plein.
       stampStroke(point, point, now);
       moveCountRef.current += 1;
-      if (now - lastCoverageRef.current >= COVERAGE_CHECK_MS) {
-        lastCoverageRef.current = now;
-        checkCoverage();
-      }
+      checkCoverageIfDue(now);
     };
 
     const onPointerMove = (event: PointerEvent) => {

@@ -26,7 +26,7 @@ export const TRADE_SORTS: readonly TradeSortOption[] = [
   { value: 'nom-asc', label: 'Nom A → Z' },
 ];
 
-export const DEFAULT_TRADE_SORT: TradeSort = 'score-desc';
+const DEFAULT_TRADE_SORT: TradeSort = 'score-desc';
 
 export interface TradePickerState {
   q: string;

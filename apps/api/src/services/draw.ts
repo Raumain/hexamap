@@ -317,6 +317,51 @@ export function cardNomKey(category: CardCategory, refCode: string): string {
   return `${category}:${refCode}`;
 }
 
+/** Un nom résolu, indexé par `category:ref_code`. */
+type NomEntry = readonly [key: string, nom: string];
+
+/** Les noms d'une catégorie, en une seule requête. */
+async function nomsOfCategory(
+  exec: Executor,
+  category: CardCategory,
+  refs: string[],
+): Promise<NomEntry[]> {
+  switch (category) {
+    case 'REGION': {
+      const rows = await exec
+        .selectFrom('ref_regions')
+        .select(['code', 'nom'])
+        .where('code', 'in', refs)
+        .execute();
+      return rows.map((row) => [cardNomKey('REGION', row.code), row.nom] as const);
+    }
+    case 'DEPARTEMENT': {
+      const rows = await exec
+        .selectFrom('ref_departements')
+        .select(['code', 'nom'])
+        .where('code', 'in', refs)
+        .execute();
+      return rows.map((row) => [cardNomKey('DEPARTEMENT', row.code), row.nom] as const);
+    }
+    case 'COMMUNE': {
+      const rows = await exec
+        .selectFrom('ref_communes')
+        .select(['code_insee', 'nom'])
+        .where('code_insee', 'in', refs)
+        .execute();
+      return rows.map((row) => [cardNomKey('COMMUNE', row.code_insee), row.nom] as const);
+    }
+    case 'RUE': {
+      const rows = await exec
+        .selectFrom('ref_odonymes')
+        .select(['id', 'nom_affichage'])
+        .where('id', 'in', refs)
+        .execute();
+      return rows.map((row) => [cardNomKey('RUE', row.id), row.nom_affichage] as const);
+    }
+  }
+}
+
 /**
  * Résout les noms d'une liste de cartes par lots groupés par catégorie
  * (au plus 4 requêtes). Retourne une map indexée par `category:ref_code`.
@@ -335,52 +380,8 @@ export async function resolveCardNoms(
   }
 
   for (const [category, refs] of byCategory) {
-    const uniqueRefs = [...new Set(refs)];
-    switch (category) {
-      case 'REGION': {
-        const rows = await exec
-          .selectFrom('ref_regions')
-          .select(['code', 'nom'])
-          .where('code', 'in', uniqueRefs)
-          .execute();
-        for (const r of rows) {
-          result.set(cardNomKey('REGION', r.code), r.nom);
-        }
-        break;
-      }
-      case 'DEPARTEMENT': {
-        const rows = await exec
-          .selectFrom('ref_departements')
-          .select(['code', 'nom'])
-          .where('code', 'in', uniqueRefs)
-          .execute();
-        for (const r of rows) {
-          result.set(cardNomKey('DEPARTEMENT', r.code), r.nom);
-        }
-        break;
-      }
-      case 'COMMUNE': {
-        const rows = await exec
-          .selectFrom('ref_communes')
-          .select(['code_insee', 'nom'])
-          .where('code_insee', 'in', uniqueRefs)
-          .execute();
-        for (const r of rows) {
-          result.set(cardNomKey('COMMUNE', r.code_insee), r.nom);
-        }
-        break;
-      }
-      case 'RUE': {
-        const rows = await exec
-          .selectFrom('ref_odonymes')
-          .select(['id', 'nom_affichage'])
-          .where('id', 'in', uniqueRefs)
-          .execute();
-        for (const r of rows) {
-          result.set(cardNomKey('RUE', r.id), r.nom_affichage);
-        }
-        break;
-      }
+    for (const [key, nom] of await nomsOfCategory(exec, category, [...new Set(refs)])) {
+      result.set(key, nom);
     }
   }
 

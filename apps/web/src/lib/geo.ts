@@ -9,12 +9,12 @@ import { isApiErrorValue } from './tickets';
  * communes est celui du serveur (`score_base`), jamais un tri du navigateur.
  */
 
-export interface GeoRarityCount {
+interface GeoRarityCount {
   rarity: Rarity;
   count: number;
 }
 
-export interface GeoCommune {
+interface GeoCommune {
   code: string;
   nom: string;
   population: number;
@@ -22,7 +22,7 @@ export interface GeoCommune {
   score: number;
 }
 
-export interface GeoDepartmentSummary {
+interface GeoDepartmentSummary {
   code: string;
   nom: string;
   population: number;
@@ -30,7 +30,7 @@ export interface GeoDepartmentSummary {
   byRarity: GeoRarityCount[];
 }
 
-export interface GeoRegionSummary {
+interface GeoRegionSummary {
   code: string;
   nom: string;
   departments: number;
@@ -67,21 +67,21 @@ function messageOf(error: unknown): string {
   return FALLBACK_MESSAGE;
 }
 
-export async function fetchRegions(): Promise<GeoRegionSummary[]> {
+async function fetchRegions(): Promise<GeoRegionSummary[]> {
   const { data, error } = await api.api.v1.geo.regions.get();
   if (error) throw new Error(messageOf(error));
   if (data && typeof data === 'object' && 'regions' in data) return data.regions;
   throw new Error(FALLBACK_MESSAGE);
 }
 
-export async function fetchRegion(code: string): Promise<GeoRegionDetail> {
+async function fetchRegion(code: string): Promise<GeoRegionDetail> {
   const { data, error } = await api.api.v1.geo.regions({ code }).get();
   if (error) throw new Error(messageOf(error));
   if (data && typeof data === 'object' && 'departments' in data) return data;
   throw new Error(FALLBACK_MESSAGE);
 }
 
-export async function fetchDepartement(code: string): Promise<GeoDepartmentDetail> {
+async function fetchDepartement(code: string): Promise<GeoDepartmentDetail> {
   const { data, error } = await api.api.v1.geo.departements({ code }).get();
   if (error) throw new Error(messageOf(error));
   if (data && typeof data === 'object' && 'neighbours' in data) return data;

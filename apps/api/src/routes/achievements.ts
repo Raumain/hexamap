@@ -20,7 +20,7 @@ const FAMILY_LITERALS = [
 type MissingFamily = Exclude<AchievementFamily, (typeof FAMILY_LITERALS)[number]>;
 // Garde de compilation : une famille du domaine absente de la liste rend cette
 // constante impossible à typer, donc le build échoue.
-export const FAMILIES_COVER_DOMAIN: MissingFamily extends never ? true : never = true;
+const _FAMILIES_COVER_DOMAIN: MissingFamily extends never ? true : never = true;
 
 const familySchema = t.Union([
   t.Literal(FAMILY_LITERALS[0]),

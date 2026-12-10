@@ -1219,10 +1219,19 @@ async function run(): Promise<void> {
     }
 
     // Les révélations de l'égalité du jour : une carte, un ticket, une case.
-    if (tieCommune && tieCards.length === 2 && players[0] && players[1]) {
+    const tieCardA = tieCards[0];
+    const tieCardB = tieCards[1];
+    if (
+      tieCommune &&
+      tieCards.length === 2 &&
+      tieCardA !== undefined &&
+      tieCardB !== undefined &&
+      players[0] &&
+      players[1]
+    ) {
       const ticketOwners = [
-        { player: players[0], card: tieCards[0] },
-        { player: players[1], card: tieCards[1] },
+        { player: players[0], card: tieCardA },
+        { player: players[1], card: tieCardB },
       ] as const;
 
       for (const { player, card } of ticketOwners) {

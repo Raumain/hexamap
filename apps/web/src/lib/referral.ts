@@ -13,7 +13,7 @@ import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
 /** Clé de session : elle appartient à l’onglet, pas au joueur connecté. */
-export const REFERRAL_STORAGE_KEY = 'hexamap.referral.code';
+const REFERRAL_STORAGE_KEY = 'hexamap.referral.code';
 
 /** Le résumé rendu par `GET /api/v1/referral`. */
 export interface ReferralSummary {
@@ -74,7 +74,7 @@ export function pendingReferralCode(): string | null {
   }
 }
 
-export function clearPendingReferralCode(): void {
+function clearPendingReferralCode(): void {
   const store = storage();
   try {
     store?.removeItem(REFERRAL_STORAGE_KEY);
@@ -112,9 +112,9 @@ function throwReferralError(value: unknown): never {
   throw new Error(REFERRAL_ROOM.error);
 }
 
-export const referralQueryKey = ['referral'] as const;
+const referralQueryKey = ['referral'] as const;
 
-export async function fetchReferral(): Promise<ReferralSummary> {
+async function fetchReferral(): Promise<ReferralSummary> {
   const { data, error } = await api.api.v1.referral.get();
   if (error) throwReferralError(error);
   if (data && typeof data === 'object' && 'code' in data && 'remainingThisMonth' in data) {
