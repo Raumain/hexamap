@@ -129,23 +129,49 @@ n'existent pas dans le dépôt.
 
 ## 4. Semgrep
 
-État : **non installé dans cet environnement**, et non installable proprement de façon
-vérifiée :
+État : **actif**.
 
-- `command -v semgrep` → absent ;
-- pas de `pipx`, pas de `pip3` ; `uv` et `uvx` existent mais installer Semgrep hors du
-  périmètre du dépôt (ou via une image Docker non épinglée) serait un contournement
-  non reproductible, ce que la mission interdit.
+Deux exécuteurs, dans cet ordre, dans `semgrep_layer()` de `scripts/gate.sh` :
 
-Conséquence assumée : `scripts/gate.sh` contient une **couche Semgrep prévue et
-désactivée proprement** — elle s'exécute si `semgrep` est présent dans le `PATH`, et
-sinon affiche un bandeau explicite `=== gate: semgrep (ignoré : semgrep absent) ===`
-sans faire échouer la gate. Aucune simulation, aucun faux positif fabriqué.
+1. un binaire `semgrep` dans le `PATH` — installé ici via `uv tool install semgrep`,
+   version **1.189.0** ;
+2. à défaut, le service Docker **`semgrep`** de `compose.yml` (profil `tools`), image épinglée
+   `semgrep/semgrep:1.189.0`, dépôt monté sur `/src`, règles mises en cache dans le volume
+   `semgrepcache`.
 
-Pour l'activer plus tard : `uv tool install semgrep` (ou l'image officielle épinglée), et
-la couche s'active sans modifier `scripts/gate.sh`.
+Ni l'un ni l'autre → la couche affiche `ignoré : ni semgrep dans le PATH, ni docker pour le
+service semgrep` et la gate continue. Rien n'est jamais simulé.
 
----
+**Pourquoi Semgrep ne tourne pas dans le conteneur `dev`.** Ce service utilise l'image
+`oven/bun:1` : ni Python, ni Semgrep, et il n'a pas d'accès au démon Docker. Semgrep s'exécute
+donc dans son propre conteneur, **avant** l'entrée dans `dev` ; `GATE_SEMGREP_DONE` prévient la
+couche intérieure qu'elle est déjà faite, pour ne pas la rejouer ni l'annoncer deux fois.
+
+Commande :
+
+```sh
+semgrep scan --config p/nodejs --config p/react --config p/secrets \
+  --error --metrics=off --disable-version-check --quiet
+```
+
+Résultat mesuré : **80 règles, 731 fichiers, 0 finding**.
+
+Points vérifiés, pas supposés :
+
+- **`--error` bloque bien** : une clé privée temporaire déposée dans `apps/api/src/` fait sortir
+  Semgrep en 1 et la gate s'arrête à la couche `semgrep`. Test rejoué, artefact supprimé.
+- **Les fichiers non suivis par git sont scannés** : une sonde non committée est détectée. Le
+  message « Scan was limited to files tracked by git » ne dit pas le contraire — vérifié à la
+  mesure.
+- **`--no-git-ignore` a été écarté** : 13 787 cibles et 6 findings, tous dans `node_modules`
+  (`rejectUnauthorized: false`, hash bcrypt). Ce sont des findings de dépendances, pas du code
+  du dépôt ; ajouter un `.semgrepignore` n'aurait fait que masquer la vraie cause.
+- Une première sonde avec `eval()` n'a rien déclenché : ce n'était pas une preuve que la couche
+  était inerte, seulement qu'aucune règle ne couvre `eval` dans `p/nodejs`. La sonde de contrôle
+  est désormais une clé privée, effectivement bloquante.
+- **Premier passage avec réseau** : les règles sont téléchargées depuis le registre Semgrep puis
+  mises en cache (volume `semgrepcache` côté Docker, `~/.cache/semgrep` côté hôte). Coût mesuré à
+  cache chaud : **14,5 s**.
 
 ## 5. Complexité : dette héritée, grandfating explicite
 
@@ -249,7 +275,8 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
 
 ## 10. Limites connues
 
-1. **Semgrep absent** (§4) — la couche est inerte tant que le binaire n'est pas dans le PATH.
+1. **Semgrep demande le réseau au premier passage** pour télécharger ses règles (puis cache).
+   Sans binaire ni Docker, la couche est ignorée en le disant — elle ne bloque pas.
 2. **La gate tourne dans Docker** : sans le service `db`, les couches `database`, `tests` et
    `perf` échouent. Depuis l'hôte, `scripts/gate.sh` se relance dans `dev` — il faut Docker.
 3. **`bun test` nu reste invalide** sur ce dépôt (collision avec les 29 specs Playwright de
@@ -257,7 +284,13 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
 4. **39 fichiers grandfatés** sur la complexité (§5) : la dette est nommée, pas payée.
 5. **`noConsole` produit 75 warnings** à chaque passage. Ils ne font pas échouer la gate
    (niveau `warn`, conforme à la spec) mais rendent la sortie bruyante.
-6. **Le plugin OpenCode est typé et linté** comme le reste du dépôt (`@opencode-ai/plugin@1.18.29`
+6. **La couche `perf` est sensible à la contention.** Elle mesure un `p95` à comparer à 200 ms ;
+   sous charge elle expire. Mesuré pendant cette session : **1264 ms** (22,3 s de test) alors que
+   l'extraction de l'image Semgrep saturait la machine, puis **539 ms** (1,6 s) au repos. Le seuil
+   n'a pas été touché. En cas d'échec, rejouer la couche seule avant de conclure à une régression :
+   `docker compose --profile tools run --rm dev bun test packages/spec/perf`. Déjà signalé dans
+   `.docs/03-active-task.md` (points ouverts, n° 5).
+7. **Le plugin OpenCode est typé et linté** comme le reste du dépôt (`@opencode-ai/plugin@1.18.29`
    est une devDependency, `.opencode/` est dans le programme TypeScript), mais il n'est **pas joué
    par la gate** : seul OpenCode le charge. Sa vérification est manuelle (voir §9).
 
@@ -278,7 +311,7 @@ Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modifi
 | `typecheck` | 0 | `tsc --noEmit` (racine, tout le dépôt) + `apps/web/tsconfig.sw.json` |
 | `madge` | 0 | « No circular dependency found » |
 | `knip` | 0 | aucun fichier/export/dépendance morts |
-| `semgrep` | — | **ignorée** : binaire absent (§4) |
+| `semgrep` | 0 | 80 règles, 731 fichiers, **0 finding** (§4) |
 | `database` | 0 | `db:prepare`, 28 migrations dans l'ordre |
 | `tests` | 0 | `1032 pass / 0 fail` (+ table de couverture produite) |
 | `perf` | 0 | `2 pass / 0 fail` |

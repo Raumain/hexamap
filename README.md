@@ -94,7 +94,7 @@ directement.
 | `typecheck` | `tsc --noEmit` (+ `apps/web/tsconfig.sw.json`) | une vraie erreur de type : corriger le code, **jamais** la config |
 | `madge` | `madge --circular` | un cycle d'imports : casser le cycle, pas le contourner |
 | `knip` | `knip` | export/fichier/dépendance morts : supprimer, ou déclarer une entrée réelle dans `knip.json` |
-| `semgrep` | `semgrep scan …` | ignorée si le binaire est absent du `PATH` (voir `GATE-NOTES.md` §4) |
+| `semgrep` | `semgrep scan …` | secrets, motifs Node/React dangereux. Tourne hors du conteneur `dev` : binaire du `PATH`, sinon service Docker `semgrep` (voir `GATE-NOTES.md` §4) |
 | `database` | `bun run --cwd packages/db db:prepare` | `TEST_DATABASE_URL` absente, ou base de test injoignable |
 | `tests` | `bun test packages/spec/src --coverage` | une spécification est rouge : c'est elle qui a raison |
 | `perf` | `bun test packages/spec/perf` | la mesure de charge dépasse son budget |

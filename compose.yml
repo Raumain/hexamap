@@ -63,6 +63,27 @@ services:
       - frontend
       - backend
 
+  # Semgrep n'est ni dans l'image `dev` (oven/bun) ni garanti sur l'hôte : le
+  # service officiel l'exécute dans son propre conteneur, sur le dépôt monté.
+  # Version épinglée : le résultat de la gate ne doit pas changer tout seul.
+  # Exemple : docker compose --profile tools run --rm semgrep scan --config p/nodejs
+  semgrep:
+    image: semgrep/semgrep:1.189.0
+    profiles: ["tools"]
+    working_dir: /src
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      # Règles mises en cache dans le volume, pas re-téléchargées à chaque scan.
+      HOME: /tmp
+      SEMGREP_SEND_METRICS: "off"
+      SEMGREP_ENABLE_VERSION_CHECK: "0"
+    volumes:
+      - .:/src
+      - semgrepcache:/tmp/.cache
+    command: ["semgrep", "--version"]
+    networks:
+      - frontend
+
   # Interface SQL web, optionnelle, pour inspecter la base en développement.
   # Démarrage : docker compose --profile admin up -d pgadmin
   # Accès : http://localhost:5050 (serveur « Hexamap (local) » déjà configuré).
@@ -167,3 +188,5 @@ volumes:
   blasons:
   # Fichier d'état de l'import Open Data, écrit par `dev`, lu par `api`.
   importstatus:
+  # Cache des règles Semgrep, pour ne pas les re-télécharger à chaque gate.
+  semgrepcache:

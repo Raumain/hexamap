@@ -4,12 +4,72 @@
 # Critère binaire : exit 0 = la modification est acceptée, tout autre code = refusée.
 # Chaque couche affiche son en-tête `=== gate: <nom> ===` pour qu'une session d'agent
 # (ou un humain) identifie immédiatement ce qui a échoué. Fail-fast : la première
-# couche rouge arrête tout, du moins cher au plus cher.
+# couche rouge arrête tout.
 #
 # Les couches et leurs overrides sont documentés dans GATE-NOTES.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+STARTED_AT=$(date +%s)
+
+step() {
+  printf '\n=== gate: %s ===\n' "$1"
+}
+
+section_done() {
+  printf '=== gate: %s — ok ===\n' "$1"
+}
+
+# ---------------------------------------------------------------------------
+# Semgrep — la seule couche qui ne tourne pas dans le conteneur `dev`.
+#
+# Deux exécuteurs, dans cet ordre : un binaire `semgrep` dans le PATH (plus
+# rapide), sinon le service Docker `semgrep` (image épinglée, portable — c'est
+# celui qui fonctionne sur une machine où seul Docker est installé). Ni l'un ni
+# l'autre → couche ignorée, jamais simulée (GATE-NOTES.md §4).
+#
+# Elle s'exécute AVANT l'entrée dans le conteneur `dev`, qui n'a pas le binaire :
+# `GATE_SEMGREP_DONE` prévient la couche intérieure qu'elle est déjà faite.
+# ---------------------------------------------------------------------------
+SEMGREP_RAN=0
+SEMGREP_ARGS=(
+  --config p/nodejs
+  --config p/react
+  --config p/secrets
+  --error
+  --metrics=off
+  --disable-version-check
+  --quiet
+)
+
+semgrep_layer() {
+  step 'semgrep'
+
+  if [ "${GATE_SEMGREP_DONE:-0}" = '1' ]; then
+    echo 'déjà exécuté avant l’entrée dans le conteneur'
+    return 0
+  fi
+
+  if command -v semgrep >/dev/null 2>&1; then
+    semgrep scan "${SEMGREP_ARGS[@]}"
+  elif command -v docker >/dev/null 2>&1; then
+    docker compose --profile tools run --rm -T \
+      semgrep semgrep scan "${SEMGREP_ARGS[@]}"
+  else
+    echo 'ignoré : ni semgrep dans le PATH, ni docker pour le service semgrep'
+    return 0
+  fi
+
+  SEMGREP_RAN=1
+  section_done 'semgrep'
+}
+
+# Aucune couche ne doit pouvoir viser une base de production.
+if [ "${NODE_ENV:-}" = 'production' ]; then
+  echo 'gate: refus de tourner avec NODE_ENV=production.' >&2
+  exit 1
+fi
 
 # ---------------------------------------------------------------------------
 # Ré-exécution dans le conteneur.
@@ -25,28 +85,16 @@ if [ "${GATE_IN_DOCKER:-0}" != "1" ] && [ ! -f /.dockerenv ]; then
     exit 1
   fi
 
-  echo 'gate: hors conteneur, relance dans le service dev…'
+  # Couche Semgrep d'abord : elle vit ici, et non dans le conteneur.
+  semgrep_layer
+
+  echo 'gate: relance dans le service dev…'
   docker compose up -d db >/dev/null
   exec docker compose --profile tools run --rm -T \
     -e GATE_IN_DOCKER=1 \
+    -e GATE_SEMGREP_DONE="${SEMGREP_RAN}" \
     dev bash scripts/gate.sh "$@"
 fi
-
-# Aucune couche ne doit pouvoir viser une base de production.
-if [ "${NODE_ENV:-}" = 'production' ]; then
-  echo 'gate: refus de tourner avec NODE_ENV=production.' >&2
-  exit 1
-fi
-
-STARTED_AT=$(date +%s)
-
-step() {
-  printf '\n=== gate: %s ===\n' "$1"
-}
-
-section_done() {
-  printf '=== gate: %s — ok ===\n' "$1"
-}
 
 # ---------------------------------------------------------------------------
 # 1. Documentation — la moins chère : le contexte injecté est un coût payé à
@@ -91,22 +139,11 @@ bunx knip
 section_done 'knip'
 
 # ---------------------------------------------------------------------------
-# 6. Semgrep — règles de sécurité Node/React/secrets.
-#    Absent de cet environnement : la couche s'active d'elle-même le jour où le
-#    binaire est dans le PATH. Voir GATE-NOTES.md §4.
+# 6. Semgrep — no-op ici quand la couche a déjà tourné sur l'hôte. Reste
+#    exécutable si la gate est lancée directement dans un conteneur qui possède
+#    le binaire.
 # ---------------------------------------------------------------------------
-step 'semgrep'
-if command -v semgrep >/dev/null 2>&1; then
-  semgrep scan \
-    --config p/nodejs \
-    --config p/react \
-    --config p/secrets \
-    --error \
-    --metrics=off
-  section_done 'semgrep'
-else
-  echo 'ignoré : semgrep absent du PATH (voir GATE-NOTES.md §4)'
-fi
+semgrep_layer
 
 # ---------------------------------------------------------------------------
 # 7. Base de test — migrée une seule fois, sérialement, avant les specs.
