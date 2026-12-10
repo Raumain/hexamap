@@ -96,6 +96,15 @@ interface SharedPayload {
   base64: string;
 }
 
+interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+type MaybeBoundingBox = BoundingBox | null;
+
 /**
  * Simule l'API de partage de Chromium, absente en headless, et retient les
  * octets du fichier : c'est ce qui permet de relire le PNG dans le test.
@@ -167,6 +176,66 @@ async function installFallback(page: Page): Promise<void> {
   });
 }
 
+async function expectHeaderOnDesktop(
+  page: Page,
+  header: Locator,
+  share: Locator,
+  back: Locator,
+): Promise<void> {
+  await expect(share).toBeVisible();
+  await expect(back).toBeVisible();
+  await expectNoHorizontalOverflow(page, 'Bureau');
+  await header.screenshot({ path: 'test-results/card-share-entete-1280.png' });
+}
+
+async function expectShareTargetsTappable(
+  share: Locator,
+  back: Locator,
+): Promise<{ shareBox: MaybeBoundingBox }> {
+  const shareBox = await share.boundingBox();
+  const backBox = await back.boundingBox();
+  expect(shareBox, 'Le bouton de partage doit être mesurable').not.toBeNull();
+  expect(backBox, 'Le bouton Retour doit être mesurable').not.toBeNull();
+  expect(shareBox?.width ?? 0, 'Cible tactile du partage, largeur').toBeGreaterThanOrEqual(44);
+  expect(shareBox?.height ?? 0, 'Cible tactile du partage, hauteur').toBeGreaterThanOrEqual(44);
+  // Les deux contrôles partagent la même rangée, le partage à gauche de Retour.
+  expect(shareBox?.y ?? 0).toBeLessThan((backBox?.y ?? 0) + (backBox?.height ?? 0));
+  expect(backBox?.y ?? 0).toBeLessThan((shareBox?.y ?? 0) + (shareBox?.height ?? 0));
+  expect((shareBox?.x ?? 0) + (shareBox?.width ?? 0)).toBeLessThanOrEqual((backBox?.x ?? 0) + 1);
+  return { shareBox };
+}
+
+async function expectEyebrowClear(
+  header: Locator,
+  shareBox: MaybeBoundingBox,
+): Promise<MaybeBoundingBox> {
+  // L'eyebrow garde sa place et ne passe pas sous les deux cibles de 44 px.
+  const eyebrow = header.locator('.salon-eyebrow');
+  await expect(eyebrow).toBeVisible();
+  const eyebrowBox = await eyebrow.boundingBox();
+  expect(eyebrowBox, 'L’eyebrow doit être mesurable').not.toBeNull();
+  expect(eyebrowBox?.width ?? 0, 'L’eyebrow ne doit pas être écrasée').toBeGreaterThan(0);
+  expect(
+    (eyebrowBox?.x ?? 0) + (eyebrowBox?.width ?? 0),
+    'L’eyebrow ne doit pas passer sous le bouton de partage',
+  ).toBeLessThanOrEqual((shareBox?.x ?? 0) + 1);
+  return eyebrowBox;
+}
+
+async function expectRestingAnnouncement(
+  header: Locator,
+  eyebrowBox: MaybeBoundingBox,
+): Promise<void> {
+  // L'annonce est montée en permanence, vide au repos, sous la rangée.
+  const restingStatus = header.getByRole('status');
+  await expect(restingStatus).toHaveText('');
+  const restingBox = await restingStatus.boundingBox();
+  expect(restingBox, 'L’annonce doit être mesurable').not.toBeNull();
+  expect(restingBox?.y ?? 0, 'L’annonce se place sous la rangée').toBeGreaterThanOrEqual(
+    (eyebrowBox?.y ?? 0) + (eyebrowBox?.height ?? 0) - 1,
+  );
+}
+
 test('card-share — le partage natif reçoit un PNG 1080×1350 qui ne lie pas la carte', async ({
   page,
 }) => {
@@ -223,47 +292,18 @@ test('card-share — l’en-tête du Cartel porte le bouton à côté de Retour'
   const back = header.getByRole('button', { name: /Retour/ });
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(share).toBeVisible();
-  await expect(back).toBeVisible();
-  await expectNoHorizontalOverflow(page, 'Bureau');
-  await header.screenshot({ path: 'test-results/card-share-entete-1280.png' });
+  await expectHeaderOnDesktop(page, header, share, back);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(share).toBeVisible();
   await expect(back).toBeVisible();
 
-  const shareBox = await share.boundingBox();
-  const backBox = await back.boundingBox();
-  expect(shareBox, 'Le bouton de partage doit être mesurable').not.toBeNull();
-  expect(backBox, 'Le bouton Retour doit être mesurable').not.toBeNull();
-  expect(shareBox?.width ?? 0, 'Cible tactile du partage, largeur').toBeGreaterThanOrEqual(44);
-  expect(shareBox?.height ?? 0, 'Cible tactile du partage, hauteur').toBeGreaterThanOrEqual(44);
-  // Les deux contrôles partagent la même rangée, le partage à gauche de Retour.
-  expect(shareBox?.y ?? 0).toBeLessThan((backBox?.y ?? 0) + (backBox?.height ?? 0));
-  expect(backBox?.y ?? 0).toBeLessThan((shareBox?.y ?? 0) + (shareBox?.height ?? 0));
-  expect((shareBox?.x ?? 0) + (shareBox?.width ?? 0)).toBeLessThanOrEqual((backBox?.x ?? 0) + 1);
+  const { shareBox } = await expectShareTargetsTappable(share, back);
 
   await expectNoHorizontalOverflow(page, 'Téléphone');
 
-  // L'eyebrow garde sa place et ne passe pas sous les deux cibles de 44 px.
-  const eyebrow = header.locator('.salon-eyebrow');
-  await expect(eyebrow).toBeVisible();
-  const eyebrowBox = await eyebrow.boundingBox();
-  expect(eyebrowBox, 'L’eyebrow doit être mesurable').not.toBeNull();
-  expect(eyebrowBox?.width ?? 0, 'L’eyebrow ne doit pas être écrasée').toBeGreaterThan(0);
-  expect(
-    (eyebrowBox?.x ?? 0) + (eyebrowBox?.width ?? 0),
-    'L’eyebrow ne doit pas passer sous le bouton de partage',
-  ).toBeLessThanOrEqual((shareBox?.x ?? 0) + 1);
-
-  // L'annonce est montée en permanence, vide au repos, sous la rangée.
-  const restingStatus = header.getByRole('status');
-  await expect(restingStatus).toHaveText('');
-  const restingBox = await restingStatus.boundingBox();
-  expect(restingBox, 'L’annonce doit être mesurable').not.toBeNull();
-  expect(restingBox?.y ?? 0, 'L’annonce se place sous la rangée').toBeGreaterThanOrEqual(
-    (eyebrowBox?.y ?? 0) + (eyebrowBox?.height ?? 0) - 1,
-  );
+  const eyebrowBox = await expectEyebrowClear(header, shareBox);
+  await expectRestingAnnouncement(header, eyebrowBox);
 
   await header.screenshot({ path: 'test-results/card-share-entete-390.png' });
 });
