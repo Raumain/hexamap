@@ -4,9 +4,29 @@
 
 ---
 
+# Tâche en cours — Chronique du lieu
+
+Statut : **implémentée, PR ouverte, import régions + départements terminé, communes à relancer**.
+
+Chaque fiche de région, de département et de commune reçoit un court récit de lieu : un résumé
+d'article Wikipédia FR de 600 caractères au plus, coupé à la dernière phrase complète, et jusqu'à
+trois repères chiffrés (superficie, altitude, gentilé) venus de Wikidata. Le texte est importé une
+fois, stocké dans `ref_chroniques`, exposé par l'API sur la fiche de carte et rendu dans un bloc
+dédié sous le Cartel. Aucun appel externe ne part du runtime.
+
+- **Décisions** : Wikipédia FR sous **CC BY-SA 4.0**, crédit et lien obligatoires (`source_url`) ;
+  repères Wikidata sous **CC0**. Périmètre **18 régions / 101 départements / 34 869 communes** ;
+  les rues ne comptent pas. Le bloc est dédié, sous le Cartel, jamais mêlé à la gravure ni au
+  blason.
+- **Vérité** : `.docs/02-database.md` §4.16, `scripts/import/src/chroniques.ts`,
+  `packages/spec/src/chroniques.spec.ts`.
+
+---
+
 # Tâche en cours — Easter eggs
 
-Dix succès secrets, invisibles avant déblocage. Statut : **implémentée, gate verte (1 011 specs)**.
+Dix succès secrets, invisibles avant déblocage. Statut : **terminée, gate verte (1 011 specs) ;
+vérification navigateur en attente**.
 La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secrets*.spec.ts` et
 `.docs/02-database.md` §4.15 — ce fichier ne les répète pas.
 

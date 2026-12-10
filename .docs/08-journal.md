@@ -6985,3 +6985,61 @@ test : elles se retirent par `delete from user_cards where user_id=(…'raumain'
 - Aucun commit : la livraison n'a pas été demandée.
 
 ---
+## 2026-12-10 — La Chronique du lieu
+
+Chaque région, département et commune porte désormais un court récit : un résumé d'article
+Wikipédia FR et jusqu'à trois repères chiffrés de Wikidata, rendus dans un bloc dédié sous le
+Cartel.
+
+### Ce qui a changé
+
+- Migration `0028_chroniques` — `ref_chroniques` (clé polymorphe `(ref_type, ref_code)`,
+  `resume`, `faits` jsonb, `source_titre`, `source_url`, `licence`, `wikidata_id`, `fetched_at`).
+  Contrat en `02` §4.16 ; la migration est rejouable et une spec la rejoue deux fois.
+- `packages/shared/src/chronique.ts` — le résumé est nettoyé (appels de note retirés, espaces
+  normalisés) et coupé à la dernière phrase complète sous 600 caractères ; un extrait de moins de
+  80 caractères est ignoré. `faits` est borné à trois entrées ordonnées superficie → altitude →
+  gentilé, sans libellé anglais et sans valeur « — ».
+- `scripts/import/src/chroniques.ts` — le seul module qui parle à `query.wikidata.org`,
+  `fr.wikipedia.org` et `www.wikidata.org`. Écriture en upsert, lots de 20 (limite de
+  `prop=extracts`), retry borné (408/425/429/5xx et réseau, `Retry-After` honoré).
+- API : la fiche de carte porte la chronique ; le Cartel la rend sous la planche, jamais sur la
+  gravure ni le blason.
+- Sous-commande `--chroniques` (`bun run --cwd scripts/import chroniques`), omissible dans le
+  pipeline principal par `--skip-chroniques`.
+
+### Décisions
+
+- Wikipédia FR sous **CC BY-SA 4.0** : `source_url` est obligatoire, `source_titre` facultatif, et
+  le crédit accompagne le texte. Wikidata sous **CC0**.
+- Périmètre **18 régions / 101 départements / 34 869 communes** ; les rues n'ont pas de chronique.
+- La pagination SPARQL avance **par curseur** (`?code` strictement supérieur au dernier code reçu,
+  tri sur `?code`), jamais par `OFFSET` : un décalage se décale quand la fenêtre bouge, un curseur
+  non. Le code de reprise est le plus grand code déjà écrit, lu dans la base, donc un import
+  interrompu repart où il s'est arrêté ; `--force` repart de zéro. Un curseur non fiable est
+  échappé, jamais injecté brut.
+
+### L'incident, et son correctif
+
+L'import des communes a heurté des `5xx` de `query.wikidata.org` sur de gros lots : le corps
+n'était pas du JSON mais une page d'erreur, et le module pouvait la lire comme un résultat vide —
+la commune passait sans chronique et sans trace. Le correctif lit le corps de façon défensive
+(aperçu borné, journalisé), traite `5xx` comme réessayable avec recul et gigue, et ventile l'échec
+par cause au lieu de compter un succès. Le référentiel n'a pas été touché.
+
+### État de l'import
+
+18 régions et 101 départements sont importés. Les communes restent à relancer : la reprise par
+curseur repart du plus grand code déjà écrit, donc un second passage ne refait pas le travail
+acquis.
+
+### Vérification (Docker uniquement)
+
+- `bun run ci:check` — **6/6**, **1 034 specs** sur 69 fichiers, 0 échec ; contexte injecté
+  15,4 Ko / 19,5 Ko ; `p95` du résumé d'Atlas 74,4 ms sous contention, seuil 200 ms.
+- `bun test packages/spec/src/chroniques.spec.ts` — 23 tests (migration rejouable, contraintes
+  §4.16, découpe du texte, repères bornés, arguments, curseur, reprise).
+- **Vérification navigateur non faite** : aucun navigateur dans la session ; le bloc du Cartel est
+  couvert par le typecheck et la spec API, pas par un regard.
+
+---
