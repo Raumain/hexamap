@@ -21,6 +21,10 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const SELECT_CLASS =
   'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 font-mono text-[12px] text-vellum focus:border-brass focus:outline-none';
 
+const HINT_CLASS = 'font-mono text-[11px] text-vellum/60';
+
+const MESSAGE_CLASS = 'text-sm leading-relaxed text-vellum/70';
+
 type PushState =
   | 'detecting'
   | 'unsupported'
@@ -35,6 +39,156 @@ interface Notice {
   message: string;
 }
 
+function etatDeLaSonne(
+  environment: PushEnvironmentState | null,
+  config: { enabled: boolean } | undefined,
+): PushState {
+  if (environment === null) return 'detecting';
+  if (environment.support === 'unsupported') return 'unsupported';
+  if (environment.support === 'ios-requires-install') return 'ios-requires-install';
+  if (config === undefined) return 'loading';
+  if (!config.enabled) return 'disabled';
+  if (environment.permission === 'denied') return 'denied';
+  return 'available';
+}
+
+function AvisDEtat({ state }: { state: PushState }) {
+  switch (state) {
+    case 'detecting':
+      return <p className={HINT_CLASS}>{PUSH_ROOM.detecting}</p>;
+    case 'loading':
+      return <p className={HINT_CLASS}>{PUSH_ROOM.loading}</p>;
+    case 'unsupported':
+      return (
+        <p data-push-message="unsupported" className={MESSAGE_CLASS}>
+          {PUSH_ROOM.unsupported}
+        </p>
+      );
+    case 'ios-requires-install':
+      return (
+        <p data-push-message="ios-install" className={MESSAGE_CLASS}>
+          {PUSH_ROOM.iosInstall}
+        </p>
+      );
+    case 'disabled':
+      return (
+        <p data-push-message="disabled" className={MESSAGE_CLASS}>
+          {PUSH_ROOM.disabled}
+        </p>
+      );
+    case 'denied':
+      return (
+        <p data-push-message="denied" className={MESSAGE_CLASS}>
+          {PUSH_ROOM.permissionDenied}
+        </p>
+      );
+    case 'available':
+      return null;
+  }
+}
+
+function HeuresCalmes({
+  quietStart,
+  quietEnd,
+  busy,
+  onChangeStart,
+  onChangeEnd,
+  onSave,
+}: {
+  quietStart: number;
+  quietEnd: number;
+  busy: boolean;
+  onChangeStart: (hour: number) => void;
+  onChangeEnd: (hour: number) => void;
+  onSave: () => void;
+}) {
+  const quietStartId = useId();
+  const quietEndId = useId();
+
+  return (
+    <div className="border-t border-veil/70 pt-4">
+      <h3 className="font-display text-base font-semibold text-vellum">{PUSH_ROOM.quiet.title}</h3>
+      <p className="mt-1 max-w-prose text-sm leading-relaxed text-vellum/70">
+        {PUSH_ROOM.quiet.description}
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-end gap-4">
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={quietStartId}
+            className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+          >
+            {PUSH_ROOM.quiet.from}
+          </label>
+          <select
+            id={quietStartId}
+            className={SELECT_CLASS}
+            value={quietStart}
+            onChange={(event) => onChangeStart(Number(event.currentTarget.value))}
+          >
+            {HOURS.map((hour) => (
+              <option key={hour} value={hour}>
+                {PUSH_ROOM.quiet.hour(hour)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label
+            htmlFor={quietEndId}
+            className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+          >
+            {PUSH_ROOM.quiet.to}
+          </label>
+          <select
+            id={quietEndId}
+            className={SELECT_CLASS}
+            value={quietEnd}
+            onChange={(event) => onChangeEnd(Number(event.currentTarget.value))}
+          >
+            {HOURS.map((hour) => (
+              <option key={hour} value={hour}>
+                {PUSH_ROOM.quiet.hour(hour)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <Button
+          variant="secondary"
+          isPending={busy}
+          onClick={() => {
+            void onSave();
+          }}
+        >
+          {PUSH_ROOM.quiet.save}
+        </Button>
+      </div>
+
+      {quietStart === quietEnd ? (
+        <p className="mt-3 font-mono text-[11px] leading-relaxed text-vellum/55">
+          {PUSH_ROOM.quiet.disabled}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function BandeauDeNotice({ notice }: { notice: Notice | null }) {
+  if (notice === null) return null;
+  if (notice.tone === 'error') return <FormError message={notice.message} />;
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris"
+    >
+      {notice.message}
+    </p>
+  );
+}
+
 /**
  * « La Sonnette » — la bascule d'abonnement et les heures calmes.
  *
@@ -47,8 +201,6 @@ interface Notice {
  */
 export function PushOptin() {
   const queryClient = useQueryClient();
-  const quietStartId = useId();
-  const quietEndId = useId();
 
   const config = useQuery(pushConfigQueryOptions());
   const preferences = useQuery(pushPreferencesQueryOptions());
@@ -76,15 +228,7 @@ export function PushOptin() {
     setQuietEnd(preferences.data.quietEnd);
   }, [preferences.data]);
 
-  const state: PushState = (() => {
-    if (environment === null) return 'detecting';
-    if (environment.support === 'unsupported') return 'unsupported';
-    if (environment.support === 'ios-requires-install') return 'ios-requires-install';
-    if (config.data === undefined) return 'loading';
-    if (!config.data.enabled) return 'disabled';
-    if (environment.permission === 'denied') return 'denied';
-    return 'available';
-  })();
+  const state = etatDeLaSonne(environment, config.data);
 
   const toggle = async (): Promise<void> => {
     setBusy(true);
@@ -130,37 +274,7 @@ export function PushOptin() {
 
   return (
     <div data-push-state={state} className="space-y-5">
-      {state === 'detecting' ? (
-        <p className="font-mono text-[11px] text-vellum/60">{PUSH_ROOM.detecting}</p>
-      ) : null}
-
-      {state === 'unsupported' ? (
-        <p data-push-message="unsupported" className="text-sm leading-relaxed text-vellum/70">
-          {PUSH_ROOM.unsupported}
-        </p>
-      ) : null}
-
-      {state === 'ios-requires-install' ? (
-        <p data-push-message="ios-install" className="text-sm leading-relaxed text-vellum/70">
-          {PUSH_ROOM.iosInstall}
-        </p>
-      ) : null}
-
-      {state === 'loading' ? (
-        <p className="font-mono text-[11px] text-vellum/60">{PUSH_ROOM.loading}</p>
-      ) : null}
-
-      {state === 'disabled' ? (
-        <p data-push-message="disabled" className="text-sm leading-relaxed text-vellum/70">
-          {PUSH_ROOM.disabled}
-        </p>
-      ) : null}
-
-      {state === 'denied' ? (
-        <p data-push-message="denied" className="text-sm leading-relaxed text-vellum/70">
-          {PUSH_ROOM.permissionDenied}
-        </p>
-      ) : null}
+      <AvisDEtat state={state} />
 
       {state === 'available' ? (
         <>
@@ -183,88 +297,18 @@ export function PushOptin() {
             </Button>
           </div>
 
-          <div className="border-t border-veil/70 pt-4">
-            <h3 className="font-display text-base font-semibold text-vellum">
-              {PUSH_ROOM.quiet.title}
-            </h3>
-            <p className="mt-1 max-w-prose text-sm leading-relaxed text-vellum/70">
-              {PUSH_ROOM.quiet.description}
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-end gap-4">
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor={quietStartId}
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
-                >
-                  {PUSH_ROOM.quiet.from}
-                </label>
-                <select
-                  id={quietStartId}
-                  className={SELECT_CLASS}
-                  value={quietStart}
-                  onChange={(event) => setQuietStart(Number(event.currentTarget.value))}
-                >
-                  {HOURS.map((hour) => (
-                    <option key={hour} value={hour}>
-                      {PUSH_ROOM.quiet.hour(hour)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor={quietEndId}
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
-                >
-                  {PUSH_ROOM.quiet.to}
-                </label>
-                <select
-                  id={quietEndId}
-                  className={SELECT_CLASS}
-                  value={quietEnd}
-                  onChange={(event) => setQuietEnd(Number(event.currentTarget.value))}
-                >
-                  {HOURS.map((hour) => (
-                    <option key={hour} value={hour}>
-                      {PUSH_ROOM.quiet.hour(hour)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <Button
-                variant="secondary"
-                isPending={busy}
-                onClick={() => {
-                  void saveQuiet();
-                }}
-              >
-                {PUSH_ROOM.quiet.save}
-              </Button>
-            </div>
-
-            {quietStart === quietEnd ? (
-              <p className="mt-3 font-mono text-[11px] leading-relaxed text-vellum/55">
-                {PUSH_ROOM.quiet.disabled}
-              </p>
-            ) : null}
-          </div>
+          <HeuresCalmes
+            quietStart={quietStart}
+            quietEnd={quietEnd}
+            busy={busy}
+            onChangeStart={setQuietStart}
+            onChangeEnd={setQuietEnd}
+            onSave={saveQuiet}
+          />
         </>
       ) : null}
 
-      {notice === null ? null : notice.tone === 'error' ? (
-        <FormError message={notice.message} />
-      ) : (
-        <p
-          role="status"
-          aria-live="polite"
-          className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris"
-        >
-          {notice.message}
-        </p>
-      )}
+      <BandeauDeNotice notice={notice} />
     </div>
   );
 }

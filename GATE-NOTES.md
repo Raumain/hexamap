@@ -189,12 +189,40 @@ obligatoire : Biome plafonne à 20 diagnostics par défaut, ce qui masque l'ampl
     `static.spec.ts` et `compression.spec.ts`.
   - `packages/shared/src/renovation-bases.ts` — `scanInterval`, **16 → ≤ 15**, découpé en
     `scanWideInterval` / `matchFromFound`.
-- **39 fichiers restants** sont **grandfatés** : une entrée `overrides[]` de `biome.json` qui
-  nomme **chaque fichier**. Ce n'est pas une exclusion globale : la règle reste active, à 15,
-  pour tout fichier non listé — donc pour **tout code neuf**.
+- Les **39 fichiers restants** ont été **grandfatés** : une entrée `overrides[]` de `biome.json`
+  qui nommait **chaque fichier**. Ce n'était pas une exclusion globale : la règle restait active,
+  à 15, pour tout fichier non listé — donc pour **tout code neuf**.
 
 Règle de ratchet : quand un fichier de la liste est refactorisé, **on le retire de la liste**.
 La liste est la dette, pas une permission.
+
+### Dette payée (2026-12-10)
+
+La liste est **vide** : les 39 fichiers ont été refactorisés, l'entrée `overrides[]` est
+supprimée de `biome.json` (il reste 3 overrides, tous justifiés au §3), et la règle s'applique
+partout, au seuil de 15, sans aucune exception par fichier. `biome check .` ne rend plus aucun
+diagnostic de complexité.
+
+| Mesure | Avant | Après |
+| :--- | ---: | ---: |
+| Fichiers grandfatés | 39 | **0** |
+| Fonctions au-dessus de 15 | 59 | **0** |
+| Complexité maximale du dépôt | 86 | **≤ 15** |
+
+Méthode : 12 lots, une session OpenCode par lot, séquentielles, chacune avec un contexte neuf.
+Chaque lot devait retirer ses propres fichiers de la liste **et** repasser `biome check` sur ces
+fichiers, `tsc --noEmit`, puis les specs qui les couvrent. La sortie d'un lot n'était acceptée que
+si la mesure le confirmait — pas sur déclaration.
+
+Contrôles indépendants après le dernier lot :
+
+- gate verte : `=== gate: verte en 85s ===`, `1032 pass / 0 fail`, `biome` 0 erreur ;
+- trois relectures de diff séparées (API 17 fichiers, front 15, specs/e2e 7) : aucun écart de
+  comportement, aucune assertion de test supprimée ou affaiblie (`tickets.spec.ts` 155 → 155,
+  specs e2e 376 → 376), aucune annotation de suppression ajoutée ;
+- **un seul écart réel trouvé et corrigé** : `requestedSlots` (`routes/tableaux.ts`) filtrait
+  `id === undefined` là où l'ancien code filtrait sur la véracité, si bien qu'un
+  `?regionCardId=` **vide** rendait `403 CARD_NOT_OWNED` au lieu d'être ignoré.
 
 ## 6. Knip — configuration et angle mort corrigé
 
@@ -283,7 +311,8 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
    `perf` échouent. Depuis l'hôte, `scripts/gate.sh` se relance dans `dev` — il faut Docker.
 3. **`bun test` nu reste invalide** sur ce dépôt (collision avec les 29 specs Playwright de
    `packages/e2e`) : la gate scope la suite comme `bun run test`.
-4. **39 fichiers grandfatés** sur la complexité (§5) : la dette est nommée, pas payée.
+4. **Complexité : dette payée** (§5). Les 39 fichiers grandfatés ont été refactorisés et la liste
+   est vide ; le seuil de 15 s'applique partout, sans exception par fichier.
 5. **`noConsole` produit 24 warnings** à chaque passage, tous dans `apps/api` : la
    journalisation du back attend un vrai logger (type evlog) et passera alors en `error`.
    Ils ne font pas échouer la gate (niveau `warn`).
@@ -293,6 +322,7 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
    | Situation | Durée du test | p95 | Verdict |
    | :--- | ---: | ---: | :--- |
    | Machine au repos, couche seule (2 passages) | 1,68 s / 1,64 s | **36,5 ms / 30,3 ms** | marge de 5 à 6× |
+   | Refactor de complexité terminé, pile e2e encore lancée | 27,7 s | **expiration** | contention, rejouée seule |
    | Extraction de l'image Semgrep en parallèle | 22,3 s | **1264 ms** | expiration |
 
    Le seuil n'a pas été touché. En cas d'échec, rejouer la couche seule sur une machine au repos
@@ -316,18 +346,20 @@ bun run gate
 ```
 
 Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modification acceptée ===`.
+Dernier passage après paiement de la dette de complexité : **`=== gate: verte en 85s ===`**, les
+9 couches vertes, `1032 pass / 0 fail`.
 
 | Couche | Code de sortie mesuré | Détail |
 | :--- | :--- | :--- |
 | `docs` | 0 | index à jour, contexte injecté sous budget |
-| `biome` | 0 | 493 fichiers, **0 erreur**, 24 warnings `noConsole` (tous dans `apps/api`, niveau `warn`) |
+| `biome` | 0 | 493 fichiers, **0 erreur**, 24 warnings `noConsole` (tous dans `apps/api`, niveau `warn`), **0 diagnostic de complexité** |
 | `typecheck` | 0 | `tsc --noEmit` (racine, tout le dépôt) + `apps/web/tsconfig.sw.json` |
 | `madge` | 0 | « No circular dependency found » |
 | `knip` | 0 | aucun fichier/export/dépendance morts |
 | `semgrep` | 0 | 80 règles, 731 fichiers, **0 finding** (§4) |
 | `database` | 0 | `db:prepare`, 28 migrations dans l'ordre |
-| `tests` | 0 | `1032 pass / 0 fail` (+ table de couverture produite) |
-| `perf` | 0 | `2 pass / 0 fail` |
+| `tests` | 0 | `1032 pass / 0 fail`, 7 058 assertions (+ table de couverture produite) |
+| `perf` | 0 | `2 pass / 0 fail`, `p95 = 37,2 ms` |
 
 ### Liste finale des exclusions
 
@@ -338,7 +370,6 @@ Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modifi
 | `suspicious/noConsole` `error` | `apps/web/**` | zéro log côté front (règle produit) |
 | `suspicious/noConsole` `off` | `scripts/**`, `apps/api/src/scripts/**`, `packages/db/src/**`, `packages/e2e/**`, `packages/spec/**`, `**/*.config.*` | outils CLI et harnais : la console est leur sortie |
 | `complexity/noExcessiveCognitiveComplexity` | `scripts/**` | scripts d'orchestration à usage unique |
-| `complexity/noExcessiveCognitiveComplexity` | **39 fichiers nommés un par un** | dette héritée, seuil maintenu à 15 pour tout le reste |
 
 **Fichiers hors périmètre Biome** (§3) : `packages/spec/fixtures/web-dist`,
 `**/.docs/sessions`, `apps/web/src/routeTree.gen.ts`, `packages/db/src/types.generated.ts`.
@@ -347,9 +378,22 @@ Résultat mesuré le 2026-12-10 : **exit 0**, `=== gate: verte en 87s — modifi
 ["apps/web/src/lib/import-status.ts"]`, `ignore: [".docs/sessions/**",
 "packages/spec/fixtures/**"]`, plus des entrées explicites pour les points d'entrée réels.
 
-**Annotations de suppression** : **zéro**. Aucun `biome-ignore`, aucun `@ts-ignore`, aucun
-`@ts-expect-error`, aucun `as any` ajouté. Aucun `strict` ni `noUncheckedIndexedAccess`
-affaibli ; `skipLibCheck` était déjà à `true` avant la gate et n'a pas bougé.
+**Annotations de suppression** : **aucune ajoutée** ; aucun `@ts-ignore`, aucun
+`@ts-expect-error`, aucun `as any`. Aucun `strict` ni `noUncheckedIndexedAccess` affaibli ;
+`skipLibCheck` était déjà à `true` avant la gate et n'a pas bougé.
+
+Trois `biome-ignore` **préexistaient** à ce chantier, tous sur des règles d'accessibilité et
+tous justifiés en ligne ; ils ne sont pas couverts par l'affirmation « zéro » des phases 0-5 et
+sont listés ici pour que la doc dise la vérité :
+
+| Fichier | Règle neutralisée | Justification portée par le code |
+| :--- | :--- | :--- |
+| `apps/web/src/routes/atlas.tsx` | `a11y/noStaticElementInteractions` | SVG `aria-hidden` décoratif, l'ouverture est doublée par le bouton de la table équivalente |
+| `apps/web/src/routes/collection.tsx` | `a11y/useSemanticElements` | palier de rareté = `<button role="checkbox" aria-checked>`, pas une case de formulaire |
+| `apps/web/src/components/trade/card-picker-toolbar.tsx` | `a11y/useSemanticElements` | même motif de bouton bascule, aligné sur le Cadastre |
+
+Les remplacer par du balisage sémantique est un travail d'interface, pas de complexité : à
+traiter comme une tâche séparée si l'on veut un jour supprimer ces trois annotations.
 
 ### Definition of Done
 

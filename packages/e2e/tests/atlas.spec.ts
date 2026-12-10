@@ -605,15 +605,23 @@ test.describe('atlas — 320 px', () => {
     // coquille : on marche `main`, en sautant ce qui ne rend pas de texte.
     const offenders = await page.evaluate(() => {
       const skipped = new Set(['SCRIPT', 'STYLE', 'SVG', 'PATH', 'TITLE', 'DESC']);
+
+      // Étiquette du texte trop petit, ou null si le nœud n'en porte pas.
+      const tooSmallLabel = (element: Element): string | null => {
+        if (skipped.has(element.tagName)) return null;
+        const size = Number.parseFloat(getComputedStyle(element).fontSize);
+        if (!Number.isFinite(size)) return null;
+        if (size >= 10) return null;
+        return `${element.tagName} à ${size} px`;
+      };
+
       const main = document.querySelector('main');
       if (main === null) return ['aucun <main> à mesurer'];
 
       const tooSmall: string[] = [];
       for (const element of Array.from(main.querySelectorAll('*'))) {
-        if (skipped.has(element.tagName)) continue;
-        const size = Number.parseFloat(getComputedStyle(element).fontSize);
-        if (!Number.isFinite(size)) continue;
-        if (size < 10) tooSmall.push(`${element.tagName} à ${size} px`);
+        const label = tooSmallLabel(element);
+        if (label !== null) tooSmall.push(label);
       }
       return tooSmall;
     });

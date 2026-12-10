@@ -4,6 +4,20 @@
 
 ---
 
+# Tâche en cours — Dette de complexité payée
+
+Statut : **terminée, gate verte (1 032 specs), relectures passées, rien de commité**.
+
+Les 39 fichiers grandfatés à 15 dans `biome.json` ont été refactorisés : 59 fonctions ramenées
+sous le seuil, l'override supprimé, la règle active partout sans exception par fichier.
+Méthode et chiffres : `GATE-NOTES.md` §5 (section « Dette payée »). Contrôles : gate verte,
+trois relectures de diff indépendantes (API, front, specs/e2e), un écart de comportement trouvé
+et corrigé (`requestedSlots`). **Reste** : livraison sur demande (branche `feat/quality-gate`),
+et deux points ouverts notés au journal — duplication des chargeurs de référentiels, trois
+`biome-ignore` a11y préexistants.
+
+---
+
 # Tâche en cours — Chronique du lieu
 
 Statut : **implémentée, PR ouverte, import régions + départements terminé, communes à relancer**.

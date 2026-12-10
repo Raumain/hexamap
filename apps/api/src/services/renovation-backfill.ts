@@ -4,6 +4,7 @@ import {
   evaluateRenovationBackfill,
   evaluateTableau,
   type RenovationBackfillAmbiguousReason,
+  type RenovationBackfillVerdict,
   utcDay,
   weekLabelAt,
 } from '@hexamap/shared';
@@ -99,6 +100,18 @@ interface Correction {
   origin: 'REFERENCE' | 'INVERSION';
 }
 
+/** Ce qu'une décision de correction consigne : le rapport et la pile à remplir. */
+interface CorrectionSink {
+  report: RenovationBackfillReport;
+  corrections: Correction[];
+}
+
+/** Ce qu'une écriture consigne : le rapport et les cartes réellement touchées. */
+interface WriteSink {
+  report: RenovationBackfillReport;
+  writtenIds: Set<string>;
+}
+
 /** Deux lectures, une par catégorie locale : la jointure sur le référentiel donne
  *  `rarete` et `score_base`. La rue joint par `ref_odonymes.id = ref_code::bigint`,
  *  **gardé par un `case` dans l'expression de jointure** : la conversion n'est jamais
@@ -160,16 +173,10 @@ async function loadCandidates(exec: Executor, cardIds?: string[]): Promise<Candi
   return [...communes, ...rues];
 }
 
-/** Le corps du rattrapage, toujours exécuté dans un `Executor` déjà transactionnel. */
-async function runInside(
-  exec: Executor,
-  options: RenovationBackfillOptions,
-): Promise<RenovationBackfillReport> {
-  const rows = await loadCandidates(exec, options.cardIds);
-  const infer = options.infer ?? true;
-
-  const report: RenovationBackfillReport = {
-    scanned: rows.length,
+/** Le rapport d'un balayage qui n'a encore rien décidé. */
+function emptyReport(scanned: number): RenovationBackfillReport {
+  return {
+    scanned,
     correctable: 0,
     correctableByOrigin: { reference: 0, inversion: 0 },
     corrected: 0,
@@ -179,8 +186,16 @@ async function runInside(
     tableauxRecomputed: 0,
     daysFrozen: [],
   };
-  const corrections: Correction[] = [];
+}
 
+/** Évalue chaque carte et retient celles qu'une voie de correction touche. */
+function collectCorrections(
+  rows: CandidateRow[],
+  infer: boolean,
+  report: RenovationBackfillReport,
+): Correction[] {
+  const corrections: Correction[] = [];
+  const sink: CorrectionSink = { report, corrections };
   for (const row of rows) {
     const verdict = evaluateRenovationBackfill(
       {
@@ -192,35 +207,71 @@ async function runInside(
       },
       { rarete: row.rarete, scoreBase: row.score_base },
     );
-
-    if (verdict.kind === 'CORRECT') {
-      // `--no-infer` coupe la voie du barème : une correction par inversion est
-      // comptée comme non appliquée, jamais écrite.
-      if (verdict.origin === 'INVERSION' && !infer) {
-        continue;
-      }
-      report.correctable += 1;
-      const originKey = verdict.origin === 'INVERSION' ? 'inversion' : 'reference';
-      report.correctableByOrigin[originKey] += 1;
-      corrections.push({
-        row,
-        delta: verdict.delta,
-        newScore: verdict.newScore,
-        origin: verdict.origin,
-      });
-    } else if (verdict.kind === 'AMBIGUOUS') {
-      report.ambiguous.push({
-        cardId: row.id,
-        category: row.category,
-        refCode: row.ref_code,
-        rarity: row.rarity,
-        score: row.score,
-        reason: verdict.reason,
-      });
-    } else if (verdict.reason === 'ALREADY_CORRECTED') {
-      report.alreadyCorrected += 1;
-    }
+    recordVerdict(row, verdict, infer, sink);
   }
+  return corrections;
+}
+
+/** Range un verdict dans le rapport, ou le confie à la voie de correction. */
+function recordVerdict(
+  row: CandidateRow,
+  verdict: RenovationBackfillVerdict,
+  infer: boolean,
+  sink: CorrectionSink,
+): void {
+  if (verdict.kind === 'CORRECT') {
+    recordCorrection(row, verdict, infer, sink);
+    return;
+  }
+  if (verdict.kind === 'AMBIGUOUS') {
+    sink.report.ambiguous.push({
+      cardId: row.id,
+      category: row.category,
+      refCode: row.ref_code,
+      rarity: row.rarity,
+      score: row.score,
+      reason: verdict.reason,
+    });
+    return;
+  }
+  if (verdict.reason === 'ALREADY_CORRECTED') {
+    sink.report.alreadyCorrected += 1;
+  }
+}
+
+/** Compte une correction décidée et l'empile, sauf coupure de la voie inversée. */
+function recordCorrection(
+  row: CandidateRow,
+  verdict: Extract<RenovationBackfillVerdict, { kind: 'CORRECT' }>,
+  infer: boolean,
+  sink: CorrectionSink,
+): void {
+  // `--no-infer` coupe la voie du barème : une correction par inversion est
+  // comptée comme non appliquée, jamais écrite.
+  if (verdict.origin === 'INVERSION' && !infer) {
+    return;
+  }
+  sink.report.correctable += 1;
+  const originKey = verdict.origin === 'INVERSION' ? 'inversion' : 'reference';
+  sink.report.correctableByOrigin[originKey] += 1;
+  sink.corrections.push({
+    row,
+    delta: verdict.delta,
+    newScore: verdict.newScore,
+    origin: verdict.origin,
+  });
+}
+
+/** Le corps du rattrapage, toujours exécuté dans un `Executor` déjà transactionnel. */
+async function runInside(
+  exec: Executor,
+  options: RenovationBackfillOptions,
+): Promise<RenovationBackfillReport> {
+  const rows = await loadCandidates(exec, options.cardIds);
+  const infer = options.infer ?? true;
+
+  const report = emptyReport(rows.length);
+  const corrections = collectCorrections(rows, infer, report);
 
   if (!options.apply) {
     return report;
@@ -245,8 +296,30 @@ async function runInside(
   //    une carte dont le score a bougé entre-temps doit être ignorée, et le gel
   //    de 1. reste, lui, fondé sur les corrections décidées — il précède l'écriture
   //    par construction, et régler un jour au score d'avant est inoffensif.
+  const writtenIds = await writeCorrectedScores(exec, corrections, report);
+
+  // 3. Recalculer les tableaux de la semaine courante seulement. Une semaine
+  //    close n'est jamais réécrite : son versement lit déjà `tableaux.score`.
+  const currentWeek = currentWeekLabel(now);
+  await recomputeCorrectedTableaux(exec, corrections, currentWeek, { report, writtenIds });
+
+  return report;
+}
+
+/** Un lot `(oldScore → newScore)` d'identifiants à réécrire d'un même `update`. */
+interface ScoreGroup {
+  oldScore: number;
+  newScore: number;
+  ids: string[];
+}
+
+/** Indexe les corrections par carte et les regroupe par transition de score. */
+function groupCorrectionsByScore(corrections: Correction[]): {
+  originById: Map<string, 'REFERENCE' | 'INVERSION'>;
+  groups: Map<string, ScoreGroup>;
+} {
   const originById = new Map<string, 'REFERENCE' | 'INVERSION'>();
-  const groups = new Map<string, { oldScore: number; newScore: number; ids: string[] }>();
+  const groups = new Map<string, ScoreGroup>();
   for (const correction of corrections) {
     originById.set(correction.row.id, correction.origin);
     const key = `${correction.row.score}:${correction.newScore}`;
@@ -258,34 +331,68 @@ async function runInside(
     group.ids.push(correction.row.id);
     groups.set(key, group);
   }
+  return { originById, groups };
+}
 
+/** Écrit tous les groupes et rend les identifiants effectivement touchés. */
+async function writeCorrectedScores(
+  exec: Executor,
+  corrections: Correction[],
+  report: RenovationBackfillReport,
+): Promise<Set<string>> {
+  const { originById, groups } = groupCorrectionsByScore(corrections);
   const writtenIds = new Set<string>();
+  const sink: WriteSink = { report, writtenIds };
   for (const group of groups.values()) {
-    for (let start = 0; start < group.ids.length; start += UPDATE_CHUNK) {
-      const chunk = group.ids.slice(start, start + UPDATE_CHUNK);
-      const rows = await exec
-        .updateTable('user_cards')
-        .set({ score: group.newScore })
-        .where('id', 'in', chunk)
-        .where('score', '=', group.oldScore)
-        .returning('id')
-        .execute();
-      for (const row of rows) {
-        writtenIds.add(row.id);
-        const origin = originById.get(row.id);
-        if (origin === 'INVERSION') {
-          report.correctedByOrigin.inversion += 1;
-        } else if (origin === 'REFERENCE') {
-          report.correctedByOrigin.reference += 1;
-        }
-      }
-      report.corrected += rows.length;
+    await writeScoreGroup(exec, group, originById, sink);
+  }
+  return writtenIds;
+}
+
+/** Écrit un groupe par chunks, sous condition que le score soit encore l'ancien. */
+async function writeScoreGroup(
+  exec: Executor,
+  group: ScoreGroup,
+  originById: Map<string, 'REFERENCE' | 'INVERSION'>,
+  sink: WriteSink,
+): Promise<void> {
+  for (let start = 0; start < group.ids.length; start += UPDATE_CHUNK) {
+    const chunk = group.ids.slice(start, start + UPDATE_CHUNK);
+    const rows = await exec
+      .updateTable('user_cards')
+      .set({ score: group.newScore })
+      .where('id', 'in', chunk)
+      .where('score', '=', group.oldScore)
+      .returning('id')
+      .execute();
+    countWrittenRows(rows, originById, sink.report, sink.writtenIds);
+    sink.report.corrected += rows.length;
+  }
+}
+
+/** Consigne les lignes réellement écrites et répartit le compte par voie. */
+function countWrittenRows(
+  rows: Array<{ id: string }>,
+  originById: Map<string, 'REFERENCE' | 'INVERSION'>,
+  report: RenovationBackfillReport,
+  writtenIds: Set<string>,
+): void {
+  for (const row of rows) {
+    writtenIds.add(row.id);
+    const origin = originById.get(row.id);
+    if (origin === 'INVERSION') {
+      report.correctedByOrigin.inversion += 1;
+    } else if (origin === 'REFERENCE') {
+      report.correctedByOrigin.reference += 1;
     }
   }
+}
 
-  // 3. Recalculer les tableaux de la semaine courante seulement. Une semaine
-  //    close n'est jamais réécrite : son versement lit déjà `tableaux.score`.
-  const currentWeek = currentWeekLabel(now);
+/** Regroupe les cartes corrigées d'un joueur pour recalculer ses tableaux. */
+function groupCardIdsByUser(
+  corrections: Correction[],
+  writtenIds: Set<string>,
+): Map<string, string[]> {
   const correctedByUser = new Map<string, string[]>();
   for (const correction of corrections) {
     if (!writtenIds.has(correction.row.id)) {
@@ -295,17 +402,24 @@ async function runInside(
     list.push(correction.row.id);
     correctedByUser.set(correction.row.user_id, list);
   }
+  return correctedByUser;
+}
 
-  for (const [userId, cardIds] of correctedByUser) {
-    report.tableauxRecomputed += await recomputeCurrentWeekTableaux(
+/** Recalcule les tableaux de la semaine courante pour chaque joueur touché. */
+async function recomputeCorrectedTableaux(
+  exec: Executor,
+  corrections: Correction[],
+  currentWeek: string,
+  sink: WriteSink,
+): Promise<void> {
+  for (const [userId, cardIds] of groupCardIdsByUser(corrections, sink.writtenIds)) {
+    sink.report.tableauxRecomputed += await recomputeCurrentWeekTableaux(
       exec,
       userId,
       cardIds,
       currentWeek,
     );
   }
-
-  return report;
 }
 
 /** Distincts, passés, dans la fenêtre de l'ordonnanceur : chacun est réglé (idempotent). */

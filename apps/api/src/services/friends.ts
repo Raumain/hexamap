@@ -272,6 +272,19 @@ export async function listFriends(db: Kysely<Database>, userId: string): Promise
 
 type SentRequest = FriendResult<{ request: FriendEntry; created: boolean }>;
 
+/** Ce que la transaction a déjà lu avant d'aiguiller : les deux acteurs de la demande. */
+interface ContexteDemande {
+  userId: string;
+  targetId: string;
+  target: PlayerRef;
+  requester: PlayerRef | undefined;
+}
+
+/** Une paire déjà présente en base, relue sous verrou. */
+interface ContextePaireExistante extends ContexteDemande {
+  existing: FriendshipPairRow;
+}
+
 export async function sendRequest(
   db: Kysely<Database>,
   userId: string,
@@ -297,150 +310,194 @@ export async function sendRequest(
     const existing = await readPairRow(trx, userId, targetId, { forUpdate: true });
 
     if (existing) {
-      if (existing.status === 'ACCEPTED') {
-        return { ok: false, code: 'FRIENDSHIP_EXISTS' };
-      }
-
-      if (existing.status === 'PENDING') {
-        if (existing.requester_id === userId) {
-          return { ok: true, value: { request: toEntry(existing, target), created: false } };
-        }
-
-        // Demande inversée en attente : deux consentements valent acceptation mutuelle.
-        const accepted = await trx
-          .updateTable('friendships')
-          .set({ status: 'ACCEPTED', responded_at: new Date() })
-          .where('requester_id', '=', targetId)
-          .where('addressee_id', '=', userId)
-          .where('status', '=', 'PENDING')
-          .returning(['requester_id', 'addressee_id', 'status', 'created_at'])
-          .executeTakeFirst();
-
-        if (!accepted) {
-          const current = await readPairRow(trx, userId, targetId);
-          if (current?.status === 'ACCEPTED') {
-            return { ok: true, value: { request: toEntry(current, target), created: false } };
-          }
-          return { ok: false, code: 'FRIENDSHIP_NOT_FOUND' };
-        }
-
-        // Deux consentements valent acceptation mutuelle : les deux parties
-        // l'apprennent, dans la transaction qui vient de changer le statut.
-        await emitNotification(trx, {
-          userId,
-          kind: 'FRIEND_ACCEPTED',
-          ref: targetId,
-          payload: { playerId: targetId, pseudo: target.pseudo, title: target.title },
-        });
-        await emitNotification(trx, {
-          userId: targetId,
-          kind: 'FRIEND_ACCEPTED',
-          ref: userId,
-          payload: {
-            playerId: userId,
-            pseudo: requester?.pseudo ?? null,
-            title: requester?.title ?? null,
-          },
-        });
-
-        return { ok: true, value: { request: toEntry(accepted, target), created: false } };
-      }
-
-      // Ligne DECLINED : seul le demandeur d'origine peut la rouvrir, après le délai.
-      // Tout autre appelant reçoit un refus définitif — « réessayez plus tard » lui
-      // mentirait, il ne pourra jamais rouvrir cette demande.
-      if (existing.requester_id !== userId) {
-        return { ok: false, code: 'FRIENDSHIP_DECLINED' };
-      }
-
-      const reopenMs = await readGameConfigNumber(trx, 'FRIEND_REQUEST_REOPEN_MS');
-      const respondedAt = existing.responded_at?.getTime() ?? Number.NEGATIVE_INFINITY;
-      if (respondedAt + reopenMs > Date.now()) {
-        return { ok: false, code: 'FRIEND_REQUEST_REOPEN_TOO_SOON' };
-      }
-
-      // Une réouverture est une demande envoyée : le plafond s'y applique aussi.
-      const counted = (await wasCreatedToday(trx, userId, targetId)) ? 0 : 1;
-      if (await isOverDailyCap(trx, userId, counted)) {
-        return { ok: false, code: 'FRIEND_REQUEST_CAP_REACHED' };
-      }
-
-      const reopened = await trx
-        .updateTable('friendships')
-        .set({ status: 'PENDING', responded_at: null })
-        .where('requester_id', '=', userId)
-        .where('addressee_id', '=', targetId)
-        .where('status', '=', 'DECLINED')
-        .returning(['requester_id', 'addressee_id', 'status', 'created_at'])
-        .executeTakeFirst();
-
-      if (!reopened) {
-        const current = await readPairRow(trx, userId, targetId);
-        if (current?.status === 'ACCEPTED') {
-          return { ok: false, code: 'FRIENDSHIP_EXISTS' };
-        }
-        return { ok: false, code: 'FRIENDSHIP_NOT_FOUND' };
-      }
-
-      // La clé d'idempotence étant l'identifiant du demandeur, une réouverture ne
-      // notifie que si la ligne d'origine a été balayée par la rétention ; sinon
-      // `on conflict do nothing` laisse la première notification intacte.
-      await emitNotification(trx, {
-        userId: targetId,
-        kind: 'FRIEND_REQUEST',
-        ref: userId,
-        payload: {
-          playerId: userId,
-          pseudo: requester?.pseudo ?? null,
-          title: requester?.title ?? null,
-        },
-      });
-
-      return { ok: true, value: { request: toEntry(reopened, target), created: false } };
+      return résoudrePaireExistante(trx, { userId, targetId, target, requester, existing });
     }
 
-    if (await isOverDailyCap(trx, userId, 1)) {
-      return { ok: false, code: 'FRIEND_REQUEST_CAP_REACHED' };
+    return créerDemande(trx, { userId, targetId, target, requester });
+  });
+}
+
+/** Une paire existe : chaque statut a son issue, et une seule écriture possible. */
+async function résoudrePaireExistante(
+  trx: Kysely<Database>,
+  contexte: ContextePaireExistante,
+): Promise<SentRequest> {
+  const { userId, existing } = contexte;
+
+  if (existing.status === 'ACCEPTED') {
+    return { ok: false, code: 'FRIENDSHIP_EXISTS' };
+  }
+
+  if (existing.status === 'PENDING') {
+    if (existing.requester_id === userId) {
+      return {
+        ok: true,
+        value: { request: toEntry(existing, contexte.target), created: false },
+      };
     }
 
-    // `on conflict do nothing` couvre l'index de paire : une insertion concurrente
-    // ne lève jamais 23505 et ne laisse pas la transaction en erreur.
-    const inserted = await trx
-      .insertInto('friendships')
-      .values({ requester_id: userId, addressee_id: targetId })
-      .onConflict((oc) => oc.doNothing())
-      .returning(['requester_id', 'addressee_id', 'status', 'created_at'])
-      .executeTakeFirst();
+    return accepterDemandeInversee(trx, contexte);
+  }
 
-    if (inserted) {
-      await emitNotification(trx, {
-        userId: targetId,
-        kind: 'FRIEND_REQUEST',
-        ref: userId,
-        payload: {
-          playerId: userId,
-          pseudo: requester?.pseudo ?? null,
-          title: requester?.title ?? null,
-        },
-      });
-      return { ok: true, value: { request: toEntry(inserted, target), created: true } };
-    }
+  // Ligne DECLINED : seul le demandeur d'origine peut la rouvrir, après le délai.
+  // Tout autre appelant reçoit un refus définitif — « réessayez plus tard » lui
+  // mentirait, il ne pourra jamais rouvrir cette demande.
+  if (existing.requester_id !== userId) {
+    return { ok: false, code: 'FRIENDSHIP_DECLINED' };
+  }
 
+  return rouvrirDemandeRefusee(trx, contexte);
+}
+
+/** Demande inversée en attente : deux consentements valent acceptation mutuelle. */
+async function accepterDemandeInversee(
+  trx: Kysely<Database>,
+  { userId, targetId, target, requester }: ContexteDemande,
+): Promise<SentRequest> {
+  const accepted = await trx
+    .updateTable('friendships')
+    .set({ status: 'ACCEPTED', responded_at: new Date() })
+    .where('requester_id', '=', targetId)
+    .where('addressee_id', '=', userId)
+    .where('status', '=', 'PENDING')
+    .returning(['requester_id', 'addressee_id', 'status', 'created_at'])
+    .executeTakeFirst();
+
+  if (!accepted) {
     const current = await readPairRow(trx, userId, targetId);
-    if (!current) {
-      return { ok: false, code: 'FRIENDSHIP_NOT_FOUND' };
-    }
-    if (current.status === 'ACCEPTED') {
-      return { ok: false, code: 'FRIENDSHIP_EXISTS' };
-    }
-    if (current.status === 'PENDING') {
+    if (current?.status === 'ACCEPTED') {
       return { ok: true, value: { request: toEntry(current, target), created: false } };
     }
-    if (current.requester_id !== userId) {
-      return { ok: false, code: 'FRIENDSHIP_DECLINED' };
-    }
-    return { ok: false, code: 'FRIEND_REQUEST_REOPEN_TOO_SOON' };
+    return { ok: false, code: 'FRIENDSHIP_NOT_FOUND' };
+  }
+
+  // Deux consentements valent acceptation mutuelle : les deux parties
+  // l'apprennent, dans la transaction qui vient de changer le statut.
+  await emitNotification(trx, {
+    userId,
+    kind: 'FRIEND_ACCEPTED',
+    ref: targetId,
+    payload: { playerId: targetId, pseudo: target.pseudo, title: target.title },
   });
+  await emitNotification(trx, {
+    userId: targetId,
+    kind: 'FRIEND_ACCEPTED',
+    ref: userId,
+    payload: {
+      playerId: userId,
+      pseudo: requester?.pseudo ?? null,
+      title: requester?.title ?? null,
+    },
+  });
+
+  return { ok: true, value: { request: toEntry(accepted, target), created: false } };
+}
+
+/** Le demandeur d'origine rouvre une ligne DECLINED, délai et plafond compris. */
+async function rouvrirDemandeRefusee(
+  trx: Kysely<Database>,
+  { userId, targetId, target, requester, existing }: ContextePaireExistante,
+): Promise<SentRequest> {
+  const reopenMs = await readGameConfigNumber(trx, 'FRIEND_REQUEST_REOPEN_MS');
+  const respondedAt = existing.responded_at?.getTime() ?? Number.NEGATIVE_INFINITY;
+  if (respondedAt + reopenMs > Date.now()) {
+    return { ok: false, code: 'FRIEND_REQUEST_REOPEN_TOO_SOON' };
+  }
+
+  // Une réouverture est une demande envoyée : le plafond s'y applique aussi.
+  const counted = (await wasCreatedToday(trx, userId, targetId)) ? 0 : 1;
+  if (await isOverDailyCap(trx, userId, counted)) {
+    return { ok: false, code: 'FRIEND_REQUEST_CAP_REACHED' };
+  }
+
+  const reopened = await trx
+    .updateTable('friendships')
+    .set({ status: 'PENDING', responded_at: null })
+    .where('requester_id', '=', userId)
+    .where('addressee_id', '=', targetId)
+    .where('status', '=', 'DECLINED')
+    .returning(['requester_id', 'addressee_id', 'status', 'created_at'])
+    .executeTakeFirst();
+
+  if (!reopened) {
+    const current = await readPairRow(trx, userId, targetId);
+    if (current?.status === 'ACCEPTED') {
+      return { ok: false, code: 'FRIENDSHIP_EXISTS' };
+    }
+    return { ok: false, code: 'FRIENDSHIP_NOT_FOUND' };
+  }
+
+  // La clé d'idempotence étant l'identifiant du demandeur, une réouverture ne
+  // notifie que si la ligne d'origine a été balayée par la rétention ; sinon
+  // `on conflict do nothing` laisse la première notification intacte.
+  await emitNotification(trx, {
+    userId: targetId,
+    kind: 'FRIEND_REQUEST',
+    ref: userId,
+    payload: {
+      playerId: userId,
+      pseudo: requester?.pseudo ?? null,
+      title: requester?.title ?? null,
+    },
+  });
+
+  return { ok: true, value: { request: toEntry(reopened, target), created: false } };
+}
+
+/** Aucune paire : le plafond décide, puis l'insertion idempotente tranche. */
+async function créerDemande(
+  trx: Kysely<Database>,
+  { userId, targetId, target, requester }: ContexteDemande,
+): Promise<SentRequest> {
+  if (await isOverDailyCap(trx, userId, 1)) {
+    return { ok: false, code: 'FRIEND_REQUEST_CAP_REACHED' };
+  }
+
+  // `on conflict do nothing` couvre l'index de paire : une insertion concurrente
+  // ne lève jamais 23505 et ne laisse pas la transaction en erreur.
+  const inserted = await trx
+    .insertInto('friendships')
+    .values({ requester_id: userId, addressee_id: targetId })
+    .onConflict((oc) => oc.doNothing())
+    .returning(['requester_id', 'addressee_id', 'status', 'created_at'])
+    .executeTakeFirst();
+
+  if (!inserted) {
+    return résoudreCourseInsertion(trx, { userId, targetId, target, requester });
+  }
+
+  await emitNotification(trx, {
+    userId: targetId,
+    kind: 'FRIEND_REQUEST',
+    ref: userId,
+    payload: {
+      playerId: userId,
+      pseudo: requester?.pseudo ?? null,
+      title: requester?.title ?? null,
+    },
+  });
+  return { ok: true, value: { request: toEntry(inserted, target), created: true } };
+}
+
+/** Une insertion concurrente a gagné : la ligne relue dit à qui revient l'issue. */
+async function résoudreCourseInsertion(
+  trx: Kysely<Database>,
+  { userId, targetId, target }: ContexteDemande,
+): Promise<SentRequest> {
+  const current = await readPairRow(trx, userId, targetId);
+  if (!current) {
+    return { ok: false, code: 'FRIENDSHIP_NOT_FOUND' };
+  }
+  if (current.status === 'ACCEPTED') {
+    return { ok: false, code: 'FRIENDSHIP_EXISTS' };
+  }
+  if (current.status === 'PENDING') {
+    return { ok: true, value: { request: toEntry(current, target), created: false } };
+  }
+  if (current.requester_id !== userId) {
+    return { ok: false, code: 'FRIENDSHIP_DECLINED' };
+  }
+  return { ok: false, code: 'FRIEND_REQUEST_REOPEN_TOO_SOON' };
 }
 
 /**

@@ -245,6 +245,82 @@ async function queryListings(exec: Executor, filters: ListFilters) {
   };
 }
 
+/** L'annonce achetée, verrouillée : absente, fermée ou la sienne sont refusées. */
+async function lockPurchasableListing(trx: Executor, listingId: string, buyerId: string) {
+  const listing = await trx
+    .selectFrom('market_listings')
+    .selectAll()
+    .where('id', '=', listingId)
+    .forUpdate()
+    .executeTakeFirst();
+
+  if (!listing) {
+    throw new HttpError(404, 'LISTING_NOT_FOUND', 'Annonce introuvable.');
+  }
+  if (listing.status !== 'OPEN') {
+    throw new HttpError(409, 'LISTING_NOT_OPEN', "Cette annonce n'est plus disponible.");
+  }
+  if (listing.seller_id === buyerId) {
+    throw new HttpError(
+      403,
+      'CANNOT_BUY_OWN_CARD',
+      'Vous ne pouvez pas acheter votre propre carte.',
+    );
+  }
+
+  return listing;
+}
+
+/**
+ * Verrou déterministe des deux portefeuilles (ordre par id) pour éviter tout
+ * interblocage entre deux achats croisés.
+ */
+async function lockSaleWallets(trx: Executor, listing: { seller_id: string }, buyerId: string) {
+  const lockedUsers = await trx
+    .selectFrom('user')
+    .select(['id', 'currency', 'pseudo'])
+    .where('id', 'in', [buyerId, listing.seller_id])
+    .orderBy('id')
+    .forUpdate()
+    .execute();
+
+  const buyer = lockedUsers.find((u) => u.id === buyerId);
+  const seller = lockedUsers.find((u) => u.id === listing.seller_id);
+  if (!buyer || !seller) {
+    throw new HttpError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable.');
+  }
+
+  return { buyer, seller };
+}
+
+/** Vérifie le solde de l'acheteur avant toute écriture et rend ce solde. */
+function requireAffordableBalance(buyer: { currency: number | null }, price: number): number {
+  const balance = buyer.currency ?? 0;
+  if (balance < price) {
+    throw new HttpError(409, 'INSUFFICIENT_FUNDS', 'Solde insuffisant pour cet achat.');
+  }
+  return balance;
+}
+
+/** La carte vendue, verrouillée, doit toujours appartenir au vendeur. */
+async function lockSoldCard(trx: Executor, listing: { user_card_id: string; seller_id: string }) {
+  const card = await trx
+    .selectFrom('user_cards')
+    .selectAll()
+    .where('id', '=', listing.user_card_id)
+    .forUpdate()
+    .executeTakeFirst();
+
+  if (!card) {
+    throw new HttpError(404, 'CARD_NOT_FOUND', 'Carte introuvable.');
+  }
+  if (card.user_id !== listing.seller_id) {
+    throw new HttpError(409, 'CARD_OWNERSHIP_MISMATCH', "La carte n'appartient plus au vendeur.");
+  }
+
+  return card;
+}
+
 export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market' })
   .use(authPlugin)
   .get(
@@ -423,68 +499,10 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
 
       try {
         const result = await db.transaction().execute(async (trx) => {
-          const listing = await trx
-            .selectFrom('market_listings')
-            .selectAll()
-            .where('id', '=', params.id)
-            .forUpdate()
-            .executeTakeFirst();
-
-          if (!listing) {
-            throw new HttpError(404, 'LISTING_NOT_FOUND', 'Annonce introuvable.');
-          }
-
-          if (listing.status !== 'OPEN') {
-            throw new HttpError(409, 'LISTING_NOT_OPEN', "Cette annonce n'est plus disponible.");
-          }
-
-          if (listing.seller_id === user.id) {
-            throw new HttpError(
-              403,
-              'CANNOT_BUY_OWN_CARD',
-              'Vous ne pouvez pas acheter votre propre carte.',
-            );
-          }
-
-          // Verrou déterministe des deux portefeuilles (ordre par id) pour éviter
-          // tout interblocage entre deux achats croisés.
-          const lockedUsers = await trx
-            .selectFrom('user')
-            .select(['id', 'currency', 'pseudo'])
-            .where('id', 'in', [user.id, listing.seller_id])
-            .orderBy('id')
-            .forUpdate()
-            .execute();
-
-          const buyer = lockedUsers.find((u) => u.id === user.id);
-          const seller = lockedUsers.find((u) => u.id === listing.seller_id);
-          if (!buyer || !seller) {
-            throw new HttpError(404, 'USER_NOT_FOUND', 'Utilisateur introuvable.');
-          }
-
-          const balance = buyer.currency ?? 0;
-          if (balance < listing.price) {
-            throw new HttpError(409, 'INSUFFICIENT_FUNDS', 'Solde insuffisant pour cet achat.');
-          }
-
-          const card = await trx
-            .selectFrom('user_cards')
-            .selectAll()
-            .where('id', '=', listing.user_card_id)
-            .forUpdate()
-            .executeTakeFirst();
-
-          if (!card) {
-            throw new HttpError(404, 'CARD_NOT_FOUND', 'Carte introuvable.');
-          }
-
-          if (card.user_id !== listing.seller_id) {
-            throw new HttpError(
-              409,
-              'CARD_OWNERSHIP_MISMATCH',
-              "La carte n'appartient plus au vendeur.",
-            );
-          }
+          const listing = await lockPurchasableListing(trx, params.id, user.id);
+          const { buyer, seller } = await lockSaleWallets(trx, listing, user.id);
+          const balance = requireAffordableBalance(buyer, listing.price);
+          const card = await lockSoldCard(trx, listing);
 
           await trx
             .updateTable('user')

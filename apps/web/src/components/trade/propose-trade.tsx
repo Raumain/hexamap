@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { type ComponentProps, useEffect, useId, useMemo, useState } from 'react';
 import { TROC } from '../../content/trade';
 import { cardDetailQueryKey } from '../../lib/card-detail';
 import { collectionQueryKey, collectionQueryOptions } from '../../lib/collection';
@@ -82,6 +82,275 @@ export interface ProposeTradeDialogProps {
 
 type Step = 'requested' | 'offered';
 
+/** Les planches d'un camp, dans la forme que `CardChoiceList` sait rendre. */
+type CartesDuChoix = ComponentProps<typeof CardChoiceList>['cards'];
+
+/** Le clic sur une planche, dans la forme que `CardChoiceList` remonte. */
+type ChoixDeCarte = ComponentProps<typeof CardChoiceList>['onChange'];
+
+/** L'ami d'un troc, tel que le dialogue le reçoit. */
+type AmiDuTroc = NonNullable<ProposeTradeDialogProps['friend']>;
+
+/** Le même état de chargement, au bas des deux étapes. */
+function LigneDeChargement() {
+  return (
+    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+      {TROC.loading}
+    </p>
+  );
+}
+
+/** La même boîte d'échec, aux deux étapes : le message, puis la relance. */
+function EchecDeEtape({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="space-y-2">
+      <FormError message={message} />
+      <button type="button" onClick={onRetry} className={outlineButtonClass}>
+        {TROC.retry}
+      </button>
+    </div>
+  );
+}
+
+interface PanneauDeChoixProps {
+  picker: TradePickerState;
+  onPickerChange: (next: TradePickerState) => void;
+  cards: CartesDuChoix;
+  total: number;
+  label: string;
+  value: string | null;
+  onChange: ChoixDeCarte;
+  empty: string;
+  listClass: string;
+  listKey: string;
+}
+
+/**
+ * La recherche et la liste, indissociables : la liste est le seul défileur du
+ * corps et `listKey` la remonte quand le camp change.
+ */
+function PanneauDeChoix({
+  picker,
+  onPickerChange,
+  cards,
+  total,
+  label,
+  value,
+  onChange,
+  empty,
+  listClass,
+  listKey,
+}: PanneauDeChoixProps) {
+  return (
+    <>
+      <CardPickerToolbar
+        state={picker}
+        onChange={onPickerChange}
+        shown={cards.length}
+        total={total}
+        label={label}
+      />
+      <CardChoiceList
+        key={listKey}
+        cards={cards}
+        value={value}
+        onChange={onChange}
+        empty={empty}
+        className={listClass}
+      />
+    </>
+  );
+}
+
+interface EtapeDemandeeProps {
+  friend: AmiDuTroc;
+  picker: TradePickerState;
+  onPickerChange: (next: TradePickerState) => void;
+  cards: CartesDuChoix;
+  total: number;
+  onChoose: ChoixDeCarte;
+  isPending: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  listClass: string;
+  listKey: string;
+}
+
+/** L'étape « la carte de l'ami » : on choisit ce que l'on demande. */
+function EtapeDemandee({
+  friend,
+  picker,
+  onPickerChange,
+  cards,
+  total,
+  onChoose,
+  isPending,
+  isError,
+  error,
+  onRetry,
+  listClass,
+  listKey,
+}: EtapeDemandeeProps) {
+  return (
+    <>
+      <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
+        <PlayerNameInText
+          render={TROC.friend.requestStepTitle}
+          pseudo={friend.pseudo}
+          title={friend.title}
+        />
+      </p>
+      {isPending ? (
+        <LigneDeChargement />
+      ) : isError ? (
+        <EchecDeEtape message={tradeErrorMessage(error)} onRetry={onRetry} />
+      ) : (
+        <PanneauDeChoix
+          picker={picker}
+          onPickerChange={onPickerChange}
+          cards={cards}
+          total={total}
+          label={TROC.picker.searchLabel}
+          value={null}
+          onChange={onChoose}
+          empty={cards.length === 0 && total > 0 ? TROC.picker.noMatch : TROC.friend.empty}
+          listClass={listClass}
+          listKey={listKey}
+        />
+      )}
+    </>
+  );
+}
+
+interface EtapeOfferteProps {
+  chosenRequested: ChosenCard | null;
+  friend: AmiDuTroc | null;
+  picker: TradePickerState;
+  onPickerChange: (next: TradePickerState) => void;
+  cards: CartesDuChoix;
+  total: number;
+  chosenId: string | null;
+  onChoose: ChoixDeCarte;
+  onChangeRequested: () => void;
+  isPending: boolean;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  listClass: string;
+}
+
+/** L'étape « ma carte » : la demande rappelée, puis ce que l'on offre. */
+function EtapeOfferte({
+  chosenRequested,
+  friend,
+  picker,
+  onPickerChange,
+  cards,
+  total,
+  chosenId,
+  onChoose,
+  onChangeRequested,
+  isPending,
+  isError,
+  error,
+  onRetry,
+  listClass,
+}: EtapeOfferteProps) {
+  return (
+    <>
+      <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
+        {TROC.friend.offerStepTitle}
+      </p>
+      {chosenRequested ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <p className="font-display text-[13px] text-brass">
+            {TROC.offerLine(chosenRequested.nom)}
+          </p>
+          {friend ? (
+            <button type="button" onClick={onChangeRequested} className={outlineButtonClass}>
+              {TROC.changeRequested}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {isPending ? (
+        <LigneDeChargement />
+      ) : isError ? (
+        <EchecDeEtape message={tradeErrorMessage(error)} onRetry={onRetry} />
+      ) : (
+        <PanneauDeChoix
+          picker={picker}
+          onPickerChange={onPickerChange}
+          cards={cards}
+          total={total}
+          label={TROC.picker.ownSearchLabel}
+          value={chosenId}
+          onChange={onChoose}
+          empty={cards.length === 0 && total > 0 ? TROC.picker.noMatch : TROC.noFreeCard}
+          listClass={listClass}
+          listKey="own"
+        />
+      )}
+    </>
+  );
+}
+
+interface PiedDuDialogueProps {
+  chosenRequested: ChosenCard | null;
+  offeredCard: ChosenCard | null;
+  error: string | null;
+  isPending: boolean;
+  canSubmit: boolean;
+}
+
+/** Le pied : le résumé du troc, l'échec de l'envoi, la soumission. */
+function PiedDuDialogue({
+  chosenRequested,
+  offeredCard,
+  error,
+  isPending,
+  canSubmit,
+}: PiedDuDialogueProps) {
+  return (
+    <div className="mt-3 shrink-0 border-t border-veil pt-3">
+      <p
+        aria-live="polite"
+        className="min-h-[18px] font-display text-[13px] leading-snug text-vellum/80"
+      >
+        {chosenRequested && offeredCard ? TROC.summary(chosenRequested.nom, offeredCard.nom) : ''}
+      </p>
+      <FormError message={error} />
+      <button type="submit" disabled={!canSubmit} className={`${primaryButtonClass} mt-2`}>
+        {isPending ? TROC.submitting : TROC.submit}
+      </button>
+    </div>
+  );
+}
+
+/** La soumission n'attend plus que les deux cartes et la fin de l'envoi. */
+function peutSoumettre(
+  chosenRequested: ChosenCard | null,
+  offeredCard: ChosenCard | null,
+  isPending: boolean,
+) {
+  return chosenRequested !== null && offeredCard !== null && !isPending;
+}
+
+/**
+ * La carte demandée telle qu'elle entre dans le brouillon, si elle est complète.
+ * Elle se lit sur les deux champs et non sur `requested` : l'objet prop est
+ * reconstruit à chaque rendu du parent, l'effet de remise à zéro doit donc
+ * dépendre des valeurs, pas de son identité.
+ */
+function carteDemandeeInitiale(
+  id: string | null | undefined,
+  nom: string | null | undefined,
+): ChosenCard | null {
+  if (!id || !nom) return null;
+  return { id, nom };
+}
+
 /**
  * Une seule modale, deux temps, et les deux se choisissent en cliquant une
  * planche : d'abord la carte de l'ami à demander (quand la proposition part de
@@ -101,8 +370,8 @@ export function ProposeTradeDialog({
   const requestedNom = requested?.nom ?? null;
 
   const [step, setStep] = useState<Step>(requestedId ? 'offered' : 'requested');
-  const [chosenRequested, setChosenRequested] = useState<ChosenCard | null>(
-    requestedId && requestedNom ? { id: requestedId, nom: requestedNom } : null,
+  const [chosenRequested, setChosenRequested] = useState<ChosenCard | null>(() =>
+    carteDemandeeInitiale(requestedId, requestedNom),
   );
   const [offeredCardId, setOfferedCardId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +386,7 @@ export function ProposeTradeDialog({
     // changer d'ami pendant que le dialogue est ouvert repart d'un brouillon vide.
     void friendId;
     setStep(requestedId ? 'offered' : 'requested');
-    setChosenRequested(requestedId && requestedNom ? { id: requestedId, nom: requestedNom } : null);
+    setChosenRequested(carteDemandeeInitiale(requestedId, requestedNom));
     setOfferedCardId(null);
     setError(null);
     setFriendPicker(EMPTY_TRADE_PICKER);
@@ -168,7 +437,7 @@ export function ProposeTradeDialog({
   if (!open) return null;
 
   const offeredCard = ownCardsAll.find((card) => card.id === offeredCardId) ?? null;
-  const canSubmit = chosenRequested !== null && offeredCard !== null && !mutation.isPending;
+  const canSubmit = peutSoumettre(chosenRequested, offeredCard, mutation.isPending);
 
   // La liste est le seul défileur vertical : elle prend la place restante du
   // corps borné et ne peut pas être rognée par le bas de la feuille, même quand
@@ -209,142 +478,59 @@ export function ProposeTradeDialog({
       >
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
           {step === 'requested' && friend ? (
-            <>
-              <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
-                <PlayerNameInText
-                  render={TROC.friend.requestStepTitle}
-                  pseudo={friend.pseudo}
-                  title={friend.title}
-                />
-              </p>
-              {friendCards.isPending ? (
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-                  {TROC.loading}
-                </p>
-              ) : friendCards.isError ? (
-                <div className="space-y-2">
-                  <FormError message={tradeErrorMessage(friendCards.error)} />
-                  <button
-                    type="button"
-                    onClick={() => void friendCards.refetch()}
-                    className={outlineButtonClass}
-                  >
-                    {TROC.retry}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <CardPickerToolbar
-                    state={friendPicker}
-                    onChange={setFriendPicker}
-                    shown={visibleFriendCards.length}
-                    total={friendTotal}
-                    label={TROC.picker.searchLabel}
-                  />
-                  <CardChoiceList
-                    key={`friend-${friendId ?? ''}`}
-                    cards={visibleFriendCards}
-                    value={null}
-                    onChange={(card) => {
-                      setChosenRequested({ id: card.id, nom: card.nom });
-                      setOfferedCardId(null);
-                      setError(null);
-                      setStep('offered');
-                    }}
-                    empty={
-                      visibleFriendCards.length === 0 && friendTotal > 0
-                        ? TROC.picker.noMatch
-                        : TROC.friend.empty
-                    }
-                    className={listClass}
-                  />
-                </>
-              )}
-            </>
+            <EtapeDemandee
+              friend={friend}
+              picker={friendPicker}
+              onPickerChange={setFriendPicker}
+              cards={visibleFriendCards}
+              total={friendTotal}
+              onChoose={(card) => {
+                setChosenRequested({ id: card.id, nom: card.nom });
+                setOfferedCardId(null);
+                setError(null);
+                setStep('offered');
+              }}
+              isPending={friendCards.isPending}
+              isError={friendCards.isError}
+              error={friendCards.error}
+              onRetry={() => void friendCards.refetch()}
+              listClass={listClass}
+              listKey={`friend-${friendId ?? ''}`}
+            />
           ) : (
-            <>
-              <p className="shrink-0 text-sm leading-relaxed text-vellum/70">
-                {TROC.friend.offerStepTitle}
-              </p>
-              {chosenRequested ? (
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  <p className="font-display text-[13px] text-brass">
-                    {TROC.offerLine(chosenRequested.nom)}
-                  </p>
-                  {friend ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOfferedCardId(null);
-                        setError(null);
-                        setStep('requested');
-                      }}
-                      className={outlineButtonClass}
-                    >
-                      {TROC.changeRequested}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              {collection.isPending ? (
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-                  {TROC.loading}
-                </p>
-              ) : collection.isError ? (
-                <div className="space-y-2">
-                  <FormError message={tradeErrorMessage(collection.error)} />
-                  <button
-                    type="button"
-                    onClick={() => void collection.refetch()}
-                    className={outlineButtonClass}
-                  >
-                    {TROC.retry}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <CardPickerToolbar
-                    state={ownPicker}
-                    onChange={setOwnPicker}
-                    shown={visibleOwnCards.length}
-                    total={ownCardsAll.length}
-                    label={TROC.picker.ownSearchLabel}
-                  />
-                  <CardChoiceList
-                    key="own"
-                    cards={visibleOwnCards}
-                    value={offeredCardId}
-                    onChange={(card) => {
-                      setOfferedCardId(card.id);
-                      setError(null);
-                    }}
-                    empty={
-                      visibleOwnCards.length === 0 && ownCardsAll.length > 0
-                        ? TROC.picker.noMatch
-                        : TROC.noFreeCard
-                    }
-                    className={listClass}
-                  />
-                </>
-              )}
-            </>
+            <EtapeOfferte
+              chosenRequested={chosenRequested}
+              friend={friend}
+              picker={ownPicker}
+              onPickerChange={setOwnPicker}
+              cards={visibleOwnCards}
+              total={ownCardsAll.length}
+              chosenId={offeredCardId}
+              onChoose={(card) => {
+                setOfferedCardId(card.id);
+                setError(null);
+              }}
+              onChangeRequested={() => {
+                setOfferedCardId(null);
+                setError(null);
+                setStep('requested');
+              }}
+              isPending={collection.isPending}
+              isError={collection.isError}
+              error={collection.error}
+              onRetry={() => void collection.refetch()}
+              listClass={listClass}
+            />
           )}
         </div>
 
-        <div className="mt-3 shrink-0 border-t border-veil pt-3">
-          <p
-            aria-live="polite"
-            className="min-h-[18px] font-display text-[13px] leading-snug text-vellum/80"
-          >
-            {chosenRequested && offeredCard
-              ? TROC.summary(chosenRequested.nom, offeredCard.nom)
-              : ''}
-          </p>
-          <FormError message={error} />
-          <button type="submit" disabled={!canSubmit} className={`${primaryButtonClass} mt-2`}>
-            {mutation.isPending ? TROC.submitting : TROC.submit}
-          </button>
-        </div>
+        <PiedDuDialogue
+          chosenRequested={chosenRequested}
+          offeredCard={offeredCard}
+          error={error}
+          isPending={mutation.isPending}
+          canSubmit={canSubmit}
+        />
       </form>
     </Sheet>
   );

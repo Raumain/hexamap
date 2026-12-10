@@ -35,6 +35,54 @@ const qualityOf = (params: string[]): number => {
   return 1;
 };
 
+// `br` examiné en premier : à qualité égale il l'emporte (meilleur taux sur le JS).
+const ORDRE_PREFERENCE = ['br', 'gzip'] as const;
+
+// Une entrée d'`Accept-Encoding` : le nom retenu (`*` ou un codec connu) et sa
+// qualité. Tout jeton vide ou inconnu est rejeté ici, une fois pour toutes.
+const lireDeclaration = (raw: string): { name: '*' | Encoding; quality: number } | null => {
+  const token = raw.trim();
+  if (token === '') return null;
+
+  const [namePart, ...params] = token.split(';');
+  const name = (namePart ?? '').trim().toLowerCase();
+  if (name === '') return null;
+  if (name !== '*' && name !== 'gzip' && name !== 'br') return null;
+
+  return { name, quality: qualityOf(params) };
+};
+
+// Qualité applicable à un codec : sa déclaration explicite prime, sinon `*`,
+// sinon l'absence (0, donc exclu).
+const qualiteEffective = (
+  declared: Map<Encoding, number>,
+  wildcard: number | null,
+  encoding: Encoding,
+): number => {
+  const value = declared.get(encoding);
+  if (value !== undefined) return value;
+  return wildcard ?? 0;
+};
+
+const choisirMeilleurCodage = (
+  declared: Map<Encoding, number>,
+  wildcard: number | null,
+): Encoding | null => {
+  let best: Encoding | null = null;
+  let bestQuality = 0;
+
+  for (const encoding of ORDRE_PREFERENCE) {
+    const quality = qualiteEffective(declared, wildcard, encoding);
+    if (quality <= 0) continue;
+    if (quality > bestQuality) {
+      best = encoding;
+      bestQuality = quality;
+    }
+  }
+
+  return best;
+};
+
 // Négociation `Accept-Encoding` : q-values respectées, `br` prioritaire à
 // qualité égale (meilleur taux sur le JS), `q=0` exclut, jeton inconnu ignoré.
 // `identity` n'est jamais renvoyé : c'est l'absence de compression, décidée
@@ -46,43 +94,21 @@ export const negotiateEncoding = (acceptEncoding: string | null): Encoding | nul
   let wildcard: number | null = null;
 
   for (const raw of acceptEncoding.split(',')) {
-    const token = raw.trim();
-    if (token === '') continue;
+    const declaration = lireDeclaration(raw);
+    if (!declaration) continue;
 
-    const [namePart, ...params] = token.split(';');
-    const name = (namePart ?? '').trim().toLowerCase();
-    if (name === '') continue;
-
-    const quality = qualityOf(params);
-
-    if (name === '*') {
-      wildcard = Math.max(wildcard ?? 0, quality);
+    if (declaration.name === '*') {
+      wildcard = Math.max(wildcard ?? 0, declaration.quality);
       continue;
     }
-    if (name !== 'gzip' && name !== 'br') continue;
 
-    declared.set(name, Math.max(declared.get(name) ?? 0, quality));
+    declared.set(
+      declaration.name,
+      Math.max(declared.get(declaration.name) ?? 0, declaration.quality),
+    );
   }
 
-  const effectiveQuality = (encoding: Encoding): number => {
-    const value = declared.get(encoding);
-    if (value !== undefined) return value;
-    return wildcard ?? 0;
-  };
-
-  let best: Encoding | null = null;
-  let bestQuality = 0;
-  // `br` examiné en premier : à qualité égale il l'emporte.
-  for (const encoding of ['br', 'gzip'] as const) {
-    const quality = effectiveQuality(encoding);
-    if (quality <= 0) continue;
-    if (quality > bestQuality) {
-      best = encoding;
-      bestQuality = quality;
-    }
-  }
-
-  return best;
+  return choisirMeilleurCodage(declared, wildcard);
 };
 
 export const compressBytes = (bytes: Uint8Array, encoding: Encoding): Uint8Array<ArrayBuffer> =>

@@ -184,36 +184,12 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
         </div>
       )}
     >
-      <div
-        role="tablist"
-        aria-label={ATLAS_SHARE.tabsLabel}
+      <OngletsDuPartage
+        panelId={panelId}
+        kind={kind}
+        onSelect={setKind}
         onKeyDown={handleTabKeyDown}
-        className="mt-4 flex flex-wrap gap-2"
-      >
-        {ATLAS_SHARE_KINDS.map((candidate) => {
-          const selected = candidate === kind;
-          return (
-            <button
-              key={candidate}
-              type="button"
-              role="tab"
-              id={`${panelId}-tab-${candidate}`}
-              aria-selected={selected}
-              aria-controls={`${panelId}-panel`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setKind(candidate)}
-              className={[
-                'inline-flex min-h-11 items-center justify-center rounded-[2px] border px-4 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150',
-                selected
-                  ? 'border-brass bg-brass/10 text-brass'
-                  : 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass',
-              ].join(' ')}
-            >
-              {SHARE_KIND_LABELS[candidate]}
-            </button>
-          );
-        })}
-      </div>
+      />
 
       <div
         role="tabpanel"
@@ -221,81 +197,180 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
         aria-labelledby={`${panelId}-tab-${kind}`}
         className="mt-4"
       >
-        {share.isPending || summary.isPending ? (
-          <p className="text-sm text-vellum/70">{ATLAS_SHARE.loading}</p>
-        ) : null}
-
-        {share.isError || summary.isError ? (
-          <div className="space-y-3 rounded-sheet border border-danger/45 bg-danger/10 p-4">
-            <p role="alert" className="text-sm text-vellum">
-              {ATLAS_SHARE.error}
-            </p>
-            <button type="button" onClick={handleRetry} className={outlineButtonClass}>
-              {ATLAS_SHARE.retry}
-            </button>
-          </div>
-        ) : null}
+        <AvisDeChargementEtErreur
+          isPending={share.isPending || summary.isPending}
+          isError={share.isError || summary.isError}
+          onRetry={handleRetry}
+        />
 
         {dataReady && shareData !== null ? (
           <div className="space-y-4">
-            <div className="flex min-h-[240px] items-center justify-center rounded-sheet border border-veil bg-cabinet-sunk p-3">
-              {status === 'composing' ? (
-                <p className="text-sm text-vellum/70">{ATLAS_SHARE.composing}</p>
-              ) : null}
+            <ApercuDuPartage
+              status={status}
+              previewUrl={previewUrl}
+              kind={kind}
+              share={shareData}
+              onRetry={handleRetry}
+            />
 
-              {status === 'error' ? (
-                <div className="space-y-3 text-center">
-                  <p role="alert" className="text-sm text-vellum">
-                    {ATLAS_SHARE.error}
-                  </p>
-                  <button type="button" onClick={handleRetry} className={outlineButtonClass}>
-                    {ATLAS_SHARE.retry}
-                  </button>
-                </div>
-              ) : null}
+            <ResumeDuPartage kind={kind} share={shareData} />
 
-              {status === 'ready' && previewUrl !== null ? (
-                <img
-                  src={previewUrl}
-                  alt={shareDescription(kind, shareData.counts)}
-                  className="mx-auto max-h-[46vh] w-auto max-w-full rounded-[2px] border border-veil"
-                />
-              ) : null}
-            </div>
-
-            <div className="space-y-3">
-              <p className="text-xs text-vellum/70">{shareCountsLine(shareData.counts)}</p>
-              {kind === 'STATS' ? <ShareCompletenessList share={shareData} /> : null}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  void handleShare();
-                }}
-                disabled={!ready}
-                className={primaryButtonClass}
-              >
-                {ATLAS_SHARE.shareImage}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownload}
-                disabled={!ready}
-                className={outlineButtonClass}
-              >
-                {ATLAS_SHARE.downloadImage}
-              </button>
-            </div>
-
-            <p role="status" aria-live="polite" className="min-h-[1.25rem] text-xs text-brass">
-              {announcement ?? ''}
-            </p>
+            <ActionsDePartage
+              ready={ready}
+              onShare={() => {
+                void handleShare();
+              }}
+              onDownload={handleDownload}
+              announcement={announcement}
+            />
           </div>
         ) : null}
       </div>
     </Sheet>
+  );
+}
+
+interface OngletsDuPartageProps {
+  panelId: string;
+  kind: AtlasShareKind;
+  onSelect: (kind: AtlasShareKind) => void;
+  onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => void;
+}
+
+/** La barre d'onglets du partage : quatre vues, un seul panneau. */
+function OngletsDuPartage({ panelId, kind, onSelect, onKeyDown }: OngletsDuPartageProps) {
+  return (
+    <div
+      role="tablist"
+      aria-label={ATLAS_SHARE.tabsLabel}
+      onKeyDown={onKeyDown}
+      className="mt-4 flex flex-wrap gap-2"
+    >
+      {ATLAS_SHARE_KINDS.map((candidate) => {
+        const selected = candidate === kind;
+        return (
+          <button
+            key={candidate}
+            type="button"
+            role="tab"
+            id={`${panelId}-tab-${candidate}`}
+            aria-selected={selected}
+            aria-controls={`${panelId}-panel`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onSelect(candidate)}
+            className={[
+              'inline-flex min-h-11 items-center justify-center rounded-[2px] border px-4 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150',
+              selected
+                ? 'border-brass bg-brass/10 text-brass'
+                : 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass',
+            ].join(' ')}
+          >
+            {SHARE_KIND_LABELS[candidate]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface ApercuDuPartageProps {
+  status: 'composing' | 'ready' | 'error';
+  previewUrl: string | null;
+  kind: AtlasShareKind;
+  share: AtlasShare;
+  onRetry: () => void;
+}
+
+/** L'aperçu de l'image : composition, échec, ou image prête. */
+function ApercuDuPartage({ status, previewUrl, kind, share, onRetry }: ApercuDuPartageProps) {
+  return (
+    <div className="flex min-h-[240px] items-center justify-center rounded-sheet border border-veil bg-cabinet-sunk p-3">
+      {status === 'composing' ? (
+        <p className="text-sm text-vellum/70">{ATLAS_SHARE.composing}</p>
+      ) : null}
+
+      {status === 'error' ? (
+        <div className="space-y-3 text-center">
+          <p role="alert" className="text-sm text-vellum">
+            {ATLAS_SHARE.error}
+          </p>
+          <button type="button" onClick={onRetry} className={outlineButtonClass}>
+            {ATLAS_SHARE.retry}
+          </button>
+        </div>
+      ) : null}
+
+      {status === 'ready' && previewUrl !== null ? (
+        <img
+          src={previewUrl}
+          alt={shareDescription(kind, share.counts)}
+          className="mx-auto max-h-[46vh] w-auto max-w-full rounded-[2px] border border-veil"
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** La ligne de couverture, et le détail des régions pour la vue STATS. */
+function ResumeDuPartage({ kind, share }: { kind: AtlasShareKind; share: AtlasShare }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-vellum/70">{shareCountsLine(share.counts)}</p>
+      {kind === 'STATS' ? <ShareCompletenessList share={share} /> : null}
+    </div>
+  );
+}
+
+interface ActionsDePartageProps {
+  ready: boolean;
+  onShare: () => void;
+  onDownload: () => void;
+  announcement: string | null;
+}
+
+/** Les deux actions, et l'annonce polie de ce qui vient de se passer. */
+function ActionsDePartage({ ready, onShare, onDownload, announcement }: ActionsDePartageProps) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onShare} disabled={!ready} className={primaryButtonClass}>
+          {ATLAS_SHARE.shareImage}
+        </button>
+        <button type="button" onClick={onDownload} disabled={!ready} className={outlineButtonClass}>
+          {ATLAS_SHARE.downloadImage}
+        </button>
+      </div>
+
+      <p role="status" aria-live="polite" className="min-h-[1.25rem] text-xs text-brass">
+        {announcement ?? ''}
+      </p>
+    </>
+  );
+}
+
+interface AvisDeChargementEtErreurProps {
+  isPending: boolean;
+  isError: boolean;
+  onRetry: () => void;
+}
+
+/** Le chargement, puis l'erreur franche avec sa relance. */
+function AvisDeChargementEtErreur({ isPending, isError, onRetry }: AvisDeChargementEtErreurProps) {
+  return (
+    <>
+      {isPending ? <p className="text-sm text-vellum/70">{ATLAS_SHARE.loading}</p> : null}
+
+      {isError ? (
+        <div className="space-y-3 rounded-sheet border border-danger/45 bg-danger/10 p-4">
+          <p role="alert" className="text-sm text-vellum">
+            {ATLAS_SHARE.error}
+          </p>
+          <button type="button" onClick={onRetry} className={outlineButtonClass}>
+            {ATLAS_SHARE.retry}
+          </button>
+        </div>
+      ) : null}
+    </>
   );
 }
 

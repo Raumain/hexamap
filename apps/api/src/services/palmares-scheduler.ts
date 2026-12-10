@@ -2,6 +2,7 @@ import type { Database } from '@hexamap/db';
 import { addWeeks, currentWeekLabel, utcDay } from '@hexamap/shared';
 import { type Kysely, sql } from 'kysely';
 import { db } from '../db';
+import type { Executor } from './draw';
 import { pruneColdCompositions, settleDay, settleWeek } from './palmares-settlement';
 
 /**
@@ -34,6 +35,72 @@ export interface PalmaresSweepDeps {
   now?: Date;
 }
 
+/** Les périodes déjà réglées, indexées par `kind:label`. */
+async function loadKnownSettlements(exec: Executor): Promise<Set<string>> {
+  const settled = await exec
+    .selectFrom('palmares_settlements')
+    .select(['period_kind', 'period_label'])
+    .execute();
+  return new Set(settled.map((row) => `${row.period_kind}:${row.period_label}`));
+}
+
+/**
+ * Règle les semaines closes et non réglées. Une semaine inexistante (`2027-W53`)
+ * est sautée, jamais fabriquée ; une période en échec ne doit pas affamer les
+ * suivantes : le battement suivant la retentera.
+ */
+async function sweepWeeks(exec: Executor, known: Set<string>, now: Date): Promise<number> {
+  const currentWeek = currentWeekLabel(now);
+  let weeksSettled = 0;
+
+  for (let back = 1; back <= WEEKS_BACK; back += 1) {
+    let label: string;
+    try {
+      label = addWeeks(currentWeek, -back);
+    } catch {
+      // Une semaine inexistante est sautée, jamais repliée.
+      continue;
+    }
+    if (known.has(`WEEK:${label}`)) {
+      continue;
+    }
+    try {
+      const outcome = await settleWeek(exec, label, now);
+      if (outcome.settled) {
+        weeksSettled += 1;
+      }
+    } catch (error) {
+      // Le verrou est rendu dans le `finally` de l'appelant.
+      console.error(`[palmares] semaine non réglée ${label}`, error);
+    }
+  }
+
+  return weeksSettled;
+}
+
+/** Règle les jours clos et non réglés : la période en cours est exclue, on part de J-1. */
+async function sweepDays(exec: Executor, known: Set<string>, now: Date): Promise<number> {
+  const today = utcDay(now);
+  let daysSettled = 0;
+
+  for (let back = 1; back <= DAYS_BACK; back += 1) {
+    const label = utcDay(new Date(now.getTime() - back * MS_PER_DAY));
+    if (label === today || known.has(`DAY:${label}`)) {
+      continue;
+    }
+    try {
+      const outcome = await settleDay(exec, label, now);
+      if (outcome.settled) {
+        daysSettled += 1;
+      }
+    } catch (error) {
+      console.error(`[palmares] jour non réglé ${label}`, error);
+    }
+  }
+
+  return daysSettled;
+}
+
 /**
  * Un battement complet, sous `pg_try_advisory_lock`.
  *
@@ -60,56 +127,9 @@ export async function runPalmaresSweep(deps: PalmaresSweepDeps): Promise<Palmare
 
     try {
       const pruned = await pruneColdCompositions(connection, now);
-
-      const settled = await connection
-        .selectFrom('palmares_settlements')
-        .select(['period_kind', 'period_label'])
-        .execute();
-      const known = new Set(settled.map((row) => `${row.period_kind}:${row.period_label}`));
-
-      const currentWeek = currentWeekLabel(now);
-      const today = utcDay(now);
-
-      let weeksSettled = 0;
-      for (let back = 1; back <= WEEKS_BACK; back += 1) {
-        let label: string;
-        try {
-          label = addWeeks(currentWeek, -back);
-        } catch {
-          // Une semaine inexistante est sautée, jamais repliée.
-          continue;
-        }
-        if (known.has(`WEEK:${label}`)) {
-          continue;
-        }
-        try {
-          const outcome = await settleWeek(deps.db, label, now);
-          if (outcome.settled) {
-            weeksSettled += 1;
-          }
-        } catch (error) {
-          // Une période en échec ne doit pas affamer les suivantes : le battement
-          // suivant la retentera, et le verrou est rendu dans le `finally`.
-          console.error(`[palmares] semaine non réglée ${label}`, error);
-        }
-      }
-
-      // La période en cours est exclue : on part de J-1.
-      let daysSettled = 0;
-      for (let back = 1; back <= DAYS_BACK; back += 1) {
-        const label = utcDay(new Date(now.getTime() - back * MS_PER_DAY));
-        if (label === today || known.has(`DAY:${label}`)) {
-          continue;
-        }
-        try {
-          const outcome = await settleDay(deps.db, label, now);
-          if (outcome.settled) {
-            daysSettled += 1;
-          }
-        } catch (error) {
-          console.error(`[palmares] jour non réglé ${label}`, error);
-        }
-      }
+      const known = await loadKnownSettlements(connection);
+      const weeksSettled = await sweepWeeks(deps.db, known, now);
+      const daysSettled = await sweepDays(deps.db, known, now);
 
       return { locked: true, weeksSettled, daysSettled, pruned };
     } finally {

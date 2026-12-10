@@ -307,22 +307,39 @@ test('typographie — les chiffres du registre sont mono et tabulaires', async (
     const numeric = /^[\d\s\u202f]+$/;
     const offenders: string[] = [];
 
+    // Texte d'un nœud feuille qui forme un nombre, sinon null.
+    const numericTextOf = (element: Element): string | null => {
+      // Seuls les nœuds feuilles portent un nombre : un conteneur concatène
+      // plusieurs cellules et son texte n'est plus un chiffre.
+      if (element.children.length > 0) return null;
+      const text = (element.textContent ?? '').trim();
+      if (!numeric.test(text) || !/\d/.test(text)) return null;
+      return text;
+    };
+
+    // Manquements typographiques d'un nombre affiché.
+    const fontProblems = (
+      element: Element,
+      text: string,
+      style: CSSStyleDeclaration,
+      monoRequired: boolean,
+    ): string[] => {
+      const label = element.tagName.toLowerCase();
+      const problems: string[] = [];
+      if (!style.fontVariantNumeric.includes('tabular-nums')) {
+        problems.push(`${label} « ${text} » — chiffres non tabulaires`);
+      }
+      if (monoRequired && !/JetBrains Mono/.test(style.fontFamily)) {
+        problems.push(`${label} « ${text} » — hors JetBrains Mono`);
+      }
+      return problems;
+    };
+
     function scan(root: Element, monoRequired: boolean): void {
       for (const element of Array.from(root.querySelectorAll('*'))) {
-        // Seuls les nœuds feuilles portent un nombre : un conteneur concatène
-        // plusieurs cellules et son texte n'est plus un chiffre.
-        if (element.children.length > 0) continue;
-
-        const text = (element.textContent ?? '').trim();
-        if (!numeric.test(text) || !/\d/.test(text)) continue;
-
-        const style = getComputedStyle(element);
-        if (!style.fontVariantNumeric.includes('tabular-nums')) {
-          offenders.push(`${element.tagName.toLowerCase()} « ${text} » — chiffres non tabulaires`);
-        }
-        if (monoRequired && !/JetBrains Mono/.test(style.fontFamily)) {
-          offenders.push(`${element.tagName.toLowerCase()} « ${text} » — hors JetBrains Mono`);
-        }
+        const text = numericTextOf(element);
+        if (text === null) continue;
+        offenders.push(...fontProblems(element, text, getComputedStyle(element), monoRequired));
       }
     }
 

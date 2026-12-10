@@ -390,137 +390,201 @@ async function nationalCommunes(exec: Executor): Promise<CommuneRef[]> {
     .execute();
 }
 
-/** Deux cartes INHABITUELLE/RARE géographiquement liées à la Pépite. */
-async function drawTwins(exec: Executor, treasure: DrawnCard, rng: Rng): Promise<TicketCardRef[]> {
-  const candidates: TicketCardRef[] = [];
-  const seen = new Set<string>();
+/** Collecteur des candidats jumelés, dédupliqué par clé `CATEGORIE:ref`. */
+interface TwinCollector {
+  candidates: TicketCardRef[];
+  seen: Set<string>;
+}
 
-  const addCommune = (list: CommuneRef[]): void => {
-    for (const c of list) {
-      const key = `COMMUNE:${c.code_insee}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        candidates.push({ category: 'COMMUNE', ref_code: c.code_insee, rarity: c.rarete });
-      }
-    }
-  };
-  const addOdonyme = (list: OdonymeRef[]): void => {
-    for (const o of list) {
-      const key = `RUE:${o.id}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        candidates.push({ category: 'RUE', ref_code: o.id, rarity: o.rarete });
-      }
-    }
-  };
-
-  switch (treasure.card.category) {
-    case 'COMMUNE': {
-      const ref = treasure.card.ref_code;
-      addOdonyme(await odonymesOfCommune(exec, ref));
-      const commune = await exec
-        .selectFrom('ref_communes')
-        .select(['code_departement', 'code_region'])
-        .where('code_insee', '=', ref)
-        .executeTakeFirst();
-      if (commune) {
-        addOdonyme(await odonymesOfDepartement(exec, commune.code_departement));
-        addOdonyme(await odonymesOfRegion(exec, commune.code_region));
-      }
-      break;
-    }
-    case 'RUE': {
-      const ref = treasure.card.ref_code;
-      addCommune(await communesWithOdonyme(exec, ref));
-      const first = await exec
-        .selectFrom('commune_odonymes')
-        .innerJoin('ref_communes', 'ref_communes.code_insee', 'commune_odonymes.code_insee')
-        .select('ref_communes.code_departement')
-        .where('commune_odonymes.odonyme_id', '=', ref)
-        .orderBy('ref_communes.code_insee')
-        .limit(1)
-        .executeTakeFirst();
-      if (first) {
-        addCommune(await communesOfDepartement(exec, first.code_departement));
-      }
-      break;
-    }
-    case 'DEPARTEMENT': {
-      const ref = treasure.card.ref_code;
-      const dept = await exec
-        .selectFrom('ref_departements')
-        .select('code_region')
-        .where('code', '=', ref)
-        .executeTakeFirst();
-      addCommune(await communesOfDepartement(exec, ref));
-      if (dept) {
-        addCommune(await communesOfRegion(exec, dept.code_region));
-      }
-      addOdonyme(await odonymesOfDepartement(exec, ref));
-      if (dept) {
-        addOdonyme(await odonymesOfRegion(exec, dept.code_region));
-      }
-      break;
-    }
-    case 'REGION': {
-      const ref = treasure.card.ref_code;
-      // Département de la région, sinon n'importe quel département.
-      const deptRows = await exec
-        .selectFrom('ref_departements')
-        .select('code')
-        .where('code_region', '=', ref)
-        .orderBy('code')
-        .execute();
-      let deptCode = shuffle(
-        deptRows.map((d) => d.code),
-        rng,
-      )[0];
-      if (!deptCode) {
-        const anyDept = await exec
-          .selectFrom('ref_departements')
-          .select('code')
-          .orderBy('code')
-          .execute();
-        deptCode = shuffle(
-          anyDept.map((d) => d.code),
-          rng,
-        )[0];
-      }
-      if (deptCode) {
-        candidates.push({
-          category: 'DEPARTEMENT',
-          ref_code: deptCode,
-          rarity: weightedRarity(rng, TWIN_RARITIES),
-        });
-      }
-      addCommune(await communesOfRegion(exec, ref));
-      break;
+function addCommuneCandidates(collector: TwinCollector, list: CommuneRef[]): void {
+  for (const c of list) {
+    const key = `COMMUNE:${c.code_insee}`;
+    if (!collector.seen.has(key)) {
+      collector.seen.add(key);
+      collector.candidates.push({ category: 'COMMUNE', ref_code: c.code_insee, rarity: c.rarete });
     }
   }
+}
 
-  const twins = shuffle(candidates, rng).slice(0, 2);
+function addOdonymeCandidates(collector: TwinCollector, list: OdonymeRef[]): void {
+  for (const o of list) {
+    const key = `RUE:${o.id}`;
+    if (!collector.seen.has(key)) {
+      collector.seen.add(key);
+      collector.candidates.push({ category: 'RUE', ref_code: o.id, rarity: o.rarete });
+    }
+  }
+}
 
-  // Filet de sécurité national : complète depuis un pool global quand les
-  // candidats géographiques sont insuffisants.
+/** Jumelés autour d'une commune : ses rues, puis celles de son département et de sa région. */
+async function twinsAroundCommune(
+  exec: Executor,
+  ref: string,
+  collector: TwinCollector,
+): Promise<void> {
+  addOdonymeCandidates(collector, await odonymesOfCommune(exec, ref));
+  const commune = await exec
+    .selectFrom('ref_communes')
+    .select(['code_departement', 'code_region'])
+    .where('code_insee', '=', ref)
+    .executeTakeFirst();
+  if (commune) {
+    addOdonymeCandidates(collector, await odonymesOfDepartement(exec, commune.code_departement));
+    addOdonymeCandidates(collector, await odonymesOfRegion(exec, commune.code_region));
+  }
+}
+
+/** Jumelés autour d'une rue : ses communes, puis celles de son premier département. */
+async function twinsAroundRue(
+  exec: Executor,
+  ref: string,
+  collector: TwinCollector,
+): Promise<void> {
+  addCommuneCandidates(collector, await communesWithOdonyme(exec, ref));
+  const first = await exec
+    .selectFrom('commune_odonymes')
+    .innerJoin('ref_communes', 'ref_communes.code_insee', 'commune_odonymes.code_insee')
+    .select('ref_communes.code_departement')
+    .where('commune_odonymes.odonyme_id', '=', ref)
+    .orderBy('ref_communes.code_insee')
+    .limit(1)
+    .executeTakeFirst();
+  if (first) {
+    addCommuneCandidates(collector, await communesOfDepartement(exec, first.code_departement));
+  }
+}
+
+/** Jumelés autour d'un département : communes puis rues, département et région. */
+async function twinsAroundDepartement(
+  exec: Executor,
+  ref: string,
+  collector: TwinCollector,
+): Promise<void> {
+  const dept = await exec
+    .selectFrom('ref_departements')
+    .select('code_region')
+    .where('code', '=', ref)
+    .executeTakeFirst();
+  addCommuneCandidates(collector, await communesOfDepartement(exec, ref));
+  if (dept) {
+    addCommuneCandidates(collector, await communesOfRegion(exec, dept.code_region));
+  }
+  addOdonymeCandidates(collector, await odonymesOfDepartement(exec, ref));
+  if (dept) {
+    addOdonymeCandidates(collector, await odonymesOfRegion(exec, dept.code_region));
+  }
+}
+
+/** Département de la région, sinon n'importe quel département. */
+async function pickDepartmentOfRegion(
+  exec: Executor,
+  ref: string,
+  rng: Rng,
+): Promise<string | undefined> {
+  const deptRows = await exec
+    .selectFrom('ref_departements')
+    .select('code')
+    .where('code_region', '=', ref)
+    .orderBy('code')
+    .execute();
+  const deptCode = shuffle(
+    deptRows.map((d) => d.code),
+    rng,
+  )[0];
+  if (deptCode) {
+    return deptCode;
+  }
+  const anyDept = await exec
+    .selectFrom('ref_departements')
+    .select('code')
+    .orderBy('code')
+    .execute();
+  return shuffle(
+    anyDept.map((d) => d.code),
+    rng,
+  )[0];
+}
+
+/** Jumelés autour d'une région : un département tiré, puis ses communes. */
+async function twinsAroundRegion(
+  exec: Executor,
+  ref: string,
+  rng: Rng,
+  collector: TwinCollector,
+): Promise<void> {
+  const deptCode = await pickDepartmentOfRegion(exec, ref, rng);
+  if (deptCode) {
+    collector.candidates.push({
+      category: 'DEPARTEMENT',
+      ref_code: deptCode,
+      rarity: weightedRarity(rng, TWIN_RARITIES),
+    });
+  }
+  addCommuneCandidates(collector, await communesOfRegion(exec, ref));
+}
+
+/** Répartit la Pépite vers le collecteur géographique de sa catégorie. */
+async function collectGeographicTwins(
+  exec: Executor,
+  treasure: DrawnCard,
+  rng: Rng,
+  collector: TwinCollector,
+): Promise<void> {
+  const ref = treasure.card.ref_code;
+  switch (treasure.card.category) {
+    case 'COMMUNE':
+      await twinsAroundCommune(exec, ref, collector);
+      return;
+    case 'RUE':
+      await twinsAroundRue(exec, ref, collector);
+      return;
+    case 'DEPARTEMENT':
+      await twinsAroundDepartement(exec, ref, collector);
+      return;
+    case 'REGION':
+      await twinsAroundRegion(exec, ref, rng, collector);
+      return;
+  }
+}
+
+/**
+ * Filet de sécurité national : complète depuis un pool global quand les
+ * candidats géographiques sont insuffisants.
+ */
+async function completeTwinsNationally(
+  exec: Executor,
+  rng: Rng,
+  twins: TicketCardRef[],
+): Promise<void> {
+  const chosen = new Set(twins.map((t) => `${t.category}:${t.ref_code}`));
+  const pool: TicketCardRef[] = [];
+  for (const c of await nationalCommunes(exec)) {
+    const key = `COMMUNE:${c.code_insee}`;
+    if (!chosen.has(key)) {
+      pool.push({ category: 'COMMUNE', ref_code: c.code_insee, rarity: c.rarete });
+    }
+  }
+  for (const o of await nationalOdonymes(exec)) {
+    const key = `RUE:${o.id}`;
+    if (!chosen.has(key)) {
+      pool.push({ category: 'RUE', ref_code: o.id, rarity: o.rarete });
+    }
+  }
+  for (const p of shuffle(pool, rng)) {
+    if (twins.length >= 2) break;
+    twins.push(p);
+  }
+}
+
+/** Deux cartes INHABITUELLE/RARE géographiquement liées à la Pépite. */
+async function drawTwins(exec: Executor, treasure: DrawnCard, rng: Rng): Promise<TicketCardRef[]> {
+  const collector: TwinCollector = { candidates: [], seen: new Set() };
+  await collectGeographicTwins(exec, treasure, rng, collector);
+
+  const twins = shuffle(collector.candidates, rng).slice(0, 2);
+
   if (twins.length < 2) {
-    const chosen = new Set(twins.map((t) => `${t.category}:${t.ref_code}`));
-    const pool: TicketCardRef[] = [];
-    for (const c of await nationalCommunes(exec)) {
-      const key = `COMMUNE:${c.code_insee}`;
-      if (!chosen.has(key)) {
-        pool.push({ category: 'COMMUNE', ref_code: c.code_insee, rarity: c.rarete });
-      }
-    }
-    for (const o of await nationalOdonymes(exec)) {
-      const key = `RUE:${o.id}`;
-      if (!chosen.has(key)) {
-        pool.push({ category: 'RUE', ref_code: o.id, rarity: o.rarete });
-      }
-    }
-    for (const p of shuffle(pool, rng)) {
-      if (twins.length >= 2) break;
-      twins.push(p);
-    }
+    await completeTwinsNationally(exec, rng, twins);
   }
 
   if (twins.length < 2) {

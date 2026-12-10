@@ -4,7 +4,7 @@ import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { consumeCharge } from '../services/charges';
-import { rarityUp, resolveCardMeta } from '../services/draw';
+import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
 import { qualifyReferral } from '../services/referral';
 import { pickIndex } from '../services/rng';
 import {
@@ -14,6 +14,7 @@ import {
   unlockSecrets,
 } from '../services/secrets';
 import {
+  type CellKind,
   expireStaleTicket,
   generateTicket,
   insertUserCard,
@@ -116,6 +117,262 @@ function adjacentIndices(index: number): number[] {
   if (col > 0) result.push(index - 1);
   if (col < 3) result.push(index + 1);
   return result;
+}
+
+/** Un grattage de station rend deux grattages au joueur. */
+const STATION_SCRAPES_BONUS = 2;
+
+/**
+ * Effets métier propres à la nature de la case, en plus de `CARD_ADDED`.
+ * `STATION` a sa propre révélation, sans carte.
+ */
+const CARD_KIND_EFFECTS: Partial<Record<CellKind, readonly ScratchEffect[]>> = {
+  TREASURE: ['TREASURE_FOUND'],
+  RENOVATION: ['RENOVATION_PENDING'],
+};
+
+/**
+ * État d'un grattage en cours : la transaction le fait avancer case par case,
+ * la route en rend le journal (`revealed`, `effects`).
+ */
+interface ScratchRun {
+  trx: Executor;
+  userId: string;
+  ticketId: string;
+  grid: TicketCell[];
+  treasureIndex: number;
+  revealedSet: Set<number>;
+  revealed: MaskedCell[];
+  effects: ScratchEffect[];
+  scrapesRemaining: number;
+  renovationPending: boolean;
+}
+
+/**
+ * Verrouille le ticket du joueur et refuse d'emblée tout grattage impossible :
+ * ticket absent, inactif, expiré (il est alors marqué tel) ou épuisé.
+ */
+async function lockScratchableTicket(trx: Executor, ticketId: string, userId: string) {
+  const row = await trx
+    .selectFrom('tickets')
+    .selectAll()
+    .where('id', '=', ticketId)
+    .where('user_id', '=', userId)
+    .forUpdate()
+    .executeTakeFirst();
+
+  if (!row) {
+    throw new HttpError(404, 'TICKET_NOT_FOUND', 'Ticket introuvable.');
+  }
+  if (row.status !== 'ACTIVE') {
+    throw new HttpError(409, 'TICKET_NOT_ACTIVE', "Ce ticket n'est plus actif.");
+  }
+  if (row.expires_at && row.expires_at.getTime() < Date.now()) {
+    await trx.updateTable('tickets').set({ status: 'EXPIRED' }).where('id', '=', row.id).execute();
+    throw new HttpError(409, 'TICKET_EXPIRED', 'Ce ticket a expiré.');
+  }
+  if (row.scrapes_remaining <= 0) {
+    throw new HttpError(409, 'NO_SCRAPES_LEFT', 'Plus aucun grattage disponible.');
+  }
+
+  return row;
+}
+
+/** Une case ne se gratte qu'une fois. */
+async function assertCellNotRevealed(
+  trx: Executor,
+  ticketId: string,
+  cellIndex: number,
+): Promise<void> {
+  const existing = await trx
+    .selectFrom('ticket_reveals')
+    .select('cell_index')
+    .where('ticket_id', '=', ticketId)
+    .where('cell_index', '=', cellIndex)
+    .executeTakeFirst();
+
+  if (existing) {
+    throw new HttpError(409, 'CELL_ALREADY_REVEALED', 'Cette case a déjà été grattée.');
+  }
+}
+
+/** Indices déjà révélés du ticket, pour que la cascade du Belvédère n'y revienne pas. */
+async function loadRevealedIndices(trx: Executor, ticketId: string): Promise<Set<number>> {
+  const rows = await trx
+    .selectFrom('ticket_reveals')
+    .select('cell_index')
+    .where('ticket_id', '=', ticketId)
+    .execute();
+
+  return new Set(rows.map((row) => row.cell_index));
+}
+
+/** Prépare l'état mutable du grattage à partir du ticket verrouillé. */
+async function openScratchRun(input: {
+  trx: Executor;
+  userId: string;
+  grid: TicketCell[];
+  ticket: Awaited<ReturnType<typeof lockScratchableTicket>>;
+  revealed: MaskedCell[];
+  effects: ScratchEffect[];
+}): Promise<ScratchRun> {
+  return {
+    trx: input.trx,
+    userId: input.userId,
+    ticketId: input.ticket.id,
+    grid: input.grid,
+    treasureIndex: input.ticket.treasure_index,
+    revealedSet: await loadRevealedIndices(input.trx, input.ticket.id),
+    revealed: input.revealed,
+    effects: input.effects,
+    scrapesRemaining: input.ticket.scrapes_remaining - 1,
+    renovationPending: input.ticket.renovation_pending,
+  };
+}
+
+/** Une station ne rend pas de carte : elle crédite des grattages. */
+async function revealStation(run: ScratchRun, index: number, distance: number): Promise<void> {
+  await run.trx
+    .insertInto('ticket_reveals')
+    .values({ ticket_id: run.ticketId, cell_index: index, card_user_id: null, distance })
+    .execute();
+
+  run.revealed.push({
+    index,
+    revealed: true,
+    distance,
+    kind: 'STATION',
+    nom: null,
+    card: null,
+  });
+  run.scrapesRemaining += STATION_SCRAPES_BONUS;
+  run.effects.push('SCRAPES_ADDED');
+}
+
+/** Révèle une case porteuse de carte, en appliquant la rénovation en attente. */
+async function revealCard(
+  run: ScratchRun,
+  index: number,
+  target: Exclude<TicketCell, { kind: 'STATION' }>,
+  distance: number,
+): Promise<void> {
+  let rarity = target.card.rarity;
+  let appliedRenovation = false;
+  if (run.renovationPending) {
+    rarity = rarityUp(rarity);
+    run.renovationPending = false;
+    appliedRenovation = true;
+  }
+
+  const meta = await resolveCardMeta(run.trx, target.card.category, target.card.ref_code, rarity);
+  const cardId = await insertUserCard(
+    run.trx,
+    run.userId,
+    { category: target.card.category, ref_code: target.card.ref_code, rarity },
+    meta.score,
+  );
+  await run.trx
+    .insertInto('ticket_reveals')
+    .values({ ticket_id: run.ticketId, cell_index: index, card_user_id: cardId, distance })
+    .execute();
+
+  run.revealed.push({
+    index,
+    revealed: true,
+    distance,
+    kind: target.kind,
+    nom: meta.nom,
+    card: {
+      category: target.card.category,
+      refCode: target.card.ref_code,
+      rarity,
+      score: meta.score,
+      nom: meta.nom,
+      blasonUrl: meta.blasonUrl,
+      blasonCredit: meta.blasonCredit,
+    },
+  });
+
+  run.effects.push('CARD_ADDED');
+  if (appliedRenovation) {
+    run.effects.push('RENOVATION_APPLIED');
+  }
+  if (target.kind === 'RENOVATION') {
+    run.renovationPending = true;
+  }
+  run.effects.push(...(CARD_KIND_EFFECTS[target.kind] ?? []));
+}
+
+/** Un Belvédère entrouvre un voisin non révélé, une seule fois (pas de cascade). */
+async function revealAdjacentBelvedere(run: ScratchRun, index: number): Promise<void> {
+  const candidates = adjacentIndices(index).filter((i) => !run.revealedSet.has(i));
+  if (candidates.length === 0) return;
+
+  const adj = candidates[pickIndex(candidates.length)];
+  const adjCell = adj === undefined ? undefined : run.grid[adj];
+  if (adj === undefined || !adjCell) return;
+
+  await revealCell(run, adj, adjCell, false);
+  run.effects.push('ADJACENT_REVEALED');
+}
+
+/** Révèle une case et, pour un Belvédère, son voisin. */
+async function revealCell(
+  run: ScratchRun,
+  index: number,
+  target: TicketCell,
+  cascade: boolean,
+): Promise<void> {
+  const distance = manhattanDistance(index, run.treasureIndex);
+  run.revealedSet.add(index);
+
+  if (target.kind === 'STATION') {
+    await revealStation(run, index, distance);
+    return;
+  }
+
+  await revealCard(run, index, target, distance);
+
+  if (target.kind === 'BELVEDERE' && cascade) {
+    await revealAdjacentBelvedere(run, index);
+  }
+}
+
+/**
+ * Les secrets d'état sont évalués après les révélations : la carte
+ * éventuellement mythique du ticket courant compte dans la fenêtre.
+ */
+async function unlockScratchSecrets(trx: Executor, userId: string): Promise<void> {
+  if (isVendredi13(new Date())) {
+    await unlockSecrets(trx, userId, ['VENDREDI_13']);
+  }
+  if (await hasPerseverance(trx, userId)) {
+    await unlockSecrets(trx, userId, ['PERSEVERANCE']);
+  }
+}
+
+/** Écrit le compteur et le statut qui découlent du grattage. */
+async function closeScratchRun(
+  trx: Executor,
+  ticketId: string,
+  originalStatus: TicketStatus,
+  run: ScratchRun,
+): Promise<void> {
+  let status: TicketStatus = originalStatus;
+  if (run.scrapesRemaining === 0) {
+    status = 'EXHAUSTED';
+    run.effects.push('TICKET_EXHAUSTED');
+  }
+
+  await trx
+    .updateTable('tickets')
+    .set({
+      scrapes_remaining: run.scrapesRemaining,
+      status,
+      renovation_pending: run.renovationPending,
+    })
+    .where('id', '=', ticketId)
+    .execute();
 }
 
 export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/tickets' })
@@ -231,41 +488,8 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
 
       try {
         await db.transaction().execute(async (trx) => {
-          const row = await trx
-            .selectFrom('tickets')
-            .selectAll()
-            .where('id', '=', params.id)
-            .where('user_id', '=', userId)
-            .forUpdate()
-            .executeTakeFirst();
-
-          if (!row) {
-            throw new HttpError(404, 'TICKET_NOT_FOUND', 'Ticket introuvable.');
-          }
-          if (row.status !== 'ACTIVE') {
-            throw new HttpError(409, 'TICKET_NOT_ACTIVE', "Ce ticket n'est plus actif.");
-          }
-          if (row.expires_at && row.expires_at.getTime() < Date.now()) {
-            await trx
-              .updateTable('tickets')
-              .set({ status: 'EXPIRED' })
-              .where('id', '=', row.id)
-              .execute();
-            throw new HttpError(409, 'TICKET_EXPIRED', 'Ce ticket a expiré.');
-          }
-          if (row.scrapes_remaining <= 0) {
-            throw new HttpError(409, 'NO_SCRAPES_LEFT', 'Plus aucun grattage disponible.');
-          }
-
-          const existing = await trx
-            .selectFrom('ticket_reveals')
-            .select('cell_index')
-            .where('ticket_id', '=', row.id)
-            .where('cell_index', '=', body.cellIndex)
-            .executeTakeFirst();
-          if (existing) {
-            throw new HttpError(409, 'CELL_ALREADY_REVEALED', 'Cette case a déjà été grattée.');
-          }
+          const row = await lockScratchableTicket(trx, params.id, userId);
+          await assertCellNotRevealed(trx, row.id, body.cellIndex);
 
           const grid = parseGrid(row.grid);
           const cell = grid[body.cellIndex];
@@ -273,146 +497,13 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
             throw new HttpError(409, 'CELL_INVALID', 'Case invalide.');
           }
 
-          const treasureIndex = row.treasure_index;
-          const ticketId = row.id;
+          const run = await openScratchRun({ trx, userId, grid, ticket: row, revealed, effects });
 
-          const revealedSet = new Set<number>(
-            (
-              await trx
-                .selectFrom('ticket_reveals')
-                .select('cell_index')
-                .where('ticket_id', '=', row.id)
-                .execute()
-            ).map((r) => r.cell_index),
-          );
-
-          let scrapesRemaining = row.scrapes_remaining - 1;
-          let renovationPending = row.renovation_pending;
-
-          async function revealCell(
-            index: number,
-            target: TicketCell,
-            cascade: boolean,
-          ): Promise<void> {
-            const distance = manhattanDistance(index, treasureIndex);
-            revealedSet.add(index);
-
-            if (target.kind === 'STATION') {
-              await trx
-                .insertInto('ticket_reveals')
-                .values({ ticket_id: ticketId, cell_index: index, card_user_id: null, distance })
-                .execute();
-              revealed.push({
-                index,
-                revealed: true,
-                distance,
-                kind: 'STATION',
-                nom: null,
-                card: null,
-              });
-              scrapesRemaining += 2;
-              effects.push('SCRAPES_ADDED');
-              return;
-            }
-
-            let rarity = target.card.rarity;
-            let appliedRenovation = false;
-            if (renovationPending) {
-              rarity = rarityUp(rarity);
-              renovationPending = false;
-              appliedRenovation = true;
-            }
-
-            const meta = await resolveCardMeta(
-              trx,
-              target.card.category,
-              target.card.ref_code,
-              rarity,
-            );
-            const granted: {
-              category: typeof target.card.category;
-              ref_code: string;
-              rarity: typeof rarity;
-            } = {
-              category: target.card.category,
-              ref_code: target.card.ref_code,
-              rarity,
-            };
-            const cardId = await insertUserCard(trx, userId, granted, meta.score);
-            await trx
-              .insertInto('ticket_reveals')
-              .values({ ticket_id: ticketId, cell_index: index, card_user_id: cardId, distance })
-              .execute();
-
-            revealed.push({
-              index,
-              revealed: true,
-              distance,
-              kind: target.kind,
-              nom: meta.nom,
-              card: {
-                category: target.card.category,
-                refCode: target.card.ref_code,
-                rarity,
-                score: meta.score,
-                nom: meta.nom,
-                blasonUrl: meta.blasonUrl,
-                blasonCredit: meta.blasonCredit,
-              },
-            });
-
-            effects.push('CARD_ADDED');
-            if (appliedRenovation) {
-              effects.push('RENOVATION_APPLIED');
-            }
-            if (target.kind === 'TREASURE') {
-              effects.push('TREASURE_FOUND');
-            }
-            if (target.kind === 'RENOVATION') {
-              renovationPending = true;
-              effects.push('RENOVATION_PENDING');
-            }
-            if (target.kind === 'BELVEDERE' && cascade) {
-              const candidates = adjacentIndices(index).filter((i) => !revealedSet.has(i));
-              if (candidates.length > 0) {
-                const adj = candidates[pickIndex(candidates.length)];
-                const adjCell = adj === undefined ? undefined : grid[adj];
-                if (adj !== undefined && adjCell) {
-                  await revealCell(adj, adjCell, false);
-                  effects.push('ADJACENT_REVEALED');
-                }
-              }
-            }
-          }
-
-          await revealCell(body.cellIndex, cell, true);
+          await revealCell(run, body.cellIndex, cell, true);
           await qualifyReferral(trx, userId, new Date());
-
-          // Les secrets d'état sont évalués après les révélations : la carte
-          // éventuellement mythique du ticket courant compte dans la fenêtre.
-          if (isVendredi13(new Date())) {
-            await unlockSecrets(trx, userId, ['VENDREDI_13']);
-          }
-          if (await hasPerseverance(trx, userId)) {
-            await unlockSecrets(trx, userId, ['PERSEVERANCE']);
-          }
+          await unlockScratchSecrets(trx, userId);
           await evaluateCadastre(trx, userId);
-
-          let status: TicketStatus = row.status;
-          if (scrapesRemaining === 0) {
-            status = 'EXHAUSTED';
-            effects.push('TICKET_EXHAUSTED');
-          }
-
-          await trx
-            .updateTable('tickets')
-            .set({
-              scrapes_remaining: scrapesRemaining,
-              status,
-              renovation_pending: renovationPending,
-            })
-            .where('id', '=', row.id)
-            .execute();
+          await closeScratchRun(trx, row.id, row.status, run);
         });
 
         const ticket = await loadMaskedTicket(db, params.id, user.id);

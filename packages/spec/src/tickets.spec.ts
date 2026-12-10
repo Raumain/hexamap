@@ -200,6 +200,169 @@ async function countReveals(ticketId: string): Promise<number> {
   return Number(row.total);
 }
 
+/** Catégories dont la ligne référentielle peut porter un blason. */
+const BLASON_CATEGORIES: ReadonlyArray<Category> = ['REGION', 'DEPARTEMENT', 'COMMUNE'];
+
+/** Une case repérée dans la grille stockée, désignée par son index et son référentiel. */
+interface BlasonChoice {
+  index: number;
+  refCode: string;
+}
+
+/** Anti-triche : aucune réponse de grattage ne doit laisser fuiter `treasure_index` ni `grid`. */
+function expectNoGridLeak(raw: string): void {
+  expect(raw).not.toContain('treasure_index');
+  expect(raw).not.toContain('"grid"');
+  expect(raw).not.toContain('grid:');
+}
+
+/** Épuise un ticket ACTIVE : un joueur ne peut en créer un autre qu'une fois celui-ci clos. */
+async function drainTicket(cookie: string, ticket: MaskedTicket): Promise<MaskedTicket> {
+  let current = ticket;
+  for (let step = 0; step < 20 && current.status === 'ACTIVE'; step++) {
+    const free = current.cells.find((c) => !c.revealed);
+    if (free === undefined) break;
+    const drained = await scratch(cookie, current.id, free.index);
+    if (drained.status !== 200) break;
+    current = ((await drained.json()) as ScratchBody).ticket;
+  }
+  return current;
+}
+
+/**
+ * Cherche dans la grille stockée une case blasonnée non révélée, et retient au
+ * passage la commune semée sans blason mais avec un contour (repli visuel).
+ */
+async function findBlasonCell(
+  ticket: MaskedTicket,
+): Promise<{ target: BlasonChoice | null; contour: BlasonChoice | null }> {
+  const row = await db
+    .selectFrom('tickets')
+    .select(['grid'])
+    .where('id', '=', ticket.id)
+    .executeTakeFirstOrThrow();
+  const grid = parseGrid(row.grid);
+
+  let target: BlasonChoice | null = null;
+  let contour: BlasonChoice | null = null;
+
+  for (let index = 0; index < grid.length; index++) {
+    const cellCard = grid[index]?.card;
+    if (cellCard === undefined) continue;
+    if (!BLASON_CATEGORIES.includes(cellCard.category)) continue;
+    if (ticket.cells.some((c) => c.index === index && c.revealed)) continue;
+    if (await hasReferenceBlason(cellCard)) {
+      target = { index, refCode: cellCard.ref_code };
+      break;
+    }
+    if (cellCard.ref_code === seeded.contourCommuneCode) {
+      contour = { index, refCode: cellCard.ref_code };
+    }
+  }
+
+  return { target, contour };
+}
+
+/**
+ * Cherche une case blasonnée sur au plus six tickets : le tirage ne garantit
+ * aucune catégorie. Rend le ticket et le contour observé au dernier essai.
+ */
+async function findBlasonTicket(
+  cookie: string,
+  firstTicket: MaskedTicket,
+): Promise<{ ticket: MaskedTicket; target: BlasonChoice | null; contour: BlasonChoice | null }> {
+  let ticket = firstTicket;
+
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (attempt > 0) ticket = await createTicket(cookie);
+    const found = await findBlasonCell(ticket);
+    if (found.target !== null) {
+      return { ticket, target: found.target, contour: found.contour };
+    }
+    ticket = await drainTicket(cookie, ticket);
+  }
+
+  return { ticket, target: null, contour: null };
+}
+
+/** Repli contour : une commune sans blason mais avec un contour rend ce contour. */
+async function expectContourReveal(
+  cookie: string,
+  ticketId: string,
+  contour: BlasonChoice,
+  contourPath: string,
+): Promise<void> {
+  const res = await scratch(cookie, ticketId, contour.index);
+  if (res.status !== 200) return;
+  const body = (await res.json()) as ScratchBody;
+  const cell = body.revealed.find((c) => c.index === contour.index);
+  expect(cell?.card?.refCode).toBe(contour.refCode);
+  expect(cell?.card?.blasonUrl).toBe(contourPath);
+  expect(cell?.card?.blasonCredit).toBeNull();
+}
+
+/** Une case RENOVATION révélée annonce toujours la rénovation en attente. */
+function expectRenovationEffects(body: ScratchBody): void {
+  for (const cell of body.revealed) {
+    if (cell.kind === 'RENOVATION') {
+      expect(body.effects).toContain('RENOVATION_PENDING');
+      expect(body.ticket.renovationPending).toBe(true);
+    }
+  }
+}
+
+/** Ce qu'un grattage complet a montré, invariant par invariant. */
+interface ScratchObservations {
+  ticket: MaskedTicket;
+  minScrapes: number;
+  sawScrapesAdded: boolean;
+}
+
+/** Gratte le ticket case par case et vérifie chaque effet conditionnel au passage. */
+async function scratchAndObserveEffects(
+  cookie: string,
+  ticket: MaskedTicket,
+): Promise<ScratchObservations> {
+  let current = ticket;
+  let minScrapes = current.scrapesRemaining;
+  let sawScrapesAdded = false;
+
+  for (let step = 0; step < 16 && current.status === 'ACTIVE'; step++) {
+    const target = current.cells.find((c) => !c.revealed);
+    if (!target) break;
+    const res = await scratch(cookie, current.id, target.index);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScratchBody;
+    current = body.ticket;
+    minScrapes = Math.min(minScrapes, current.scrapesRemaining);
+
+    if (body.effects.includes('SCRAPES_ADDED')) sawScrapesAdded = true;
+    if (body.effects.includes('ADJACENT_REVEALED')) {
+      expect(body.revealed.length).toBeGreaterThan(1);
+    }
+    expectRenovationEffects(body);
+  }
+
+  return { ticket: current, minScrapes, sawScrapesAdded };
+}
+
+/** Invariants de masquage : une case révélée porte sa distance, une case cachée ne dit rien. */
+function expectCellMasking(cells: MaskedCell[]): void {
+  for (const cell of cells) {
+    if (cell.revealed) {
+      expect(cell.distance).not.toBeNull();
+      if (cell.distance !== null) {
+        expect(cell.distance).toBeGreaterThanOrEqual(0);
+        expect(cell.distance).toBeLessThanOrEqual(6);
+      }
+    } else {
+      expect(cell.distance).toBeNull();
+      expect(cell.kind).toBeNull();
+      expect(cell.card).toBeNull();
+    }
+  }
+}
+
 /**
  * Jeu de référence cohérent, préfixé, suffisant pour tous les chemins de tirage :
  * - 2 régions, 2 départements (avec population) ;
@@ -499,54 +662,11 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
 
   it('Archi §4.7 — la révélation porte le blason, l’attribution et le repli contour', async () => {
     const { cookie } = await signUp();
-    const blasonCategories: Category[] = ['REGION', 'DEPARTEMENT', 'COMMUNE'];
     const contourPath = `/blasons/contours/communes/${seeded.contourCommuneCode}.svg`;
-
-    let ticket = await createTicket(cookie);
-    let target: { index: number; refCode: string } | null = null;
-    let contour: { index: number; refCode: string } | null = null;
 
     // La grille ne garantit aucune catégorie : on cherche une case dont la ligne
     // référentielle porte réellement un blason, borne à six tickets.
-    for (let attempt = 0; attempt < 6 && target === null; attempt++) {
-      if (attempt > 0) ticket = await createTicket(cookie);
-      contour = null;
-
-      const row = await db
-        .selectFrom('tickets')
-        .select(['grid'])
-        .where('id', '=', ticket.id)
-        .executeTakeFirstOrThrow();
-      const grid = parseGrid(row.grid);
-
-      for (let index = 0; index < grid.length; index++) {
-        const cell = grid[index];
-        if (cell === undefined) continue;
-        const cellCard = cell.card;
-        if (cellCard === undefined) continue;
-        if (!blasonCategories.includes(cellCard.category)) continue;
-        if (ticket.cells.some((c) => c.index === index && c.revealed)) continue;
-        if (await hasReferenceBlason(cellCard)) {
-          target = { index, refCode: cellCard.ref_code };
-          break;
-        }
-        if (cellCard.ref_code === seeded.contourCommuneCode) {
-          contour = { index, refCode: cellCard.ref_code };
-        }
-      }
-
-      if (target === null) {
-        // Un seul ticket ACTIVE par joueur : il faut l'épuiser pour en créer un autre.
-        let current = ticket;
-        for (let step = 0; step < 20 && current.status === 'ACTIVE'; step++) {
-          const free = current.cells.find((c) => !c.revealed);
-          if (free === undefined) break;
-          const drained = await scratch(cookie, current.id, free.index);
-          if (drained.status !== 200) break;
-          current = ((await drained.json()) as ScratchBody).ticket;
-        }
-      }
-    }
+    const { ticket, target, contour } = await findBlasonTicket(cookie, await createTicket(cookie));
 
     if (target === null) {
       throw new Error(
@@ -560,9 +680,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(res.status).toBe(200);
     // Anti-triche : la révélation ne fuit jamais `treasure_index` ni `grid`.
     const raw = await res.text();
-    expect(raw).not.toContain('treasure_index');
-    expect(raw).not.toContain('"grid"');
-    expect(raw).not.toContain('grid:');
+    expectNoGridLeak(raw);
     const body = JSON.parse(raw) as ScratchBody;
 
     const revealedCell = body.revealed.find((c) => c.index === targetIndex);
@@ -590,18 +708,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
 
     // Repli contour : la commune semée sans blason mais avec un contour rend ce contour.
     // Le tirage ne la garantit pas, le cas l'observe dès qu'elle sort.
-    if (contour !== null) {
-      const contourIndex = contour.index;
-      const contourRefCode = contour.refCode;
-      const contourRes = await scratch(cookie, ticket.id, contourIndex);
-      if (contourRes.status === 200) {
-        const contourBody = (await contourRes.json()) as ScratchBody;
-        const contourCell = contourBody.revealed.find((c) => c.index === contourIndex);
-        expect(contourCell?.card?.refCode).toBe(contourRefCode);
-        expect(contourCell?.card?.blasonUrl).toBe(contourPath);
-        expect(contourCell?.card?.blasonCredit).toBeNull();
-      }
-    }
+    if (contour !== null) await expectContourReveal(cookie, ticket.id, contour, contourPath);
   });
 
   it('Plan §5.6 — regratter la même case renvoie 409 CELL_ALREADY_REVEALED sans décrémenter', async () => {
@@ -824,57 +931,20 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
 
   it('Plan §5.6 — effets de grattage : invariants et effets conditionnels', async () => {
     const { cookie } = await signUp();
-    const ticket = await createTicket(cookie);
-
-    let current = ticket;
-    let minScrapes = current.scrapesRemaining;
-    let sawScrapesAdded = false;
-
-    for (let step = 0; step < 16 && current.status === 'ACTIVE'; step++) {
-      const target = current.cells.find((c) => !c.revealed);
-      if (!target) break;
-      const res = await scratch(cookie, current.id, target.index);
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as ScratchBody;
-      current = body.ticket;
-      minScrapes = Math.min(minScrapes, current.scrapesRemaining);
-
-      if (body.effects.includes('SCRAPES_ADDED')) sawScrapesAdded = true;
-      if (body.effects.includes('ADJACENT_REVEALED')) {
-        expect(body.revealed.length).toBeGreaterThan(1);
-      }
-      for (const cell of body.revealed) {
-        if (cell.kind === 'RENOVATION') {
-          expect(body.effects).toContain('RENOVATION_PENDING');
-          expect(body.ticket.renovationPending).toBe(true);
-        }
-      }
-    }
+    const observed = await scratchAndObserveEffects(cookie, await createTicket(cookie));
 
     // Invariants : jamais négatif, distances bornées, masquage des cases non révélées.
-    expect(minScrapes).toBeGreaterThanOrEqual(0);
-    for (const cell of current.cells) {
-      if (cell.revealed) {
-        expect(cell.distance).not.toBeNull();
-        if (cell.distance !== null) {
-          expect(cell.distance).toBeGreaterThanOrEqual(0);
-          expect(cell.distance).toBeLessThanOrEqual(6);
-        }
-      } else {
-        expect(cell.distance).toBeNull();
-        expect(cell.kind).toBeNull();
-        expect(cell.card).toBeNull();
-      }
-    }
+    expect(observed.minScrapes).toBeGreaterThanOrEqual(0);
+    expectCellMasking(observed.ticket.cells);
 
     // treasureFound vrai ssi une case TREASURE a été révélée.
-    const sawTreasure = current.cells.some((c) => c.revealed && c.kind === 'TREASURE');
-    expect(current.treasureFound).toBe(sawTreasure);
+    const sawTreasure = observed.ticket.cells.some((c) => c.revealed && c.kind === 'TREASURE');
+    expect(observed.ticket.treasureFound).toBe(sawTreasure);
 
     // Si une STATION a été révélée, l'effet SCRAPES_ADDED a forcément été émis.
-    const sawStation = current.cells.some((c) => c.revealed && c.kind === 'STATION');
+    const sawStation = observed.ticket.cells.some((c) => c.revealed && c.kind === 'STATION');
     if (sawStation) {
-      expect(sawScrapesAdded).toBe(true);
+      expect(observed.sawScrapesAdded).toBe(true);
     }
   });
 });
