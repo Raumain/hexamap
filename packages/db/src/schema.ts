@@ -7,6 +7,9 @@ export type TicketStatus = 'ACTIVE' | 'EXHAUSTED' | 'EXPIRED';
 export type MarketStatus = 'OPEN' | 'SOLD' | 'CANCELLED';
 export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
 
+/** Les trois niveaux porteurs d'une chronique de lieu (`0028_chroniques`). */
+export type ChroniqueRefType = 'REGION' | 'DEPARTEMENT' | 'COMMUNE';
+
 export interface UserTable {
   id: string;
   name: string;
@@ -345,6 +348,22 @@ export interface ReferralTable {
   rewarded_at: Date | null;
 }
 
+/**
+ * Contrat `0028` — la chronique d'une région, d'un département ou d'une commune.
+ * Clé polymorphe, sans clé étrangère (même précédent que `user_cards`).
+ */
+export interface RefChroniqueTable {
+  ref_type: ChroniqueRefType;
+  ref_code: string;
+  resume: string;
+  faits: Generated<unknown>;
+  source_titre: string | null;
+  source_url: string;
+  licence: Generated<string>;
+  wikidata_id: string | null;
+  fetched_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -378,4 +397,5 @@ export interface Database {
   user_referral_codes: UserReferralCodeTable;
   referrals: ReferralTable;
   user_secrets: UserSecretTable;
+  ref_chroniques: RefChroniqueTable;
 }
