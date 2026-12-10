@@ -96,8 +96,28 @@ Vérification de la phase : `bunx tsc --noEmit` **et** `bunx biome check .` sort
 
 ## 3. Exclusions de règles Biome
 
-*(section renseignée en phase 2 et complétée en phase 5 — une ligne par règle et par
-fichier, avec sa justification ; jamais d'exclusion globale)*
+Aucune exclusion globale. Chaque ligne ci-dessous est une override `overrides[]` de
+`biome.json`, portant sur **une règle** et sur **un périmètre nommé**. Le seuil de
+complexité reste **15** partout : il n'a jamais été relevé.
+
+| Règle | Périmètre exclu | Justification | Ce qui couvre à la place |
+| :--- | :--- | :--- | :--- |
+| `suspicious/noConsole` | `scripts/**`, `**/*.config.{ts,js,mjs}`, `**/vite.config.ts`, `**/playwright.config.ts` | Ces fichiers *sont* des outils en ligne de commande : la console est leur interface de sortie, pas un vestige de débogage. Ailleurs la règle reste en `warn` | — |
+| `correctness/noUndeclaredVariables` | `apps/api/**`, `packages/db/**`, `packages/spec/**`, `scripts/**` | Faux positif systématique : `Bun` est une globale ambiante fournie par `@types/bun`, que Biome ne consomme pas (aucune option `globals` en 2.6.10, aucun domaine `bun`/`node`). Ces 4 périmètres sont les surfaces d'exécution Bun | `tsc --strict`, qui résout `Bun` via `@types/bun` sur exactement les mêmes fichiers |
+| `complexity/noExcessiveCognitiveComplexity` | `scripts/**` | Scripts d'import Open Data et de démonstration : orchestration procédurale à usage unique, pas du code de bibliothèque. Extraire ces branches déplacerait des procédures documentées sans réduire le risque. Mesures au moment de la décision : 86, 48, 40, 28, 22, 16 | — (assumé : ce code n'est pas refactorisé) |
+
+Fichiers retirés du périmètre de Biome (`files.includes`), sans rapport avec une règle :
+
+| Chemin | Justification |
+| :--- | :--- |
+| `packages/spec/fixtures/web-dist` | Assets statiques servis par `static.spec.ts` / `compression.spec.ts` : ce sont des charges utiles dont la **taille en octets** est testée (seuil de compression). Les formater changerait le résultat des specs |
+| `**/.docs/sessions` | Artefacts de session (scripts de capture vidéo), pas du code du dépôt |
+| `apps/web/src/routeTree.gen.ts` | Généré par le plugin TanStack Router — déjà exclu avant la gate |
+| `packages/db/src/types.generated.ts` | Généré par `kysely-codegen` — déjà exclu avant la gate |
+
+Rappel : aucun `// biome-ignore` n'a été ajouté, aucun `as any`, aucun `@ts-ignore`,
+aucun `@ts-expect-error`. Les trois premiers sont interdits ; les trois suivants
+n'existent pas dans le dépôt.
 
 ---
 
@@ -121,6 +141,94 @@ la couche s'active sans modifier `scripts/gate.sh`.
 
 ---
 
-## 5. Limites connues
+## 5. Complexité : dette héritée, grandfating explicite
 
-*(section complétée en phase 5)*
+`complexity/noExcessiveCognitiveComplexity` est réglé à **`maxAllowedComplexity: 15`** et ce
+seuil **n'a jamais été relevé**. Mesure réelle (l'option `--max-diagnostics=none` est
+obligatoire : Biome plafonne à 20 diagnostics par défaut, ce qui masque l'ampleur) :
+
+- **59 dépassements dans 39 fichiers** au moment de l'activation, de 16 à 86.
+- **2 fonctions refactorisées** pour passer sous 15 sans exclusion :
+  - `apps/api/src/static.ts` — le handler `GET /*` (`webRoutes`), **79 → ≤ 15**, découpé en
+    `isForbiddenPath` / `safeResolve` / `serveExplicitAsset` / `serveSpaFallback` / dispatch.
+    Ordre des gardes, `Vary` double, et 304-avant-écriture d'en-têtes préservés ; validé par
+    `static.spec.ts` et `compression.spec.ts`.
+  - `packages/shared/src/renovation-bases.ts` — `scanInterval`, **16 → ≤ 15**, découpé en
+    `scanWideInterval` / `matchFromFound`.
+- **39 fichiers restants** sont **grandfatés** : une entrée `overrides[]` de `biome.json` qui
+  nomme **chaque fichier**. Ce n'est pas une exclusion globale : la règle reste active, à 15,
+  pour tout fichier non listé — donc pour **tout code neuf**.
+
+Règle de ratchet : quand un fichier de la liste est refactorisé, **on le retire de la liste**.
+La liste est la dette, pas une permission.
+
+## 6. Knip — configuration et angle mort corrigé
+
+Sans configuration, knip signalait **181 exports, 45 types, 16 fichiers et 3 dépendances**
+inutilisés. Diagnostic : angle mort de graphe, pas du code mort.
+
+Les routes TanStack sont **générées** (`routeTree.gen.ts`, gitignoré) : knip, qui respecte
+`.gitignore`, ne voyait ni la racine `main.tsx → routeTree`, ni les 32 fichiers de
+`apps/web/src/routes/`. Tout ce qu'ils importent paraissait mort.
+
+`knip.json` déclare donc les entrées réelles :
+
+| Workspace | Entrées | Pourquoi elles ne sont pas devinées |
+| :--- | :--- | :--- |
+| `apps/web` | `src/main.tsx`, `src/routes/**/*.tsx` | la route racine passe par un fichier généré |
+| `packages/e2e` | `tests/**/*.spec.ts`, `fixtures/*.ts` | les fixtures sont **lancées** (`bun fixtures/x.ts`) par `docker-compose.e2e.yml`, jamais importées |
+| `packages/spec` | `src/**/*.spec.ts`, `perf/**/*.spec.ts` | idem |
+| `packages/db` | `migrations/**/*.ts` | chargées par `import * as` dans `migrator.ts` : knip ne lie pas un export nommé à un `import *` |
+| `scripts/import` | `index.ts` | point d'entrée CLI |
+| `.` (racine) | `scripts/*.ts`, `scripts/agents/dashboard.ts` | scripts CLI lancés par `bun run` / `run.sh` |
+
+Autres réglages, chacun justifié :
+
+- `ignoreDependencies: ["madge"]` — `madge` est utilisé par `scripts/gate.sh`, pas par du code
+  importé ; knip ne lit pas les scripts shell.
+- `ignoreFiles: ["apps/web/src/lib/import-status.ts"]` — **seul vrai orphelin du dépôt**,
+  conservation délibérée et documentée (`.docs/08-journal.md:2728` : la route qui l'importait a
+  été supprimée, le module est gardé sur disque).
+- `ignore: [".docs/sessions/**", "packages/spec/fixtures/**"]` — artefacts de session et
+  fixtures statiques, pas du code du dépôt.
+
+**Attention, piège vérifié** : `knip --fix` retire le `export` des fonctions `up`/`down` des
+migrations, ce qui **casse** `migrator.ts` (`TS2741: Property 'up' is missing`), parce que
+`import * as m` ne compte pas comme usage d'un export nommé. D'où l'entrée
+`packages/db → migrations/**/*.ts` : elle rend le motif réflexif visible au lieu de le mutiler.
+
+Effet net après configuration : **175 exports + 45 types effectivement inutilisés** ont été
+dé-exportés, et les déclarations devenues mortes supprimées (`noUnusedVariables` de Biome les a
+confirmées indépendamment — deux outils, même verdict).
+
+## 7. Madge — un cycle réel supprimé
+
+`packages/db/src/index.ts > packages/db/src/migrator.ts` : `index.ts` ré-exporte
+`runMigrations` (arête de valeur) et `migrator.ts` importait `type Database` depuis `./index`
+(arête de type, effacée à la compilation, mais réelle pour l'analyse statique).
+
+Correction : `migrator.ts` importe désormais `Database` depuis `./schema`, qui le définit.
+Aucun `import type` ne remonte plus vers le barrel. `madge --circular` rend « No circular
+dependency found ».
+
+## 8. Couverture
+
+`bun test packages/spec/src --coverage` : la couverture est **produite** (table `% Funcs / %
+Lines / Uncovered Line #s`) mais **aucun seuil n'est configuré** — bun n'en applique pas par
+défaut. Il n'y a donc rien à « réduire » : ajouter un seuil serait un choix de politique, pas
+un durcissement de la gate. À trancher si le projet veut un jour un plancher.
+
+## 9. Limites connues
+
+1. **Semgrep absent** (§4) — la couche est inerte tant que le binaire n'est pas dans le PATH.
+2. **La gate tourne dans Docker** : sans le service `db`, les couches `database`, `tests` et
+   `perf` échouent. Depuis l'hôte, `scripts/gate.sh` se relance dans `dev` — il faut Docker.
+3. **`bun test` nu reste invalide** sur ce dépôt (collision avec les 29 specs Playwright de
+   `packages/e2e`) : la gate scope la suite comme `bun run test`.
+4. **39 fichiers grandfatés** sur la complexité (§5) : la dette est nommée, pas payée.
+5. **`noConsole` produit 75 warnings** à chaque passage. Ils ne font pas échouer la gate
+   (niveau `warn`, conforme à la spec) mais rendent la sortie bruyante.
+6. **Le plugin OpenCode n'est pas couvert par `tsc`** : `.opencode/` est exclu du programme
+   TypeScript du dépôt, le SDK `@opencode-ai/plugin` n'y étant pas une dépendance.
+
+

@@ -13,6 +13,7 @@
       "!**/playwright-report",
       "!**/.blob-report",
       "!packages/e2e/.auth",
+      "!packages/spec/fixtures/web-dist",
       "!**/.docs/sessions",
       "!**/*.md",
       "!apps/web/src/routeTree.gen.ts",
@@ -25,12 +26,127 @@
     "indentWidth": 2,
     "lineWidth": 100
   },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "correctness": {
+        "noUndeclaredVariables": "error",
+        "noUnusedVariables": "error",
+        "noUnreachable": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": "warn"
+      },
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 15
+          }
+        },
+        "noUselessCatch": "error"
+      }
     }
   },
+  "overrides": [
+    {
+      "includes": [
+        "scripts/**",
+        "**/*.config.ts",
+        "**/*.config.js",
+        "**/*.config.mjs",
+        "**/vite.config.ts",
+        "**/playwright.config.ts"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/**", "packages/db/**", "packages/spec/**", "scripts/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["scripts/**"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/api/src/lib/compression-plugin.ts",
+        "apps/api/src/lib/compression.ts",
+        "apps/api/src/routes/blasons.ts",
+        "apps/api/src/routes/market.ts",
+        "apps/api/src/routes/shop.ts",
+        "apps/api/src/routes/tableaux.ts",
+        "apps/api/src/routes/tickets.ts",
+        "apps/api/src/services/atelier.ts",
+        "apps/api/src/services/draw.ts",
+        "apps/api/src/services/friends.ts",
+        "apps/api/src/services/palmares-scheduler.ts",
+        "apps/api/src/services/palmares.ts",
+        "apps/api/src/services/profile.ts",
+        "apps/api/src/services/renovation-backfill.ts",
+        "apps/api/src/services/stripe-payments.ts",
+        "apps/api/src/services/tableaux.ts",
+        "apps/api/src/services/ticket.ts",
+        "apps/web/src/components/atlas-share.tsx",
+        "apps/web/src/components/push/push-optin.tsx",
+        "apps/web/src/components/scratch-cell.tsx",
+        "apps/web/src/components/trade/propose-trade.tsx",
+        "apps/web/src/components/ui/cards/detailed-plate.tsx",
+        "apps/web/src/components/ui/sheet.tsx",
+        "apps/web/src/routes/atelier.tsx",
+        "apps/web/src/routes/atlas.tsx",
+        "apps/web/src/routes/boutique.succes.tsx",
+        "apps/web/src/routes/card.$cardId.tsx",
+        "apps/web/src/routes/collection.tsx",
+        "apps/web/src/routes/market.mine.tsx",
+        "apps/web/src/routes/releve.tsx",
+        "apps/web/src/routes/tableau.tsx",
+        "apps/web/src/routes/tickets.$ticketId.tsx",
+        "packages/e2e/tests/atlas-share.spec.ts",
+        "packages/e2e/tests/atlas.spec.ts",
+        "packages/e2e/tests/card-share.spec.ts",
+        "packages/e2e/tests/design-system.spec.ts",
+        "packages/shared/src/renovation-backfill.ts",
+        "packages/spec/src/helpers/fake-payment-provider.ts",
+        "packages/spec/src/tickets.spec.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": "off"
+          }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
