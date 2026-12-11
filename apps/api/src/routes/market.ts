@@ -526,19 +526,40 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             ])
             .execute();
 
+          // Le nom d'affichage de la carte vendue, résolu par le même helper que
+          // la projection des annonces : la salle n'a jamais à refaire la requête.
+          const cardNoms = await resolveCardNoms(trx, [
+            { category: card.category, ref_code: card.ref_code },
+          ]);
+          const cardName = cardNoms.get(cardNomKey(card.category, card.ref_code));
+
           // Le vendeur apprend la vente, l'acheteur son achat, dans la même
           // transaction : aucune notification ne survit à un achat annulé.
           await emitNotification(trx, {
             userId: seller.id,
             kind: 'MARKET_SOLD',
             ref: listing.id,
-            payload: { listingId: listing.id, price: listing.price, buyerPseudo: buyer.pseudo },
+            payload: {
+              listingId: listing.id,
+              price: listing.price,
+              buyerPseudo: buyer.pseudo,
+              // `cardName` reste absent plutôt que `null` quand le référentiel
+              // ne résout pas le nom : la salle teste sa présence, pas sa nullité.
+              ...(cardName ? { cardName } : {}),
+              rarity: card.rarity,
+            },
           });
           await emitNotification(trx, {
             userId: buyer.id,
             kind: 'MARKET_BOUGHT',
             ref: listing.id,
-            payload: { listingId: listing.id, price: listing.price },
+            payload: {
+              listingId: listing.id,
+              price: listing.price,
+              sellerPseudo: seller.pseudo,
+              ...(cardName ? { cardName } : {}),
+              rarity: card.rarity,
+            },
           });
 
           await trx

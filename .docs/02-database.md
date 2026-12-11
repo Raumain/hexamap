@@ -560,6 +560,18 @@ Les quatre `TRADE_*` sont **déclarés et rendus** par la phase 39, mais **émis
 la salle les reconnaît dès aujourd'hui sans qu'une émission puisse exister avant que le troc ne
 soit livré.
 
+**Familles.** Chaque `kind` est rangé dans une des quatre familles de la salle — `SOCIAL`,
+`MARKET`, `TRADE`, `REWARD` — par `NOTIFICATION_FAMILY` (`packages/shared/src/notifications.ts`).
+La salle filtre par famille, jamais par `kind` : `NOTIFICATION_FAMILIES` ferme la liste et
+`isNotificationFamily` garde le paramètre `family` de `GET /notifications` — une valeur inconnue y
+répond 422 avant d'atteindre la base, et le service y dérive les `kind` de la famille.
+
+**Lecture filtrée.** `GET /api/v1/notifications` accepte deux paramètres de requête facultatifs,
+appliqués **avant** la pagination keyset pour que le curseur reste cohérent dans la liste filtrée :
+`family` (`SOCIAL` | `MARKET` | `TRADE` | `REWARD`, union littérale — toute autre valeur répond
+422) restreint aux `kind` de la famille ; `unread=true` ne rend que les lignes `read_at is null`.
+Le compteur `unread` de la réponse reste le total global du compte, jamais celui du filtre.
+
 **Idempotence.** `dedupe_key` vaut `<kind>:<référence>` et se construit par la fonction pure
 `notificationDedupeKey` : `ACHIEVEMENT:<key>`, `MARKET_SOLD:<listing_id>`,
 `FRIEND_REQUEST:<requester_id>`. L'écriture est un
@@ -570,7 +582,10 @@ base n'en garde qu'une.
 **Charge utile.** `payload` est un JSON borné qui décide de l'affichage de la salle : identifiant
 public, pseudo public, prix, libellé de médaille. Il ne porte **jamais** `grid`,
 `treasure_index`, ni le solde ou les cartes d'un tiers — même liste de non-exposition que le §2.9.
-Il identifie de quoi rebondir (lien vers `/players/:id` quand il porte un `playerId`).
+Il identifie de quoi rebondir (lien vers `/players/:id` quand il porte un `playerId`). Un achat
+enrichit `MARKET_SOLD` et `MARKET_BOUGHT` de `cardName` (nom d'affichage résolu — absent plutôt que
+`null` quand le référentiel ne le résout pas) et de `rarity` ; `MARKET_SOLD` porte `buyerPseudo`,
+`MARKET_BOUGHT` porte `sellerPseudo`.
 
 **Rétention.** 90 jours (`NOTIFICATION_RETENTION_MS` dans `packages/shared`). Le balayage se fait
 **à la lecture de la salle** (`GET /api/v1/notifications`), borné à l'utilisateur qui lit :

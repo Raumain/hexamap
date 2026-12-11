@@ -1,8 +1,23 @@
-import type { NotificationKind } from '@hexamap/shared';
+import type { NotificationFamily } from '@hexamap/shared';
+
+/** Le montant écrit dans une phrase de vente ou d'achat. */
+function amountWord(price: number | null): string {
+  return price === null ? 'pour un prix convenu' : `pour ${price} écus`;
+}
+
+/** « (Rare) » quand la rareté est connue, rien sinon. */
+function rarityGroup(label: string | null): string {
+  return label === null ? '' : ` (${label})`;
+}
+
+/** « à pseudo » quand le joueur est nommé, rien sinon. */
+function toPlayer(pseudo: string | null): string {
+  return pseudo === null ? '' : ` à ${pseudo}`;
+}
 
 /**
- * Copie française du Guichet. Les dix `kind` sont nommés ici, dans l'ordre
- * d'affichage des sections : la salle ne décide d'aucun libellé.
+ * Copie française du Guichet. Les familles nomment les filtres ; les dix `kind`
+ * ne fournissent plus de sections : la salle range par date, pas par nature.
  */
 export const GUICHIET = {
   eyebrow: 'LE GUICHIET',
@@ -21,19 +36,26 @@ export const GUICHIET = {
   markAllDone: (count: number) =>
     count === 1 ? '1 avis marqué comme lu.' : `${count} avis marqués comme lus.`,
   showMore: 'Afficher plus',
-  otherSection: 'Autres avis',
-  sections: {
-    FRIEND_REQUEST: 'Demandes d’ami',
-    FRIEND_ACCEPTED: 'Amitiés acceptées',
-    ACHIEVEMENT: 'Médailles',
-    MARKET_SOLD: 'Ventes',
-    MARKET_BOUGHT: 'Achats',
-    TRADE_OFFER: 'Propositions d’échange',
-    TRADE_ACCEPTED: 'Échanges acceptés',
-    TRADE_DECLINED: 'Échanges refusés',
-    TRADE_EXPIRED: 'Échanges expirés',
-    REFERRAL_REWARDED: 'Parrainages',
-  } satisfies Record<NotificationKind, string>,
+  families: {
+    SOCIAL: 'Amitiés',
+    MARKET: 'Comptoir',
+    TRADE: 'Échanges',
+    REWARD: 'Récompenses',
+  } satisfies Record<NotificationFamily, string>,
+  filters: {
+    label: 'Filtrer les avis',
+    all: 'Tout',
+    unread: 'Non lues',
+  },
+  buckets: {
+    today: 'Aujourd’hui',
+    week: 'Ces 7 jours',
+    older: 'Plus tôt',
+  },
+  emptyFilter: {
+    unread: 'Aucun avis non lu pour le moment.',
+    family: (label: string) => `Aucun avis dans « ${label} » pour le moment.`,
+  },
   actions: {
     markRead: 'Marquer comme lu',
     viewPlayer: 'Voir le joueur',
@@ -45,16 +67,28 @@ export const GUICHIET = {
       payout === null || payout === 0
         ? `Médaille obtenue : ${label}.`
         : `Médaille obtenue : ${label} — ${payout} écus versés.`,
-    MARKET_SOLD: (price: number | null, buyerPseudo: string | null) => {
-      const amount = price === null ? 'au prix convenu' : `pour ${price} écus`;
-      return buyerPseudo === null
-        ? `Une carte de votre Comptoir est partie ${amount}.`
-        : `Une carte de votre Comptoir est partie ${amount} à ${buyerPseudo}.`;
+    MARKET_SOLD: (
+      price: number | null,
+      buyerPseudo: string | null,
+      cardName: string | null,
+      rarityLabel: string | null,
+    ) => {
+      const card =
+        cardName === null
+          ? 'Une carte de votre Comptoir'
+          : `Votre carte « ${cardName} »${rarityGroup(rarityLabel)}`;
+      return `${card} est partie${toPlayer(buyerPseudo)} ${amountWord(price)}.`;
     },
-    MARKET_BOUGHT: (price: number | null) =>
-      price === null
-        ? 'Vous avez acheté une carte au Comptoir.'
-        : `Vous avez acheté une carte au Comptoir pour ${price} écus.`,
+    MARKET_BOUGHT: (
+      price: number | null,
+      sellerPseudo: string | null,
+      cardName: string | null,
+      rarityLabel: string | null,
+    ) => {
+      const card =
+        cardName === null ? 'une carte du Comptoir' : `« ${cardName} »${rarityGroup(rarityLabel)}`;
+      return `Vous avez acheté ${card}${toPlayer(sellerPseudo)} ${amountWord(price)}.`;
+    },
     TRADE_OFFER: (pseudo: string) => `${pseudo} vous propose un échange.`,
     TRADE_ACCEPTED: 'Votre échange a été accepté.',
     TRADE_DECLINED: 'Votre échange a été refusé.',

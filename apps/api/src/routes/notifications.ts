@@ -18,6 +18,17 @@ const errorSchema = t.Object(
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
+/**
+ * Union littérale et non chaîne libre : une famille inconnue est refusée par le
+ * schéma (422) avant d'atteindre le service.
+ */
+const notificationFamilySchema = t.Union([
+  t.Literal('SOCIAL'),
+  t.Literal('MARKET'),
+  t.Literal('TRADE'),
+  t.Literal('REWARD'),
+]);
+
 const notificationItemSchema = t.Object(
   {
     id: t.String(),
@@ -68,6 +79,8 @@ export const notificationRoutes = new Elysia({
         const page = await listNotifications(db, user.id, {
           limit: query.limit ?? 30,
           cursor: query.cursor ?? null,
+          family: query.family ?? null,
+          unread: query.unread === 'true',
         });
         const unread = await countUnread(db, user.id);
 
@@ -84,6 +97,8 @@ export const notificationRoutes = new Elysia({
       query: t.Object({
         limit: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
         cursor: t.Optional(t.String()),
+        family: t.Optional(notificationFamilySchema),
+        unread: t.Optional(t.Union([t.Literal('true'), t.Literal('false')])),
       }),
       response: {
         200: t.Object(
