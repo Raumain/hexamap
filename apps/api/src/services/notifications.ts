@@ -1,5 +1,11 @@
 import type { Database, NotificationKind } from '@hexamap/db';
-import { isNotificationKind, notificationDedupeKey } from '@hexamap/shared';
+import {
+  isNotificationFamily,
+  isNotificationKind,
+  NOTIFICATION_FAMILY,
+  NOTIFICATION_KINDS,
+  notificationDedupeKey,
+} from '@hexamap/shared';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { HttpError } from '../lib/http-error';
 
@@ -118,11 +124,15 @@ function decodeCursor(cursor: string): { timestamp: string; id: string } {
  * `(created_at, id)` : le curseur porte la microseconde exacte lue en base, donc
  * deux notifications de la même milliseconde ne se sautent ni ne se dupliquent,
  * contrairement à un `OFFSET` et à un curseur tronqué à la milliseconde.
+ *
+ * Les filtres `family` et `unread` sont appliqués **avant** le curseur : la page
+ * suivante ne peut donc jamais laisser fuir une ligne d'une autre famille ni une
+ * ligne déjà lue, sinon le curseur d'une liste filtrée pointerait dans une autre.
  */
 export async function listNotifications(
   exec: NotificationExecutor,
   userId: string,
-  options: { limit: number; cursor: string | null },
+  options: { limit: number; cursor: string | null; family?: string | null; unread?: boolean },
 ): Promise<{ items: NotificationRow[]; nextCursor: string | null }> {
   let query = exec
     .selectFrom('notifications')
@@ -137,6 +147,21 @@ export async function listNotifications(
       ),
     ])
     .where('user_id', '=', userId);
+
+  const family = options.family ?? null;
+  if (family !== null) {
+    if (!isNotificationFamily(family)) {
+      throw new HttpError(422, 'NOTIFICATION_FAMILY_INVALID', 'Famille de notification inconnue.');
+    }
+    // Les `kind` d'une famille se dérivent de la carte partagée : aucune liste
+    // dupliquée ici, une nouvelle famille ne demande aucune édition locale.
+    const kinds = NOTIFICATION_KINDS.filter((kind) => NOTIFICATION_FAMILY[kind] === family);
+    query = query.where('kind', 'in', kinds);
+  }
+
+  if (options.unread === true) {
+    query = query.where('read_at', 'is', null);
+  }
 
   if (options.cursor !== null) {
     const cursor = decodeCursor(options.cursor);
