@@ -3,7 +3,10 @@ import { app } from '@hexamap/api/app';
 import { assertNotificationKind, emitNotification } from '@hexamap/api/services/notifications';
 import { createDb, type NotificationTable, runMigrations, sql } from '@hexamap/db';
 import {
+  isNotificationFamily,
   isNotificationKind,
+  NOTIFICATION_FAMILIES,
+  NOTIFICATION_FAMILY,
   NOTIFICATION_KINDS,
   type NotificationKind,
   notificationDedupeKey,
@@ -16,6 +19,8 @@ const origin = 'http://localhost:5174';
 
 const prefix = crypto.randomUUID().slice(0, 8);
 const createdUserIds: string[] = [];
+// Référentiel seedé pour l'achat de bout en bout (nom de carte résoluble).
+const marketRegionCode = `${prefix}-R`;
 
 interface NotificationItemBody {
   id: string;
@@ -169,6 +174,33 @@ async function rowsFor(userId: string): Promise<Array<{ id: string; dedupe_key: 
     .execute();
 }
 
+/** Une valeur textuelle sûre pour les assertions de payload jsonb (jamais `any`). */
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** Une carte RÉGION dont le nom se résout sur le référentiel seedé. */
+async function insertRegionCard(userId: string, score = 200): Promise<string> {
+  const row = await db
+    .insertInto('user_cards')
+    .values({
+      user_id: userId,
+      category: 'REGION',
+      ref_code: marketRegionCode,
+      rarity: 'COMMUNE',
+      score,
+      locked: false,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+/** Fixe un solde sans passer par le grand-livre (fixture de test). */
+async function setCurrency(userId: string, amount: number): Promise<void> {
+  await db.updateTable('user').set({ currency: amount }).where('id', '=', userId).execute();
+}
+
 beforeAll(async () => {
   await runMigrations(db);
 });
@@ -178,6 +210,8 @@ afterAll(async () => {
     // `notifications` porte `on delete cascade` : supprimer l'utilisateur suffit.
     await db.deleteFrom('user').where('id', 'in', createdUserIds).execute();
   }
+  // Le référentiel seedé pour l'achat de bout en bout ne doit pas survivre.
+  await db.deleteFrom('ref_regions').where('code', '=', marketRegionCode).execute();
   await db.destroy();
 });
 
@@ -490,6 +524,169 @@ describe('Phase 39 — Le Guichet (base §4.10)', () => {
       second.items.map((item) => item.id),
       'Aucune ligne ne doit être sautée.',
     ).toEqual([olderId]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('10 — chaque kind appartient à une famille déclarée, et le garde refuse le reste', () => {
+    for (const kind of NOTIFICATION_KINDS) {
+      const family = NOTIFICATION_FAMILY[kind];
+      expect(
+        NOTIFICATION_FAMILIES,
+        `Le kind ${kind} doit avoir une famille rangée dans NOTIFICATION_FAMILIES.`,
+      ).toContain(family);
+      expect(isNotificationFamily(family)).toBe(true);
+    }
+
+    // Toute famille réellement utilisée figure dans la liste fermée.
+    const used = new Set(NOTIFICATION_KINDS.map((kind) => NOTIFICATION_FAMILY[kind]));
+    for (const family of used) {
+      expect(NOTIFICATION_FAMILIES).toContain(family);
+    }
+
+    // Le garde refuse tout ce qui n'est pas une famille (casse, type, vide).
+    expect(isNotificationFamily('NOPE')).toBe(false);
+    expect(isNotificationFamily('social')).toBe(false);
+    expect(isNotificationFamily(null)).toBe(false);
+    expect(isNotificationFamily(42)).toBe(false);
+    expect(isNotificationFamily(undefined)).toBe(false);
+  });
+
+  it('11 — un achat enrichit MARKET_SOLD et MARKET_BOUGHT du nom, de la rareté et du pseudo', async () => {
+    await db
+      .insertInto('ref_regions')
+      .values({ code: marketRegionCode, nom: `Région ${prefix}` })
+      .execute();
+
+    const seller = await signUp('vendeur');
+    const buyer = await signUp('acheteur');
+    const cardId = await insertRegionCard(seller.userId);
+    await setCurrency(buyer.userId, 1000);
+
+    const listed = await authFetch(
+      '/api/v1/market/listings',
+      jsonBody({ method: 'POST', body: { userCardId: cardId, price: 150 } }),
+      seller.cookie,
+    );
+    expect(listed.status, 'La mise en vente doit réussir (201).').toBe(201);
+    const listing = (await listed.json()) as { listing: { id: string } };
+
+    const bought = await authFetch(
+      `/api/v1/market/listings/${listing.listing.id}/buy`,
+      { method: 'POST' },
+      buyer.cookie,
+    );
+    expect(bought.status, 'L’achat doit réussir (200).').toBe(200);
+
+    const sold = (await listBody(seller.cookie)).items.find((item) => item.kind === 'MARKET_SOLD');
+    expect(sold, 'Le vendeur doit recevoir MARKET_SOLD.').toBeDefined();
+    const soldPayload = sold?.payload ?? {};
+    expect(
+      asString(soldPayload.cardName).length,
+      'Le nom de la carte vendue ne doit pas être vide.',
+    ).toBeGreaterThan(0);
+    expect(asString(soldPayload.rarity)).toBe('COMMUNE');
+    expect(soldPayload.buyerPseudo).toBe(buyer.pseudo);
+
+    const boughtItem = (await listBody(buyer.cookie)).items.find(
+      (item) => item.kind === 'MARKET_BOUGHT',
+    );
+    expect(boughtItem, 'L’acheteur doit recevoir MARKET_BOUGHT.').toBeDefined();
+    const boughtPayload = boughtItem?.payload ?? {};
+    expect(
+      asString(boughtPayload.cardName).length,
+      'Le nom de la carte achetée ne doit pas être vide.',
+    ).toBeGreaterThan(0);
+    expect(asString(boughtPayload.rarity)).toBe('COMMUNE');
+    expect(boughtPayload.sellerPseudo).toBe(seller.pseudo);
+  });
+
+  it('12 — family et unread filtrent côté serveur, une famille inconnue répond 422', async () => {
+    const u = await signUp('filter');
+    const now = Date.now();
+    const marketId = await devInsert({
+      userId: u.userId,
+      kind: 'MARKET_BOUGHT',
+      dedupeKey: 'MARKET_BOUGHT:f-market',
+      payload: { n: 1 },
+      createdAt: new Date(now - 1000),
+    });
+    await devInsert({
+      userId: u.userId,
+      kind: 'FRIEND_REQUEST',
+      dedupeKey: 'FRIEND_REQUEST:f-social',
+      payload: { n: 2 },
+      createdAt: new Date(now - 2000),
+    });
+    const readId = await devInsert({
+      userId: u.userId,
+      kind: 'ACHIEVEMENT',
+      dedupeKey: 'ACHIEVEMENT:f-read',
+      payload: { n: 3 },
+      createdAt: new Date(now - 500),
+      readAt: new Date(now - 400),
+    });
+
+    // La famille ne rend que ses `kind` : aucun SOCIAL ne fuit dans MARKET.
+    const market = await listBody(u.cookie, '?family=MARKET');
+    expect(market.items.map((item) => item.id)).toEqual([marketId]);
+
+    const social = await listBody(u.cookie, '?family=SOCIAL');
+    expect(social.items.map((item) => item.kind)).toEqual(['FRIEND_REQUEST']);
+
+    // `unread=true` exclut la ligne déjà lue ; le compteur reste le total global.
+    const unread = await listBody(u.cookie, '?unread=true');
+    expect(unread.items.some((item) => item.id === readId)).toBe(false);
+    expect(unread.items).toHaveLength(2);
+    expect(unread.unread).toBe(2);
+
+    const invalid = await listNotifications(u.cookie, '?family=NOPE');
+    expect(invalid.status, 'Une famille inconnue doit répondre 422, pas 200.').toBe(422);
+  });
+
+  it('13 — le filtre famille compose avec la pagination sans laisser fuir une autre famille', async () => {
+    const u = await signUp('filtre');
+    const now = Date.now();
+    await devInsert({
+      userId: u.userId,
+      kind: 'MARKET_BOUGHT',
+      dedupeKey: 'MARKET_BOUGHT:pp1',
+      payload: { n: 1 },
+      createdAt: new Date(now - 5000),
+    });
+    await devInsert({
+      userId: u.userId,
+      kind: 'FRIEND_REQUEST',
+      dedupeKey: 'FRIEND_REQUEST:pp2',
+      payload: { n: 2 },
+      createdAt: new Date(now - 4000),
+    });
+    await devInsert({
+      userId: u.userId,
+      kind: 'MARKET_SOLD',
+      dedupeKey: 'MARKET_SOLD:pp3',
+      payload: { n: 3 },
+      createdAt: new Date(now - 3000),
+    });
+    await devInsert({
+      userId: u.userId,
+      kind: 'FRIEND_ACCEPTED',
+      dedupeKey: 'FRIEND_ACCEPTED:pp4',
+      payload: { n: 4 },
+      createdAt: new Date(now - 2000),
+    });
+
+    const first = await listBody(u.cookie, '?family=MARKET&limit=1');
+    expect(first.items.map((item) => item.kind)).toEqual(['MARKET_SOLD']);
+    expect(typeof first.nextCursor).toBe('string');
+
+    const second = await listBody(
+      u.cookie,
+      `?family=MARKET&limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`,
+    );
+    expect(
+      second.items.map((item) => item.kind),
+      'La seconde page filtrée ne doit rendre que MARKET.',
+    ).toEqual(['MARKET_BOUGHT']);
     expect(second.nextCursor).toBeNull();
   });
 });

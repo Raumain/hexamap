@@ -71,17 +71,17 @@ test('une demande d’ami allume la cloche, la lecture l’éteint', async ({ pa
     });
     expect(response.ok()).toBe(true);
 
-    // 4. La salle montre la demande, dans son groupe, non lue.
+    // 4. La salle montre la demande, non lue, dans le seau du jour.
     await page.goto('/guichet');
     await counter.waitFor({ state: 'visible' });
 
     const description = `${player.pseudo} vous demande en ami.`;
     const row = page.getByRole('listitem').filter({ hasText: description });
-    const group = page
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: /^Demandes d.ami$/ }) });
+    // La liste n'est plus rangée par `kind` : les avis se filtrent par famille
+    // (`role="group"`) et se regroupent par date.
+    const unreadChip = main.getByRole('button', { name: /^Non lues/ });
 
-    await expect(group.getByRole('listitem').filter({ hasText: description })).toBeVisible();
+    await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('data-unread', 'true');
 
     // 5. La cloche annonce le compteur du serveur, jamais un incrément local :
@@ -106,6 +106,12 @@ test('une demande d’ami allume la cloche, la lecture l’éteint', async ({ pa
     await expect(row).toHaveAttribute('data-unread', 'false');
     await expect(row.getByRole('button', { name: MARK_READ })).toHaveCount(0);
     await expect(bell.getByText(EMPTY_COUNTER)).toBeVisible();
+
+    // 8. Le filtre « Non lues » ne la garde plus : elle est lue côté serveur.
+    await unreadChip.click();
+    await expect(unreadChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('listitem').filter({ hasText: description })).toHaveCount(0);
+    await expect(page.getByText('Aucun avis non lu pour le moment.')).toBeVisible();
   } finally {
     await other.close();
   }
