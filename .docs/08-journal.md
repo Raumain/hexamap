@@ -7097,3 +7097,57 @@ d'en-têtes), appliqués dans une passe de finition.
   typecheck et les specs, pas par un regard.
 
 ---
+
+## 2026-12-11 — Guichet : familles, rangement par date, avis de vente détaillés
+
+La salle empilait un panneau par `kind` : dix sections, la plupart à moitié vides, illisibles
+dès qu'une semaine d'avis s'accumulait, et pires sur mobile.
+
+### Ce qui change
+
+- **Familles** — `packages/shared/src/notifications.ts` porte `NOTIFICATION_FAMILIES`
+  (`SOCIAL`/`MARKET`/`TRADE`/`REWARD`), `NOTIFICATION_FAMILY` (table exhaustive
+  `Record<NotificationKind, NotificationFamily>`) et `isNotificationFamily`. La salle classe par
+  famille, jamais par `kind` brut.
+- **Rangement** — `apps/web/src/routes/guichet.tsx` : une barre de filtres (`Tout`, `Non lues`,
+  puis une puce par famille) et trois seaux de date (`Aujourd’hui`, `Ces 7 jours`, `Plus tôt`).
+  Les lignes non lues gagnent un filet de laiton à gauche.
+- **Filtres côté serveur** — la première version filtrait les pages déjà chargées : avec beaucoup
+  d'avis, « Comptoir » pouvait annoncer « aucun avis » alors qu'il en existait. La relecture l'a
+  relevé ; `GET /notifications` porte donc `family` et `unread`, appliqués **avant** la pagination
+  keyset, et chaque filtre a sa clé de requête TanStack. `isNotificationFamily` garde le paramètre
+  (422 sinon) ; un `kind` inconnu reste visible sous `Tout`/`Non lues`.
+- **Avis de vente** — `MARKET_SOLD` porte `cardName` et `rarity`, `MARKET_BOUGHT` gagne
+  `sellerPseudo` en plus. Le nom est résolu au point d'émission par le même helper que l'annonce
+  (`resolveCardNoms`), sans requête supplémentaire, et n'est jamais écrit `null`. La phrase nomme
+  désormais la carte et sa rareté : « Votre carte « X » (Légendaire) est partie pour 120 écus à
+  Y. » Les avis déjà en base, sans `cardName`, gardent la phrase générique.
+- **Pas de saut de page** — changer de filtre ne démonte plus la liste : `placeholderData:
+  keepPreviousData` garde la page précédente pendant la requête, le conteneur réserve
+  `min-h-[50vh]`, et une baisse d'opacité signale le rafraîchissement sans déplacer un pixel.
+  Aucun `scrollTo` n'est appelé : c'est la hauteur du document qui reste stable.
+- **Le panneau des offres suit sa famille** — `Offres reçues` / `Offres envoyées` ne s'affiche
+  plus que sous `Échanges` : sous `Tout` et `Non lues`, il doublait les avis de troc et alourdissait
+  la salle. Contrepartie assumée : une offre en attente n'est plus visible à l'ouverture, seulement
+  après avoir choisi `Échanges`.
+- **Copie** — `apps/web/src/content/guichet.ts` : `sections` et `otherSection` disparaissent,
+  remplacés par `families`, `filters`, `buckets`, `emptyFilter`.
+
+### Vérification (Docker uniquement)
+
+- `bun run gate` — **exit 0**, `=== gate: verte en 51s ===`, **1 036 specs / 0 échec**,
+  7 117 assertions, `perf` `p95 = 13,7 ms`.
+- `packages/spec/src/notifications.spec.ts` : +4 specs — familles exhaustives, achat réel qui
+  prouve `cardName`/`rarity`/`sellerPseudo` des deux côtés, `family`/`unread` filtrés côté serveur,
+  et pagination filtrée sans fuite. Deux pseudos de test dépassaient 24 caractères (Better Auth
+  répond 400) : raccourcis.
+- **Vérification navigateur non faite** : aucun navigateur dans la session. Les sélecteurs E2E
+  du Guichet sont réécrits (plus de section « Demandes d’ami »), mais la salle n'a pas été
+  regardée à l'écran, ni sur mobile.
+
+### Reste ouvert
+
+- Les `TRADE_*` ne nomment toujours pas la carte échangée : leur charge utile n'est pas enrichie,
+  à faire si le besoin se confirme.
+- Un avis de vente ne porte pas `playerId` : le bouton « Voir le joueur » n'apparaît donc pas
+  pour l'acheteur, même quand son pseudo est affiché.

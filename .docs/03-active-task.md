@@ -4,6 +4,19 @@
 
 ---
 
+# Tâche en cours — Guichet — classement et avis détaillés
+
+Statut : **terminée, gate verte, relecture passée, vérification navigateur en attente**.
+Familles (`SOCIAL`/`MARKET`/`TRADE`/`REWARD`) et charge utile de vente enrichie (`cardName`,
+`rarity`, `sellerPseudo`). Filtres famille et non-lues **appliqués côté serveur** :
+`GET /notifications` porte `family` et `unread`, la pagination keyset reste cohérente dans la
+liste filtrée et chaque filtre a sa clé de requête. Vérité : `packages/shared/src/notifications.ts`,
+`apps/api/src/routes/notifications.ts`, `.docs/02-database.md` §4.10. Front :
+`apps/web/src/routes/guichet.tsx`, `apps/web/src/content/guichet.ts` ; spec
+`packages/spec/src/notifications.spec.ts`.
+
+---
+
 # Tâche en cours — Dette de complexité payée
 
 Statut : **terminée, gate verte (1 032 specs), relectures passées, rien de commité**.
