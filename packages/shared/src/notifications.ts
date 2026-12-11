@@ -27,6 +27,30 @@ export function isNotificationKind(value: unknown): value is NotificationKind {
   return typeof value === 'string' && NOTIFICATION_KIND_SET.has(value);
 }
 
+/** Familles de rangement du Guichet : la salle filtre par famille, jamais par `kind`. */
+export const NOTIFICATION_FAMILIES = ['SOCIAL', 'MARKET', 'TRADE', 'REWARD'] as const;
+
+export type NotificationFamily = (typeof NOTIFICATION_FAMILIES)[number];
+
+export const NOTIFICATION_FAMILY: Record<NotificationKind, NotificationFamily> = {
+  FRIEND_REQUEST: 'SOCIAL',
+  FRIEND_ACCEPTED: 'SOCIAL',
+  ACHIEVEMENT: 'REWARD',
+  MARKET_SOLD: 'MARKET',
+  MARKET_BOUGHT: 'MARKET',
+  TRADE_OFFER: 'TRADE',
+  TRADE_ACCEPTED: 'TRADE',
+  TRADE_DECLINED: 'TRADE',
+  TRADE_EXPIRED: 'TRADE',
+  REFERRAL_REWARDED: 'REWARD',
+};
+
+const NOTIFICATION_FAMILY_SET: ReadonlySet<string> = new Set(NOTIFICATION_FAMILIES);
+
+export function isNotificationFamily(value: unknown): value is NotificationFamily {
+  return typeof value === 'string' && NOTIFICATION_FAMILY_SET.has(value);
+}
+
 /**
  * Clé d'idempotence lisible : `<kind>:<référence>`.
  * `ACHIEVEMENT:<clé>`, `MARKET_SOLD:<listing>`, `FRIEND_REQUEST:<demandeur>`.
