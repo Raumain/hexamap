@@ -1,5 +1,6 @@
 import { type PushSupport, pushSupport } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 
 /**
@@ -27,8 +28,6 @@ class PushApiError extends Error {
     this.code = code;
   }
 }
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 function isApiErrorValue(value: unknown): value is { code: string; message: string } {
   return (

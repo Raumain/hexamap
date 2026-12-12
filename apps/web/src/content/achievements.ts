@@ -1,13 +1,13 @@
 import { ACHIEVEMENT_PAYOUT_TOTAL } from '@hexamap/shared';
+import { SESSION } from './session';
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
 
 export const ACHIEVEMENTS_ROOM = {
   eyebrow: 'Le registre des primes',
   title: 'Les Médailles',
-  subtitle:
-    'Chaque médaille verse des écus une seule fois, dès que son seuil est atteint. Rien ne se reprend, rien ne se rejoue.',
-  loadingSession: 'Chargement de votre session…',
+  subtitle: 'Chaque médaille verse des écus une seule fois, dès que son seuil est atteint.',
+  loadingSession: SESSION.loading,
   loading: 'Chargement des médailles…',
   retry: 'Réessayer',
   errorTitle: 'Impossible de charger les médailles.',

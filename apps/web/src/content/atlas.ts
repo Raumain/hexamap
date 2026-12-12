@@ -1,4 +1,5 @@
 import { formatShareCount, type ShareCounts } from '@hexamap/shared';
+import { SESSION } from './session';
 
 const PERCENT_FORMAT = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 1,
@@ -30,8 +31,8 @@ export const ATLAS_ROOM = {
   possessed: 'Possédée',
   missing: 'Manquante',
   cadastreLink: 'Cadastre',
-  openRegion: 'Ouvrir les départements de ',
-  openDepartment: 'Ouvrir les communes de ',
+  openRegion: 'Ouvrir les départements : ',
+  openDepartment: 'Ouvrir les communes : ',
   openCommune: 'Voir la commune au Cadastre : ',
   selectCommune: 'Sélectionner la commune sur la carte : ',
   selectedCommune: (nom: string, owned: number) =>
@@ -41,7 +42,7 @@ export const ATLAS_ROOM = {
   openDepartmentAtCadastre: 'Voir les cartes au Cadastre : ',
   backToNational: 'Revenir à la France entière',
   backToRegion: (nom: string) => `Revenir à la région ${nom}`,
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   loadingSummary: 'Chargement de la carte…',
   loadingDepartement: 'Chargement des communes…',
   retry: 'Réessayer',

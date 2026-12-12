@@ -1,5 +1,7 @@
 import type { PackKey } from '@hexamap/shared';
 
+import { SESSION } from './session';
+
 // La boutique dépend d'une immatriculation (SIREN) et d'un compte Stripe qui
 // n'existent pas encore : l'interrupteur la retire du site sans effacer ni les
 // packs, ni les libellés, ni le client de paiement. Le repasser à `true` suffit.
@@ -21,17 +23,16 @@ export function packBonusLabel(percent: number): string {
 }
 
 export const BOUTIQUE = {
-  eyebrow: 'Le cabinet · La Boutique',
+  eyebrow: 'Le cabinet',
   title: 'La Boutique',
-  subtitle:
-    'Les écus s’achètent ici, pack par pack. Le ticket gratuit reste la seule source de cartes : la boutique est un raccourci, jamais le chemin.',
+  subtitle: 'Les écus s’achètent par packs. Le ticket gratuit reste la seule source de cartes.',
   balanceLabel: 'Votre bourse',
   priceTtc: 'Prix TTC',
   bonusLabel: 'Bonus',
   buy: 'Acheter',
   buying: 'Achat…',
   redirecting: 'Redirection vers le paiement…',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   retry: 'Réessayer',
   errors: {
     SHOP_DISABLED: "La boutique n'est pas encore ouverte.",
@@ -39,18 +40,17 @@ export const BOUTIQUE = {
     SHOP_PROVIDER_ERROR:
       'Le prestataire de paiement n’a pas pu préparer la commande. Aucun écu n’a été débité : réessayez dans un instant.',
     UNKNOWN_PACK: "Ce pack n'existe pas.",
-    UNAUTHORIZED: 'Votre session a expiré. Reconnectez-vous.',
+    UNAUTHORIZED: SESSION.expired,
     ORDER_NOT_FOUND: 'Cette commande est introuvable.',
-    fallback: 'Une erreur est survenue. Réessayez.',
+    fallback: SESSION.fallback,
   },
 } as const;
 
 export const BOUTIQUE_SUCCESS = {
-  eyebrow: 'Le cabinet · La Boutique',
+  eyebrow: 'Le cabinet',
   title: 'Votre achat',
   pending: 'Paiement en cours de confirmation…',
-  pendingDetail:
-    'Le prestataire de paiement nous prévient par un message signé. Cette page se rafraîchit seule quelques secondes.',
+  pendingDetail: 'Le statut se met à jour automatiquement.',
   credited: 'Écus crédités',
   newBalance: 'Nouveau solde',
   balanceLoading: 'Lecture du solde…',

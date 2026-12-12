@@ -60,7 +60,6 @@ function ArchivePage() {
         <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-8">
           <div>
             <h2 className="font-display text-lg text-vellum">{PALMARES_ARCHIVES.notFoundTitle}</h2>
-            <p className="mt-2 text-sm text-vellum/65">{PALMARES_ARCHIVES.notFoundDescription}</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <button

@@ -19,8 +19,8 @@ function DepartementPage() {
     data === null
       ? null
       : publicHead({
-          title: `${data.nom} — les communes et leur rareté`,
-          description: `Les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes du département ${data.nom} classées par rareté, et ses départements voisins.`,
+          title: `${data.nom} — les communes du département et leur rareté — Hexamap`,
+          description: `${data.nom} — les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes du département classées par rareté, et ses départements voisins.`,
           path: `/departements/${code}`,
           origin: currentOrigin(),
         }),

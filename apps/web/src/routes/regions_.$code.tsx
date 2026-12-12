@@ -21,8 +21,8 @@ function RegionPage() {
     data === null
       ? null
       : publicHead({
-          title: `${data.nom} — les communes et leur rareté`,
-          description: `Les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes de ${data.nom} classées par rareté, ses départements et ses lieux les plus cotés.`,
+          title: `${data.nom} — les communes et leur rareté — Hexamap`,
+          description: `${data.nom} — les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes classées par rareté, et ses départements.`,
           path: `/regions/${code}`,
           origin: currentOrigin(),
         }),

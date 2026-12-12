@@ -166,7 +166,6 @@ function AtelierBody() {
       <CraftNotice notice={notice} />
       <AtelierGroups
         groups={groups}
-        truncated={atelierQuery.data?.truncated ?? false}
         isPending={atelierQuery.isPending}
         isError={atelierQuery.isError}
         pendingKey={pendingKey}
@@ -453,7 +452,6 @@ function CraftGroupCard({
 
 interface AtelierGroupsProps {
   groups: readonly CraftGroup[];
-  truncated: boolean;
   isPending: boolean;
   isError: boolean;
   pendingKey: string | null;
@@ -467,7 +465,6 @@ interface AtelierGroupsProps {
 
 function AtelierGroups({
   groups,
-  truncated,
   isPending,
   isError,
   pendingKey,
@@ -509,7 +506,6 @@ function AtelierGroups({
   return (
     <div className="space-y-4">
       <h2 className={labelClass}>{ATELIER.groupsTitle}</h2>
-      {truncated ? <p className="text-sm text-vellum/60">{ATELIER.truncated}</p> : null}
       <ul className="space-y-4">
         {groups.map((group) => (
           <CraftGroupCard

@@ -20,7 +20,6 @@ export const SECRETS_ROOM = {
   payoutLabel: 'Prime',
   titleLabel: 'Titre',
   reveal: {
-    eyebrow: 'Un secret se révèle',
     title: 'Secret débloqué',
     titlePlural: 'Secrets débloqués',
     payoutPrefix: 'Prime versée :',

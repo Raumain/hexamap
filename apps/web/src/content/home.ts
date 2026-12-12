@@ -6,14 +6,13 @@ export const HOME_PAGE = {
   brand: 'Hexamap',
   brandTagline: 'Cabinet de cartographie',
 
-  eyebrow: 'Cabinet de cartographie',
+  eyebrow: 'La vitrine du cabinet',
   title: 'La France se collectionne, case par case.',
   subtitle:
     'Un ticket à gratter toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
   primaryCta: 'Ouvrir le cabinet',
   secondaryCta: 'Découvrir la Boutique',
-  heroCaption:
-    'Astuce : depuis votre téléphone, « Ajouter à l’écran d’accueil » pose le cabinet près de vos autres applications — il s’ouvre ensuite d’un seul appui, en plein écran.',
+  heroCaption: 'Exemples de planches : une région, un département, une commune et une rue.',
   heroPlates: [
     {
       type: 'REGION',
@@ -51,8 +50,7 @@ export const HOME_PAGE = {
 
   gestureEyebrow: 'Salle I · Le Relevé',
   gestureTitle: 'Le Relevé Topographique',
-  gestureSubtitle:
-    'Une grille de seize cases, quatre coups de grattoir, et une Pépite qui ne dit jamais où elle se cache.',
+  gestureSubtitle: 'Le déroulé d’un ticket, du premier coup de grattoir à la dernière case.',
   gestureSteps: [
     {
       title: 'Quatre coups de grattoir',
@@ -128,13 +126,10 @@ export const HOME_PAGE = {
     { links: '2 liens', value: '×2,5' },
     { links: '3 liens', value: '×5,0' },
   ],
-  synergyNote:
-    'Chaque lien est vérifié sur la géographie réelle : une rue n’est comptée que si la commune la possède vraiment.',
 
   metalsEyebrow: 'Le barème · Les six métaux',
   metalsTitle: 'Six métaux, six raretés',
-  metalsBody:
-    'La rareté se lit au métal du cadre et au libellé, jamais à la couleur seule. Les poids ci-dessous sont ceux du tirage.',
+  metalsBody: 'Ces six poids se partagent le tirage.',
   metalsLink: 'Le barème complet des raretés',
 
   shopTitle: 'Les écus',
@@ -142,7 +137,7 @@ export const HOME_PAGE = {
     'La monnaie du cabinet. Elle s’obtient par les médailles — jamais par le hasard — ou s’achète en packs, du plus petit au plus généreux.',
   shopCta: 'Voir les packs',
 
-  footerTagline: 'Cabinet de cartographie',
+  footerTagline: 'La France en cartes',
   footerSources:
     'Sources : Etalab (Licence Ouverte 2.0), Base Adresse Nationale, INSEE, IGN, Wikimedia Commons.',
   footerLegalLabel: 'Informations légales',

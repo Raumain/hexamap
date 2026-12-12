@@ -70,7 +70,6 @@ function GuichetPage() {
   return (
     <section className="space-y-10">
       <header>
-        <p className="salon-eyebrow">{GUICHIET.eyebrow}</p>
         <h1 className="mt-3 font-display text-4xl tracking-tight text-vellum md:text-5xl">
           {GUICHIET.title}
         </h1>

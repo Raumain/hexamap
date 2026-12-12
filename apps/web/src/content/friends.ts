@@ -1,15 +1,16 @@
+/** Un même succès, deux points d’entrée : joindre un joueur, ou accepter sa demande. */
+const FRIENDSHIP_ACCEPTED = 'Demande acceptée.';
+
 export const FRIENDS = {
   eyebrow: 'LES AMIS',
   title: 'Les Amis',
-  subtitle:
-    'Ajoutez un joueur par son pseudo, acceptez les demandes reçues et gardez votre cercle sous la main.',
+  subtitle: 'Votre cercle de joueurs.',
   loadingSession: 'Ouverture de la salle…',
   loading: 'Chargement de vos relations…',
   retry: 'Réessayer',
   unknownPseudo: 'Joueur sans pseudo',
   search: {
     label: 'Pseudo du joueur',
-    placeholder: 'pseudo',
     submit: 'Ajouter',
     emptyPseudo: 'Saisissez un pseudo avant d’ajouter un joueur.',
   },
@@ -19,9 +20,9 @@ export const FRIENDS = {
     friends: 'Mes amis',
   },
   empty: {
-    incoming: 'Aucune demande reçue pour le moment.',
+    incoming: 'Aucune demande reçue.',
     outgoing: 'Aucune demande envoyée.',
-    friends: 'Aucun ami pour le moment.',
+    friends: 'Aucun ami.',
   },
   actions: {
     accept: 'Accepter',
@@ -32,8 +33,8 @@ export const FRIENDS = {
   },
   feedback: {
     requestSent: 'Demande envoyée.',
-    requestAccepted: 'Vous êtes désormais amis.',
-    accepted: 'Demande acceptée.',
+    requestAccepted: FRIENDSHIP_ACCEPTED,
+    accepted: FRIENDSHIP_ACCEPTED,
     declined: 'Demande refusée.',
     cancelled: 'Demande annulée.',
     removed: 'Ami retiré.',

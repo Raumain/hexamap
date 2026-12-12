@@ -107,9 +107,6 @@ function RaretePage() {
               </tr>
             </tbody>
           </table>
-          <p className="mt-3 font-mono text-[10px] leading-relaxed text-vellum/50">
-            {RARETE.tiers.totalNote}
-          </p>
         </article>
 
         <article className={CARD}>

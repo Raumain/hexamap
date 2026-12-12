@@ -76,7 +76,6 @@ function PalmaresPage() {
         <h1 className="mt-3 font-display text-4xl tracking-tight text-vellum md:text-5xl">
           {PALMARES.title}
         </h1>
-        <p className="mt-3 max-w-xl text-sm leading-relaxed text-vellum/70">{PALMARES.subtitle}</p>
         <div className="brass-rule mt-5 w-24" />
       </header>
 

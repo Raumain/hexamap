@@ -1,5 +1,6 @@
 import type { PalmaresArchiveKind } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import type { PalmaresCard } from './palmares';
 import { isApiErrorValue } from './tickets';
@@ -29,8 +30,6 @@ interface ArchiveWeek {
   label: string;
   settledAt: string;
 }
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 function messageOf(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'value' in error) {

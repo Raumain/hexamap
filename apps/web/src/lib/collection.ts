@@ -1,11 +1,10 @@
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
 export const collectionQueryKey = ['collection', 'cards'] as const;
 const COLLECTION_CARD_LIMIT = 5000;
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 class CollectionApiError extends Error {
   readonly code: string | null;

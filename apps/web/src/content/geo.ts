@@ -3,8 +3,7 @@ const numberFormatter = new Intl.NumberFormat('fr-FR');
 export const GEO = {
   eyebrow: 'LE RÉFÉRENTIEL DU CABINET',
   regionsTitle: 'Les régions de France',
-  regionsSubtitle:
-    'Chaque région, ses départements et ses communes, avec la rareté que le barème du cabinet leur donne.',
+  regionsSubtitle: 'Chaque région, ses départements, ses communes et leur rareté.',
   regionEyebrow: 'RÉGION',
   departementEyebrow: 'DÉPARTEMENT',
   departmentsTitle: 'Les départements',
@@ -17,7 +16,7 @@ export const GEO = {
   loading: 'Chargement du référentiel…',
   retry: 'Réessayer',
   notFoundTitle: 'Cette page n’existe pas dans le référentiel.',
-  notFoundDescription: 'Seuls les départements et les régions importés ont une page.',
+  notFoundDescription: 'Seules les régions et les départements ont une page.',
   play: 'Grattez un ticket : ces lieux peuvent rejoindre votre collection.',
   populationSuffix: 'habitants',
   pointsSuffix: 'pts',

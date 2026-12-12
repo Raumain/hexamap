@@ -7,6 +7,7 @@ import {
   RARITY_LABELS,
   type Rarity,
 } from '@hexamap/shared';
+import { SESSION } from './session';
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
 const percentFormatter = new Intl.NumberFormat('fr-FR', {
@@ -42,13 +43,12 @@ export const ATELIER = {
   title: "L'Atelier",
   subtitle:
     'Trois exemplaires identiques fondent en une édition supérieure. Le barème paie le palier, la fonte paie ce qui a été détruit.',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   loading: 'Chargement des grappes…',
   errorTitle: 'Impossible de lire vos grappes.',
   retry: 'Réessayer',
   groupsTitle: 'Vos grappes',
   previewLabel: 'Carte produite',
-  truncated: 'Seules les cent premières grappes sont affichées.',
 } as const;
 
 export const ATELIER_RULE = {
@@ -59,7 +59,7 @@ export const ATELIER_RULE = {
   ).join(' → '),
   bonus: `La carte produite vaut le barème de son palier plus ${percentFormatter.format(CRAFT_BONUS_RATIO)} de la moyenne des scores détruits.`,
   ceiling: `${RARITY_LABELS[CRAFT_CEILING]} est le plafond : ${RARITY_LABELS[CRAFT_PROTECTED]} n’est jamais produit.`,
-  free: 'Seules les copies libres sont fondues : une carte en vente ou engagée dans un troc est écartée. Une copie posée dans un tableau est consommable — la fonte élève son emplacement et réécrit le score du tableau.',
+  free: 'Seules les copies libres sont fondues : une carte en vente ou engagée dans un troc est écartée.',
 } as const;
 
 export type CraftStatus = 'READY' | 'NEAR' | 'BLOCKED';
@@ -184,7 +184,7 @@ export function craftSuccessMessage(crafted: {
 
 export const ATELIER_EMPTY = {
   title: 'Aucune grappe à fondre.',
-  description: `Il faut ${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même référence, même rareté — pour ouvrir une fonte.`,
-  hint: 'Un second exemplaire suffit à faire apparaître la grappe ici, avec ce qu’il manque pour la fondre.',
+  description: 'Aucune de vos cartes n’a de jumeau.',
+  hint: 'Un second exemplaire suffit à faire apparaître la grappe, avec ce qu’il manque pour la fondre.',
   action: 'Ouvrir Le Cadastre',
 } as const;

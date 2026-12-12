@@ -35,7 +35,7 @@ export interface PushNotificationMessage {
 
 export const PUSH_NOTIFICATION: PushNotificationMessage = {
   title: 'Vos charges sont revenues',
-  body: 'Votre carnet a repris une charge. Revenez gratter un ticket au Relevé.',
+  body: 'Revenez gratter un ticket au Relevé.',
   url: '/',
   tag: 'hexamap-charges',
 };

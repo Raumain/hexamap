@@ -1,5 +1,7 @@
 import { PASSWORD_MIN_LENGTH, PSEUDO_MAX_LENGTH, PSEUDO_MIN_LENGTH } from '@hexamap/shared';
 
+import { SESSION } from './session';
+
 /**
  * Les libellés de la salle « Mon compte ». Les clés sont anglaises, les valeurs
  * françaises, et aucune phrase n’est écrite dans le composant.
@@ -12,9 +14,8 @@ export const ACCOUNT_PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
 export const ACCOUNT_ROOM = {
   eyebrow: 'Le registre du titulaire',
   title: 'Mon compte',
-  subtitle:
-    'Votre identité au cabinet : pseudo, courriel, mot de passe, vitrine et données. Tout se reprend ici, et le compte peut s’y fermer.',
-  loadingSession: 'Chargement de votre session…',
+  subtitle: 'Votre identité au cabinet : pseudo, courriel, mot de passe, vitrine et données.',
+  loadingSession: SESSION.loading,
   retry: 'Réessayer',
   identity: {
     title: 'Identité',
@@ -22,7 +23,6 @@ export const ACCOUNT_ROOM = {
       'Votre pseudo est votre nom public : il sert d’adresse dans la vitrine et dans les relations.',
     currentLabel: 'Pseudo actuel',
     label: 'Nouveau pseudo',
-    placeholder: `De ${PSEUDO_MIN_LENGTH} à ${PSEUDO_MAX_LENGTH} caractères`,
     hint: `De ${PSEUDO_MIN_LENGTH} à ${PSEUDO_MAX_LENGTH} caractères : lettres, chiffres, tirets et traits de soulignement, sans espace.`,
     unchanged: 'C’est déjà votre pseudo.',
     submit: 'Changer de pseudo',
@@ -30,8 +30,7 @@ export const ACCOUNT_ROOM = {
   },
   email: {
     title: 'Courriel',
-    description:
-      'Chaque compte s’identifie par une adresse. Votre adresse actuelle est affichée ci-dessous, et vous pouvez la changer à tout moment.',
+    description: 'Chaque compte s’identifie par une adresse.',
     currentLabel: 'Adresse actuelle',
     label: 'Nouvelle adresse',
     placeholder: 'prenom@exemple.fr',
@@ -71,37 +70,33 @@ export const ACCOUNT_ROOM = {
     description: 'Les podiums du Palmarès, groupés par métal.',
     loading: 'Chargement de vos badges…',
     error: 'Impossible de charger vos badges.',
-    empty:
-      'Aucun badge de concours pour le moment. Le Palmarès récompense chaque semaine et chaque jour.',
+    empty: 'Aucun badge de concours. Le Palmarès récompense chaque semaine et chaque jour.',
   },
   export: {
     title: 'Vos données',
     description:
-      'Un fichier JSON réunit vos cartes, vos tableaux, vos médailles, votre grand-livre, vos relations et votre profil. Il se télécharge depuis votre session et ne circule nulle part ailleurs.',
+      'Un fichier JSON réunit vos cartes, vos tableaux, vos médailles, votre grand-livre, vos relations et votre profil. Il se télécharge depuis votre session.',
     submit: 'Télécharger mes données',
-    hint: 'Le fichier s’ouvre dans un éditeur de texte. Il porte la date de l’export dans son profil.',
+    hint: 'Il porte la date de l’export dans son profil.',
   },
   danger: {
     title: 'Fermer le compte',
     description:
       'La fermeture supprime votre compte et tout ce qu’il porte : cartes, tickets, tableaux, annonces, médailles, grand-livre, relations. Aucune copie n’est conservée, aucune restauration n’est possible.',
-    warning: 'Vos écus et vos cartes ne sont jamais remboursés. Cette action est définitive.',
+    warning: 'Vos écus et vos cartes ne sont jamais remboursés : cette action est définitive.',
     passwordLabel: 'Mot de passe',
     passwordRequired: 'Saisissez votre mot de passe.',
     confirmationLabel: 'Recopiez votre pseudo',
-    confirmationPlaceholder: 'Votre pseudo',
-    confirmationHint: 'La saisie doit correspondre exactement à votre pseudo.',
     confirmationRequired: 'Recopiez votre pseudo pour confirmer.',
     mismatch: 'La saisie ne correspond pas à votre pseudo.',
     submit: 'Supprimer définitivement mon compte',
     success: 'Votre compte est fermé. Vous allez être redirigé.',
-    closed:
-      'La fermeture de compte n’est pas encore ouverte : elle sera proposée une fois les pages légales définitives publiées.',
+    closed: 'La fermeture de compte n’est pas encore disponible.',
   },
 } as const;
 
 /** Un message français par code stable du contrat, plus un repli générique. */
-const FALLBACK_ACCOUNT_ERROR = 'Une erreur est survenue. Réessayez.';
+const FALLBACK_ACCOUNT_ERROR = SESSION.fallback;
 
 const ACCOUNT_ERROR_MESSAGES: Record<string, string> = {
   PSEUDO_INVALID: 'Ce pseudo n’est pas conforme. Vérifiez sa longueur et ses caractères.',
@@ -115,9 +110,8 @@ const ACCOUNT_ERROR_MESSAGES: Record<string, string> = {
   CONFIRMATION_MISMATCH: 'La saisie ne correspond pas à votre pseudo.',
   ACCOUNT_DELETION_DISABLED:
     'La fermeture de compte est momentanément indisponible. Rien n’a été supprimé.',
-  ACCOUNT_PURGE_INCOMPLETE:
-    'La suppression a laissé des données derrière elle. Signalez ce défaut : il est côté serveur.',
-  UNAUTHORIZED: 'Votre session a expiré. Reconnectez-vous.',
+  ACCOUNT_PURGE_INCOMPLETE: 'La suppression a laissé des données derrière elle. Signalez-le.',
+  UNAUTHORIZED: SESSION.expired,
 };
 
 export function accountErrorMessage(code: string | null): string {

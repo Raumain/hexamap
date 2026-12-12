@@ -20,16 +20,14 @@ function toPlayer(pseudo: string | null): string {
  * ne fournissent plus de sections : la salle range par date, pas par nature.
  */
 export const GUICHIET = {
-  eyebrow: 'LE GUICHIET',
   title: 'Le Guichet',
   subtitle:
-    'Ce que le cabinet vous adresse : une demande d’ami, une vente conclue, une médaille frappée. Les avis restent ici quatre-vingt-dix jours.',
+    'Ce que le cabinet vous adresse : une demande d’ami, une vente conclue, une médaille frappée. Les avis sont conservés quatre-vingt-dix jours.',
   loadingSession: 'Ouverture de la salle…',
   loading: 'Chargement des avis…',
   retry: 'Réessayer',
   emptyTitle: 'Le guichet est vide',
-  emptyBody:
-    'Les avis arriveront ici : une demande d’ami, une vente au Comptoir, une médaille frappée. Rien à dépouiller pour le moment.',
+  emptyBody: 'Rien à dépouiller.',
   unknownPseudo: 'un joueur',
   unknownLabel: 'une médaille',
   markAll: 'Tout marquer comme lu',
@@ -53,8 +51,8 @@ export const GUICHIET = {
     older: 'Plus tôt',
   },
   emptyFilter: {
-    unread: 'Aucun avis non lu pour le moment.',
-    family: (label: string) => `Aucun avis dans « ${label} » pour le moment.`,
+    unread: 'Aucun avis non lu.',
+    family: (label: string) => `Aucun avis dans « ${label} ».`,
   },
   actions: {
     markRead: 'Marquer comme lu',

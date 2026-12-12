@@ -1,3 +1,5 @@
+import { SESSION } from './session';
+
 const pointsFormatter = new Intl.NumberFormat('fr-FR');
 
 const dayFormatter = new Intl.DateTimeFormat('fr-FR', {
@@ -11,13 +13,11 @@ const dayFormatter = new Intl.DateTimeFormat('fr-FR', {
 export const PALMARES = {
   eyebrow: 'LES CLASSEMENTS DU CABINET',
   title: 'Le Palmarès',
-  subtitle:
-    'Deux classements : les meilleurs tableaux de la semaine, et la plus haute carte grattée de chaque jour.',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   loading: 'Chargement du classement…',
   retry: 'Réessayer',
   emptyTitle: 'Aucun tableau classé cette semaine.',
-  emptyDescription: 'Composez une planche pour ouvrir le classement de la semaine.',
+  emptyDescription: 'Composez une planche pour ouvrir le classement.',
   currentWeek: 'Semaine en cours',
   pastWeek: 'Semaine close',
   pointsSuffix: 'pts',
@@ -30,7 +30,7 @@ export const PALMARES = {
   weekListTitle: 'Classement de la semaine',
   dayListTitle: 'Le classement du jour',
   dayEmptyTitle: 'Aucune carte grattée aujourd’hui.',
-  dayEmptyDescription: 'Grattez un ticket : la meilleure carte du jour ouvre ce classement.',
+  dayEmptyDescription: 'Grattez un ticket : la meilleure carte ouvre ce classement.',
 } as const;
 
 /** « Semaine 2026-W47 · en cours » — la semaine vient du serveur, jamais du navigateur. */
@@ -61,16 +61,14 @@ export function palmaresPoints(score: number): string {
 export const PALMARES_ARCHIVES = {
   eyebrow: 'LES REGISTRES DU CABINET',
   title: 'Les archives du Palmarès',
-  subtitle:
-    'Chaque semaine close, telle qu’elle a été réglée : le podium, son score et ses quatre lieux.',
+  subtitle: 'Chaque semaine close : le podium, son score et ses quatre lieux.',
   listTitle: 'Les semaines closes',
-  empty: 'Aucune semaine close pour le moment. Le premier podium ouvrira ce registre.',
+  empty: 'Aucune semaine close. Le premier podium ouvrira ce registre.',
   loading: 'Chargement des archives…',
   loadingArchive: 'Chargement de la semaine…',
   retry: 'Réessayer',
   back: 'Revenir au Palmarès',
   notFoundTitle: 'Cette semaine n’a pas été réglée.',
-  notFoundDescription: 'Seules les semaines closes ont une archive.',
   cardsLabel: 'Cartels du tableau',
   settledPrefix: 'Réglée le',
   rankPrefix: 'Rang',

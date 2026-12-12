@@ -160,13 +160,14 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   {
     path: '/boutique',
     title: 'La Boutique — Hexamap',
-    description: 'Les packs d’écus.',
+    description: 'Les packs d’écus et leur prix ; le crédit suit le paiement.',
     indexable: false,
   },
   {
     path: '/boutique/succes',
-    title: 'La Boutique — Hexamap',
-    description: 'Les packs d’écus.',
+    title: 'Le paiement de la Boutique — Hexamap',
+    description:
+      'Le suivi d’une commande d’écus : son statut, le crédit reçu et le retour au cabinet.',
     indexable: false,
   },
   {
@@ -177,8 +178,9 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   },
   {
     path: '/assemblage',
-    title: 'L’Atlas — Hexamap',
-    description: 'Votre collection posée sur la carte de France.',
+    title: 'L’Assemblage — Hexamap',
+    description:
+      'Ancienne salle de L’Atlas : la redirection mène à la carte de France de votre collection.',
     indexable: false,
   },
 
@@ -223,7 +225,7 @@ const REGION_PAGE: SeoPageMeta = {
   path: '/regions/:code',
   title: 'Une région — Hexamap',
   description:
-    'Les communes d’une région de France, classées par rareté, et les lieux les plus cotés du cabinet.',
+    'Les communes d’une région de France, ses départements, et la rareté que le barème leur donne.',
   indexable: true,
 };
 

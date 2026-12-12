@@ -109,7 +109,7 @@ test('vitrine — un tableau troué montre un emplacement vide', async ({ page }
   await expect(section.getByText('Commune E2E RARE 0', { exact: true }).first()).toBeVisible();
 
   // Le repli sur l'état vide serait un mensonge : le joueur a bien un tableau.
-  await expect(page.getByText('Aucun tableau composé pour le moment.')).toHaveCount(0);
+  await expect(page.getByText('Aucun tableau composé.')).toHaveCount(0);
 });
 
 test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', async ({ page }) => {

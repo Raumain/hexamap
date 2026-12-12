@@ -1,9 +1,8 @@
 import type { AtlasDepartementDetail, AtlasSummary } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 export class AtlasApiError extends Error {
   readonly code: string | null;

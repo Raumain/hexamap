@@ -51,7 +51,8 @@ export interface AchievementDefinition {
   readonly threshold: number;
   readonly payout: number;
   readonly label: string;
-  readonly description: string;
+  /** Absente quand elle ne ferait que reprendre le libellé. */
+  readonly description?: string;
 }
 
 // Catalogue unique des médailles : aucune prime ne se modifie depuis un écran d'administration.
@@ -63,7 +64,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Premier ticket gratté',
-    description: 'Gratter votre premier ticket du Relevé Topographique.',
   },
   {
     key: 'SCRATCH_TICKETS_10',
@@ -72,7 +72,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 10,
     payout: 25,
     label: 'Dix tickets grattés',
-    description: 'Gratter dix tickets.',
   },
   {
     key: 'SCRATCH_TICKETS_50',
@@ -81,7 +80,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 50,
     payout: 45,
     label: 'Cinquante tickets grattés',
-    description: 'Gratter cinquante tickets.',
   },
   {
     key: 'SCRATCH_TICKETS_100',
@@ -90,7 +88,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 100,
     payout: 90,
     label: 'Cent tickets grattés',
-    description: 'Gratter cent tickets.',
   },
   {
     key: 'SCRATCH_TICKETS_500',
@@ -99,7 +96,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 500,
     payout: 225,
     label: 'Cinq cents tickets grattés',
-    description: 'Gratter cinq cents tickets.',
   },
   {
     key: 'SCRATCH_TICKETS_1000',
@@ -108,7 +104,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1000,
     payout: 455,
     label: 'Mille tickets grattés',
-    description: 'Gratter mille tickets.',
   },
   {
     key: 'SCRATCH_FIRST_PEPITE',
@@ -117,7 +112,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Première Pépite',
-    description: 'Découvrir votre première Pépite.',
   },
   {
     key: 'SCRATCH_PEPITES_10',
@@ -126,7 +120,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 10,
     payout: 70,
     label: 'Dix Pépites',
-    description: 'Découvrir dix Pépites.',
   },
   {
     key: 'SCRATCH_MYTHIQUE',
@@ -135,7 +128,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 180,
     label: "Une Mythique sortie d'un ticket",
-    description: 'Tirer une carte Mythique depuis un ticket.',
   },
   {
     key: 'COLLECTION_CARDS_10',
@@ -144,7 +136,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 10,
     payout: 25,
     label: 'Dix cartes',
-    description: 'Posséder dix cartes.',
   },
   {
     key: 'COLLECTION_CARDS_50',
@@ -153,7 +144,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 50,
     payout: 45,
     label: 'Cinquante cartes',
-    description: 'Posséder cinquante cartes.',
   },
   {
     key: 'COLLECTION_CARDS_100',
@@ -162,7 +152,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 100,
     payout: 110,
     label: 'Cent cartes',
-    description: 'Posséder cent cartes.',
   },
   {
     key: 'COLLECTION_CARDS_500',
@@ -171,7 +160,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 500,
     payout: 365,
     label: 'Cinq cents cartes',
-    description: 'Posséder cinq cents cartes.',
   },
   {
     key: 'COLLECTION_REGIONS_18',
@@ -180,7 +168,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 18,
     payout: 275,
     label: 'Les 18 régions',
-    description: 'Réunir les dix-huit régions.',
   },
   {
     key: 'COLLECTION_DEPARTEMENTS_101',
@@ -189,7 +176,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 101,
     payout: 1260,
     label: 'Les 101 départements',
-    description: 'Réunir les cent un départements.',
   },
   {
     key: 'COLLECTION_COMMUNES_25',
@@ -198,7 +184,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 25,
     payout: 60,
     label: 'Vingt-cinq communes',
-    description: 'Posséder vingt-cinq communes distinctes.',
   },
   {
     key: 'COLLECTION_COMMUNES_150',
@@ -207,7 +192,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 150,
     payout: 180,
     label: 'Cent cinquante communes',
-    description: 'Posséder cent cinquante communes distinctes.',
   },
   {
     key: 'COLLECTION_RUES_25',
@@ -216,7 +200,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 25,
     payout: 60,
     label: 'Vingt-cinq rues',
-    description: 'Posséder vingt-cinq rues distinctes.',
   },
   {
     key: 'COLLECTION_RUES_150',
@@ -225,7 +208,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 150,
     payout: 180,
     label: 'Cent cinquante rues',
-    description: 'Posséder cent cinquante rues distinctes.',
   },
   {
     key: 'COLLECTION_SIX_RARITIES',
@@ -252,7 +234,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Premier tableau',
-    description: 'Composer votre premier tableau.',
   },
   {
     key: 'TABLEAU_MULTIPLIER_15',
@@ -261,7 +242,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 15,
     payout: 25,
     label: 'Multiplicateur ×1,5',
-    description: 'Atteindre un multiplicateur d’alignement de ×1,5.',
   },
   {
     key: 'TABLEAU_MULTIPLIER_25',
@@ -270,7 +250,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 25,
     payout: 45,
     label: 'Multiplicateur ×2,5',
-    description: 'Atteindre un multiplicateur d’alignement de ×2,5.',
   },
   {
     key: 'TABLEAU_MULTIPLIER_50',
@@ -288,7 +267,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 5000,
     payout: 45,
     label: 'Tableau à 5 000 points',
-    description: 'Faire scorer un tableau à 5 000 points.',
   },
   {
     key: 'TABLEAU_SCORE_10000',
@@ -297,7 +275,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 10000,
     payout: 135,
     label: 'Tableau à 10 000 points',
-    description: 'Faire scorer un tableau à 10 000 points.',
   },
   {
     key: 'TABLEAU_SCORE_15000',
@@ -306,7 +283,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 15000,
     payout: 365,
     label: 'Tableau à 15 000 points',
-    description: 'Faire scorer un tableau à 15 000 points.',
   },
   {
     key: 'MARKET_FIRST_SALE',
@@ -315,7 +291,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Première vente',
-    description: 'Vendre votre première carte au Comptoir.',
   },
   {
     key: 'MARKET_FIRST_PURCHASE',
@@ -324,7 +299,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Premier achat',
-    description: 'Acheter votre première carte au Comptoir.',
   },
   {
     key: 'MARKET_SALES_10',
@@ -333,7 +307,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 10,
     payout: 45,
     label: 'Dix ventes',
-    description: 'Vendre dix cartes.',
   },
   {
     key: 'MARKET_SALES_100',
@@ -342,7 +315,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 100,
     payout: 275,
     label: 'Cent ventes',
-    description: 'Vendre cent cartes.',
   },
   {
     key: 'MARKET_ECUS_EARNED_10000',
@@ -360,7 +332,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1000,
     payout: 25,
     label: 'Un achat à 1 000 écus',
-    description: 'Acheter une carte pour 1 000 écus.',
   },
   {
     key: 'SOCIAL_FIRST_FRIEND',
@@ -369,7 +340,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Premier ami',
-    description: 'Compter votre premier ami accepté.',
   },
   {
     key: 'SOCIAL_FRIENDS_10',
@@ -378,7 +348,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 10,
     payout: 45,
     label: 'Dix amis',
-    description: 'Compter dix amis.',
   },
   {
     key: 'SOCIAL_FRIENDS_50',
@@ -387,7 +356,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 50,
     payout: 180,
     label: 'Cinquante amis',
-    description: 'Compter cinquante amis.',
   },
   {
     key: 'SOCIAL_FRIENDS_100',
@@ -396,7 +364,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 100,
     payout: 455,
     label: 'Cent amis',
-    description: 'Compter cent amis.',
   },
   {
     key: 'SOCIAL_PROFILE_COMPLETE',
@@ -405,7 +372,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 1,
     payout: 25,
     label: 'Profil public complet',
-    description: 'Renseigner votre profil public.',
   },
   {
     key: 'ATTENDANCE_7_DAYS',
@@ -414,7 +380,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 7,
     payout: 65,
     label: 'Sept jours consécutifs',
-    description: 'Revenir sept jours consécutifs.',
   },
   {
     key: 'ATTENDANCE_30_DAYS',
@@ -423,7 +388,6 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 30,
     payout: 275,
     label: 'Trente jours consécutifs',
-    description: 'Revenir trente jours consécutifs.',
   },
 ];
 

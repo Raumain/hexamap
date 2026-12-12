@@ -1,3 +1,5 @@
+import { SESSION } from './session';
+
 const priceFormatter = new Intl.NumberFormat('fr-FR');
 
 export const CURRENCY = {
@@ -27,7 +29,7 @@ export const MARKET = {
   eyebrow: 'Marché',
   title: 'Hôtel des ventes',
   subtitle: 'Achetez et vendez des cartes à prix fixe pour compléter votre collection.',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   loading: 'Chargement des annonces…',
   retry: 'Réessayer',
   errorTitle: 'Impossible de charger le marché.',
@@ -53,14 +55,13 @@ export const MARKET = {
 } as const;
 
 export const MARKET_MINE = {
-  eyebrow: 'Mes ventes',
   title: 'Mes ventes',
-  subtitle: 'Mettez vos cartes en vente et suivez vos annonces.',
-  loadingSession: 'Chargement de votre session…',
+  subtitle: 'Déposer une carte, suivre son annonce.',
+  loadingSession: SESSION.loading,
   loading: 'Chargement de vos annonces…',
   retry: 'Réessayer',
-  emptyTitle: 'Aucune annonce pour le moment.',
-  emptyDescription: 'Mettez une carte en vente pour la retrouver ici.',
+  emptyTitle: 'Aucune annonce.',
+  emptyDescription: 'Mettez une carte en vente.',
   sellTitle: 'Mettre une carte en vente',
   sellSubmit: 'Mettre en vente',
   pickerSearchLabel: 'Rechercher une carte',

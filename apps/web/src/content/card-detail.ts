@@ -1,11 +1,12 @@
 import { chroniqueCredit, type Rarity, wikidataCredit } from '@hexamap/shared';
 import { editionLabel } from './rarete';
+import { SESSION } from './session';
 
 export const CARD_DETAIL = {
   eyebrow: 'SALLE VI · LE CARTEL',
   back: 'Retour',
   loading: 'Chargement de la planche…',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   retry: 'Réessayer',
   cartelTitle: 'Cartel',
   categoryLabel: 'Catégorie',
@@ -30,7 +31,6 @@ export const CARD_DETAIL = {
   occurrencesLabel: 'Communes homonymes',
   coordinatesLabel: 'Coordonnées',
   reservesTitle: 'Réserves',
-  reservesHint: "Ces rubriques seront renseignées lors d'une prochaine campagne d'inventaire.",
   reserveMarket: 'Cote du marché',
   reserveHolders: 'Détenteurs',
   reservePending: 'À paraître',

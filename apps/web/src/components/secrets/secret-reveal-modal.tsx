@@ -47,9 +47,6 @@ export function SecretRevealModal({ secrets, onClose }: SecretRevealModalProps) 
       panelClassName="relative z-50 w-full max-w-md rounded-sheet border border-brass/30 bg-cabinet-raised p-6 shadow-lifted"
       header={() => (
         <>
-          <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
-            {SECRETS_ROOM.reveal.eyebrow}
-          </p>
           <h2 id={titleId} className="mt-3 font-display text-2xl text-vellum">
             {heading}
           </h2>

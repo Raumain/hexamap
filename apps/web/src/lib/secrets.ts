@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
@@ -23,8 +24,6 @@ interface SecretsView {
   /** Le libellé du titre actif, résolu par le serveur ; `null` si aucun. */
   activeTitle: string | null;
 }
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 class SecretsApiError extends Error {
   readonly code: string | null;

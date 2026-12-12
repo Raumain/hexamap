@@ -858,9 +858,6 @@ function CardDrawer({
 function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: () => void }) {
   return (
     <section className="vellum mx-auto max-w-2xl rounded-sheet p-8 text-center">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
-        {TABLEAU.successEyebrow}
-      </p>
       <h2 className="mt-3 font-display text-2xl text-ink">{TABLEAU.successTitle}</h2>
       <p className="mt-2 font-display text-lg italic text-ink-soft">{tableau.name}</p>
 

@@ -1,9 +1,8 @@
 import type { NotificationFamily } from '@hexamap/shared';
 import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 /** Taille de page demandée au serveur ; le curseur porte la suite. */
 const NOTIFICATIONS_PAGE_SIZE = 30;

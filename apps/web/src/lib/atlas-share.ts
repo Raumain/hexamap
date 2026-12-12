@@ -13,6 +13,7 @@ import {
 } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { ATLAS_ROOM, ATLAS_SHARE, coveragePercent } from '../content/atlas';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { AtlasApiError } from './atlas';
 import { FRANCE_CORSICA_PATH, FRANCE_MAINLAND_PATH, FRANCE_VIEWBOX } from './france-outline';
@@ -31,8 +32,6 @@ import {
   wrapCanvasText,
 } from './share-canvas';
 import { isApiErrorValue } from './tickets';
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 function throwShareError(value: unknown): never {
   // Eden renvoie `error` sous la forme `{ status, value }` ; l'extraction suit.

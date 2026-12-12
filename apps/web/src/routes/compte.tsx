@@ -194,7 +194,6 @@ function IdentitySection({
         <TextField
           tone="dark"
           label={ACCOUNT_ROOM.identity.label}
-          placeholder={ACCOUNT_ROOM.identity.placeholder}
           autoComplete="username"
           maxLength={PSEUDO_MAX_LENGTH}
           value={value}
@@ -615,14 +614,10 @@ function DangerSection({ pseudo }: { pseudo: string }) {
           tone="dark"
           type="text"
           label={ACCOUNT_ROOM.danger.confirmationLabel}
-          placeholder={ACCOUNT_ROOM.danger.confirmationPlaceholder}
           autoComplete="off"
           value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
         />
-        <p className="text-sm leading-relaxed text-vellum/60">
-          {ACCOUNT_ROOM.danger.confirmationHint}
-        </p>
 
         <NoticeLine notice={notice} />
 
