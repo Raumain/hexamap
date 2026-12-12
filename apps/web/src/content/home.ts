@@ -11,6 +11,7 @@ export const HOME_PAGE = {
   subtitle:
     'Un ticket à gratter toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
   primaryCta: 'Ouvrir le cabinet',
+  resumeCta: 'Reprendre la partie',
   secondaryCta: 'Découvrir la Boutique',
   heroCaption: 'Exemples de planches : une région, un département, une commune et une rue.',
   heroPlates: [

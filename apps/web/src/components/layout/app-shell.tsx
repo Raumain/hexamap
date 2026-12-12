@@ -5,7 +5,7 @@ import { CURRENCY, priceLabel } from '../../content/market';
 import { useSession } from '../../lib/session';
 import { BottomTabBar } from './bottom-tab-bar';
 import { HexSeal } from './hex-seal';
-import { salonForPath } from './nav-items';
+import { RULES_NAV, salonForPath } from './nav-items';
 import { NotificationBell } from './notification-bell';
 import { PwaUpdatePrompt } from './pwa-update-prompt';
 import { Sidebar } from './sidebar';
@@ -25,6 +25,27 @@ function MobileHeader() {
           </span>
         </Link>
         <div className="flex shrink-0 items-center gap-1">
+          <Link
+            to="/"
+            viewTransition
+            aria-label={RULES_NAV.label}
+            title={RULES_NAV.label}
+            className="press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] text-vellum/70 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 6c-2-1.4-4.5-2-7-2v14c2.5 0 5 .6 7 2 2-1.4 4.5-2 7-2V4c-2.5 0-5 .6-7 2zM12 6v14" />
+            </svg>
+          </Link>
           <NotificationBell />
           {user ? (
             <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-brass">

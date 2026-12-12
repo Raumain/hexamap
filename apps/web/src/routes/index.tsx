@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { HOME_PAGE } from '../content/home';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
+import { useSessionState } from '../lib/session';
 
 export const Route = createFileRoute('/')({
   component: HomePage,
@@ -59,6 +60,9 @@ function HomeHeader() {
 }
 
 function Hero() {
+  const sessionState = useSessionState();
+  const alreadyIn = sessionState.status === 'authenticated';
+
   return (
     <section className="relative overflow-hidden border-b border-veil/60">
       <div aria-hidden="true" className="light-cone pointer-events-none absolute inset-0" />
@@ -75,9 +79,18 @@ function Hero() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/register" className={PRIMARY_CTA}>
-              {HOME_PAGE.primaryCta}
-            </Link>
+            {/* Un joueur déjà entré n'a plus rien à faire ici : la vitrine le
+                ramène au Relevé. Pendant le chargement ou sur une session
+                indisponible, on garde l'invitation — pas de flash. */}
+            {alreadyIn ? (
+              <Link to="/releve" viewTransition className={PRIMARY_CTA}>
+                {HOME_PAGE.resumeCta}
+              </Link>
+            ) : (
+              <Link to="/register" className={PRIMARY_CTA}>
+                {HOME_PAGE.primaryCta}
+              </Link>
+            )}
           </div>
 
           <p className="mt-6 max-w-md font-mono text-[10px] leading-relaxed text-vellum/45">
