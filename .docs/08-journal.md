@@ -7232,3 +7232,33 @@ vendre un autre exemplaire que celui regardé. Enfin, une carte rénovée et une
 - `collection.tsx` n'affiche pas `kind` : un groupe peut mélanger base, rénovée et fondue, et un
   badge de groupe mentirait.
 - Les cartes `MARKET` historiques restent « Origine inconnue ».
+
+## 2026-12-12 — Palmarès du jour : l'instantané survit à la fonte
+
+### Le problème
+
+`ticket_reveals.card_user_id` est `on delete set null` et `collectDayEntries` joignait
+`user_cards` en interne. Fondre une carte révélée à L'Atelier retirait donc **rétroactivement**
+l'entrée du joueur au Palmarès du jour — un classement qui perd un candidat après coup.
+
+### Ce qui a changé
+
+- Migration `0030_ticket_reveals_card_snapshot` : quatre colonnes nullables `card_score`,
+  `card_ref_code`, `card_rarity`, `card_category`, backfillées depuis `user_cards` ; les
+  révélations orphelines d'avant restent `null` (déjà invisibles, non inventées).
+- Écriture au grattage : `services/ticket.ts` (carte offerte), `routes/tickets.ts` (révélation,
+  avec la rareté après rénovation), `scripts/palmares-demo.ts` et la fixture e2e.
+- `collectDayEntries` ne joint plus `user_cards` : filtre `card_score is not null`, ordre
+  inchangé (`card_score desc, revealed_at asc, card_user_id asc` — la dernière clé valait `c.id`).
+  `cardId` reste lu dans `card_user_id` ; une carte fondue donne un `cardId` vide (lien 404),
+  assumé au §4.13.
+- Spec : une carte supprimée laisse l'entrée du jour avec son score (fichier
+  `palmares-competitif.spec.ts`, §4.3).
+
+### Vérification
+
+- `bun run typecheck`, `bun test packages/spec`, `bun run lint`, `bun run gate` (Docker).
+
+### Reste ouvert
+
+- Le `cardId` vide d'une carte fondue : la fiche n'est plus atteignable, la réponse garde sa forme.
