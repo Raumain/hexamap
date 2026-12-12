@@ -4,6 +4,15 @@
 
 ---
 
+# Tâche en cours — Copie : retrait du syndrome LLM
+
+Statut : **implémentée, 1 036 specs vertes, relecture passée, rien de commité**. Lots 1 à 3
+(sur-titres, 37 descriptions de médailles, méta-commentaires, remplissage, vocabulaire serveur,
+doublons, chaînes utilitaires) sur ~69 fichiers. Reste : vérification navigateur et livraison.
+Détail : `.docs/08-journal.md`.
+
+---
+
 # Tâche en cours — Guichet — classement et avis détaillés
 
 Statut : **terminée, gate verte, relecture passée, vérification navigateur en attente**.

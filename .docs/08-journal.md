@@ -7151,3 +7151,45 @@ dès qu'une semaine d'avis s'accumulait, et pires sur mobile.
   à faire si le besoin se confirme.
 - Un avis de vente ne porte pas `playerId` : le bouton « Voir le joueur » n'apparaît donc pas
   pour l'acheteur, même quand son pseudo est affiché.
+
+## Copie — retrait du syndrome LLM (2026-12-12)
+
+Audit de toute la copie visible, puis nettoyage en trois lots validés : mécanique (sur-titres,
+doublons, chaînes utilitaires), médailles, et méta-commentaires/vitrine/vocabulaire serveur.
+Environ 50 fichiers touchés, aucun commit.
+
+- **Sur-titres** : `Mes ventes`, `Mes tableaux`, `LE GUICHIET`, `Tableau enregistré`,
+  `Un secret se révèle`, `Le cabinet · La Boutique` — supprimés ou réduits au nom de salle.
+- **Médailles** : 37 `description` qui ne faisaient que conjuguer le `label` supprimées ;
+  le champ devient optionnel, `apps/api/src/services/achievements.ts` projette `?? ''`, et
+  `routes/achievements.tsx` ne rend le paragraphe que s'il existe. Les critères réels
+  (six paliers, rue unique, combo ×5, 10 000 écus de ventes) sont conservés.
+- **Remplissage** : `pour le moment`, `pour l'instant`, `ici`, `ci-dessous` retirés des
+  états vides et sous-titres ; les positions de type « ci-dessous » disparaissent aussi
+  de `home.ts` et `rarete.ts`.
+- **Vocabulaire serveur** : « le serveur tire », « importés », « côté serveur », « message
+  signé » (webhook) reformulés pour le joueur.
+- **Doublons** : `SESSION.loading` (16 occurrences) et `FALLBACK_MESSAGE` (19 fichiers `lib/`)
+  centralisés dans `apps/web/src/content/` ; `INVERTED_RULE`, `FRIENDSHIP_ACCEPTED` partagés.
+  `description`/`detail` de panneaux fusionnés ; clés et rendus orphelins supprimés.
+- **SEO** : `/boutique/succes`, `/assemblage`, titres région/département différenciés sans
+  élision fautive (`Île-de-France`, `La Réunion`) ; l'Atlas passe de « communes de » à
+  « communes : » pour ses labels `sr-only`.
+- **Relecture indépendante** : un défaut public trouvé (élision SEO), une assertion e2e
+  devenue vide, un doublon et des placeholders résiduels — tous corrigés avant la gate finale.
+- **Vérification** : `bun run gate` — **1 036 specs / 0 échec** ; le test de charge Atlas
+  (p95 ≤ 200 ms) échoue quand il suit la suite complète (683 ms puis 3 814 ms) mais passe
+  seul à **139,6 ms** : flake déjà documenté, non imputable au diff.
+- **Reste** : vérification navigateur (aucun navigateur en session) et livraison sur demande.
+  `apps/web/src/content/messages.ts` n'est pas suivi par git (nouveau fichier) : un commit
+  devra l'ajouter explicitement.
+
+### Suivi — compteur du Cadastre
+
+La liste est virtualisée, pas paginée : « N cartes affichées sur M cartes · K groupes » et
+« M cartes au total » se répétaient, et les groupes n'étaient pas définis à l'écran.
+`collectionGroupsLabel` et `cardsShownLabel` sont supprimés ; seul `collectionTotalLabel`
+(« M cartes au total ») reste. Les props `visibleCount`/`groupCount`/`total` du panneau de
+filtres disparaissent, le helper e2e `counterLine` et son assertion aussi. L'`aria-live` qui
+annonçait le nombre filtré part avec la ligne : à rétablir en `sr-only` si l'annonce lecteur
+d'écran est jugée nécessaire.
