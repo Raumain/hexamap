@@ -501,7 +501,6 @@ function ReservesSheet() {
   return (
     <section className="border-t border-veil pt-6">
       <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.reservesTitle}</h2>
-      <p className="mt-2 text-[13px] leading-relaxed text-vellum/60">{CARD_DETAIL.reservesHint}</p>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {RESERVES.map((label) => (

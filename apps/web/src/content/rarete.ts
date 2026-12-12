@@ -6,20 +6,22 @@ const decimalFr = new Intl.NumberFormat('fr-FR', {
   maximumFractionDigits: 1,
 });
 
+/** La rareté inversée des rues, en une phrase : une seule source pour le repli et le paragraphe chiffré. */
+const INVERTED_RULE =
+  'Plus un nom de voie est rare, plus la carte qu’il donne vaut cher : c’est la rareté inversée des rues, et elle fait d’un village à rue unique un tableau qui rivalise avec une métropole.';
+
 /** La copie de la salle. Aucun libellé de rareté : ils viennent de `RARITY_LABELS`. */
 export const RARETE = {
   eyebrow: 'Le barème',
   title: 'Les Raretés',
   subtitle:
-    'Pourquoi une commune est « Peu commune », pourquoi une rue peut valoir plus qu’une métropole : les six paliers, leurs seuils et les deux formules, tels que le serveur les applique.',
+    'Pourquoi une commune est « Peu commune », pourquoi une rue peut valoir plus qu’une métropole : les six paliers, leurs seuils et les deux formules.',
   tiers: {
     heading: 'Les six paliers',
     intro:
-      'Chaque case grattée tire d’abord une catégorie, puis un palier de rareté, puis une carte au hasard dans ce palier. Les six poids ci-dessous se partagent le tirage.',
+      'Chaque case grattée tire d’abord une catégorie, puis un palier de rareté, puis une carte au hasard dans ce palier. Les six poids se partagent le tirage.',
     columns: { rarity: 'Palier', weight: 'Poids de tirage' },
     total: 'Total',
-    totalNote:
-      'La somme des six paliers fait exactement 100 % : aucune part du tirage n’est perdue.',
   },
   commune: {
     heading: 'Une commune : sa population',
@@ -36,7 +38,7 @@ export const RARETE = {
   editions: {
     heading: 'Régions et départements : six éditions',
     intro:
-      'Une région et un département n’ont pas de rareté propre : le serveur tire le palier, puis une entité au hasard dans le référentiel, et la carte reçoit le score de ce palier. La même Guadeloupe peut donc tomber en Peu commune comme en Mythique, et sa valeur est celle de l’édition, pas du lieu.',
+      'Une région et un département n’ont pas de rareté propre : le tirage choisit d’abord un palier, puis un lieu, et la carte reçoit le score de ce palier. La même Guadeloupe peut donc tomber en Peu commune comme en Mythique, et sa valeur est celle de l’édition, pas du lieu.',
     columns: { edition: 'Édition', score: 'Score' },
     duplicate:
       'Posséder deux fois la même région dans deux éditions n’est pas un doublon, c’est deux cartes : le comptoir, le troc et l’Atelier les traitent comme deux objets distincts.',
@@ -62,8 +64,7 @@ export const RARETE = {
   inverted: {
     heading: 'La rareté inversée des rues',
     /** Repli si les deux exemples de référence disparaissaient du barème. */
-    fallback:
-      'Plus un nom de voie est rare, plus la carte qu’il donne vaut cher : c’est la rareté inversée des rues, et elle fait d’un village à rue unique un tableau qui rivalise avec une métropole.',
+    fallback: INVERTED_RULE,
   },
   // Pied de page public : la salle est indexable et doit ramener vers le reste
   // du site, sans quoi une page publique orpheline se crawle mal.
@@ -127,6 +128,6 @@ export function rueInvertedParagraph(singleCommuneScore: number, widespreadScore
   return [
     `Une rue qui n’existe que dans une seule commune vaut ${pointsLabel(singleCommuneScore)}, le sommet du barème.`,
     `La même voie, présente dans dix mille communes, n’en vaut plus que ${pointsLabel(widespreadScore)}.`,
-    'Plus un nom de voie est rare, plus la carte qu’il donne vaut cher : c’est la rareté inversée des rues, et elle fait d’un village à rue unique un tableau qui rivalise avec une métropole.',
+    INVERTED_RULE,
   ].join(' ');
 }

@@ -9,9 +9,7 @@
 export const NOT_FOUND = {
   eyebrow: 'Le cabinet',
   title: 'Cette salle n’existe pas',
-  subtitle:
-    'Le plan que vous avez suivi ne mène à aucune pièce du cabinet : la référence a été rangée ailleurs, ou le tiroir est vide.',
-  hint: 'Vérifiez l’adresse, ou revenez au cabinet pour reprendre la visite.',
+  subtitle: 'Le plan ne mène à aucune pièce du cabinet.',
   /**
    * Le retour mène à `/login` : Le Seuil pour un visiteur anonyme, le tableau de
    * bord pour un joueur déjà connecté. Le libellé est donc celui du cabinet, pas

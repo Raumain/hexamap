@@ -111,7 +111,7 @@ test('une demande d’ami allume la cloche, la lecture l’éteint', async ({ pa
     await unreadChip.click();
     await expect(unreadChip).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('listitem').filter({ hasText: description })).toHaveCount(0);
-    await expect(page.getByText('Aucun avis non lu pour le moment.')).toBeVisible();
+    await expect(page.getByText('Aucun avis non lu.')).toBeVisible();
   } finally {
     await other.close();
   }

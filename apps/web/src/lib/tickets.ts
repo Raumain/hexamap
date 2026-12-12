@@ -1,10 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 
 export const ticketQueryKey = ['tickets', 'current'] as const;
 export const collectionStatsQueryKey = ['collection', 'stats'] as const;
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 export function isApiErrorValue(value: unknown): value is { code: string; message: string } {
   return (

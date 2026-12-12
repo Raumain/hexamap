@@ -9,6 +9,7 @@ import { ScratchCell } from '../components/scratch-cell';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { Sheet } from '../components/ui/sheet';
+import { COLLECTION } from '../content/collection';
 import {
   CATEGORY_LABELS,
   lockedCellLabel,
@@ -265,7 +266,7 @@ function EnteteReleve({
 }) {
   return (
     <header className="space-y-3">
-      <p className="salon-eyebrow">Salle I · Le relevé</p>
+      <p className="salon-eyebrow">SALLE I · LE RELEVÉ</p>
       <h1
         className={
           titreCompact
@@ -273,7 +274,7 @@ function EnteteReleve({
             : 'font-display text-3xl text-vellum sm:text-4xl'
         }
       >
-        Le relevé topographique
+        {TICKET.title}
       </h1>
       <div className="brass-rule w-24" />
       {sousTitre ? (
@@ -366,7 +367,7 @@ function PanneauSolde({
           to="/collection"
           className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
         >
-          Consulter la collection
+          {COLLECTION.title}
         </Link>
         <Link
           to="/atlas"
@@ -578,9 +579,7 @@ function CarnetBord({ cells }: { cells: readonly TicketCell[] }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 font-mono text-[11px] text-vellum/55">
-          Aucune case relevée pour l’instant.
-        </p>
+        <p className="mt-2 font-mono text-[11px] text-vellum/55">Aucune case relevée.</p>
       )}
     </div>
   );

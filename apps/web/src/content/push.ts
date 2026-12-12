@@ -13,10 +13,9 @@ export const PUSH_ROOM = {
     'Ce navigateur ne sait pas recevoir de notifications. La Sonnette reste éteinte ; votre carnet, lui, se remplit normalement.',
   iosInstall:
     'Sur iPhone et iPad, la Sonnette ne fonctionne qu’une fois Hexamap installée sur l’écran d’accueil, avec iOS 16.4 ou plus récent.',
-  disabled:
-    'La Sonnette n’est pas configurée sur ce serveur : il n’y a rien à activer de votre côté.',
+  disabled: 'La Sonnette n’est pas disponible.',
   permissionDenied:
-    'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur, puis revenez ici.',
+    'Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur.',
 
   subscribed: 'La Sonnette est active sur ce navigateur.',
   notSubscribed: 'La Sonnette est éteinte sur ce navigateur.',

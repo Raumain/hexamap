@@ -4,7 +4,7 @@ import { db } from '../db';
 /**
  * Le titre servi pour une page géographique.
  *
- * Une page de région doit s'appeler « Finistère — les communes et leur rareté »,
+ * Une page de région doit s'appeler « Finistère — les communes et leur rareté — Hexamap »,
  * pas « Une région — Hexamap » : c'est la moitié de son intérêt. Le nom vit en
  * base, et `buildSeoHead` est synchrone — le descripteur est donc résolu **ici**,
  * avant l'injection, puis réutilisé.
@@ -70,8 +70,8 @@ async function loadIndex(): Promise<GeoIndex> {
 function regionPage(name: GeoName): SeoPageMeta {
   return {
     path: '/regions/:code',
-    title: `${name.nom} — les communes et leur rareté`,
-    description: `Les ${name.communes} communes de ${name.nom} classées par rareté, ses départements et ses lieux les plus cotés.`,
+    title: `${name.nom} — les communes et leur rareté — Hexamap`,
+    description: `${name.nom} — les ${name.communes} communes classées par rareté, et ses départements.`,
     indexable: true,
   };
 }
@@ -79,8 +79,8 @@ function regionPage(name: GeoName): SeoPageMeta {
 function departementPage(name: GeoName): SeoPageMeta {
   return {
     path: '/departements/:code',
-    title: `${name.nom} — les communes et leur rareté`,
-    description: `Les ${name.communes} communes du département ${name.nom} classées par rareté, et ses départements voisins.`,
+    title: `${name.nom} — les communes du département et leur rareté — Hexamap`,
+    description: `${name.nom} — les ${name.communes} communes du département classées par rareté, et ses départements voisins.`,
     indexable: true,
   };
 }

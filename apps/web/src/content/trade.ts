@@ -8,7 +8,7 @@ export const TROC = {
   propose: 'Proposer un troc',
   proposeHint:
     'Une carte contre une carte, sans un écu. La carte offerte et la carte demandée restent engagées jusqu’à la réponse.',
-  dialogTitle: 'Proposer un troc',
+  dialogTitle: 'Nouvelle proposition',
   changeRequested: 'Changer la carte demandée',
   summary: (requested: string, offered: string) => `« ${requested} » contre « ${offered} »`,
   submit: 'Envoyer la proposition',
@@ -23,7 +23,7 @@ export const TROC = {
     open: 'Proposer un troc',
     requestStepTitle: (pseudo: string) => `Choisissez une carte de ${pseudo} à demander.`,
     offerStepTitle: 'Choisissez maintenant la carte que vous mettez dans la balance.',
-    empty: 'Cet ami n’a aucune carte libre à échanger pour le moment.',
+    empty: 'Cet ami n’a aucune carte libre à échanger.',
   },
   picker: {
     searchLabel: 'Rechercher dans les cartes de l’ami',
@@ -38,15 +38,14 @@ export const TROC = {
     count: (shown: number, total: number) =>
       `${shown} ${shown === 1 ? 'carte' : 'cartes'} sur ${total}`,
     capped: (cap: number) =>
-      `Seules les ${cap.toLocaleString('fr-FR')} cartes les mieux classées sont proposées ; les suivantes ne sont pas accessibles depuis ce dialogue.`,
+      `Seules les ${cap.toLocaleString('fr-FR')} cartes les mieux classées sont proposées.`,
     noMatch: 'Aucune carte ne correspond à votre recherche.',
   },
   sectionTitle: 'Le Troc',
-  sectionBody:
-    'Les échanges en cours : ce qu’on vous propose, et ce que vous avez proposé. Une offre dure sept jours.',
+  sectionBody: 'Une offre dure sept jours.',
   receivedTitle: 'Offres reçues',
   sentTitle: 'Offres envoyées',
-  empty: 'Aucune offre d’échange pour le moment.',
+  empty: 'Aucune offre d’échange.',
   offerLabel: { received: 'Il propose', sent: 'Vous proposez' },
   requestLabel: { received: 'Il demande', sent: 'Vous demandez' },
   offerLine: (nom: string) => `« ${nom} »`,

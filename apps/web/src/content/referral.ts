@@ -24,8 +24,7 @@ export interface ReferralRulesInput {
 
 export const REFERRAL_ROOM = {
   title: 'Parrainage',
-  description:
-    'Invitez un joueur avec votre lien personnel. Chaque filleul qualifié vous rapporte des écus, et lui reçoit une charge bonus.',
+  description: 'Invitez un joueur avec votre lien personnel.',
 
   linkLabel: 'Votre lien d’invitation',
   copy: 'Copier le lien',
@@ -43,7 +42,7 @@ export const REFERRAL_ROOM = {
     invited: (count: number): string => plural(count, 'filleul invité', 'filleuls invités'),
     qualified: (count: number): string => plural(count, 'filleul qualifié', 'filleuls qualifiés'),
     rewardedMonth: (rewarded: number, cap: number): string =>
-      `${plural(rewarded, 'prime', 'primes')} sur ${formatCount(cap)} ce mois-ci`,
+      `${plural(rewarded, 'prime', 'primes')} sur ${formatCount(cap)}`,
   },
 
   rulesTitle: 'Les règles',
@@ -56,8 +55,7 @@ export const REFERRAL_ROOM = {
 
   payoutsPaused:
     'Les primes de parrainage sont momentanément suspendues. Vos filleuls déjà qualifiés et vos acquis restent enregistrés.',
-  noQualifiedYet:
-    'Aucun filleul qualifié pour l’instant : il faut qu’un filleul ait graté ses premiers tickets.',
+  noQualifiedYet: 'Aucun filleul qualifié.',
 
   registerInvite:
     'Vous arrivez par une invitation : elle sera rattachée à votre compte dès l’inscription.',

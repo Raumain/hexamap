@@ -238,10 +238,6 @@ function Synergy() {
               </li>
             ))}
           </ul>
-
-          <p className="mt-6 border-l border-brass/30 pl-4 text-[13px] leading-relaxed text-vellum/55">
-            {HOME_PAGE.synergyNote}
-          </p>
         </div>
 
         <dl className="self-start rounded-sheet border border-veil bg-cabinet-sunk">

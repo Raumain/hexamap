@@ -7,6 +7,8 @@ import { FormError } from '../components/form-error';
 import { Card } from '../components/ui/Card';
 import { PlayerName } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { COLLECTION } from '../content/collection';
+import { SESSION } from '../content/session';
 import { CHARGES, scrapesLabel, TICKET } from '../content/tickets';
 import { accountProfileQueryOptions } from '../lib/account';
 import { chargesQueryKey, chargesQueryOptions } from '../lib/charges';
@@ -89,7 +91,7 @@ function DashboardPage() {
   if (session.status === 'loading') {
     return (
       <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
-        Chargement de votre session…
+        {SESSION.loading}
       </p>
     );
   }
@@ -109,20 +111,14 @@ function DashboardPage() {
       <header>
         <p className="salon-eyebrow">SALLE I · LE RELEVÉ</p>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          Le relevé topographique
+          {TICKET.title}
         </h1>
         <div className="brass-rule mt-5 w-24" />
       </header>
 
       <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
-          <p className="max-w-xl text-[15px] leading-relaxed text-vellum/75">
-            Chaque bordereau porte seize cases de carbone et quatre coups de grattoir : sous la
-            poussière, une pépite, deux lieux jumelés et dix routes communales. Grattez, et le
-            relevé prend forme — un département, une commune, une rue, bientôt une planche à
-            épingler dans votre cadastre.
-          </p>
-          <h2 className="mt-5 font-display text-lg italic text-vellum/80">
+          <h2 className="font-display text-lg italic text-vellum/80">
             Bienvenue,{' '}
             <PlayerName
               pseudo={user.pseudo ?? user.name}
@@ -138,14 +134,14 @@ function DashboardPage() {
               to="/collection"
               className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
-              Consulter le cadastre
+              {COLLECTION.title}
             </Link>
             <Link
               to="/atlas"
               search={{}}
               className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
-              Voir mon atlas
+              {TICKET.atlasLink}
             </Link>
           </div>
         </div>
@@ -252,12 +248,8 @@ function NoActiveTicketPanel({
         />
       )}
       <div>
-        <p className="text-[15px] leading-relaxed text-vellum/75">
-          Aucun ticket actif pour le moment.
-        </p>
-        <p className="mt-1 font-mono text-[11px] text-vellum/65">
-          Grattez pour découvrir vos cartes.
-        </p>
+        <p className="text-[15px] leading-relaxed text-vellum/75">{TICKET.emptyTitle}</p>
+        <p className="mt-1 font-mono text-[11px] text-vellum/65">{TICKET.emptyDescription}</p>
         {error ? (
           <div className="mt-3">
             <FormError message={error.message} />

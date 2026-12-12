@@ -1,11 +1,11 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
 export const atelierQueryKey = ['atelier', 'groups'] as const;
 
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 const UNREACHABLE_MESSAGE = 'Le cabinet n’a pas répondu. Réessayez.';
 
 class AtelierApiError extends Error {

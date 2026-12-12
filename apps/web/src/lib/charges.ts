@@ -1,9 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 
 export const chargesQueryKey = ['charges'] as const;
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 function isApiErrorValue(value: unknown): value is { code: string; message: string } {
   return (

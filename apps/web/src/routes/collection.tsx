@@ -38,7 +38,6 @@ import {
   COLLECTION_FILTERS,
   COLLECTION_SORT,
   codePostalLabel,
-  collectionGroupsLabel,
   collectionTotalLabel,
   exemplairesCountLabel,
 } from '../content/collection';
@@ -412,9 +411,6 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
         <div className="space-y-4">
           <CollectionFiltersPanel
             filters={filters}
-            total={total}
-            visibleCount={visible.length}
-            groupCount={groups.length}
             isDesktop={isDesktop}
             onCommit={commitFilters}
           />
@@ -445,21 +441,11 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
 
 interface CollectionFiltersPanelProps {
   filters: CollectionFilters;
-  total: number;
-  visibleCount: number;
-  groupCount: number;
   isDesktop: boolean;
   onCommit: CommitFilters;
 }
 
-function CollectionFiltersPanel({
-  filters,
-  total,
-  visibleCount,
-  groupCount,
-  isDesktop,
-  onCommit,
-}: CollectionFiltersPanelProps) {
+function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFiltersPanelProps) {
   const [pending, setPending] = useState(filters.q);
   // Ce que nous avons nous-mêmes écrit dans l'URL : réaligner la saisie sur tout `q`
   // validé écraserait une frappe tapée pendant la fenêtre entre le minuteur et
@@ -488,9 +474,6 @@ function CollectionFiltersPanel({
 
   return (
     <div className="space-y-3">
-      <p aria-live="polite" className="font-mono text-[11px] text-vellum/60">
-        {collectionGroupsLabel(visibleCount, groupCount, total)}
-      </p>
       <details open={isDesktop} className="rounded-sheet border border-veil bg-cabinet-raised">
         <summary className="cursor-pointer px-4 py-3 font-mono text-[10px] uppercase tracking-[0.18em] text-brass md:px-5">
           {COLLECTION_FILTERS.summary}

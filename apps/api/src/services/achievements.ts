@@ -283,7 +283,7 @@ function projectAchievements(
     key: achievement.key,
     family: achievement.family,
     label: achievement.label,
-    description: achievement.description,
+    description: achievement.description ?? '',
     payout: achievement.payout,
     threshold: achievement.threshold,
     progress: metrics[achievement.metric],

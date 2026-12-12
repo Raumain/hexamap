@@ -1,5 +1,6 @@
 import type { Rarity } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
+import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
@@ -55,8 +56,6 @@ export interface GeoDepartmentDetail {
   topCommunes: GeoCommune[];
   neighbours: Array<{ code: string; nom: string }>;
 }
-
-const FALLBACK_MESSAGE = 'Une erreur est survenue. Réessayez.';
 
 function messageOf(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'value' in error) {

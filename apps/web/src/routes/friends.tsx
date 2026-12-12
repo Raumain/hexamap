@@ -190,7 +190,6 @@ function FriendsBody() {
             onChange={(event) => setPseudo(event.target.value)}
             maxLength={24}
             autoComplete="off"
-            placeholder={FRIENDS.search.placeholder}
             className="h-11 w-full flex-1 rounded-[2px] border border-veil bg-cabinet-sunk/60 px-3 font-display text-[15px] text-vellum placeholder:text-vellum/40 focus-visible:border-brass/60 focus-visible:outline-none"
           />
           <button type="submit" disabled={busy} className={PRIMARY_ACTION}>

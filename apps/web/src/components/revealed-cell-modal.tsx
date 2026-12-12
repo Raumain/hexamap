@@ -76,7 +76,7 @@ export function RevealedCellModal({ cell, onClose }: RevealedCellModalProps) {
             <path d={PANEL_CONTENT[kind].icon} />
           </svg>
           <p className="mt-4 text-sm leading-relaxed text-vellum/80">
-            {PANEL_CONTENT[kind].detail}
+            {PANEL_CONTENT[kind].description}
           </p>
         </>
       ) : isCardKind(kind) && card ? (

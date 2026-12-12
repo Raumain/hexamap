@@ -60,11 +60,6 @@ function searchBox(page: Page): Locator {
   return page.getByRole('searchbox', { name: SEARCH_NAME });
 }
 
-/** La ligne de compte des cartes filtrées : un `<p aria-live="polite">`. */
-function counterLine(page: Page): Locator {
-  return page.locator('p[aria-live="polite"]');
-}
-
 test("cadastre — un lien profond se restaure à l'identique", async ({ page }) => {
   await page.goto('/collection?rarete=EPIQUE,RARE&categorie=RUE,COMMUNE');
 
@@ -437,9 +432,6 @@ test.describe('cadastre — exemplaires multiples', () => {
         name: /Commune E2E MYTHIQUE 0/,
       });
       await expect(editions).toHaveCount(2);
-
-      // Le compteur dit ce qu'il compte : des groupes, pas des lignes brutes.
-      await expect(counterLine(page)).toContainText('groupe');
 
       // Le Cartel d'un représentant annonce ses trois exemplaires.
       const cards = await collectionCards(page);

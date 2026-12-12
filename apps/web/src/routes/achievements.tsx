@@ -209,9 +209,11 @@ function AchievementCard({ achievement }: { achievement: AchievementView }) {
         </span>
       </div>
 
-      <p className="mt-2 max-w-prose text-sm leading-relaxed text-vellum/70">
-        {achievement.description}
-      </p>
+      {achievement.description ? (
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-vellum/70">
+          {achievement.description}
+        </p>
+      ) : null}
 
       <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-veil pt-3">
         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">

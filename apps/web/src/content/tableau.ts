@@ -1,5 +1,6 @@
 import type { TableauSlot } from '@hexamap/shared';
 import { TABLEAU_CANDIDATE_LINKS, TABLEAU_LINK_LABELS, TABLEAU_LINK_SLOTS } from '@hexamap/shared';
+import { SESSION } from './session';
 
 const multiplierFormatter = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 1,
@@ -11,7 +12,7 @@ export const TABLEAU = {
   title: 'Constructeur de combos',
   subtitle:
     'Assemblez une région, un département, une commune et une rue pour débloquer un multiplicateur de score.',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   loading: 'Chargement de votre collection…',
   retry: 'Réessayer',
   collectionError: 'Impossible de charger votre collection.',
@@ -32,7 +33,7 @@ export const TABLEAU = {
   linksTitle: 'Liens géographiques',
   scoreTitle: 'Détail du score',
   subTotal: 'Sous-total',
-  multiplierLine: 'Multiplicateur',
+  multiplierLine: 'Multiplicateur d’alignement',
   totalLine: 'Total',
   incompleteHint: 'Complétez les 4 emplacements pour connaître le score final.',
   nameLabel: 'Nom du tableau (optionnel)',
@@ -40,7 +41,6 @@ export const TABLEAU = {
   save: 'Enregistrer le tableau',
   update: 'Enregistrer les modifications',
   recalculating: 'Recalcul…',
-  successEyebrow: 'Tableau enregistré',
   successTitle: 'Votre tableau est prêt !',
   createAnother: 'Créer un autre tableau',
   editingEyebrow: 'Tableau existant',
@@ -132,15 +132,14 @@ export function removeCardAria(cardName: string): string {
 }
 
 export const TABLEAUX_LIST = {
-  eyebrow: 'Mes tableaux',
   title: 'Mes tableaux',
   subtitle:
     'Retrouvez tous vos combos régionaux et comparez leurs scores, multiplicateurs et dates.',
-  loadingSession: 'Chargement de votre session…',
+  loadingSession: SESSION.loading,
   loading: 'Chargement de vos tableaux…',
   retry: 'Réessayer',
-  emptyTitle: 'Aucun tableau pour le moment.',
-  emptyDescription: 'Assemblez votre premier combo pour le retrouver ici.',
+  emptyTitle: 'Aucun tableau.',
+  emptyDescription: 'Assemblez votre premier combo.',
   create: 'Créer un tableau',
   viewBuilder: 'Voir le constructeur',
   viewList: 'Voir mes tableaux',
