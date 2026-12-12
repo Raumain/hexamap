@@ -150,6 +150,7 @@ export interface AccountExport {
     score: number;
     acquiredAt: string;
     source: string;
+    kind: string;
   }[];
   friendships: {
     requesterId: string;
@@ -213,7 +214,16 @@ export async function buildAccountExport(userId: string): Promise<AccountExport>
             .executeTakeFirst(),
           trx
             .selectFrom('user_cards')
-            .select(['id', 'category', 'ref_code', 'rarity', 'score', 'acquired_at', 'source'])
+            .select([
+              'id',
+              'category',
+              'ref_code',
+              'rarity',
+              'score',
+              'acquired_at',
+              'source',
+              'kind',
+            ])
             .where('user_id', '=', userId)
             .orderBy('acquired_at', 'asc')
             .execute(),
@@ -276,6 +286,7 @@ export async function buildAccountExport(userId: string): Promise<AccountExport>
       score: card.score,
       acquiredAt: card.acquired_at.toISOString(),
       source: card.source,
+      kind: card.kind,
     })),
     tableaux: tableaux.map((tableau) => ({
       id: tableau.id,

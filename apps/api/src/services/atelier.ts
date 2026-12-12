@@ -684,6 +684,7 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
           consumed.map((copy) => copy.score),
         ),
         source: 'CRAFT',
+        kind: 'CRAFT',
       })
       .returningAll()
       .executeTakeFirstOrThrow();

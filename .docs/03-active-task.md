@@ -4,25 +4,15 @@
 
 ---
 
-# Tâche en cours — Copie : retrait du syndrome LLM
+# Tâche en cours — Exemplaires : meilleur score, vente explicite, origine du score
 
-Statut : **PR draft #138 ouverte, 1 036 specs vertes, relecture passée**. Lots 1 à 3
-(sur-titres, 37 descriptions de médailles, méta-commentaires, remplissage, vocabulaire serveur,
-doublons, chaînes utilitaires) sur ~69 fichiers. Reste : vérification navigateur.
-Détail : `.docs/08-journal.md`.
-
----
-
-# Tâche en cours — Guichet — classement et avis détaillés
-
-Statut : **terminée, gate verte, relecture passée, vérification navigateur en attente**.
-Familles (`SOCIAL`/`MARKET`/`TRADE`/`REWARD`) et charge utile de vente enrichie (`cardName`,
-`rarity`, `sellerPseudo`). Filtres famille et non-lues **appliqués côté serveur** :
-`GET /notifications` porte `family` et `unread`, la pagination keyset reste cohérente dans la
-liste filtrée et chaque filtre a sa clé de requête. Vérité : `packages/shared/src/notifications.ts`,
-`apps/api/src/routes/notifications.ts`, `.docs/02-database.md` §4.10. Front :
-`apps/web/src/routes/guichet.tsx`, `apps/web/src/content/guichet.ts` ; spec
-`packages/spec/src/notifications.spec.ts`.
+Statut : **implémentée, gate verte, vérification navigateur en attente**. Branche
+`feat/exemplaires-origine`. Le représentant d'un groupe d'exemplaires est le **meilleur score**
+(égalité → plus récent ; sans score → plus récent) et la vente passe par un exemplaire
+**explicitement choisi**. Nouvelle colonne `user_cards.kind` (`BASE` / `RENOVATED` / `CRAFT` /
+`UNKNOWN`), immuable, préservée à la revente ; migration `0029_user_card_kind`. Vérité :
+`packages/shared/src/exemplaires.ts`, `.docs/02-database.md` §4.2 ; specs `exemplaires*.spec.ts`,
+`card-kind*.spec.ts`.
 
 ---
 

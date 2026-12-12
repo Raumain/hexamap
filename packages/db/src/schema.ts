@@ -7,6 +7,13 @@ export type TicketStatus = 'ACTIVE' | 'EXHAUSTED' | 'EXPIRED';
 export type MarketStatus = 'OPEN' | 'SOLD' | 'CANCELLED';
 export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
 
+/**
+ * L'origine du score d'une carte possédée — orthogonal à `CardSource`.
+ * `UNKNOWN` n'existe que pour les lignes historiques dont l'origine est
+ * indémontrable ; aucune route ne l'écrit à l'insertion.
+ */
+export type CardKind = 'BASE' | 'RENOVATED' | 'CRAFT' | 'UNKNOWN';
+
 /** Les trois niveaux porteurs d'une chronique de lieu (`0028_chroniques`). */
 export type ChroniqueRefType = 'REGION' | 'DEPARTEMENT' | 'COMMUNE';
 
@@ -76,6 +83,7 @@ export interface UserCardTable {
   acquired_at: Generated<Date>;
   source: Generated<CardSource>;
   locked: Generated<boolean>;
+  kind: Generated<CardKind>;
 }
 
 export interface TicketTable {

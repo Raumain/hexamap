@@ -145,6 +145,7 @@ async function insertCard(
   category: Category,
   score: number,
   locked = false,
+  kind: 'BASE' | 'RENOVATED' | 'CRAFT' | 'UNKNOWN' = 'BASE',
 ): Promise<string> {
   const row = await db
     .insertInto('user_cards')
@@ -155,6 +156,7 @@ async function insertCard(
       rarity: 'COMMUNE',
       score,
       locked,
+      kind,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -180,10 +182,11 @@ async function readCard(cardId: string): Promise<{
   user_id: string;
   locked: boolean;
   source: string;
+  kind: string;
 }> {
   return db
     .selectFrom('user_cards')
-    .select(['id', 'user_id', 'locked', 'source'])
+    .select(['id', 'user_id', 'locked', 'source', 'kind'])
     .where('id', '=', cardId)
     .executeTakeFirstOrThrow();
 }
@@ -422,7 +425,7 @@ describe('Phase 9 — marché V1 (GDD §3.D / architecture §4.2)', () => {
     const buyer = await signUp();
     await setBalance(buyer.userId, 500);
     await setBalance(seller.userId, 0);
-    const cardId = await insertCard(seller.userId, 'REGION', 200);
+    const cardId = await insertCard(seller.userId, 'REGION', 200, false, 'RENOVATED');
     const listingId = await listingIdFromResponse(await postListing(seller.cookie, cardId, 120));
 
     const res = await buy(buyer.cookie, listingId);
@@ -458,6 +461,8 @@ describe('Phase 9 — marché V1 (GDD §3.D / architecture §4.2)', () => {
     expect(card.user_id).toBe(buyer.userId);
     expect(card.locked).toBe(false);
     expect(card.source).toBe('MARKET');
+    // La vente change le canal, jamais l'origine du score (§4.2).
+    expect(card.kind).toBe('RENOVATED');
 
     const listing = await readListing(listingId);
     expect(listing.status).toBe('SOLD');

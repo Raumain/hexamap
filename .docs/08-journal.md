@@ -7193,3 +7193,42 @@ La liste est virtualisée, pas paginée : « N cartes affichées sur M cartes ·
 filtres disparaissent, le helper e2e `counterLine` et son assertion aussi. L'`aria-live` qui
 annonçait le nombre filtré part avec la ligne : à rétablir en `sr-only` si l'annonce lecteur
 d'écran est jugée nécessaire.
+
+## 2026-12-12 — Exemplaires : meilleur score, vente explicite, origine du score
+
+### Le problème
+
+La vignette de collection montrait « une carte, 3 exemplaires, un score » sans dire quel
+exemplaire portait ce score. `groupExemplaires` retenait le plus récent, et `ExemplaireEntry`
+n'avait même pas de `score`. À la vente, la fiche envoyait `card.id` du représentant : on pouvait
+vendre un autre exemplaire que celui regardé. Enfin, une carte rénovée et une carte de base
+étaient indistinguables : `source` est écrasé à `MARKET` à l'achat et le score seul est ambigu.
+
+### Ce qui a changé
+
+- `groupExemplaires` : représentant = **meilleur score** ; égalité → le plus récent ; sans score
+  → le plus récent. `score` ajouté à `ExemplaireEntry`. Contrat modifié dans
+  `packages/spec/src/exemplaires.spec.ts`.
+- Fiche carte : section « Exemplaires (N) » (score, origine, date, « En vente »), vente liée à un
+  exemplaire choisi ; la carte consultée reste toujours candidate. Plus de repli sur
+  `exemplaires[0]`.
+- `user_cards.kind` : `BASE` / `RENOVATED` / `CRAFT` / `UNKNOWN`, immuable, `default 'BASE'`,
+  migration `0029_user_card_kind`. L'octroi pose `RENOVATED` si `renovationBonus > 0`, l'Atelier
+  `CRAFT`, la vente ne touche pas `kind`. Backfill au mieux : `CRAFT` exact, `TICKET`/`REWARD`
+  rénovée si la rareté dépasse le référentiel, `MARKET` ambigu → `UNKNOWN`, référence absente →
+  `UNKNOWN`.
+- API `GET /cards` et `/cards/:id` exposent `kind` ; badge « Base / Rénovée / Fondue / Origine
+  inconnue » sur le cartel et chaque exemplaire.
+
+### Vérification
+
+- `bun run gate` : 1 042 specs + 2 de charge, 0 échec.
+- `ci:check` dans Docker : 6/6 vert.
+- Migration appliquée sur base vierge (29 migrations), contrainte `kind` vérifiée (23514).
+- Vérification navigateur non faite : aucun navigateur dans la session.
+
+### Reste ouvert
+
+- `collection.tsx` n'affiche pas `kind` : un groupe peut mélanger base, rénovée et fondue, et un
+  badge de groupe mentirait.
+- Les cartes `MARKET` historiques restent « Origine inconnue ».

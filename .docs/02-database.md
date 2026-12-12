@@ -213,7 +213,9 @@ create table user_cards (
   acquired_at timestamptz not null default now(),
   source text not null default 'TICKET'
     check (source in ('TICKET', 'MARKET', 'REWARD', 'CRAFT')),
-  locked boolean not null default false
+  locked boolean not null default false,
+  kind text not null default 'BASE'
+    check (kind in ('BASE', 'RENOVATED', 'CRAFT', 'UNKNOWN'))
 );
 
 create index user_cards_owner_idx on user_cards (user_id, category);
@@ -223,6 +225,16 @@ create index user_cards_ref_idx on user_cards (category, ref_code);
 `ref_code` contient : le code région, le code département, le code INSEE de la commune, ou l'identifiant `ref_odonymes.id` sérialisé en texte.
 
 `score` est figé à l'insertion. Pour une COMMUNE ou une RUE **rénovée** (panneau RENOVATION, rareté élevée d'un palier), il vaut `score_base + différentiel du barème d'édition` — `renovationBonus` de `packages/shared/src/scoring.ts`, sans plafond (`.docs/01-architecture.md` §2.4). Pour une REGION ou un DEPARTEMENT, il vaut `EDITION_SCORE[palier]` (plus le bonus de population d'un département) : leur édition porte déjà le score, la rénovation n'ajoute donc aucun différentiel.
+
+`kind` est l'**origine du score** ; `source` est le canal d'acquisition. Les deux sont
+orthogonaux et aucun ne se déduit de l'autre. `kind` vaut `BASE` (score de base), `RENOVATED`
+(bonus de rénovation appliqué), `CRAFT` (produit par L'Atelier) ou `UNKNOWN` (origine
+indémontrable, lignes historiques seules). Il est **posé à l'insertion et jamais réécrit** : la
+vente change `source`, pas `kind`, et une carte rénovée vendue au marché reste `RENOVATED`. Le
+rattrapage de `0029` ne prouve `RENOVATED` que pour une commune ou une rue dont la rareté dépasse
+celle de la référence et dont `source` vaut `TICKET` ou `REWARD` ; une carte de même profil venue
+du marché, ou sans ligne référentielle, reste `UNKNOWN` — aucun mensonge. Une région ou un
+département, que la rénovation ne touche jamais, vaut toujours `BASE`.
 
 `source = 'CRAFT'` appartient à L'Atelier. **La surface a été retirée du produit le 2026-11-25** :
 L'Atelier est reporté à la v3 (voir `.docs/03-active-task.md`), donc **aucune route livrée n'écrit

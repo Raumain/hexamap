@@ -270,6 +270,7 @@ async function revealCard(
     run.userId,
     { category: target.card.category, ref_code: target.card.ref_code, rarity },
     meta.score,
+    meta.kind,
   );
   await run.trx
     .insertInto('ticket_reveals')

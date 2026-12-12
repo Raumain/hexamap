@@ -28,6 +28,14 @@ const categorySchema = t.Union([
   t.Literal('RUE'),
 ]);
 
+/** Origine du score, orthogonale à `source` (§4.2). `UNKNOWN` n'est écrit que par le rattrapage. */
+const kindSchema = t.Union([
+  t.Literal('BASE'),
+  t.Literal('RENOVATED'),
+  t.Literal('CRAFT'),
+  t.Literal('UNKNOWN'),
+]);
+
 export const badgeSchema = t.Object(
   {
     key: t.Union([t.Literal('OR'), t.Literal('ARGENT'), t.Literal('BRONZE')]),
@@ -56,6 +64,7 @@ const cardSchema = t.Object(
       t.Literal('REWARD'),
       t.Literal('CRAFT'),
     ]),
+    kind: kindSchema,
     locked: t.Boolean(),
     badge: t.Union([badgeSchema, t.Null()]),
   },
@@ -194,6 +203,7 @@ const cardDetailSchema = t.Object(
           t.Literal('REWARD'),
           t.Literal('CRAFT'),
         ]),
+        kind: kindSchema,
         locked: t.Boolean(),
         blasonUrl: t.Union([t.String(), t.Null()]),
         blasonCredit: t.Union([t.String(), t.Null()]),
@@ -245,6 +255,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           'score',
           'acquired_at',
           'source',
+          'kind',
           'locked',
         ])
         .orderBy('acquired_at', 'desc')
@@ -279,6 +290,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           score: r.score,
           acquiredAt: r.acquired_at.toISOString(),
           source: r.source,
+          kind: r.kind,
           locked: r.locked,
           badge: badges.get(r.id) ?? null,
         };
@@ -354,6 +366,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           'score',
           'acquired_at',
           'source',
+          'kind',
           'locked',
         ])
         .where('id', '=', params.id)
@@ -422,6 +435,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           score: card.score,
           acquiredAt: card.acquired_at.toISOString(),
           source: card.source,
+          kind: card.kind,
           locked: card.locked,
           blasonUrl: asset?.blasonUrl ?? null,
           blasonCredit: asset?.blasonCredit ?? null,
