@@ -4462,7 +4462,7 @@ nouvelle, `packages/spec`, `packages/db` et `packages/shared` intacts. Aucun com
 À 390 px, une planche doit rester une planche. La case grattée rend la carte **entière**, plus la
 variante `decorative` : la gravure porte elle-même son en-tête, son nom, son sceau de rareté et son
 score, et c'est la largeur de la case qui la dimensionne. Un bandeau de 16 px, au-dessus d'elle et
-dans la case, garde `Jumelé` et la distance de Manhattan hors de l'illustration. Le registre du
+dans la case, garde `Jumelé` et la distance de pas hors de l'illustration. Le registre du
 Cadastre agrandit sa planche au lieu de la comprimer, et la charge utile de révélation gagne le
 blason que la case ne transmettait pas. À domaine, schéma et contrats d'API constants : aucune
 migration, aucune dépendance nouvelle.
@@ -4493,10 +4493,10 @@ migration, aucune dépendance nouvelle.
       posée en `h-auto w-full` dans un conteneur `flex-1` : c'est la largeur de la case qui la
       dimensionne.
 - [x] Un **bandeau de 16 px** (`h-4`) surmonte la planche, à l'intérieur de la case : marque
-      `Jumelé` à gauche sur les cases `TWIN`, distance de Manhattan à droite, les deux en
+      `Jumelé` à gauche sur les cases `TWIN`, distance de pas à droite, les deux en
       `text-[10px]`. Rien ne recouvre plus la gravure.
 - [x] La grille du ticket **reste `grid-cols-4` à toute largeur** : quatre colonnes sont la
-      géométrie du domaine (`index = ligne * 4 + colonne`), dont dépend la distance de Manhattan
+      géométrie du domaine (`index = ligne * 4 + colonne`), dont dépend la distance de pas
       annoncée par la pastille. Ce sont les cases qui gagnent de la hauteur, pas la grille qui perd
       une colonne : `ScratchCell`, `LockedCell`, case révélée et placeholders de chargement
       partagent `aspect-[3/5]` — aucune ligne irrégulière.
@@ -4558,7 +4558,7 @@ plancher structurel de 41 px de texte, plus un écu de Département de 46 px : l
 
 **Ce qui a été fait.** La case grattée ne rend plus une planche porteuse de texte : elle monte la
 miniature `decorative` existante (`aria-hidden`, `aspect-[4/5]`, hauteur bornée à `w-auto`), la
-distance de Manhattan en pastille absolue de coin, et une légende **hors** de `article.exhibit` —
+distance de pas en pastille absolue de coin, et une légende **hors** de `article.exhibit` —
 nom en `text-[10px]` avec `line-clamp-2`, blason de 14 px quand il existe, `RaritySeal`
 (`size={16}`), marque `Jumelé`, score en `text-[10px]` et `tabular-nums`. La grille du ticket
 **reste `grid-cols-4` à toute largeur**, et les trois sortes de cases passent de `aspect-[4/5]` à
@@ -4619,7 +4619,7 @@ spécifications** et **11 fichiers**.
 
 **La faute.** L'entrée précédente célébrait un tableau en trois colonnes sous `sm`. C'était une
 erreur : le ticket est un plateau 4 × 4 (`index = ligne * 4 + colonne`) et la pastille de coin
-annonce la distance de Manhattan calculée sur cette géométrie. À 390 px, le tableau se rendait
+annonce la distance de pas calculée sur cette géométrie. À 390 px, le tableau se rendait
 3 + 3 + 3 + 3 + 3 + 1, et trois colonnes visibles valent quatre colonnes logiques : la pastille
 décrivait un plateau que le joueur ne voyait pas.
 
@@ -4666,7 +4666,7 @@ la carte s'écrasait. Rendre la case à sa planche rend à la carte sa proportio
 la planche entière, en `h-auto w-full` dans un conteneur `flex-1`. La planche est dimensionnée par
 sa largeur, jamais par sa hauteur — un `h-full` accompagné d'un `aspect-[5/7]` produisait une
 planche de 70 px dans une boîte de 66 px, et `flex-shrink` cassait le rapport. Un bandeau de 16 px
-reste au-dessus d'elle, dans la case : `Jumelé` à gauche, distance de Manhattan à droite, les deux
+reste au-dessus d'elle, dans la case : `Jumelé` à gauche, distance de pas à droite, les deux
 en 10 px. Les trois sortes de cases et les placeholders de chargement partagent `aspect-[3/5]`, et
 la grille reste `grid-cols-4` à toute largeur.
 

@@ -172,7 +172,7 @@ Règles d'implémentation (Phase 8) :
   - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (+1 palier de rareté **et le gain de score du palier (§2.4)** à la prochaine carte découverte).
   - **10 Routes communales** : cartes Commune ou Inhabituelle.
 - **1 case standard est pré-grattée gratuitement** à l'ouverture, avec son panneau kilométrique.
-- Chaque case révélée affiche la distance de Manhattan jusqu'à la Pépite : `|L1-L2| + |C1-C2|`.
+- Chaque case révélée affiche la distance de pas jusqu'à la Pépite : `|L1-L2| + |C1-C2|`.
 - **Anti-triche** : le serveur ne transmet jamais la position de la Pépite ni le contenu des cases non révélées.
 - **Tolérance aux référentiels incomplets** : un palier de rareté vide ne bloque jamais la génération. Une commune ou une rue est alors tirée dans le palier voisin le plus proche (palier plus bas prioritaire) et porte la rareté réelle de la ligne référentielle, donc un score cohérent. Les jumelés sont cherchés de la commune jusqu'au national, puis complétés par un vivier national. `REFERENCE_DATA_MISSING` reste réservé au cas où le référentiel ne contient aucun candidat pour la catégorie demandée.
 - **Rythme de grattage — le carnet de charges.** Un compte ne génère pas un ticket à la demande : il dépense une **charge**. `SCRATCH_CHARGE_CAP = 6`, `SCRATCH_REGEN_MS = 1 200 000` (20 min) et `SCRATCH_START_CHARGES = 6` vivent dans `game_config` (§4.1 de `.docs/02-database.md`) : aucune constante en dur, aucun `CHECK` sur le plafond. Une charge se régénère tant que le solde est sous le plafond ; **au plafond la régénération est suspendue** — rien ne s'accumule, rien n'est perdu. Un compte neuf démarre **au plafond**, jamais à 1 : la première session doit produire un vrai ticket, et la médaille « premier ticket gratté » doit frapper sur un objet réel.
@@ -566,9 +566,9 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   **entière**, qui porte sa propre lecture — en-tête, nom, pied, sceau de rareté et score —, posée
   en `h-auto w-full` : c'est la largeur de la case qui la dimensionne. Un **bandeau de 16 px**,
   à l'intérieur de la case et au-dessus de la planche, garde la marque `Jumelé` et la distance de
-  Manhattan hors de la gravure. Le tableau du ticket se montre **`grid-cols-4` à toute largeur**,
+  pas hors de la gravure. Le tableau du ticket se montre **`grid-cols-4` à toute largeur**,
   avec des cases en **`aspect-[3/5]`** : le nombre de colonnes est la géométrie du domaine
-  (`index = ligne * 4 + colonne`) dont dépend la pastille de distance de Manhattan, donc jamais
+  (`index = ligne * 4 + colonne`) dont dépend la pastille de distance de pas, donc jamais
   une décision responsive ; `packages/e2e` assert quatre colonnes distinctes et quatre lignes
   distinctes. Aucun texte visible ne descend sous **10 px**. Sous
   `@container (max-width: 110px)`, la classe `.plate-optional` efface tout ce qui n'est pas la

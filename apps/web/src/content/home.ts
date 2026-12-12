@@ -59,7 +59,7 @@ export const HOME_PAGE = {
     },
     {
       title: 'La Pépite',
-      body: 'Une carte garantie Rare ou mieux dort sous la grille. Chaque case révélée annonce la distance de Manhattan qui vous en sépare.',
+      body: 'Une carte garantie Rare ou mieux dort sous la grille. Chaque case révélée annonce la distance de pas qui vous en sépare.',
     },
     {
       title: 'Les Panneaux',

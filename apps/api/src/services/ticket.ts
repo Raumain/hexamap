@@ -89,8 +89,8 @@ const TWIN_RARITIES: Rarity[] = ['INHABITUELLE', 'RARE'];
 const CARD_CATEGORIES: Category[] = ['COMMUNE', 'RUE'];
 const CARD_RARITIES: Rarity[] = ['COMMUNE', 'INHABITUELLE'];
 
-/** Distance de Manhattan entre deux indices d'une grille 4×4. */
-export function manhattanDistance(a: number, b: number): number {
+/** Distance de pas entre deux indices d'une grille 4×4. */
+export function pasDistance(a: number, b: number): number {
   return Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) + Math.abs((a % 4) - (b % 4));
 }
 
@@ -682,7 +682,7 @@ export async function generateTicket(
       card_ref_code: cell.card.ref_code,
       card_rarity: cell.card.rarity,
       card_category: cell.card.category,
-      distance: manhattanDistance(cardIndex, treasureIndex),
+      distance: pasDistance(cardIndex, treasureIndex),
     })
     .execute();
 

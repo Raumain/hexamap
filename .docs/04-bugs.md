@@ -488,8 +488,8 @@ plus un écu de 46 px selon la catégorie.
 ### Correction proposée
 
 1. **Agrandir la planche dans la case grattée** : trois colonnes sous `sm` (piste écartée, voir
-   le correctif : elle découple la grille affichée de la distance de Manhattan), et déplacer
-   la distance de Manhattan dans une pastille absolue en coin plutôt que sur une ligne
+   le correctif : elle découple la grille affichée de la distance de pas), et déplacer
+   la distance de pas dans une pastille absolue en coin plutôt que sur une ligne
    réservée. Le budget tactile de 44 px reste tenu.
 2. **Un vrai gabarit miniature.** `card-shell.ts` accepte déjà `decorative` (art seul,
    `aspect-[4/5]`), mais aucun appelant ne l'utilise. Rendre, dans la case et dans le
@@ -512,7 +512,7 @@ ne doit jamais reposer sur la seule couleur) ou réduire la case sous 44 px de c
 - **La case grattée rend la planche entière.** Elle ne monte plus la miniature décorative : la
   planche garde sa structure complète — en-tête, nom, pied, sceau de rareté et score — et c'est
   elle qui porte la lecture, exactement comme au Cadastre. Un **bandeau de 16 px** la surmonte,
-  à l'intérieur de la case : marque `Jumelé` à gauche sur les cases `TWIN`, distance de Manhattan
+  à l'intérieur de la case : marque `Jumelé` à gauche sur les cases `TWIN`, distance de pas
   à droite, les deux en `text-[10px]`. Plus rien ne recouvre la gravure.
 - **La grille du ticket reste `grid-cols-4` à toute largeur**, et les trois sortes de cases
   (`ScratchCell`, `LockedCell`, case révélée) plus les placeholders de chargement partagent
@@ -524,7 +524,7 @@ ne doit jamais reposer sur la seule couleur) ou réduire la case sous 44 px de c
   gestionnaire `onKeyDown` reste avec son anneau `focus-visible` — `packages/e2e/global-setup.ts`
   gratte ses fixtures par `focus()` puis `press('Enter')`.
 - **La tentative en trois colonnes a été annulée.** Elle découplait la grille affichée de la
-  distance de Manhattan : à 390 px le tableau se rendait 3 + 3 + 3 + 3 + 3 + 1, et trois colonnes
+  distance de pas : à 390 px le tableau se rendait 3 + 3 + 3 + 3 + 3 + 1, et trois colonnes
   visibles valent quatre colonnes logiques. Les cases reprennent de la hauteur plutôt que la
   grille des colonnes.
 - **La charge utile de révélation gagne `blasonUrl` et `blasonCredit`.** `refCode` y était

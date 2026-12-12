@@ -20,8 +20,8 @@ import {
   insertUserCard,
   loadMaskedTicket,
   type MaskedCell,
-  manhattanDistance,
   parseGrid,
+  pasDistance,
   type ScratchEffect,
   type TicketCell,
 } from '../services/ticket';
@@ -335,7 +335,7 @@ async function revealCell(
   target: TicketCell,
   cascade: boolean,
 ): Promise<void> {
-  const distance = manhattanDistance(index, run.treasureIndex);
+  const distance = pasDistance(index, run.treasureIndex);
   run.revealedSet.add(index);
 
   if (target.kind === 'STATION') {
