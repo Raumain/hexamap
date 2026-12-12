@@ -6,7 +6,14 @@ import { signOut } from '../../lib/auth';
 import { useInvalidateSession, useSessionState } from '../../lib/session';
 import { PlayerName } from '../ui/player-name';
 import { HexSeal } from './hex-seal';
-import { ACCOUNT_NAV, isNavItemActive, PRIMARY_NAV, SECONDARY_NAV } from './nav-items';
+import {
+  ACCOUNT_NAV,
+  isNavItemActive,
+  isRulesPath,
+  PRIMARY_NAV,
+  RULES_NAV,
+  SECONDARY_NAV,
+} from './nav-items';
 import { NotificationBell } from './notification-bell';
 
 function NavGlyph({ path }: { path: string }) {
@@ -118,6 +125,23 @@ export function Sidebar() {
                   </li>
                 );
               })}
+            </ul>
+
+            {/* Les règles ne sont pas une salle : un repère en pied de liste, pour
+                retrouver les explications depuis n'importe où dans le cabinet. */}
+            <div className="brass-rule mx-2 my-3 opacity-40" />
+            <ul>
+              <li>
+                <Link
+                  to={RULES_NAV.to}
+                  viewTransition
+                  aria-current={isRulesPath(pathname) ? 'page' : undefined}
+                  className="press active:bg-cabinet-sunk flex items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px] text-brass hover:text-brass-pale"
+                >
+                  <NavGlyph path="M12 6c-2-1.4-4.5-2-7-2v14c2.5 0 5 .6 7 2 2-1.4 4.5-2 7-2V4c-2.5 0-5 .6-7 2zM12 6v14" />
+                  <span>{RULES_NAV.label}</span>
+                </Link>
+              </li>
             </ul>
           </>
         ) : (

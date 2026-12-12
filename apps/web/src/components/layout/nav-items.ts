@@ -139,6 +139,14 @@ export const MORE_SHEET = { control: 'Plus', title: 'Autres salles', close: 'Fer
  */
 export const ACCOUNT_NAV = { to: '/compte', label: 'Mon compte' } as const;
 
+/**
+ * Les règles du jeu. Ce n'est pas une salle non plus : la page vit hors du shell
+ * authentifié (`app-shell.tsx` la rend sans rail ni barre d'onglets) et reste la
+ * seule surface d'explications. Le lien est posé en repère — pied du rail, pied
+ * de la feuille mobile, en-tête mobile — pour ramener qui s'est perdu.
+ */
+export const RULES_NAV = { to: '/', label: 'Les règles du jeu', short: 'Règles' } as const;
+
 const SALON_TITLES: Record<string, string> = {
   '/releve': 'Le Relevé',
   '/collection': 'Le Cadastre',
@@ -183,6 +191,11 @@ export function isNavItemActive(item: NavItem, pathname: string): boolean {
 /** `/compte` est porté par le pied de la feuille « Plus » : ce chemin n'est pas une salle. */
 export function isAccountPath(pathname: string): boolean {
   return pathname === ACCOUNT_NAV.to;
+}
+
+/** `/` est la page des règles : elle n'est pas une salle, mais un repère permanent. */
+export function isRulesPath(pathname: string): boolean {
+  return pathname === RULES_NAV.to;
 }
 
 export function isSecondaryRoom(pathname: string): boolean {

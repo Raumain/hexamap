@@ -5,7 +5,9 @@ import {
   ACCOUNT_NAV,
   isAccountPath,
   isNavItemActive,
+  isRulesPath,
   MORE_SHEET,
+  RULES_NAV,
   SECONDARY_NAV,
 } from './nav-items';
 
@@ -83,8 +85,34 @@ export function MoreSheet({ pathname, onClose, ref }: MoreSheetProps) {
         })}
       </ul>
 
-      {/* Le compte n'est pas une salle : il vit en pied, comme dans le rail desktop. */}
+      {/* Le compte et les règles ne sont pas des salles : ils vivent en pied. */}
       <div className="mt-3 shrink-0 border-t border-veil pt-3">
+        <Link
+          to={RULES_NAV.to}
+          viewTransition
+          onClick={onClose}
+          aria-current={isRulesPath(pathname) ? 'page' : undefined}
+          className={[
+            'press active:bg-cabinet-sunk flex min-h-[44px] items-center gap-3 rounded-[2px] px-1 text-[13.5px]',
+            isRulesPath(pathname) ? 'text-brass' : 'text-vellum/70 hover:text-brass',
+          ].join(' ')}
+        >
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="shrink-0"
+          >
+            <path d="M12 6c-2-1.4-4.5-2-7-2v14c2.5 0 5 .6 7 2 2-1.4 4.5-2 7-2V4c-2.5 0-5 .6-7 2zM12 6v14" />
+          </svg>
+          <span>{RULES_NAV.label}</span>
+        </Link>
         <Link
           to={ACCOUNT_NAV.to}
           onClick={onClose}
