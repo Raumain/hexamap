@@ -16,6 +16,7 @@ import {
   PANEL_CONTENT,
   revealAnnouncement,
   STATUS_LABELS,
+  scrapesLabel,
   TICKET,
 } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
@@ -154,7 +155,7 @@ function TicketPage() {
   const isScratchable = ticket.status === 'ACTIVE' && ticket.scrapesRemaining > 0;
   const revealedCells = ticket.cells.filter((cell) => cell.revealed);
   const remaining = ticket.scrapesRemaining;
-  const pinsLabel = libelleCoups(remaining);
+  const pinsLabel = scrapesLabel(remaining);
   const treasure = ticket.cells.find((cell) => cell.revealed && cell.kind === 'TREASURE');
   const treasureCard = cartePepite(treasure);
   const celebratedCard = cartePepite(celebration);
@@ -251,10 +252,6 @@ function cartePepite(cell: TicketCell | null | undefined) {
 function messageErreur(error: Error | null | undefined): string | null {
   if (!error) return null;
   return error.message;
-}
-
-function libelleCoups(restants: number): string {
-  return restants === 1 ? '1 coup restant' : `${restants} coups restants`;
 }
 
 function EnteteReleve({
@@ -383,12 +380,12 @@ function PanneauSolde({
 
 function IndicateurCoups({ remaining, label }: { remaining: number; label: string }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl items-center justify-end">
-      <span className="flex items-center gap-2" role="img" aria-label={label}>
+    <div className="mx-auto flex w-full max-w-2xl items-center justify-end gap-3">
+      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
+      <span aria-hidden="true" className="flex items-center gap-2">
         {[0, 1, 2, 3].map((pin) => (
           <span
             key={pin}
-            aria-hidden="true"
             className={[
               'h-2 w-2 rounded-full',
               pin < remaining ? 'bg-brass shadow-brass' : 'border border-brass/35',
