@@ -122,7 +122,7 @@ function ArchiveRow({ winner, label }: { winner: ArchiveWinner; label: string })
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
             {winner.cards.map((card) => (
-              <div key={card.cardId} className={PLATE_WIDTH}>
+              <div key={card.cardId ?? `${card.refCode}:${card.rarity}`} className={PLATE_WIDTH}>
                 <Card
                   type={card.category}
                   rarity={card.rarity}

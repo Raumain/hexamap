@@ -30,7 +30,8 @@ const raritySchema = t.Union([
 
 export const palmaresCardSchema = t.Object(
   {
-    cardId: t.String(),
+    // `null` pour une carte fondue : le web n'a alors aucun lien à construire.
+    cardId: t.Union([t.String(), t.Null()]),
     category: categorySchema,
     refCode: t.String(),
     nom: t.String(),

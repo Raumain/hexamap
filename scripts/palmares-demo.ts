@@ -1263,6 +1263,10 @@ async function run(): Promise<void> {
             ticket_id: ticketId,
             cell_index: 0,
             card_user_id: card.id,
+            card_score: card.score,
+            card_ref_code: card.refCode,
+            card_rarity: card.rarity,
+            card_category: card.category,
             distance: 0,
             revealed_at: now,
           })

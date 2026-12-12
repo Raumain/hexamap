@@ -677,6 +677,11 @@ export async function generateTicket(
       ticket_id: ticketId,
       cell_index: cardIndex,
       card_user_id: cardId,
+      // L'instantané fige la carte : une fonte ne retirera pas l'entrée du jour.
+      card_score: meta.score,
+      card_ref_code: cell.card.ref_code,
+      card_rarity: cell.card.rarity,
+      card_category: cell.card.category,
       distance: manhattanDistance(cardIndex, treasureIndex),
     })
     .execute();

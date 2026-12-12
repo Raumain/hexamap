@@ -19,7 +19,8 @@ import { secretTitle } from './secrets';
 import { eligibilityOf } from './tableaux';
 
 export interface PalmaresCard {
-  cardId: string;
+  /** `null` quand la carte a été fondue : il n'y a alors plus de fiche à lier. */
+  cardId: string | null;
   category: CardCategory;
   refCode: string;
   nom: string;
@@ -105,13 +106,26 @@ export interface WeekCollection {
   total: number;
 }
 
+/**
+ * La carte d'un jour, lue depuis l'instantané de la révélation. `id` est `null`
+ * quand la carte a été fondue à L'Atelier : l'entrée reste au classement, mais
+ * elle n'a plus de fiche à lier.
+ */
+export interface DayCardRow {
+  id: string | null;
+  category: CardCategory;
+  ref_code: string;
+  rarity: Rarity;
+  score: number;
+}
+
 export interface DayEntry {
   userId: string;
   pseudo: string;
   profilePublic: boolean;
   title: string | null;
   score: number;
-  card: WeekCardRow;
+  card: DayCardRow;
   revealedAt: Date;
 }
 
@@ -170,7 +184,7 @@ function dayRangeOfLabel(label: string): { start: Date; end: Date } {
 
 /** La planche d'une carte, résolue en lot par l'appelant. */
 function toPalmaresCard(
-  row: WeekCardRow,
+  row: WeekCardRow | DayCardRow,
   noms: Map<string, string>,
   assets: Map<string, { blasonUrl: string | null; blasonCredit: string | null }>,
   badges: Map<string, CardBadge>,
@@ -188,7 +202,7 @@ function toPalmaresCard(
     score: row.score,
     blasonUrl: asset?.blasonUrl ?? null,
     blasonCredit: asset?.blasonCredit ?? null,
-    badge: badges.get(row.id) ?? null,
+    badge: row.id === null ? null : (badges.get(row.id) ?? null),
   };
 }
 
@@ -349,14 +363,36 @@ export async function collectWeekEntries(
   return { label, range, entries, total: seen.size };
 }
 
+/** Les deux énumérations fermées, écrites par `user_cards` et relues depuis l'instantané. */
+function isCardCategory(value: string): value is CardCategory {
+  return value === 'REGION' || value === 'DEPARTEMENT' || value === 'COMMUNE' || value === 'RUE';
+}
+
+function isRarity(value: string): value is Rarity {
+  return (
+    value === 'COMMUNE' ||
+    value === 'INHABITUELLE' ||
+    value === 'RARE' ||
+    value === 'EPIQUE' ||
+    value === 'LEGENDAIRE' ||
+    value === 'MYTHIQUE'
+  );
+}
+
 /**
  * Collecte le classement d'un jour UTC, lu par `ticket_reveals` — jamais par
  * `user_cards.acquired_at` : un achat au marché transfère la carte sans réécrire
  * la révélation, qui seule nomme l'auteur vrai du grattage.
  *
+ * Le classement lit l'**instantané figé** de la révélation (`card_score`,
+ * `card_ref_code`, `card_rarity`, `card_category`), jamais `user_cards` : une
+ * carte fondue à L'Atelier ne retire pas l'entrée du jour. `card_user_id` ne
+ * sert plus qu'à exposer `cardId` ; il est `null` quand la carte n'existe plus,
+ * et le lien vers la fiche rend alors 404 — c'est assumé.
+ *
  * Une entrée par joueur (sa meilleure carte), **toutes** rendues dans l'ordre du
- * classement (`score desc, revealed_at asc, card_id asc`). Les seuls ex æquo du
- * sommet sont exposés à part dans `winners` : c'est cette liste, et elle seule,
+ * classement (`score desc, revealed_at asc, card_user_id asc`). Les seuls ex æquo
+ * du sommet sont exposés à part dans `winners` : c'est cette liste, et elle seule,
  * que le règlement consomme — jamais `entries`, qui contient tous les joueurs.
  */
 export async function collectDayEntries(exec: Executor, label: string): Promise<DayCollection> {
@@ -365,7 +401,6 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
   const rows = await exec
     .selectFrom('ticket_reveals as r')
     .innerJoin('tickets as t', 't.id', 'r.ticket_id')
-    .innerJoin('user_cards as c', 'c.id', 'r.card_user_id')
     .innerJoin('user as u', 'u.id', 't.user_id')
     .leftJoin('user_profiles as p', 'p.user_id', 't.user_id')
     .select([
@@ -374,19 +409,22 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
       'u.name as user_name',
       'p.profile_public as profile_public',
       'p.title as title',
-      'c.id as card_id',
-      'c.category as category',
-      'c.ref_code as ref_code',
-      'c.rarity as rarity',
-      'c.score as score',
+      'r.card_user_id as card_user_id',
+      'r.card_category as card_category',
+      'r.card_ref_code as card_ref_code',
+      'r.card_rarity as card_rarity',
+      'r.card_score as card_score',
       'r.revealed_at as revealed_at',
     ])
     .where('r.revealed_at', '>=', range.start)
     .where('r.revealed_at', '<', range.end)
-    .where('r.card_user_id', 'is not', null)
-    .orderBy('c.score', 'desc')
+    .where('r.card_score', 'is not', null)
+    // Même clé qu'avant la migration : pour toute carte vivante,
+    // `r.card_user_id` vaut exactement `c.id`. Une carte fondue (`null`) se
+    // range après les autres, mais deux lignes ne partagent jamais `revealed_at`.
+    .orderBy('r.card_score', 'desc')
     .orderBy('r.revealed_at', 'asc')
-    .orderBy('c.id', 'asc')
+    .orderBy('r.card_user_id', 'asc')
     .execute();
 
   const best = new Map<string, DayEntry>();
@@ -394,18 +432,27 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
     if (best.has(row.user_id)) {
       continue;
     }
+    const { card_category: category, card_ref_code: refCode, card_rarity: rarity } = row;
+    const score = row.card_score;
+    if (score === null || category === null || refCode === null || rarity === null) {
+      continue;
+    }
+    if (!isCardCategory(category) || !isRarity(rarity)) {
+      continue;
+    }
     best.set(row.user_id, {
       userId: row.user_id,
       pseudo: row.pseudo ?? row.user_name,
       profilePublic: row.profile_public ?? true,
       title: secretTitle(row.title ?? null),
-      score: row.score,
+      score,
       card: {
-        id: row.card_id,
-        category: row.category,
-        ref_code: row.ref_code,
-        rarity: row.rarity,
-        score: row.score,
+        // La carte peut être fondue : l'identifiant de lien a disparu avec elle.
+        id: row.card_user_id,
+        category,
+        ref_code: refCode,
+        rarity,
+        score,
       },
       revealedAt: row.revealed_at,
     });
@@ -513,9 +560,10 @@ export async function loadPalmaresDay(now: Date, viewerId: string): Promise<Palm
   const cardRows = entries.map((entry) => entry.card);
   const noms = await resolveCardNoms(db, cardRows);
   const assets = await resolveCardAssets(db, cardRows);
+  // Une carte fondue n'a plus d'identifiant : elle n'entre pas dans la requête.
   const badges = await loadCardBadges(
     db,
-    cardRows.map((card) => card.id),
+    cardRows.map((card) => card.id).filter((id): id is string => id !== null),
   );
 
   const items: PalmaresEntry[] = [];
