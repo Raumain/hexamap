@@ -34,7 +34,7 @@ function throwPalmaresError(value: unknown): never {
 }
 
 export interface PalmaresCard {
-  cardId: string;
+  cardId: string | null;
   category: Category;
   refCode: string;
   nom: string;

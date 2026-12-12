@@ -849,6 +849,47 @@ create unique index if not exists currency_ledger_palmares_uniq
   `PALMARES_DAY:<YYYY-MM-DD>`, tous deux positifs) et les neuf clés du barème au §4.1. Les
   montants ne vivent jamais dans `packages/shared`.
 
+#### L'instantané de la révélation (migration `0030`)
+
+`ticket_reveals.card_user_id` est `on delete set null` : une fonte à L'Atelier effaçait le lien
+vers la carte, et le Palmarès du jour perdait **rétroactivement** l'entrée du joueur. La migration
+`0030_ticket_reveals_card_snapshot` fige donc, dans la révélation elle-même, ce que le classement
+lit — exactement comme `palmares_settlements.winners` fige l'archive d'une période close.
+
+```sql
+alter table ticket_reveals
+  add column if not exists card_score integer,
+  add column if not exists card_ref_code text,
+  add column if not exists card_rarity text,
+  add column if not exists card_category text;
+
+-- Rattrapage exact : une carte encore vivante fournit ses valeurs.
+update ticket_reveals as r
+set card_score = uc.score,
+    card_ref_code = uc.ref_code,
+    card_rarity = uc.rarity,
+    card_category = uc.category
+from user_cards as uc
+where uc.id = r.card_user_id;
+```
+
+- **Le Palmarès du jour lit l'instantané figé de `ticket_reveals`, jamais `user_cards`.** Une carte
+  supprimée ne retire pas l'entrée : `card_score is not null` remplace `card_user_id is not null`,
+  et l'ordre reste `card_score desc, revealed_at asc, card_user_id asc` — la dernière clé valait
+  `user_cards.id` avant la migration, et `card_user_id` lui est identique tant que la carte vit.
+- **Une ligne orpheline d'avant `0030` reste `null`** (`card_user_id is null`) : elle était déjà
+  invisible sous l'ancienne jointure interne, on ne l'invente pas.
+- **`cardId` reste lu dans `card_user_id`, et devient nullable.** Quand la carte est fondue, la
+  colonne vaut `null` et l'API expose `cardId: null` (`t.Union([t.String(), t.Null()])`) : la forme
+  publique s'élargit d'un cran, et le front n'ouvre le lien vers la fiche que si l'identifiant
+  existe. Le badge et le blason, eux, se résolvent par catégorie et `ref_code` figés, donc restent
+  rendus.
+- **Le score classé est celui du grattage.** Une rénovation ultérieure
+  (`renovation-backfill`) met à jour `user_cards.score` sans réécrire la révélation : le classement
+  du jour garde le score obtenu au grattage, comme l'archive garde les valeurs de
+  `palmares_settlements.winners`. `packages/spec/src/renovation-backfill-api.spec.ts` fixe ce
+  comportement.
+
 ---
 
 ### 4.14 Parrainage (migration `0026`)
@@ -1222,6 +1263,10 @@ d'un horodatage.
 - **Le classement hebdomadaire retient une entrée par joueur**, son meilleur tableau **éligible**
   de la semaine, ordonné `score desc, created_at asc, id asc`, en SQL, en une seule implémentation
   serveur. Le rang est la position 1..N et le navigateur ne trie jamais.
+- **Le classement du jour lit l'instantané figé de `ticket_reveals`**, jamais `user_cards` :
+  `card_score`, `card_ref_code`, `card_rarity`, `card_category` sont écrits au grattage, dans la
+  même transaction que la révélation. Une carte fondue à L'Atelier ne retire donc pas l'entrée du
+  jour ; seules les révélations antérieures à `0030` sans carte vivante restent `null` et invisibles.
 - **La semaine est la semaine ISO 8601** (lundi 00:00:00.000 UTC → lundi suivant exclu) calculée
   depuis `tableaux.created_at`. Une semaine inexistante (`2027-W53`) est refusée, jamais repliée
   sur la semaine 1 de l'année suivante.

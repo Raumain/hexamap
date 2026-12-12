@@ -274,7 +274,18 @@ async function revealCard(
   );
   await run.trx
     .insertInto('ticket_reveals')
-    .values({ ticket_id: run.ticketId, cell_index: index, card_user_id: cardId, distance })
+    .values({
+      ticket_id: run.ticketId,
+      cell_index: index,
+      card_user_id: cardId,
+      // La rareté est celle d'après rénovation : l'instantané fige ce qui a été
+      // réellement acquis, pas la case telle qu'elle avait été tirée.
+      card_score: meta.score,
+      card_ref_code: target.card.ref_code,
+      card_rarity: rarity,
+      card_category: target.card.category,
+      distance,
+    })
     .execute();
 
   run.revealed.push({

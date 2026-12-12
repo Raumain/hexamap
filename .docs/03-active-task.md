@@ -4,6 +4,15 @@
 
 ---
 
+# Tâche en cours — Palmarès du jour : instantané de révélation
+
+Statut : **implémentée, gate verte, navigation en attente**. Branche `feat/palmares-jour-instantane` :
+le jour lit l'instantané figé de `ticket_reveals` (migration `0030_ticket_reveals_card_snapshot`),
+`PalmaresCard.cardId` nullable n'ouvre `CardLink` que s'il existe. Vérité : `.docs/02-database.md`
+§4.13, `apps/api/src/services/palmares.ts`, `packages/spec/src/palmares*.spec.ts`.
+
+---
+
 # Tâche en cours — Exemplaires : meilleur score, vente explicite, origine du score
 
 Statut : **implémentée, gate verte, vérification navigateur en attente**. Branche

@@ -322,6 +322,10 @@ try {
         ticket_id: ticket.id,
         cell_index: 0,
         card_user_id: card.id,
+        card_score: DAY_SCORE,
+        card_ref_code: DAY_COMMUNE_CODE,
+        card_rarity: 'MYTHIQUE',
+        card_category: 'COMMUNE',
         distance: 0,
         revealed_at: now,
       })
@@ -374,6 +378,10 @@ try {
       ticket_id: followerTicket.id,
       cell_index: 0,
       card_user_id: followerCard.id,
+      card_score: DAY_FOLLOWER.score,
+      card_ref_code: DAY_COMMUNE_CODE,
+      card_rarity: 'EPIQUE',
+      card_category: 'COMMUNE',
       distance: 0,
       revealed_at: now,
     })

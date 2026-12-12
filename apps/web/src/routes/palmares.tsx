@@ -312,7 +312,11 @@ function PalmaresWeekRow({ entry, week }: { entry: PalmaresEntry; week: string }
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
             {entry.cards.map((card) => (
-              <PalmaresPlate key={card.cardId} card={card} linked={entry.yours} />
+              <PalmaresPlate
+                key={card.cardId ?? `${card.refCode}:${card.rarity}`}
+                card={card}
+                linked={entry.yours}
+              />
             ))}
           </div>
         </div>
@@ -348,7 +352,11 @@ function DayBoard({ palmares }: { palmares: Palmares }) {
         <ol className="rounded-sheet border border-veil bg-cabinet-raised">
           {palmares.items.map((entry) => (
             <li
-              key={`${entry.player.id}:${entry.card?.cardId ?? entry.tableauId}`}
+              key={`${entry.player.id}:${
+                entry.card === null
+                  ? entry.tableauId
+                  : (entry.card.cardId ?? `${entry.card.refCode}:${entry.card.rarity}`)
+              }`}
               className="border-b border-veil px-4 py-4 last:border-b-0 md:px-6"
             >
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -450,8 +458,9 @@ function PalmaresPlate({ card, linked }: { card: PalmaresCard; linked: boolean }
   );
 
   // Le Cartel est la salle du propriétaire : `/cards/:id` répond CARD_NOT_VISIBLE
-  // sur la carte d'un autre joueur, donc seules nos cartes sont liées.
-  if (linked) {
+  // sur la carte d'un autre joueur, donc seules nos cartes sont liées. Une carte
+  // fondue n'a plus d'identifiant : elle s'affiche sans lien.
+  if (linked && card.cardId !== null) {
     return (
       <CardLink cardId={card.cardId} label={cardLinkLabel(card.nom)} className={PLATE_WIDTH}>
         {plate}

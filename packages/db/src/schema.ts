@@ -102,6 +102,11 @@ export interface TicketRevealTable {
   ticket_id: string;
   cell_index: number;
   card_user_id: string | null;
+  /** L'instantané figé de la carte au grattage (`0030`) : le jour le lit, jamais `user_cards`. */
+  card_score: number | null;
+  card_ref_code: string | null;
+  card_rarity: string | null;
+  card_category: string | null;
   distance: number;
   revealed_at: Generated<Date>;
 }

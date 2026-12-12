@@ -164,8 +164,14 @@ beforeAll(async () => {
     throw new Error('ticket de test non inséré');
   }
   await sql`
-    insert into ticket_reveals (ticket_id, cell_index, card_user_id, distance, revealed_at)
-    values (${ticketId}, 0, ${legendaireCardId}, 0, ${REVEAL_AT})
+    insert into ticket_reveals (
+      ticket_id, cell_index, card_user_id, distance, revealed_at,
+      card_category, card_ref_code, card_rarity, card_score
+    )
+    values (
+      ${ticketId}, 0, ${legendaireCardId}, 0, ${REVEAL_AT},
+      'COMMUNE', ${communeLegendaire}, 'MYTHIQUE', 2900
+    )
   `.execute(db);
 });
 
