@@ -1,4 +1,4 @@
-import type { CardCategory, Database, Rarity } from '@hexamap/db';
+import type { CardCategory, CardKind, Database, Rarity } from '@hexamap/db';
 import {
   CATEGORY,
   CATEGORY_WEIGHTS,
@@ -28,6 +28,8 @@ export interface CardMeta {
   nom: string;
   score: number;
   editionBonus: number;
+  /** Origine du score, posée à l'insertion : `RENOVATED` quand la rareté tirée dépasse celle du lieu. */
+  kind: CardKind;
   blasonUrl: string | null;
   blasonCredit: string | null;
 }
@@ -256,6 +258,7 @@ export async function resolveCardMeta(
         nom: row.nom,
         score: editionScore(rarity),
         editionBonus: 0,
+        kind: 'BASE',
         ...blasonOf(row),
       };
     }
@@ -273,6 +276,7 @@ export async function resolveCardMeta(
         nom: row.nom,
         score: editionScore(rarity) + bonus,
         editionBonus: bonus,
+        kind: 'BASE',
         ...blasonOf(row),
       };
     }
@@ -289,6 +293,7 @@ export async function resolveCardMeta(
         nom: row.nom,
         score: row.score_base + renovationBonus(row.rarete, rarity),
         editionBonus: 0,
+        kind: renovationBonus(row.rarete, rarity) > 0 ? 'RENOVATED' : 'BASE',
         ...blasonOf(row),
       };
     }
@@ -306,6 +311,7 @@ export async function resolveCardMeta(
         nom: row.nom_affichage,
         score: row.score_base + renovationBonus(row.rarete, rarity),
         editionBonus: 0,
+        kind: renovationBonus(row.rarete, rarity) > 0 ? 'RENOVATED' : 'BASE',
         blasonUrl: null,
         blasonCredit: null,
       };

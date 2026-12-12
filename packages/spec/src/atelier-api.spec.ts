@@ -161,10 +161,10 @@ async function groupRows(
   userId: string,
   refCode: string,
   rarity: Rarity,
-): Promise<Array<{ id: string; score: number; source: string }>> {
+): Promise<Array<{ id: string; score: number; source: string; kind: string }>> {
   return db
     .selectFrom('user_cards')
-    .select(['id', 'score', 'source'])
+    .select(['id', 'score', 'source', 'kind'])
     .where('user_id', '=', userId)
     .where('category', '=', 'COMMUNE')
     .where('ref_code', '=', refCode)
@@ -222,6 +222,7 @@ describe('L’Atelier — la fonte (API)', () => {
     const produced = await groupRows(player.userId, ref, 'EPIQUE');
     expect(produced).toHaveLength(1);
     expect(produced[0]?.source).toBe('CRAFT');
+    expect(produced[0]?.kind).toBe('CRAFT');
     expect(produced[0]?.score).toBe(expected);
   });
 

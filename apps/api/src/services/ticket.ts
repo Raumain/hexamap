@@ -1,4 +1,4 @@
-import type { CardCategory, Rarity, TicketStatus } from '@hexamap/db';
+import type { CardCategory, CardKind, Rarity, TicketStatus } from '@hexamap/db';
 import type { Category } from '@hexamap/shared';
 import { HttpError } from '../lib/http-error';
 import {
@@ -141,12 +141,13 @@ export function parseGrid(value: unknown): TicketCell[] {
   return value as TicketCell[];
 }
 
-/** Insère une carte possédée et renvoie son id. */
+/** Insère une carte possédée et renvoie son id. `kind` est posé ici et ne se réécrit jamais. */
 export async function insertUserCard(
   exec: Executor,
   userId: string,
   card: TicketCardRef,
   score: number,
+  kind: CardKind,
 ): Promise<string> {
   const row = await exec
     .insertInto('user_cards')
@@ -156,6 +157,7 @@ export async function insertUserCard(
       ref_code: card.ref_code,
       rarity: card.rarity,
       score,
+      kind,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -668,7 +670,7 @@ export async function generateTicket(
     cell.card.ref_code,
     cell.card.rarity,
   );
-  const cardId = await insertUserCard(exec, userId, cell.card, meta.score);
+  const cardId = await insertUserCard(exec, userId, cell.card, meta.score, meta.kind);
   await exec
     .insertInto('ticket_reveals')
     .values({

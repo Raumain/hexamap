@@ -47,6 +47,7 @@ interface CardBody {
   score: number;
   acquiredAt: string;
   source: string;
+  kind: string;
   locked: boolean;
   blasonUrl: string | null;
   blasonCredit: string | null;
@@ -272,6 +273,7 @@ describe('Phase 15 — fiche de carte (GDD §2.1 / Archi §4.2)', () => {
     expect(card.nom).toBe(seeded.communeNom);
     expect(card.score).toBe(1_600);
     expect(card.rarity).toBe('COMMUNE');
+    expect(card.kind).toBe('BASE');
     expect(typeof card.acquiredAt).toBe('string');
     expect(card.locked).toBe(false);
     expect(card.listing).toBeNull();
