@@ -1,7 +1,6 @@
 import {
   badgePeriodLabel,
   craftGroupKey,
-  groupExemplaires,
   PALMARES_BADGE_LABELS,
   RARITY_LABELS,
 } from '@hexamap/shared';
@@ -18,7 +17,14 @@ import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { PlayerName } from '../components/ui/player-name';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
-import { CARD_DETAIL, CARD_SOURCE_LABELS, editionNote, stateLabel } from '../content/card-detail';
+import {
+  CARD_DETAIL,
+  CARD_KIND_LABELS,
+  CARD_SOURCE_LABELS,
+  CARD_SOURCE_SHORT,
+  editionNote,
+  stateLabel,
+} from '../content/card-detail';
 import { exemplairesCountLabel } from '../content/collection';
 import { CURRENCY } from '../content/market';
 import { CATEGORY_LABELS } from '../content/tickets';
@@ -28,7 +34,7 @@ import {
   cardDetailQueryKey,
   cardDetailQueryOptions,
 } from '../lib/card-detail';
-import { collectionQueryKey, collectionQueryOptions } from '../lib/collection';
+import { type CollectionCard, collectionQueryKey, collectionQueryOptions } from '../lib/collection';
 import {
   buyListing,
   createListing,
@@ -47,6 +53,11 @@ const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+});
+const shortDateFormatter = new Intl.DateTimeFormat('fr-FR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
 });
 const coordinateFormatter = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 3,
@@ -91,12 +102,20 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
   const collectionQuery = useQuery(collectionQueryOptions);
   const [shareNotice, setShareNotice] = useState('');
 
-  const exemplaireCount = useMemo(() => {
-    const card = detailQuery.data;
-    if (!card) return 0;
-    const groups = groupExemplaires(collectionQuery.data?.items ?? []);
-    return groups.find((group) => group.key === craftGroupKey(card))?.count ?? 0;
-  }, [collectionQuery.data, detailQuery.data]);
+  const groupKey = useMemo(
+    () => (detailQuery.data ? craftGroupKey(detailQuery.data) : null),
+    [detailQuery.data],
+  );
+
+  const siblings = useMemo<CollectionCard[]>(() => {
+    const items = collectionQuery.data?.items ?? [];
+    if (groupKey === null) return [];
+    return items.filter((item) => craftGroupKey(item) === groupKey);
+  }, [collectionQuery.data, groupKey]);
+
+  const partialList =
+    (collectionQuery.data?.total ?? 0) > (collectionQuery.data?.items.length ?? 0);
+  const exemplaireCount = siblings.length;
 
   if (detailQuery.isPending) {
     return (
@@ -179,11 +198,12 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
         <div className="min-w-0 space-y-6">
           <CartelSheet card={card} exemplaireCount={exemplaireCount} />
+          <ExemplairesSheet exemplaires={siblings} partial={partialList} />
           {card.chronique ? <ChroniqueSheet chronique={card.chronique} /> : null}
           <DistinctionsSheet badges={card.badges} />
           <PlaceSheet card={card} />
           <ReservesSheet />
-          <OfferSheet card={card} isOwn={isOwn} />
+          <OfferSheet card={card} isOwn={isOwn} exemplaires={siblings} />
         </div>
       </div>
 
@@ -245,6 +265,25 @@ function CartelRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+/** L'origine du score, lisible sur fond clair (Cartel) comme sur fond sombre (Exemplaires). */
+function CardKindBadge({
+  kind,
+  tone = 'dark',
+}: {
+  kind: CollectionCard['kind'];
+  tone?: 'light' | 'dark';
+}) {
+  const palette =
+    tone === 'light' ? 'border-ink/25 text-ink-soft' : 'border-brass/40 text-brass/80';
+  return (
+    <span
+      className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] ${palette}`}
+    >
+      {CARD_KIND_LABELS[kind]}
+    </span>
+  );
+}
+
 function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCount: number }) {
   // Une région et un département n'ont pas de rareté intrinsèque : leur palier est
   // l'édition de la carte. Une commune et une rue gardent leur lecture.
@@ -293,6 +332,10 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
         <CartelRow label={CARD_DETAIL.sourceLabel}>
           <span className="text-[14px] text-ink-soft">{CARD_SOURCE_LABELS[card.source]}</span>
+        </CartelRow>
+
+        <CartelRow label={CARD_DETAIL.kindLabel}>
+          <CardKindBadge kind={card.kind} tone="light" />
         </CartelRow>
 
         <CartelRow label={CARD_DETAIL.stateLabel}>
@@ -519,12 +562,103 @@ function ReservesSheet() {
   );
 }
 
+type SellCandidate = {
+  id: string;
+  score: number;
+  source: keyof typeof CARD_SOURCE_SHORT;
+  acquiredAt?: string | null;
+};
+
+/** Une date manquante ou invalide rend une chaîne vide, jamais une exception. */
+function formatAcquiredAt(value: string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return shortDateFormatter.format(date);
+}
+
+function exemplaireOptionLabel(exemplaire: SellCandidate): string {
+  const date = formatAcquiredAt(exemplaire.acquiredAt);
+  const base = `${scoreFormatter.format(exemplaire.score)} ${CARD_DETAIL.scoreUnit} · ${
+    CARD_SOURCE_SHORT[exemplaire.source]
+  }`;
+  return date === '' ? base : `${base} · ${date}`;
+}
+
+function exemplaireSellingLabel(exemplaire: SellCandidate): string {
+  return `${scoreFormatter.format(exemplaire.score)} ${CARD_DETAIL.scoreUnit} · ${
+    CARD_SOURCE_SHORT[exemplaire.source]
+  }`;
+}
+
+function ExemplairesSheet({
+  exemplaires,
+  partial,
+}: {
+  exemplaires: CollectionCard[];
+  partial: boolean;
+}) {
+  if (exemplaires.length === 0) return null;
+
+  return (
+    <section
+      aria-labelledby="exemplaires-title"
+      className="rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-7"
+    >
+      <h2 id="exemplaires-title" className="font-display text-xl text-vellum">
+        {CARD_DETAIL.exemplairesTitle} ({exemplaires.length})
+      </h2>
+
+      {partial ? (
+        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+          {CARD_DETAIL.exemplairesPartial}
+        </p>
+      ) : null}
+
+      <div className="mt-5 grid grid-cols-[auto_1fr_auto] gap-x-4 border-b border-veil/40 pb-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+        <span>{CARD_DETAIL.exemplaireScoreHeader}</span>
+        <span>{CARD_DETAIL.exemplaireSourceHeader}</span>
+        <span className="text-right">{CARD_DETAIL.exemplaireDateHeader}</span>
+      </div>
+
+      <ul className="divide-y divide-veil/40">
+        {exemplaires.map((exemplaire) => (
+          <li
+            key={exemplaire.id}
+            className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 gap-y-1 py-3"
+          >
+            <span className="font-display text-lg tabular-nums text-vellum">
+              {scoreFormatter.format(exemplaire.score)}
+              <span className="ml-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+                {CARD_DETAIL.scoreUnit}
+              </span>
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-vellum/70">
+              <span>{CARD_SOURCE_SHORT[exemplaire.source]}</span>
+              <CardKindBadge kind={exemplaire.kind} />
+            </span>
+            <span className="font-mono text-[11px] tabular-nums text-vellum/55">
+              {formatAcquiredAt(exemplaire.acquiredAt)}
+            </span>
+            {exemplaire.locked ? (
+              <span className="col-span-3 font-mono text-[9px] uppercase tracking-[0.14em] text-brass/70">
+                {CARD_DETAIL.exemplaireListed}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 interface OfferSheetProps {
   card: CardDetail;
   isOwn: boolean;
+  exemplaires: CollectionCard[];
 }
 
-function OfferSheet({ card, isOwn }: OfferSheetProps) {
+function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
   const [justListed, setJustListed] = useState(false);
   const listing = card.listing;
 
@@ -545,7 +679,11 @@ function OfferSheet({ card, isOwn }: OfferSheetProps) {
         ) : card.locked ? (
           <LockedPanel />
         ) : (
-          <SellForm card={card} onListed={() => setJustListed(true)} />
+          <SellForm
+            card={card}
+            exemplaires={exemplaires.filter((exemplaire) => !exemplaire.locked)}
+            onListed={() => setJustListed(true)}
+          />
         )}
       </div>
     );
@@ -563,13 +701,45 @@ function OfferSheet({ card, isOwn }: OfferSheetProps) {
   return <ProposeTrade requestedCardId={card.id} requestedCardName={card.nom} />;
 }
 
-function SellForm({ card, onListed }: { card: CardDetail; onListed: () => void }) {
+function SellForm({
+  card,
+  exemplaires,
+  onListed,
+}: {
+  card: CardDetail;
+  exemplaires: CollectionCard[];
+  onListed: () => void;
+}) {
   const queryClient = useQueryClient();
   const [price, setPrice] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+
+  // La carte consultée est toujours candidate : elle est possédée et non
+  // verrouillée (sinon SellForm n'est pas rendu), même quand la collection est
+  // vide, en chargement ou en erreur. Les exemplaires du groupe complètent la
+  // liste, dédoublonnés par id.
+  const candidates = useMemo<SellCandidate[]>(() => {
+    // La carte consultée d'abord : son détail est la source la plus fraîche pour
+    // son libellé. Les exemplaires du groupe complètent, dédoublonnés par id.
+    const byId = new Map<string, SellCandidate>([[card.id, card]]);
+    for (const exemplaire of exemplaires) {
+      if (exemplaire.locked) continue;
+      if (!byId.has(exemplaire.id)) byId.set(exemplaire.id, exemplaire);
+    }
+    return [...byId.values()];
+  }, [exemplaires, card]);
+
+  // Aucun repli implicite sur un autre exemplaire : le choix explicite, sinon
+  // la carte consultée, sinon rien (la vente reste alors impossible).
+  const selected =
+    candidates.find((candidate) => candidate.id === selectedId) ??
+    candidates.find((candidate) => candidate.id === card.id) ??
+    null;
 
   const parsedPrice = price === '' ? Number.NaN : Number.parseInt(price, 10);
   const priceValid = Number.isInteger(parsedPrice) && parsedPrice >= 1 && parsedPrice <= 1_000_000;
   const priceError = price !== '' && !priceValid ? CARD_DETAIL.marketPriceInvalid : null;
+  const canSubmit = priceValid && selected !== null;
 
   const createMutation = useMutation({
     mutationFn: createListing,
@@ -582,6 +752,9 @@ function SellForm({ card, onListed }: { card: CardDetail; onListed: () => void }
       void queryClient.invalidateQueries({ queryKey: collectionStatsQueryKey });
       void queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
       void queryClient.invalidateQueries({ queryKey: cardDetailQueryKey(card.id) });
+      if (selected !== null && selected.id !== card.id) {
+        void queryClient.invalidateQueries({ queryKey: cardDetailQueryKey(selected.id) });
+      }
     },
   });
 
@@ -589,12 +762,44 @@ function SellForm({ card, onListed }: { card: CardDetail; onListed: () => void }
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (!priceValid) return;
-        createMutation.mutate({ userCardId: card.id, price: parsedPrice });
+        if (selected === null || !canSubmit) return;
+        createMutation.mutate({ userCardId: selected.id, price: parsedPrice });
       }}
       className="space-y-5 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7"
     >
       <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.marketTitle}</h2>
+
+      {candidates.length > 1 ? (
+        <label className="block space-y-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+            {CARD_DETAIL.exemplaireChooseLabel}
+          </span>
+          <select
+            value={selected?.id ?? ''}
+            onChange={(event) => setSelectedId(event.target.value)}
+            className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-[13px] text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
+          >
+            {candidates.map((exemplaire) => (
+              <option key={exemplaire.id} value={exemplaire.id}>
+                {exemplaireOptionLabel(exemplaire)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+
+      {selected !== null ? (
+        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+          {CARD_DETAIL.sellingExemplaire} · {exemplaireSellingLabel(selected)}
+        </p>
+      ) : (
+        <p
+          role="status"
+          className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80"
+        >
+          {CARD_DETAIL.sellingUnavailable}
+        </p>
+      )}
 
       <TextField
         tone="dark"
@@ -613,7 +818,7 @@ function SellForm({ card, onListed }: { card: CardDetail; onListed: () => void }
 
       <button
         type="submit"
-        disabled={!priceValid || createMutation.isPending}
+        disabled={!canSubmit || createMutation.isPending}
         aria-busy={createMutation.isPending || undefined}
         className={primaryButtonClass}
       >

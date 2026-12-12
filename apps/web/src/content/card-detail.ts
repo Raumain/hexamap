@@ -21,8 +21,18 @@ export const CARD_DETAIL = {
   badgeLabel: 'Distinction',
   distinctionsTitle: 'Distinctions',
   sourceLabel: 'Provenance',
+  kindLabel: 'Origine du score',
   stateLabel: 'État',
   exemplairesLabel: 'Exemplaires',
+  exemplairesTitle: 'Exemplaires',
+  exemplairesPartial: 'Liste partielle : seuls les exemplaires chargés sont affichés.',
+  exemplaireScoreHeader: 'Score',
+  exemplaireSourceHeader: 'Origine',
+  exemplaireDateHeader: 'Acquise le',
+  exemplaireListed: 'En vente',
+  exemplaireChooseLabel: 'Exemplaire à vendre',
+  sellingExemplaire: 'Mise à l’offre',
+  sellingUnavailable: 'Aucun exemplaire sélectionné : la vente est indisponible.',
   placeTitle: 'Le lieu',
   placeEmpty: "Aucune donnée de référence n'accompagne cette planche.",
   populationLabel: 'Population',
@@ -70,6 +80,25 @@ export const CARD_SOURCE_LABELS = {
   MARKET: 'Acquise au comptoir',
   REWARD: 'Récompense',
   CRAFT: 'Fondue à l’Atelier',
+} as const;
+
+/** Forme courte de l'origine, pour les listes d'exemplaires et les libellés d'options. */
+export const CARD_SOURCE_SHORT = {
+  TICKET: 'Ticket',
+  MARKET: 'Marché',
+  REWARD: 'Récompense',
+  CRAFT: 'Fonte',
+} as const;
+
+/**
+ * L'origine du score, orthogonale à `source` : une carte fondue puis revendue
+ * reste `CRAFT` tout en ayant `source = 'MARKET'`.
+ */
+export const CARD_KIND_LABELS = {
+  BASE: 'Base',
+  RENOVATED: 'Rénovée',
+  CRAFT: 'Fondue',
+  UNKNOWN: 'Origine inconnue',
 } as const;
 
 export function stateLabel(locked: boolean, listed: boolean): string {

@@ -8,6 +8,7 @@ export interface ExemplaireEntry {
   refCode: string;
   rarity: Rarity;
   acquiredAt?: string;
+  score?: number;
 }
 
 /** Groupe d'exemplaires identiques : clé de fusion, représentant, nombre, rang d'apparition. */
@@ -35,9 +36,24 @@ export function groupExemplaires<T extends ExemplaireEntry>(
       continue;
     }
     existing.count += 1;
-    if (isMoreRecent(card, existing.representative)) existing.representative = card;
+    if (isBetterRepresentative(card, existing.representative)) existing.representative = card;
   }
   return [...byKey.values()];
+}
+
+/**
+ * Le représentant d'un groupe est le meilleur score ; à score égal, le plus
+ * récent. Un exemplaire sans score ne bat jamais un exemplaire qui en a un ;
+ * quand aucun n'en a, on retombe sur la seule date d'acquisition.
+ */
+function isBetterRepresentative(candidate: ExemplaireEntry, current: ExemplaireEntry): boolean {
+  if (candidate.score !== undefined && current.score !== undefined) {
+    if (candidate.score !== current.score) return candidate.score > current.score;
+    return isMoreRecent(candidate, current);
+  }
+  if (candidate.score !== undefined) return true;
+  if (current.score !== undefined) return false;
+  return isMoreRecent(candidate, current);
 }
 
 function isMoreRecent(candidate: ExemplaireEntry, current: ExemplaireEntry): boolean {

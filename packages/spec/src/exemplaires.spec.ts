@@ -7,6 +7,7 @@ function card(overrides: Partial<ExemplaireEntry> & Pick<ExemplaireEntry, 'id'>)
     refCode: '75056',
     rarity: 'RARE',
     acquiredAt: '2026-01-01T00:00:00.000Z',
+    score: undefined,
     ...overrides,
   };
 }
@@ -39,15 +40,42 @@ describe('groupExemplaires — les exemplaires multiples', () => {
     expect(groups[0]?.key).not.toBe(groups[1]?.key);
   });
 
-  test('le représentant est le plus récent, même sans tri d’entrée', () => {
-    const older = card({ id: 'older', acquiredAt: '2026-01-01T00:00:00.000Z' });
-    const newest = card({ id: 'newest', acquiredAt: '2026-09-01T00:00:00.000Z' });
-    const middle = card({ id: 'middle', acquiredAt: '2026-05-01T00:00:00.000Z' });
+  test('le représentant est le meilleur score, même sans tri d’entrée', () => {
+    const older = card({ id: 'older', score: 1_700, acquiredAt: '2026-01-01T00:00:00.000Z' });
+    const newest = card({ id: 'newest', score: 1_250, acquiredAt: '2026-09-01T00:00:00.000Z' });
+    const middle = card({ id: 'middle', score: 1_500, acquiredAt: '2026-05-01T00:00:00.000Z' });
 
-    const [group] = groupExemplaires([older, newest, middle]);
+    const [group] = groupExemplaires([newest, older, middle]);
+
+    expect(group?.representative.id).toBe('older');
+    expect(group?.count).toBe(3);
+  });
+
+  test('à score égal, le plus récent', () => {
+    const older = card({ id: 'older', score: 1_500, acquiredAt: '2026-01-01T00:00:00.000Z' });
+    const newest = card({ id: 'newest', score: 1_500, acquiredAt: '2026-09-01T00:00:00.000Z' });
+
+    const [group] = groupExemplaires([newest, older]);
 
     expect(group?.representative.id).toBe('newest');
-    expect(group?.count).toBe(3);
+  });
+
+  test('sans score, repli sur le plus récent', () => {
+    const older = card({ id: 'older', acquiredAt: '2026-01-01T00:00:00.000Z' });
+    const newest = card({ id: 'newest', acquiredAt: '2026-09-01T00:00:00.000Z' });
+
+    const [group] = groupExemplaires([newest, older]);
+
+    expect(group?.representative.id).toBe('newest');
+  });
+
+  test('un exemplaire noté bat un exemplaire sans score', () => {
+    const ranked = card({ id: 'ranked', score: 800, acquiredAt: '2026-01-01T00:00:00.000Z' });
+    const recentUnranked = card({ id: 'recentUnranked', acquiredAt: '2026-09-01T00:00:00.000Z' });
+
+    const [group] = groupExemplaires([recentUnranked, ranked]);
+
+    expect(group?.representative.id).toBe('ranked');
   });
 
   test('l’entrée n’est jamais mutée', () => {
