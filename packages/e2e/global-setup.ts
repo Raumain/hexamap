@@ -263,8 +263,8 @@ async function waitForCountBelow(
 
 /**
  * Catégories possédées, lues sur l'écran de collection en filtrant par
- * catégorie : le compteur « N cartes affichées sur M cartes » est rendu par la
- * page, aucune requête API n'est supposée.
+ * catégorie : la page filtre déjà et rend son tableau, aucune requête API
+ * n'est supposée.
  */
 async function ownedCategories(page: Page): Promise<Category[]> {
   await page.goto('/collection', { waitUntil: 'domcontentloaded', timeout: STACK_TIMEOUT });

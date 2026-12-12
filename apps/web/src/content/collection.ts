@@ -1,8 +1,10 @@
+import { SESSION } from './session';
+
 export const COLLECTION = {
   eyebrow: 'Collection',
   title: 'Ma collection',
-  subtitle: 'Retrouvez toutes vos cartes, triez-les et filtrez-les.',
-  loadingSession: 'Chargement de votre session…',
+  subtitle: 'Triez et filtrez vos cartes.',
+  loadingSession: SESSION.loading,
   loading: 'Chargement de votre collection…',
   errorTitle: 'Impossible de charger votre collection.',
   retry: 'Réessayer',
@@ -29,12 +31,6 @@ export const COLLECTION = {
     state: 'État',
   },
 } as const;
-
-function cardsShownLabel(shown: number, total: number): string {
-  const shownText = shown === 1 ? '1 carte affichée' : `${shown} cartes affichées`;
-  const totalText = total === 1 ? '1 carte' : `${total} cartes`;
-  return `${shownText} sur ${totalText}`;
-}
 
 export function collectionTotalLabel(total: number): string {
   return total === 1 ? '1 carte au total' : `${total} cartes au total`;
@@ -82,13 +78,4 @@ export function codePostalLabel(value: string | null): string {
 export function exemplairesCountLabel(count: number): string {
   if (count === 0) return 'Aucun exemplaire';
   return count === 1 ? '1 exemplaire' : `${count} exemplaires`;
-}
-
-export function collectionGroupsLabel(
-  shownCards: number,
-  groups: number,
-  totalCards: number,
-): string {
-  const groupsText = groups === 1 ? '1 groupe' : `${groups} groupes`;
-  return `${cardsShownLabel(shownCards, totalCards)} · ${groupsText}`;
 }
