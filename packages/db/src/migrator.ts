@@ -29,6 +29,7 @@ import * as referral from '../migrations/0026_referral';
 import * as secrets from '../migrations/0027_secrets';
 import * as chroniques from '../migrations/0028_chroniques';
 import * as userCardKind from '../migrations/0029_user_card_kind';
+import * as ticketRevealsCardSnapshot from '../migrations/0030_ticket_reveals_card_snapshot';
 import type { Database } from './schema';
 
 /**
@@ -67,6 +68,7 @@ const migrations: Record<string, Migration> = {
   '0027_secrets': secrets,
   '0028_chroniques': chroniques,
   '0029_user_card_kind': userCardKind,
+  '0030_ticket_reveals_card_snapshot': ticketRevealsCardSnapshot,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */
