@@ -7262,3 +7262,44 @@ l'entrée du joueur au Palmarès du jour — un classement qui perd un candidat 
 ### Reste ouvert
 
 - Le `cardId` vide d'une carte fondue : la fiche n'est plus atteignable, la réponse garde sa forme.
+
+## Accès aux règles depuis le cabinet
+
+- `RULES_NAV` (« Les règles du jeu » → `/`) ajouté à `nav-items.ts`, à côté de `ACCOUNT_NAV`, avec
+  `isRulesPath`. Pas une salle : ni `SalonPath`, ni `SECONDARY_NAV`.
+- Repères : pied du rail desktop (filet + glyphe de livre), pied de la feuille « Plus », icône
+  44 × 44 dans l'en-tête mobile.
+- `Hero` (`routes/index.tsx`) : « Reprendre la partie » → `/releve` si `authenticated`, sinon le CTA
+  actuel → `/register`; `resumeCta` ajouté à `HOME_PAGE`. Chargement/indisponible : CTA inchangé.
+- Note : `register.tsx` renvoie déjà un joueur connecté vers `/releve` (`<Navigate>`).
+- Gate verte : 1 043 tests, 0 échec (docs, lint, typecheck, tests, perf).
+
+## Cartes archivées depuis `03-active-task.md` (2026-12-12)
+
+Budget de contexte injecté dépassé : ces deux cartes closes quittent `03`, texte conservé ici.
+
+### Dette de complexité payée — terminée
+
+Statut : **terminée, gate verte (1 032 specs), relectures passées, rien de commité**.
+
+Les 39 fichiers grandfatés à 15 dans `biome.json` ont été refactorisés : 59 fonctions ramenées
+sous le seuil, l'override supprimé, la règle active partout sans exception par fichier.
+Méthode et chiffres : `GATE-NOTES.md` §5 (section « Dette payée »). Contrôles : gate verte,
+trois relectures de diff indépendantes (API, front, specs/e2e), un écart de comportement trouvé
+et corrigé (`requestedSlots`). **Reste** : livraison sur demande (branche `feat/quality-gate`),
+et deux points ouverts notés au journal — duplication des chargeurs de référentiels, trois
+`biome-ignore` a11y préexistants.
+
+### Easter eggs — terminée
+
+Dix succès secrets, invisibles avant déblocage. Statut : **terminée, gate verte (1 011 specs) ;
+vérification navigateur en attente**.
+La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secrets*.spec.ts` et
+`.docs/02-database.md` §4.15 — ce fichier ne les répète pas.
+
+- **Décision (2026-12-09)** : le Cadastre exige **une carte RÉGION pour chacune des 18 régions et
+  une carte DÉPARTEMENT pour chacun des 101 départements**, quelle que soit la rareté. Communes et
+  rues ne comptent pas.
+- **Reste** : vérification navigateur (aucun navigateur en session) et livraison sur demande.
+- **Ouvert** : `UNIFORME` se débloque sur quatre communes, assumé (une fois, 250 écus) ;
+  `VENDREDI_13` exige la minute 13 h 13, il restera donc un mythe.
