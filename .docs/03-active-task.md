@@ -6,9 +6,9 @@
 
 # Tâche en cours — Copie : retrait du syndrome LLM
 
-Statut : **implémentée, 1 036 specs vertes, relecture passée, rien de commité**. Lots 1 à 3
+Statut : **PR draft #138 ouverte, 1 036 specs vertes, relecture passée**. Lots 1 à 3
 (sur-titres, 37 descriptions de médailles, méta-commentaires, remplissage, vocabulaire serveur,
-doublons, chaînes utilitaires) sur ~69 fichiers. Reste : vérification navigateur et livraison.
+doublons, chaînes utilitaires) sur ~69 fichiers. Reste : vérification navigateur.
 Détail : `.docs/08-journal.md`.
 
 ---
