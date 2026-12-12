@@ -371,6 +371,12 @@ async function reveal(userId: string, score: number, revealedAt: Date): Promise<
       ticket_id: ticket.id,
       cell_index: 0,
       card_user_id: card,
+      // L'instantané est écrit au grattage, comme la route le fait : le jour le
+      // relit même après la fonte de la carte.
+      card_score: score,
+      card_ref_code: refCodeFor('COMMUNE'),
+      card_rarity: 'COMMUNE',
+      card_category: 'COMMUNE',
       distance: 0,
       revealed_at: revealedAt,
     })
@@ -771,6 +777,29 @@ describe('Palmarès §4.3 — le jour, lu par les révélations', () => {
 
     expect(sellerEntry?.card.cardId).toBe(fixture.cardId);
     expect(buyerEntry).toBeUndefined();
+  });
+
+  it('une carte fondue laisse l’entrée du jour, avec son score figé', async () => {
+    const { userId } = await signUp();
+    const fixture = await reveal(userId, 2_800, new Date('2099-04-07T10:00:00.000Z'));
+
+    await db.deleteFrom('user_cards').where('id', '=', fixture.cardId).execute();
+
+    const body = (await loadPalmaresDay(
+      new Date('2099-04-07T12:00:00.000Z'),
+      userId,
+    )) as unknown as PalmaresDayBody;
+    const entry = body.items.find((item) => item.player.id === userId);
+
+    // La révélation survit à la carte : le jour lit l'instantané figé, jamais
+    // `user_cards`, et la fonte de L'Atelier ne réécrit pas le passé.
+    expect(entry).toBeDefined();
+    expect(entry?.score).toBe(2_800);
+    expect(entry?.card.score).toBe(2_800);
+    expect(entry?.card.category).toBe('COMMUNE');
+    expect(entry?.card.refCode).toBe(seeded.communeCode);
+    // Le lien vers la fiche a perdu sa cible : `cardId` nul, assumé et documenté.
+    expect(entry?.card.cardId).toBeNull();
   });
 
   it('le jour classe tous les joueurs, les ex æquo du sommet restent premiers', async () => {

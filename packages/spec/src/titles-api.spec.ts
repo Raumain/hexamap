@@ -161,6 +161,11 @@ async function insertReveal(userId: string, score: number): Promise<void> {
   // `COMMUNE` porte un `ref_code` textuel : `RUE` attend l'identifiant numérique
   // d'un odonyme, qu'un référentiel non semé ne fournit pas ici.
   const cardId = await insertCard(userId, 'COMMUNE', score);
+  const card = await db
+    .selectFrom('user_cards')
+    .select(['category', 'ref_code', 'rarity', 'score'])
+    .where('id', '=', cardId)
+    .executeTakeFirstOrThrow();
   const ticket = await db
     .insertInto('tickets')
     .values({ user_id: userId, grid: [], treasure_index: 0, status: 'ACTIVE' })
@@ -168,7 +173,17 @@ async function insertReveal(userId: string, score: number): Promise<void> {
     .executeTakeFirstOrThrow();
   await db
     .insertInto('ticket_reveals')
-    .values({ ticket_id: ticket.id, cell_index: 0, card_user_id: cardId, distance: 0 })
+    .values({
+      ticket_id: ticket.id,
+      cell_index: 0,
+      card_user_id: cardId,
+      distance: 0,
+      // L'instantané figé lu par le Palmarès du jour (migration 0030).
+      card_category: card.category,
+      card_ref_code: card.ref_code,
+      card_rarity: card.rarity,
+      card_score: card.score,
+    })
     .execute();
 }
 
