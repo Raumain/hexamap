@@ -10,6 +10,7 @@ import {
   negotiateEncoding,
 } from './lib/compression';
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
+import { injectSeoBody, resolveSeoBody } from './lib/seo-body';
 import { injectSeoHead } from './lib/seo-html';
 import { geoSeoPage } from './services/geo-seo';
 
@@ -81,8 +82,16 @@ const extensionOf = (relative: string): string => {
 // Le corps du repli SPA dépend du chemin : titre, canonique, Open Graph et
 // JSON-LD sont injectés par page. L'ETag doit donc porter le chemin, sinon deux
 // pages partageraient un validateur et un `If-None-Match` servirait A pour B.
-const spaFallbackEtag = (size: number, lastModified: number, pathname: string): string =>
-  `W/"${size}-${lastModified}-${Bun.hash(pathname).toString(36)}"`;
+// Il porte en plus l'empreinte du document : depuis que le corps de page est
+// composé depuis la base (pages géographiques, chronique), taille et mtime de
+// `index.html` restent identiques alors que le HTML change. Sans cette
+// empreinte, une revalidation répondrait 304 sur un corps périmé.
+const spaFallbackEtag = (
+  size: number,
+  lastModified: number,
+  pathname: string,
+  bodyHash: string,
+): string => `W/"${size}-${lastModified}-${Bun.hash(pathname).toString(36)}-${bodyHash}"`;
 
 // Les assets versionnés du build sont immuables ; `index.html` ne doit jamais
 // être mis en cache ; le reste est revalidé à chaque requête. Un service worker
@@ -276,17 +285,26 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   // avant l'injection, avec un index de dix minutes. Ailleurs, la table
   // partagée décide — `undefined` la laisse faire.
   const geoPage = await geoSeoPage(pathname);
-  const html = injectSeoHead(await indexFile.text(), pathname, {
+  const headHtml = injectSeoHead(await indexFile.text(), pathname, {
     origin: env.PUBLIC_ORIGIN,
     googleVerification: env.GOOGLE_SITE_VERIFICATION,
     bingVerification: env.BING_SITE_VERIFICATION,
     page: geoPage ?? undefined,
   });
+  // Le corps des pages publiques se compose ici, comme l'en-tête. React monte
+  // par `createRoot` et l'efface : c'est un prérendu, pas une hydratation.
+  const html = injectSeoBody(headHtml, await resolveSeoBody(pathname));
   const htmlBytes = new TextEncoder().encode(html);
+  // Empreinte du document final, calculée après l'injection : c'est elle qui
+  // distingue deux rendus d'une même page quand une chronique ou un compteur
+  // change en base. Sans elle, ETag et clé de compression resteraient figés sur
+  // `index.html` et le cache ressertirait l'ancien octet.
+  const htmlHash = Bun.hash(html).toString(36);
 
-  // L'ETag porte le chemin (voir `spaFallbackEtag`) : un validateur partagé
-  // entre deux pages ferait servir la mauvaise sur un `If-None-Match`.
-  const indexEtag = spaFallbackEtag(indexFile.size, indexFile.lastModified, pathname);
+  // L'ETag porte le chemin et l'empreinte du corps (voir `spaFallbackEtag`) : un
+  // validateur partagé entre deux pages, ou périmé après une écriture en base,
+  // ferait servir la mauvaise réponse sur un `If-None-Match`.
+  const indexEtag = spaFallbackEtag(indexFile.size, indexFile.lastModified, pathname, htmlHash);
   const indexVary = appendVary(varyString(args.currentVary), 'accept-encoding');
 
   if (args.headers['if-none-match'] === indexEtag) {
@@ -309,15 +327,17 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
     const indexVaryWithOrigin = appendVary(varyString(args.currentVary), 'origin');
     const indexCompressedVary = appendVary(indexVaryWithOrigin, 'accept-encoding');
 
-    // La clé de cache porte le chemin : deux pages partagent le même fichier,
-    // la même taille, le même mtime et le même encodage, mais pas le même
-    // corps. Sans le chemin, le cache servirait la page A pour la page B.
+    // La clé de cache porte le chemin et l'empreinte du corps : deux pages
+    // partagent le même fichier, la même taille, le même mtime et le même
+    // encodage, mais pas le même HTML — et une même page ne porte plus le même
+    // HTML quand la base change. Sans l'empreinte, le cache servirait l'ancien
+    // octet compressé indéfiniment.
     const cacheKey = `${compressionCacheKey(
       indexAbsolute,
       indexFile.size,
       indexFile.lastModified,
       indexEncoding,
-    )}\0${pathname}`;
+    )}\0${pathname}\0${htmlHash}`;
 
     const body = cachedCompression(cacheKey, () => compressBytes(htmlBytes, indexEncoding));
 

@@ -1,9 +1,9 @@
-import type { CardCategory } from '@hexamap/db';
-import { CATEGORY, type ChroniqueRefType, parseChroniqueFaits, RARITY } from '@hexamap/shared';
+import { CATEGORY, RARITY } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { authPlugin } from '../middleware/auth';
 import { loadCardBadgeList, loadCardBadges, resolveCardDetail } from '../services/card-detail';
+import { loadChronique } from '../services/chronique';
 import {
   cardNomKey,
   resolveCardAssets,
@@ -136,45 +136,6 @@ const chroniqueSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-/** Une carte RUE n'a pas de chronique : la clé polymorphe ne couvre que trois niveaux. */
-const CHRONIQUE_REF_TYPE: Record<CardCategory, ChroniqueRefType | null> = {
-  REGION: 'REGION',
-  DEPARTEMENT: 'DEPARTEMENT',
-  COMMUNE: 'COMMUNE',
-  RUE: null,
-};
-
-async function loadChronique(
-  category: CardCategory,
-  refCode: string,
-): Promise<{
-  resume: string;
-  faits: { label: string; valeur: string }[];
-  sourceTitre: string | null;
-  sourceUrl: string;
-  licence: string;
-} | null> {
-  const refType = CHRONIQUE_REF_TYPE[category];
-  if (refType === null) return null;
-
-  const row = await db
-    .selectFrom('ref_chroniques')
-    .select(['resume', 'faits', 'source_titre', 'source_url', 'licence'])
-    .where('ref_type', '=', refType)
-    .where('ref_code', '=', refCode)
-    .executeTakeFirst();
-
-  if (!row) return null;
-
-  return {
-    resume: row.resume,
-    faits: parseChroniqueFaits(row.faits),
-    sourceTitre: row.source_titre,
-    sourceUrl: row.source_url,
-    licence: row.licence,
-  };
-}
 
 const listingSummarySchema = t.Object(
   {

@@ -4,6 +4,15 @@
 
 ---
 
+# Tâche en cours — Corps de page rendu côté serveur
+
+Statut : **phases 0-2 livrées, gate verte (1 078 specs)** ; navigateur à vérifier. Branche
+`feat/seo-corps` : l'API rend le `<body>` des pages fixes et géographiques (régions, départements,
+chronique créditée, cache dix minutes ; échec base ⇒ pas de corps), l'injecte dans `#root`, et
+l'ETag porte l'empreinte du document. Vérité : `.docs/sessions/seo-corps/plan.md`.
+
+---
+
 # Tâche en cours — Dictionnaire local des cartes
 
 Statut : **implémentée, gate verte**. Page de développement `/dictionnaire` : recherche et

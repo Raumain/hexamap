@@ -1,0 +1,524 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { createApp } from '@hexamap/api/app';
+import { env } from '@hexamap/api/env';
+import {
+  injectSeoBody,
+  resetSeoBodyCache,
+  resolveSeoBody,
+  setGeoSeoSource,
+} from '@hexamap/api/lib/seo-body';
+import { createDb, runMigrations, sql } from '@hexamap/db';
+import {
+  RARITY,
+  RARITY_LABELS,
+  RARITY_WEIGHTS,
+  renderSeoBody,
+  staticSeoBody,
+} from '@hexamap/shared';
+
+// Même montage que `static.spec.ts` : l'application est construite une fois
+// pour toute la suite, sur les fixtures `web-dist` d'un build Vite minimal.
+const app = createApp({
+  webDistDir: fileURLToPath(new URL('../fixtures/web-dist', import.meta.url)),
+  serveWeb: true,
+});
+
+const request = (path: string, headers?: Record<string, string>) =>
+  app.handle(new Request(`http://localhost${path}`, { headers }));
+
+const h1Count = (body: string) => body.match(/<h1\b/gi)?.length ?? 0;
+
+// Même décompression que `compression.spec.ts` : la réponse peut être gzip, br
+// ou identité selon ce que le serveur négocie.
+const readBody = async (response: Response): Promise<string> => {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const encoding = response.headers.get('content-encoding');
+  if (encoding === 'gzip') return new TextDecoder().decode(gunzipSync(bytes));
+  if (encoding === 'br') return new TextDecoder().decode(brotliDecompressSync(bytes));
+  return new TextDecoder().decode(bytes);
+};
+
+describe('SEO — corps de page composé par le serveur', () => {
+  it('sert un corps non vide sur / et ne laisse pas #root vide', async () => {
+    const body = await (await request('/')).text();
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).not.toContain('<div id="root"></div>');
+    expect(body).toContain('<div id="root"><main data-seo-body>');
+  });
+
+  it('ne rend qu’un seul <h1> dans le document servi', async () => {
+    const body = await (await request('/')).text();
+
+    expect(h1Count(body), 'Un document à deux <h1> dilue le sujet de la page').toBe(1);
+  });
+
+  it('sert un corps et un seul <h1> sur chaque page publique de la phase 1', async () => {
+    for (const path of ['/', '/rarete', '/mentions-legales', '/confidentialite', '/register']) {
+      const body = await (await request(path)).text();
+
+      expect(body, path).toContain('<main data-seo-body>');
+      expect(h1Count(body), path).toBe(1);
+    }
+  });
+
+  it('laisse le <head> intact : titre, description et canonique', async () => {
+    const body = await (await request('/')).text();
+    const title = body.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? '';
+
+    expect(title.trim().length).toBeGreaterThan(0);
+    expect(body).toContain('<meta name="description" content="');
+    expect(body).toContain(`<link rel="canonical" href="${env.PUBLIC_ORIGIN}/">`);
+  });
+
+  // Une salle derrière session n'a aucune valeur SEO : lui prêter un corps
+  // serait un signal confus, et le plan la veut strictement inchangée.
+  it('sert exactement le corps d’avant sur une page noindex', async () => {
+    const body = await (await request('/releve')).text();
+
+    expect(body).toContain('<div id="root"></div>');
+    expect(body).not.toContain('<main data-seo-body>');
+  });
+
+  // Aucun cloaking : le contenu est identique pour le robot et pour l'humain.
+  it('ne fait aucune différence selon l’agent qui demande', async () => {
+    const googlebot = await (
+      await request('/', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/3.1)' })
+    ).text();
+    const firefox = await (
+      await request('/', { 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0)' })
+    ).text();
+
+    expect(googlebot).toBe(firefox);
+  });
+
+  it('échappe tout texte venu du modèle', () => {
+    const rendered = renderSeoBody({
+      h1: '<script>alert("x")</script>',
+      chapeau: 'A & B',
+      sections: [{ title: 'Cadre "légal"', items: ['<b>gras</b>'] }],
+      links: [{ href: '/x?a=1&b=2', label: "l'été" }],
+    });
+
+    expect(rendered).not.toContain('<script>');
+    expect(rendered).not.toContain('</script>');
+    expect(rendered).not.toContain('<b>');
+    expect(rendered).not.toContain('A & B');
+    expect(rendered).not.toContain('Cadre "légal"');
+    expect(rendered).toContain('A &amp; B');
+    expect(rendered).toContain('&quot;');
+    expect(rendered).toContain('&#39;');
+    expect(rendered).toContain('href="/x?a=1&amp;b=2"');
+  });
+
+  it('garde le document servi sous 60 Ko non compressé', async () => {
+    const body = await (await request('/')).text();
+
+    expect(Buffer.byteLength(body, 'utf8')).toBeLessThan(60 * 1024);
+  });
+
+  it('ne rend aucun corps hors des pages publiques de cette phase', () => {
+    expect(staticSeoBody('/collection')).toBeNull();
+  });
+
+  // Source : `packages/shared/src/rarity.ts` (`RARITY_WEIGHTS`). Les six poids
+  // affichés sur `/rarete` sont lus dans cette constante ; ce test le prouve en
+  // confrontant le HTML servi aux constantes, si bien qu'un changement de poids
+  // casse la spec au lieu de périmer silencieusement une page indexable.
+  it('affiche sur /rarete les poids exacts de RARITY_WEIGHTS', () => {
+    const model = staticSeoBody('/rarete');
+    if (model === null) throw new Error('/rarete doit porter un corps prérendu');
+
+    const rendered = renderSeoBody(model);
+    const affiches = [...rendered.matchAll(/([^<>]+) : (\d+,\d) % des tirages\./g)].map(
+      ([, label, value]) => [label, Number((value as string).replace(',', '.'))] as const,
+    );
+    const attendus = RARITY.map(
+      (rarity) => [RARITY_LABELS[rarity], RARITY_WEIGHTS[rarity]] as const,
+    );
+
+    expect(affiches).toEqual(attendus);
+  });
+
+  it('laisse le HTML inchangé quand aucun corps n’est résolu', () => {
+    const html = '<html><body><div id="root"></div></body></html>';
+
+    expect(injectSeoBody(html, null)).toBe(html);
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * Phase 2 — les pages géographiques, sur une base réelle.
+ *
+ * Le référentiel de cette suite est semé ici puis retiré, comme
+ * `geo-api.spec.ts` : les codes sont ceux de l'URL publique (`84`, `75`, `2A`,
+ * `2B`), les noms sont les vrais, et seules les lignes créées par cette suite
+ * sont supprimées — une base déjà importée n'est pas abîmée.
+ * ------------------------------------------------------------------------- */
+
+const db = createDb(process.env.DATABASE_URL ?? '');
+
+const REGIONS = [
+  { code: '84', nom: 'Auvergne-Rhône-Alpes' },
+  { code: '11', nom: 'Île-de-France' },
+  { code: '94', nom: 'Corse' },
+] as const;
+
+const DEPARTEMENTS = [
+  { code: '69', nom: 'Rhône', code_region: '84', population: 1_900_000 },
+  { code: '38', nom: 'Isère', code_region: '84', population: 1_280_000 },
+  { code: '75', nom: 'Paris', code_region: '11', population: 2_100_000 },
+  { code: '92', nom: 'Hauts-de-Seine', code_region: '11', population: 1_620_000 },
+  { code: '2A', nom: 'Corse-du-Sud', code_region: '94', population: 160_000 },
+  { code: '2B', nom: 'Haute-Corse', code_region: '94', population: 180_000 },
+] as const;
+
+const COMMUNES = [
+  {
+    code_insee: '69123',
+    nom: 'Lyon',
+    code_departement: '69',
+    code_region: '84',
+    population: 522_250,
+    rarete: 'MYTHIQUE',
+    score_base: 3_500,
+  },
+  {
+    code_insee: '38185',
+    nom: 'Grenoble',
+    code_departement: '38',
+    code_region: '84',
+    population: 158_000,
+    rarete: 'EPIQUE',
+    score_base: 2_400,
+  },
+  {
+    code_insee: '75056',
+    nom: 'Paris',
+    code_departement: '75',
+    code_region: '11',
+    population: 2_102_650,
+    rarete: 'MYTHIQUE',
+    score_base: 4_100,
+  },
+  {
+    code_insee: '92050',
+    nom: 'Nanterre',
+    code_departement: '92',
+    code_region: '11',
+    population: 96_000,
+    rarete: 'RARE',
+    score_base: 1_601,
+  },
+  {
+    code_insee: '2A004',
+    nom: 'Ajaccio',
+    code_departement: '2A',
+    code_region: '94',
+    population: 71_000,
+    rarete: 'RARE',
+    score_base: 1_500,
+  },
+  {
+    code_insee: '2B033',
+    nom: 'Bastia',
+    code_departement: '2B',
+    code_region: '94',
+    population: 48_000,
+    rarete: 'INHABITUELLE',
+    score_base: 1_200,
+  },
+] as const;
+
+/** Le seul département de la suite qui porte une chronique. */
+const CHRONIQUE = {
+  refCode: '2B',
+  resume:
+    'La Haute-Corse occupe le nord de l’île, du cap Corse aux aiguilles de Popolasca. Son relief tombe presque partout dans la mer.',
+  faits: [
+    { label: 'Superficie', valeur: '4 666 km²' },
+    { label: 'Altitude moyenne', valeur: '569 m' },
+  ],
+  sourceTitre: 'Haute-Corse',
+  sourceUrl: 'https://fr.wikipedia.org/wiki/Haute-Corse',
+  licence: 'CC BY-SA 4.0',
+};
+
+let createdRegions: string[] = [];
+let createdDepartements: string[] = [];
+let createdCommunes: string[] = [];
+let chroniqueWasAbsent = false;
+
+beforeAll(async () => {
+  await runMigrations(db);
+  resetSeoBodyCache();
+
+  const regionCodes = REGIONS.map((region) => region.code);
+  const existingRegions = new Set(
+    (
+      await db.selectFrom('ref_regions').select('code').where('code', 'in', regionCodes).execute()
+    ).map((row) => row.code),
+  );
+  createdRegions = regionCodes.filter((code) => !existingRegions.has(code));
+  if (createdRegions.length > 0) {
+    await db
+      .insertInto('ref_regions')
+      .values(REGIONS.filter((region) => createdRegions.includes(region.code)))
+      .execute();
+  }
+
+  const departementCodes = DEPARTEMENTS.map((departement) => departement.code);
+  const existingDepartements = new Set(
+    (
+      await db
+        .selectFrom('ref_departements')
+        .select('code')
+        .where('code', 'in', departementCodes)
+        .execute()
+    ).map((row) => row.code),
+  );
+  createdDepartements = departementCodes.filter((code) => !existingDepartements.has(code));
+  if (createdDepartements.length > 0) {
+    await db
+      .insertInto('ref_departements')
+      .values(DEPARTEMENTS.filter((departement) => createdDepartements.includes(departement.code)))
+      .execute();
+  }
+
+  const communeCodes = COMMUNES.map((commune) => commune.code_insee);
+  const existingCommunes = new Set(
+    (
+      await db
+        .selectFrom('ref_communes')
+        .select('code_insee')
+        .where('code_insee', 'in', communeCodes)
+        .execute()
+    ).map((row) => row.code_insee),
+  );
+  createdCommunes = communeCodes.filter((code) => !existingCommunes.has(code));
+  if (createdCommunes.length > 0) {
+    await db
+      .insertInto('ref_communes')
+      .values(COMMUNES.filter((commune) => createdCommunes.includes(commune.code_insee)))
+      .execute();
+  }
+
+  // Le texte vient de Wikipédia FR : la fixture porte donc licence, titre et
+  // URL, comme l'import réel (`scripts/import/src/chroniques.ts`).
+  const existingChronique = await db
+    .selectFrom('ref_chroniques')
+    .select('ref_code')
+    .where('ref_type', '=', 'DEPARTEMENT')
+    .where('ref_code', '=', CHRONIQUE.refCode)
+    .executeTakeFirst();
+  chroniqueWasAbsent = existingChronique === undefined;
+  await db
+    .deleteFrom('ref_chroniques')
+    .where('ref_type', '=', 'DEPARTEMENT')
+    .where('ref_code', '=', CHRONIQUE.refCode)
+    .execute();
+  await sql`
+    insert into ref_chroniques (ref_type, ref_code, resume, faits, source_titre, source_url, licence)
+    values ('DEPARTEMENT', ${CHRONIQUE.refCode}, ${CHRONIQUE.resume},
+            ${JSON.stringify(CHRONIQUE.faits)}::jsonb, ${CHRONIQUE.sourceTitre},
+            ${CHRONIQUE.sourceUrl}, ${CHRONIQUE.licence})
+  `.execute(db);
+});
+
+afterAll(async () => {
+  if (createdCommunes.length > 0) {
+    await db.deleteFrom('ref_communes').where('code_insee', 'in', createdCommunes).execute();
+  }
+  if (createdDepartements.length > 0) {
+    await db.deleteFrom('ref_departements').where('code', 'in', createdDepartements).execute();
+  }
+  if (createdRegions.length > 0) {
+    await db.deleteFrom('ref_regions').where('code', 'in', createdRegions).execute();
+  }
+  if (chroniqueWasAbsent) {
+    await db
+      .deleteFrom('ref_chroniques')
+      .where('ref_type', '=', 'DEPARTEMENT')
+      .where('ref_code', '=', CHRONIQUE.refCode)
+      .execute();
+  }
+  resetSeoBodyCache();
+  await db.destroy();
+});
+
+describe('SEO — pages géographiques (phase 2)', () => {
+  it('sert /regions/84 avec le nom de la région et un lien vers un département', async () => {
+    const body = await (await request('/regions/84')).text();
+
+    expect(body).toContain('<main data-seo-body>');
+    // Parité avec le `<h1>` de `regions_.$code.tsx`.
+    expect(body).toContain('<h1>Auvergne-Rhône-Alpes</h1>');
+    expect(body).toContain('href="/departements/69"');
+    // Le compte vient du `group by`, jamais d'une lecture par commune.
+    expect(body).toContain('2 départements · 2 communes');
+  });
+
+  it('sert /departements/75 avec Paris, sa région et un voisin, tous liés', async () => {
+    const body = await (await request('/departements/75')).text();
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).toContain('<h1>Paris</h1>');
+    expect(body).toContain('href="/regions/11"');
+    expect(body).toContain('href="/departements/92"');
+    expect(body).toContain('1 commune · région Île-de-France');
+  });
+
+  it('liste /regions : chaque région du référentiel y est liée', async () => {
+    const body = await (await request('/regions')).text();
+    const linked = [...body.matchAll(/href="\/regions\/([^"/]+)"/g)].map((match) => match[1]);
+    const expected = (
+      await db.selectFrom('ref_regions').select('code').orderBy('code', 'asc').execute()
+    ).map((row) => row.code);
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(linked.length).toBeGreaterThan(0);
+    expect([...new Set(linked)].sort()).toEqual([...expected].sort());
+  });
+
+  it('accepte les codes 2A et 2B', async () => {
+    for (const path of ['/departements/2A', '/departements/2B']) {
+      const body = await (await request(path)).text();
+
+      expect(body, path).toContain('<main data-seo-body>');
+      expect(h1Count(body), path).toBe(1);
+    }
+  });
+
+  it('ne rend aucun corps et ne répond pas 500 sur un code absent ou mal formé', async () => {
+    for (const path of ['/departements/99', '/regions/abc', '/regions/999']) {
+      const response = await request(path);
+
+      expect(response.status, path).toBe(200);
+      const body = await response.text();
+      expect(body, path).toContain('<div id="root"></div>');
+      expect(body, path).not.toContain('<main data-seo-body>');
+    }
+  });
+
+  it('n’affiche ni chronique ni licence vide sur un département sans chronique', async () => {
+    const body = await (await request('/departements/92')).text();
+
+    expect(body).toContain('<h1>Hauts-de-Seine</h1>');
+    expect(body).not.toContain('La chronique du lieu');
+    expect(body).not.toContain('CC BY-SA');
+    expect(body).not.toContain('licence');
+  });
+
+  it('porte licence, titre de source et lien sourceUrl sur un département qui a une chronique', async () => {
+    const body = await (await request('/departements/2B')).text();
+
+    expect(body).toContain('La chronique du lieu');
+    expect(body).toContain(CHRONIQUE.licence);
+    expect(body).toContain(CHRONIQUE.sourceTitre);
+    expect(body).toContain(`href="${CHRONIQUE.sourceUrl}"`);
+    // Les repères Wikidata suivent le résumé, sans inventer de section.
+    expect(body).toContain('Superficie : 4 666 km²');
+  });
+
+  // Depuis la phase 2, le document servi dépend de la base. Les validateurs
+  // doivent donc porter une empreinte du contenu : sans elle, une revalidation
+  // répondrait 304 sur un corps périmé et `cachedCompression` ressertirait
+  // l'ancien octet compressé. Ce test le prouve de bout en bout.
+  it('change d’ETag, refuse le 304 et sert le nouveau corps quand la chronique change', async () => {
+    const path = '/departements/2B';
+    const nouveauResume =
+      'La Haute-Corse, île de relief et de maquis, regarde le continent depuis le cap Corse.';
+
+    resetSeoBodyCache();
+    try {
+      const avant = await request(path, { 'accept-encoding': 'gzip' });
+      const etagAvant = avant.headers.get('etag') ?? '';
+
+      expect(etagAvant).toBeTruthy();
+      // Le corps compressé part bien par le cache de compression : c'est lui
+      // que la clé doit invalider.
+      expect(avant.headers.get('content-encoding')).toBe('gzip');
+      expect(await readBody(avant)).toContain(CHRONIQUE.resume);
+
+      await sql`
+        update ref_chroniques set resume = ${nouveauResume}
+        where ref_type = 'DEPARTEMENT' and ref_code = ${CHRONIQUE.refCode}
+      `.execute(db);
+      resetSeoBodyCache();
+
+      const apres = await request(path, { 'accept-encoding': 'gzip' });
+      const etagApres = apres.headers.get('etag') ?? '';
+
+      // Taille et mtime de `index.html` n'ont pas bougé : seule l'empreinte du
+      // document peut expliquer un validateur différent.
+      expect(etagApres).not.toBe(etagAvant);
+      expect(apres.headers.get('content-encoding')).toBe('gzip');
+      const corpsApres = await readBody(apres);
+      expect(corpsApres).toContain(nouveauResume);
+      expect(corpsApres).not.toContain(CHRONIQUE.resume);
+
+      // Un client qui revalide avec l'ancien validateur doit recevoir le nouveau
+      // document, jamais un 304.
+      const revalidation = await request(path, {
+        'accept-encoding': 'gzip',
+        'if-none-match': etagAvant,
+      });
+
+      expect(revalidation.status).toBe(200);
+      expect(await readBody(revalidation)).toContain(nouveauResume);
+    } finally {
+      await sql`
+        update ref_chroniques set resume = ${CHRONIQUE.resume}
+        where ref_type = 'DEPARTEMENT' and ref_code = ${CHRONIQUE.refCode}
+      `.execute(db);
+      resetSeoBodyCache();
+    }
+  });
+
+  it('ne rend qu’un seul <h1> sur les trois pages géographiques', async () => {
+    for (const path of ['/regions', '/regions/84', '/departements/75']) {
+      const body = await (await request(path)).text();
+
+      expect(h1Count(body), path).toBe(1);
+    }
+  });
+
+  it('ne fait aucune différence selon l’agent sur /departements/75', async () => {
+    const googlebot = await (
+      await request('/departements/75', {
+        'user-agent': 'Mozilla/5.0 (compatible; Googlebot/3.1)',
+      })
+    ).text();
+    const firefox = await (
+      await request('/departements/75', {
+        'user-agent': 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0)',
+      })
+    ).text();
+
+    expect(googlebot).toBe(firefox);
+  });
+
+  it('rend null, sans lever, quand la couche de données échoue', async () => {
+    resetSeoBodyCache();
+    const restore = setGeoSeoSource({
+      loadRegion: async () => {
+        throw new Error('base indisponible (simulation)');
+      },
+    });
+
+    try {
+      await expect(resolveSeoBody('/regions/84')).resolves.toBeNull();
+    } finally {
+      restore();
+      resetSeoBodyCache();
+    }
+  });
+
+  it('garde le document de /departements/75 sous 60 Ko non compressé', async () => {
+    const body = await (await request('/departements/75')).text();
+
+    expect(Buffer.byteLength(body, 'utf8')).toBeLessThan(60 * 1024);
+  });
+});
