@@ -1,14 +1,23 @@
 import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
-import type { Plugin } from '@opencode-ai/plugin';
 
+// Plugin V2 : le chargeur exige un export par défaut portant un `id` et une
+// fonction `setup(ctx)`. La forme V1 (`export const X: Plugin = async () => ({
+// hooks })`) ne charge plus, et V2 n'appelle jamais un objet `server()` : seul
+// `setup` s'exécute. Les deux comportements sont donc enregistrés sur le
+// contexte V2 :
+//   'tool.execute.after' → ctx.tool.hook('execute.after', …)
+//   'event'              → ctx.event.subscribe(…)
+//   `directory`          → ctx.location.directory
+//   client.tui.showToast → ctx.tui.showToast(…)
+//
 // Délais explicites : aucun processus lancé par ce plugin ne doit pouvoir
 // bloquer une session. Le hook d'après-édition reste le seul à lancer quelque
 // chose, et seulement Biome sur un fichier — jamais la gate complète, qui
 // dépasserait largement le budget d'un aller-retour d'édition.
 const TIMEOUTS = {
   biome: 10_000,
-  gate: 120_000,
+  git: 5_000,
 } as const;
 
 // Outils dont le résultat est un fichier écrit sur disque.
@@ -17,9 +26,49 @@ const WRITE_TOOLS = new Set(['edit', 'write', 'patch', 'multiedit']);
 // Extensions que Biome traite : inutile de lancer un processus pour le reste.
 const LINTABLE = /\.[cm]?[jt]sx?$/;
 
+const GATE_MARKER = '[GATE: BIOME]';
+
 type BiomeResult = {
   readonly ok: boolean;
   readonly report: string;
+};
+
+/**
+ * Événement V2 de `execute.after`. Le runtime ne recopie que `result` vers le
+ * résultat réel ; tout le reste est en lecture seule de fait.
+ */
+type ToolAfterEvent = {
+  readonly tool: string;
+  readonly input: unknown;
+  readonly status: 'completed' | 'error';
+  result?: unknown;
+};
+
+type ToastInput = {
+  readonly title?: string;
+  readonly message?: string;
+  readonly variant?: 'info' | 'success' | 'warning' | 'error';
+  readonly duration?: number;
+};
+
+/**
+ * Sous-ensemble du contexte V2 réellement utilisé ici. Déclaré localement :
+ * les types publiés par `@opencode-ai/plugin@1.18.29` décrivent encore l'API V1.
+ */
+type GateContext = {
+  readonly location: { readonly directory: string };
+  readonly tool: {
+    hook(
+      name: 'execute.after',
+      callback: (event: ToolAfterEvent) => Promise<void> | void,
+    ): Promise<unknown>;
+  };
+  readonly event: {
+    subscribe(options: { signal: AbortSignal }): AsyncIterable<{ type: string }>;
+  };
+  readonly tui?: {
+    showToast(input: ToastInput): Promise<unknown>;
+  };
 };
 
 /**
@@ -96,7 +145,7 @@ async function workingTreeSignature(directory: string): Promise<string> {
     stderr: 'pipe',
   });
 
-  const timer = setTimeout(() => proc.kill(), TIMEOUTS.biome);
+  const timer = setTimeout(() => proc.kill(), TIMEOUTS.git);
 
   try {
     if ((await proc.exited) !== 0) return '';
@@ -106,16 +155,54 @@ async function workingTreeSignature(directory: string): Promise<string> {
   }
 }
 
-export const GatePlugin: Plugin = async ({ client, directory }) => {
-  // Dernier état de travail pour lequel un rappel a déjà été affiché. Évite de
-  // répéter le même message à chaque fin de tâche tant que rien ne change.
-  let lastReminded = '';
+/**
+ * Ajoute le rapport Biome au résultat visible par le modèle. `content` est la
+ * surface que lit le modèle ; `output` n'existe que pour certains outils. On ne
+ * remplace jamais le résultat par un objet d'une autre forme : on le recopie.
+ */
+function withBiomeReport(result: unknown, report: string): unknown {
+  if (typeof result !== 'object' || result === null) return result;
 
-  return {
-    'tool.execute.after': async (input, output) => {
-      if (!WRITE_TOOLS.has(input.tool)) return;
+  const record = result as Record<string, unknown>;
+  const block = `${GATE_MARKER}\n${report}`;
 
-      const edited = editedPath(input.args);
+  if (typeof record.content === 'string') {
+    return { ...record, content: `${record.content}\n\n${block}` };
+  }
+  if (Array.isArray(record.content)) {
+    return { ...record, content: [...record.content, { type: 'text', text: block }] };
+  }
+  if (typeof record.output === 'string') {
+    return { ...record, output: `${record.output}\n\n${block}` };
+  }
+  return result;
+}
+
+/** Fin de travail : `session.idle` (doc) ou les événements d'exécution observés. */
+function isIdleEvent(type: string): boolean {
+  return (
+    type === 'session.idle' ||
+    type === 'session.execution.succeeded' ||
+    type === 'session.execution.failed' ||
+    type === 'session.execution.interrupted'
+  );
+}
+
+export default {
+  id: 'gate',
+
+  async setup(ctx: GateContext): Promise<() => void> {
+    const directory = ctx.location.directory;
+
+    // Dernier état de travail pour lequel un rappel a déjà été affiché. Évite de
+    // répéter le même message à chaque fin de tâche tant que rien ne change.
+    let lastReminded = '';
+
+    await ctx.tool.hook('execute.after', async (event) => {
+      if (event.status !== 'completed') return;
+      if (!WRITE_TOOLS.has(event.tool)) return;
+
+      const edited = editedPath(event.input);
       if (edited === null) return;
 
       const filePath = isAbsolute(edited) ? edited : resolve(directory, edited);
@@ -132,12 +219,15 @@ export const GatePlugin: Plugin = async ({ client, directory }) => {
       if (result === null || result.ok) return;
 
       // Le modèle doit voir l'erreur juste après son édition.
-      output.output = `${output.output}\n\n[GATE: BIOME]\n${result.report}`;
-    },
+      event.result = withBiomeReport(event.result, result.report);
+    });
 
-    event: async ({ event }) => {
-      if (event.type !== 'session.idle') return;
-
+    /**
+     * Fin de tâche : rappelle la gate seulement si l'arbre de travail a changé
+     * depuis le dernier rappel affiché. Toute panne reste silencieuse — le
+     * rappel est un confort, jamais une condition de fonctionnement.
+     */
+    async function remindOnIdle(): Promise<void> {
       let signature: string;
       try {
         signature = await workingTreeSignature(directory);
@@ -150,17 +240,33 @@ export const GatePlugin: Plugin = async ({ client, directory }) => {
       lastReminded = signature;
 
       try {
-        await client.tui.showToast({
-          body: {
-            title: 'Gate qualité',
-            message: 'Des fichiers ont changé : lancez `bun run gate` avant de conclure.',
-            variant: 'warning',
-            duration: 12_000,
-          },
+        await ctx.tui?.showToast({
+          title: 'Gate qualité',
+          message: 'Des fichiers ont changé : lancez `bun run gate` avant de conclure.',
+          variant: 'warning',
+          duration: 12_000,
         });
       } catch {
         // Le rappel est un confort : son échec ne doit pas remonter.
       }
-    },
-  };
+    }
+
+    const controller = new AbortController();
+
+    // La souscription vit jusqu'au cleanup. L'attendre ici bloquerait le chargement.
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({ signal: controller.signal })) {
+          if (controller.signal.aborted) break;
+          if (!isIdleEvent(event.type)) continue;
+          await remindOnIdle();
+        }
+      } catch {
+        // Les pannes de flux et l'annulation ne doivent pas rejeter dans l'hôte.
+        controller.abort();
+      }
+    })();
+
+    return () => controller.abort();
+  },
 };

@@ -333,9 +333,11 @@ Les artefacts de ces tests (fichier sonde, harnais) ont été supprimés.
      -e DATABASE_URL=postgres://hexamap:hexamap@db:5432/hexamap_test \
      dev bun test packages/spec/perf
    ```
-7. **Le plugin OpenCode est typé et linté** comme le reste du dépôt (`@opencode-ai/plugin@1.18.29`
-   est une devDependency, `.opencode/` est dans le programme TypeScript), mais il n'est **pas joué
-   par la gate** : seul OpenCode le charge. Sa vérification est manuelle (voir §9).
+7. **Le plugin OpenCode est linté** comme le reste du dépôt, mais il n'est **pas typé par le
+   programme TypeScript** : `.opencode/` est exclu de `tsconfig.json` et le plugin déclare
+   localement les quelques membres du contexte V2 qu'il utilise. Aucun SDK `@opencode-ai/plugin`
+   n'est installé. Le plugin n'est **pas joué par la gate** : seul OpenCode le charge. Sa
+   vérification est manuelle (voir §9).
 
 ## 11. Recette finale
 
