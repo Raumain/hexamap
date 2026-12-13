@@ -26,6 +26,7 @@ export * from './referral';
 export * from './renovation-backfill';
 export * from './renovation-bases';
 export * from './scoring';
+export * from './seo-body';
 export * from './seo-meta';
 export * from './tableau';
 export * from './tableau-signature';
