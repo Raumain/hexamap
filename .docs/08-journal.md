@@ -7274,6 +7274,21 @@ l'entrée du joueur au Palmarès du jour — un classement qui perd un candidat 
 - Note : `register.tsx` renvoie déjà un joueur connecté vers `/releve` (`<Navigate>`).
 - Gate verte : 1 043 tests, 0 échec (docs, lint, typecheck, tests, perf).
 
+## Dictionnaire local des cartes (2026-12-13)
+
+- `/dictionnaire` (recherche paginée des 4 catégories) et `/dictionnaire/$category/$refCode`
+  (détail) : `beforeLoad` en `notFound()` hors Vite, jamais dans `PRIMARY_NAV`/`SECONDARY_NAV`.
+- Module pur `packages/shared/src/dictionary.ts` (`buildRarityRows`) : il appelle
+  `renovationBonus`, `editionScore`, `departementPopulationBonus`, `nextCraftRarity` et
+  `craftedScore`, sans recopier une formule. Population absente → bonus minimal de 20.
+- API `routes/dictionary.ts` : `search`, `:category/:refCode` (404 `ENTITY_NOT_FOUND`), `links`,
+  paginés (25 par défaut, 50 au plus) avec `countAll`. Aucune donnée de joueur.
+- Les liens acceptent un filtre `q` (nom, code INSEE ou code postal) appliqué à la page et au
+  total ; l'anti-ré-bond de 250 ms repart de la première page.
+- Spec `packages/spec/src/dictionary.spec.ts`, 12 cas.
+- `secrets-conditions.spec.ts` (Cadastre) reste au bord du délai de 5 s : 4,6 à 5,0 s par cas,
+  et les cas en échec changent d'une exécution à l'autre — contention, pas régression.
+
 ## Cartes archivées depuis `03-active-task.md` (2026-12-12)
 
 Budget de contexte injecté dépassé : ces deux cartes closes quittent `03`, texte conservé ici.

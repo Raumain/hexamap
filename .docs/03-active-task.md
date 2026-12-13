@@ -4,6 +4,16 @@
 
 ---
 
+# Tâche en cours — Dictionnaire local des cartes
+
+Statut : **implémentée, gate verte**. Page de développement `/dictionnaire` : recherche et
+liste paginées des 4 catégories, détail avec rareté de base, rénovations, fusions et liens
+géographiques paginés et filtrables (`q`). Hors navigation, `notFound()` hors Vite. Vérité :
+`packages/shared/src/dictionary.ts`, `apps/api/src/routes/dictionary.ts`,
+`apps/web/src/routes/dictionnaire.index.tsx`, `dictionnaire_.$category.$refCode.tsx`.
+
+---
+
 # Tâche en cours — Accès aux règles depuis le cabinet
 
 Statut : **implémentée, gate verte (1 043 specs), vérification navigateur en attente**. `RULES_NAV` (`nav-items.ts`) pose « Les règles du jeu » →

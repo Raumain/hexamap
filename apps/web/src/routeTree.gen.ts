@@ -34,12 +34,14 @@ import { Route as BoutiqueIndexRouteImport } from './routes/boutique.index'
 import { Route as BoutiqueSuccesRouteImport } from './routes/boutique.succes'
 import { Route as CardCardIdRouteImport } from './routes/card.$cardId'
 import { Route as DepartementsCodeRouteImport } from './routes/departements_.$code'
+import { Route as DictionnaireIndexRouteImport } from './routes/dictionnaire.index'
 import { Route as MarketIndexRouteImport } from './routes/market.index'
 import { Route as MarketMineRouteImport } from './routes/market.mine'
 import { Route as PlayersPlayerIdRouteImport } from './routes/players.$playerId'
 import { Route as RegionsCodeRouteImport } from './routes/regions_.$code'
 import { Route as TicketsTicketIdRouteImport } from './routes/tickets.$ticketId'
 import { Route as ArchivesPalmaresLabelRouteImport } from './routes/archives.palmares_.$label'
+import { Route as DictionnaireCategoryRefCodeRouteImport } from './routes/dictionnaire_.$category.$refCode'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -166,6 +168,11 @@ const DepartementsCodeRoute = DepartementsCodeRouteImport.update({
   path: '/departements/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DictionnaireIndexRoute = DictionnaireIndexRouteImport.update({
+  id: '/dictionnaire/',
+  path: '/dictionnaire/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketIndexRoute = MarketIndexRouteImport.update({
   id: '/market/',
   path: '/market/',
@@ -196,6 +203,12 @@ const ArchivesPalmaresLabelRoute = ArchivesPalmaresLabelRouteImport.update({
   path: '/archives/palmares/$label',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DictionnaireCategoryRefCodeRoute =
+  DictionnaireCategoryRefCodeRouteImport.update({
+    id: '/dictionnaire_/$category/$refCode',
+    path: '/dictionnaire/$category/$refCode',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -227,8 +240,10 @@ export interface FileRoutesByFullPath {
   '/regions/$code': typeof RegionsCodeRoute
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique/': typeof BoutiqueIndexRoute
+  '/dictionnaire/': typeof DictionnaireIndexRoute
   '/market/': typeof MarketIndexRoute
   '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
+  '/dictionnaire/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -260,8 +275,10 @@ export interface FileRoutesByTo {
   '/regions/$code': typeof RegionsCodeRoute
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique': typeof BoutiqueIndexRoute
+  '/dictionnaire': typeof DictionnaireIndexRoute
   '/market': typeof MarketIndexRoute
   '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
+  '/dictionnaire/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -294,8 +311,10 @@ export interface FileRoutesById {
   '/regions_/$code': typeof RegionsCodeRoute
   '/tickets/$ticketId': typeof TicketsTicketIdRoute
   '/boutique/': typeof BoutiqueIndexRoute
+  '/dictionnaire/': typeof DictionnaireIndexRoute
   '/market/': typeof MarketIndexRoute
   '/archives/palmares_/$label': typeof ArchivesPalmaresLabelRoute
+  '/dictionnaire_/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -329,8 +348,10 @@ export interface FileRouteTypes {
     | '/regions/$code'
     | '/tickets/$ticketId'
     | '/boutique/'
+    | '/dictionnaire/'
     | '/market/'
     | '/archives/palmares/$label'
+    | '/dictionnaire/$category/$refCode'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -362,8 +383,10 @@ export interface FileRouteTypes {
     | '/regions/$code'
     | '/tickets/$ticketId'
     | '/boutique'
+    | '/dictionnaire'
     | '/market'
     | '/archives/palmares/$label'
+    | '/dictionnaire/$category/$refCode'
   id:
     | '__root__'
     | '/'
@@ -395,8 +418,10 @@ export interface FileRouteTypes {
     | '/regions_/$code'
     | '/tickets/$ticketId'
     | '/boutique/'
+    | '/dictionnaire/'
     | '/market/'
     | '/archives/palmares_/$label'
+    | '/dictionnaire_/$category/$refCode'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -429,8 +454,10 @@ export interface RootRouteChildren {
   RegionsCodeRoute: typeof RegionsCodeRoute
   TicketsTicketIdRoute: typeof TicketsTicketIdRoute
   BoutiqueIndexRoute: typeof BoutiqueIndexRoute
+  DictionnaireIndexRoute: typeof DictionnaireIndexRoute
   MarketIndexRoute: typeof MarketIndexRoute
   ArchivesPalmaresLabelRoute: typeof ArchivesPalmaresLabelRoute
+  DictionnaireCategoryRefCodeRoute: typeof DictionnaireCategoryRefCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -610,6 +637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DepartementsCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dictionnaire/': {
+      id: '/dictionnaire/'
+      path: '/dictionnaire'
+      fullPath: '/dictionnaire/'
+      preLoaderRoute: typeof DictionnaireIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/market/': {
       id: '/market/'
       path: '/market'
@@ -652,6 +686,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArchivesPalmaresLabelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dictionnaire_/$category/$refCode': {
+      id: '/dictionnaire_/$category/$refCode'
+      path: '/dictionnaire/$category/$refCode'
+      fullPath: '/dictionnaire/$category/$refCode'
+      preLoaderRoute: typeof DictionnaireCategoryRefCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -685,8 +726,10 @@ const rootRouteChildren: RootRouteChildren = {
   RegionsCodeRoute: RegionsCodeRoute,
   TicketsTicketIdRoute: TicketsTicketIdRoute,
   BoutiqueIndexRoute: BoutiqueIndexRoute,
+  DictionnaireIndexRoute: DictionnaireIndexRoute,
   MarketIndexRoute: MarketIndexRoute,
   ArchivesPalmaresLabelRoute: ArchivesPalmaresLabelRoute,
+  DictionnaireCategoryRefCodeRoute: DictionnaireCategoryRefCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

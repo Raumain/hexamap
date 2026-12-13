@@ -16,6 +16,7 @@ import { atlasRoutes } from './routes/atlas';
 import { blasonRoutes } from './routes/blasons';
 import { cardRoutes } from './routes/cards';
 import { chargeRoutes } from './routes/charges';
+import { dictionaryRoutes } from './routes/dictionary';
 import { friendRoutes } from './routes/friends';
 import { geoRoutes } from './routes/geo';
 import { importStatusRoutes } from './routes/import-status';
@@ -67,6 +68,7 @@ function buildProtectedRoutes(provider: PaymentProvider) {
     new Elysia({ prefix: '/api/v1' })
       .use(authPlugin)
       .use(refRoutes)
+      .use(dictionaryRoutes)
       .use(ticketRoutes)
       .use(cardRoutes)
       .use(tableauRoutes)

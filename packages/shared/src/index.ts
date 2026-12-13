@@ -9,6 +9,7 @@ export * from './card-share';
 export * from './charges';
 export * from './chronique';
 export * from './commune-code';
+export * from './dictionary';
 export * from './exemplaires';
 export * from './notifications';
 export * from './packs';
