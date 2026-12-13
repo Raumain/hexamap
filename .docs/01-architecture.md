@@ -778,6 +778,17 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   on n'invente pas une fraîcheur. Le code de région est validé par la forme
   (`^[0-9]{2}$`), celui du département accepte `2A` et `2B` — la Corse refusée aurait été un
   trou de contenu.
+- **Le corps est composé par le serveur, jamais rendu par React.** Il n'y a pas de SSR React
+  ni de prérendu à la compilation, et il n'y en aura pas : une seconde chaîne de rendu
+  (bundle web sous Node, hydratation, service worker à réconcilier) est écartée. Composer
+  des chaînes HTML dans l'API n'en est pas une — c'est le même geste que `buildSeoHead`,
+  appliqué au `<body>`. `packages/shared/src/seo-body.ts` tient le modèle et le rendu (pur,
+  sans entrée-sortie ni base), `apps/api/src/lib/seo-body.ts` le résout et l'injecte dans `#root`
+  au moment où `static.ts` sert `index.html`. React monte par `createRoot`, pas
+  `hydrateRoot`, et efface ce contenu : c'est un prérendu, jamais une hydratation. Les
+  invariants sont tenus par la spec : mêmes octets pour tous les agents (aucune branche sur
+  `User-Agent`), un seul `<h1>`, les pages `noindex` gardent `<div id="root"></div>`, et un
+  échec de base rend le corps absent avec un statut 200 — jamais un `500`.
 
 ---
 
