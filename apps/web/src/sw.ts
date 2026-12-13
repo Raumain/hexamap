@@ -1,10 +1,6 @@
 import { ExpirationPlugin } from 'workbox-expiration';
 import type { PrecacheEntry } from 'workbox-precaching';
-import {
-  cleanupOutdatedCaches,
-  createHandlerBoundToURL,
-  precacheAndRoute,
-} from 'workbox-precaching';
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
 
@@ -19,8 +15,9 @@ import { NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
  * - cinq routes `NetworkOnly` sur `/api/`, une par méthode — une entrée Workbox ne
  *   s'applique qu'à une seule méthode, et `POST` porte toutes les mutations Eden ;
  * - `/blasons/` en `StaleWhileRevalidate` (200 entrées, 30 jours) ;
- * - `index.html` dans le précache, sans quoi `createHandlerBoundToURL` lève
- *   `non-precached-url` à l'installation et le worker ne s'active jamais ;
+ * - `index.html` dans le précache, mais **seulement comme repli hors ligne** : la
+ *   navigation lit d'abord le réseau (`matchPrecache` ne sert que si le réseau
+ *   échoue ou rend une réponse non-2xx) ;
  * - aucune mise à jour imposée : `skipWaiting` n'est appelé que sur le message
  *   `SKIP_WAITING` posté par le client quand le joueur accepte l'invitation, et
  *   `clients.claim` seulement sur cette même voie d'activation. Au premier
@@ -55,14 +52,36 @@ registerRoute(
   'GET',
 );
 
-// Le repli de navigation : une route inconnue retombe sur la coquille, jamais sur
-// du HTML à la place d'une réponse d'API ou d'un blason. `NavigationRoute` est
-// déjà une route — elle ne se déclare pas de méthode, elle ne capte que les
-// navigations.
+// Le repli de navigation : le réseau d'abord, le précache seulement hors ligne.
+//
+// Invariant : **la coquille ne décide jamais d'une route quand le réseau
+// répond** ; le précache ne sert qu'au hors-ligne. Une
+// `NavigationRoute(createHandlerBoundToURL('/index.html'))` sert au contraire
+// chaque navigation depuis le précache sans toucher au réseau : la coquille
+// reste celle du build précédent, le routeur TanStack ignore les routes
+// ajoutées depuis, et un simple `F5` affiche la 404 de l'application. Ne pas
+// revenir à `createHandlerBoundToURL` : `matchPrecache` n'est qu'un filet.
+//
+// `cache: 'no-store'` est indispensable — sans lui, une revalidation
+// conditionnelle peut rendre `304 Not Modified`, qu'on ne peut pas servir comme
+// document. `NavigationRoute` est déjà une route : elle ne se déclare pas de
+// méthode, elle ne capte que les navigations. La `denylist` garde `/api/` et
+// `/blasons/` hors du repli.
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL('/index.html'), {
-    denylist: [/^\/api\//, /^\/blasons\//],
-  }),
+  new NavigationRoute(
+    async ({ request }: { request: Request }): Promise<Response> => {
+      try {
+        const response = await fetch(request, { cache: 'no-store' });
+        if (response.ok) return response;
+      } catch {
+        // Réseau en échec : le précache prend le relais ci-dessous.
+      }
+
+      const shell = await matchPrecache('/index.html');
+      return shell ?? Response.error();
+    },
+    { denylist: [/^\/api\//, /^\/blasons\//] },
+  ),
 );
 
 /* ── Mise à jour proposée ────────────────────────────────────────────────── */

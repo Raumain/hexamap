@@ -646,6 +646,13 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   l'installation. En `injectManifest`, le repli est une `NavigationRoute` dont la `denylist`
   vaut `/^\/api\//` et `/^\/blasons\//` : un chemin d'API mal orthographié rend un `404` JSON,
   jamais `index.html`.
+- **La navigation lit le réseau d'abord ; le précache ne sert qu'en repli hors ligne.** Le
+  handler de la `NavigationRoute` fait un `fetch(request, { cache: 'no-store' })` — `no-store`
+  évite qu'une revalidation conditionnelle rende `304`, qu'on ne peut pas servir comme
+  document — et ne retombe sur `matchPrecache('/index.html')` que si le réseau échoue ou rend
+  une réponse non-2xx. Servir la coquille précachée en premier figeait les routes au build
+  précédent (TanStack Router rendait sa 404, un `F5` ne suffisait plus) : l'API sert un HTML par
+  URL, en `no-cache`, qui doit être lu.
 - **La Sonnette ne pousse qu'un événement : le retour d'une charge.** `push` affiche le corps
   français reçu et `notificationclick` focalise l'onglet existant de la même origine ou en ouvre
   un. Aucun autre événement — vente, médaille, offre de troc — n'est poussé : ceux-là restent
