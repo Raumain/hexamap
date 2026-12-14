@@ -10,7 +10,7 @@ const PERCENT_FORMAT = new Intl.NumberFormat('fr-FR', {
 const NARROW_NO_BREAK_SPACE = '\u202f';
 
 export const ATLAS_ROOM = {
-  eyebrow: 'SALLE II · LE GRAND LEVÉ',
+  eyebrow: 'SALLE VIII · LE GRAND LEVÉ',
   title: "L'Atlas",
   subtitle:
     'La carte se dessine depuis vos propres cartes, et la descente est guidée : de la France entière à la région, puis au département et à la commune.',

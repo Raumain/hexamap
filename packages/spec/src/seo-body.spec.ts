@@ -134,6 +134,10 @@ describe('SEO — corps de page composé par le serveur', () => {
     expect(rendered).toContain('34 869 communes');
     expect(rendered).not.toContain('34 900');
     expect(rendered.toLowerCase()).not.toContain('boutique');
+    expect(rendered).not.toContain('UTC');
+    expect(rendered).not.toContain('ISO');
+    expect(rendered).toContain('1 h du matin');
+    expect(rendered).toContain('par mois calendaire');
   });
 
   // Source : `packages/shared/src/rarity.ts` (`RARITY_WEIGHTS`). Les six poids

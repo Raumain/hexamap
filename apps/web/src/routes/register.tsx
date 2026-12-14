@@ -74,7 +74,7 @@ function RegisterPage() {
 
       <div className="vellum rounded-sheet p-6 md:p-8">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass-deep">
-          SALLE VI · LE SEUIL
+          SALLE XI · LE SEUIL
         </p>
         <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">
           Inscription

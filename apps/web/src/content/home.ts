@@ -101,7 +101,7 @@ export const HOME_PAGE = {
   categoriesNote:
     'Seules les Communes et les Rues se rénovent : chaque panneau Rénovation monte la carte d’un palier de rareté, sans plafond, et lui accorde la différence d’édition en points. Une région ou un département ne se rénove pas.',
 
-  atlasEyebrow: 'Salle II · Le Grand Levé',
+  atlasEyebrow: 'Salle VIII · Le Grand Levé',
   atlasTitle: 'La France se dessine depuis vos cartes',
   atlasBody:
     'L’Atlas compose la carte de France à partir des lieux que vous possédez déjà : chaque département, chaque commune rapproche la couverture du pays. La descente est guidée, de la région au département puis à la commune, et la couverture par département devient un objectif à tenir.',
@@ -130,24 +130,24 @@ export const HOME_PAGE = {
     { links: '3 liens', value: '×5,0' },
   ],
 
-  palmaresEyebrow: 'Salle IV · Le Palmarès',
+  palmaresEyebrow: 'Salle IX · Le Palmarès',
   palmaresTitle: 'Trois classements, trois façons d’être distingué',
   palmaresBody:
     'Le Palmarès se consulte en trois onglets : le Jour, la Semaine et le Thème. Les récompenses sont versées à la clôture de la période — le lendemain pour le jour, la semaine suivante pour les deux classements hebdomadaires — jamais pendant qu’elle court. Les podiums passés restent consultables dans les archives.',
   palmaresTabs: [
     {
       name: 'Le Jour',
-      period: 'Journée UTC',
-      body: 'Chaque joueur est classé avec sa meilleure carte grattée de la journée. Les ex æquo du sommet reçoivent 10 écus chacun et le badge OR.',
+      period: 'Journée',
+      body: 'Chaque joueur est classé avec sa meilleure carte grattée de la journée. La journée se remet à zéro chaque nuit à 1 h du matin. Les ex æquo du sommet reçoivent 10 écus chacun et le badge OR.',
     },
     {
       name: 'La Semaine',
-      period: 'Semaine ISO, du lundi 00:00 UTC au lundi suivant',
-      body: 'Une entrée par joueur : son meilleur tableau éligible. Le podium est récompensé à partir de trois joueurs distincts — 60, 30 et 10 écus ; 3, 1 et 0 charges bonus ; badges OR, ARGENT et BRONZE. À Paris, la bascule hebdomadaire s’affiche à 1 h en hiver et à 2 h en été.',
+      period: 'Semaine, du lundi au dimanche',
+      body: 'Une entrée par joueur : son meilleur tableau éligible. La semaine se remet à zéro le lundi à 1 h du matin. Le podium est récompensé à partir de trois joueurs distincts — 60, 30 et 10 écus ; 3, 1 et 0 charges bonus ; badges OR, ARGENT et BRONZE.',
     },
     {
       name: 'Le Thème',
-      period: 'Semaine ISO, nouveau thème chaque semaine',
+      period: 'Semaine, nouveau thème chaque semaine',
       body: 'Deux types distincts parmi Région, Département et Commune — les rues sont exclues — avec une lettre initiale par type : par exemple « Région en P ou Q · Département en A ». Un tableau participe si, pour chaque type contraint, il contient une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans obligation que les deux lieux soient dans la même région. Quand une lettre compte trop peu de lieux, une seconde est ajoutée (« X ou Y »). Podium : 75, 45 et 25 écus ; 4, 2 et 1 charges bonus ; badges OR, ARGENT et BRONZE. Aucun rattrapage rétroactif.',
     },
   ],
@@ -157,7 +157,7 @@ export const HOME_PAGE = {
     'Les podiums des semaines passées sont archivés et consultables.',
   ],
 
-  atelierEyebrow: 'Salle V · L’Atelier',
+  atelierEyebrow: 'Salle X · L’Atelier',
   atelierTitle: 'La fonte des doublons',
   atelierBody:
     'Trois copies identiques — même catégorie, même lieu, même rareté — peuvent être fondues ensemble. Les trois copies sont consommées exactement, et l’Atelier en produit une seule carte, d’un palier de rareté supérieur, sans jamais dépasser Légendaire : une Mythique ne s’obtient pas par la fonte.',
@@ -179,7 +179,7 @@ export const HOME_PAGE = {
     },
     {
       title: 'Le parrainage',
-      body: 'Chaque joueur dispose d’un code personnel de 10 caractères. Le filleul le réclame dans les 7 jours ; le parrainage est qualifié après 6 tickets distincts grattés. Le parrain reçoit alors 50 écus et le filleul 1 charge bonus, dans la limite de 10 filleuls par mois UTC.',
+      body: 'Chaque joueur dispose d’un code personnel de 10 caractères. Le filleul le réclame dans les 7 jours ; le parrainage est qualifié après 6 tickets distincts grattés. Le parrain reçoit alors 50 écus et le filleul 1 charge bonus, dans la limite de 10 filleuls par mois calendaire.',
     },
     {
       title: 'Le marché',

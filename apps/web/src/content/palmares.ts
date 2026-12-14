@@ -12,7 +12,7 @@ const dayFormatter = new Intl.DateTimeFormat('fr-FR', {
 });
 
 export const PALMARES = {
-  eyebrow: 'LES CLASSEMENTS DU CABINET',
+  eyebrow: 'SALLE IX · LE PALMARÈS',
   title: 'Le Palmarès',
   loadingSession: SESSION.loading,
   loading: 'Chargement du classement…',

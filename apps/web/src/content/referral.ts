@@ -48,7 +48,7 @@ export const REFERRAL_ROOM = {
   rulesTitle: 'Les règles',
   rules: (input: ReferralRulesInput): readonly string[] => [
     `Chaque filleul qui gratte ${plural(input.minTickets, 'ticket distinct', 'tickets distincts')} vous rapporte ${plural(input.rewardEcus, 'écu', 'écus')}, et lui offre ${plural(input.bonusCharges, 'charge bonus', 'charges bonus')}.`,
-    `Vous touchez au plus ${plural(input.monthlyCap, 'prime', 'primes')} par mois UTC : une prime au-delà du plafond n’est ni différée au mois suivant, ni réclamable plus tard.`,
+    `Vous touchez au plus ${plural(input.monthlyCap, 'prime', 'primes')} par mois calendaire : une prime au-delà du plafond n’est ni différée au mois suivant, ni réclamable plus tard.`,
     'Aucun achat n’est requis : votre filleul s’inscrit gratuitement et gratte ses tickets.',
     'Votre code est personnel. Un filleul n’a qu’un parrain : le premier code réclamé.',
   ],

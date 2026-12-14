@@ -159,7 +159,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le Palmarès en trois onglets',
             paragraphs: [
-              'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée UTC ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La Semaine (ISO, du lundi 00:00 UTC au lundi suivant ; à Paris la bascule s’affiche à 1 h en hiver et 2 h en été) retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE.',
+              'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La journée se remet à zéro chaque nuit à 1 h du matin. La Semaine, du lundi au dimanche, retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE ; elle se remet à zéro le lundi à 1 h du matin.',
               'Le Thème tire chaque semaine deux types distincts parmi Région, Département et Commune — rues exclues — avec une lettre initiale par type, par exemple « Région en P ou Q · Département en A » ; un tableau participe si chaque type contraint porte une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans exigence de même région. Une seconde lettre est ajoutée quand la première compte trop peu de lieux. Podium : 75 / 45 / 25 écus, 4 / 2 / 1 charges bonus, badges OR / ARGENT / BRONZE ; aucun rattrapage rétroactif.',
               'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S+1 et revient en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
             ],
@@ -175,7 +175,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             title: 'Autour du cabinet',
             items: [
               '41 médailles récompensent la collection et les exploits ; leurs primes uniques cumulent 6 480 écus.',
-              'Parrainage : un code personnel de 10 caractères, réclamé par le filleul dans les 7 jours, qualifié après 6 tickets distincts grattés ; le parrain reçoit 50 écus et le filleul 1 charge bonus, dans la limite de 10 filleuls par mois UTC.',
+              'Parrainage : un code personnel de 10 caractères, réclamé par le filleul dans les 7 jours, qualifié après 6 tickets distincts grattés ; le parrain reçoit 50 écus et le filleul 1 charge bonus, dans la limite de 10 filleuls par mois calendaire.',
               'Marché actif : on vend un exemplaire explicitement choisi ; dans un groupe de doublons, le représentant est l’exemplaire au meilleur score.',
             ],
           },
