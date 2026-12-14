@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import * as migration0025 from '../../db/migrations/0025_palmares_competitif';
+import * as migration0031 from '../../db/migrations/0031_palmares_theme';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -10,6 +11,7 @@ const db = createDb(process.env.DATABASE_URL ?? '');
  * cast de valeur, et le rejeu appelle bien le module de migration, pas une copie de son SQL.
  */
 const replay0025 = migration0025.up as unknown as (exec: typeof db) => Promise<void>;
+const replay0031 = migration0031.up as unknown as (exec: typeof db) => Promise<void>;
 
 const prefix = crypto.randomUUID().slice(0, 8);
 const userId = `${prefix}-user`;
@@ -66,10 +68,17 @@ async function insertSettlement(kind: string, label: string): Promise<void> {
   `.execute(db);
 }
 
-async function insertBadge(kind: 'WEEK' | 'DAY', label: string, key: string): Promise<void> {
+async function insertBadge(kind: string, label: string, key: string): Promise<void> {
   await sql`
     insert into user_badges (user_id, period_kind, period_label, badge_key)
     values (${userId}, ${kind}, ${label}, ${key})
+  `.execute(db);
+}
+
+async function insertTheme(label: string, constraints: unknown = []): Promise<void> {
+  await sql`
+    insert into palmares_themes (period_label, constraints)
+    values (${label}, ${JSON.stringify(constraints)}::jsonb)
   `.execute(db);
 }
 
@@ -95,6 +104,7 @@ afterAll(async () => {
   await sql`delete from palmares_settlements where period_label like ${`${periodYear}-%`}`.execute(
     db,
   );
+  await sql`delete from palmares_themes where period_label like ${`${periodYear}-%`}`.execute(db);
   await db.deleteFrom('user').where('id', '=', userId).execute();
   await db.destroy();
 });
@@ -328,5 +338,57 @@ describe('Palmarès compétitif — le barème vit dans game_config', () => {
       .where('key', '=', 'PALMARES_MIN_ENTRIES')
       .executeTakeFirstOrThrow();
     expect(after.value, 'La valeur contractuelle est intacte hors transaction.').toBe(3);
+  });
+});
+
+describe('Thème de la semaine — la migration 0031 est rejouable', () => {
+  it('rejoue `up` deux fois sans lever et laisse la table et les contraintes', async () => {
+    await replay0031(db);
+    await replay0031(db);
+
+    const relation = await sql<{ themes: string | null }>`
+      select to_regclass('palmares_themes') as themes
+    `.execute(db);
+    expect(relation.rows[0]?.themes, 'palmares_themes existe après rejeu.').toBe('palmares_themes');
+  });
+
+  it('n’accepte qu’un thème par semaine ISO et refuse un libellé hors format', async () => {
+    await insertTheme(`${periodYear}-W14`, [
+      { slot: 'REGION', letters: ['A'] },
+      { slot: 'COMMUNE', letters: ['B', 'C'] },
+    ]);
+
+    const duplicate = await pgErrorCode(() => insertTheme(`${periodYear}-W14`));
+    expect(duplicate, 'La clé primaire est period_label.').toBe(UNIQUE_VIOLATION);
+
+    for (const label of [`${periodYear}-W00`, `${periodYear}-W54`, `${periodYear}-01-01`]) {
+      const code = await pgErrorCode(() => insertTheme(label));
+      expect(code, `${label} n’est pas un libellé de semaine ISO.`).toBe(CHECK_VIOLATION);
+    }
+  });
+
+  it('accepte THEME sur les règlements et les badges, avec un libellé de semaine ISO', async () => {
+    const settlementTheme = await pgErrorCode(() => insertSettlement('THEME', `${periodYear}-W15`));
+    expect(settlementTheme, 'Un règlement THEME prend un libellé de semaine.').toBe('ACCEPTE');
+
+    const wrongLabel = await pgErrorCode(() => insertSettlement('THEME', `${periodYear}-12-04`));
+    expect(wrongLabel, 'Un règlement THEME ne prend pas une date.').toBe(CHECK_VIOLATION);
+
+    const badgeTheme = await pgErrorCode(() => insertBadge('THEME', `${periodYear}-W16`, 'OR'));
+    expect(badgeTheme, 'Un badge THEME est accepté.').toBe('ACCEPTE');
+  });
+
+  it('sème les deux clés du barème thématique avec les valeurs exactes', async () => {
+    const rows = await db
+      .selectFrom('game_config')
+      .select(['key', 'value'])
+      .where('key', 'in', ['PALMARES_THEME_ECUS_BONUS', 'PALMARES_THEME_CHARGES_BONUS'])
+      .execute();
+    const byKey = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+
+    expect(byKey).toEqual({
+      PALMARES_THEME_ECUS_BONUS: 15,
+      PALMARES_THEME_CHARGES_BONUS: 1,
+    });
   });
 });

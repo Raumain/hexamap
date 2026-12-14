@@ -4,6 +4,7 @@ import { creditBonusCharges } from './charges';
 import { readPalmaresConfig } from './config';
 import type { Executor } from './draw';
 import { collectDayEntries, collectWeekEntries, type DayEntry, type WeekEntry } from './palmares';
+import { readPalmaresTheme } from './palmares-theme';
 import { evaluateEternelSecond } from './secrets';
 
 /** Clé du grand-livre d'une prime hebdomadaire. */
@@ -16,10 +17,17 @@ function dayReason(label: string): string {
   return `PALMARES_DAY:${label}`;
 }
 
+/** Clé du grand-livre d'une prime thématique. */
+function themeReason(label: string): string {
+  return `PALMARES_THEME:${label}`;
+}
+
+export type SettlementKind = 'WEEK' | 'DAY' | 'THEME';
+
 export interface SettlementOutcome {
   /** `false` quand la période était déjà close : aucun paiement n'a été rejoué. */
   settled: boolean;
-  kind: 'WEEK' | 'DAY';
+  kind: SettlementKind;
   label: string;
   /** Nombre de gagnants effectivement récompensés (badge attribué). */
   winners: number;
@@ -84,7 +92,7 @@ async function payLedger(
 
 async function alreadySettled(
   exec: Executor,
-  kind: 'WEEK' | 'DAY',
+  kind: SettlementKind,
   label: string,
 ): Promise<boolean> {
   const row = await exec
@@ -177,6 +185,84 @@ async function settleWeekInside(
 }
 
 /**
+ * Ferme une semaine thématique. **Aucun thème stocké, aucun règlement** : la génération est
+ * réservée à la semaine courante et il n'y a aucun rattrapage rétroactif. Le podium reçoit la
+ * base hebdomadaire de sa place majorée des bonus thématiques, les badges `THEME` et la couronne
+ * de la composition gagnante, comme `WEEK` — sans `evaluateEternelSecond`, réservé à la semaine
+ * classique.
+ */
+async function settleThemeInside(
+  exec: Executor,
+  label: string,
+  now: Date,
+): Promise<SettlementOutcome> {
+  if (await alreadySettled(exec, 'THEME', label)) {
+    return { settled: false, kind: 'THEME', label, winners: 0 };
+  }
+
+  const theme = await readPalmaresTheme(exec, label);
+  if (theme === null) {
+    return { settled: false, kind: 'THEME', label, winners: 0 };
+  }
+
+  const config = await readConfigFrom(exec);
+  const collection = await collectWeekEntries(exec, label, Number.POSITIVE_INFINITY, config, theme);
+  const winners = collection.total >= config.minEntries ? weekWinnersOf(collection.entries, 3) : [];
+
+  const payload = winners.map((winner) => ({
+    rank: winner.rank,
+    userId: winner.userId,
+    tableauId: winner.tableauId,
+    score: winner.score,
+  }));
+
+  const inserted = await exec
+    .insertInto('palmares_settlements')
+    .values({ period_kind: 'THEME', period_label: label, winners: payload })
+    .onConflict((oc) => oc.doNothing())
+    .returning('period_label')
+    .executeTakeFirst();
+
+  if (!inserted) {
+    return { settled: false, kind: 'THEME', label, winners: 0 };
+  }
+
+  const badgeKeys = ['OR', 'ARGENT', 'BRONZE'] as const;
+  for (const winner of winners) {
+    const ecus = (config.weeklyEcus[winner.rank - 1] ?? 0) + config.themeEcusBonus;
+    const charges = (config.weeklyCharges[winner.rank - 1] ?? 0) + config.themeChargesBonus;
+
+    if (config.payoutsEnabled) {
+      await payLedger(exec, winner.userId, ecus, themeReason(label));
+      await creditBonusCharges(exec, winner.userId, charges, now);
+    }
+
+    await exec
+      .insertInto('user_badges')
+      .values({
+        user_id: winner.userId,
+        period_kind: 'THEME',
+        period_label: label,
+        badge_key: badgeKeys[winner.rank - 1] ?? 'BRONZE',
+        source_tableau_id: winner.tableauId,
+        source_card_id: null,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+
+    // Le règlement est le **seul** écrivain de la couronne (D10).
+    await exec
+      .updateTable('tableau_compositions')
+      .set({ last_crowned_period: label })
+      .where('user_id', '=', winner.userId)
+      .where('signature', '=', winner.signature)
+      .execute();
+  }
+
+  return { settled: true, kind: 'THEME', label, winners: winners.length };
+}
+
+/**
  * Ferme un jour UTC : **tous** les ex æquo du sommet touchent
  * `PALMARES_DAILY_ECUS` en entier, sans charge, et reçoivent l'or seulement.
  * `collection.winners` — jamais `entries` : la liste affichée contient tous les
@@ -256,6 +342,18 @@ export async function settleWeek(
     return exec.transaction().execute((trx) => settleWeekInside(trx, label, now));
   }
   return settleWeekInside(exec, label, now);
+}
+
+/** Ferme une semaine thématique, avec la même règle de transaction que `settleWeek`. */
+export async function settleTheme(
+  exec: Executor,
+  label: string,
+  now: Date = new Date(),
+): Promise<SettlementOutcome> {
+  if (exec instanceof Kysely && !exec.isTransaction) {
+    return exec.transaction().execute((trx) => settleThemeInside(trx, label, now));
+  }
+  return settleThemeInside(exec, label, now);
 }
 
 /** Ferme un jour UTC, avec la même règle de transaction que `settleWeek`. */

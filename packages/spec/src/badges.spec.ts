@@ -18,8 +18,8 @@ describe('Palmarès §4.4 — les trois métaux du podium', () => {
     expect(Object.keys(PALMARES_BADGE_LABELS).sort()).toEqual([...PALMARES_BADGE_KEYS].sort());
   });
 
-  it('Palmarès §4.4 — deux périodes seulement : la semaine et le jour', () => {
-    expect([...PALMARES_PERIOD_KINDS]).toEqual(['WEEK', 'DAY']);
+  it('Palmarès §4.4 — trois périodes : la semaine, le jour et le thème', () => {
+    expect([...PALMARES_PERIOD_KINDS]).toEqual(['WEEK', 'DAY', 'THEME']);
   });
 });
 
@@ -30,6 +30,18 @@ describe('Palmarès §4.4 — le libellé de période d’un badge', () => {
 
   it('Palmarès §4.4 — un jour rend 04/12/2026', () => {
     expect(badgePeriodLabel('DAY', '2026-12-04')).toBe('04/12/2026');
+  });
+
+  it('Palmarès §4.4 — un thème rend Thème de la semaine S12 2027', () => {
+    expect(badgePeriodLabel('THEME', '2027-W12')).toBe('Thème de la semaine S12 2027');
+    expect(badgePeriodLabel('THEME', '2026-W01')).toBe('Thème de la semaine S01 2026');
+  });
+
+  it('Palmarès §4.4 — un thème malformé est rendu tel quel', () => {
+    for (const label of ['', '2027-W1', '2027-W53', '2026-12-04']) {
+      expect(() => badgePeriodLabel('THEME', label)).not.toThrow();
+      expect(badgePeriodLabel('THEME', label)).toBe(label);
+    }
   });
 
   it('Palmarès §4.4 — le zéro-padding est conservé des deux côtés', () => {

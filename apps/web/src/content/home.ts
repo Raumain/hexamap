@@ -9,10 +9,9 @@ export const HOME_PAGE = {
   eyebrow: 'La vitrine du cabinet',
   title: 'La France se collectionne, case par case.',
   subtitle:
-    'Un ticket à gratter toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
+    'Un carnet de six charges, une charge rendue toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
   primaryCta: 'Ouvrir le cabinet',
   resumeCta: 'Reprendre la partie',
-  secondaryCta: 'Découvrir la Boutique',
   heroCaption: 'Exemples de planches : une région, un département, une commune et une rue.',
   heroPlates: [
     {
@@ -55,19 +54,19 @@ export const HOME_PAGE = {
   gestureSteps: [
     {
       title: 'Quatre coups de grattoir',
-      body: 'La grille compte seize cases et quatre coups au départ. Une case est déjà ouverte à l’arrivée, avec son panneau kilométrique.',
+      body: 'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
     },
     {
-      title: 'La Pépite',
-      body: 'Une carte garantie Rare ou mieux dort sous la grille. Chaque case révélée annonce la distance de pas qui vous en sépare.',
+      title: 'La Pépite et son contenu',
+      body: 'Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales. Chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| qui reste jusqu’à la Pépite.',
     },
     {
       title: 'Les Panneaux',
-      body: 'Station-Service rend deux coups. Belvédère découvre une case voisine. Rénovation élève la rareté de la prochaine carte.',
+      body: 'Station-Service rend deux coups de grattoir. Belvédère donne une carte Commune et révèle gratuitement une case voisine. Rénovation élève d’un palier la prochaine carte concernée — une Commune ou une Rue — et lui ajoute le gain de score de ce palier.',
     },
     {
       title: 'Le carnet de charges',
-      body: 'Six tickets en réserve, une charge rendue toutes les vingt minutes. Au plafond, le carnet se fige : rien ne s’accumule, rien ne se perd.',
+      body: 'Six charges en réserve au départ, et six au plafond : une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — médailles, palmarès, parrainage — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
     },
   ],
 
@@ -83,24 +82,26 @@ export const HOME_PAGE = {
     {
       type: 'DEPARTEMENT',
       title: 'Les 101 départements',
-      body: 'Même échelle d’éditions, avec un léger bonus de population.',
-      detail: '200 à 3 500 points, bonus compris',
+      body: 'Même échelle d’éditions, avec un bonus de population.',
+      detail: '200 à 3 500 points d’édition, bonus de population en plus',
     },
     {
       type: 'COMMUNE',
-      title: 'Près de 34 900 communes',
-      body: 'La rareté suit la population municipale de l’INSEE.',
-      detail: '400 points pour un hameau, 3 600 pour une métropole',
+      title: 'Les 34 869 communes',
+      body: 'La rareté et le score suivent la population municipale de l’INSEE.',
+      detail: 'Environ 100 à 3 600 points selon la population',
     },
     {
       type: 'RUE',
-      title: 'Environ 450 000 odonymes',
+      title: 'Les rues de France',
       body: 'La rareté est inversée : un nom de voie unique vaut plus qu’un boulevard.',
-      detail: '3 000 points si une seule commune la porte',
+      detail: 'Jusqu’à 3 000 points pour un odonyme unique',
     },
   ],
+  categoriesNote:
+    'Seules les Communes et les Rues se rénovent : chaque panneau Rénovation monte la carte d’un palier de rareté, sans plafond, et lui accorde la différence d’édition en points. Une région ou un département ne se rénove pas.',
 
-  atlasEyebrow: 'Salle II · Le Grand Levé',
+  atlasEyebrow: 'Salle VIII · Le Grand Levé',
   atlasTitle: 'La France se dessine depuis vos cartes',
   atlasBody:
     'L’Atlas compose la carte de France à partir des lieux que vous possédez déjà : chaque département, chaque commune rapproche la couverture du pays. La descente est guidée, de la région au département puis à la commune, et la couverture par département devient un objectif à tenir.',
@@ -109,17 +110,18 @@ export const HOME_PAGE = {
   atlasLevels: [
     { label: 'Régions', value: '18' },
     { label: 'Départements', value: '101' },
-    { label: 'Communes', value: '34 900' },
+    { label: 'Communes', value: '34 869' },
   ],
 
   synergyEyebrow: 'Salle III · La Planche',
   synergyTitle: 'Quatre cartes, un seul territoire',
   synergyBody:
-    'Un tableau expose une région, un département, une commune et une rue. Chaque lien géographique réel est vérifié, puis multiplie le total.',
+    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez. Chaque lien géographique réel est vérifié, puis multiplie le total.',
   synergyLinks: [
     'La région contient le département',
     'Le département contient la commune',
     'La commune possède réellement cette rue',
+    'Le score du tableau — la somme des quatre cartes multipliée par le multiplicateur — est figé à chaque écriture',
   ],
   synergyMultipliers: [
     { links: '0 lien', value: '×1,0' },
@@ -128,15 +130,67 @@ export const HOME_PAGE = {
     { links: '3 liens', value: '×5,0' },
   ],
 
+  palmaresEyebrow: 'Salle IX · Le Palmarès',
+  palmaresTitle: 'Trois classements, trois façons d’être distingué',
+  palmaresBody:
+    'Le Palmarès se consulte en trois onglets : le Jour, la Semaine et le Thème. Les récompenses sont versées à la clôture de la période — le lendemain pour le jour, la semaine suivante pour les deux classements hebdomadaires — jamais pendant qu’elle court. Les podiums passés restent consultables dans les archives.',
+  palmaresTabs: [
+    {
+      name: 'Le Jour',
+      period: 'Journée',
+      body: 'Chaque joueur est classé avec sa meilleure carte grattée de la journée. La journée se remet à zéro chaque nuit à 1 h du matin. Les ex æquo du sommet reçoivent 10 écus chacun et le badge OR.',
+    },
+    {
+      name: 'La Semaine',
+      period: 'Semaine, du lundi au dimanche',
+      body: 'Une entrée par joueur : son meilleur tableau éligible. La semaine se remet à zéro le lundi à 1 h du matin. Le podium est récompensé à partir de trois joueurs distincts — 60, 30 et 10 écus ; 3, 1 et 0 charges bonus ; badges OR, ARGENT et BRONZE.',
+    },
+    {
+      name: 'Le Thème',
+      period: 'Semaine, nouveau thème chaque semaine',
+      body: 'Deux types distincts parmi Région, Département et Commune — les rues sont exclues — avec une lettre initiale par type : par exemple « Région en P ou Q · Département en A ». Un tableau participe si, pour chaque type contraint, il contient une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans obligation que les deux lieux soient dans la même région. Quand une lettre compte trop peu de lieux, une seconde est ajoutée (« X ou Y »). Podium : 75, 45 et 25 écus ; 4, 2 et 1 charges bonus ; badges OR, ARGENT et BRONZE. Aucun rattrapage rétroactif.',
+    },
+  ],
+  palmaresRules: [
+    'Dans les deux classements hebdomadaires, une composition couronnée la semaine S reste inéligible la semaine suivante et revient en lice en S+2.',
+    'La couronne est personnelle : elle suit le joueur, pas la carte.',
+    'Les podiums des semaines passées sont archivés et consultables.',
+  ],
+
+  atelierEyebrow: 'Salle X · L’Atelier',
+  atelierTitle: 'La fonte des doublons',
+  atelierBody:
+    'Trois copies identiques — même catégorie, même lieu, même rareté — peuvent être fondues ensemble. Les trois copies sont consommées exactement, et l’Atelier en produit une seule carte, d’un palier de rareté supérieur, sans jamais dépasser Légendaire : une Mythique ne s’obtient pas par la fonte.',
+  atelierSteps: [
+    'La fonte est gratuite, instantanée et déterministe : les mêmes trois copies donnent toujours la même carte, marquée du sceau de fonte.',
+    'Le score de la carte produite vaut le score d’édition du palier visé, augmenté de 60 % de la moyenne des trois scores consommés.',
+    'Une copie engagée dans un tableau peut être fondue : la carte produite reprend sa place et le score du tableau est réécrit. Une semaine déjà close est réglée avant cette réécriture.',
+  ],
+  atelierCta: 'Ouvrir le cabinet',
+
+  cabinetEyebrow: 'Autour du cabinet',
+  cabinetTitle: 'Médailles, parrainage et marché',
+  cabinetBody:
+    'Le cabinet se découvre aussi par ses à-côtés : des médailles pour la collection et les exploits, un parrainage entre joueurs, et un marché actif pour les exemplaires en double.',
+  cabinetBlocks: [
+    {
+      title: 'Les médailles',
+      body: '41 médailles récompensent la collection et les exploits. Leurs primes, uniques, cumulent 6 480 écus.',
+    },
+    {
+      title: 'Le parrainage',
+      body: 'Chaque joueur dispose d’un code personnel de 10 caractères. Le filleul le réclame dans les 7 jours ; le parrainage est qualifié après 6 tickets distincts grattés. Le parrain reçoit alors 50 écus et le filleul 1 charge bonus, dans la limite de 10 filleuls par mois calendaire.',
+    },
+    {
+      title: 'Le marché',
+      body: 'Le marché est actif : on peut vendre un exemplaire explicitement choisi. Dans un groupe de doublons, le représentant est l’exemplaire au meilleur score.',
+    },
+  ],
+
   metalsEyebrow: 'Le barème · Les six métaux',
   metalsTitle: 'Six métaux, six raretés',
   metalsBody: 'Ces six poids se partagent le tirage.',
   metalsLink: 'Le barème complet des raretés',
-
-  shopTitle: 'Les écus',
-  shopBody:
-    'La monnaie du cabinet. Elle s’obtient par les médailles — jamais par le hasard — ou s’achète en packs, du plus petit au plus généreux.',
-  shopCta: 'Voir les packs',
 
   footerTagline: 'La France en cartes',
   footerSources:

@@ -497,7 +497,7 @@ describe('Palmarès §4.1 — la composition et sa couronne', () => {
     expect(body.tableau.eligibility.retryFromPeriod).toBe(addWeeks(current, 2));
   });
 
-  it('une couronne en S rend la composition inéligible en S et S+1, éligible en S+2', async () => {
+  it('une couronne en S-1 rend la composition inéligible en S, une couronne en S reste classée en S', async () => {
     const label = '2098-W05';
     const { userId, cookie, tableau } = await playerInWeek(label, {
       region: 210,
@@ -507,9 +507,11 @@ describe('Palmarès §4.1 — la composition et sa couronne', () => {
     });
     const signature = compositionSignature();
 
+    // Une couronne datant de S est écrite par le règlement de S : elle ne retire
+    // pas sa composition des classements de S.
     await setCrown(userId, signature, label);
     const crowned = await weekBody(cookie, label);
-    expect(crowned.items.some((item) => item.tableauId === tableau.id)).toBe(false);
+    expect(crowned.items.some((item) => item.tableauId === tableau.id)).toBe(true);
 
     await setCrown(userId, signature, addWeeks(label, -1));
     const previous = await weekBody(cookie, label);
@@ -535,7 +537,7 @@ describe('Palmarès §4.1 — la composition et sa couronne', () => {
       rue: 1020,
     });
 
-    await setCrown(first.userId, compositionSignature(), label);
+    await setCrown(first.userId, compositionSignature(), addWeeks(label, -1));
 
     const before = await weekBody(first.cookie, label);
     const idsBefore = before.items.map((item) => item.tableauId);
@@ -569,7 +571,7 @@ describe('Palmarès §4.1 — la composition et sa couronne', () => {
     });
     const second = await submitTableau(cookie, secondCards);
     const current = currentWeekLabel();
-    await setCrown(userId, compositionSignature(), current);
+    await setCrown(userId, compositionSignature(), addWeeks(current, -1));
 
     const res = await patchTableau(cookie, second.id, secondCards);
     expect(res.status).toBe(200);

@@ -750,10 +750,10 @@ Le **classement du cabinet**, à deux échelles dans une seule salle. La ligne d
 unique : **le serveur classe, la salle affiche** — rang, score, multiplicateur et éligibilité
 viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
 
-- **Deux onglets, `La Semaine` et `Le Jour`**, dans un `role="tablist"` avec `aria-selected`, et
-  les flèches gauche/droite au clavier. L'onglet vit dans l'URL (`?period=week|day`, `week` par
-  défaut) : une adresse partageable, un retour arrière correct, et le panneau porte
-  `role="tabpanel"` et son `aria-labelledby`.
+- **Trois onglets, `La Semaine`, `Le Thème` et `Le Jour`**, dans un `role="tablist"` avec
+  `aria-selected`, et les flèches gauche/droite au clavier. L'onglet vit dans l'URL
+  (`?period=week|theme|day`, `week` par défaut) : une adresse partageable, un retour arrière
+  correct, et le panneau porte `role="tabpanel"` et son `aria-labelledby`.
 - **La Semaine** : un **podium** des trois premiers — or, argent, bronze, chacun sur son carton —
   puis la liste complète des entrées, **une par joueur**, dans l'ordre exact rendu par l'API. Le
   podium met en scène la même donnée, il ne la recompose pas.

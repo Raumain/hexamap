@@ -30,6 +30,7 @@ import * as secrets from '../migrations/0027_secrets';
 import * as chroniques from '../migrations/0028_chroniques';
 import * as userCardKind from '../migrations/0029_user_card_kind';
 import * as ticketRevealsCardSnapshot from '../migrations/0030_ticket_reveals_card_snapshot';
+import * as palmaresTheme from '../migrations/0031_palmares_theme';
 import type { Database } from './schema';
 
 /**
@@ -69,6 +70,7 @@ const migrations: Record<string, Migration> = {
   '0028_chroniques': chroniques,
   '0029_user_card_kind': userCardKind,
   '0030_ticket_reveals_card_snapshot': ticketRevealsCardSnapshot,
+  '0031_palmares_theme': palmaresTheme,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

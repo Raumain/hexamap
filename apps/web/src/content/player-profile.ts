@@ -44,5 +44,7 @@ export function badgeMetalLabel(key: PalmaresBadgeKey): string {
 }
 
 export function badgeKindLabel(kind: PalmaresPeriodKind): string {
-  return kind === 'WEEK' ? 'Semaine' : 'Jour';
+  if (kind === 'WEEK') return 'Semaine';
+  if (kind === 'THEME') return 'Thème';
+  return 'Jour';
 }

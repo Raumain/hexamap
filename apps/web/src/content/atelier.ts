@@ -39,7 +39,7 @@ const CRAFT_CEILING: Rarity = lastOf(CRAFT_CHAIN);
 const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
 
 export const ATELIER = {
-  eyebrow: 'La fonte des exemplaires',
+  eyebrow: "SALLE X · L'ATELIER",
   title: "L'Atelier",
   subtitle:
     'Trois exemplaires identiques fondent en une édition supérieure. Le barème paie le palier, la fonte paie ce qui a été détruit.',

@@ -4,6 +4,10 @@ import {
   isoWeekLabel,
   isoWeekOf,
   isoWeekRange,
+  PALMARES_THEME_SLOTS,
+  type PalmaresTheme,
+  type PalmaresThemeSlot,
+  qualifiesForPalmaresTheme,
   TABLEAU_SLOTS,
   type TableauSlot,
   tableauSignature,
@@ -15,6 +19,7 @@ import { type CardBadge, loadCardBadges } from './card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
 import type { Executor } from './draw';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
+import { ensurePalmaresTheme, readPalmaresTheme, resolveThemeCardInitials } from './palmares-theme';
 import { secretTitle } from './secrets';
 import { eligibilityOf } from './tableaux';
 
@@ -49,7 +54,7 @@ export interface PalmaresEntry {
  * que pour `period=day`, et une entrée de semaine porte `card: null`.
  */
 export interface Palmares {
-  period: 'week' | 'day';
+  period: 'week' | 'day' | 'theme';
   week: string;
   weekStart: string;
   weekEnd: string;
@@ -57,6 +62,8 @@ export interface Palmares {
   dayStart: string | null;
   dayEnd: string | null;
   current: boolean;
+  /** Le thème de la semaine pour `period=theme` ; `null` pour `week` et `day`. */
+  theme: PalmaresTheme | null;
   total: number;
   items: PalmaresEntry[];
 }
@@ -261,7 +268,14 @@ function cardsBySlotOf(
   return cardsBySlot;
 }
 
-/** Une composition couronnée dans la fenêtre de verrou est écartée, joueur par joueur. */
+/**
+ * Une composition couronnée dans la fenêtre de verrou est écartée, joueur par joueur.
+ *
+ * Une couronne posée pendant la semaine `label` ne peut provenir que du règlement de
+ * cette même semaine (WEEK puis THEME) : elle vaut pour les semaines suivantes, jamais
+ * pour les classements de `label`, sinon le second règlement (et toute relecture)
+ * perdrait les gagnants du premier.
+ */
 function isEligibleForWeek(
   row: WeekRow,
   cardsBySlot: Record<TableauSlot, WeekCardRow | null>,
@@ -271,7 +285,27 @@ function isEligibleForWeek(
 ): boolean {
   const signature = tableauSignature(TABLEAU_SLOTS.map((slot) => cardsBySlot[slot]));
   const crown = crowns.get(`${row.user_id}\u0000${signature}`) ?? null;
+  if (crown === label) {
+    return true;
+  }
   return eligibilityOf(crown, label, config).eligible;
+}
+
+/**
+ * Les initiales des trois types géographiques d'un tableau, pour le prédicat du thème. La rue
+ * n'y entre jamais ; une carte absente ou sans référentiel donne `null`.
+ */
+function themeInitialsBySlot(
+  cardsBySlot: Record<TableauSlot, WeekCardRow | null>,
+  initials: Map<string, string>,
+): Partial<Record<PalmaresThemeSlot, string | null>> {
+  const result: Partial<Record<PalmaresThemeSlot, string | null>> = {};
+  for (const slot of PALMARES_THEME_SLOTS) {
+    const card = cardsBySlot[slot];
+    result[slot] =
+      card === null ? null : (initials.get(`${card.category}:${card.ref_code}`) ?? null);
+  }
+  return result;
 }
 
 /** L'entrée de semaine d'une ligne retenue. */
@@ -306,6 +340,7 @@ export async function collectWeekEntries(
   label: string,
   limit: number,
   config?: PalmaresConfig,
+  theme?: PalmaresTheme | null,
 ): Promise<WeekCollection> {
   const range = weekRangeOfLabel(label);
   const palmaresConfig = config ?? (await readPalmaresConfig(exec));
@@ -337,6 +372,17 @@ export async function collectWeekEntries(
     .execute();
 
   const cardsById = await loadCardRows(exec, slotCardIdsOf(rows));
+  const themeInitials =
+    theme === undefined || theme === null
+      ? null
+      : await resolveThemeCardInitials(
+          exec,
+          theme,
+          [...cardsById.values()].map((card) => ({
+            category: card.category,
+            ref_code: card.ref_code,
+          })),
+        );
 
   const userIds = [...new Set(rows.map((row) => row.user_id))];
   const crowns = await loadCrowns(exec, userIds);
@@ -350,6 +396,16 @@ export async function collectWeekEntries(
     }
 
     const cardsBySlot = cardsBySlotOf(row, cardsById);
+    // La qualification au thème est vérifiée avant le `seen` : un tableau non conforme ne
+    // masque jamais le meilleur tableau conforme du même joueur.
+    if (
+      theme !== undefined &&
+      theme !== null &&
+      themeInitials !== null &&
+      !qualifiesForPalmaresTheme(theme, themeInitialsBySlot(cardsBySlot, themeInitials))
+    ) {
+      continue;
+    }
     if (!isEligibleForWeek(row, cardsBySlot, crowns, label, palmaresConfig)) {
       continue;
     }
@@ -467,6 +523,51 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
   return { label, range, entries: all, winners, total: all.length };
 }
 
+/** Les entrées d'une collection de semaine, enrichies en lot (noms, blasons, badges). */
+async function buildWeekItems(
+  collection: WeekCollection,
+  viewerId: string,
+): Promise<PalmaresEntry[]> {
+  const cardRows: WeekCardRow[] = [];
+  const seenCards = new Set<string>();
+  for (const entry of collection.entries) {
+    for (const slot of TABLEAU_SLOTS) {
+      const card = entry.cardsBySlot[slot];
+      if (card !== null && !seenCards.has(card.id)) {
+        seenCards.add(card.id);
+        cardRows.push(card);
+      }
+    }
+  }
+  const noms = await resolveCardNoms(db, cardRows);
+  // Les blasons de toute la page se résolvent en un appel : jamais une requête par entrée.
+  const assets = await resolveCardAssets(db, cardRows);
+  const badges = await loadCardBadges(
+    db,
+    cardRows.map((card) => card.id),
+  );
+
+  return collection.entries.map((entry, index) => ({
+    rank: index + 1,
+    tableauId: entry.tableauId,
+    name: entry.name,
+    score: entry.score,
+    createdAt: entry.createdAt.toISOString(),
+    yours: entry.userId === viewerId,
+    player: {
+      id: entry.userId,
+      pseudo: entry.pseudo,
+      profilePublic: entry.profilePublic,
+      title: entry.title,
+    },
+    cards: TABLEAU_SLOTS.flatMap((slot) => {
+      const card = entry.cardsBySlot[slot];
+      return card === null ? [] : [toPalmaresCard(card, noms, assets, badges)];
+    }),
+    card: null,
+  }));
+}
+
 /**
  * Le classement d'une semaine ISO, servi depuis `tableaux.score` figé. **La seule
  * implémentation du rang** : le score est lu tel qu'il a été écrit, jamais
@@ -491,45 +592,7 @@ export async function loadPalmares(
   }
 
   const collection = await collectWeekEntries(db, label, limit);
-
-  const cardRows: WeekCardRow[] = [];
-  const seenCards = new Set<string>();
-  for (const entry of collection.entries) {
-    for (const slot of TABLEAU_SLOTS) {
-      const card = entry.cardsBySlot[slot];
-      if (card !== null && !seenCards.has(card.id)) {
-        seenCards.add(card.id);
-        cardRows.push(card);
-      }
-    }
-  }
-  const noms = await resolveCardNoms(db, cardRows);
-  // Les blasons de toute la page se résolvent en un appel : jamais une requête par entrée.
-  const assets = await resolveCardAssets(db, cardRows);
-  const badges = await loadCardBadges(
-    db,
-    cardRows.map((card) => card.id),
-  );
-
-  const items: PalmaresEntry[] = collection.entries.map((entry, index) => ({
-    rank: index + 1,
-    tableauId: entry.tableauId,
-    name: entry.name,
-    score: entry.score,
-    createdAt: entry.createdAt.toISOString(),
-    yours: entry.userId === viewerId,
-    player: {
-      id: entry.userId,
-      pseudo: entry.pseudo,
-      profilePublic: entry.profilePublic,
-      title: entry.title,
-    },
-    cards: TABLEAU_SLOTS.flatMap((slot) => {
-      const card = entry.cardsBySlot[slot];
-      return card === null ? [] : [toPalmaresCard(card, noms, assets, badges)];
-    }),
-    card: null,
-  }));
+  const items = await buildWeekItems(collection, viewerId);
 
   return {
     period: 'week',
@@ -540,9 +603,54 @@ export async function loadPalmares(
     dayStart: null,
     dayEnd: null,
     current: isoWeekLabel(isoWeekOf(instant)) === label,
+    theme: null,
     total: collection.total,
     items,
   };
+}
+
+/**
+ * Le classement du thème de la semaine ISO. Seule la **semaine courante** crée son thème
+ * (`ensurePalmaresTheme`) ; une semaine passée ou future ne lit qu'une ligne existante. Sans
+ * thème, la réponse garde les bornes de la semaine, `theme: null`, `items: []` et `total: 0`.
+ */
+export async function loadPalmaresTheme(
+  isoWeek: IsoWeek | null,
+  limit: number,
+  viewerId: string,
+  now?: Date,
+): Promise<Palmares> {
+  const instant = now ?? new Date();
+  const target = isoWeek ?? isoWeekOf(instant);
+  const label = isoWeekLabel(target);
+
+  const range = isoWeekRange(target);
+  if (range === null) {
+    throw new HttpError(400, 'PALMARES_INVALID_WEEK', `La semaine ${label} n'existe pas.`);
+  }
+
+  const current = isoWeekLabel(isoWeekOf(instant)) === label;
+  const theme = current ? await ensurePalmaresTheme(db, label) : await readPalmaresTheme(db, label);
+
+  const base = {
+    period: 'theme' as const,
+    week: label,
+    weekStart: range.start.toISOString(),
+    weekEnd: range.end.toISOString(),
+    day: null,
+    dayStart: null,
+    dayEnd: null,
+    current,
+  };
+
+  if (theme === null) {
+    return { ...base, theme: null, total: 0, items: [] };
+  }
+
+  const collection = await collectWeekEntries(db, label, limit, undefined, theme);
+  const items = await buildWeekItems(collection, viewerId);
+
+  return { ...base, theme, total: collection.total, items };
 }
 
 /**
@@ -611,6 +719,7 @@ export async function loadPalmaresDay(now: Date, viewerId: string): Promise<Palm
     dayStart: collection.range.start.toISOString(),
     dayEnd: collection.range.end.toISOString(),
     current: utcDay(now) === label,
+    theme: null,
     total: collection.total,
     items,
   };

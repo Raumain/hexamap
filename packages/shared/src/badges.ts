@@ -12,12 +12,22 @@ export const PALMARES_BADGE_LABELS: Record<PalmaresBadgeKey, string> = {
   BRONZE: 'Bronze',
 };
 
-export const PALMARES_PERIOD_KINDS = ['WEEK', 'DAY'] as const;
+export const PALMARES_PERIOD_KINDS = ['WEEK', 'DAY', 'THEME'] as const;
 
 export type PalmaresPeriodKind = (typeof PALMARES_PERIOD_KINDS)[number];
 
 const WEEK_PATTERN = /^(\d{4})-W(\d{2})$/;
 const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Libellé court d'une semaine ISO (`S12 2027`), ou `null` si le libellé est invalide. */
+function weekPeriodLabel(label: string): string | null {
+  const match = WEEK_PATTERN.exec(label);
+  if (match === null) return null;
+  const year = Number(match[1]);
+  const week = Number(match[2]);
+  if (isoWeekRange({ year, week }) === null) return null;
+  return `S${match[2]} ${match[1]}`;
+}
 
 /**
  * Libellé français d'une période de badge : `S12 2027` depuis `2027-W12`,
@@ -28,12 +38,7 @@ const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
  */
 export function badgePeriodLabel(kind: PalmaresPeriodKind, label: string): string {
   if (kind === 'WEEK') {
-    const match = WEEK_PATTERN.exec(label);
-    if (match === null) return label;
-    const year = Number(match[1]);
-    const week = Number(match[2]);
-    if (isoWeekRange({ year, week }) === null) return label;
-    return `S${match[2]} ${match[1]}`;
+    return weekPeriodLabel(label) ?? label;
   }
 
   if (kind === 'DAY') {
@@ -51,6 +56,11 @@ export function badgePeriodLabel(kind: PalmaresPeriodKind, label: string): strin
       return label;
     }
     return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+
+  if (kind === 'THEME') {
+    const weekLabel = weekPeriodLabel(label);
+    return weekLabel === null ? label : `Thème de la semaine ${weekLabel}`;
   }
 
   return label;

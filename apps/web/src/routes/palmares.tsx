@@ -15,6 +15,8 @@ import {
   palmaresDayCountLabel,
   palmaresDayLabel,
   palmaresPoints,
+  palmaresThemeConstraintLabel,
+  palmaresThemeCountLabel,
   palmaresWeekLabel,
 } from '../content/palmares';
 import {
@@ -22,6 +24,7 @@ import {
   type PalmaresCard,
   type PalmaresEntry,
   type PalmaresPeriod,
+  type PalmaresTheme,
   palmaresErrorMessage,
   palmaresQueryOptions,
 } from '../lib/palmares';
@@ -44,12 +47,17 @@ function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
 }
 
-/** Les flèches passent à l'autre échelle ; Home et End vont aux extrémités. */
+/** Les flèches font le tour des onglets ; Home et End vont aux extrémités. */
 function nextPeriodFor(key: string, current: PalmaresPeriod): PalmaresPeriod | null {
   switch (key) {
     case 'ArrowRight':
+      if (current === 'week') return 'theme';
+      if (current === 'theme') return 'day';
+      return 'week';
     case 'ArrowLeft':
-      return current === 'week' ? 'day' : 'week';
+      if (current === 'week') return 'day';
+      if (current === 'theme') return 'week';
+      return 'theme';
     case 'Home':
       return 'week';
     case 'End':
@@ -59,9 +67,14 @@ function nextPeriodFor(key: string, current: PalmaresPeriod): PalmaresPeriod | n
   }
 }
 
+function normalizePeriod(value: unknown): PalmaresPeriod {
+  if (value === 'day' || value === 'theme') return value;
+  return 'week';
+}
+
 export const Route = createFileRoute('/palmares')({
   validateSearch: (search: Record<string, unknown>) => ({
-    period: search.period === 'day' ? ('day' as const) : ('week' as const),
+    period: normalizePeriod(search.period),
   }),
   component: PalmaresPage,
 });
@@ -94,6 +107,12 @@ function PalmaresPage() {
   );
 }
 
+const TABS: readonly { period: PalmaresPeriod; label: string }[] = [
+  { period: 'week', label: PALMARES.tabWeek },
+  { period: 'theme', label: PALMARES.tabTheme },
+  { period: 'day', label: PALMARES.tabDay },
+];
+
 /**
  * L'échelle est portée par l'URL (`?period=day`), pas par un état React : la
  * navigation est un `push`, donc le bouton Retour ramène à l'onglet précédent.
@@ -101,13 +120,12 @@ function PalmaresPage() {
 function PalmaresBoard() {
   const { period } = Route.useSearch();
   const navigate = useNavigate({ from: '/palmares' });
-  const weekTabRef = useRef<HTMLButtonElement>(null);
-  const dayTabRef = useRef<HTMLButtonElement>(null);
+  const tabRefs = useRef<Record<PalmaresPeriod, HTMLButtonElement | null>>({
+    week: null,
+    theme: null,
+    day: null,
+  });
   const baseId = useId();
-  const weekTabId = `${baseId}-week-tab`;
-  const dayTabId = `${baseId}-day-tab`;
-  const weekPanelId = `${baseId}-week-panel`;
-  const dayPanelId = `${baseId}-day-panel`;
 
   const selectPeriod = (next: PalmaresPeriod) => {
     if (next === period) return;
@@ -121,8 +139,7 @@ function PalmaresBoard() {
     if (next === null) return;
     event.preventDefault();
     selectPeriod(next);
-    const target = next === 'week' ? weekTabRef.current : dayTabRef.current;
-    target?.focus();
+    tabRefs.current[next]?.focus();
   };
 
   return (
@@ -133,41 +150,47 @@ function PalmaresBoard() {
         onKeyDown={onTabsKeyDown}
         className="flex items-center gap-2 border-b border-veil pb-2"
       >
-        <button
-          type="button"
-          role="tab"
-          id={weekTabId}
-          ref={weekTabRef}
-          aria-selected={period === 'week'}
-          aria-controls={weekPanelId}
-          tabIndex={period === 'week' ? 0 : -1}
-          onClick={() => selectPeriod('week')}
-          className={`${tabBaseClass} ${tabStateClass(period === 'week')}`}
-        >
-          {PALMARES.tabWeek}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id={dayTabId}
-          ref={dayTabRef}
-          aria-selected={period === 'day'}
-          aria-controls={dayPanelId}
-          tabIndex={period === 'day' ? 0 : -1}
-          onClick={() => selectPeriod('day')}
-          className={`${tabBaseClass} ${tabStateClass(period === 'day')}`}
-        >
-          {PALMARES.tabDay}
-        </button>
+        {TABS.map((tab) => {
+          const tabId = `${baseId}-${tab.period}-tab`;
+          const panelId = `${baseId}-${tab.period}-panel`;
+          const active = period === tab.period;
+          return (
+            <button
+              key={tab.period}
+              type="button"
+              role="tab"
+              id={tabId}
+              ref={(element) => {
+                tabRefs.current[tab.period] = element;
+              }}
+              aria-selected={active}
+              aria-controls={panelId}
+              tabIndex={active ? 0 : -1}
+              onClick={() => selectPeriod(tab.period)}
+              className={`${tabBaseClass} ${tabStateClass(active)}`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
-      <div role="tabpanel" id={weekPanelId} aria-labelledby={weekTabId} hidden={period !== 'week'}>
-        {period === 'week' ? <PalmaresPeriodPanel period="week" /> : null}
-      </div>
-
-      <div role="tabpanel" id={dayPanelId} aria-labelledby={dayTabId} hidden={period !== 'day'}>
-        {period === 'day' ? <PalmaresPeriodPanel period="day" /> : null}
-      </div>
+      {TABS.map((tab) => {
+        const tabId = `${baseId}-${tab.period}-tab`;
+        const panelId = `${baseId}-${tab.period}-panel`;
+        const active = period === tab.period;
+        return (
+          <div
+            key={tab.period}
+            role="tabpanel"
+            id={panelId}
+            aria-labelledby={tabId}
+            hidden={!active}
+          >
+            {active ? <PalmaresPeriodPanel period={tab.period} /> : null}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -201,19 +224,33 @@ function PalmaresPeriodPanel({ period }: { period: PalmaresPeriod }) {
     );
   }
 
-  return period === 'week' ? (
-    <WeekBoard palmares={palmaresQuery.data} />
-  ) : (
-    <DayBoard palmares={palmaresQuery.data} />
-  );
+  if (period === 'week') return <WeekBoard palmares={palmaresQuery.data} />;
+  if (period === 'theme') return <ThemeBoard palmares={palmaresQuery.data} />;
+  return <DayBoard palmares={palmaresQuery.data} />;
 }
 
-function WeekBoard({ palmares }: { palmares: Palmares }) {
+type WeekPeriodKind = 'WEEK' | 'THEME';
+
+function WeekBoard({
+  palmares,
+  periodKind = 'WEEK',
+}: {
+  palmares: Palmares;
+  periodKind?: WeekPeriodKind;
+}) {
   if (palmares.items.length === 0) {
-    return <EmptyState title={PALMARES.emptyTitle} description={PALMARES.emptyDescription} />;
+    return periodKind === 'THEME' ? (
+      <EmptyState title={PALMARES.themeEmptyTitle} description={PALMARES.themeEmptyDescription} />
+    ) : (
+      <EmptyState title={PALMARES.emptyTitle} description={PALMARES.emptyDescription} />
+    );
   }
 
   const podium = palmares.items.slice(0, 3);
+  const countLabel =
+    periodKind === 'THEME'
+      ? palmaresThemeCountLabel(palmares.total)
+      : palmaresCountLabel(palmares.total);
 
   return (
     <div className="space-y-8">
@@ -222,7 +259,7 @@ function WeekBoard({ palmares }: { palmares: Palmares }) {
           {palmaresWeekLabel(palmares.week, palmares.current)}
         </p>
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
-          {palmaresCountLabel(palmares.total)}
+          {countLabel}
         </p>
       </div>
 
@@ -239,7 +276,7 @@ function WeekBoard({ palmares }: { palmares: Palmares }) {
               <div className="flex items-center gap-2">
                 <PalmaresBadge
                   metal={podiumMetal(index)}
-                  periodKind="WEEK"
+                  periodKind={periodKind}
                   periodLabel={palmares.week}
                   size={22}
                 />
@@ -266,7 +303,12 @@ function WeekBoard({ palmares }: { palmares: Palmares }) {
         {/* L'ordre du DOM est le rang : aucun tri n'est appliqué côté navigateur. */}
         <ol className="rounded-sheet border border-veil bg-cabinet-raised">
           {palmares.items.map((entry) => (
-            <PalmaresWeekRow key={entry.tableauId} entry={entry} week={palmares.week} />
+            <PalmaresWeekRow
+              key={entry.tableauId}
+              entry={entry}
+              week={palmares.week}
+              periodKind={periodKind}
+            />
           ))}
         </ol>
       </section>
@@ -274,7 +316,66 @@ function WeekBoard({ palmares }: { palmares: Palmares }) {
   );
 }
 
-function PalmaresWeekRow({ entry, week }: { entry: PalmaresEntry; week: string }) {
+function ThemeBoard({ palmares }: { palmares: Palmares }) {
+  if (palmares.theme === null) {
+    return (
+      <EmptyState
+        title={PALMARES.themeUnavailableTitle}
+        description={PALMARES.themeUnavailableDescription}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      <ThemeBanner theme={palmares.theme} />
+      <WeekBoard palmares={palmares} periodKind="THEME" />
+    </div>
+  );
+}
+
+function ThemeBanner({ theme }: { theme: PalmaresTheme }) {
+  const titleId = useId();
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-8"
+    >
+      <h2 id={titleId} className="font-display text-xl text-vellum">
+        {PALMARES.themeTitle}
+      </h2>
+      <ul
+        aria-label={PALMARES.themeBannerLabel}
+        className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-lg text-vellum/85"
+      >
+        {theme.constraints.map((constraint, index) => (
+          <li
+            key={`${constraint.slot}:${constraint.letters.join('')}`}
+            className="flex items-center gap-3"
+          >
+            {index > 0 ? (
+              <span aria-hidden="true" className="text-brass">
+                ·
+              </span>
+            ) : null}
+            <span>{palmaresThemeConstraintLabel(constraint)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PalmaresWeekRow({
+  entry,
+  week,
+  periodKind,
+}: {
+  entry: PalmaresEntry;
+  week: string;
+  periodKind: WeekPeriodKind;
+}) {
   const metal = rankMetal(entry.rank);
 
   return (
@@ -282,7 +383,7 @@ function PalmaresWeekRow({ entry, week }: { entry: PalmaresEntry; week: string }
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 items-center gap-3">
           {metal !== null ? (
-            <PalmaresBadge metal={metal} periodKind="WEEK" periodLabel={week} size={20} />
+            <PalmaresBadge metal={metal} periodKind={periodKind} periodLabel={week} size={20} />
           ) : null}
           <span className="font-mono text-[13px] tabular-nums text-brass">
             <span className="sr-only">

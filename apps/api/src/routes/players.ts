@@ -76,7 +76,7 @@ const friendStateSchema = t.Union([
 const badgeSchema = t.Object(
   {
     key: t.Union([t.Literal('OR'), t.Literal('ARGENT'), t.Literal('BRONZE')]),
-    periodKind: t.Union([t.Literal('WEEK'), t.Literal('DAY')]),
+    periodKind: t.Union([t.Literal('WEEK'), t.Literal('DAY'), t.Literal('THEME')]),
     periodLabel: t.String(),
     label: t.String(),
     earnedAt: t.String(),
