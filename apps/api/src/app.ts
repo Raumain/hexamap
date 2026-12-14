@@ -120,8 +120,34 @@ export interface CreateAppOptions {
   paymentProvider?: PaymentProvider;
 }
 
+const isApiPath = (url: string): boolean => new URL(url).pathname.startsWith('/api/');
+
+/**
+ * Le handler Better Auth est monté par `.mount`, hors de la chaîne de hooks
+ * Elysia : on force le même `X-Robots-Tag` sur ses réponses `/api/*`.
+ */
+function withNoIndexApi(pathHandler: (request: Request) => Promise<Response>) {
+  return async (request: Request): Promise<Response> => {
+    const response = await pathHandler(request);
+    if (!isApiPath(request.url)) return response;
+    try {
+      response.headers.set('x-robots-tag', 'noindex');
+      return response;
+    } catch {
+      const headers = new Headers(response.headers);
+      headers.set('x-robots-tag', 'noindex');
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+  };
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const provider = options.paymentProvider ?? stripePaymentProvider;
+  const authHandler = withNoIndexApi(auth.handler);
   const base = new Elysia()
     // Route inconnue : réponse JSON stable, y compris quand le plugin web n'est
     // pas monté (développement). Les autres codes d'erreur restent intacts.
@@ -131,6 +157,13 @@ export function createApp(options: CreateAppOptions = {}) {
         return { code: 'ROUTE_NOT_FOUND', message: 'Ressource introuvable.' };
       }
       return undefined;
+    })
+    // Les API restent explorables (Googlebot en a besoin pour rendre le SPA),
+    // mais leurs réponses ne sont jamais des pages indexables.
+    .onAfterHandle(({ request, set }) => {
+      if (isApiPath(request.url)) {
+        set.headers['x-robots-tag'] = 'noindex';
+      }
     })
     .use(
       cors({
@@ -169,7 +202,7 @@ export function createApp(options: CreateAppOptions = {}) {
     .use(seoRoutes())
     // Assets statiques hors du préfixe /api/v1 : servis directement sur /blasons.
     .use(blasonRoutes(options.blasonsDir ?? env.BLASONS_DIR))
-    .mount(auth.handler);
+    .mount(authHandler);
 
   // Service du front : explicite via `SERVE_WEB`, ou automatique en production.
   const serveWeb = options.serveWeb ?? (env.SERVE_WEB === 'true' || env.NODE_ENV === 'production');
@@ -177,7 +210,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   const webDistDir = resolve(options.webDistDir ?? env.WEB_DIST_DIR);
   console.log(`[hexamap] Assets web servis depuis ${webDistDir}`);
-  return base.use(webRoutes(webDistDir, auth.handler));
+  return base.use(webRoutes(webDistDir, authHandler));
 }
 
 export const app = createApp();

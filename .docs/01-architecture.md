@@ -776,6 +776,9 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
 - **Côté navigateur, `seoForPath` rend `null`** pour `/regions/*` et `/departements/*` : la
   page écrit son titre une fois la donnée chargée, comme la vitrine. Le `<head>` servi porte
   déjà le même titre, donc un robot qui n'exécute pas le JavaScript le lit quand même.
+- **`robots.txt` laisse `/api/` explorable.** Googlebot doit pouvoir lire les réponses JSON
+  (pages géographiques, session) pour rendre le SPA ; ces réponses portent `X-Robots-Tag:
+  noindex` et ne sont donc jamais indexées comme pages. Seul `/blasons/` reste en `Disallow`.
 - **Le sitemap porte les 119 URLs sans `lastmod`.** `ref_*` n'a aucune colonne d'horodatage :
   on n'invente pas une fraîcheur. Le code de région est validé par la forme
   (`^[0-9]{2}$`), celui du département accepte `2A` et `2B` — la Corse refusée aurait été un

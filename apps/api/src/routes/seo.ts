@@ -38,14 +38,17 @@ const CACHE_CONTROL = 'public, max-age=3600';
  * donc porté par la balise `robots` des routes (`.docs/sessions/seo-fond`),
  * pas par ce fichier. Seules les ressources qui ne sont pas des pages sont
  * écartées ici.
+ *
+ * `/api/` reste **explorable** : Googlebot doit pouvoir lire les réponses JSON
+ * (pages géographiques, session) pour rendre le SPA. Ces réponses portent
+ * `X-Robots-Tag: noindex` côté API et ne sont donc jamais indexées comme pages.
  */
 function robotsTxt(origin: string): string {
   return [
     'User-agent: *',
     'Allow: /',
     '',
-    '# Ressources de l’API et images de blasons : jamais des pages.',
-    'Disallow: /api/',
+    '# Images de blasons : jamais des pages.',
     'Disallow: /blasons/',
     '',
     `Sitemap: ${origin}/sitemap.xml`,

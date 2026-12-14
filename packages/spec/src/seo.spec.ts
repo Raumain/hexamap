@@ -129,6 +129,28 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     // une URL absolue sur l'origine publique.
     expect(sitemapLine).toBe(`Sitemap: ${origin}/sitemap.xml`);
     expect(sitemapLine).toStartWith('Sitemap: http');
+
+    // `/api/` reste explorable : Googlebot doit pouvoir appeler l'API pour
+    // rendre le SPA (sinon les pages géographiques affichent « introuvable »).
+    expect(body).not.toMatch(/^Disallow:\s*\/api\/\s*$/m);
+    expect(body).toMatch(/^Disallow:\s*\/blasons\/\s*$/m);
+  });
+
+  it('marque les réponses de l’API `X-Robots-Tag: noindex`', async () => {
+    const response = await request('/api/v1/health');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
+  });
+
+  it('marque aussi les réponses Better Auth montées `X-Robots-Tag: noindex`', async () => {
+    const response = await request('/api/auth/get-session');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex');
+  });
+
+  it('ne marque pas les ressources hors API `X-Robots-Tag: noindex`', async () => {
+    const response = await request('/robots.txt');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-robots-tag')).toBeNull();
   });
 
   it('sert un sitemap.xml qui liste la racine et les vitrines publiques', async () => {
