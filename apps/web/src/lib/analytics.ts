@@ -31,10 +31,8 @@ const UMAMI_WEBSITE_ID = '7e7ae756-b061-483e-b979-a0d76e5710a5';
 let analyticsInstalled = false;
 
 /**
- * Installe le collecteur Umami, et lui seul : le rejeu de session
- * (`recorder.js`) n'est délibérément jamais chargé, car l'exemption de
- * consentement qui couvre une statistique anonyme ne couvre pas
- * l'enregistrement d'un parcours individuel.
+ * Installe le collecteur Umami (`script.js`) et le rejeu de session
+ * (`recorder.js`) sur le domaine public uniquement.
  *
  * Rien n'est chargé hors du domaine public : une build locale, une
  * prévisualisation ou le banc e2e (`hexamap.test`) restent muets.
@@ -46,11 +44,13 @@ export function installAnalytics(): void {
 
   analyticsInstalled = true;
 
-  const script = document.createElement('script');
-  script.defer = true;
-  script.src = `${UMAMI_ORIGIN}/script.js`;
-  script.dataset.websiteId = UMAMI_WEBSITE_ID;
-  document.head.append(script);
+  for (const source of ['script.js', 'recorder.js']) {
+    const script = document.createElement('script');
+    script.defer = true;
+    script.src = `${UMAMI_ORIGIN}/${source}`;
+    script.dataset.websiteId = UMAMI_WEBSITE_ID;
+    document.head.append(script);
+  }
 }
 
 export function track(event: AnalyticsEvent, data: AnalyticsData = {}): void {
