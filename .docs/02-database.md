@@ -176,6 +176,8 @@ un défaut silencieux dans le code) :
 | `PALMARES_DAILY_ECUS` | number | `10` | Montant versé à **chaque** premier du jour |
 | `PALMARES_MIN_ENTRIES` | number | `3` | Joueurs distincts exigés pour payer la semaine |
 | `PALMARES_COMPOSITION_LOCK_WEEKS` | number | `2` | Semaines d'inéligibilité, semaine couronnée incluse (⇒ une semaine d'écart) |
+| `PALMARES_THEME_ECUS_BONUS` | number | `15` | Écus ajoutés à la prime hebdomadaire de chaque place du podium thématique |
+| `PALMARES_THEME_CHARGES_BONUS` | number | `1` | Charge bonus ajoutée à chaque place du podium thématique |
 | `REFERRAL_PAYOUTS_ENABLED` | boolean | `true` | Interrupteur du robinet de parrainage (écus **et** charges), sans migration |
 | `REFERRAL_REWARD_ECUS` | number | `50` | Écus versés au parrain par filleul qualifié |
 | `REFERRAL_BONUS_CHARGES` | number | `1` | Charges bonus offertes au filleul qualifié |
@@ -183,11 +185,12 @@ un défaut silencieux dans le code) :
 | `REFERRAL_MONTHLY_CAP` | number | `10` | Filleuls rémunérés au plus par parrain et par mois UTC |
 | `REFERRAL_CLAIM_WINDOW_MS` | number | `604800000` | Délai après l'inscription pour réclamer une invitation (7 j) |
 
-Les neuf clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
+Les onze clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
 de défaut silencieux dans le code. Leurs montants vivent ici et non dans `packages/shared` — le
 catalogue des médailles est fermé et versionné, un barème de concours se règle sans migration.
 `PALMARES_COMPOSITION_LOCK_WEEKS` vaut **au moins `2`**, vérifié par la spec : en dessous, la règle
-« une semaine d'écart » disparaîtrait par simple réglage.
+« une semaine d'écart » disparaîtrait par simple réglage. Les deux clés `PALMARES_THEME_ECUS_BONUS`
+et `PALMARES_THEME_CHARGES_BONUS` majorent le podium du thème hebdomadaire (§4.13).
 
 Les six clés `REFERRAL_*` suivent la même règle : `readReferralConfig` lève
 `503 GAME_CONFIG_MISSING` si l'une manque. Leurs montants vivent ici et non dans
@@ -380,6 +383,7 @@ create index currency_ledger_user_idx on currency_ledger (user_id, created_at de
 | `PURCHASE_REFUND:<provider_ref>` | remboursement d'un achat, contrepartie négative (phase 30) | négatif |
 | `PALMARES_WEEK:<YYYY-Www>` | prime hebdomadaire du Palmarès (phase 44), une par joueur et par semaine | positif |
 | `PALMARES_DAY:<YYYY-MM-DD>` | prime quotidienne du Palmarès (phase 44), une par joueur et par jour | positif |
+| `PALMARES_THEME:<YYYY-Www>` | prime hebdomadaire du thème du Palmarès, une par joueur et par semaine | positif |
 | `REFERRAL:<referred_user_id>` | prime de parrainage (phase 47), une seule fois par filleul qualifié | positif |
 | `SECRET` | prime d'un succès secret (tâche Easter eggs), valeur neutre qui ne nomme jamais la clé | positif |
 
@@ -403,13 +407,13 @@ create unique index if not exists currency_ledger_purchase_uniq
 L'écriture est un `insert … on conflict do nothing` : un rejeu ne paie pas. L'index ne couvre pas
 `PURCHASE_REFUND:%`, qu'un remboursement doit pouvoir écrire sans être bloqué.
 
-**Les deux motifs du Palmarès (phase 44).** `PALMARES_WEEK:<YYYY-Www>` paie le podium
-hebdomadaire et `PALMARES_DAY:<YYYY-MM-DD>` chaque premier du jour ; les deux sont **positifs** et
-écrits par le règlement du Palmarès. Un joueur ne touche qu'une prime par période et par type, donc
-l'unicité `(user_id, reason)` suffit, portée par l'index partiel `currency_ledger_palmares_uniq`
-(`where reason like 'PALMARES:%'`, DDL au §4.13). Les deux préfixes ne se confondent jamais : le
-libellé de semaine (`YYYY-Www`) et la date (`YYYY-MM-DD`) sont de formes distinctes, et un règlement
-rejoué n'écrit qu'une ligne.
+**Les trois motifs du Palmarès (phase 44 et thème).** `PALMARES_WEEK:<YYYY-Www>` paie le podium
+hebdomadaire, `PALMARES_DAY:<YYYY-MM-DD>` chaque premier du jour et `PALMARES_THEME:<YYYY-Www>` le
+podium thématique ; les trois sont **positifs** et écrits par le règlement du Palmarès. Un joueur
+ne touche qu'une prime par période et par type, donc l'unicité `(user_id, reason)` suffit, portée
+par l'index partiel `currency_ledger_palmares_uniq` (`where reason like 'PALMARES\_%'`, DDL au
+§4.13). Les préfixes ne se confondent jamais : le libellé de semaine (`YYYY-Www`) et la date
+(`YYYY-MM-DD`) sont de formes distinctes, et un règlement rejoué n'écrit qu'une ligne.
 
 ### 4.7 Carnet de charges
 
@@ -845,9 +849,9 @@ create unique index if not exists currency_ledger_palmares_uniq
   `on delete set null` : supprimer le tableau ou la carte ne retire ni le métal ni le libellé de
   période. `badge_key` porte un `CHECK` — les trois métaux d'un podium ne s'élargissent pas,
   contrairement à `notifications.kind`.
-- **Les deux motifs de grand-livre sont au §4.6** (`PALMARES_WEEK:<YYYY-Www>`,
-  `PALMARES_DAY:<YYYY-MM-DD>`, tous deux positifs) et les neuf clés du barème au §4.1. Les
-  montants ne vivent jamais dans `packages/shared`.
+- **Les motifs de grand-livre sont au §4.6** (`PALMARES_WEEK:<YYYY-Www>`,
+  `PALMARES_DAY:<YYYY-MM-DD>`, `PALMARES_THEME:<YYYY-Www>`, tous positifs) et les clés du barème
+  au §4.1. Les montants ne vivent jamais dans `packages/shared`.
 
 #### L'instantané de la révélation (migration `0030`)
 
@@ -889,6 +893,68 @@ where uc.id = r.card_user_id;
   du jour garde le score obtenu au grattage, comme l'archive garde les valeurs de
   `palmares_settlements.winners`. `packages/spec/src/renovation-backfill-api.spec.ts` fixe ce
   comportement.
+
+#### Le thème de la semaine (migration `0031_palmares_theme`)
+
+> **Statut : Migrée (2026-12-14).** La migration `0031_palmares_theme` applique ce DDL et crée
+> la table `palmares_themes`. Son `up` est rejouable (`create table if not exists`, contraintes
+> recréées par `drop … if exists` puis `add`, clés semées en `on conflict (key) do nothing`).
+
+```sql
+-- Thème hebdomadaire du Palmarès, stocké par semaine ISO, jamais rattrapé.
+create table if not exists palmares_themes (
+  period_label text primary key,
+  constraints jsonb not null,
+  created_at timestamptz not null default now(),
+  check (period_label ~ '^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$')
+);
+
+-- Le thème rejoint le règlement et les badges ; son libellé reste une semaine ISO.
+alter table palmares_settlements
+  drop constraint if exists palmares_settlements_period_kind_check,
+  add constraint palmares_settlements_period_kind_check
+    check (period_kind in ('WEEK', 'DAY', 'THEME'));
+alter table palmares_settlements
+  drop constraint if exists palmares_settlements_check,
+  add constraint palmares_settlements_check
+    check (
+      (period_kind in ('WEEK', 'THEME')
+        and period_label ~ '^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$')
+      or (period_kind = 'DAY'
+        and period_label ~ '^[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])$')
+    );
+
+alter table user_badges
+  drop constraint if exists user_badges_period_kind_check,
+  add constraint user_badges_period_kind_check
+    check (period_kind in ('WEEK', 'DAY', 'THEME'));
+
+insert into game_config (key, value) values
+  ('PALMARES_THEME_ECUS_BONUS', '15'::jsonb),
+  ('PALMARES_THEME_CHARGES_BONUS', '1'::jsonb)
+on conflict (key) do nothing;
+```
+
+- **`constraints` est un tableau de deux contraintes** sur **deux types distincts** choisis parmi
+  `REGION`, `DEPARTEMENT`, `COMMUNE` (les rues sont exclues). Chaque contrainte a la forme
+  `{ "slot": "REGION" | "DEPARTEMENT" | "COMMUNE", "letters": ["A"] }` ; `letters` porte une ou
+  deux initiales distinctes normalisées `A`–`Z` (casse, accents et ligatures repliés). Deux lettres
+  seulement quand le vivier de la première est sous le seuil (région **2**, département **3**,
+  commune **30**) et que le binôme l'atteint ; jamais plus de deux.
+- **Un thème appartient à une semaine ISO (`YYYY-Www`).** Il est généré de façon déterministe à
+  partir du libellé de semaine et des référentiels, stocké une seule fois (insertion idempotente
+  par `period_label`), et n'est créé que pour la **semaine courante** : aucune semaine antérieure
+  n'est rattrapée rétroactivement. Une semaine sans ligne n'a pas de thème (`null` côté API).
+- **Le règlement `THEME` est idempotent.** `palmares_settlements ('THEME', label)` ferme la
+  semaine thématique exactement comme `WEEK` ; le podium de trois places (si
+  `total >= PALMARES_MIN_ENTRIES`) reçoit la base hebdomadaire **majorée** de
+  `PALMARES_THEME_ECUS_BONUS` (15) écus et `PALMARES_THEME_CHARGES_BONUS` (1) charge par place,
+  une ligne `PALMARES_THEME:<YYYY-Www>` par joueur et un badge `period_kind = 'THEME'`
+  (`OR` / `ARGENT` / `BRONZE`). Aucun règlement `THEME` n'a lieu sans ligne `palmares_themes`.
+- **Rappel `game_config` :** `PALMARES_THEME_ECUS_BONUS` (15) et `PALMARES_THEME_CHARGES_BONUS`
+  (1) sont les deux clés ajoutées au §4.1, exigées au démarrage comme les onze clés `PALMARES_*`.
+- **Les bornes de période sont inchangées** : le thème réutilise strictement `isoWeekRange` en
+  UTC de « La semaine », sans coupure ni fuseau nouveau.
 
 ---
 
