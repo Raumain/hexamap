@@ -182,6 +182,10 @@ function Categories() {
           );
         })}
       </ul>
+
+      <p className="mt-6 max-w-3xl text-[13.5px] leading-relaxed text-vellum/65">
+        {HOME_PAGE.categoriesNote}
+      </p>
     </section>
   );
 }
@@ -265,6 +269,104 @@ function Synergy() {
           ))}
         </dl>
       </div>
+    </section>
+  );
+}
+
+function Palmares() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
+      <p className="salon-eyebrow">{HOME_PAGE.palmaresEyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+        {HOME_PAGE.palmaresTitle}
+      </h2>
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/65">
+        {HOME_PAGE.palmaresBody}
+      </p>
+
+      <ul className="mt-8 grid gap-4 md:grid-cols-3">
+        {HOME_PAGE.palmaresTabs.map((tab) => (
+          <li key={tab.name} className="rounded-sheet border border-veil bg-cabinet-raised p-5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+              {tab.period}
+            </p>
+            <h3 className="mt-3 font-display text-lg font-semibold text-vellum">{tab.name}</h3>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-vellum/65">{tab.body}</p>
+          </li>
+        ))}
+      </ul>
+
+      <ul className="mt-6 space-y-3">
+        {HOME_PAGE.palmaresRules.map((rule) => (
+          <li key={rule} className="flex items-baseline gap-3 text-sm text-vellum/70">
+            <span aria-hidden="true" className="font-mono text-brass">
+              ✓
+            </span>
+            {rule}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Atelier() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
+      <div className="grid gap-10 lg:grid-cols-2">
+        <div>
+          <p className="salon-eyebrow">{HOME_PAGE.atelierEyebrow}</p>
+          <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+            {HOME_PAGE.atelierTitle}
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-vellum/65">
+            {HOME_PAGE.atelierBody}
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/register" className={PRIMARY_CTA}>
+              {HOME_PAGE.atelierCta}
+            </Link>
+          </div>
+        </div>
+
+        <ul className="self-start space-y-3 rounded-sheet border border-veil bg-cabinet-sunk p-5">
+          {HOME_PAGE.atelierSteps.map((step) => (
+            <li
+              key={step}
+              className="flex items-baseline gap-3 text-sm leading-relaxed text-vellum/70"
+            >
+              <span aria-hidden="true" className="font-mono text-brass">
+                ✓
+              </span>
+              {step}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Cabinet() {
+  return (
+    <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
+      <p className="salon-eyebrow">{HOME_PAGE.cabinetEyebrow}</p>
+      <h2 className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl">
+        {HOME_PAGE.cabinetTitle}
+      </h2>
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/65">
+        {HOME_PAGE.cabinetBody}
+      </p>
+
+      <ul className="mt-8 grid gap-4 md:grid-cols-3">
+        {HOME_PAGE.cabinetBlocks.map((block) => (
+          <li key={block.title} className="rounded-sheet border border-veil bg-cabinet-raised p-5">
+            <h3 className="font-display text-lg font-semibold text-vellum">{block.title}</h3>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-vellum/65">{block.body}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -358,6 +460,9 @@ function HomePage() {
         <Categories />
         <Atlas />
         <Synergy />
+        <Palmares />
+        <Atelier />
+        <Cabinet />
         <Metals />
       </main>
       <HomeFooter />

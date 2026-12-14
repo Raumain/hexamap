@@ -123,6 +123,19 @@ describe('SEO — corps de page composé par le serveur', () => {
     expect(staticSeoBody('/collection')).toBeNull();
   });
 
+  it('décrit sur / le Palmarès, l’Atelier et les compteurs exacts', () => {
+    const model = staticSeoBody('/');
+    if (model === null) throw new Error('/ doit porter un corps prérendu');
+    const rendered = renderSeoBody(model);
+
+    expect(rendered).toContain('Le Palmarès en trois onglets');
+    expect(rendered).toContain('L’Atelier : la fonte des doublons');
+    expect(rendered).toContain('Autour du cabinet');
+    expect(rendered).toContain('34 869 communes');
+    expect(rendered).not.toContain('34 900');
+    expect(rendered.toLowerCase()).not.toContain('boutique');
+  });
+
   // Source : `packages/shared/src/rarity.ts` (`RARITY_WEIGHTS`). Les six poids
   // affichés sur `/rarete` sont lus dans cette constante ; ce test le prouve en
   // confrontant le HTML servi aux constantes, si bien qu'un changement de poids

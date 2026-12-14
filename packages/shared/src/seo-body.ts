@@ -124,27 +124,59 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
         // Identique au `<h1>` de `routes/index.tsx` (`HOME_PAGE.title`).
         h1: 'La France se collectionne, case par case.',
         chapeau:
-          'Un ticket à gratter toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
+          'Un carnet de six charges, une charge rendue toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
         sections: [
           {
             title: 'Le Relevé Topographique',
             paragraphs: [
-              'La grille compte seize cases et quatre coups au départ. Une carte garantie Rare ou mieux dort sous la grille, et chaque case révélée annonce la distance qui vous en sépare.',
+              'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement. Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
+              'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère donne une carte Commune et révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine Commune ou Rue et lui ajoute le gain de score de ce palier.',
+              'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — médailles, palmarès, parrainage — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
             ],
           },
           {
             title: 'Quatre façons de tenir un territoire',
             items: [
-              'Les 18 régions, chacune dans une édition de rareté.',
-              'Les 101 départements, sur la même échelle d’éditions.',
-              'Près de 34 900 communes, dont la rareté suit la population.',
-              'Environ 450 000 odonymes, à la rareté inversée.',
+              'Les 18 régions, de 200 à 3 500 points selon leur édition.',
+              'Les 101 départements, même échelle d’édition avec un bonus de population.',
+              'Les 34 869 communes, rareté et score selon la population INSEE, d’environ 100 à 3 600 points.',
+              'Les rues, à la rareté inversée selon le nombre de communes qui portent le nom, jusqu’à 3 000 points pour un odonyme unique.',
+              'Seules les Communes et les Rues se rénovent, sans plafond ; une région ou un département ne se rénove pas.',
             ],
           },
           {
             title: 'La France se dessine depuis vos cartes',
             paragraphs: [
               'L’Atlas compose la carte de France à partir des lieux que vous possédez déjà, de la région au département puis à la commune.',
+            ],
+          },
+          {
+            title: 'Quatre cartes, un seul territoire',
+            paragraphs: [
+              'Un tableau expose une région, un département, une commune et une rue ; une carte n’occupe que l’emplacement de sa catégorie et peut servir dans autant de tableaux que voulu. Les liens région-département, département-commune et commune-rue vérifiés donnent le multiplicateur : 0 lien ×1,0, 1 ×1,5, 2 ×2,5, 3 ×5,0. Le score, somme des quatre cartes multipliée, est figé à chaque écriture.',
+            ],
+          },
+          {
+            title: 'Le Palmarès en trois onglets',
+            paragraphs: [
+              'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée UTC ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La Semaine (ISO, du lundi 00:00 UTC au lundi suivant ; à Paris la bascule s’affiche à 1 h en hiver et 2 h en été) retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE.',
+              'Le Thème tire chaque semaine deux types distincts parmi Région, Département et Commune — rues exclues — avec une lettre initiale par type, par exemple « Région en P ou Q · Département en A » ; un tableau participe si chaque type contraint porte une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans exigence de même région. Une seconde lettre est ajoutée quand la première compte trop peu de lieux. Podium : 75 / 45 / 25 écus, 4 / 2 / 1 charges bonus, badges OR / ARGENT / BRONZE ; aucun rattrapage rétroactif.',
+              'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S+1 et revient en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
+            ],
+          },
+          {
+            title: 'L’Atelier : la fonte des doublons',
+            paragraphs: [
+              'Trois copies identiques — même catégorie, même lieu, même rareté — sont consommées exactement pour produire une carte du palier supérieur, jusqu’à Légendaire au maximum, jamais Mythique. La fonte est gratuite, instantanée et déterministe ; la carte porte le sceau de fonte.',
+              'Son score vaut le score d’édition du palier visé augmenté de 60 % de la moyenne des trois scores consommés. Une copie engagée dans un tableau peut être fondue : la carte produite reprend sa place et le score du tableau est réécrit, une semaine close étant réglée au préalable.',
+            ],
+          },
+          {
+            title: 'Autour du cabinet',
+            items: [
+              '41 médailles récompensent la collection et les exploits ; leurs primes uniques cumulent 6 480 écus.',
+              'Parrainage : un code personnel de 10 caractères, réclamé par le filleul dans les 7 jours, qualifié après 6 tickets distincts grattés ; le parrain reçoit 50 écus et le filleul 1 charge bonus, dans la limite de 10 filleuls par mois UTC.',
+              'Marché actif : on vend un exemplaire explicitement choisi ; dans un groupe de doublons, le représentant est l’exemplaire au meilleur score.',
             ],
           },
         ],
