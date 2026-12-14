@@ -1,4 +1,10 @@
-import type { Category, PalmaresBadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/shared';
+import type {
+  Category,
+  PalmaresBadgeKey,
+  PalmaresPeriodKind,
+  PalmaresTheme,
+  Rarity,
+} from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
@@ -46,8 +52,10 @@ export interface PalmaresCard {
   badge: { key: PalmaresBadgeKey; periodKind: PalmaresPeriodKind; periodLabel: string } | null;
 }
 
-/** L'échelle demandée : `week` classe les tableaux, `day` les cartes grattées. */
-export type PalmaresPeriod = 'week' | 'day';
+/** L'échelle demandée : `week` et `theme` classent les tableaux, `day` les cartes grattées. */
+export type PalmaresPeriod = 'week' | 'theme' | 'day';
+
+export type { PalmaresTheme };
 
 /**
  * Une ligne du classement telle que le serveur la rend. `rank` et `score` sont
@@ -84,13 +92,15 @@ export interface Palmares {
   current: boolean;
   total: number;
   items: PalmaresEntry[];
+  /** Le thème de la semaine, rendu pour `period=theme` seulement ; `null` sinon. */
+  theme: PalmaresTheme | null;
 }
 
 const palmaresQueryKey = (period: PalmaresPeriod) => ['palmares', period] as const;
 
 async function fetchPalmares(period: PalmaresPeriod): Promise<Palmares> {
   const { data, error } = await api.api.v1.palmares.get({
-    query: period === 'day' ? { period: 'day' as const } : {},
+    query: { period },
   });
   if (error) throwPalmaresError(error);
   if (data && typeof data === 'object' && 'items' in data) {

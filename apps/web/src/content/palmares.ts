@@ -1,3 +1,4 @@
+import type { PalmaresThemeConstraint, PalmaresThemeSlot } from '@hexamap/shared';
 import { SESSION } from './session';
 
 const pointsFormatter = new Intl.NumberFormat('fr-FR');
@@ -25,13 +26,32 @@ export const PALMARES = {
   rankPrefix: 'Rang',
   tabsLabel: 'Échelles du classement',
   tabWeek: 'La Semaine',
+  tabTheme: 'Le Thème',
   tabDay: 'Le Jour',
   podiumTitle: 'Podium de la semaine',
   weekListTitle: 'Classement de la semaine',
   dayListTitle: 'Le classement du jour',
   dayEmptyTitle: 'Aucune carte grattée aujourd’hui.',
   dayEmptyDescription: 'Grattez un ticket : la meilleure carte ouvre ce classement.',
+  themeTitle: 'Thème de la semaine',
+  themeBannerLabel: 'Contraintes du thème de la semaine',
+  themeUnavailableTitle: 'Aucun thème disponible cette semaine.',
+  themeUnavailableDescription: 'Le tirage n’a pas composé de thème pour cette semaine.',
+  themeEmptyTitle: 'Aucun tableau conforme pour l’instant.',
+  themeEmptyDescription: 'Composez une planche qui respecte les deux contraintes du thème.',
 } as const;
+
+const THEME_SLOT_LABELS: Record<PalmaresThemeSlot, string> = {
+  REGION: 'Région',
+  DEPARTEMENT: 'Département',
+  COMMUNE: 'Commune',
+};
+
+/** « Région en A ou B », « Département en P » — l’ordre vient du serveur. */
+export function palmaresThemeConstraintLabel(constraint: PalmaresThemeConstraint): string {
+  const slot = THEME_SLOT_LABELS[constraint.slot];
+  return constraint.letters.length === 0 ? slot : `${slot} en ${constraint.letters.join(' ou ')}`;
+}
 
 /** « Semaine 2026-W47 · en cours » — la semaine vient du serveur, jamais du navigateur. */
 export function palmaresWeekLabel(week: string, current: boolean): string {
@@ -47,6 +67,10 @@ export function palmaresDayLabel(day: string): string {
 
 export function palmaresCountLabel(count: number): string {
   return count === 1 ? '1 tableau classé' : `${count} tableaux classés`;
+}
+
+export function palmaresThemeCountLabel(count: number): string {
+  return count === 1 ? '1 tableau conforme' : `${count} tableaux conformes`;
 }
 
 /** Le jour classe des joueurs, pas des tableaux : tous sont rendus, sans plafond. */
