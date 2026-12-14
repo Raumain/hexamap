@@ -312,7 +312,7 @@ export interface PushPreferencesTable {
   updated_at: Generated<Date>;
 }
 
-export type PalmaresPeriodKind = 'WEEK' | 'DAY';
+export type PalmaresPeriodKind = 'WEEK' | 'DAY' | 'THEME';
 export type BadgeKey = 'OR' | 'ARGENT' | 'BRONZE';
 
 /** Registre des compositions, par joueur : la couronne est personnelle et survit au tableau. */
@@ -377,6 +377,13 @@ export interface RefChroniqueTable {
   fetched_at: Generated<Date>;
 }
 
+/** Contrat `0031` — le thème hebdomadaire du Palmarès, stocké par semaine ISO. */
+export interface PalmaresThemeTable {
+  period_label: string;
+  constraints: unknown;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -411,4 +418,5 @@ export interface Database {
   referrals: ReferralTable;
   user_secrets: UserSecretTable;
   ref_chroniques: RefChroniqueTable;
+  palmares_themes: PalmaresThemeTable;
 }
