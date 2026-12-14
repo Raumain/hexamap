@@ -64,7 +64,7 @@ export async function readShopConfig(exec: Executor): Promise<ShopConfig> {
 }
 
 /**
- * Le barème du Palmarès (`.docs/02-database.md` §4.1). Les neuf clés sont
+ * Le barème du Palmarès (`.docs/02-database.md` §4.1). Les onze clés sont
  * exigées : un montant absent est une erreur explicite, jamais un défaut
  * silencieux dans le code. Les montants vivent en base parce qu'un concours se
  * règle sans migration.
@@ -76,6 +76,8 @@ export interface PalmaresConfig {
   dailyEcus: number;
   minEntries: number;
   compositionLockWeeks: number;
+  themeEcusBonus: number;
+  themeChargesBonus: number;
 }
 
 const PALMARES_KEYS = [
@@ -88,6 +90,8 @@ const PALMARES_KEYS = [
   'PALMARES_DAILY_ECUS',
   'PALMARES_MIN_ENTRIES',
   'PALMARES_COMPOSITION_LOCK_WEEKS',
+  'PALMARES_THEME_ECUS_BONUS',
+  'PALMARES_THEME_CHARGES_BONUS',
 ];
 
 /** Lit le barème du Palmarès. Aucune valeur par défaut, aucun cache. */
@@ -113,6 +117,8 @@ export async function readPalmaresConfig(exec: Executor): Promise<PalmaresConfig
     dailyEcus: requireNumber(values.get('PALMARES_DAILY_ECUS')),
     minEntries: requireNumber(values.get('PALMARES_MIN_ENTRIES')),
     compositionLockWeeks: requireNumber(values.get('PALMARES_COMPOSITION_LOCK_WEEKS')),
+    themeEcusBonus: requireNumber(values.get('PALMARES_THEME_ECUS_BONUS')),
+    themeChargesBonus: requireNumber(values.get('PALMARES_THEME_CHARGES_BONUS')),
   };
 }
 
