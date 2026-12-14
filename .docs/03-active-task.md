@@ -4,12 +4,20 @@
 
 ---
 
+# Tâche en cours — Thème de la semaine au Palmarès
+
+Statut : **phases 0-5 livrées, gate verte (1 114 specs), navigateur vérifié**, branche
+`feat/palmares-theme`. Onglet « Le Thème » (`?period=theme`), thème hebdo (`0031`) ; podium
++15 écus +1 charge/place, badge `THEME`. Vérité : `.docs/sessions/palmares-theme/plan.md`.
+
+---
+
 # Tâche en cours — Corps de page rendu côté serveur
 
 Statut : **phases 0-2 livrées, gate verte (1 078 specs)** ; navigateur à vérifier. Branche
-`feat/seo-corps` : l'API rend le `<body>` des pages fixes et géographiques (régions, départements,
-chronique créditée, cache dix minutes ; échec base ⇒ pas de corps), l'injecte dans `#root`, et
-l'ETag porte l'empreinte du document. Vérité : `.docs/sessions/seo-corps/plan.md`.
+`feat/seo-corps` : l'API rend le `<body>` des pages fixes et géographiques (cache dix minutes ;
+échec base ⇒ pas de corps), l'injecte dans `#root`, et l'ETag porte l'empreinte du document.
+Vérité : `.docs/sessions/seo-corps/plan.md`.
 
 ---
 
@@ -25,11 +33,11 @@ géographiques paginés et filtrables (`q`). Hors navigation, `notFound()` hors 
 
 # Tâche en cours — Accès aux règles depuis le cabinet
 
-Statut : **implémentée, gate verte (1 043 specs), vérification navigateur en attente**. `RULES_NAV` (`nav-items.ts`) pose « Les règles du jeu » →
-`/` comme un repère, pas une salle : pied du rail desktop, pied de la feuille « Plus » mobile,
-icône 44 px dans l'en-tête mobile. La page `/` offre « Reprendre la partie » → `/releve` à un
-joueur connecté, sinon « Ouvrir le cabinet » → `/register` (libellés dans `content/home.ts`).
-Vérité : `nav-items.ts`, `sidebar.tsx`, `more-sheet.tsx`, `app-shell.tsx`, `routes/index.tsx`.
+Statut : **implémentée, gate verte (1 043 specs), navigateur en attente**. `RULES_NAV` pose
+« Les règles du jeu » → `/` comme repère (pied du rail desktop, feuille « Plus », icône 44 px de
+l'en-tête mobile). La page `/` offre « Reprendre la partie » → `/releve`, sinon « Ouvrir le
+cabinet » → `/register`. Vérité : `nav-items.ts`, `sidebar.tsx`, `more-sheet.tsx`,
+`app-shell.tsx`, `routes/index.tsx`.
 
 ---
 
@@ -44,13 +52,12 @@ le jour lit l'instantané figé de `ticket_reveals` (migration `0030_ticket_reve
 
 # Tâche en cours — Exemplaires : meilleur score, vente explicite, origine du score
 
-Statut : **implémentée, gate verte, vérification navigateur en attente**. Branche
-`feat/exemplaires-origine`. Le représentant d'un groupe d'exemplaires est le **meilleur score**
-(égalité → plus récent ; sans score → plus récent) et la vente passe par un exemplaire
-**explicitement choisi**. Nouvelle colonne `user_cards.kind` (`BASE` / `RENOVATED` / `CRAFT` /
-`UNKNOWN`), immuable, préservée à la revente ; migration `0029_user_card_kind`. Vérité :
-`packages/shared/src/exemplaires.ts`, `.docs/02-database.md` §4.2 ; specs `exemplaires*.spec.ts`,
-`card-kind*.spec.ts`.
+Statut : **implémentée, gate verte, navigateur en attente**. Branche `feat/exemplaires-origine`.
+Le représentant d'un groupe est le **meilleur score** (égalité → plus récent ; sans score → plus
+récent) ; la vente choisit un exemplaire **explicitement**. Colonne `user_cards.kind`
+(`BASE`/`RENOVATED`/`CRAFT`/`UNKNOWN`), immuable, préservée à la revente ; migration `0029`.
+Vérité : `packages/shared/src/exemplaires.ts`, `.docs/02-database.md` §4.2 ; specs
+`exemplaires*.spec.ts`, `card-kind*.spec.ts`.
 
 ---
 

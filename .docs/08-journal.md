@@ -7318,3 +7318,26 @@ La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secret
 - **Reste** : vérification navigateur (aucun navigateur en session) et livraison sur demande.
 - **Ouvert** : `UNIFORME` se débloque sur quatre communes, assumé (une fois, 250 écus) ;
   `VENDREDI_13` exige la minute 13 h 13, il restera donc un mythe.
+
+## Thème de la semaine au Palmarès (2026-12-14)
+
+- Troisième onglet « Le Thème » (`?period=theme`, `PalmaresPeriod = 'week' | 'theme' | 'day'`) :
+  deux types géographiques parmi `REGION`, `DEPARTEMENT`, `COMMUNE` (rues exclues), une lettre
+  initiale par type, seuils 2/3/30, une seule lettre de secours ; casse, accents et ligatures
+  repliés ; OR entre lettres, AND entre contraintes ; qualification filtrée avant le meilleur
+  tableau par joueur.
+- Thème stocké dans `palmares_themes` (migration `0031_palmares_theme`, 31 migrations), généré de
+  façon déterministe, assuré pour la semaine courante seulement (jamais rattrapé) ; `theme` est
+  toujours dans la réponse, `null` hors thème ou sans ligne.
+- `fetchPalmares` passe `query: { period }` ; clavier/ARIA des trois onglets, bandeau du thème et
+  état vide ; badges `THEME` acceptés par les schémas `cards`/`players`, libellé « Thème ».
+- Règlement `THEME` idempotent : base hebdo du podium + 15 écus et +1 charge par place
+  (`PALMARES_THEME_ECUS_BONUS`, `PALMARES_THEME_CHARGES_BONUS`), ledger
+  `PALMARES_THEME:<YYYY-Www>`, badge `THEME`, couronne ; aucun règlement sans thème stocké.
+  Sweep WEEK puis THEME ; une couronne de la semaine `label` est neutralisée dans
+  `isEligibleForWeek` pour que les deux règlements ne s'excluent pas.
+- Bornes UTC inchangées (`isoWeekRange`) : bascule à 1 h à Paris en hiver, 2 h en été, aucune
+  coupure codée à 1 h.
+- Vérification : gate Docker verte (1 114 specs, 0 échec, 76 fichiers, 2 perf ; 31 migrations ;
+  `docs:index` régénéré) ; navigateur (Playwright, image officielle) : thème généré, clavier,
+  état vide. Aucun commit ni PR (règle 8).
