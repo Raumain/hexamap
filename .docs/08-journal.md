@@ -7341,3 +7341,161 @@ La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secret
 - Vérification : gate Docker verte (1 114 specs, 0 échec, 76 fichiers, 2 perf ; 31 migrations ;
   `docs:index` régénéré) ; navigateur (Playwright, image officielle) : thème généré, clavier,
   état vide. Aucun commit ni PR (règle 8).
+
+## Cartes archivées depuis `03-active-task.md` (2026-12-14)
+
+# Tâche en cours — Thème de la semaine au Palmarès
+
+Statut : **phases 0-5 livrées, gate verte (1 114 specs), navigateur vérifié**, branche
+`feat/palmares-theme`. Onglet « Le Thème » (`?period=theme`), thème hebdo (`0031`) ; podium
++15 écus +1 charge/place, badge `THEME`. Vérité : `.docs/sessions/palmares-theme/plan.md`.
+
+---
+
+# Tâche en cours — Corps de page rendu côté serveur
+
+Statut : **phases 0-2 livrées, gate verte (1 078 specs)** ; navigateur à vérifier. Branche
+`feat/seo-corps` : l'API rend le `<body>` des pages fixes et géographiques (cache dix minutes ;
+échec base ⇒ pas de corps), l'injecte dans `#root`, et l'ETag porte l'empreinte du document.
+Vérité : `.docs/sessions/seo-corps/plan.md`.
+
+---
+
+# Tâche en cours — Dictionnaire local des cartes
+
+Statut : **implémentée, gate verte**. Page de développement `/dictionnaire` : recherche et
+liste paginées des 4 catégories, détail avec rareté de base, rénovations, fusions et liens
+géographiques paginés et filtrables (`q`). Hors navigation, `notFound()` hors Vite. Vérité :
+`packages/shared/src/dictionary.ts`, `apps/api/src/routes/dictionary.ts`,
+`apps/web/src/routes/dictionnaire.index.tsx`, `dictionnaire_.$category.$refCode.tsx`.
+
+---
+
+# Tâche en cours — Accès aux règles depuis le cabinet
+
+Statut : **implémentée, gate verte (1 043 specs), navigateur en attente**. `RULES_NAV` pose
+« Les règles du jeu » → `/` comme repère (pied du rail desktop, feuille « Plus », icône 44 px de
+l'en-tête mobile). La page `/` offre « Reprendre la partie » → `/releve`, sinon « Ouvrir le
+cabinet » → `/register`. Vérité : `nav-items.ts`, `sidebar.tsx`, `more-sheet.tsx`,
+`app-shell.tsx`, `routes/index.tsx`.
+
+---
+
+# Tâche en cours — Palmarès du jour : instantané de révélation
+
+Statut : **implémentée, gate verte, navigation en attente**. Branche `feat/palmares-jour-instantane` :
+le jour lit l'instantané figé de `ticket_reveals` (migration `0030_ticket_reveals_card_snapshot`),
+`PalmaresCard.cardId` nullable n'ouvre `CardLink` que s'il existe. Vérité : `.docs/02-database.md`
+§4.13, `apps/api/src/services/palmares.ts`, `packages/spec/src/palmares*.spec.ts`.
+
+---
+
+# Tâche en cours — Exemplaires : meilleur score, vente explicite, origine du score
+
+Statut : **implémentée, gate verte, navigateur en attente**. Branche `feat/exemplaires-origine`.
+Le représentant d'un groupe est le **meilleur score** (égalité → plus récent ; sans score → plus
+récent) ; la vente choisit un exemplaire **explicitement**. Colonne `user_cards.kind`
+(`BASE`/`RENOVATED`/`CRAFT`/`UNKNOWN`), immuable, préservée à la revente ; migration `0029`.
+Vérité : `packages/shared/src/exemplaires.ts`, `.docs/02-database.md` §4.2 ; specs
+`exemplaires*.spec.ts`, `card-kind*.spec.ts`.
+
+---
+
+# Tâche en cours — Chronique du lieu
+
+Statut : **implémentée, PR ouverte, import régions + départements terminé, communes à relancer**.
+
+Chaque fiche de région, de département et de commune reçoit un court récit de lieu : un résumé
+d'article Wikipédia FR de 600 caractères au plus, coupé à la dernière phrase complète, et jusqu'à
+trois repères chiffrés (superficie, altitude, gentilé) venus de Wikidata. Le texte est importé une
+fois, stocké dans `ref_chroniques`, exposé par l'API sur la fiche de carte et rendu dans un bloc
+dédié sous le Cartel. Aucun appel externe ne part du runtime.
+
+- **Décisions** : Wikipédia FR sous **CC BY-SA 4.0**, crédit et lien obligatoires (`source_url`) ;
+  repères Wikidata sous **CC0**. Périmètre **18 régions / 101 départements / 34 869 communes** ;
+  les rues ne comptent pas. Le bloc est dédié, sous le Cartel, jamais mêlé à la gravure ni au
+  blason.
+- **Vérité** : `.docs/02-database.md` §4.16, `scripts/import/src/chroniques.ts`,
+  `packages/spec/src/chroniques.spec.ts`.
+
+---
+
+---
+
+## P0 — Activation et rétention immédiate (2026-12-14)
+
+- Branche `feat/p0-activation-retention`, créée depuis `docs/plans-concurrence` ; aucun commit,
+  push ni PR (règle 8). Les sept sous-phases du plan P0 sont livrées.
+- **Filet de sécurité** : `loadTableauScores`, `services/profile.ts` et les métriques
+  d'achèvements lisent `tableaux.score` figé ; `GET /tableaux/preview` continue d'évaluer la
+  composition courante. Spec rouge puis verte `packages/spec/src/tableau-score.spec.ts`.
+  Points ouverts 3 et 4 de `03-active-task.md` clos (comptes supprimés, suppression de compte
+  attestée livrée).
+- **Quêtes et série (`0032`)** : 3 tables + 5 clés `DAILY_*`, `packages/shared/src/quests.ts`
+  (jour Paris, série, palier 7), `services/quests.ts` (progression plafonnée, réclamation
+  atomique/idempotente, bonus `ALL_QUESTS`, série unique par jour, `STREAK_7`), routes
+  `/quests/daily` et `/quests/daily/:key/claim`, événements branchés sur le grattage
+  (`SCRATCH_TWO`), l'insertion de carte (`COLLECT_THREE`) et l'enregistrement de tableau
+  (`SAVE_ONE_TABLEAU`), kind `DAILY_REWARD`. Écran `/quetes`, accès et compteur dans Le Relevé,
+  salle secondaire rail/feuille mobile.
+- **Bienvenue et ticket d'essai (`0033`)** : `user_welcome_grants` + 3 clés `WELCOME_GIFT_*`,
+  `GET /welcome` et `POST /welcome/claim` explicites/idempotents sous concurrence, ledger
+  `WELCOME_GIFT:<userId>` et `creditBonusCharges`. Modale accessible sur `/releve`
+  (`Récupérer`/`Plus tard`, focus trap, Échap, sessionStorage), ticket d'essai DOM 4×4
+  déterministe sur `/` (4 cases révélables, 3 cartes, aucun appel API), contenu centralisé.
+- **Souhaits et alertes (`0034`)** : `wanted_cards` + index + `WISHLIST_MAX`/`WISHLIST_ALERTS_ENABLED`,
+  CRUD `/wishlist` borné à 20 et idempotent, `GET /wishlist/matches` (amis acceptés, au moins
+  2 copies libres hors verrou/annonce/troc), notification `WISHLIST_MATCH` à la création d'une
+  annonce OPEN (hors vendeur et blocages, lien `/market`), écran `/souhaits`, bouton fiche
+  carte, badge Comptoir, affichage Guichet. `/ref` odonyme non numérique renvoie 404, jamais 500.
+- **Complétion (`0035`)** : `completion_rewards` + `COMPLETION_*`, calcul par communes
+  distinctes (départements puis régions comme l'Atlas), `GET/POST /completion/rewards(/claim)`
+  idempotent, 50/250 écus, notification `COMPLETION_REWARD`, section `/atlas` (`details` replié
+  pour l'historique). Catalogue des médailles et `ACHIEVEMENT_PAYOUT_TOTAL = 6480` intacts.
+- **Parrainage progressif (`0036`)** : `referral_milestones` + `REFERRAL_MILESTONE_*`, paliers
+  `FIRST_TABLEAU` (100 écus) et `STREAK_7` (1 charge bonus) uniquement pour un filleul qualifié
+  **et** rémunéré (pas de contournement du plafond), déclencheurs hors transaction tableau et
+  dans la série de quêtes, notification `REFERRAL_MILESTONE`, `GET /referral/milestones` sans
+  changer `GET /referral`, bloc « Progression de vos filleuls » dans `/compte`.
+- **Documentation** : `.docs/01-architecture.md` §2.8 (règle amendée), §4.2 (routes P0), §4.10
+  (kinds) ; `.docs/02-database.md` §4.1 (16 clés) et §4.17 à §4.21 ; `DESIGN_SYSTEM.md`
+  §8.12 à §8.17 et §9.1 ; `INDEX.md` régénéré ; cartes closes archivées dans `08`.
+- **Spécifications** : `tableau-score`, `quests`, `quests-api`, `welcome`, `wishlist`,
+  `completion-rewards`, `referral-milestones` (49 cas ajoutés). E2E : `quetes`, `welcome`,
+  `wishlist`, `completion-rewards` + extensions `referral`. Les specs existantes ajustées à la
+  copie/au contrat courants sans relâcher leurs assertions (libellés Atlas/Charges/Troc/Deuxième
+  compte, modale de bienvenue dans le parcours critique, `details` du Guichet, sémantique de
+  couronne S/S-1 du Palmarès, rareté de la carte badgée).
+- **Validation Docker** : `bun run gate` verte (1 167 specs, 0 échec, 83 fichiers, perf
+  p95 23,1 ms ; 62 s) ; `docker compose --profile tools run --rm dev bun run ci:check` vert
+  (6/6, p95 22,7 ms) ; migrations `0032` à `0036` supprimées puis rejouées deux fois sur une
+  base neuve (`hexamap_replay`, 36 migrations) sans erreur ni doublon ; suite E2E complète sur
+  base neuve : 215 tests, 214 verts + 1 flaky (`welcome` « Plus tard ») rejoué vert.
+- **Navigateur** : parcours P0 vérifié sur le banc E2E (`/`, `/register`, `/releve`, `/quetes`,
+  `/souhaits`, `/atlas`, `/compte`, `/palmares?period=theme|day`, `/collection`, `/atelier`) ;
+  aucun débordement horizontal à 390 px sur `/releve`, `/quetes`, `/souhaits`, `/atlas`,
+  `/compte` ; aucune erreur console. Vivier « navigateur en attente » contrôlé : Palmarès thème
+  (onglet sélectionné), corps SSR (`<main data-seo-body>` sur `/`), dictionnaire (dev Vite
+  `/dictionnaire`, compte de vérification supprimé ensuite), accès aux règles (lien rail vers
+  `/`), instantané du jour (classement du jour rendu), exemplaires (libellés dans Le Cadastre),
+  Atelier (salle chargée). Aucun appel externe runtime dans les nouveaux écrans.
+- **Points restants** : rien de bloquant pour P0 ; aucun commit/push/PR demandé.
+
+## Quêtes quotidiennes — cinq missions et cibles bornées (2026-12-15)
+
+- Catalogue remplacé par cinq quêtes : `SCRATCH_TICKETS` (3 à 10 tickets distincts grattés),
+  `FIND_LEGENDAIRE` (1 légendaire), `FIND_EPIQUES` (1 à 3 épiques), `SAVE_ONE_TABLEAU`
+  (1 tableau) et `CRAFT_CARDS` (1 à 3 fontes, soit 3 à 9 cartes consommées).
+- Les cibles variables sont tirées de façon déterministe par jour civil et par clé
+  (`dailyQuestTarget`, FNV-1a) dans les bornes du catalogue partagé : cible stable au
+  rechargement, identique pour tous les joueurs le même jour, renouvelée chaque jour ; aucun
+  risque de cible hors de portée. Aucune migration : `user_daily_quests` ne stocke que la
+  progression et la réclamation, la cible se déduit du jour.
+- Événements branchés : première case grattée d'un ticket (`SCRATCH_TICKETS`, une seule fois par
+  ticket même après une station ou un Belvédère), obtention d'une carte par rareté dans
+  `insertUserCard`, L'Atelier (`CRAFT_CARDS` + rareté produite), achat au Comptoir et troc
+  accepté (rareté reçue).
+- UI `/quetes` : libellés et descriptions accordés à la cible du jour (`content/quetes.ts`),
+  bonus complet « toutes les quêtes » ; specs `quests`, `quests-api` et E2E `quetes` mises à
+  jour, docs `01` §2.8, `02` §4.17 et `DESIGN_SYSTEM.md` §8.12 alignées.
+

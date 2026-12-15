@@ -767,6 +767,140 @@ viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
 - États de chargement, d'erreur (avec « Réessayer ») et de liste vide, en français, distingués par
   échelle : « Aucun tableau classé cette semaine » n'est pas « Aucune carte grattée aujourd'hui ».
 
+### 8.12 Les Quêtes — `/quetes`
+
+Les **cinq quêtes du jour** et la **série** de présence, dans une seule salle. Le serveur fait
+foi : jour de Paris, cibles tirées dans leurs bornes, progression, réclamation, bonus complet et
+palier de série viennent de l'API ; la salle ne calcule qu'un affichage.
+
+- **En-tête** : sur-titre, titre « Les Quêtes », filet de laiton. Sans session, la salle renvoie
+  au Seuil ; une session illisible montre `SessionUnavailable` (§4.5).
+- **Bandeau de série** : série courante, record et prochain palier (« Prochain palier : 7 jours →
+  1 charge bonus »), en carton `bg-cabinet-raised`. Série désactivée = phrase dédiée, jamais un
+  carton vide.
+- **Quêtes du jour** : date de Paris en français (« Quêtes du jour — 15 décembre »), puis cinq
+  cartes — gratter des tickets, obtenir une légendaire, obtenir des épiques, enregistrer un
+  tableau, fondre des cartes — (libellé et description accordés à la cible du jour, progression
+  `x/y` avec barre `role="progressbar"`, récompense en écus, bouton d'état). `Réclamer` n'est
+  actif que si `progress >= target` et `!claimed` ; sinon
+  le bouton est désactivé (`Réclamer` en attente, `Réclamé` une fois la réclamation acquise) et
+  porte `aria-busy` pendant la requête.
+- **Bonus complet** : rappel du montant et de son état (`À réclamer` / `Réclamé`), sous la liste.
+- **Retour d'action** : zone `aria-live="polite"` pour le succès (récompense, bonus complet,
+  palier de série), `FormError` (`role="alert"`) pour les erreurs typées par code
+  (`QUEST_NOT_COMPLETE`, `QUEST_ALREADY_CLAIMED`, `DAILY_QUESTS_DISABLED`…).
+- **États** : chargement, erreur avec « Réessayer », quêtes désactivées (message dédié), liste
+  vide, état réclamé. Aucun état ne laisse un écran blanc.
+- **Mise à jour sans rechargement** : la réclamation invalide les clés des quêtes, de la session,
+  des charges et des notifications (liste et compteur non lu), puis relit l'état du serveur —
+  aucune retouche optimiste.
+- **Accès** : salle secondaire du rail et de la feuille mobile « Plus », et lien dans la rangée du
+  Relevé avec le compteur de quêtes réclamables dérivé de la seule réponse serveur.
+- **Contraintes** : cibles tactiles de 44 px, `min-w-0` et colonnes empilées sur téléphone, aucun
+  débordement horizontal à 390 px, focus visible.
+
+### 8.13 Le carnet de bienvenue (modale)
+
+La **modale d'arrivée** sur Le Relevé, montée seulement quand le serveur rend `enabled` et
+`eligible`. Le serveur décide du montant et de l'éligibilité ; la modale affiche, réclame une fois
+et resynchronise.
+
+- **Wireframe** : voile `bg-cabinet/85`, panneau centré `max-w-md` en `bg-cabinet-raised` bordé de
+  laiton — sur-titre, titre « Votre carnet de bienvenue », annonce « 100 écus et 2 charges bonus
+  vous attendent. », détail « 2 tickets offerts en plus des charges de départ », puis deux actions :
+  `Récupérer` (principal) et `Plus tard` (contour).
+- **États** : chargement (`Réclamation en cours…`, `aria-busy`), erreur typée par code
+  (`FormError`, `WELCOME_GIFT_DISABLED`, `UNAUTHORIZED`), succès annoncé en `aria-live="polite"`
+  (« Carnet réclamé » + montants crédités) avec une seule action `Fermer`. Échec de lecture de
+  l'état : pas de modale, le Relevé reste intact.
+- **Après réclamation** : invalidation du carnet, de la session (bourse), des charges et du Guichet
+  (liste + non-lus). Le serveur rend ensuite `eligible=false` : la modale ne revient pas au
+  rechargement.
+- **« Plus tard »** : ferme la modale et mémorise le choix pour la session
+  (`sessionStorage`, clé `hexamap.welcome.dismissed`). Échap et l'appui sur le fond équivalent à
+  « Plus tard ».
+- **Accessibilité** : `role="dialog"`, `aria-modal="true"`, `aria-labelledby` / `aria-describedby`,
+  focus initial sur `Récupérer`, piège de focus tabulaire (Tab / Maj+Tab), retour du focus au
+  déclencheur ou au premier élément focusable de la page. Cibles de 44 px.
+- **Mouvement réduit** : l'entrée emprunte `overlay-enter-fade` et le voile `sheet-veil`, éteints
+  par `prefers-reduced-motion: reduce`.
+
+### 8.14 Le ticket d'essai public
+
+La **démonstration DOM** de la page d'accueil `/`, juste après le héros : une grille 4 × 4 sans
+Canvas, sans compte, sans appel réseau, issue de `packages/shared/src/demo-ticket.ts`.
+
+- **Wireframe** : deux colonnes sur bureau, empilées sur téléphone. À gauche, sur-titre, titre
+  « Essayez un ticket sans compte », consigne, mention « démonstration locale », progression,
+  zone `aria-live="polite"` et lien « Créer mon compte pour conserver » vers `/register`. À droite,
+  la grille 4 × 4 (`<fieldset>` nommé « Grille du ticket d'essai »), puis les planches révélées.
+- **Cases** : quatre cases révélables seulement (trois cartes, une station), rendues en boutons
+  focusables de 44 px minimum nommés « Révéler la case N », désactivés une fois révélées. Les
+  autres cases sont inertes et `aria-hidden`.
+- **Révélation** : chaque case révélée montre son métal et son lieu, ou « Station-service » ; les
+  trois cartes de démonstration s'affichent en dessous avec le composant `Card`. Chaque révélation
+  est annoncée (`aria-live="polite"`) ; la quatrième annonce la fin de la démonstration.
+- **Mouvement réduit** : seules les transitions de couleur de 150 ms existent ; aucune animation ni
+  Canvas. Aucune requête `/api/v1/` n'est déclenchée par la démonstration sur `/` anonyme.
+
+### 8.15 Mes Souhaits — `/souhaits`
+
+La **liste d'attente du collectionneur** : les références qu'il cherche, et les amis qui peuvent
+lui en vendre ou en échanger un double libre. Le serveur valide la référence, borne la liste à
+`WISHLIST_MAX` (20), calcule les correspondances et émet les alertes marché.
+
+- **Wireframe (390 px)** : en-tête « Mes Souhaits » avec compteur `3/20`, puis champ de recherche
+  « Rechercher une carte à souhaiter » (44 px), puis la liste des souhaits en cartons
+  `bg-cabinet-raised` : identité (nom, catégorie, rareté si connue), bouton « Retirer », et sous
+  chaque ligne la mention « Amis qui ont un double : Léa ×2 » lorsqu'un ami accepté possède au
+  moins deux exemplaires libres.
+- **Recherche et ajout** : la saisie (à partir de 2 caractères) interroge les références réelles
+  (`REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`) et propose des résultats focusables ; un clic ajoute
+  le souhait, sans rechargement. Doublon idempotent, limite atteinte annoncée en `FormError`
+  (`WISHLIST_LIMIT_REACHED`).
+- **Fiche carte** : Le Cartel porte un bouton « Ajouter à mes souhaits » / « Retirer de mes
+  souhaits » qui reflète l'état serveur et invalide la liste et les correspondances. Le Comptoir
+  marque d'un badge « Souhaitée » les annonces qui répondent à un souhait.
+- **États** : chargement, session anonyme renvoyée au Seuil, session illisible
+  (`SessionUnavailable`), erreur avec « Réessayer », liste vide honnête (aucun carton factice),
+  retours annoncés en `aria-live="polite"`. Toutes les cibles sont à 44 px minimum, aucun
+  débordement horizontal à 390 px, focus visible.
+- **Alertes dans Le Guichet** : un avis `WISHLIST_MATCH` (famille `MARKET`) nomme la carte et son
+  prix et porte un lien vers `/market` ; il n'apparaît jamais pour le vendeur ni pour un joueur
+  bloqué.
+
+### 8.16 Récompenses de complétion — section de `/atlas`
+
+Un **bloc dédié** dans L'Atlas, sous la carte de France et sa progression existante, sans toucher
+au reste de la salle.
+
+- **Wireframe (390 px)** : titre « Récompenses de complétion », puis une liste de lignes
+  éligibles — type (`Département` / `Région`), code et libellé, montant en écus (50 ou 250),
+  bouton « Réclamer » ; l'historique des récompenses déjà réclamées est replié par défaut
+  (`<details>`) et rappelle le nombre de départements/régions récompensés.
+- **Action** : `POST /api/v1/completion/rewards/claim` réclame toutes les éligibles en une
+  transaction ; succès annoncé en `aria-live="polite"` (total crédité), erreurs `FormError`
+  (`COMPLETION_REWARDS_DISABLED`), puis invalidation de la session (bourse) et des récompenses —
+  jamais de calcul de complétude côté client.
+- **États** : chargement, erreur avec « Réessayer », désactivé (message dédié), aucune récompense
+  éligible (phrase calme, pas de liste vide muette), historique vide masqué. Cibles 44 px,
+  focus visible, aucun débordement à 390 px.
+
+### 8.17 Parrainage progressif — section de `/compte`
+
+Sous le bloc existant du lien et du code de parrainage, un bloc « Progression de vos filleuls »
+alimenté par `GET /api/v1/referral/milestones`, sans modifier le bloc de parrainage existant.
+
+- **Wireframe (390 px)** : une ligne par filleul qualifié — pseudo, puis les deux paliers
+  (`✓ Premier tableau — 100 écus`, `○ Série de 7 jours — 1 charge`). L'état atteint porte le
+  laiton, l'état à venir le filet `veil` ; la date d'obtention reste lisible pour un lecteur
+  d'écran.
+- **États** : chargement, erreur avec « Réessayer », liste vide (« Aucun filleul qualifié »),
+  interpolation désactivée (les paliers déjà atteints restent visibles, un bandeau dit que les
+  nouveaux crédits sont suspendus). Les montants viennent des définitions renvoyées par le
+  serveur, jamais d'une constante du navigateur ; tous les textes vivent dans
+  `content/referral.ts`. Cibles 44 px, focus visible, aucun débordement à 390 px.
+
 ---
 
 ## 9. Navigation
@@ -781,10 +915,12 @@ viennent des contrats, jamais d'un tri ou d'un calcul du navigateur.
   **Le Relevé** `/`, **Le Cadastre** `/collection`, **La Planche** `/tableau`,
   **L'Atlas** `/atlas`.
 - Entrées secondaires, plus petites, séparées par un filet :
-  **Le Comptoir** `/market`, **Le Guichet** `/guichet`, **Les Planches** `/tableaux`,
+  **Le Comptoir** `/market`, **Le Guichet** `/guichet`, **Les Quêtes** `/quetes`,
+  **Mes Souhaits** `/souhaits`, **Les Planches** `/tableaux`,
   **Les Amis** `/friends`, **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`.
   Le Comptoir ouvre la liste depuis que L'Atlas a rejoint le rail ; Le Guichet la suit,
-  avec la cloche qui le signale juste au-dessus.
+  avec la cloche qui le signale juste au-dessus ; Les Quêtes et Mes Souhaits complètent
+  les salles P0 d'activation et de rétention.
 - État actif : fond `cabinet`, filet gauche de laiton de 2 px, libellé en `vellum`.
   `aria-current="page"`.
 - En bas : la **bourse** (pièce de laiton + « 1 250 écus » en mono) et l'**usager**
