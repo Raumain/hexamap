@@ -36,6 +36,7 @@ import * as welcomeGift from '../migrations/0033_welcome_gift';
 import * as wishlist from '../migrations/0034_wishlist';
 import * as completionRewards from '../migrations/0035_completion_rewards';
 import * as referralMilestones from '../migrations/0036_referral_milestones';
+import * as guestDiscovery from '../migrations/0037_guest_discovery';
 import type { Database } from './schema';
 
 /**
@@ -81,6 +82,7 @@ const migrations: Record<string, Migration> = {
   '0034_wishlist': wishlist,
   '0035_completion_rewards': completionRewards,
   '0036_referral_milestones': referralMilestones,
+  '0037_guest_discovery': guestDiscovery,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */
