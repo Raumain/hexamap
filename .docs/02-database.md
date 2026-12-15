@@ -1500,7 +1500,9 @@ Clés `game_config` (lues par `readGuestDiscoveryConfig`, sans défaut silencieu
 
 > **Statut : Migrée (2026-12-15).** `0038_geo_challenges` applique ce DDL et sème les six clés
 > `GEO_*`. Son `up` est rejouable (`create table if not exists`, `create index if not exists`,
-> `on conflict (key) do nothing`).
+> `on conflict (key) do nothing`). `0043_p1_schema_catchup` (`up` idempotent, `down` sans effet)
+> répare les bases où `0038` avait été enregistrée avant l'ajout de `challenger_answers` et
+> `opponent_answers` : elle rejoue le même `alter table … add column if not exists`.
 
 ```sql
 create table if not exists geo_challenge_attempts (
@@ -1600,7 +1602,8 @@ Clés `game_config` (lues par `readGeoChallengesConfig`, sans défaut silencieux
 > `CIRCLES_*`. Son `up` est rejouable (`create table if not exists`, ajout conditionnel de
 > `tier`, remplacement conditionnel de la clé primaire, `on conflict (key) do nothing`) et son
 > `down` symétrique ; les bases où l'ancienne version de `0039` était déjà appliquée reçoivent
-> la colonne `tier` et la clé primaire composite par le même `up`.
+> la colonne `tier`, la contrainte `circle_weekly_claims_tier_check` et la clé primaire composite
+> par `0043_p1_schema_catchup` (`up` idempotent, `down` sans effet), qui rejoue les mêmes blocs.
 
 ```sql
 create table if not exists circles (
