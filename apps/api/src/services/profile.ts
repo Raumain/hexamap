@@ -1,6 +1,7 @@
 import type { BadgeKey, CardCategory, PalmaresPeriodKind } from '@hexamap/db';
 import {
   badgePeriodLabel,
+  type Category,
   type CommuneOdonymeRef,
   evaluateTableau,
   RARITY_LABELS,
@@ -17,13 +18,14 @@ import { secretTitle } from './secrets';
 export type FriendState = 'SELF' | 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'FRIENDS' | null;
 
 export interface ProfileCompleteness {
-  category: CardCategory;
+  /** Les quatre catégories géographiques de la vitrine ; un monument n'entre pas dans la complétude. */
+  category: Category;
   owned: number;
   total: number;
 }
 
 export interface PlayerBestTableauSlot {
-  category: CardCategory;
+  category: Category;
   refCode: string;
   rarity: Rarity;
   score: number;
@@ -95,7 +97,12 @@ const EDITION_TOTALS: Record<'REGION' | 'DEPARTEMENT', number> = {
   DEPARTEMENT: 101,
 };
 
-const CARD_CATEGORIES: CardCategory[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
+/**
+ * La complétude de vitrine reste géographique : les quatre catégories de jeu.
+ * Les monuments sont comptés dans `cardsOwned` (toutes cartes confondues) mais
+ * n'ont ni total de référence ni case dans la vitrine.
+ */
+const CARD_CATEGORIES: Category[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
 
 /** L'ordre des planches de la vitrine : la position **est** la catégorie. */
 const TABLEAU_SLOT_CATEGORIES = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'] as const;

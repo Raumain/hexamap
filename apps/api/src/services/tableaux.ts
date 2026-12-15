@@ -1,10 +1,13 @@
-import type { CardCategory, Rarity } from '@hexamap/db';
+import type { Rarity } from '@hexamap/db';
 import {
   type CommuneOdonymeRef,
   compositionEligible,
   currentWeekLabel,
+  type DisplayCategory,
   evaluateTableau,
+  isTableauCategory,
   rueExistsInCommune,
+  type SignatureCard,
   type TableauGeography,
   tableauSignature,
 } from '@hexamap/shared';
@@ -13,7 +16,7 @@ import type { Executor } from './draw';
 
 export type CardRow = {
   id: string;
-  category: CardCategory;
+  category: DisplayCategory;
   ref_code: string;
   score: number;
   rarity: Rarity;
@@ -163,7 +166,7 @@ function referenceOf<T>(map: Map<string, T>, card: CardRow | null): T | null {
 }
 
 /** Codes de référence des cartes d'une catégorie donnée. */
-function codesOfCategory(cardRows: CardRow[], category: CardCategory): string[] {
+function codesOfCategory(cardRows: CardRow[], category: DisplayCategory): string[] {
   return cardRows.filter((row) => row.category === category).map((row) => row.ref_code);
 }
 
@@ -343,12 +346,22 @@ function slotsOf(cards: SelectedCards): Array<CardRow | null> {
   return [cards.region, cards.departement, cards.commune, cards.rue];
 }
 
+/** Projette une carte de slot vers la forme signable ; un monument est exclu. */
+function signatureCardOf(card: CardRow | null): SignatureCard | null {
+  if (card === null || !isTableauCategory(card.category)) return null;
+  return { category: card.category, ref_code: card.ref_code, rarity: card.rarity };
+}
+
+function signatureOfSlots(slots: Array<CardRow | null>): string {
+  return tableauSignature(slots.map(signatureCardOf));
+}
+
 /**
  * Forme canonique d'une composition, par la fonction partagée. Aucun site
  * n'assemble la chaîne à la main : `tableauSignature` est seule autorité.
  */
 export function signatureOfSelected(cards: SelectedCards): string {
-  return tableauSignature(slotsOf(cards));
+  return signatureOfSlots(slotsOf(cards));
 }
 
 /**
@@ -364,10 +377,10 @@ export async function registerComposition(
   now: Date = new Date(),
 ): Promise<TableauEligibility> {
   const slots = slotsOf(cards);
-  const signature = tableauSignature(slots);
+  const signature = signatureOfSlots(slots);
   const composition = {
     slots: slots.map((card) =>
-      card === null
+      card === null || !isTableauCategory(card.category)
         ? null
         : { category: card.category, refCode: card.ref_code, rarity: card.rarity },
     ),

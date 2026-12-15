@@ -17,7 +17,8 @@ import { pickWeighted, type Rng } from './rng';
 export type Executor = Kysely<Database> | Transaction<Database>;
 
 export interface DrawnCard {
-  card: { category: CardCategory; ref_code: string; rarity: Rarity };
+  /** Un tirage ne produit jamais que l'une des quatre catégories de jeu. */
+  card: { category: Category; ref_code: string; rarity: Rarity };
   nom: string;
   score: number;
   /** 0 pour COMMUNE/RUE et REGION ; bonus de population pour DEPARTEMENT. */
@@ -230,6 +231,12 @@ export async function drawCard(
       return drawCommune(exec, rarity ?? weightedRarity(rng), rng);
     case 'RUE':
       return drawRue(exec, rarity ?? weightedRarity(rng), rng);
+    case 'MONUMENT':
+      throw new HttpError(
+        422,
+        'MONUMENT_NOT_DRAWABLE',
+        'Un monument ne peut pas être tiré par un ticket.',
+      );
   }
 }
 
@@ -316,6 +323,25 @@ export async function resolveCardMeta(
         blasonCredit: null,
       };
     }
+    case 'MONUMENT': {
+      const row = await exec
+        .selectFrom('ref_monuments')
+        .select(['nom', 'score_base'])
+        .where('code', '=', refCode)
+        .executeTakeFirst();
+      if (!row) {
+        throw referenceMissing();
+      }
+      // Un monument n'a pas de blason ; son score est figé par la référence.
+      return {
+        nom: row.nom,
+        score: row.score_base,
+        editionBonus: 0,
+        kind: 'BASE',
+        blasonUrl: null,
+        blasonCredit: null,
+      };
+    }
   }
 }
 
@@ -365,6 +391,14 @@ async function nomsOfCategory(
         .execute();
       return rows.map((row) => [cardNomKey('RUE', row.id), row.nom_affichage] as const);
     }
+    case 'MONUMENT': {
+      const rows = await exec
+        .selectFrom('ref_monuments')
+        .select(['code', 'nom'])
+        .where('code', 'in', refs)
+        .execute();
+      return rows.map((row) => [cardNomKey('MONUMENT', row.code), row.nom] as const);
+    }
   }
 }
 
@@ -396,8 +430,8 @@ export async function resolveCardNoms(
 
 /**
  * Codes postaux des seules cartes `COMMUNE` de la liste (une requête au plus).
- * Une région, un département ou une rue n'a pas de code postal de carte :
- * l'appelant rend `null` pour ces trois catégories, jamais une valeur inventée.
+ * Une région, un département, une rue ou un monument n'a pas de code postal de
+ * carte : l'appelant rend `null` pour ces catégories, jamais une valeur inventée.
  */
 export async function resolveCardPostalCodes(
   exec: Executor,
@@ -501,6 +535,10 @@ export async function resolveCardAssets(
       }
       case 'RUE': {
         // Pas de blason : la plaque émaillée CSS suffit.
+        break;
+      }
+      case 'MONUMENT': {
+        // Pas de blason : la planche Monument porte son propre visuel optionnel.
         break;
       }
     }

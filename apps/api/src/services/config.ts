@@ -338,3 +338,153 @@ export async function readReferralMilestonesConfig(
     streakCharges: requireNumber(values.get('REFERRAL_MILESTONE_STREAK_CHARGES')),
   };
 }
+
+/** Défis du Cadastre et duels asynchrones (`.docs/02-database.md` §4.23). */
+export interface GeoChallengesConfig {
+  enabled: boolean;
+  rewardPartialEcus: number;
+  rewardFullEcus: number;
+  duelWinEcus: number;
+  duelDailyLimit: number;
+  duelTtlHours: number;
+}
+
+const GEO_CHALLENGE_KEYS = [
+  'GEO_CHALLENGES_ENABLED',
+  'GEO_CHALLENGE_REWARD_PARTIAL_ECUS',
+  'GEO_CHALLENGE_REWARD_FULL_ECUS',
+  'GEO_DUEL_WIN_ECUS',
+  'GEO_DUEL_DAILY_LIMIT',
+  'GEO_DUEL_TTL_HOURS',
+];
+
+/** Lit l'interrupteur, le barème et les limites des défis. Aucun défaut silencieux. */
+export async function readGeoChallengesConfig(exec: Executor): Promise<GeoChallengesConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', GEO_CHALLENGE_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('GEO_CHALLENGES_ENABLED')),
+    rewardPartialEcus: requireNumber(values.get('GEO_CHALLENGE_REWARD_PARTIAL_ECUS')),
+    rewardFullEcus: requireNumber(values.get('GEO_CHALLENGE_REWARD_FULL_ECUS')),
+    duelWinEcus: requireNumber(values.get('GEO_DUEL_WIN_ECUS')),
+    duelDailyLimit: requireNumber(values.get('GEO_DUEL_DAILY_LIMIT')),
+    duelTtlHours: requireNumber(values.get('GEO_DUEL_TTL_HOURS')),
+  };
+}
+
+/** Enchères encadrées (`.docs/02-database.md` §4.25). */
+export interface AuctionsConfig {
+  enabled: boolean;
+  maxActivePerSeller: number;
+  minDurationHours: number;
+  maxDurationHours: number;
+  antiSnipeSeconds: number;
+}
+
+const AUCTION_KEYS = [
+  'AUCTIONS_ENABLED',
+  'AUCTION_MAX_ACTIVE_PER_SELLER',
+  'AUCTION_MIN_DURATION_HOURS',
+  'AUCTION_MAX_DURATION_HOURS',
+  'AUCTION_ANTISNIPE_SECONDS',
+];
+
+/** Lit l'interrupteur et les bornes des enchères. Aucun défaut silencieux. */
+export async function readAuctionsConfig(exec: Executor): Promise<AuctionsConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', AUCTION_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('AUCTIONS_ENABLED')),
+    maxActivePerSeller: requireNumber(values.get('AUCTION_MAX_ACTIVE_PER_SELLER')),
+    minDurationHours: requireNumber(values.get('AUCTION_MIN_DURATION_HOURS')),
+    maxDurationHours: requireNumber(values.get('AUCTION_MAX_DURATION_HOURS')),
+    antiSnipeSeconds: requireNumber(values.get('AUCTION_ANTISNIPE_SECONDS')),
+  };
+}
+
+/** Fonte des doublons (`.docs/02-database.md` §4.26). */
+export interface DuplicateMeltConfig {
+  enabled: boolean;
+  dailyCap: number;
+  size: number;
+}
+
+const DUPLICATE_MELT_KEYS = [
+  'DUPLICATE_MELT_ENABLED',
+  'DUPLICATE_MELT_DAILY_CAP',
+  'DUPLICATE_MELT_SIZE',
+];
+
+/** Lit l'interrupteur, le plafond et la taille de la fonte. Aucun défaut silencieux. */
+export async function readDuplicateMeltConfig(exec: Executor): Promise<DuplicateMeltConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', DUPLICATE_MELT_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('DUPLICATE_MELT_ENABLED')),
+    dailyCap: requireNumber(values.get('DUPLICATE_MELT_DAILY_CAP')),
+    size: requireNumber(values.get('DUPLICATE_MELT_SIZE')),
+  };
+}
+
+/** Monuments et Patrimoine (`.docs/02-database.md` §4.27). */
+export interface MonumentsConfig {
+  enabled: boolean;
+  drawFragments: number;
+}
+
+const MONUMENTS_KEYS = ['MONUMENTS_ENABLED', 'MONUMENTS_DRAW_FRAGMENTS'];
+
+/** Lit l'interrupteur et le coût d'ouverture d'un carnet. Aucun défaut silencieux. */
+export async function readMonumentsConfig(exec: Executor): Promise<MonumentsConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', MONUMENTS_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('MONUMENTS_ENABLED')),
+    drawFragments: requireNumber(values.get('MONUMENTS_DRAW_FRAGMENTS')),
+  };
+}
+
+/** Cercles de cartographes (`.docs/02-database.md` §4.24). */
+export interface CirclesConfig {
+  enabled: boolean;
+  weeklyTarget: number;
+  weeklyRewardEcus: number;
+}
+
+const CIRCLE_KEYS = ['CIRCLES_ENABLED', 'CIRCLE_WEEKLY_TARGET', 'CIRCLE_WEEKLY_REWARD_ECUS'];
+
+/** Lit l'interrupteur, la cible et la récompense des cercles. Aucun défaut silencieux. */
+export async function readCirclesConfig(exec: Executor): Promise<CirclesConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', CIRCLE_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('CIRCLES_ENABLED')),
+    weeklyTarget: requireNumber(values.get('CIRCLE_WEEKLY_TARGET')),
+    weeklyRewardEcus: requireNumber(values.get('CIRCLE_WEEKLY_REWARD_ECUS')),
+  };
+}
