@@ -20,6 +20,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type APIRequestContext, type APIResponse, request } from '@playwright/test';
+import { CURRENT_RELEASE_ID } from '../../../apps/web/src/content/releases';
+import { releaseNotesSeenKey } from '../../../apps/web/src/lib/release-notes';
 import { createDb } from '../../db/src/index';
 
 // Le fichier vit dans `fixtures/`, un cran sous la racine du paquet — et non
@@ -95,7 +97,19 @@ export async function ensureSecondAccount(options: {
 
     await mkdir(secondAuthDirectory, { recursive: true });
 
-    const state: StorageState = { cookies, origins: [] };
+    // Ce compte est créé par l’API et ne réclame jamais le carnet de bienvenue :
+    // sa modale reste donc en attente et prime sur les notes de version. La
+    // version courante est tout de même marquée vue pour que les specs du
+    // second compte ne rencontrent jamais la modale des nouveautés.
+    const state: StorageState = {
+      cookies,
+      origins: [
+        {
+          origin: new URL(baseURL).origin,
+          localStorage: [{ name: releaseNotesSeenKey(CURRENT_RELEASE_ID), value: '1' }],
+        },
+      ],
+    };
     await writeFile(secondStorageStatePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
 
     const fixture: SecondAccountFixture = {

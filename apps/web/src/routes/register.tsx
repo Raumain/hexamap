@@ -9,6 +9,7 @@ import { REFERRAL_ROOM } from '../content/referral';
 import { track } from '../lib/analytics';
 import { signUp } from '../lib/auth';
 import { claimPendingReferral, pendingReferralCode, rememberReferralCode } from '../lib/referral';
+import { markNewAccountSession } from '../lib/release-notes';
 import { useInvalidateSession, useSession } from '../lib/session';
 
 export const Route = createFileRoute('/register')({
@@ -44,6 +45,7 @@ function RegisterPage() {
         }
         return;
       }
+      markNewAccountSession();
       invalidateSession();
       // L’invitation se lit avant la réclamation : celle-ci vide le code une
       // fois l’attribution écrite. La mesure ne porte qu’un drapeau.
