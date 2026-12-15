@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { RELEASE_NOTES_UI } from '../../../apps/web/src/content/release-notes';
 import { CURRENT_RELEASE_ID, currentRelease } from '../../../apps/web/src/content/releases';
-import { E2E_PASSWORD } from './fixtures/auth';
+import { registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Les notes de version in-app : déclencheur automatique, versionnage par clé,
 // priorité du carnet de bienvenue, réouverture depuis « Mon compte » et
 // accessibilité clavier / mobile.
 
-const REGISTRATION_TIMEOUT = 30_000;
 const RELEASE_TITLE = currentRelease().title;
 const CURRENT_SEEN_KEY = `hexamap.release-notes-seen:${CURRENT_RELEASE_ID}`;
 const PREVIOUS_SEEN_KEY = 'hexamap.release-notes-seen:2026-11-01-precedente';
@@ -20,19 +19,7 @@ interface FreshPlayer {
 }
 
 async function registerFreshPlayer(page: Page, player: FreshPlayer): Promise<void> {
-  await page.goto('/register', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-  await page.getByLabel('Pseudo').fill(player.pseudo);
-  await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-  await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-  await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
-  await page.getByRole('button', { name: "S'inscrire" }).click();
-
-  await page
-    .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
-    .waitFor({ timeout: REGISTRATION_TIMEOUT });
+  await registerFreshPlayerThroughUi(page, player);
 }
 
 async function freshPlayerContext(

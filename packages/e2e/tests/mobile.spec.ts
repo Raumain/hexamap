@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { createDb } from '../../db/src/index';
 
 // Phase 16 « Le Geste » — la coquille mobile.
 //
@@ -444,6 +445,23 @@ test('mobile — une case révélée affiche nom, rareté et score sans chevauch
   // trois colonnes ferait mentir la pastille de distance, qui mesure des écarts
   // de lignes et de colonnes. On mesure donc les décalages réels des cases.
   const boardCells = page.getByRole('group', { name: 'Grille du ticket' }).locator(':scope > *');
+  // Une case révélée joue `reveal-plate` (scale/translate) : mesurer pendant
+  // l'animation décalerait ses coordonnées arrondies et ferait mentir le 4 × 4.
+  await expect
+    .poll(
+      () =>
+        boardCells.evaluateAll((nodes) =>
+          nodes.every((node) =>
+            node
+              .getAnimations({ subtree: true })
+              .every((animation) => animation.playState === 'finished'),
+          ),
+        ),
+      {
+        message: 'Les animations de révélation doivent être terminées avant de mesurer la grille.',
+      },
+    )
+    .toBe(true);
   const boardOffsets = await boardCells.evaluateAll((nodes) =>
     nodes.map((node) => {
       const rect = node.getBoundingClientRect();
@@ -577,7 +595,148 @@ test('mobile — le registre montre une planche lisible', async ({ page }) => {
 
 /* ── 6. Achat : un double-appui n'achète qu'une fois ─────────────────────── */
 
-test('market — un double-appui n’achète qu’une fois', async ({ page }) => {
+const SELLER_ID = 'e2e-seller';
+const MOBILE_CARD_REF = 'E2E-C-RARE-0';
+
+/** Un prix distinct par projet : deux exécutions tactiles ne se disputent rien. */
+const PROJECT_PRICES: Record<string, number> = {
+  'Pixel 7': 732,
+  'iPhone 13': 733,
+};
+
+function databaseUrl(): string {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('[e2e] DATABASE_URL est absente : le marché ne peut pas semer.');
+  return url;
+}
+
+async function sessionUserId(context: BrowserContext): Promise<string> {
+  const response = await context.request.get('/api/auth/get-session');
+  expect(response.ok()).toBe(true);
+  const body = (await response.json()) as { user: { id: string } | null };
+  return body.user?.id ?? '';
+}
+
+interface MobileMarketSeed {
+  listingId: string;
+  sellerCardId: string;
+  previousBalance: number;
+  price: number;
+  boughtCardIds: Set<string>;
+}
+
+/**
+ * Sème une annonce neuve du vendeur E2E pour ce projet et crédite l'acheteur.
+ *
+ * Le cas est joué par les deux projets tactiles (`Pixel 7`, `iPhone 13`) sur la
+ * même base : l'annonce unique de `market-fixture.ts` était consommée par le
+ * premier projet et laissait le second sans annonce. Chaque exécution possède
+ * donc sa propre annonce, à un prix distinct, et rend la base en l'état.
+ */
+async function seedMobileListing(buyerId: string, projectName: string): Promise<MobileMarketSeed> {
+  const price = PROJECT_PRICES[projectName] ?? 734;
+  const db = createDb(databaseUrl());
+  try {
+    // Restes d'un passage interrompu pour ce projet précis.
+    const staleListings = await db
+      .selectFrom('market_listings')
+      .select('id')
+      .where('seller_id', '=', SELLER_ID)
+      .where('price', '=', price)
+      .execute();
+    for (const row of staleListings) {
+      await db.deleteFrom('market_listings').where('id', '=', row.id).execute();
+    }
+
+    const staleCards = await db
+      .selectFrom('user_cards')
+      .select('id')
+      .where('user_id', '=', SELLER_ID)
+      .where('ref_code', '=', MOBILE_CARD_REF)
+      .where('locked', '=', false)
+      .execute();
+    for (const row of staleCards) {
+      await db.deleteFrom('user_cards').where('id', '=', row.id).execute();
+    }
+
+    const before = await db
+      .selectFrom('user_cards')
+      .select('id')
+      .where('user_id', '=', buyerId)
+      .where('ref_code', '=', MOBILE_CARD_REF)
+      .where('source', '=', 'MARKET')
+      .execute();
+    const boughtCardIds = new Set(before.map((row) => row.id));
+
+    const card = await db
+      .insertInto('user_cards')
+      .values({
+        user_id: SELLER_ID,
+        category: 'COMMUNE',
+        ref_code: MOBILE_CARD_REF,
+        rarity: 'RARE',
+        score: 1_200,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const listing = await db
+      .insertInto('market_listings')
+      .values({ seller_id: SELLER_ID, user_card_id: card.id, price })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const buyer = await db
+      .selectFrom('user')
+      .select('currency')
+      .where('id', '=', buyerId)
+      .executeTakeFirstOrThrow();
+
+    const previousBalance = buyer.currency ?? 0;
+    await db
+      .updateTable('user')
+      .set({ currency: previousBalance + price })
+      .where('id', '=', buyerId)
+      .execute();
+
+    return { listingId: listing.id, sellerCardId: card.id, previousBalance, price, boughtCardIds };
+  } finally {
+    await db.destroy();
+  }
+}
+
+/** Rend la base au banc : carte acquise, annonce, carte vendeur, solde. */
+async function teardownMobileListing(seed: MobileMarketSeed, buyerId: string): Promise<void> {
+  const db = createDb(databaseUrl());
+  try {
+    const bought = await db
+      .selectFrom('user_cards')
+      .select('id')
+      .where('user_id', '=', buyerId)
+      .where('ref_code', '=', MOBILE_CARD_REF)
+      .where('source', '=', 'MARKET')
+      .execute();
+    for (const row of bought) {
+      if (!seed.boughtCardIds.has(row.id)) {
+        await db.deleteFrom('user_cards').where('id', '=', row.id).execute();
+      }
+    }
+
+    await db.deleteFrom('market_listings').where('id', '=', seed.listingId).execute();
+    await db.deleteFrom('user_cards').where('id', '=', seed.sellerCardId).execute();
+    await db
+      .updateTable('user')
+      .set({ currency: seed.previousBalance })
+      .where('id', '=', buyerId)
+      .execute();
+  } finally {
+    await db.destroy();
+  }
+}
+
+test('market — un double-appui n’achète qu’une fois', async ({ page, context }) => {
+  const buyerId = await sessionUserId(context);
+  const seed = await seedMobileListing(buyerId, test.info().project.name);
   let buyCalls = 0;
 
   await page.route('**/api/v1/market/listings/*/buy', async (route) => {
@@ -590,35 +749,53 @@ test('market — un double-appui n’achète qu’une fois', async ({ page }) =>
     await route.continue();
   });
 
-  await openRoom(page, '/market');
+  try {
+    await openRoom(page, '/market');
 
-  const buy = page.getByRole('button', { name: 'Acquérir' });
-  // Le référentiel de jeu du banc porte une annonce OPEN d'un second compte
-  // (`packages/e2e/fixtures/market-fixture.ts`), insérée avant le démarrage des
-  // specs. Sans elle, le cas ne prouverait rien : l'assertion remplace le
-  // `test.skip` qui masquait cette absence de données.
-  await expect(
-    buy.first(),
-    'Le marché doit proposer au moins une annonce d’un autre compte',
-  ).toBeVisible();
+    const row = page
+      .getByRole('listitem')
+      .filter({ hasText: MOBILE_CARD_REF })
+      .filter({ hasText: String(seed.price) });
+    // Chaque projet sème sa propre annonce OPEN d'un second compte : deux
+    // exécutions tactiles ne se disputent plus la même ligne. Sans elle, le cas
+    // ne prouverait rien : l'assertion remplace le `test.skip` qui masquait
+    // cette absence de données.
+    await expect(
+      row,
+      'Le marché doit proposer au moins une annonce d’un autre compte',
+    ).toBeVisible();
 
-  const first = buy.first();
-  // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
-  // part au serveur.
-  await first.click();
-  const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
-  await expect(dialog).toBeVisible();
-  expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
+    const buy = row.getByRole('button', { name: 'Acquérir' });
+    await expect(buy).toBeVisible();
+    // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
+    // part au serveur.
+    await buy.click();
+    const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
+    await expect(dialog).toBeVisible();
+    expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
 
-  const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
-  await confirm.click();
-  // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
-  await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+    const buyResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /^\/api\/v1\/market\/listings\/[^/]+\/buy$/.test(new URL(response.url()).pathname),
+    );
+    const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
+    await confirm.click();
+    // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
+    await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
 
-  const busy = await confirm.getAttribute('aria-busy');
-  const disabled = await confirm.isDisabled();
-  expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
-  expect(buyCalls).toBe(1);
+    const busy = await confirm.getAttribute('aria-busy');
+    const disabled = await confirm.isDisabled();
+    expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
+    expect(buyCalls).toBe(1);
+
+    // Laisse l'achat aboutir avant le nettoyage : sinon la requête pourrait
+    // atterrir après la suppression de l'annonce et salir la base.
+    const settled = await buyResponse;
+    expect(settled.ok(), `Achat E2E refusé (${settled.status()})`).toBe(true);
+  } finally {
+    await teardownMobileListing(seed, buyerId);
+  }
 });
 
 /* ── 7. Overlays ancrés à la fenêtre (BUG-007) ───────────────────────────── */

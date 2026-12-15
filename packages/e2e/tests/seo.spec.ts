@@ -140,14 +140,21 @@ test.describe('I-005 — la présentation publique et la bascule', () => {
     await page.goto('/');
 
     // La page d'accueil est un vrai document public : son titre de niveau 1 est
-    // présent, et le chemin d'inscription est offert.
+    // présent, et l'entrée vers la découverte (P0.5) est offerte.
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('a[href="/register"]').first()).toBeVisible();
+    const discoveryEntry = page.locator('a[href="/decouverte"]').first();
+    await expect(discoveryEntry).toBeVisible();
 
     // Ce n'est pas l'écran de connexion : ni formulaire de mot de passe, ni
     // redirection vers Le Seuil.
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
     await expect(page).not.toHaveURL(/\/login/);
+
+    // Depuis la découverte, le chemin d'inscription reste offert au visiteur
+    // anonyme.
+    await discoveryEntry.click();
+    await expect(page).toHaveURL(/\/decouverte$/);
+    await expect(page.locator('a[href="/register"]').first()).toBeVisible();
   });
 
   test('Le Relevé reste derrière session et renvoie anonyme au Seuil', async ({ page }) => {
