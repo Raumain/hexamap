@@ -7583,3 +7583,154 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
 - **Validation** : gate verte en 112 s (1 184 specs / 0 échec, 2 perf), E2E ciblé 6/6 verts.
   Ajustements non commités (en attente de demande explicite).
 
+## P1 — Social et collection : défis, cercles, enchères, fonte, monuments et révélation (2026-12-15)
+
+- **Périmètre livré (phases 1 à 7, branche `feat/p1-social-collection`, non commitée)** : cinq
+  migrations `0038`–`0042` (défis/duels, cercles, enchères, fonte des doublons, monuments),
+  modules partagés `geo-challenges`, `circles`, `auction`, `melt`, `monuments`,
+  `display-category`, `reveal` ; services `geo-challenges`, `circles`, `auctions` +
+  `auction-scheduler`, `melt`, `monuments` ; routes `/api/v1/challenges`, `/circles`,
+  `/market/auctions`, `/atelier/melt`, `/monuments` ; écrans `/defis`, `/cercles`,
+  `/patrimoine`, onglet « Enchères » du Comptoir et « Mes enchères » sur `/market/mine`,
+  section « Fondre les doublons » de `/atelier`, préférence sonore et animation de révélation ;
+  clés `game_config` `GEO_*`, `CIRCLES_*`, `AUCTION*`, `DUPLICATE_MELT_*`, `MONUMENTS_*` ;
+  specs domaine/API par phase et E2E `defis`, `cercles`, `auctions`, `melt`, `patrimoine`,
+  `reveal`.
+- **Décisions et écarts assumés** : quatrième édition 2026 = `basilique-fourviere` (le tableau
+  produit n'en listait que trois) ; scores de monuments = `EDITION_SCORE` (donc `EPIQUE` 1 250,
+  pas 2 000 du tableau) ; fragment `QUESTS` crédité quand toutes les quêtes quotidiennes P0 sont
+  réclamées ; `GET /challenges/duel-preview` signé HMAC-SHA256 pour le flux de création de duel ;
+  `source = 'BASE'` autorisée pour les cartes de monument ; la migration `0042` porte aussi
+  l'élargissement des `CHECK` `user_cards.category` (`MONUMENT`) et `user_cards.source`
+  (`BASE`) ; numérotation documentaire §4.23 à §4.27 (le plan nommait §4.22 à §4.26, déjà
+  prise par P0.5 et la fonte).
+- **Documentation** : `.docs/01-architecture.md` §2.12–§2.15, §4.2 (route fonte ajoutée), §4.5
+  (salles P1 et onglet Enchères), §4.6 et §4.9 (mise en scène/son de la révélation) ;
+  `.docs/02-database.md` §2, §4.1 et §4.22–§4.27 vérifiés cohérents avec les migrations, les
+  index/clés `game_config` et `schema.ts` ; `.docs/11-atelier.md` §5.2, §8.1, §9 et §10 ;
+  `DESIGN_SYSTEM.md` §7.8, §8.18–§8.22 et §10.2 ; `.docs/INDEX.md` régénéré. Notes de version
+  in-app : entrée `2026-12-15-p1` dans `apps/web/src/content/releases.ts`, `CURRENT_RELEASE_ID`
+  basculé sur P1, cinq points (défis/duels, cercles, enchères et fonte, patrimoine, révélation
+  sonore optionnelle), CTA `/defis` ; spec `packages/spec/src/release-notes.spec.ts` alignée
+  sans affaiblissement (P0 conservée comme version précédente).
+- **Preuves de migration** : chaque migration P1 a son test de rejeu `up` deux fois —
+  `0038` dans `geo-challenges-api.spec.ts`, `0039` ajouté dans `circles.spec.ts`, `0040` dans
+  `auctions.spec.ts`, `0041` dans `melt.spec.ts` (avec `down` symétrique), `0042` dans
+  `monuments.spec.ts` (tables, 24 monuments, configuration). Le test de rejeu `0039` et la spec
+  `circles` passent (29 pass sur `circles.spec.ts` + `release-notes.spec.ts`) ; le banc E2E
+  reconstruit a appliqué les migrations `0038`–`0042` sur un volume PostgreSQL neuf et semé avec
+  succès (base de développement non touchée, stack arrêtée par `down -v`). Aucun nouvel appel
+  externe runtime ni secret en dur dans les nouveaux fichiers (`rg` ciblé sur `fetch`/`axios`/
+  `XMLHttpRequest`/URL et motifs de clés).
+- **Validation Docker ciblée** : `docs:check` vert (contexte injecté 18,1 Ko / 19,5 Ko) ;
+  `bun run typecheck` vert ; `bun run lint` sans erreur (30 avertissements `noConsole`
+  préexistants ou de journalisation) ; `release-notes.spec.ts` + `circles.spec.ts` 29 pass ;
+  E2E ciblé `packages/e2e/tests/release-notes.spec.ts` 5/5 vert après reconstruction de l'image
+  API du banc.
+- **Clôture (gate, CI, E2E, navigateur)** : `bun run gate` verte en 70 s sur base de test
+  réinitialisée (42 migrations appliquées depuis zéro, docs, biome, typecheck, madge, knip,
+  semgrep, 1 311 specs / 0 échec, 2 perf) ; `docker compose --profile tools run --rm dev
+  bun run ci:check` vert (6/6 étapes, 1 311 specs / 0 échec, 2 perf, p95 Atlas 17,6 ms).
+  Suite E2E complète dans Docker sur base neuve : **240 passed, 0 failed, 0 flaky, 0 skipped**
+  en 10,1 min (`chromium` 174, `pwa` 8, `Pixel 7` 29, `iPhone 13` 29). Trois ajustements E2E
+  sans affaiblissement d'assertion : `seo.spec.ts` vérifie l'entrée `/decouverte` de l'accueil
+  P0.5 avant `/register` ; `registerFreshPlayerThroughUi` (`fixtures/auth.ts`) re-soumet
+  l'inscription après le `X-Retry-After` d'un 429 Better Auth (3/10 s par IP) dans `welcome` et
+  `release-notes` ; `mobile.spec.ts` « double-appui marché » sème sa propre annonce par projet
+  tactile et restaure son état (cause de l'ancienne instabilité). Vérification navigateur
+  desktop 1280×800 + mobile 390×844 via Playwright dans le conteneur `playwright` : 14/14
+  écrans conformes (titre visible, zéro erreur console/page/HTTP, aucun débordement
+  horizontal, actions principales présentes) pour `/defis`, `/cercles`, `/patrimoine`,
+  `/market` (onglet Enchères), `/market/mine`, `/atelier` (fonte), `/releve` + révélation +
+  partage (téléchargement PNG et notice « Image téléchargée. ») ; captures dans
+  `/tmp/opencode/p1-verification/` et `report.json`. Pile E2E et artefacts temporaires nettoyés
+  (`down -v`), base de développement intacte. La branche reste locale, sans commit ni push.
+
+## P1 — Retours utilisateur : détail des duels, aperçu en cache, notifications et règles des salles (2026-12-15)
+
+- **Détail des duels et correction.** `GET /api/v1/challenges/duels/:id` rend au créateur sa
+  correction dès l'envoi et à l'adversaire les seules questions tant que le duel est `PENDING`,
+  puis la correction complète des deux camps une fois `COMPLETED`, `DECLINED` ou `EXPIRED` ;
+  `components/defi-review.tsx` affiche score, réponses de chaque participant et bonnes réponses,
+  sans jamais exposer `correctOptionId` dans les options publiques.
+- **Aperçu de duel en cache.** `lib/defis.ts` donne à `duelPreviewQueryOptions` un
+  `staleTime: Infinity`, un `gcTime` de 30 minutes et `retry: false` : l'aperçu signé par le
+  serveur survit au changement d'onglet et au refocus de la fenêtre sans nouveau tirage ; la
+  mutation de création invalide la clé `['challenges', 'duels', 'preview', opponentId]`.
+- **Notifications.** La création d'un duel émet `DUEL_RECEIVED` pour l'adversaire ; Le Guichet
+  l'affiche « <pseudo> vous a défié sur Les Défis. » avec un lien vers `/defis` (déjà couvert
+  par `defis.spec.ts`). `WISHLIST_MATCH` reste émis à la mise en vente d'une carte souhaitée.
+- **Règles des salles.** Nouveau `apps/web/src/content/rules.ts` (`RULES_HOME` pour la section
+  `#regles` de `/` : huit cartes Défis, Cercles, Enchères, fonte des doublons, Patrimoine,
+  Quêtes, Souhaits, révélation/son ; `ROOM_RULES` pour les blocs d'aide en salle) et
+  `components/ui/room-rules.tsx` (`<details>`/`<summary>` natif, cible 44 px, clavier, lien
+  `/#regles`, points en `<p>` sans titre ni `<li>`). Section `ReglesDesSalles` placée entre
+  `Cabinet` et `Metals` sur `/` ; `RULES_NAV.hash = 'regles'` transmis au rail, à la feuille
+  « Plus » et à l'en-tête mobile (`isRulesPath` reste l'égalité sur `/`). Blocs intégrés à
+  `/defis`, `/cercles`, `/patrimoine`, `/quetes`, `/souhaits`, `/atelier` et `/market` ;
+  légendes du Patrimoine complétées par l'origine éditoriale (24 monuments, 18 régions, non
+  exhaustive) et « Collection et limites » (aucun bonus économique/compétitif, exclusions).
+  Documentation `01` §4.5/§4.9, `DESIGN_SYSTEM.md` §8.23, `03` et `INDEX.md` régénéré.
+- **Écarts et points restants.** Les seuils des textes de règles sont importés de
+  `@hexamap/shared` ; le coût d'ouverture d'un carnet est cité depuis
+  `MONUMENTS_DRAW_FRAGMENTS_DEFAULT` (5) alors que la valeur active reste `game_config`
+  (`MONUMENTS_DRAW_FRAGMENTS`) — un réglage différent ferait diverger la légende. Constat de
+  lecture du service, corrigé ensuite : `playDuel` ne créditait `GEO_DUEL_WIN_ECUS` qu'à
+  l'adversaire gagnant (`opponentScore > challenger_score`) et laissait le créateur sans crédit
+  lorsqu'il avait le meilleur score, alors que la règle publiée dit « 10 écus au gagnant ».
+  Désormais le gagnant réel est crédité (adversaire si `outcome = 'WIN'`, créateur si
+  `outcome = 'LOSS'`) via le même ledger idempotent `GEO_DUEL_WIN:<duelId>`, l'égalité ne verse
+  rien, et `rewardEcus` reste le gain propre de l'adversaire appelant (couvert par
+  `geo-challenges-api.spec.ts`).
+- **Validation Docker.** `bun run --cwd apps/web generate` et `typecheck` verts ;
+  `packages/e2e` typecheck vert ; `bun run lint` vert (30 avertissements `noConsole`
+  préexistants) ; `docs:index` puis `docs:check` verts (contexte injecté 19,2 Ko / 19,5 Ko).
+  Banc E2E reconstruit sur volume neuf (`up -d --build db api proxy`) : suite ciblée
+  `regles`, `defis`, `cercles`, `patrimoine`, `quetes`, `wishlist`, `atelier`, `melt`,
+  `auctions`, `mobile`, `seo`, `design-system`, `welcome` = **114 passed / 0 failed** en 8,2 min
+  (dont `regles.spec.ts` 4/4). Pile E2E arrêtée et nettoyée (`down -v`), conteneurs de dev non
+  touchés.
+- **Validation finale après retours.** `bun run gate` verte en 173 s (1 317 specs / 0 échec,
+  2 perf, docs/biome/typecheck/madge/knip/semgrep verts) ; `ci:check` vert (6/6 étapes,
+  1 317 specs, p95 Atlas 41,9 ms) ; suite E2E complète sur pile neuve : **244 passed, 0 failed,
+  0 flaky, 0 skipped** en 7,0 min (`chromium` 178, `pwa` 8, `Pixel 7` 29, `iPhone 13` 29).
+  Le flaky apparu sur `mobile.spec.ts` (« une case révélée affiche nom, rareté et score ») venait
+  de la mesure `getBoundingClientRect()` pendant l'animation `reveal-plate` ; le test attend
+  désormais la fin des animations avant de mesurer la grille 4 × 4, sans affaiblir l'assertion.
+  Pile E2E nettoyée (`down -v`) et artefacts temporaires supprimés. Branche locale, sans commit
+  ni push.
+
+## P1 — Retours utilisateur 2 : paliers de cercle, règles simples, icône « ? », badge retiré (2026-12-15)
+
+- **Cercles en paliers.** `CIRCLE_WEEKLY_TIERS` remplace l'objectif unique de 50 références :
+  - `ECLAIREUR` (Éclaireurs) : 150 cartes différentes + 3 Épiques → 10 écus par membre ;
+  - `EXPLORATEUR` (Explorateurs) : 300 cartes différentes + 8 Épiques + 1 Légendaire → 20 écus ;
+  - `MAITRE` (Maîtres cartographes) : 500 cartes différentes + 15 Épiques + 3 Légendaires +
+    1 Mythique → 30 écus.
+  Les compteurs de rareté (doublons inclus, `MONUMENT` exclu) et les cartes différentes
+  (`(category, ref_code)` distincts, `MONUMENT` exclu) sont calculés depuis le lundi 00:00
+  Paris. `circle_weekly_claims` porte une colonne `tier` et une PK
+  `(circle_id, week_start, user_id, tier)` (migration `0039` idempotente), ledger
+  `CIRCLE_WEEKLY:<circle_id>:<week>:<tier>`. `POST /circles/weekly/claim` accepte
+  `{ tierId? }` (sans `tierId`, premier palier atteint non réclamé ; 422 `CIRCLE_TIER_UNKNOWN`).
+  Les champs legacy `target`/`claimable`/`claimed`/`rewardEcus` restent exposés ; le frontend
+  affiche « cartes différentes », les compteurs de rareté et les 3 paliers avec leurs
+  réclamations indépendantes. Docs `02` §4.24, `01` §2.13/§4.2, `DESIGN_SYSTEM.md` §8.19.
+- **Règles simples et bouton « ? ».** `content/rules.ts` réécrit en français simple sans
+  jargon technique (ni serveur/CSS/P1/seed/base de données/référentiel/migration) ni « édition
+  2026 » ; `RULES_HOME` (section `#regles` de `/`) et `ROOM_RULES` (7 salles) décrivent comment
+  jouer et ce que ça rapporte. `RoomHeader` (`components/ui/room-rules.tsx`) place un bouton
+  « ? » de 44 px à droite du `<h1>` de chaque salle (`/defis`, `/cercles`, `/patrimoine`,
+  `/quetes`, `/souhaits`, `/atelier`, `/market`), ouvrant/fermant un panneau repliable dans le
+  flux (clic, clavier, Échap, focus rendu) ; les gros blocs de règles sous les en-têtes sont
+  supprimés. Les légendes Patrimoine et textes de version ont été simplifiés.
+- **Patrimoine sans badge d'édition.** Le badge/mention « Édition 2026 » est retiré de
+  `MonumentCard`, de la planche détaillée, de la fiche, de `/patrimoine` et des règles ; les
+  cartes et la donnée `edition` (API/DB/semis) restent intactes. Tests E2E mis à jour pour
+  vérifier l'absence du badge.
+- **Validation finale.** `bun run gate` verte (1 319 specs / 0 échec, 2 perf) ; `ci:check`
+  vert (6/6 étapes, 1 319 specs, p95 Atlas 11,6 ms) ; suite E2E complète sur pile neuve :
+  **244 passed, 0 failed, 0 flaky, 0 skipped** en 6,3 min (`chromium` 178, `pwa` 8, `Pixel 7` 29,
+  `iPhone 13` 29) ; `docs:check` vert ; pile E2E nettoyée (`down -v`). Branche locale, sans
+  commit ni push.
+

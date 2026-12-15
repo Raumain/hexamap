@@ -507,6 +507,33 @@ période qui l'a couronnée. Il ne dit rien de la rareté et ne la remplace jama
 - **Jamais sur une planche compacte.** La planche Rue est déjà à 18 nœuds (§7.5) : le badge vit
   sur Le Cartel (budget 26), Le Palmarès et La Vitrine, jamais dans une liste de planches.
 
+### 7.8 La planche Monument
+
+La planche **Monument** du Patrimoine (`.docs/01-architecture.md` §2.15) suit le même châssis
+que les quatre planches géographiques : `cardShellProps`, carton de métal de rareté
+(`--plate-metal`, six métaux du §7.3), vélin gaufré, pas de couleur littérale. Elle vit dans
+`apps/web/src/components/ui/cards/monument-card.tsx` et `Card.tsx` l'enregistre pour
+`type === 'MONUMENT'` (le repli provisoire sur Rue est retiré).
+
+- **Gravure.** `MonumentEngraving` dans `engravings.tsx` : fronton sur colonnes, ligne de sol et
+  étoile, encre monochrome, internes SVG hors budget. Si `imageUrl` est fourni, l'image locale
+  remplace la gravure (`alt=""`, crédit en `title`).
+- **Contenu compact.** En-tête « Monument » (sans badge ni mention d'édition : la donnée
+  `edition` reste portée par l'API et la base mais n'est plus affichée), nom,
+  département et région (`departementName`/`regionName`, repli sur les codes), description
+  courte masquée sous 110 px, score et `pts`, crédit discret, sceau de rareté à taille fixe 20 px.
+  Un monument non possédé (`owned === false`) reste dans la grille en silhouette : planche
+  voilée (`cardShellProps locked`), sans description ni crédit, `data-owned="false"`.
+- **Budget et typographie.** ≤ 18 nœuds non-SVG (mesuré : 11 à 15 selon les champs), aucun texte
+  sous 10 px (tous les `clamp()` ont un plancher de 10 px ; le sceau de rareté reçoit `size={20}`
+  pour que son initiale mesure 10 px). Le rendu `detailed` du Cartel reprend la gravure, le nom,
+  département/région, description, crédit, rareté et score, sans dépasser le budget
+  du Cartel (§7.1).
+- **Fiche.** La fiche `/card/:id` d'un monument affiche en plus du cartel commun sa description
+  et son crédit, issus de `CardDetail` (`description`, `imageUrl`, `imageCredit` optionnels) ;
+  aucune mention « Édition 2026 » n'y figure. Les quatre catégories géographiques gardent
+  exactement leur forme.
+
 ---
 
 ## 8. Écrans
@@ -929,6 +956,201 @@ alimenté par `GET /api/v1/referral/milestones`, sans modifier le bloc de parrai
   serveur, jamais d'une constante du navigateur ; tous les textes vivent dans
   `content/referral.ts`. Cibles 44 px, focus visible, aucun débordement à 390 px.
 
+### 8.18 Les Défis — `/defis`
+
+La salle des **Défis du Cadastre** : le défi quotidien et les duels asynchrones entre amis.
+
+- **Deux onglets, `Défi du jour` et `Mes défis`**, dans un `role="tablist"` avec `aria-selected`,
+  `tabIndex` roving et les flèches gauche/droite (Home/End aux extrémités). Le panneau actif porte
+  `role="tabpanel"` et son `aria-labelledby`. Le rail et la feuille « Plus » mobile ouvrent la
+  salle ; un invité y est redirigé vers `/decouverte` par la coquille (salle classique).
+- **Défi du jour : une question à la fois.** Trois questions successives (`DEPARTEMENT`,
+  `POPULATION`, `COMPARE`), la dernière à deux options. Chaque question est un `fieldset` avec
+  `legend` et des boutons-options `aria-pressed` en pleine largeur (cible ≥ 44 px), jamais la
+  bonne réponse. Progression `Question n sur 3` et compteur `x/3 répondues`, boutons
+  « Précédent », « Question suivante » puis « Valider » (désactivé tant que tout n'est pas
+  répondu, `aria-busy` pendant l'envoi). L'écran de résultat porte `role="status"`, le score
+  `n / 3 bonnes réponses`, la récompense en écus et la correction question par question avec
+  la réponse du joueur quand elle est connue. Un défi déjà joué rend directement ce résultat.
+  Défi désactivé : panneau dédié, pas d'écran vide.
+- **Mes défis : reçus et envoyés.** Deux groupes (`Duels reçus`, `Duels envoyés`), chaque carte
+  nomme le camp adverse, le statut lisible (`En attente` pour le créateur, `À jouer` pour
+  l'adversaire, `Terminé`, `Expiré`, `Refusé`) et les scores. Seul l'adversaire d'un duel
+  `PENDING` voit « Jouer le duel » (même flux de questions, puis résultat `Victoire`/`Défaite`/
+  `Égalité` et récompense) et « Refuser ».
+- **Défier un ami en deux temps.** « Défier un ami » déplie la liste des amis `ACCEPTED` (lien
+  vers Les Amis si vide), la sélection charge l'aperçu signé du serveur, puis les trois
+  questions et « Envoyer le défi ». Le succès revient à la liste avec un `role="status"`
+  nommant l'ami. Les erreurs (`FRIEND_REQUIRED`, `DUEL_DAILY_LIMIT`, aperçu expiré…) sont
+  traduites dans `content/defis.ts`, affichées en `role="alert"`, et les états de chargement ou
+  d'échec des requêtes offrent toujours « Réessayer ».
+- **Textes et style.** Tous les libellés français vivent dans `content/defis.ts` et les requêtes
+  (daily, duels, détail, aperçu, mutations et invalidations) dans `lib/defis.ts` ; aucune couleur
+  littérale hors jetons `@theme`, aucun débordement horizontal à 390 px, cibles tactiles ≥ 44 px.
+
+### 8.19 Les Cercles — `/cercles`
+
+La salle des **Cercles de cartographes** : progression collective hebdomadaire, membres et
+classement des cercles.
+
+- **Deux onglets, `Mon cercle` et `Classement`**, dans un `role="tablist"` avec `aria-selected`,
+  `tabIndex` roving et les flèches gauche/droite (Home/End aux extrémités). Le rail et la feuille
+  « Plus » mobile ouvrent la salle ; un invité est redirigé vers `/decouverte` par la coquille.
+- **Sans cercle.** État vide explicite puis deux formulaires : « Créer un cercle » (nom de 3 à 30
+  caractères avec compteur, emblème de 1 à 8 caractères avec compteur) et « Rejoindre par code »
+  (code de 6 caractères normalisé en majuscules). Les erreurs de validation locales ou serveur
+  (`CIRCLE_CODE_NOT_FOUND`, `CIRCLE_ALREADY_MEMBER`, `CIRCLE_FULL`, `CIRCLE_INVALID_*`…) sont
+  affichées en `role="alert"` dans les libellés français de `content/cercles.ts`.
+- **Mon cercle.** En-tête avec emblème, nom, propriétaire, rang éventuel et code d'invitation en
+  `<code>` monospace avec bouton « Copier le code » (`navigator.clipboard`, repli synchrone et
+  annonce `aria-live` « Copié »). Progression hebdomadaire en « cartes différentes » (et non
+  « références ») : barre `distinctCards/target` en `role="progressbar"`, compteurs collectifs de
+  la semaine (cartes différentes `/500`, Épiques, Légendaires, Mythiques) en puces bordées, puis
+  liste des **trois paliers** (`Éclaireurs`, `Explorateurs`, `Maîtres cartographes`) avec leur
+  titre, leur récompense par membre et leurs conditions en progression lisible (« `150 / 150`
+  cartes différentes », « `3 / 3` Épiques »). Chaque palier porte son propre état : bouton
+  primaire « Réclamer N écus » s'il est réclamable, texte « Déjà réclamé » une fois réclamé,
+  bouton désactivé « À atteindre » sinon ; plusieurs boutons de paliers peuvent coexister. Le
+  succès annonce le nouveau solde en `role="status"`. Liste des membres `n/maxMembers` avec
+  pseudo, rôle (`Propriétaire`/`Membre`), mention « Vous » et date d'adhésion, puis bouton
+  « Quitter le cercle » ouvrant une confirmation accessible (`fieldset` nommé) qui avertit le
+  propriétaire de la transmission. Cercle désactivé : panneau dédié.
+- **Classement.** Liste paginée (10 par page, boutons « Précédent »/« Suivant » sur `limit`/
+  `offset`, page numérotée) : rang, emblème, nom, membres, cartes différentes `x/target` et
+  paliers atteints `n/3` ; l'entrée du cercle du lecteur est encadrée de `brass` et marquée
+  « Votre cercle », et son rang global est rappelé en tête. État vide et état désactivé propres.
+- **Textes et style.** Tous les libellés français vivent dans `content/cercles.ts` et les requêtes
+  (me, leaderboard, création, adhésion, départ, réclamation et invalidations) dans
+  `lib/cercles.ts` ; aucune couleur littérale hors jetons `@theme`, aucun débordement horizontal
+  à 390 px, cibles tactiles ≥ 44 px.
+
+### 8.20 L'onglet Enchères — `/market` et `/market/mine`
+
+Le marché à prix fixe garde son comportement par défaut ; les enchères vivent dans un second
+onglet du Comptoir et dans « Mes ventes ».
+
+- **Bascule accessible.** `role="tablist"` nommé « Annonces et enchères » avec deux onglets
+  « Annonces » et « Enchères » (`aria-selected`, `tabIndex` roving, flèches gauche/droite,
+  Home/End). Le panneau actif porte `role="tabpanel"` et `aria-labelledby` ; les annonces ne sont
+  interrogées que lorsque leur onglet est monté. Un invité reste redirigé vers Le Seuil.
+- **Onglet Enchères.** Filtres catégorie et rareté, compteur d'enchères, pagination
+  Précédent/Suivant, lien vers « Gérer mes enchères ». Chaque carte d'enchère (`auction-card.tsx`)
+  porte l'identité de la carte (planche compacte, catégorie, référence, rareté, score, nom), le
+  vendeur, le prix de départ ou courant en écus, le nombre de mises, le dernier enchérisseur et un
+  compte à rebours `Fin dans HH:MM:SS` calculé sur `endsAt` et `Date.now()` (intervalle nettoyé,
+  sans animation indispensable). « Votre mise » signale la mise du lecteur et « Vous menez » ou
+  « Vous avez été dépassé » ; « Votre enchère » désactive la mise du vendeur. « Miser » déplie un
+  formulaire en ligne avec minimum calculé, validation locale et erreurs serveur traduites en
+  français (`content/market.ts`). « Historique des mises » charge `GET /:id` et liste les 20
+  dernières mises. États chargement, erreur avec « Réessayer », vide et enchères désactivées.
+- **Mes enchères (`/market/mine`).** Sections « Enchères créées » (statut, prix courant, nombre de
+  mises, échéance, annulation possible seulement si `OPEN` sans mise) et « Mises placées », solde
+  rappelé. Le formulaire « Mettre une carte aux enchères » ne propose que les cartes non
+  verrouillées dont la référence `(category, refCode)` compte au moins deux exemplaires possédés ;
+  saisie par boutons `aria-pressed` (sans sélecteur natif), bornes 1..1 000 000 pour les montants
+  et 1..48 pour la durée, erreurs API en français, invalidation de la collection et des enchères
+  après création/annulation. La vente à prix fixe existante reste intacte.
+- **Textes et style.** Libellés dans `content/market.ts`, requêtes et invalidations dans
+  `lib/auctions.ts` ; aucune couleur littérale hors jetons `@theme`, cibles tactiles ≥ 44 px,
+  aucun débordement horizontal à 390 px.
+
+### 8.21 La fonte des doublons — `/atelier`
+
+Sous la fusion 3 → 1 de L'Atelier, une **section dédiée « Fondre les doublons »** (P1.4) :
+dix exemplaires libres d'une même rareté donnent une charge bonus, sans carte produite.
+
+- **Règle et exclusions lisibles.** La section rappelle le seuil calculé depuis `MELT_SIZE` et
+  la protection du premier exemplaire libre de chaque référence, ainsi que les copies ignorées
+  (verrouillées, en tableau, en vente, en troc, aux enchères). Le compteur journalier
+  `Aujourd’hui : n fonte(s) / 2` vient de `usedToday` et `dailyCap` du serveur, jamais d'un calcul
+  client.
+- **Une ligne par rareté**, dans l'ordre renvoyé par `GET /atelier/melt`, chacune une `region`
+  étiquetée par `RARITY_LABELS` : compteur `x éligibles / 10 requis`, manque éventuel, bouton
+  « Fondre 10 doubles → 1 charge » désactivé si `canMelt` est faux, si le cap du jour est atteint
+  ou pendant la mutation.
+- **Confirmation accessible** en deux temps : « Fondre… » déplie un `fieldset` nommé par la
+  question de confirmation et le rappel d'irréversibilité, avec « Confirmer » et « Annuler ».
+  Le résultat s'annonce en `role="status"` (mention `+1 charge`), le refus en `role="alert"` avec
+  les codes `MELT_NOT_ENOUGH`, `MELT_DAILY_CAP`, `MELT_INVALID_RARITY`,
+  `DUPLICATE_MELT_DISABLED` traduits dans `content/atelier.ts`.
+- **États dédiés.** Chargement, erreur avec « Réessayer », configuration désactivée
+  (`enabled === false`) avec un panneau explicite plutôt qu'un écran vide ; jamais de bouton de
+  fonte dans l'état désactivé.
+- **Textes et style.** Libellés dans `content/atelier.ts`, requête et mutation dans
+  `lib/atelier.ts` (`meltQueryKey`, invalidation de `melt`, de l'atelier, de la collection, des
+  statistiques, des charges et de la session). Aucune couleur littérale hors jetons `@theme`,
+  cibles tactiles ≥ 44 px, aucun débordement horizontal à 390 px, clavier natif (boutons et
+  `fieldset`).
+
+### 8.22 Le Patrimoine — `/patrimoine`
+
+Salle dédiée aux monuments du Patrimoine (P1.5, `.docs/01-architecture.md` §2.15),
+accessible du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV`).
+
+- **En-tête.** Sur-titre `SALLE · LE PATRIMOINE`, titre « Le Patrimoine », filet de laiton et
+  sous-titre ; garde de session inline (chargement, `SessionUnavailable`, anonyme → `/login`,
+  invité → `/decouverte`).
+- **Compteur et action.** Panneau `Fragments de patrimoine` avec compteur
+  `x/coût fragments` (`fragmentsLabel`), bouton « Ouvrir un carnet » (`primaryButtonClass`,
+  `min-h` 44 px) désactivé si fragments insuffisants, collection active complète, Patrimoine
+  désactivé ou mutation en cours ; la raison est toujours écrite sous le bouton
+  (`aria-describedby`). Le succès s'annonce en `role="status"` avec le nom du monument obtenu
+  et le reste de fragments, l'erreur en `role="alert"` ; les codes `MONUMENTS_DISABLED`,
+  `MONUMENTS_NOT_ENOUGH_FRAGMENTS`, `MONUMENTS_COMPLETE` et `GAME_CONFIG_MISSING` sont traduits
+  dans `content/patrimoine.ts`.
+- **Grille des 24 monuments.** Liste `Grille des monuments` en grille responsive (2 colonnes à
+  390 px, 6 en large desktop), chaque entrée un bouton ouvrant la fiche. Planches `Card`
+  `type="MONUMENT"` : possédées en couleur, non possédées en silhouette, sans badge ni mention
+  d'édition, `departementNom`/`regionNom` avec repli sur les codes.
+- **Fiche détaillée accessible.** Dialogue modal (`role="dialog"`, `aria-modal="true"`,
+  `aria-labelledby` sur le nom, Échap et voile de fermeture, focus sur « Fermer ») montrant la
+  planche `detailed` Monument, le badge possédé, département, région, rareté, score,
+  description et crédit ; aucune mention « Édition 2026 ».
+- **États.** Chargement, erreur avec « Réessayer », panneau désactivé qui conserve la grille en
+  lecture, fragments insuffisants et collection complète expliqués. Les explications simples
+  (fragments, carnet, collection personnelle) vivent dans le panneau « ? » de l'en-tête
+  (`RoomHeader`), sans grosse section de légendes sous la grille.
+- **Textes et style.** Libellés dans `content/patrimoine.ts`, requêtes et mutation dans
+  `lib/patrimoine.ts` (invalidation de `patrimoine`/`monuments`, de la collection et des
+  statistiques). Jetons `@theme` uniquement, aucune couleur littérale, aucun débordement
+  horizontal à 390 px, cibles ≥ 44 px. Le Cadastre propose le filtre `MONUMENT` sans l'ajouter
+  aux sélecteurs de Tableau, d'Atelier, de thème, de marché ou d'enchères.
+
+### 8.23 Les règles des salles — section de `/` et bouton « ? » en salle
+
+Deux surfaces pour un même mode d'emploi, alimentées par `apps/web/src/content/rules.ts`
+(`RULES_HOME`, `ROOM_RULES`) : les seuils partagés (`CIRCLE_WEEKLY_TIERS`,
+`AUCTION_DEFAULT_ANTISNIPE_SECONDS`, `MELT_SIZE`, `MONUMENTS_DRAW_FRAGMENTS_DEFAULT`…) sont
+importés de `@hexamap/shared`, jamais recopiés dans un composant. Les textes sont écrits pour un
+joueur débutant : français simple, sans jargon technique ni mention « Édition 2026 ».
+
+- **Section `#regles` de la vitrine `/`.** Entre la section `Cabinet` et le barème `Metals`, une
+  section `aria-labelledby="regles-title"` porte le sur-titre `salon-eyebrow`, un `<h2>` en
+  Fraunces « Les règles des salles » et le sous-titre de `RULES_HOME`. Les huit cartes — Défis,
+  Cercles, Enchères, fonte des doublons, Patrimoine, Quêtes, Souhaits, révélation/son — sont des
+  `rounded-sheet border border-veil bg-cabinet-raised` en grille 2 colonnes dès `md`, chacune
+  avec un `<h3>`, un chapeau, des points marqués d'un `✓` en laiton et un lien `min-h-11` vers
+  sa salle (`/defis`, `/cercles`, `/market`, `/atelier`, `/patrimoine`, `/quetes`, `/souhaits`,
+  `/compte`). Le repli mobile empile les cartes sans débordement à 390 et 320 px. Les Cercles y
+  décrivent les trois paliers hebdomadaires de `CIRCLE_WEEKLY_TIERS` (cartes différentes et
+  raretés, récompense par membre réclamée une fois par palier).
+- **En-tête de salle `RoomHeader`** (`apps/web/src/components/ui/room-rules.tsx`). Le `<h1>` de la
+  salle et un petit bouton « ? » (`min-h-11 min-w-11`, cible tactile 44 × 44 px) partagent une
+  même rangée ; le bouton est placé juste à droite du titre, porte
+  `aria-label="Règles : <titre>"`, `aria-expanded` et `aria-controls`. Il ouvre et referme un
+  panneau `<section>` dans le flux, sous le sous-titre de l'en-tête (aucun débordement à 390 px) :
+  fermeture au clic, à Échap, focus rendu au bouton. Le contenu est une suite de `<p>` (aucun
+  `h1`/`h2`, aucun `<li>`, donc aucune collision avec les comptages `h3` de `/quetes`, les
+  `listitem` filtrés ou les 24 entrées de la grille des monuments) et un lien `min-h-11` vers
+  `/#regles`. Les points sont en `text-[13.5px] text-vellum/70`, `min-w-0 break-words`, sans
+  couleur littérale.
+- **Intégration.** `RoomHeader` remplace l'en-tête et l'ancien bloc replié sous l'en-tête de
+  `/defis`, `/cercles`, `/patrimoine`, `/quetes`, `/souhaits`, `/atelier` et `/market` (Le
+  Comptoir). `/atelier` conserve sa section « La règle » (`ATELIER_RULE`) sous l'en-tête ;
+  `/patrimoine` n'affiche plus la grosse section de légendes sous la grille, ses explications
+  simples vivant dans le panneau « ? ». Le repère de navigation « Les règles du jeu » vise
+  `/#regles` depuis le rail desktop, la feuille « Plus » mobile et l'en-tête mobile.
+
 ---
 
 ## 9. Navigation
@@ -944,7 +1166,8 @@ alimenté par `GET /api/v1/referral/milestones`, sans modifier le bloc de parrai
   **L'Atlas** `/atlas`.
 - Entrées secondaires, plus petites, séparées par un filet :
   **Le Comptoir** `/market`, **Le Guichet** `/guichet`, **Les Quêtes** `/quetes`,
-  **Mes Souhaits** `/souhaits`, **Les Planches** `/tableaux`,
+  **Les Défis** `/defis`, **Le Patrimoine** `/patrimoine`, **Mes Souhaits** `/souhaits`,
+  **Les Planches** `/tableaux`,
   **Les Amis** `/friends`, **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`.
   Le Comptoir ouvre la liste depuis que L'Atlas a rejoint le rail ; Le Guichet la suit,
   avec la cloche qui le signale juste au-dessus ; Les Quêtes et Mes Souhaits complètent
@@ -1010,7 +1233,7 @@ Changement de route : fondu 160 ms + montée de 6 px, une seule fois, sur le con
 | :--- | :--- | :--- |
 | Survol, focus, changement de couleur | 150 ms | `linear` |
 | Ouverture d'un tiroir / panneau | 320 ms | `--ease-cabinet` |
-| Révélation d'une planche | 420 ms | `--ease-cabinet` |
+| Révélation d'une case (`COMMUNE` → `MYTHIQUE`) | 220 → 520 ms | `--ease-cabinet` |
 | Balayage `MYTHIQUE` | 8 s | `ease-in-out` |
 | Entrée de salle | 180 ms | `--ease-cabinet` |
 
@@ -1060,6 +1283,30 @@ Quatre ornements, sans nouveau jeton et sans un nœud de plus : tout passe par
 Garde-fous : seuls `transform` et `opacity` s'animent, aucune animation dans une liste
 virtualisée, chaque mouvement est coupé sous `prefers-reduced-motion: reduce`, et le budget DOM
 d'une planche est inchangé.
+
+### 10.2 La révélation d'une case et son retour sonore
+
+- **Une entrée discrète, graduée par la rareté.** La keyframe `reveal-plate` ne touche que
+  `opacity` et `transform` (`translateY(6px) scale(0.96)` → repos) ; elle est portée par
+  `.reveal-plate` et ses six modificateurs `.reveal-plate-commune` (220 ms),
+  `-inhabituelle` (260 ms), `-rare` (300 ms), `-epique` (340 ms), `-legendaire` (420 ms),
+  `-mythique` (520 ms). Les constantes et la fonction pure `revealAnimationClass(rarity,
+  reducedMotion)` vivent dans `packages/shared/src/reveal.ts`, verrouillées par
+  `packages/spec/src/reveal.spec.ts`. `backwards` rend la main à l'état de repos ; aucune durée
+  au-delà n'est retenue sur l'élément.
+- **Mouvement réduit.** Sous `prefers-reduced-motion: reduce`, `revealAnimationClass` rend une
+  chaîne vide et la feuille de style neutralise aussi `.reveal-plate` : la planche et la modale
+  apparaissent à leur état final, sans translation ni échelle.
+- **Un son synthétisé, éteint par défaut, jamais en autoplay.** Le retour sonore des révélations
+  est un ton court d'oscillateur triangle et de gain enveloppé, joué sur l'unique `AudioContext`
+  de `apps/web/src/lib/scratch-audio.ts` (aucun fichier audio, aucun second contexte). Chaque
+  rareté a sa hauteur, sa durée et son gain (`REVEAL_AUDIO_TONE`). La préférence est distincte du
+  son du grattoir : clé locale `hexamap.reveal-sound`, valeur par défaut désactivée, lue et
+  écrite de façon défensive, jamais envoyée au serveur. La case à cocher « Retour sonore des
+  révélations » vit dans `/compte` et se reflète immédiatement ; `playRevealFeedback(rarity)`
+  n'est appelé qu'après le geste de révélation, et `shouldPlayRevealSound(preference,
+  reducedMotion)` interdit le son si la préférence est inactive ou le mouvement réduit. En
+  découverte sans compte, aucun son n'est joué et aucun réglage persistant n'est requis.
 
 ---
 
