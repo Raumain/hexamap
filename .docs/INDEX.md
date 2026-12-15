@@ -29,27 +29,27 @@
 
 ## Coût des sections (pour choisir une lecture, pas un fichier entier)
 
-### `.docs/01-architecture.md` — 108,5 Ko
+### `.docs/01-architecture.md` — 131,6 Ko
 
 | Section | Taille |
 | :--- | ---: |
 | 1. Vision | 0,5 Ko |
-| 2. Règles du jeu (GDD condensé et normatif) | 40,3 Ko |
+| 2. Règles du jeu (GDD condensé et normatif) | 52,2 Ko |
 | 3. Stack technique | 0,6 Ko |
-| 4. Règles d'architecture | 52,8 Ko |
+| 4. Règles d'architecture | 64,0 Ko |
 | 5. Arborescence | 0,6 Ko |
 | 6. Commandes (toujours via Docker) | 13,2 Ko |
 | 7. Où écrire quoi | 0,5 Ko |
 
-### `.docs/02-database.md` — 105,2 Ko
+### `.docs/02-database.md` — 137,7 Ko
 
 | Section | Taille |
 | :--- | ---: |
 | 1. Règles | 1,4 Ko |
-| 2. Statut des tables | 4,8 Ko |
+| 2. Statut des tables | 5,6 Ko |
 | 3. Schéma Better Auth (généré) | 2,5 Ko |
-| 4. Schéma applicatif | 74,0 Ko |
-| 5. Schéma des référentiels (import Open Data) | 10,0 Ko |
+| 4. Schéma applicatif | 105,4 Ko |
+| 5. Schéma des référentiels (import Open Data) | 10,3 Ko |
 | 6. Types Kysely | 0,9 Ko |
 | 7. Invariants et requêtes de référence | 10,9 Ko |
 | 8. Checklist de migration | 0,8 Ko |
@@ -68,7 +68,7 @@
 | 8. Définition de terminé v2 | 0,7 Ko |
 | 9. Journal | 2,8 Ko |
 
-### `.docs/11-atelier.md` — 19,9 Ko
+### `.docs/11-atelier.md` — 23,5 Ko
 
 | Section | Taille |
 | :--- | ---: |
@@ -76,15 +76,15 @@
 | 2. La règle | 1,3 Ko |
 | 3. La formule de score | 2,5 Ko |
 | 4. La convention assumée : trois lectures du score | 1,1 Ko |
-| 5. Les copies consommées | 2,9 Ko |
+| 5. Les copies consommées | 4,2 Ko |
 | 6. L'API | 2,2 Ko |
 | 7. La salle | 2,1 Ko |
-| 8. Le sceau de fonte | 3,1 Ko |
-| 9. Économie et risques acceptés | 1,8 Ko |
-| 10. Ce qui n'est pas retenu | 0,8 Ko |
+| 8. Le sceau de fonte | 3,7 Ko |
+| 9. Économie et risques acceptés | 2,7 Ko |
+| 10. Ce qui n'est pas retenu | 1,7 Ko |
 | 11. Ce qui reste à surveiller | 0,5 Ko |
 
-### `DESIGN_SYSTEM.md` — 69,7 Ko
+### `DESIGN_SYSTEM.md` — 88,9 Ko
 
 | Section | Taille |
 | :--- | ---: |
@@ -94,10 +94,10 @@
 | 4. Jetons | 3,9 Ko |
 | 5. Typographie | 1,4 Ko |
 | 6. Grille et rythme | 0,5 Ko |
-| 7. Les planches (cartes) | 16,6 Ko |
-| 8. Écrans | 28,8 Ko |
+| 7. Les planches (cartes) | 18,5 Ko |
+| 8. Écrans | 44,0 Ko |
 | 9. Navigation | 4,6 Ko |
-| 10. Mouvement | 3,4 Ko |
+| 10. Mouvement | 5,3 Ko |
 | 11. Voix | 0,6 Ko |
 | 12. Accessibilité | 1,0 Ko |
 | 13. Performance | 0,6 Ko |
