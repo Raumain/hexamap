@@ -16,6 +16,7 @@ import { atlasRoutes } from './routes/atlas';
 import { blasonRoutes } from './routes/blasons';
 import { cardRoutes } from './routes/cards';
 import { chargeRoutes } from './routes/charges';
+import { completionRewardRoutes } from './routes/completion-rewards';
 import { dictionaryRoutes } from './routes/dictionary';
 import { friendRoutes } from './routes/friends';
 import { geoRoutes } from './routes/geo';
@@ -27,6 +28,7 @@ import { palmaresArchiveRoutes } from './routes/palmares-archive';
 import { playerRoutes } from './routes/players';
 import { profileRoutes } from './routes/profile';
 import { pushRoutes } from './routes/push';
+import { questRoutes } from './routes/quests';
 import { refRoutes } from './routes/ref';
 import { referralRoutes } from './routes/referral';
 import { secretRoutes } from './routes/secrets';
@@ -35,6 +37,8 @@ import { shopCheckoutRoutes, shopWebhookRoutes } from './routes/shop';
 import { tableauRoutes } from './routes/tableaux';
 import { ticketRoutes } from './routes/tickets';
 import { tradeRoutes } from './routes/trades';
+import { welcomeRoutes } from './routes/welcome';
+import { wishlistRoutes } from './routes/wishlist';
 import { stripePaymentProvider } from './services/stripe-payments';
 import { webRoutes } from './static';
 
@@ -85,6 +89,10 @@ function buildProtectedRoutes(provider: PaymentProvider) {
       .use(palmaresRoutes)
       .use(pushRoutes)
       .use(referralRoutes)
+      .use(questRoutes)
+      .use(welcomeRoutes)
+      .use(wishlistRoutes)
+      .use(completionRewardRoutes)
       // Suivi d'import : la charge utile expose des erreurs brutes et un journal
       // qui peut contenir chemins, DSN et URL amont. Réservé aux sessions ouvertes.
       .use(importStatusRoutes)

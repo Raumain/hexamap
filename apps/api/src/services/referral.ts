@@ -1,14 +1,22 @@
 import {
   canRewardReferral,
+  isReferralMilestone,
   normalizeReferralCode,
   REFERRAL_CODE_LENGTH,
+  REFERRAL_MILESTONE_DEFINITIONS,
+  REFERRAL_MILESTONES,
+  type ReferralMilestone,
+  type ReferralMilestoneState,
+  type ReferralMilestonesView,
   referralCodeFromBytes,
+  referralMilestoneLedgerReason,
+  referralMilestoneNotificationRef,
   referralMonthStart,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
-import { readReferralConfig } from './config';
+import { readReferralConfig, readReferralMilestonesConfig } from './config';
 import type { Executor } from './draw';
 import { emitNotification } from './notifications';
 import { secretTitle } from './secrets';
@@ -271,4 +279,144 @@ export async function qualifyReferral(
   });
 
   return { referrerId: referral.referrer_id, rewarded: true };
+}
+
+/**
+ * Accorde un palier progressif au parrain d'un filleul **qualifié et retenu**
+ * par le parrainage existant. La clé primaire `(referred_id, milestone)` porte
+ * l'idempotence ; un non-filleul, un filleul non qualifié ou un interrupteur
+ * éteint rend `false` sans écriture ni erreur.
+ */
+export async function awardReferralMilestone(
+  exec: Executor,
+  referredUserId: string,
+  milestone: ReferralMilestone | string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (!isReferralMilestone(milestone)) return false;
+
+  const config = await readReferralMilestonesConfig(exec);
+  if (!config.enabled) return false;
+
+  const referral = await exec
+    .selectFrom('referrals')
+    .select(['referrer_id', 'referred_id'])
+    .where('referred_id', '=', referredUserId)
+    .where('qualified_at', 'is not', null)
+    .where('rewarded_at', 'is not', null)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!referral) return false;
+
+  const inserted = await exec
+    .insertInto('referral_milestones')
+    .values({ referred_id: referredUserId, milestone, awarded_at: now })
+    .onConflict((oc) => oc.columns(['referred_id', 'milestone']).doNothing())
+    .returning('milestone')
+    .executeTakeFirst();
+  if (!inserted) return false;
+
+  const referred = await exec
+    .selectFrom('user')
+    .select(['pseudo', 'name'])
+    .where('id', '=', referredUserId)
+    .executeTakeFirst();
+  const pseudo = referred?.pseudo ?? referred?.name ?? 'un filleul';
+
+  let ecus = 0;
+  let bonusCharges = 0;
+
+  if (milestone === 'FIRST_TABLEAU') {
+    ecus = config.tableauEcus;
+    if (ecus > 0) {
+      await exec
+        .insertInto('currency_ledger')
+        .values({
+          user_id: referral.referrer_id,
+          delta: ecus,
+          reason: referralMilestoneLedgerReason(referredUserId, milestone),
+        })
+        .execute();
+      await exec
+        .updateTable('user')
+        .set({ currency: sql<number>`coalesce(currency, 0) + ${ecus}` })
+        .where('id', '=', referral.referrer_id)
+        .execute();
+    }
+  } else {
+    bonusCharges = config.streakCharges;
+    await creditBonusCharges(exec, referral.referrer_id, bonusCharges, now);
+  }
+
+  await emitNotification(exec, {
+    userId: referral.referrer_id,
+    kind: 'REFERRAL_MILESTONE',
+    ref: referralMilestoneNotificationRef(referredUserId, milestone),
+    payload: {
+      playerId: referredUserId,
+      pseudo,
+      milestone,
+      label: REFERRAL_MILESTONE_DEFINITIONS[milestone].label,
+      ecus,
+      bonusCharges,
+    },
+  });
+
+  return true;
+}
+
+/** Progression des filleuls qualifiés d'un parrain, palier par palier. */
+export async function getReferralMilestones(
+  exec: Executor,
+  referrerId: string,
+): Promise<ReferralMilestonesView> {
+  const config = await readReferralMilestonesConfig(exec);
+
+  const referrals = await exec
+    .selectFrom('referrals')
+    .innerJoin('user', 'user.id', 'referrals.referred_id')
+    .select(['referrals.referred_id as referred_id', 'user.pseudo as pseudo', 'user.name as name'])
+    .where('referrals.referrer_id', '=', referrerId)
+    .where('referrals.qualified_at', 'is not', null)
+    .orderBy('referrals.created_at', 'asc')
+    .execute();
+
+  const referredIds = referrals.map((row) => row.referred_id);
+  const awardedRows =
+    referredIds.length === 0
+      ? []
+      : await exec
+          .selectFrom('referral_milestones')
+          .select(['referred_id', 'milestone', 'awarded_at'])
+          .where('referred_id', 'in', referredIds)
+          .execute();
+  const awardedByKey = new Map(
+    awardedRows.map((row) => [`${row.referred_id}:${row.milestone}`, row.awarded_at] as const),
+  );
+
+  const milestones = REFERRAL_MILESTONES.map((key) => {
+    const definition = REFERRAL_MILESTONE_DEFINITIONS[key];
+    return {
+      ...definition,
+      rewardAmount: key === 'FIRST_TABLEAU' ? config.tableauEcus : config.streakCharges,
+    };
+  });
+
+  const followers = referrals.map((row) => {
+    const states: ReferralMilestoneState[] = REFERRAL_MILESTONES.map((key) => {
+      const awardedAt = awardedByKey.get(`${row.referred_id}:${key}`);
+      return {
+        key,
+        reached: awardedAt !== undefined,
+        awardedAt: awardedAt ? awardedAt.toISOString() : null,
+      };
+    });
+    return {
+      referredId: row.referred_id,
+      pseudo: row.pseudo ?? row.name,
+      milestones: states,
+    };
+  });
+
+  return { enabled: config.enabled, milestones, followers };
 }

@@ -5,6 +5,7 @@ import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { consumeCharge } from '../services/charges';
 import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
+import { recordQuestEvent } from '../services/quests';
 import { qualifyReferral } from '../services/referral';
 import { pickIndex } from '../services/rng';
 import {
@@ -510,8 +511,14 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
           }
 
           const run = await openScratchRun({ trx, userId, grid, ticket: row, revealed, effects });
+          // Un ticket compte une seule fois comme « gratté » : on détecte son
+          // premier coup joueur (révélation initiale offerte + 4 grattages de départ).
+          const firstScratch = row.scrapes_remaining === 4 && run.revealedSet.size <= 1;
 
           await revealCell(run, body.cellIndex, cell, true);
+          if (firstScratch) {
+            await recordQuestEvent(trx, userId, 'SCRATCH_TICKETS');
+          }
           await qualifyReferral(trx, userId, new Date());
           await unlockScratchSecrets(trx, userId);
           await evaluateCadastre(trx, userId);

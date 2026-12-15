@@ -12,6 +12,7 @@ import {
   weightedCategory,
   weightedRarity,
 } from './draw';
+import { recordCardRarityQuest } from './quests';
 import { type Rng, shuffle } from './rng';
 import { evaluateCadastre } from './secrets';
 
@@ -161,6 +162,7 @@ export async function insertUserCard(
     })
     .returning('id')
     .executeTakeFirstOrThrow();
+  await recordCardRarityQuest(exec, userId, card.rarity);
   return row.id;
 }
 

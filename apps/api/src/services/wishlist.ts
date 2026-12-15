@@ -1,0 +1,376 @@
+import type { CardCategory, Rarity } from '@hexamap/db';
+import {
+  isWishlistCategory,
+  type WishlistCategory,
+  type WishlistEntry,
+  type WishlistMatch,
+  type WishlistView,
+} from '@hexamap/shared';
+import { HttpError } from '../lib/http-error';
+import { readWishlistConfig } from './config';
+import type { Executor } from './draw';
+import { emitNotification } from './notifications';
+
+interface ResolvedReference {
+  nom: string;
+  rarity: Rarity | null;
+}
+
+function invalidCategory(): HttpError {
+  return new HttpError(422, 'WISHLIST_INVALID_CATEGORY', 'Catégorie de souhait invalide.');
+}
+
+function referenceNotFound(): HttpError {
+  return new HttpError(404, 'WISHLIST_REFERENCE_NOT_FOUND', 'Référence de carte introuvable.');
+}
+
+function limitReached(): HttpError {
+  return new HttpError(409, 'WISHLIST_LIMIT_REACHED', 'Votre liste de souhaits est pleine.');
+}
+
+/** Résout une référence dans le référentiel de sa catégorie, ou `null`. */
+export async function resolveWishlistReference(
+  exec: Executor,
+  category: WishlistCategory,
+  refCode: string,
+): Promise<ResolvedReference | null> {
+  if (category === 'REGION') {
+    const row = await exec
+      .selectFrom('ref_regions')
+      .select('nom')
+      .where('code', '=', refCode)
+      .executeTakeFirst();
+    return row ? { nom: row.nom, rarity: null } : null;
+  }
+  if (category === 'DEPARTEMENT') {
+    const row = await exec
+      .selectFrom('ref_departements')
+      .select('nom')
+      .where('code', '=', refCode)
+      .executeTakeFirst();
+    return row ? { nom: row.nom, rarity: null } : null;
+  }
+  if (category === 'COMMUNE') {
+    const row = await exec
+      .selectFrom('ref_communes')
+      .select(['nom', 'rarete'])
+      .where('code_insee', '=', refCode)
+      .executeTakeFirst();
+    return row ? { nom: row.nom, rarity: row.rarete } : null;
+  }
+  // `ref_odonymes.id` est un `bigserial` : un code non numérique est une
+  // référence introuvable, jamais une erreur de cast PostgreSQL.
+  if (!/^\d{1,18}$/.test(refCode)) return null;
+  const row = await exec
+    .selectFrom('ref_odonymes')
+    .select(['nom_affichage', 'rarete'])
+    .where('id', '=', refCode)
+    .executeTakeFirst();
+  return row ? { nom: row.nom_affichage, rarity: row.rarete } : null;
+}
+
+/** Liste les souhaits d'un joueur, avec le plafond courant. */
+export async function getWishlist(exec: Executor, userId: string): Promise<WishlistView> {
+  const config = await readWishlistConfig(exec);
+  const rows = await exec
+    .selectFrom('wanted_cards')
+    .select(['category', 'ref_code', 'created_at'])
+    .where('user_id', '=', userId)
+    .orderBy('created_at', 'desc')
+    .orderBy('category', 'asc')
+    .orderBy('ref_code', 'asc')
+    .execute();
+
+  const items: WishlistEntry[] = [];
+  for (const row of rows) {
+    if (!isWishlistCategory(row.category)) continue;
+    const reference = await resolveWishlistReference(exec, row.category, row.ref_code);
+    if (!reference) continue;
+    items.push({
+      category: row.category,
+      refCode: row.ref_code,
+      nom: reference.nom,
+      rarity: reference.rarity,
+      createdAt: row.created_at.toISOString(),
+    });
+  }
+
+  return { items, limit: config.max };
+}
+
+/**
+ * Ajoute une référence aux souhaits. Le doublon est idempotent (même succès,
+ * aucune nouvelle ligne) ; la limite est vérifiée avant l'insertion et relue
+ * dans `game_config`.
+ */
+export async function addWishlistItem(
+  exec: Executor,
+  userId: string,
+  rawCategory: string,
+  refCode: string,
+  now: Date = new Date(),
+): Promise<{ added: boolean; item: WishlistEntry }> {
+  if (!isWishlistCategory(rawCategory)) throw invalidCategory();
+  const category: WishlistCategory = rawCategory;
+
+  const reference = await resolveWishlistReference(exec, category, refCode);
+  if (!reference) throw referenceNotFound();
+
+  const existing = await exec
+    .selectFrom('wanted_cards')
+    .select('created_at')
+    .where('user_id', '=', userId)
+    .where('category', '=', category)
+    .where('ref_code', '=', refCode)
+    .executeTakeFirst();
+
+  if (existing) {
+    return {
+      added: false,
+      item: {
+        category,
+        refCode,
+        nom: reference.nom,
+        rarity: reference.rarity,
+        createdAt: existing.created_at.toISOString(),
+      },
+    };
+  }
+
+  const config = await readWishlistConfig(exec);
+  const countRow = await exec
+    .selectFrom('wanted_cards')
+    .select((eb) => eb.fn.countAll().as('total'))
+    .where('user_id', '=', userId)
+    .executeTakeFirst();
+  const count = Number(countRow?.total ?? 0);
+  if (count >= config.max) throw limitReached();
+
+  const inserted = await exec
+    .insertInto('wanted_cards')
+    .values({ user_id: userId, category, ref_code: refCode, created_at: now })
+    .onConflict((oc) => oc.columns(['user_id', 'category', 'ref_code']).doNothing())
+    .returning('created_at')
+    .executeTakeFirst();
+
+  if (!inserted) {
+    // Course entre deux ajouts simultanés : le doublon reste idempotent.
+    return {
+      added: false,
+      item: {
+        category,
+        refCode,
+        nom: reference.nom,
+        rarity: reference.rarity,
+        createdAt: now.toISOString(),
+      },
+    };
+  }
+
+  return {
+    added: true,
+    item: {
+      category,
+      refCode,
+      nom: reference.nom,
+      rarity: reference.rarity,
+      createdAt: inserted.created_at.toISOString(),
+    },
+  };
+}
+
+/** Retire une référence des souhaits ; absent, l'appel reste sans erreur. */
+export async function removeWishlistItem(
+  exec: Executor,
+  userId: string,
+  rawCategory: string,
+  refCode: string,
+): Promise<{ removed: boolean }> {
+  if (!isWishlistCategory(rawCategory)) throw invalidCategory();
+  const deleted = await exec
+    .deleteFrom('wanted_cards')
+    .where('user_id', '=', userId)
+    .where('category', '=', rawCategory)
+    .where('ref_code', '=', refCode)
+    .executeTakeFirst();
+  return { removed: Number(deleted.numDeletedRows) > 0 };
+}
+
+async function acceptedFriendIds(exec: Executor, userId: string): Promise<string[]> {
+  const rows = await exec
+    .selectFrom('friendships')
+    .select(['requester_id', 'addressee_id'])
+    .where('status', '=', 'ACCEPTED')
+    .where((eb) => eb.or([eb('requester_id', '=', userId), eb('addressee_id', '=', userId)]))
+    .execute();
+
+  const friendIds = new Set<string>();
+  for (const row of rows) {
+    friendIds.add(row.requester_id === userId ? row.addressee_id : row.requester_id);
+  }
+  if (friendIds.size === 0) return [];
+
+  const blocks = await exec
+    .selectFrom('blocks')
+    .select(['blocker_id', 'blocked_id'])
+    .where((eb) => eb.or([eb('blocker_id', '=', userId), eb('blocked_id', '=', userId)]))
+    .execute();
+  for (const block of blocks) {
+    if (block.blocker_id === userId) friendIds.delete(block.blocked_id);
+    if (block.blocked_id === userId) friendIds.delete(block.blocker_id);
+  }
+
+  return [...friendIds];
+}
+
+/**
+ * Amis acceptés qui possèdent au moins deux exemplaires libres d'une référence
+ * souhaitée. Une copie libre n'est ni verrouillée, ni en annonce ouverte, ni
+ * engagée dans un troc en attente.
+ */
+export async function findWishMatches(exec: Executor, userId: string): Promise<WishlistMatch[]> {
+  const friendIds = await acceptedFriendIds(exec, userId);
+  if (friendIds.length === 0) return [];
+
+  const wishes = await getWishlist(exec, userId);
+  if (wishes.items.length === 0) return [];
+
+  const friendsRows = await exec
+    .selectFrom('user')
+    .select(['id', 'pseudo', 'name'])
+    .where('id', 'in', friendIds)
+    .execute();
+  const pseudoById = new Map(friendsRows.map((row) => [row.id, row.pseudo ?? row.name] as const));
+
+  const matches: WishlistMatch[] = [];
+  for (const wish of wishes.items) {
+    for (const friendId of friendIds) {
+      const countRow = await exec
+        .selectFrom('user_cards as uc')
+        .select((eb) => eb.fn.countAll().as('copies'))
+        .where('uc.user_id', '=', friendId)
+        .where('uc.category', '=', wish.category)
+        .where('uc.ref_code', '=', wish.refCode)
+        .where('uc.locked', '=', false)
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('market_listings as ml')
+                .select('ml.id')
+                .whereRef('ml.user_card_id', '=', 'uc.id')
+                .where('ml.status', '=', 'OPEN'),
+            ),
+          ),
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('trade_offers as t')
+                .select('t.id')
+                .where((inner) =>
+                  inner.or([
+                    inner('t.offered_card_id', '=', eb.ref('uc.id')),
+                    inner('t.requested_card_id', '=', eb.ref('uc.id')),
+                  ]),
+                )
+                .where('t.status', '=', 'PENDING'),
+            ),
+          ),
+        )
+        .executeTakeFirst();
+      const copies = Number(countRow?.copies ?? 0);
+      if (copies >= 2) {
+        matches.push({
+          category: wish.category,
+          refCode: wish.refCode,
+          nom: wish.nom,
+          friendId,
+          pseudo: pseudoById.get(friendId) ?? 'un ami',
+          copies,
+        });
+      }
+    }
+  }
+
+  return matches.sort(
+    (a, b) =>
+      a.nom.localeCompare(b.nom, 'fr') ||
+      a.category.localeCompare(b.category) ||
+      a.refCode.localeCompare(b.refCode) ||
+      a.pseudo.localeCompare(b.pseudo, 'fr') ||
+      a.friendId.localeCompare(b.friendId),
+  );
+}
+
+export interface WishlistListingInput {
+  id: string;
+  sellerId: string;
+  category: CardCategory;
+  refCode: string;
+  price: number;
+  cardName?: string;
+  rarity?: Rarity;
+}
+
+/**
+ * À la création d'une annonce `OPEN`, notifie les joueurs qui attendent cette
+ * référence, hors vendeur et hors blocage. L'interrupteur `WISHLIST_ALERTS_ENABLED`
+ * coupe l'émission sans couper le CRUD des souhaits.
+ */
+export async function notifyWishlistMatchesForListing(
+  exec: Executor,
+  listing: WishlistListingInput,
+): Promise<void> {
+  const config = await readWishlistConfig(exec);
+  if (!config.alertsEnabled) return;
+
+  const wanted = await exec
+    .selectFrom('wanted_cards')
+    .select('user_id')
+    .where('category', '=', listing.category)
+    .where('ref_code', '=', listing.refCode)
+    .where('user_id', '!=', listing.sellerId)
+    .execute();
+  if (wanted.length === 0) return;
+
+  const blocks = await exec
+    .selectFrom('blocks')
+    .select(['blocker_id', 'blocked_id'])
+    .where((eb) =>
+      eb.or([eb('blocker_id', '=', listing.sellerId), eb('blocked_id', '=', listing.sellerId)]),
+    )
+    .execute();
+  const blockedIds = new Set<string>();
+  for (const block of blocks) {
+    if (block.blocker_id === listing.sellerId) blockedIds.add(block.blocked_id);
+    if (block.blocked_id === listing.sellerId) blockedIds.add(block.blocker_id);
+  }
+
+  const seller = await exec
+    .selectFrom('user')
+    .select(['pseudo', 'name'])
+    .where('id', '=', listing.sellerId)
+    .executeTakeFirst();
+
+  for (const row of wanted) {
+    if (blockedIds.has(row.user_id)) continue;
+    await emitNotification(exec, {
+      userId: row.user_id,
+      kind: 'WISHLIST_MATCH',
+      ref: listing.id,
+      payload: {
+        listingId: listing.id,
+        category: listing.category,
+        refCode: listing.refCode,
+        cardName: listing.cardName ?? null,
+        rarity: listing.rarity ?? null,
+        price: listing.price,
+        sellerId: listing.sellerId,
+        sellerPseudo: seller?.pseudo ?? seller?.name ?? null,
+        link: '/market',
+      },
+    });
+  }
+}
