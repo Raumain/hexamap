@@ -124,9 +124,10 @@ export interface TableauScore {
   total: number;
 }
 
-/** Identifiants des quatre emplacements d'un tableau. */
+/** Identifiants des quatre emplacements d'un tableau et son score figé. */
 type TableauRow = {
   id: string;
+  score: number;
   region_card_id: string | null;
   departement_card_id: string | null;
   commune_card_id: string | null;
@@ -153,21 +154,6 @@ function cardsOfTableau(tableau: TableauRow, cardsById: Map<string, CardRow>): S
     departement: cardById(cardsById, tableau.departement_card_id),
     commune: cardById(cardsById, tableau.commune_card_id),
     rue: cardById(cardsById, tableau.rue_card_id),
-  };
-}
-
-/** Scores des quatre emplacements, zéro quand la carte manque. */
-function scoresOf(cards: SelectedCards): {
-  region: number;
-  departement: number;
-  commune: number;
-  rue: number;
-} {
-  return {
-    region: cards.region?.score ?? 0,
-    departement: cards.departement?.score ?? 0,
-    commune: cards.commune?.score ?? 0,
-    rue: cards.rue?.score ?? 0,
   };
 }
 
@@ -302,20 +288,27 @@ function scoreTableau(
     odonymes: cards.commune ? (refs.odonymeByCommune.get(cards.commune.ref_code) ?? []) : [],
   });
 
-  const evaluation = evaluateTableau(scoresOf(cards), geography);
+  const evaluation = evaluateTableau({ region: 0, departement: 0, commune: 0, rue: 0 }, geography);
 
-  return { multiplier: evaluation.alignment.multiplier, total: evaluation.total };
+  return { multiplier: evaluation.alignment.multiplier, total: tableau.score };
 }
 
 /**
- * Recalcule les scores des tableaux d'un joueur avec la même évaluation que la
- * salle de La Planche. Les référentiels sont résolus en quatre requêtes, puis
- * indexés en `Map` : aucun aller-retour par tableau.
+ * Lit les scores des tableaux d'un joueur. Le total vient de `tableaux.score`,
+ * figé à l'écriture (`.docs/01-architecture.md` §2.5) ; seul le multiplicateur
+ * d'alignement est recalculé depuis les références des quatre cartes.
  */
 export async function loadTableauScores(exec: Executor, userId: string): Promise<TableauScore[]> {
   const tableaux = await exec
     .selectFrom('tableaux')
-    .select(['id', 'region_card_id', 'departement_card_id', 'commune_card_id', 'rue_card_id'])
+    .select([
+      'id',
+      'score',
+      'region_card_id',
+      'departement_card_id',
+      'commune_card_id',
+      'rue_card_id',
+    ])
     .where('user_id', '=', userId)
     .execute();
 
