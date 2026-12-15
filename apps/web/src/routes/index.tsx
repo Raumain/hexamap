@@ -62,7 +62,8 @@ function HomeHeader() {
 
 function Hero() {
   const sessionState = useSessionState();
-  const alreadyIn = sessionState.status === 'authenticated';
+  const alreadyIn = sessionState.status === 'authenticated' && !sessionState.isGuest;
+  const guestIn = sessionState.status === 'authenticated' && sessionState.isGuest;
 
   return (
     <section className="relative overflow-hidden border-b border-veil/60">
@@ -83,7 +84,11 @@ function Hero() {
             {/* Un joueur déjà entré n'a plus rien à faire ici : la vitrine le
                 ramène au Relevé. Pendant le chargement ou sur une session
                 indisponible, on garde l'invitation — pas de flash. */}
-            {alreadyIn ? (
+            {guestIn ? (
+              <Link to="/decouverte" className={PRIMARY_CTA}>
+                {HOME_PAGE.guestCta}
+              </Link>
+            ) : alreadyIn ? (
               <Link to="/releve" viewTransition className={PRIMARY_CTA}>
                 {HOME_PAGE.resumeCta}
               </Link>

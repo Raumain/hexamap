@@ -136,7 +136,7 @@ export function DemoTicket() {
             {announcement}
           </p>
           <div className="mt-6">
-            <Link to="/register" className={primaryButtonClass}>
+            <Link to="/decouverte" className={primaryButtonClass}>
               {DEMO_TICKET.cta}
             </Link>
           </div>
