@@ -12,6 +12,7 @@ export const HOME_PAGE = {
     'Un carnet de six charges, une charge rendue toutes les vingt minutes. Seize cases, une Pépite, et des milliers de lieux réels — régions, départements, communes, rues — à réunir en tableaux.',
   primaryCta: 'Ouvrir le cabinet',
   resumeCta: 'Reprendre la partie',
+  guestCta: 'Continuer la découverte',
   heroCaption: 'Exemples de planches : une région, un département, une commune et une rue.',
   heroPlates: [
     {

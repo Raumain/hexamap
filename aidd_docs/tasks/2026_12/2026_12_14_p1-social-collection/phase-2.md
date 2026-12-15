@@ -8,8 +8,8 @@ status: pending
 
 ```txt
 .
-├── packages/db/migrations/0038_circles.ts                ✅ create  (tables + game_config)
-├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0038)
+├── packages/db/migrations/0039_circles.ts                ✅ create  (tables + game_config)
+├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0039)
 ├── packages/db/src/schema.ts                             ✏️ modify  (types circles, circle_members, circle_weekly_claims)
 ├── packages/shared/src/circles.ts                        ✅ create  (limites, génération de code, règles pures)
 ├── packages/shared/src/index.ts                          ✏️ modify  (exporter circles)
@@ -77,10 +77,10 @@ status: pending
 1. Créer `packages/shared/src/circles.ts` : `CIRCLE_MAX_MEMBERS = 10`, `CIRCLE_WEEKLY_TARGET = 50`, `CIRCLE_WEEKLY_REWARD_ECUS = 10`, alphabet de code d'invitation sans caractères ambigus (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), `generateCircleCode(rng)` (6 caractères), `validateCircleName` (3 à 30, espaces normalisés), `validateCircleEmblem` (1 à 8 caractères/glyphes), `weekStartParis(date)` (lundi 00:00 Europe/Paris au format `YYYY-MM-DD`), types de réponse `CircleState`.
 2. Écrire `packages/spec/src/circles.spec.ts` pour ces règles pures avant le service ; exporter depuis `packages/shared/src/index.ts`.
 
-### `2)` Migration 0038, service et routes
+### `2)` Migration 0039, service et routes
 
 1. Documenter dans `.docs/02-database.md` §4.23 : `circles(id bigserial primary key, name text not null check (char_length(name) between 3 and 30), emblem text not null check (char_length(emblem) between 1 and 8), invite_code text not null unique, owner_id text not null references "user"(id) on delete cascade, created_at timestamptz not null default now())` ; `circle_members(circle_id bigint not null references circles(id) on delete cascade, user_id text not null unique references "user"(id) on delete cascade, role text not null check (role in ('OWNER','MEMBER')), joined_at timestamptz not null default now(), primary key (circle_id, user_id))` ; `circle_weekly_claims(circle_id bigint not null references circles(id) on delete cascade, week_start date not null, user_id text not null references "user"(id) on delete cascade, claimed_at timestamptz not null default now(), primary key (circle_id, week_start, user_id))` ; clés `game_config` `CIRCLES_ENABLED` (true), `CIRCLE_WEEKLY_TARGET` (50), `CIRCLE_WEEKLY_REWARD_ECUS` (10).
-2. Créer `packages/db/migrations/0038_circles.ts` (rejouable), enregistrer dans `migrator.ts`, typer dans `schema.ts`.
+2. Créer `packages/db/migrations/0039_circles.ts` (rejouable), enregistrer dans `migrator.ts`, typer dans `schema.ts`.
 3. Créer `apps/api/src/services/circles.ts` : `getMyCircle(exec, userId, now)` (cercle, membres ordonnés, progression = `count(distinct (uc.category, uc.ref_code))` pour les `user_cards` des membres avec `uc.acquired_at >= weekStart` — utiliser le fuseau Europe/Paris pour le lundi, classement, état de réclamation), `createCircle(exec, userId, input, now)` (transaction, verrou utilisateur, un seul cercle par joueur, collision de code réessayée), `joinCircle(exec, userId, inviteCode, now)` (verrou cercle, capacité 10, utilisateur sans cercle), `leaveCircle(exec, userId, now)` (transfert au membre le plus ancien ou suppression), `getLeaderboard(exec, userId, limit, now)` (top 50, tri références distinctes décroissantes puis taille puis id), `claimWeeklyReward(exec, userId, now)` (transaction, cible, insertion unique `on conflict do nothing returning`, ledger `CIRCLE_WEEKLY:<circle_id>:<week_start>`, crédit `"user".currency`, notification éventuelle `CIRCLE_REWARD` famille `REWARD` si ajoutée). Erreurs stables du Test Scope.
 4. Créer `apps/api/src/routes/circles.ts` (préfixe `/circles`) avec schémas TypeBox complets :
    - `GET /me` → 200 `{ enabled, circle: { id, name, emblem, inviteCode, ownerId, members: [{ id, pseudo, role, joinedAt }], weekly: { weekStart, distinctCards, target, claimable, claimed, rewardEcus }, leaderboardRank } | null }`
@@ -106,6 +106,6 @@ status: pending
 | Task | Acceptance criteria |
 | --- | --- |
 | 1 | Le code d'invitation est toujours à 6 caractères non ambigus ; le début de semaine est le lundi 00:00 Europe/Paris ; les validations de nom/emblème sont pures et testées. |
-| 2 | La migration 0038 est rejouable ; un joueur n'appartient qu'à un cercle ; le onzième membre est refusé ; la progression ne compte que les références distinctes acquises dans la semaine ; le transfert de propriété et la suppression de compte sont sûrs ; la réclamation est unique par membre et par semaine ; les codes d'erreur et formes de réponse sont conformes. |
+| 2 | La migration 0039 est rejouable ; un joueur n'appartient qu'à un cercle ; le onzième membre est refusé ; la progression ne compte que les références distinctes acquises dans la semaine ; le transfert de propriété et la suppression de compte sont sûrs ; la réclamation est unique par membre et par semaine ; les codes d'erreur et formes de réponse sont conformes. |
 | 3 | `/cercles` couvre les états vide, membre, propriétaire et classement ; toutes les actions sont accessibles au clavier et sur mobile ; les libellés sont dans `content/cercles.ts` ; la navigation mobile reste conforme (44 px, comptage mis à jour). |
 | 4 | `circles.spec.ts` API et E2E sont verts ; `friends.spec.ts`, `account.spec.ts`, `mobile.spec.ts` restent verts ; lint et typecheck verts. |

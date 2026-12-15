@@ -35,8 +35,9 @@ export function BottomTabBar() {
     plusRef.current?.focus();
   }
 
-  // Une session non vérifiée n'est pas une session absente : `loading` et `unavailable` ne montent rien.
-  const signedIn = sessionState.status === 'authenticated';
+  // Une session non vérifiée n'est pas une session absente : `loading`, `unavailable`
+  // et invité ne montent pas la feuille des salles secondaires.
+  const signedIn = sessionState.status === 'authenticated' && !sessionState.isGuest;
   const secondaryActive = isSecondaryRoom(pathname);
 
   return (

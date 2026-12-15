@@ -10,6 +10,7 @@ import {
   streakAfter,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
 import { readDailyQuestsConfig } from './config';
@@ -323,6 +324,8 @@ export async function recordQuestEvent(
   amount = 1,
   now: Date = new Date(),
 ): Promise<void> {
+  // Un invité ne progresse dans aucune quête : ni série, ni bonus, ni écus.
+  if (await isGuestAccount(exec, userId)) return;
   const config = await readDailyQuestsConfig(exec);
   if (!config.questsEnabled) return;
 
@@ -353,6 +356,7 @@ export async function recordCardRarityQuest(
   rarity: Rarity,
   now: Date = new Date(),
 ): Promise<void> {
+  if (await isGuestAccount(exec, userId)) return;
   if (rarity === 'LEGENDAIRE') {
     await recordQuestEvent(exec, userId, 'FIND_LEGENDAIRE', 1, now);
   } else if (rarity === 'EPIQUE') {

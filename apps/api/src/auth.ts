@@ -1,6 +1,7 @@
 import { pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
+import { anonymous } from 'better-auth/plugins/anonymous';
 import { sql } from 'kysely';
 import { db } from './db';
 import { env } from './env';
@@ -74,6 +75,17 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  // P0.5 : la découverte sans compte repose sur une vraie session Better Auth
+  // anonyme. La suppression automatique au lien de compte est désactivée : les
+  // cartes sont transférées puis l'invité supprimé par `claimGuest`, jamais
+  // avant que le joueur ait réclamé.
+  plugins: [
+    anonymous({
+      emailDomainName: 'invites.hexamap.test',
+      generateName: () => 'Invité',
+      disableDeleteAnonymousUser: true,
+    }),
+  ],
   // Le changement de courriel passe par un lien signé : aucune colonne
   // `pendingEmail` n'existe, c'est l'ouverture du lien qui écrit. L'inscription
   // n'envoie rien (`sendOnSignUp: false`) : elle garde son comportement actuel.
@@ -133,6 +145,27 @@ export const auth = betterAuth({
         // casse près, est refusé avant toute écriture : le compteur d'erreurs
         // Better Auth n'a rien à réconcilier ensuite.
         before: async (user) => {
+          const isAnonymous = (user as { isAnonymous?: unknown }).isAnonymous === true;
+
+          // Un invité n'a pas saisi de pseudo : le hook lui en attribue un,
+          // préfixé par un espace réservé, valide et unique à la casse près.
+          if (isAnonymous) {
+            const prefix = 'Invite-';
+            for (let attempt = 0; attempt < 8; attempt += 1) {
+              const suffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+              const candidate = `${prefix}${suffix}`;
+              const taken = await sql<{ id: string }>`
+                select id from "user" where lower(pseudo) = lower(${candidate}) limit 1
+              `.execute(db);
+              if (taken.rows.length === 0) {
+                return { data: { ...user, pseudo: candidate } };
+              }
+            }
+            throw new APIError('INTERNAL_SERVER_ERROR', {
+              message: 'Impossible d’attribuer un pseudo à l’invité.',
+            });
+          }
+
           const raw = typeof user.pseudo === 'string' ? user.pseudo : '';
           const validation = validatePseudo(raw);
           if (!validation.ok) {
@@ -142,6 +175,11 @@ export const auth = betterAuth({
           }
 
           const pseudo = validation.pseudo;
+          if (pseudo.toLowerCase().startsWith('invite-')) {
+            throw new APIError('BAD_REQUEST', {
+              message: 'Ce pseudo est réservé aux comptes invités.',
+            });
+          }
           const taken = await sql<{ id: string }>`
             select id from "user" where lower(pseudo) = lower(${pseudo}) limit 1
           `.execute(db);
@@ -185,6 +223,9 @@ export const auth = betterAuth({
     // identifiants (connexion, inscription) restent celles par défaut.
     customRules: {
       '/get-session': { window: 10, max: 1000 },
+      // La création de session anonyme est bon marché mais publique : plafonnée
+      // par IP (Better Auth résout l'IP cliente via `ipAddress` ci-dessous).
+      '/sign-in/anonymous': { window: 60, max: 30 },
     },
   },
   advanced: {

@@ -11,7 +11,7 @@ import { useSessionState } from '../../lib/session';
  */
 export function NotificationBell({ className }: { className?: string }) {
   const session = useSessionState();
-  const signedIn = session.status === 'authenticated';
+  const signedIn = session.status === 'authenticated' && !session.isGuest;
   const unreadQuery = useQuery({ ...unreadCountQueryOptions, enabled: signedIn });
 
   if (!signedIn) return null;

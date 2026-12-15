@@ -41,8 +41,12 @@ export function Sidebar() {
   const router = useRouter();
   const sessionState = useSessionState();
   const invalidateSession = useInvalidateSession();
-  // Une session non vérifiée n'est pas une session absente : seul `authenticated` rend un utilisateur.
-  const user = sessionState.status === 'authenticated' ? sessionState.user : undefined;
+  // Une session non vérifiée n'est pas une session absente : seul `authenticated`
+  // non invité rend un utilisateur de cabinet.
+  const user =
+    sessionState.status === 'authenticated' && !sessionState.isGuest
+      ? sessionState.user
+      : undefined;
   // Même requête que la salle du Compte : la clé est partagée, la pastille suit
   // le titre sans ouvrir un appel dédié au rail.
   const profileQuery = useQuery({

@@ -5,6 +5,7 @@ import {
   welcomeLedgerReason,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
 import { readWelcomeConfig } from './config';
@@ -12,6 +13,13 @@ import type { Executor } from './draw';
 
 /** État du carnet : éligibilité lue sur la table des réclamations, sans écriture. */
 export async function getWelcomeState(exec: Executor, userId: string): Promise<WelcomeState> {
+  if (await isGuestAccount(exec, userId)) {
+    throw new HttpError(
+      403,
+      'GUEST_REGISTRATION_REQUIRED',
+      'Créez un compte pour accéder à cette salle.',
+    );
+  }
   const config = await readWelcomeConfig(exec);
   if (!config.enabled) return { ...WELCOME_DISABLED_STATE };
 
@@ -40,6 +48,13 @@ export async function claimWelcomeGift(
   userId: string,
   now: Date = new Date(),
 ): Promise<WelcomeClaimResult> {
+  if (await isGuestAccount(exec, userId)) {
+    throw new HttpError(
+      403,
+      'GUEST_REGISTRATION_REQUIRED',
+      'Créez un compte pour accéder à cette salle.',
+    );
+  }
   const config = await readWelcomeConfig(exec);
   if (!config.enabled) {
     throw new HttpError(503, 'WELCOME_GIFT_DISABLED', 'Le carnet de bienvenue est désactivé.');

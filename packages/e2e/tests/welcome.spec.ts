@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { E2E_PASSWORD } from './fixtures/auth';
 
-// Le carnet de bienvenue et le ticket d'essai public (phase P0.3).
+// Le carnet de bienvenue et l'entrée vers la découverte publique (P0.3 / P0.5).
 //
-// Le ticket d'essai vit sur la vitrine anonyme : il ne doit émettre aucune
-// requête de jeu. La seule requête `/api/` tolérée sur `/` est le contrôle de
-// session Better Auth (`/api/auth/get-session`), qui préexiste à la vitrine ;
-// la démonstration elle-même n'appelle rien.
+// La vitrine anonyme ne porte plus l'ancienne démonstration locale : elle renvoie
+// vers `/decouverte` et n'émet aucune requête de jeu. La seule requête `/api/`
+// tolérée sur `/` est le contrôle de session Better Auth
+// (`/api/auth/get-session`), qui préexiste à la vitrine.
 
 const REGISTRATION_TIMEOUT = 30_000;
 const WELCOME_DIALOG = 'Votre carnet de bienvenue';
@@ -60,10 +60,12 @@ async function waitForWelcomeState(page: Page): Promise<void> {
   await response;
 }
 
-test.describe('le ticket d’essai public — sans session', () => {
+test.describe('l’entrée vers la découverte — sans session', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('la démonstration révèle les cartes sans aucun appel réseau', async ({ page }) => {
+  test('la page d’accueil ne montre plus l’ancienne démo et renvoie vers /decouverte', async ({
+    page,
+  }) => {
     const apiCalls: string[] = [];
     await page.route('**/api/**', async (route) => {
       const pathname = new URL(route.request().url()).pathname;
@@ -74,40 +76,25 @@ test.describe('le ticket d’essai public — sans session', () => {
     await page.goto('/');
 
     await expect(
-      page.getByRole('heading', { level: 2, name: 'Essayez un ticket sans compte' }),
+      page.getByRole('heading', { level: 2, name: 'Découverte sans compte' }),
     ).toBeVisible();
-
-    const revealButtons = page.getByRole('button', { name: /^Révéler la case \d+$/ });
-    await expect(revealButtons).toHaveCount(4);
-
-    // Chaque case est un bouton clavier ; quatre révélations suffisent.
-    for (let step = 0; step < 4; step += 1) {
-      const button = revealButtons.first();
-      await expect(button).toBeVisible();
-      await expect(button).toBeEnabled();
-      await button.focus();
-      await page.keyboard.press('Enter');
-    }
-
-    await expect(revealButtons).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Case \d+, révélée$/ })).toHaveCount(4);
-
-    const revealedCards = page.getByRole('region', { name: 'Les cartes de la démonstration' });
-    await expect(revealedCards.getByText('Bretagne').first()).toBeVisible();
-    await expect(revealedCards.getByText('Finistère').first()).toBeVisible();
-    await expect(revealedCards.getByText('Lyon').first()).toBeVisible();
-    await expect(page.getByText('Station-service', { exact: true })).toBeVisible();
-    await expect(page.getByText('3 cartes révélées sur 3')).toBeVisible();
-    await expect(page.getByText(/Les 3 cartes et la station sont révélées/)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Essayez un ticket sans compte' }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Révéler la case \d+$/ })).toHaveCount(0);
 
     const gameCalls = apiCalls.filter((path) => !path.startsWith('/api/auth/get-session'));
-    expect(gameCalls, 'La démonstration anonyme ne doit appeler aucune route de jeu.').toEqual([]);
+    expect(gameCalls, 'La vitrine anonyme ne doit appeler aucune route de jeu.').toEqual([]);
 
-    const cta = page.getByRole('link', { name: 'Créer mon compte pour conserver' });
-    await expect(cta).toHaveAttribute('href', '/register');
-    await cta.click();
-    await expect(page).toHaveURL(/\/register$/);
-    await expect(page.getByRole('heading', { name: 'Inscription' })).toBeVisible();
+    const openCabinet = page.getByRole('link', { name: 'Ouvrir le cabinet' }).first();
+    await expect(openCabinet).toHaveAttribute('href', '/decouverte');
+    await openCabinet.click();
+    await expect(page).toHaveURL(/\/decouverte$/);
+    await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
+    // La session anonyme et le premier ticket s'ouvrent sans second clic.
+    await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
+      timeout: REGISTRATION_TIMEOUT,
+    });
   });
 });
 

@@ -825,23 +825,51 @@ et resynchronise.
 - **Mouvement réduit** : l'entrée emprunte `overlay-enter-fade` et le voile `sheet-veil`, éteints
   par `prefers-reduced-motion: reduce`.
 
-### 8.14 Le ticket d'essai public
+### 8.14 L'entrée vers la Découverte — section de la page d'accueil `/`
 
-La **démonstration DOM** de la page d'accueil `/`, juste après le héros : une grille 4 × 4 sans
-Canvas, sans compte, sans appel réseau, issue de `packages/shared/src/demo-ticket.ts`.
+La **démonstration DOM locale** a été retirée de `/` : la section située juste après le héros est
+une entrée éditoriale vers la page publique `/decouverte`.
 
-- **Wireframe** : deux colonnes sur bureau, empilées sur téléphone. À gauche, sur-titre, titre
-  « Essayez un ticket sans compte », consigne, mention « démonstration locale », progression,
-  zone `aria-live="polite"` et lien « Créer mon compte pour conserver » vers `/register`. À droite,
-  la grille 4 × 4 (`<fieldset>` nommé « Grille du ticket d'essai »), puis les planches révélées.
-- **Cases** : quatre cases révélables seulement (trois cartes, une station), rendues en boutons
-  focusables de 44 px minimum nommés « Révéler la case N », désactivés une fois révélées. Les
-  autres cases sont inertes et `aria-hidden`.
-- **Révélation** : chaque case révélée montre son métal et son lieu, ou « Station-service » ; les
-  trois cartes de démonstration s'affichent en dessous avec le composant `Card`. Chaque révélation
-  est annoncée (`aria-live="polite"`) ; la quatrième annonce la fin de la démonstration.
-- **Mouvement réduit** : seules les transitions de couleur de 150 ms existent ; aucune animation ni
-  Canvas. Aucune requête `/api/v1/` n'est déclenchée par la démonstration sur `/` anonyme.
+- **Wireframe** : deux colonnes sur bureau, empilées sur téléphone. À gauche, sur-titre
+  « La découverte », titre « Découverte sans compte », introduction et bouton « Essayer
+  gratuitement » (lien vers `/decouverte`). À droite, trois repères numérotés en liste : deux
+  tickets offerts, sans inscription au départ, cartes récupérables. Dans le héros, « Ouvrir le
+  cabinet » mène aussi à `/decouverte` pour un visiteur non connecté (et à `/releve` pour un
+  compte enregistré).
+- **Aucune démonstration interactive ni appel de jeu.** Pas de grille locale, pas de boutons de
+  cases, aucune requête `/api/v1/` sur `/` anonyme : la seule requête `/api/` tolérée reste le
+  contrôle de session Better Auth (`/api/auth/get-session`).
+- **Invité déjà en session** : `/` reste accessible ; le héros affiche « Continuer la découverte »
+  vers `/decouverte`. Seules les salles classiques du cabinet redirigent un invité vers
+  `/decouverte` ; la vitrine publique reste intacte pour les visiteurs sans session et pour les
+  comptes enregistrés.
+
+### 8.14 bis La Découverte — `/decouverte`
+
+La **surface publique de la découverte sans compte (P0.5)** : elle porte son propre en-tête
+(sceau + « Hexamap », lien « Se connecter » et bouton « Créer mon compte »), son `<main>` et son
+pied, sans rail ni barre d'onglets du cabinet.
+
+- **Entrée automatique** : arriver sans session sur `/decouverte` ouvre d'elle-même la session
+  Better Auth anonyme, lit `GET /api/v1/guest/state`, puis crée automatiquement le premier ticket
+  d'essai : aucun second clic « Essayer gratuitement » n'est nécessaire. Le bouton n'apparaît
+  qu'en cas d'échec pour relancer.
+- **Espace invité** : au-dessus de la grille, compteur de tickets restants ; le ticket actif est
+  rendu par le même `TicketBoard` que Le Relevé (`ScratchCell`, `RevealedCell`,
+  `RevealedCellModal`, groupe « Grille du ticket »), sans état React pour le Canvas. Le compteur
+  « X cartes à récupérer » et la liste « Vos cartes obtenues » (planches `Card` + nom) vivent en
+  colonne latérale, avec le lien « Créer mon compte pour garder mes cartes » vers `/register`.
+  Le ticket actif se lit via `GET /api/v1/guest/ticket` (200 `{ ticket: null }` sans ticket) :
+  aucun 404 ni message d'erreur ne s'affiche avant le premier grattage.
+- **États** : chargement, erreur avec « Réessayer », quota atteint, ticket expiré, session
+  d'essai expirée (relance ou création de compte), découverte désactivée. Un ticket soldé propose
+  « Ouvrir un autre ticket » s'il reste du quota, sinon la création de compte. Un compte
+  enregistré voit « Votre cabinet vous attend » et le lien vers `/releve`.
+- **Après inscription ou connexion** : le message « X cartes récupérées » s'affiche, puis la
+  redirection mène à `/releve` (carnet de bienvenue normal). Un échec de récupération affiche
+  « Réessayer la récupération » et « Continuer vers Le Relevé » sans bloquer la session.
+- **Accessibilité et mobile** : cibles de 44 px minimum, grattage clavier par Entrée/Espace sur
+  les cases non révélées, aucune erreur console, aucun débordement horizontal à 390 px.
 
 ### 8.15 Mes Souhaits — `/souhaits`
 
@@ -960,6 +988,11 @@ alimenté par `GET /api/v1/referral/milestones`, sans modifier le bloc de parrai
 - **Le contrôle `Plus` n'apparaît qu'avec une session ouverte**, comme le bloc de
   navigation du rail : les salles secondaires vivent dans le rail sur bureau (§9.1) et
   dans la feuille sur mobile.
+- **La Découverte n'appartient pas au cabinet.** `/decouverte` est rendue sans rail ni barre
+  d'onglets ; un invité (session Better Auth anonyme) qui ouvre une salle classique est ramené
+  vers `/decouverte`, tandis que la vitrine `/` reste visitable. Le rail, la barre basse et la
+  cloche traitent l'invité comme non connecté (aucune navigation complète du cabinet, aucune
+  requête de notifications) jusqu'à la création d'un compte.
 - Le contenu a `pb-24 md:pb-10`.
 
 `viewport-fit=cover` est obligatoire dans `index.html`.

@@ -45,8 +45,8 @@ function isClosedForUser(state: ReleaseOwnerState | null, userId: string): boole
  */
 export function ReleaseNotesGate() {
   const session = useSessionState();
-  const authenticated = session.status === 'authenticated';
-  const userId = session.status === 'authenticated' ? session.user.id : null;
+  const authenticated = session.status === 'authenticated' && !session.isGuest;
+  const userId = session.status === 'authenticated' && !session.isGuest ? session.user.id : null;
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const welcomeQuery = useQuery({
     ...welcomeQueryOptions,

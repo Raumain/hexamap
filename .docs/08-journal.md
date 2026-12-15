@@ -7499,3 +7499,87 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   bonus complet « toutes les quêtes » ; specs `quests`, `quests-api` et E2E `quetes` mises à
   jour, docs `01` §2.8, `02` §4.17 et `DESIGN_SYSTEM.md` §8.12 alignées.
 
+## P0.5 — Découverte sans compte avec récupération des cartes (2026-12-15)
+
+- **Base** : migration rejouable `0037_guest_discovery` (colonne Better Auth
+  `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés
+  `GUEST_DISCOVERY_ENABLED`/`TICKETS`/`TICKET_TTL_HOURS`), enregistrée dans `migrator.ts` et
+  typée dans `schema.ts` ; `.docs/02-database.md` §4.22.
+- **Session et garde-fous** : plugin Better Auth `anonymous` avec
+  `disableDeleteAnonymousUser` et pseudo généré `Invite-…` (préfixe refusé aux inscriptions
+  normales), cookie de réclamation HMAC HttpOnly `hexamap_guest_claim` (72 h), règle de rate
+  limit `/sign-in/anonymous` (30/min par IP), garde `GUEST_REGISTRATION_REQUIRED` (403) sur
+  toutes les routes protégées sauf tickets, guest, `GET /cards` et auth. Aucun crédit de quête,
+  série, réclamation, secret, Cadastre ni notification pour un invité (garde dans les services
+  internes). Tickets invités sans charge, quota 2 sous verrou, TTL 24 h ; `claimGuest`
+  transactionnel avec verrous ordonnés, idempotence et unicité de la cible, transfert des
+  `user_cards`, suppression de l'invité en cascade, aucun ticket transféré. Nettoyage horaire
+  des invités inactifs après 72 h.
+- **Front** : `/decouverte` publique hors coquille (`content/decouverte.ts`, `lib/guest.ts`,
+  `routes/decouverte.tsx`) réutilisant `ScratchCell`/`RevealedCell` sans état React de Canvas ;
+  compteur « X cartes à récupérer », cartes obtenues, CTA « Créer mon compte pour garder mes
+  cartes », états chargement/erreur/quota/ticket expiré/session expirée. Aperçu local de `/`
+  conservé avec CTA vers `/decouverte`. `useSessionState()` expose `isGuest` ; la coquille
+  redirige un invité des salles classiques vers `/decouverte` et le traite comme non connecté
+  pour le rail, la barre et la cloche. `register.tsx`/`login.tsx` appellent la réclamation
+  invité après le parrainage, affichent « X cartes récupérées », puis naviguent vers `/releve` ;
+  un échec conserve cookie/marqueur et propose « Réessayer la récupération ».
+- **Tests** : `packages/spec/src/guest-discovery.spec.ts` (12 cas : migration rejouable,
+  session/pseudo/cookie, quota sans charges, grattage + cartes, TTL/expiration, garde 403,
+  concurrence quota et claim, transfert/bienvenue/parrainage, idempotence et refus, nettoyage) ;
+  E2E `packages/e2e/tests/decouverte.spec.ts` (3 cas : deux tickets → inscription → cartes et
+  bienvenue ; compte existant avec cookie invité ; mobile 390 px/clavier/console) et
+  `welcome.spec.ts` ajusté au nouveau CTA.
+- **Documentation** : `01` §2.6/§4.2/§4.4/§4.5, `02` §3/§4.1/§4.18/§4.22, `DESIGN_SYSTEM.md`
+  §8.14/§8.14 bis/§9.2, `INDEX.md` régénéré ; plans P1 (0038–0042) et P2 (0043–0044)
+  renumérotés sans toucher aux décisions produit. Aucun commit/push/PR demandé.
+- **Validation Docker** : `bash scripts/gate.sh` verte en 104 s (semgrep, docs, biome, typecheck,
+  madge, knip, base 37 migrations, 1 186 specs / 0 échec, 2 perf / 0 échec) ;
+  `docker compose --profile tools run --rm dev bun run ci:check` vert (6/6, 1 186 specs, 2 perf) ;
+  E2E ciblé sur base neuve : `decouverte.spec.ts` + `welcome.spec.ts`, 6/6 verts ; miroir
+  `0037` appliqué aux deux bases neuves (test et banc E2E). La spec `guest-discovery` sème son
+  propre référentiel préfixé pour rester stable en exécution parallèle.
+
+## P0.5 — correctifs accueil et Rénovation (2026-12-15)
+
+- **Page d'accueil** : suppression de l'ancienne démonstration DOM locale (`components/demo-ticket.tsx`
+  et `packages/shared/src/demo-ticket.ts`) ; `/` porte désormais une entrée éditoriale
+  « Découverte sans compte » avec lien « Essayer gratuitement » vers `/decouverte`. Un invité
+  déjà en session sur `/` est redirigé vers `/decouverte` par `app-shell.tsx` ; la vitrine
+  anonyme reste inchangée pour les visiteurs sans session.
+- **Rénovation sans carte fantôme** : `routes/tickets.ts` distingue `revealRenovation` comme
+  `revealStation` ; une case RENOVATION écrit seulement `ticket_reveals` (`card_user_id = null`),
+  arme `renovation_pending` et émet `RENOVATION_PENDING`, sans insérer de `user_cards`, sans
+  `CARD_ADDED` et sans carte dans la liste des cartes obtenues/récupérées. Régression couverte
+  dans `tickets.spec.ts` ; `expectRenovationEffects` reste vert.
+- **Specs/E2E** : `welcome.spec.ts` (spec pure et E2E) alignés sur l'entrée `/decouverte` ;
+  `welcome` E2E vérifie l'absence de l'ancienne démo et de tout appel de jeu sur `/` ;
+  `decouverte.spec.ts` vérifie aussi la redirection d'un invité revenant sur `/`.
+- **Validation** : gate verte en 113 s (1 184 specs / 0 échec, 2 perf ; semgrep, docs, biome,
+  typecheck, madge, knip) ; E2E ciblé `decouverte` (3/3) et `welcome` (3/3) verts. Les correctifs
+  de cette session restent non commités à la demande implicite de ne pas commiter sans accord.
+
+## P0.5 — ajustements directs sur `docs/plans-concurrence` (2026-12-15)
+
+- **Worktree** `hexamap-guest-discovery` supprimé après fusion de la PR #148 dans
+  `docs/plans-concurrence` ; modifications faites directement dans l'arbre principal.
+- **Accueil** : les boutons « Ouvrir le cabinet » (héros, L'Atlas, L'Atelier) mènent à
+  `/decouverte` pour un visiteur non connecté et à `/releve` pour un compte enregistré.
+- **Découverte sans second clic** : `/decouverte` ouvre automatiquement la session Better Auth
+  anonyme puis crée le premier ticket d'essai dès l'arrivée (aucun bouton « Essayer
+  gratuitement » en fonctionnement normal ; il ne reste qu'en secours après erreur).
+- **Erreur et 404** : le message « Une erreur est survenue. Réessayez » venait d'un
+  `ticketErrorMessage(null)` rendu inconditionnellement sous la grille — corrigé ; le 404 console
+  venait de `GET /tickets/current` sur un invité sans ticket actif. Ajout de
+  `GET /api/v1/guest/ticket` (200 `{ ticket: MaskedTicket | null }`), utilisé par la découverte
+  via `guestTicketQueryOptions` ; fini le 404 et le bruit console avant grattage.
+- **Vitrine accessible aux invités** : la redirection invité de `/` vers `/decouverte` a été
+  retirée ; seules les salles classiques redirigent. `/` affiche « Continuer la découverte » et
+  laisse revenir sur la vitrine.
+- **Tests/Docs** : spec `guest-discovery` couvre `guest/ticket`, E2E `welcome` vérifie
+  « Ouvrir le cabinet » → `/decouverte` → grille automatique, E2E `decouverte` vérifie le retour
+  sur `/` puis la reprise de la découverte et n'a plus de clic d'entrée ; docs `01`
+  §4.2/§4.5, `02` §4.22, `DESIGN_SYSTEM.md` §8.14/§8.14 bis/§9.2 alignées.
+- **Validation** : gate verte en 112 s (1 184 specs / 0 échec, 2 perf), E2E ciblé 6/6 verts.
+  Ajustements non commités (en attente de demande explicite).
+

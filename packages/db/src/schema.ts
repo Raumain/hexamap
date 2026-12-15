@@ -29,6 +29,8 @@ export interface UserTable {
   currency: number | null;
   /** Écrit à la création de session ; sert au secret `REVENANT` (`0027_secrets`). */
   last_seen_at: Date | null;
+  /** Plugin Better Auth `anonymous` (`0037`) : compte invité sans inscription. */
+  isAnonymous: Generated<boolean>;
 }
 
 export interface SessionTable {
@@ -444,6 +446,22 @@ export interface ReferralMilestoneTable {
   awarded_at: Generated<Date>;
 }
 
+/** Contrat `0037` — état et quota d'un compte invité de la découverte. */
+export interface GuestDiscoveryStateTable {
+  user_id: string;
+  tickets_created: Generated<number>;
+  created_at: Generated<Date>;
+  last_seen_at: Generated<Date>;
+}
+
+/** Contrat `0037` — trace unique d'une récupération de cartes invitées. */
+export interface GuestDiscoveryClaimTable {
+  guest_user_id: string;
+  target_user_id: string;
+  cards_transferred: number;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -486,4 +504,6 @@ export interface Database {
   wanted_cards: WantedCardTable;
   completion_rewards: CompletionRewardTable;
   referral_milestones: ReferralMilestoneTable;
+  guest_discovery_state: GuestDiscoveryStateTable;
+  guest_discovery_claims: GuestDiscoveryClaimTable;
 }
