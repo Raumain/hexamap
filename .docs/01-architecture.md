@@ -335,7 +335,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Les appels directs à `auth.api.*` ne doivent pas être utilisés pour des mutations sans vérification d'origine/CSRF.
 - Les transactions critiques (grattage, achat) utilisent une transaction Kysely et un verrou `FOR UPDATE`.
 - **Les routes P0 d'activation et de rétention** vivent sous le groupe protégé `/api/v1`, avec session obligatoire, schémas TypeBox fermés et messages français : `GET /quests/daily`, `POST /quests/daily/:key/claim` (codes `QUEST_UNKNOWN` 405, `QUEST_NOT_COMPLETE`/`QUEST_ALREADY_CLAIMED` 409, `DAILY_QUESTS_DISABLED` 503) ; `GET /welcome`, `POST /welcome/claim` (`WELCOME_GIFT_DISABLED` 503) ; `GET /wishlist`, `POST /wishlist`, `DELETE /wishlist/:category/:refCode`, `GET /wishlist/matches` (`WISHLIST_INVALID_CATEGORY` 422, `WISHLIST_REFERENCE_NOT_FOUND` 404, `WISHLIST_LIMIT_REACHED` 409) ; `GET /completion/rewards`, `POST /completion/rewards/claim` (`COMPLETION_REWARDS_DISABLED` 503) ; `GET /referral/milestones` (sans modifier `GET /referral`). Toutes les progressions, réclamations, soldes et notifications sont décidés côté serveur ; le client ne fait qu'afficher l'état reçu et invalider ses requêtes après une mutation.
-- **Découverte sans compte (P0.5).** `GET /api/v1/guest/state` rend l'état invité et pose le cookie HttpOnly signé `hexamap_guest_claim` (72 h) ; `POST /api/v1/guest/claim` réclame les cartes d'un invité pour le compte enregistré connecté (codes `GUEST_SESSION_NOT_FOUND` 404, `GUEST_ALREADY_CLAIMED` 409, `GUEST_NOT_REGISTERED` 403). `POST /api/v1/tickets` route un invité vers le quota `GUEST_TICKET_LIMIT_REACHED` 409 et le TTL, sans charge. Le middleware `middleware/auth.ts` refuse toute autre route protégée à un invité avec `403 GUEST_REGISTRATION_REQUIRED` (« Créez un compte pour accéder à cette salle. »), sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les routes Better Auth.
+- **Découverte sans compte (P0.5).** `GET /api/v1/guest/state` rend l'état invité et pose le cookie HttpOnly signé `hexamap_guest_claim` (72 h) ; `GET /api/v1/guest/ticket` rend `{ ticket: MaskedTicket | null }` en 200 pour l'invité (évite le 404 de `/tickets/current` sur l'écran de découverte) ; `POST /api/v1/guest/claim` réclame les cartes d'un invité pour le compte enregistré connecté (codes `GUEST_SESSION_NOT_FOUND` 404, `GUEST_ALREADY_CLAIMED` 409, `GUEST_NOT_REGISTERED` 403). `POST /api/v1/tickets` route un invité vers le quota `GUEST_TICKET_LIMIT_REACHED` 409 et le TTL, sans charge. Le middleware `middleware/auth.ts` refuse toute autre route protégée à un invité avec `403 GUEST_REGISTRATION_REQUIRED` (« Créez un compte pour accéder à cette salle. »), sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les routes Better Auth.
 - **Le dictionnaire du référentiel n'est qu'un outil de développement.** `routes/dictionary.ts` expose trois lectures paginées sous le groupe protégé : `GET /api/v1/dictionary/search`, `GET /api/v1/dictionary/:category/:refCode` et `GET /api/v1/dictionary/:category/:refCode/links`. Elles ne servent que la page `/dictionnaire`, dont le `beforeLoad` jette `notFound()` hors de Vite : aucune surface publique. Une entité absente répond `404 { code: 'ENTITY_NOT_FOUND' }` ; les listes restent bornées (25 par défaut, 50 au plus) et le total est compté côté serveur. Les liens acceptent un filtre `q` (nom, code INSEE ou code postal selon la catégorie), appliqué au total comme à la page.
 
 ### 4.3 Base de données — Kysely
@@ -366,17 +366,22 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Les libellés réutilisables sont centralisés dans `apps/web/src/content/`. Pas de dépendance i18n.
 - **La découverte sans compte (P0.5) a sa propre surface.** `/decouverte` est publique et
   rendue hors du rail et de la barre d'onglets du cabinet ; la page d'accueil `/` ne porte plus
-  l'ancienne démonstration locale mais une entrée vers `/decouverte`. `useSessionState()` expose
-  aussi `isGuest` ; la coquille redirige un invité présent sur `/` ou qui tente une salle
-  classique vers `/decouverte`, et `/register` et `/login` ne redirigent plus un invité avant
-  qu'il ait choisi de créer un compte ou de se connecter. La page réutilise `ScratchCell`,
-  `RevealedCell` et le contrôleur impératif existants (aucun état React pour le Canvas) et lit
-  l'état invité, le ticket actif et les cartes via TanStack Query. Après inscription ou
-  connexion, `register.tsx`/`login.tsx` appellent `claimPendingGuestDiscovery` (après la
-  réclamation de parrainage éventuelle, avec erreur isolée et bouton « Réessayer la
-  récupération »), affichent « X cartes récupérées » puis naviguent vers `/releve` où le carnet
-  de bienvenue normal reste disponible. Un échec de récupération ne bloque jamais la session et
-  conserve le cookie de claim.
+  l'ancienne démonstration locale mais une entrée vers `/decouverte`, et son bouton « Ouvrir le
+  cabinet » mène à `/decouverte` pour un visiteur non connecté (ou `/releve` pour un compte
+  enregistré). `useSessionState()` expose aussi `isGuest` ; la coquille redirige un invité qui
+  tente une salle classique vers `/decouverte`, mais la vitrine `/` lui reste accessible (son
+  bouton « Continuer la découverte » ramène vers `/decouverte`), et `/register` et `/login` ne
+  redirigent plus un invité avant qu'il ait choisi de créer un compte ou de se connecter.
+  Arriver sur `/decouverte` sans session ouvre automatiquement la session Better Auth anonyme,
+  puis crée le premier ticket d'essai sans second clic ; les tickets suivants restent explicites.
+  La page réutilise `ScratchCell`, `RevealedCell` et le contrôleur impératif existants (aucun
+  état React pour le Canvas) et lit l'état invité, le ticket actif via
+  `GET /api/v1/guest/ticket` et les cartes via TanStack Query. Après inscription ou connexion,
+  `register.tsx`/`login.tsx` appellent `claimPendingGuestDiscovery` (après la réclamation de
+  parrainage éventuelle, avec erreur isolée et bouton « Réessayer la récupération »), affichent
+  « X cartes récupérées » puis naviguent vers `/releve` où le carnet de bienvenue normal reste
+  disponible. Un échec de récupération ne bloque jamais la session et conserve le cookie de
+  claim.
 - **Une requête de session en échec n'est pas une déconnexion.** `useSessionState()` distingue
   `loading` / `anonymous` / `authenticated` / `unavailable` ; seule une réponse **aboutie** sans
   utilisateur redirige vers Le Seuil. Dès la première tentative échouée, TanStack expose

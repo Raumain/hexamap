@@ -1438,6 +1438,8 @@ Clés `game_config` (lues par `readGuestDiscoveryConfig`, sans défaut silencieu
   `{ enabled, isGuest, ticketsCreated, ticketsRemaining, cardsCount, claimable }` et pose ou
   rafraîchit le cookie HttpOnly `hexamap_guest_claim` (HMAC-SHA256 dérivé de
   `BETTER_AUTH_SECRET` avec séparation de domaine, jeton `v1.<userId>.<exp>.<sig>`, 72 h).
+  `GET /api/v1/guest/ticket` rend `{ ticket: MaskedTicket | null }` en 200 pour un invité, sans
+  exposer le 404 `NO_ACTIVE_TICKET` de `/tickets/current` sur l'écran de découverte.
 - **Réclamation.** `POST /api/v1/guest/claim` (compte enregistré obligatoire) lit le cookie et
   appelle `claimGuest` dans une transaction : verrou des deux utilisateurs par id croissant,
   cible non invitée (`403 GUEST_NOT_REGISTERED`), refus si la cible ou l'invité a déjà une

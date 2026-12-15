@@ -6,9 +6,13 @@
 
 # Tâche en cours — P0.5 Découverte sans compte avec récupération des cartes
 
-Statut : **livrée sur la branche `feat/guest-discovery` (depuis `docs/plans-concurrence`),
-correctifs accueil + Rénovation validés (gate verte : 1 184 specs, 0 échec ; 2 perf ; E2E ciblé
-6/6), premier lot commité/poussé et PR #147 ouverte, correctifs non commités**. Migration
+Statut : **P0.5 fusionnée dans `docs/plans-concurrence` (PR #148), worktree supprimé ;
+ajustements directs sur `docs/plans-concurrence` validés (gate verte : 1 184 specs, 0 échec ;
+2 perf ; E2E ciblé 6/6) mais non commités**. CTA accueil « Ouvrir le cabinet » vers
+`/decouverte` hors session, session anonyme + premier ticket créés automatiquement sur
+`/decouverte`, ticket invité lu via `GET /api/v1/guest/ticket` (200 `{ ticket: null }`, plus de
+404 `/tickets/current` ni de message d'erreur avant grattage), vitrine `/` restée accessible
+aux invités (seules les salles classiques redirigent). Migration
 `0037_guest_discovery` (colonne `"user".isAnonymous`, tables
 `guest_discovery_state` et `guest_discovery_claims`, clés `GUEST_DISCOVERY_*`), session Better
 Auth anonyme avec pseudo réservé `Invite-`, quota de 2 tickets sans charges avec TTL 24 h,

@@ -7559,3 +7559,27 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   typecheck, madge, knip) ; E2E ciblé `decouverte` (3/3) et `welcome` (3/3) verts. Les correctifs
   de cette session restent non commités à la demande implicite de ne pas commiter sans accord.
 
+## P0.5 — ajustements directs sur `docs/plans-concurrence` (2026-12-15)
+
+- **Worktree** `hexamap-guest-discovery` supprimé après fusion de la PR #148 dans
+  `docs/plans-concurrence` ; modifications faites directement dans l'arbre principal.
+- **Accueil** : les boutons « Ouvrir le cabinet » (héros, L'Atlas, L'Atelier) mènent à
+  `/decouverte` pour un visiteur non connecté et à `/releve` pour un compte enregistré.
+- **Découverte sans second clic** : `/decouverte` ouvre automatiquement la session Better Auth
+  anonyme puis crée le premier ticket d'essai dès l'arrivée (aucun bouton « Essayer
+  gratuitement » en fonctionnement normal ; il ne reste qu'en secours après erreur).
+- **Erreur et 404** : le message « Une erreur est survenue. Réessayez » venait d'un
+  `ticketErrorMessage(null)` rendu inconditionnellement sous la grille — corrigé ; le 404 console
+  venait de `GET /tickets/current` sur un invité sans ticket actif. Ajout de
+  `GET /api/v1/guest/ticket` (200 `{ ticket: MaskedTicket | null }`), utilisé par la découverte
+  via `guestTicketQueryOptions` ; fini le 404 et le bruit console avant grattage.
+- **Vitrine accessible aux invités** : la redirection invité de `/` vers `/decouverte` a été
+  retirée ; seules les salles classiques redirigent. `/` affiche « Continuer la découverte » et
+  laisse revenir sur la vitrine.
+- **Tests/Docs** : spec `guest-discovery` couvre `guest/ticket`, E2E `welcome` vérifie
+  « Ouvrir le cabinet » → `/decouverte` → grille automatique, E2E `decouverte` vérifie le retour
+  sur `/` puis la reprise de la découverte et n'a plus de clic d'entrée ; docs `01`
+  §4.2/§4.5, `02` §4.22, `DESIGN_SYSTEM.md` §8.14/§8.14 bis/§9.2 alignées.
+- **Validation** : gate verte en 112 s (1 184 specs / 0 échec, 2 perf), E2E ciblé 6/6 verts.
+  Ajustements non commités (en attente de demande explicite).
+
