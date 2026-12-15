@@ -7,12 +7,12 @@
  * l’ouverture automatique de la modale.
  */
 
-export interface ReleaseNoteItem {
+interface ReleaseNoteItem {
   title: string;
   body: string;
 }
 
-export interface ReleaseNoteCta {
+interface ReleaseNoteCta {
   label: string;
   href: string;
 }
