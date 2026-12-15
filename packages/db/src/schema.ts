@@ -2,10 +2,10 @@ import type { Generated } from 'kysely';
 
 export type Rarity = 'COMMUNE' | 'INHABITUELLE' | 'RARE' | 'EPIQUE' | 'LEGENDAIRE' | 'MYTHIQUE';
 
-export type CardCategory = 'REGION' | 'DEPARTEMENT' | 'COMMUNE' | 'RUE';
+export type CardCategory = 'REGION' | 'DEPARTEMENT' | 'COMMUNE' | 'RUE' | 'MONUMENT';
 export type TicketStatus = 'ACTIVE' | 'EXHAUSTED' | 'EXPIRED';
 export type MarketStatus = 'OPEN' | 'SOLD' | 'CANCELLED';
-export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
+export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT' | 'BASE';
 
 /**
  * L'origine du score d'une carte possédée — orthogonal à `CardSource`.
@@ -269,7 +269,10 @@ export type NotificationKind =
   | 'DAILY_REWARD'
   | 'WISHLIST_MATCH'
   | 'COMPLETION_REWARD'
-  | 'REFERRAL_MILESTONE';
+  | 'REFERRAL_MILESTONE'
+  | 'AUCTION_WON'
+  | 'AUCTION_SOLD'
+  | 'DUEL_RECEIVED';
 
 export interface NotificationTable {
   id: Generated<string>;
@@ -462,6 +465,138 @@ export interface GuestDiscoveryClaimTable {
   created_at: Generated<Date>;
 }
 
+export type GeoDuelStatus = 'PENDING' | 'COMPLETED' | 'DECLINED' | 'EXPIRED';
+
+/** Contrat `0038` — tentative quotidienne unique par joueur et par jour. */
+export interface GeoChallengeAttemptTable {
+  user_id: string;
+  challenge_date: string;
+  score: number;
+  reward_ecus: Generated<number>;
+  completed_at: Generated<Date>;
+}
+
+/** Contrat `0038` — duel asynchrone : même seed et mêmes questions pour les deux joueurs. */
+export interface GeoDuelTable {
+  id: Generated<string>;
+  challenger_id: string;
+  opponent_id: string;
+  seed: string;
+  status: GeoDuelStatus;
+  challenger_score: number;
+  opponent_score: number | null;
+  created_at: Generated<Date>;
+  expires_at: Date;
+  responded_at: Date | null;
+  completed_at: Date | null;
+  challenger_answers: unknown;
+  opponent_answers: unknown;
+}
+
+export type CircleMemberRole = 'OWNER' | 'MEMBER';
+
+/** Contrat `0039` — un cercle de cartographes identifié par un code court unique. */
+export interface CircleTable {
+  id: Generated<string>;
+  name: string;
+  emblem: string;
+  invite_code: string;
+  owner_id: string;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0039` — appartenance unique d'un joueur à un cercle. */
+export interface CircleMemberTable {
+  circle_id: string;
+  user_id: string;
+  role: CircleMemberRole;
+  joined_at: Generated<Date>;
+}
+
+export type CircleWeeklyClaimTier = 'ECLAIREUR' | 'EXPLORATEUR' | 'MAITRE';
+
+/** Contrat `0039` — réclamation hebdomadaire unique par membre, semaine et palier. */
+export interface CircleWeeklyClaimTable {
+  circle_id: string;
+  week_start: string;
+  user_id: string;
+  tier: CircleWeeklyClaimTier;
+  claimed_at: Generated<Date>;
+}
+
+export type AuctionStatus = 'OPEN' | 'SOLD' | 'CANCELLED' | 'EXPIRED';
+
+/** Contrat `0040` — une enchère encadrée sur une carte du vendeur. */
+export interface MarketAuctionTable {
+  id: Generated<string>;
+  seller_id: string;
+  user_card_id: string;
+  start_price: number;
+  min_increment: number;
+  current_price: number | null;
+  current_bidder_id: string | null;
+  current_bid_id: string | null;
+  status: AuctionStatus;
+  ends_at: Date;
+  created_at: Generated<Date>;
+  winner_id: string | null;
+  final_price: number | null;
+  settled_at: Date | null;
+}
+
+/** Contrat `0040` — une mise sur une enchère. */
+export interface MarketBidTable {
+  id: Generated<string>;
+  auction_id: string;
+  bidder_id: string;
+  amount: number;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0041` — une fonte de doublons consommée par un joueur. */
+export interface DuplicateMeltEventTable {
+  id: Generated<string>;
+  user_id: string;
+  rarity: string;
+  cards_consumed: number;
+  charges_granted: number;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0042` — le référentiel des 24 monuments du Patrimoine (§4.27). */
+export interface RefMonumentTable {
+  code: string;
+  nom: string;
+  code_departement: string;
+  code_region: string;
+  description: string;
+  rarete: Rarity;
+  score_base: number;
+  edition: string | null;
+  image_url: string | null;
+  image_credit: string | null;
+  available_from: Date | null;
+  available_to: Date | null;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0042` — les fragments de patrimoine accumulés par un joueur. */
+export interface UserPatrimoineTable {
+  user_id: string;
+  fragments: Generated<number>;
+  updated_at: Generated<Date>;
+}
+
+export type PatrimoineFragmentSource = 'QUESTS' | 'CHALLENGE';
+
+/** Contrat `0042` — un fragment unique par joueur, jour et source. */
+export interface UserPatrimoineGrantTable {
+  user_id: string;
+  day: string;
+  source: PatrimoineFragmentSource;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -506,4 +641,15 @@ export interface Database {
   referral_milestones: ReferralMilestoneTable;
   guest_discovery_state: GuestDiscoveryStateTable;
   guest_discovery_claims: GuestDiscoveryClaimTable;
+  geo_challenge_attempts: GeoChallengeAttemptTable;
+  geo_duels: GeoDuelTable;
+  circles: CircleTable;
+  circle_members: CircleMemberTable;
+  circle_weekly_claims: CircleWeeklyClaimTable;
+  market_auctions: MarketAuctionTable;
+  market_bids: MarketBidTable;
+  duplicate_melt_events: DuplicateMeltEventTable;
+  ref_monuments: RefMonumentTable;
+  user_patrimoine: UserPatrimoineTable;
+  user_patrimoine_grants: UserPatrimoineGrantTable;
 }
