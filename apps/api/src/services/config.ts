@@ -164,3 +164,177 @@ export async function readReferralConfig(exec: Executor): Promise<ReferralConfig
     claimWindowMs: requireNumber(values.get('REFERRAL_CLAIM_WINDOW_MS')),
   };
 }
+
+/** Le barème des quêtes quotidiennes (`.docs/02-database.md` §4.17). */
+export interface DailyQuestsConfig {
+  questsEnabled: boolean;
+  rewardEcus: number;
+  allBonusEcus: number;
+  streakEnabled: boolean;
+  streakBonusCharges: number;
+}
+
+const DAILY_QUEST_KEYS = [
+  'DAILY_QUESTS_ENABLED',
+  'DAILY_QUEST_REWARD_ECUS',
+  'DAILY_QUEST_ALL_BONUS_ECUS',
+  'DAILY_STREAK_ENABLED',
+  'DAILY_STREAK_BONUS_CHARGES',
+];
+
+/** Lit le barème des quêtes. Aucune valeur par défaut, aucun cache. */
+export async function readDailyQuestsConfig(exec: Executor): Promise<DailyQuestsConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', DAILY_QUEST_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    questsEnabled: requireBoolean(values.get('DAILY_QUESTS_ENABLED')),
+    rewardEcus: requireNumber(values.get('DAILY_QUEST_REWARD_ECUS')),
+    allBonusEcus: requireNumber(values.get('DAILY_QUEST_ALL_BONUS_ECUS')),
+    streakEnabled: requireBoolean(values.get('DAILY_STREAK_ENABLED')),
+    streakBonusCharges: requireNumber(values.get('DAILY_STREAK_BONUS_CHARGES')),
+  };
+}
+
+/** Le carnet de bienvenue (`.docs/02-database.md` §4.18). */
+export interface WelcomeConfig {
+  enabled: boolean;
+  ecus: number;
+  bonusCharges: number;
+}
+
+const WELCOME_KEYS = ['WELCOME_GIFT_ENABLED', 'WELCOME_GIFT_ECUS', 'WELCOME_GIFT_BONUS_CHARGES'];
+
+/** Lit le carnet de bienvenue. Aucune valeur par défaut, aucun cache. */
+export async function readWelcomeConfig(exec: Executor): Promise<WelcomeConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', WELCOME_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('WELCOME_GIFT_ENABLED')),
+    ecus: requireNumber(values.get('WELCOME_GIFT_ECUS')),
+    bonusCharges: requireNumber(values.get('WELCOME_GIFT_BONUS_CHARGES')),
+  };
+}
+
+/** Les souhaits et leurs alertes (`.docs/02-database.md` §4.19). */
+export interface WishlistConfig {
+  max: number;
+  alertsEnabled: boolean;
+}
+
+const WISHLIST_KEYS = ['WISHLIST_MAX', 'WISHLIST_ALERTS_ENABLED'];
+
+/** Lit le plafond et l'interrupteur des souhaits. Aucune valeur par défaut. */
+export async function readWishlistConfig(exec: Executor): Promise<WishlistConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', WISHLIST_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    max: requireNumber(values.get('WISHLIST_MAX')),
+    alertsEnabled: requireBoolean(values.get('WISHLIST_ALERTS_ENABLED')),
+  };
+}
+
+/** Récompenses de complétion département/région (`.docs/02-database.md` §4.20). */
+export interface CompletionRewardsConfig {
+  enabled: boolean;
+  departmentEcus: number;
+  regionEcus: number;
+}
+
+const COMPLETION_KEYS = [
+  'COMPLETION_REWARDS_ENABLED',
+  'COMPLETION_DEPARTMENT_ECUS',
+  'COMPLETION_REGION_ECUS',
+];
+
+/** Lit l'interrupteur et les montants de complétion. Aucune valeur par défaut. */
+export async function readCompletionRewardsConfig(
+  exec: Executor,
+): Promise<CompletionRewardsConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', COMPLETION_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('COMPLETION_REWARDS_ENABLED')),
+    departmentEcus: requireNumber(values.get('COMPLETION_DEPARTMENT_ECUS')),
+    regionEcus: requireNumber(values.get('COMPLETION_REGION_ECUS')),
+  };
+}
+
+/** Découverte sans compte (`.docs/02-database.md` §4.22). */
+export interface GuestDiscoveryConfig {
+  enabled: boolean;
+  tickets: number;
+  ticketTtlHours: number;
+}
+
+const GUEST_DISCOVERY_KEYS = [
+  'GUEST_DISCOVERY_ENABLED',
+  'GUEST_DISCOVERY_TICKETS',
+  'GUEST_DISCOVERY_TICKET_TTL_HOURS',
+];
+
+/** Lit l'interrupteur, le quota et le TTL des tickets invités. Aucun défaut. */
+export async function readGuestDiscoveryConfig(exec: Executor): Promise<GuestDiscoveryConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', GUEST_DISCOVERY_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('GUEST_DISCOVERY_ENABLED')),
+    tickets: requireNumber(values.get('GUEST_DISCOVERY_TICKETS')),
+    ticketTtlHours: requireNumber(values.get('GUEST_DISCOVERY_TICKET_TTL_HOURS')),
+  };
+}
+
+/** Parrainage progressif (`.docs/02-database.md` §4.21). */
+export interface ReferralMilestonesConfig {
+  enabled: boolean;
+  tableauEcus: number;
+  streakCharges: number;
+}
+
+const REFERRAL_MILESTONE_KEYS = [
+  'REFERRAL_MILESTONES_ENABLED',
+  'REFERRAL_MILESTONE_TABLEAU_ECUS',
+  'REFERRAL_MILESTONE_STREAK_CHARGES',
+];
+
+/** Lit le barème des paliers de parrainage. Aucune valeur par défaut. */
+export async function readReferralMilestonesConfig(
+  exec: Executor,
+): Promise<ReferralMilestonesConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', REFERRAL_MILESTONE_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('REFERRAL_MILESTONES_ENABLED')),
+    tableauEcus: requireNumber(values.get('REFERRAL_MILESTONE_TABLEAU_ECUS')),
+    streakCharges: requireNumber(values.get('REFERRAL_MILESTONE_STREAK_CHARGES')),
+  };
+}

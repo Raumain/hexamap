@@ -2,7 +2,7 @@
 
 > **Source de vérité produit et technique.**
 > À lire avant toute implémentation. En cas de contradiction avec un autre document, ce fichier gagne.
-> Dernière mise à jour : 2026-11-19.
+> Dernière mise à jour : 2026-12-15.
 
 ---
 
@@ -171,7 +171,7 @@ Règles d'implémentation (Phase 8) :
 - Composition secrète :
   - **1 Pépite** : carte garantie Rare → Mythique.
   - **2 Lieux jumelés** : cartes Inhabituelle/Rare liées géographiquement à la Pépite.
-  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (+1 palier de rareté **et le gain de score du palier (§2.4)** à la prochaine carte découverte).
+  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (**aucune carte** : arme +1 palier de rareté **et le gain de score du palier (§2.4)** pour la prochaine carte découverte).
   - **10 Routes communales** : cartes Commune ou Inhabituelle.
 - **1 case standard est pré-grattée gratuitement** à l'ouverture, avec son panneau kilométrique.
 - Chaque case révélée affiche la distance de pas jusqu'à la Pépite : `|L1-L2| + |C1-C2|`.
@@ -193,6 +193,7 @@ Règles d'implémentation (Phase 8) :
 - **Une seule transaction, un seul verrou.** La dépense d'une charge, la génération du ticket et le tirage se font sous `SELECT … FOR UPDATE` sur la ligne de charges : deux requêtes parallèles ne peuvent pas dépenser la même dernière charge.
 - **Pas de sondage.** L'API rend `charges` et `nextChargeAt` (`null` au plafond) ; le client fait défiler le compte à rebours localement à partir de ces deux valeurs et se resynchronise à chaque mutation. `/charges` n'est pas appelé chaque minute, et le service worker ne met jamais un solde en cache.
 - **Un second seau, hors plafond et hors régénération.** `user_scratch_charges.bonus_charges` (contrat `0025`, §4.7 et §4.13 de `.docs/02-database.md`) porte les charges gagnées au Palmarès. Il n'est **jamais plafonné**, ne se régénère **jamais**, et une charge bonus se consomme **avant** une charge normale : six charges normales plus un gain de trois bonus font neuf grattages. `nextChargeAt` ne décrit que le seau normal ; le bonus n'a aucun compte à rebours. Un carnet `charges = 0` avec `bonus_charges > 0` peut encore gratter, donc La Sonnette ne sonne pas : `user_scratch_charges_empty_idx` n'indexe que `charges = 0 and bonus_charges = 0`.
+- **Découverte sans compte (P0.5).** Un visiteur peut ouvrir une session Better Auth anonyme et gratter au plus `GUEST_DISCOVERY_TICKETS = 2` tickets d'essai, sans consommer de charge, avec une expiration `GUEST_DISCOVERY_TICKET_TTL_HOURS = 24` et sans recevoir aucune quête, récompense, notification, secret ni Cadastre. Les cartes obtenues sont transférées au compte créé ou joint par `POST /api/v1/guest/claim`, puis le compte invité est supprimé (`.docs/02-database.md` §4.22).
 
 ### 2.7 Rareté inversée des rues
 
@@ -203,7 +204,7 @@ Les petits villages ont souvent des noms de rues uniques (`N = 1`, 3 000 pts), t
 La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affichage** : la colonne reste `currency`, le grand-livre reste `currency_ledger`, et le renommer n'exige aucune migration.
 
 - **Un compte neuf démarre à 0 écu.** Le solde ne monte que par une ligne de `currency_ledger`, jamais par une écriture directe sur `user.currency`.
-- **Les robinets sont bornés.** Les médailles (V1) et le Palmarès compétitif (phase 44) sont ouverts ; l'achat contre de l'argent réel (La Boutique) est **fermé** — `SHOP_ENABLED = false` et la CGV a été retirée (journal du 2026-11-26). Il n'existe **aucun bonus quotidien** : un robinet à taux fixe se règle mal et ne se révoque pas.
+- **Les robinets sont bornés.** Les médailles (V1) et le Palmarès compétitif (phase 44) sont ouverts ; l'achat contre de l'argent réel (La Boutique) est **fermé** — `SHOP_ENABLED = false` et la CGV a été retirée (journal du 2026-11-26). **Les bonus quotidiens sont interdits hors missions et série encadrées par `game_config` ; chaque robinet est plafonné et révocable sans redéploiement.** Cinq missions quotidiennes (`SCRATCH_TICKETS` 3 à 10 tickets grattés, `FIND_LEGENDAIRE` 1 légendaire, `FIND_EPIQUES` 1 à 3 épiques, `SAVE_ONE_TABLEAU` 1 tableau, `CRAFT_CARDS` 1 à 3 fontes ; 5 écus chacune, +10 écus quand toutes sont réclamées) et une série de jours (`DAILY_STREAK_ENABLED`, 1 charge bonus au 7e jour consécutif) sont réglées par `DAILY_*` et coupables par interrupteur ; la journée est la date civile d'`Europe/Paris`, et les cibles variables sont tirées de façon déterministe par jour dans leurs bornes (`dailyQuestTarget`). Le carnet de bienvenue (`WELCOME_GIFT_*`, 100 écus + 2 charges une seule fois), les souhaits (`WISHLIST_*`), les récompenses de complétion (`COMPLETION_*`, 50/250 écus hors catalogue des médailles) et les paliers de parrainage (`REFERRAL_MILESTONE_*`) suivent la même règle : serveur autoritaire, montants en `game_config`, idempotence portée par une clé primaire ou un grand-livre unique.
 - **Le robinet des médailles est fini.** Chaque prime est unique et versée une seule fois, ce qui borne l'inflation. C'est la différence structurelle avec une prime récurrente.
 - **Idempotence.** Une prime s'écrit `currency_ledger.reason = 'ACHIEVEMENT:<key>'` dans la transaction qui insère `user_achievements (user_id, achievement_key)` ; la clé primaire composite fait qu'un rejeu ne paie pas. `MARKET_BUY` et `MARKET_SELL` restent les deux autres motifs existants.
 - **Le catalogue vit dans `packages/shared`**, pas en base : clé, famille, seuil, montant. Il est verrouillé par `packages/spec`, aucune prime ne se modifie depuis un écran d'administration. Budget d'ouverture : **6 480 écus** au total, dont **2 920** pour la seule famille « collection ».
@@ -333,6 +334,8 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Les erreurs ont un code stable (anglais) et un message français.
 - Les appels directs à `auth.api.*` ne doivent pas être utilisés pour des mutations sans vérification d'origine/CSRF.
 - Les transactions critiques (grattage, achat) utilisent une transaction Kysely et un verrou `FOR UPDATE`.
+- **Les routes P0 d'activation et de rétention** vivent sous le groupe protégé `/api/v1`, avec session obligatoire, schémas TypeBox fermés et messages français : `GET /quests/daily`, `POST /quests/daily/:key/claim` (codes `QUEST_UNKNOWN` 405, `QUEST_NOT_COMPLETE`/`QUEST_ALREADY_CLAIMED` 409, `DAILY_QUESTS_DISABLED` 503) ; `GET /welcome`, `POST /welcome/claim` (`WELCOME_GIFT_DISABLED` 503) ; `GET /wishlist`, `POST /wishlist`, `DELETE /wishlist/:category/:refCode`, `GET /wishlist/matches` (`WISHLIST_INVALID_CATEGORY` 422, `WISHLIST_REFERENCE_NOT_FOUND` 404, `WISHLIST_LIMIT_REACHED` 409) ; `GET /completion/rewards`, `POST /completion/rewards/claim` (`COMPLETION_REWARDS_DISABLED` 503) ; `GET /referral/milestones` (sans modifier `GET /referral`). Toutes les progressions, réclamations, soldes et notifications sont décidés côté serveur ; le client ne fait qu'afficher l'état reçu et invalider ses requêtes après une mutation.
+- **Découverte sans compte (P0.5).** `GET /api/v1/guest/state` rend l'état invité et pose le cookie HttpOnly signé `hexamap_guest_claim` (72 h) ; `GET /api/v1/guest/ticket` rend `{ ticket: MaskedTicket | null }` en 200 pour l'invité (évite le 404 de `/tickets/current` sur l'écran de découverte) ; `POST /api/v1/guest/claim` réclame les cartes d'un invité pour le compte enregistré connecté (codes `GUEST_SESSION_NOT_FOUND` 404, `GUEST_ALREADY_CLAIMED` 409, `GUEST_NOT_REGISTERED` 403). `POST /api/v1/tickets` route un invité vers le quota `GUEST_TICKET_LIMIT_REACHED` 409 et le TTL, sans charge. Le middleware `middleware/auth.ts` refuse toute autre route protégée à un invité avec `403 GUEST_REGISTRATION_REQUIRED` (« Créez un compte pour accéder à cette salle. »), sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les routes Better Auth.
 - **Le dictionnaire du référentiel n'est qu'un outil de développement.** `routes/dictionary.ts` expose trois lectures paginées sous le groupe protégé : `GET /api/v1/dictionary/search`, `GET /api/v1/dictionary/:category/:refCode` et `GET /api/v1/dictionary/:category/:refCode/links`. Elles ne servent que la page `/dictionnaire`, dont le `beforeLoad` jette `notFound()` hors de Vite : aucune surface publique. Une entité absente répond `404 { code: 'ENTITY_NOT_FOUND' }` ; les listes restent bornées (25 par défaut, 50 au plus) et le total est compté côté serveur. Les liens acceptent un filtre `q` (nom, code INSEE ou code postal selon la catégorie), appliqué au total comme à la page.
 
 ### 4.3 Base de données — Kysely
@@ -351,6 +354,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Montage : `app.mount(auth.handler)`, basePath `/api/auth`.
 - Utiliser les cookies `HttpOnly`, `Secure` en production, `SameSite=Lax`, et une liste `trustedOrigins` explicite.
 - Les champs personnalisés `pseudo` et `currency` sont déclarés dans la configuration Better Auth.
+- **Découverte sans compte (P0.5).** Le plugin `anonymous` de Better Auth crée un utilisateur `isAnonymous = true` (colonne `"user".isAnonymous`, migration `0037`). Le hook `databaseHooks.user.create.before` attribue à un invité un pseudo valide et unique préfixé `Invite-` ; ce préfixe est refusé aux inscriptions normales. `disableDeleteAnonymousUser: true` empêche Better Auth de supprimer l'invité au lien de compte avant que `claimGuest` n'ait transféré ses cartes. La création de session anonyme est plafonnée par IP (`/sign-in/anonymous`, 30 par minute) ; les invités sans activité depuis 72 h sont purgés par un planificateur horaire (jamais monté par `app.ts`). Le cookie de réclamation est signé HMAC-SHA256 avec `BETTER_AUTH_SECRET` et une séparation de domaine dédiée.
 
 ### 4.5 Frontend — React / TanStack
 
@@ -360,6 +364,24 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Le navigateur ne parle qu'à l'origine du web.** Le client Eden est initialisé sur `window.location.origin` (`treaty(window.location.origin)`) : les requêtes partent vers `<origine>/api/...`, donc sur le même host et le même port que le front, quelle que soit l'adresse d'accès (localhost ou IP LAN). **Ne jamais passer une chaîne vide** : Eden la préfixe par `https://` et produit `https://api/v1/health`, où `api` devient le nom de domaine. En dev, **Vite relaye `/api` vers l'API Docker** (`server.proxy` → `API_INTERNAL_URL`, par défaut `http://api:3000`). Aucune URL absolue `localhost:3000` ne doit fuiter côté navigateur. En production, il n'y a plus de proxy : **l'API sert elle-même le SPA** sur la même origine, donc `/api/...` reste un chemin relatif au même host et au même port (voir §6.1).
 - Les composants sont en français, accessibles (rôles, labels, `aria-live`), et stylés avec Tailwind.
 - Les libellés réutilisables sont centralisés dans `apps/web/src/content/`. Pas de dépendance i18n.
+- **La découverte sans compte (P0.5) a sa propre surface.** `/decouverte` est publique et
+  rendue hors du rail et de la barre d'onglets du cabinet ; la page d'accueil `/` ne porte plus
+  l'ancienne démonstration locale mais une entrée vers `/decouverte`, et son bouton « Ouvrir le
+  cabinet » mène à `/decouverte` pour un visiteur non connecté (ou `/releve` pour un compte
+  enregistré). `useSessionState()` expose aussi `isGuest` ; la coquille redirige un invité qui
+  tente une salle classique vers `/decouverte`, mais la vitrine `/` lui reste accessible (son
+  bouton « Continuer la découverte » ramène vers `/decouverte`), et `/register` et `/login` ne
+  redirigent plus un invité avant qu'il ait choisi de créer un compte ou de se connecter.
+  Arriver sur `/decouverte` sans session ouvre automatiquement la session Better Auth anonyme,
+  puis crée le premier ticket d'essai sans second clic ; les tickets suivants restent explicites.
+  La page réutilise `ScratchCell`, `RevealedCell` et le contrôleur impératif existants (aucun
+  état React pour le Canvas) et lit l'état invité, le ticket actif via
+  `GET /api/v1/guest/ticket` et les cartes via TanStack Query. Après inscription ou connexion,
+  `register.tsx`/`login.tsx` appellent `claimPendingGuestDiscovery` (après la réclamation de
+  parrainage éventuelle, avec erreur isolée et bouton « Réessayer la récupération »), affichent
+  « X cartes récupérées » puis naviguent vers `/releve` où le carnet de bienvenue normal reste
+  disponible. Un échec de récupération ne bloque jamais la session et conserve le cookie de
+  claim.
 - **Une requête de session en échec n'est pas une déconnexion.** `useSessionState()` distingue
   `loading` / `anonymous` / `authenticated` / `unavailable` ; seule une réponse **aboutie** sans
   utilisateur redirige vers Le Seuil. Dès la première tentative échouée, TanStack expose
@@ -655,6 +677,7 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   une réponse non-2xx. Servir la coquille précachée en premier figeait les routes au build
   précédent (TanStack Router rendait sa 404, un `F5` ne suffisait plus) : l'API sert un HTML par
   URL, en `no-cache`, qui doit être lu.
+- **Le Guichet reçoit aussi les avis P0.** Les kinds `DAILY_REWARD` (bonus complet des quêtes et palier `STREAK_7`, famille `REWARD`), `WISHLIST_MATCH` (annonce correspondant à un souhait, famille `MARKET`), `COMPLETION_REWARD` (récompense département/région, famille `REWARD`) et `REFERRAL_MILESTONE` (palier progressif de parrainage, famille `REWARD`) sont émis dans la transaction métier via `emitNotification`, avec clé d'idempotence `<kind>:<référence>`. La Sonnette ne pousse toujours que le retour d'une charge : ces avis restent dans Le Guichet.
 - **La Sonnette ne pousse qu'un événement : le retour d'une charge.** `push` affiche le corps
   français reçu et `notificationclick` focalise l'onglet existant de la même origine ou en ouvre
   un. Aucun autre événement — vente, médaille, offre de troc — n'est poussé : ceux-là restent

@@ -12,6 +12,7 @@ import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { CURRENCY, listingsCountLabel, MARKET } from '../content/market';
 import { CATEGORY_LABELS } from '../content/tickets';
+import { WISHLIST_ROOM } from '../content/wishlist';
 import { accountProfileQueryKey } from '../lib/account';
 import { collectionQueryKey } from '../lib/collection';
 import type { MarketFilters, MarketListing } from '../lib/market';
@@ -26,6 +27,7 @@ import { secretsQueryKey, type UnlockedSecret } from '../lib/secrets';
 import { sessionQueryKey, useSessionState } from '../lib/session';
 import { tableauxListQueryKey } from '../lib/tableaux';
 import { collectionStatsQueryKey } from '../lib/tickets';
+import { isWished, wishlistQueryOptions } from '../lib/wishlist';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
@@ -99,6 +101,7 @@ function MarketBody({ userId }: { userId: string }) {
   };
 
   const listingsQuery = useQuery(marketListingsQueryOptions(filters));
+  const wishlistQuery = useQuery(wishlistQueryOptions());
 
   const buyMutation = useMutation({
     mutationFn: buyListing,
@@ -234,6 +237,11 @@ function MarketBody({ userId }: { userId: string }) {
             key={listing.id}
             listing={listing}
             isOwn={listing.seller.id === userId}
+            wished={isWished(
+              wishlistQuery.data?.items,
+              listing.card.category,
+              listing.card.refCode,
+            )}
             buyPending={buyMutation.isPending && buyMutation.variables === listing.id}
             onBuy={(trigger) => {
               buyMutation.reset();
@@ -302,11 +310,12 @@ function FilterSelect({ id, label, value, onChange, options }: FilterSelectProps
 interface ListingCardProps {
   listing: MarketListing;
   isOwn: boolean;
+  wished: boolean;
   buyPending: boolean;
   onBuy: (trigger: HTMLButtonElement) => void;
 }
 
-function ListingCard({ listing, isOwn, buyPending, onBuy }: ListingCardProps) {
+function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardProps) {
   return (
     <li className="group flex flex-col rounded-sheet border border-veil bg-cabinet-raised p-4 transition-colors duration-150 hover:border-brass/40">
       <div className="flex gap-4">
@@ -334,8 +343,13 @@ function ListingCard({ listing, isOwn, buyPending, onBuy }: ListingCardProps) {
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
             {CATEGORY_LABELS[listing.card.category]} · {listing.card.refCode}
           </p>
-          <div className="mt-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <RarityBadge rarity={listing.card.rarity} />
+            {wished ? (
+              <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass">
+                {WISHLIST_ROOM.marketBadge}
+              </span>
+            ) : null}
           </div>
           <p className="mt-2 font-mono text-[10px] tabular-nums text-vellum/60">
             {MARKET.scoreLabel} · {scoreFormatter.format(listing.card.score)}

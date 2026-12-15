@@ -443,6 +443,7 @@ async function chargerTableauxCandidats(exec: Executor, playerId: string) {
     .select([
       'id',
       'name',
+      'score',
       'region_card_id',
       'departement_card_id',
       'commune_card_id',
@@ -662,23 +663,18 @@ function meilleurTableau(
     // le multiplicateur, donc un tableau complet gagne toujours.
     const geography = geographieDeSelection(selection, referentiels);
 
-    const evaluation = evaluateTableau(
-      {
-        region: selection.region?.score ?? 0,
-        departement: selection.departement?.score ?? 0,
-        commune: selection.commune?.score ?? 0,
-        rue: selection.rue?.score ?? 0,
-      },
+    const alignment = evaluateTableau(
+      { region: 0, departement: 0, commune: 0, rue: 0 },
       geography,
-    );
+    ).alignment;
 
-    if (!best || evaluation.total > best.score) {
+    if (!best || tableau.score > best.score) {
       best = {
         id: tableau.id,
         name: tableau.name,
-        score: evaluation.total,
-        multiplier: evaluation.alignment.multiplier,
-        links: evaluation.alignment.links,
+        score: tableau.score,
+        multiplier: alignment.multiplier,
+        links: alignment.links,
       };
     }
   }

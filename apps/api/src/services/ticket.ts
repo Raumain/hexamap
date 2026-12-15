@@ -1,5 +1,6 @@
 import type { CardCategory, CardKind, Rarity, TicketStatus } from '@hexamap/db';
 import type { Category } from '@hexamap/shared';
+import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import {
   cardNomKey,
@@ -12,6 +13,7 @@ import {
   weightedCategory,
   weightedRarity,
 } from './draw';
+import { recordCardRarityQuest } from './quests';
 import { type Rng, shuffle } from './rng';
 import { evaluateCadastre } from './secrets';
 
@@ -148,6 +150,7 @@ export async function insertUserCard(
   card: TicketCardRef,
   score: number,
   kind: CardKind,
+  options: { skipRewards?: boolean } = {},
 ): Promise<string> {
   const row = await exec
     .insertInto('user_cards')
@@ -161,6 +164,9 @@ export async function insertUserCard(
     })
     .returning('id')
     .executeTakeFirstOrThrow();
+  if (!options.skipRewards) {
+    await recordCardRarityQuest(exec, userId, card.rarity);
+  }
   return row.id;
 }
 
@@ -603,7 +609,9 @@ export async function generateTicket(
   exec: Executor,
   userId: string,
   rng: Rng = Math.random,
+  options: { expiresAt?: Date | null } = {},
 ): Promise<{ ticketId: string }> {
+  const isGuest = await isGuestAccount(exec, userId);
   const treasureCategory = weightedCategory(rng);
   const treasureRarity = weightedRarity(rng, TREASURE_RARITIES);
   const treasure = await drawCard(exec, treasureCategory, treasureRarity, rng);
@@ -655,7 +663,7 @@ export async function generateTicket(
       treasure_index: treasureIndex,
       scrapes_remaining: 4,
       renovation_pending: false,
-      expires_at: null,
+      expires_at: options.expiresAt ?? null,
     })
     .execute();
 
@@ -670,7 +678,9 @@ export async function generateTicket(
     cell.card.ref_code,
     cell.card.rarity,
   );
-  const cardId = await insertUserCard(exec, userId, cell.card, meta.score, meta.kind);
+  const cardId = await insertUserCard(exec, userId, cell.card, meta.score, meta.kind, {
+    skipRewards: isGuest,
+  });
   await exec
     .insertInto('ticket_reveals')
     .values({
@@ -687,8 +697,10 @@ export async function generateTicket(
     .execute();
 
   // Le ticket offre une carte dès sa création : le Cadastre s'évalue ici aussi,
-  // dans la transaction d'achat du ticket.
-  await evaluateCadastre(exec, userId);
+  // dans la transaction d'achat du ticket. Un invité ne reçoit aucun secret.
+  if (!isGuest) {
+    await evaluateCadastre(exec, userId);
+  }
 
   return { ticketId };
 }

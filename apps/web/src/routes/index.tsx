@@ -4,6 +4,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { HexSeal } from '../components/layout/hex-seal';
 import { Card } from '../components/ui/Card';
 import { RaritySeal } from '../components/ui/rarity-seal';
+import { DECOUVERTE } from '../content/decouverte';
 import { HOME_PAGE } from '../content/home';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
 import { useSessionState } from '../lib/session';
@@ -61,7 +62,8 @@ function HomeHeader() {
 
 function Hero() {
   const sessionState = useSessionState();
-  const alreadyIn = sessionState.status === 'authenticated';
+  const alreadyIn = sessionState.status === 'authenticated' && !sessionState.isGuest;
+  const guestIn = sessionState.status === 'authenticated' && sessionState.isGuest;
 
   return (
     <section className="relative overflow-hidden border-b border-veil/60">
@@ -82,12 +84,16 @@ function Hero() {
             {/* Un joueur déjà entré n'a plus rien à faire ici : la vitrine le
                 ramène au Relevé. Pendant le chargement ou sur une session
                 indisponible, on garde l'invitation — pas de flash. */}
-            {alreadyIn ? (
+            {guestIn ? (
+              <Link to="/decouverte" className={PRIMARY_CTA}>
+                {HOME_PAGE.guestCta}
+              </Link>
+            ) : alreadyIn ? (
               <Link to="/releve" viewTransition className={PRIMARY_CTA}>
                 {HOME_PAGE.resumeCta}
               </Link>
             ) : (
-              <Link to="/register" className={PRIMARY_CTA}>
+              <Link to="/decouverte" className={PRIMARY_CTA}>
                 {HOME_PAGE.primaryCta}
               </Link>
             )}
@@ -117,6 +123,51 @@ function Hero() {
             </div>
           ))}
         </div>
+      </div>
+    </section>
+  );
+}
+
+function DecouverteEntry() {
+  return (
+    <section
+      aria-labelledby="decouverte-entry-title"
+      className="gutter-safe mx-auto w-full max-w-6xl border-b border-veil/60 py-16 md:py-20"
+    >
+      <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+        <div>
+          <p className="salon-eyebrow">{DECOUVERTE.eyebrow}</p>
+          <h2
+            id="decouverte-entry-title"
+            className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl"
+          >
+            {DECOUVERTE.title}
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-vellum/65">
+            {DECOUVERTE.intro}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/decouverte" className={PRIMARY_CTA}>
+              {DECOUVERTE.startCta}
+            </Link>
+          </div>
+        </div>
+
+        <ul className="self-start space-y-3 rounded-sheet border border-veil bg-cabinet-sunk p-5">
+          {DECOUVERTE.entryHighlights.map((highlight) => (
+            <li
+              key={highlight.title}
+              className="flex items-baseline gap-3 text-sm leading-relaxed text-vellum/70"
+            >
+              <span aria-hidden="true" className="font-mono text-brass">
+                ✓
+              </span>
+              <span>
+                <span className="font-medium text-vellum">{highlight.title}.</span> {highlight.body}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -190,7 +241,15 @@ function Categories() {
   );
 }
 
+function useCabinetEntryTarget(): '/releve' | '/decouverte' {
+  const sessionState = useSessionState();
+  return sessionState.status === 'authenticated' && !sessionState.isGuest
+    ? '/releve'
+    : '/decouverte';
+}
+
 function Atlas() {
+  const cabinetTarget = useCabinetEntryTarget();
   return (
     <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
       <div className="grid gap-10 lg:grid-cols-2">
@@ -204,7 +263,7 @@ function Atlas() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/register" className={PRIMARY_CTA}>
+            <Link to={cabinetTarget} className={PRIMARY_CTA}>
               {HOME_PAGE.atlasCta}
             </Link>
             <Link
@@ -311,6 +370,7 @@ function Palmares() {
 }
 
 function Atelier() {
+  const cabinetTarget = useCabinetEntryTarget();
   return (
     <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
       <div className="grid gap-10 lg:grid-cols-2">
@@ -324,7 +384,7 @@ function Atelier() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/register" className={PRIMARY_CTA}>
+            <Link to={cabinetTarget} className={PRIMARY_CTA}>
               {HOME_PAGE.atelierCta}
             </Link>
           </div>
@@ -456,6 +516,7 @@ function HomePage() {
       <HomeHeader />
       <main className="enter-salon">
         <Hero />
+        <DecouverteEntry />
         <Gesture />
         <Categories />
         <Atlas />

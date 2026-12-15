@@ -4,6 +4,7 @@ import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useId, useState } from 'react';
 import { AccountSection } from '../components/account/account-section';
 import { ReferralSection } from '../components/account/referral-section';
+import { ReleaseNotesSection } from '../components/account/release-notes-section';
 import { SecretsSection } from '../components/account/secrets-section';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
@@ -103,6 +104,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
         <AccountSection title={PUSH_ROOM.title} description={PUSH_ROOM.description}>
           <PushOptin />
         </AccountSection>
+        <ReleaseNotesSection />
         <ExportSection />
         {deletionOpen && confirmationPseudo.length > 0 ? (
           <DangerSection pseudo={confirmationPseudo} />

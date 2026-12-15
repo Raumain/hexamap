@@ -196,7 +196,9 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
 /** Annonce polie : le changement de filtre n'est jamais silencieux pour un lecteur d'écran. */
 function liveMessageOf(filter: GuichetFilter, count: number): string {
   if (count > 0) return GUICHIET.countLabel(count);
-  return filter === 'all' ? GUICHIET.emptyTitle : emptyFilterLabel(filter);
+  if (filter === 'all') return GUICHIET.emptyTitle;
+  const label = filter === 'unread' ? GUICHIET.filters.unread : GUICHIET.families[filter];
+  return GUICHIET.emptyFilter.announce(label);
 }
 
 /** Les branches de la liste : chargement, erreur, état vide, seaux, pagination. */
@@ -404,6 +406,11 @@ function NotificationRow({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
+        {item.kind === 'WISHLIST_MATCH' ? (
+          <Link to="/market" className={SECONDARY_ACTION}>
+            {GUICHIET.actions.viewMarket}
+          </Link>
+        ) : null}
         {playerId ? (
           <Link
             to="/players/$playerId"
@@ -547,6 +554,13 @@ function describeNotification(item: NotificationItem): string {
         stringField(payload, 'cardName'),
         rarityLabelOf(payload.rarity),
       );
+    case 'WISHLIST_MATCH':
+      return GUICHIET.descriptions.WISHLIST_MATCH(
+        stringField(payload, 'cardName'),
+        rarityLabelOf(payload.rarity),
+        numberField(payload, 'price'),
+        stringField(payload, 'sellerPseudo'),
+      );
     case 'TRADE_OFFER':
       return GUICHIET.descriptions.TRADE_OFFER(
         stringField(payload, 'pseudo') ?? GUICHIET.unknownPseudo,
@@ -565,8 +579,27 @@ function describeNotification(item: NotificationItem): string {
         numberField(payload, 'ecus') ?? 0,
         numberField(payload, 'bonusCharges') ?? 0,
       );
+    case 'DAILY_REWARD':
+      return GUICHIET.descriptions.DAILY_REWARD(
+        stringField(payload, 'reward'),
+        numberField(payload, 'ecus'),
+        numberField(payload, 'bonusCharges'),
+      );
+    case 'COMPLETION_REWARD':
+      return GUICHIET.descriptions.COMPLETION_REWARD(
+        stringField(payload, 'kind'),
+        stringField(payload, 'nom'),
+        numberField(payload, 'ecus'),
+      );
+    case 'REFERRAL_MILESTONE':
+      return GUICHIET.descriptions.REFERRAL_MILESTONE(
+        stringField(payload, 'pseudo') ?? GUICHIET.unknownPseudo,
+        stringField(payload, 'label') ?? GUICHIET.unknownMilestone,
+        numberField(payload, 'ecus'),
+        numberField(payload, 'bonusCharges'),
+      );
     default:
-      return GUICHIET.descriptions[item.kind];
+      return GUICHIET.descriptions.unknown;
   }
 }
 

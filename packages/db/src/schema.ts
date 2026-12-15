@@ -29,6 +29,8 @@ export interface UserTable {
   currency: number | null;
   /** Écrit à la création de session ; sert au secret `REVENANT` (`0027_secrets`). */
   last_seen_at: Date | null;
+  /** Plugin Better Auth `anonymous` (`0037`) : compte invité sans inscription. */
+  isAnonymous: Generated<boolean>;
 }
 
 export interface SessionTable {
@@ -263,7 +265,11 @@ export type NotificationKind =
   | 'TRADE_ACCEPTED'
   | 'TRADE_DECLINED'
   | 'TRADE_EXPIRED'
-  | 'REFERRAL_REWARDED';
+  | 'REFERRAL_REWARDED'
+  | 'DAILY_REWARD'
+  | 'WISHLIST_MATCH'
+  | 'COMPLETION_REWARD'
+  | 'REFERRAL_MILESTONE';
 
 export interface NotificationTable {
   id: Generated<string>;
@@ -384,6 +390,78 @@ export interface PalmaresThemeTable {
   created_at: Generated<Date>;
 }
 
+/** Contrat `0032` — progression des quêtes quotidiennes par joueur et par jour. */
+export interface UserDailyQuestTable {
+  user_id: string;
+  day: string;
+  quest_key: string;
+  progress: Generated<number>;
+  claimed_at: Date | null;
+}
+
+/** Contrat `0032` — bonus unique de la journée : toutes les quêtes ou palier de série. */
+export interface UserDailyBonusTable {
+  user_id: string;
+  day: string;
+  bonus_kind: 'ALL_QUESTS' | 'STREAK_7';
+  claimed_at: Generated<Date>;
+}
+
+/** Contrat `0032` — série courante et record d'un joueur. */
+export interface UserDailyStreakTable {
+  user_id: string;
+  current_streak: Generated<number>;
+  best_streak: Generated<number>;
+  last_active_day: string | null;
+  updated_at: Generated<Date>;
+}
+
+/** Contrat `0033` — le carnet de bienvenue, réclamé une seule fois par compte. */
+export interface UserWelcomeGrantTable {
+  user_id: string;
+  granted_at: Generated<Date>;
+}
+
+/** Contrat `0034` — les références souhaitées par un joueur (plafond `WISHLIST_MAX`). */
+export interface WantedCardTable {
+  user_id: string;
+  category: string;
+  ref_code: string;
+  created_at: Generated<Date>;
+}
+
+/** Contrat `0035` — les récompenses de complétion réclamées, une fois par nature et code. */
+export interface CompletionRewardTable {
+  user_id: string;
+  kind: 'DEPARTEMENT' | 'REGION';
+  code: string;
+  reward_ecus: number;
+  claimed_at: Generated<Date>;
+}
+
+/** Contrat `0036` — les paliers de parrainage atteints, uniques par filleul. */
+export interface ReferralMilestoneTable {
+  referred_id: string;
+  milestone: 'FIRST_TABLEAU' | 'STREAK_7';
+  awarded_at: Generated<Date>;
+}
+
+/** Contrat `0037` — état et quota d'un compte invité de la découverte. */
+export interface GuestDiscoveryStateTable {
+  user_id: string;
+  tickets_created: Generated<number>;
+  created_at: Generated<Date>;
+  last_seen_at: Generated<Date>;
+}
+
+/** Contrat `0037` — trace unique d'une récupération de cartes invitées. */
+export interface GuestDiscoveryClaimTable {
+  guest_user_id: string;
+  target_user_id: string;
+  cards_transferred: number;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -419,4 +497,13 @@ export interface Database {
   user_secrets: UserSecretTable;
   ref_chroniques: RefChroniqueTable;
   palmares_themes: PalmaresThemeTable;
+  user_daily_quests: UserDailyQuestTable;
+  user_daily_bonuses: UserDailyBonusTable;
+  user_daily_streaks: UserDailyStreakTable;
+  user_welcome_grants: UserWelcomeGrantTable;
+  wanted_cards: WantedCardTable;
+  completion_rewards: CompletionRewardTable;
+  referral_milestones: ReferralMilestoneTable;
+  guest_discovery_state: GuestDiscoveryStateTable;
+  guest_discovery_claims: GuestDiscoveryClaimTable;
 }

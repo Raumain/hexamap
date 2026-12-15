@@ -711,6 +711,53 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     if (contour !== null) await expectContourReveal(cookie, ticket.id, contour, contourPath);
   });
 
+  it('GDD §2.6 — une case RENOVATION arme le palier suivant sans offrir de carte', async () => {
+    const { cookie, userId } = await signUp();
+    const ticket = await createTicket(cookie);
+
+    const row = await db
+      .selectFrom('tickets')
+      .select('grid')
+      .where('id', '=', ticket.id)
+      .executeTakeFirstOrThrow();
+    const grid = row.grid as Array<{ kind: string }>;
+    const renovationIndex = grid.findIndex((cell) => cell.kind === 'RENOVATION');
+    expect(renovationIndex).toBeGreaterThanOrEqual(0);
+
+    const cardsBefore = await db
+      .selectFrom('user_cards')
+      .select(db.fn.countAll().as('total'))
+      .where('user_id', '=', userId)
+      .executeTakeFirstOrThrow();
+
+    const res = await scratch(cookie, ticket.id, renovationIndex);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScratchBody;
+
+    expect(body.effects).toContain('RENOVATION_PENDING');
+    expect(body.effects).not.toContain('CARD_ADDED');
+    expect(body.ticket.renovationPending).toBe(true);
+    const revealed = body.revealed.find((cell) => cell.index === renovationIndex);
+    expect(revealed?.kind).toBe('RENOVATION');
+    expect(revealed?.card).toBeNull();
+
+    const cardsAfter = await db
+      .selectFrom('user_cards')
+      .select(db.fn.countAll().as('total'))
+      .where('user_id', '=', userId)
+      .executeTakeFirstOrThrow();
+    expect(Number(cardsAfter.total)).toBe(Number(cardsBefore.total));
+
+    const revealRow = await db
+      .selectFrom('ticket_reveals')
+      .select(['card_user_id', 'card_ref_code'])
+      .where('ticket_id', '=', ticket.id)
+      .where('cell_index', '=', renovationIndex)
+      .executeTakeFirstOrThrow();
+    expect(revealRow.card_user_id).toBeNull();
+    expect(revealRow.card_ref_code).toBeNull();
+  });
+
   it('Plan §5.6 — regratter la même case renvoie 409 CELL_ALREADY_REVEALED sans décrémenter', async () => {
     const { cookie } = await signUp();
     const ticket = await createTicket(cookie);

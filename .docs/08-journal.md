@@ -7341,3 +7341,245 @@ La vérité vit dans `packages/shared/src/secrets.ts`, `packages/spec/src/secret
 - Vérification : gate Docker verte (1 114 specs, 0 échec, 76 fichiers, 2 perf ; 31 migrations ;
   `docs:index` régénéré) ; navigateur (Playwright, image officielle) : thème généré, clavier,
   état vide. Aucun commit ni PR (règle 8).
+
+## Cartes archivées depuis `03-active-task.md` (2026-12-14)
+
+# Tâche en cours — Thème de la semaine au Palmarès
+
+Statut : **phases 0-5 livrées, gate verte (1 114 specs), navigateur vérifié**, branche
+`feat/palmares-theme`. Onglet « Le Thème » (`?period=theme`), thème hebdo (`0031`) ; podium
++15 écus +1 charge/place, badge `THEME`. Vérité : `.docs/sessions/palmares-theme/plan.md`.
+
+---
+
+# Tâche en cours — Corps de page rendu côté serveur
+
+Statut : **phases 0-2 livrées, gate verte (1 078 specs)** ; navigateur à vérifier. Branche
+`feat/seo-corps` : l'API rend le `<body>` des pages fixes et géographiques (cache dix minutes ;
+échec base ⇒ pas de corps), l'injecte dans `#root`, et l'ETag porte l'empreinte du document.
+Vérité : `.docs/sessions/seo-corps/plan.md`.
+
+---
+
+# Tâche en cours — Dictionnaire local des cartes
+
+Statut : **implémentée, gate verte**. Page de développement `/dictionnaire` : recherche et
+liste paginées des 4 catégories, détail avec rareté de base, rénovations, fusions et liens
+géographiques paginés et filtrables (`q`). Hors navigation, `notFound()` hors Vite. Vérité :
+`packages/shared/src/dictionary.ts`, `apps/api/src/routes/dictionary.ts`,
+`apps/web/src/routes/dictionnaire.index.tsx`, `dictionnaire_.$category.$refCode.tsx`.
+
+---
+
+# Tâche en cours — Accès aux règles depuis le cabinet
+
+Statut : **implémentée, gate verte (1 043 specs), navigateur en attente**. `RULES_NAV` pose
+« Les règles du jeu » → `/` comme repère (pied du rail desktop, feuille « Plus », icône 44 px de
+l'en-tête mobile). La page `/` offre « Reprendre la partie » → `/releve`, sinon « Ouvrir le
+cabinet » → `/register`. Vérité : `nav-items.ts`, `sidebar.tsx`, `more-sheet.tsx`,
+`app-shell.tsx`, `routes/index.tsx`.
+
+---
+
+# Tâche en cours — Palmarès du jour : instantané de révélation
+
+Statut : **implémentée, gate verte, navigation en attente**. Branche `feat/palmares-jour-instantane` :
+le jour lit l'instantané figé de `ticket_reveals` (migration `0030_ticket_reveals_card_snapshot`),
+`PalmaresCard.cardId` nullable n'ouvre `CardLink` que s'il existe. Vérité : `.docs/02-database.md`
+§4.13, `apps/api/src/services/palmares.ts`, `packages/spec/src/palmares*.spec.ts`.
+
+---
+
+# Tâche en cours — Exemplaires : meilleur score, vente explicite, origine du score
+
+Statut : **implémentée, gate verte, navigateur en attente**. Branche `feat/exemplaires-origine`.
+Le représentant d'un groupe est le **meilleur score** (égalité → plus récent ; sans score → plus
+récent) ; la vente choisit un exemplaire **explicitement**. Colonne `user_cards.kind`
+(`BASE`/`RENOVATED`/`CRAFT`/`UNKNOWN`), immuable, préservée à la revente ; migration `0029`.
+Vérité : `packages/shared/src/exemplaires.ts`, `.docs/02-database.md` §4.2 ; specs
+`exemplaires*.spec.ts`, `card-kind*.spec.ts`.
+
+---
+
+# Tâche en cours — Chronique du lieu
+
+Statut : **implémentée, PR ouverte, import régions + départements terminé, communes à relancer**.
+
+Chaque fiche de région, de département et de commune reçoit un court récit de lieu : un résumé
+d'article Wikipédia FR de 600 caractères au plus, coupé à la dernière phrase complète, et jusqu'à
+trois repères chiffrés (superficie, altitude, gentilé) venus de Wikidata. Le texte est importé une
+fois, stocké dans `ref_chroniques`, exposé par l'API sur la fiche de carte et rendu dans un bloc
+dédié sous le Cartel. Aucun appel externe ne part du runtime.
+
+- **Décisions** : Wikipédia FR sous **CC BY-SA 4.0**, crédit et lien obligatoires (`source_url`) ;
+  repères Wikidata sous **CC0**. Périmètre **18 régions / 101 départements / 34 869 communes** ;
+  les rues ne comptent pas. Le bloc est dédié, sous le Cartel, jamais mêlé à la gravure ni au
+  blason.
+- **Vérité** : `.docs/02-database.md` §4.16, `scripts/import/src/chroniques.ts`,
+  `packages/spec/src/chroniques.spec.ts`.
+
+---
+
+---
+
+## P0 — Activation et rétention immédiate (2026-12-14)
+
+- Branche `feat/p0-activation-retention`, créée depuis `docs/plans-concurrence` ; aucun commit,
+  push ni PR (règle 8). Les sept sous-phases du plan P0 sont livrées.
+- **Filet de sécurité** : `loadTableauScores`, `services/profile.ts` et les métriques
+  d'achèvements lisent `tableaux.score` figé ; `GET /tableaux/preview` continue d'évaluer la
+  composition courante. Spec rouge puis verte `packages/spec/src/tableau-score.spec.ts`.
+  Points ouverts 3 et 4 de `03-active-task.md` clos (comptes supprimés, suppression de compte
+  attestée livrée).
+- **Quêtes et série (`0032`)** : 3 tables + 5 clés `DAILY_*`, `packages/shared/src/quests.ts`
+  (jour Paris, série, palier 7), `services/quests.ts` (progression plafonnée, réclamation
+  atomique/idempotente, bonus `ALL_QUESTS`, série unique par jour, `STREAK_7`), routes
+  `/quests/daily` et `/quests/daily/:key/claim`, événements branchés sur le grattage
+  (`SCRATCH_TWO`), l'insertion de carte (`COLLECT_THREE`) et l'enregistrement de tableau
+  (`SAVE_ONE_TABLEAU`), kind `DAILY_REWARD`. Écran `/quetes`, accès et compteur dans Le Relevé,
+  salle secondaire rail/feuille mobile.
+- **Bienvenue et ticket d'essai (`0033`)** : `user_welcome_grants` + 3 clés `WELCOME_GIFT_*`,
+  `GET /welcome` et `POST /welcome/claim` explicites/idempotents sous concurrence, ledger
+  `WELCOME_GIFT:<userId>` et `creditBonusCharges`. Modale accessible sur `/releve`
+  (`Récupérer`/`Plus tard`, focus trap, Échap, sessionStorage), ticket d'essai DOM 4×4
+  déterministe sur `/` (4 cases révélables, 3 cartes, aucun appel API), contenu centralisé.
+- **Souhaits et alertes (`0034`)** : `wanted_cards` + index + `WISHLIST_MAX`/`WISHLIST_ALERTS_ENABLED`,
+  CRUD `/wishlist` borné à 20 et idempotent, `GET /wishlist/matches` (amis acceptés, au moins
+  2 copies libres hors verrou/annonce/troc), notification `WISHLIST_MATCH` à la création d'une
+  annonce OPEN (hors vendeur et blocages, lien `/market`), écran `/souhaits`, bouton fiche
+  carte, badge Comptoir, affichage Guichet. `/ref` odonyme non numérique renvoie 404, jamais 500.
+- **Complétion (`0035`)** : `completion_rewards` + `COMPLETION_*`, calcul par communes
+  distinctes (départements puis régions comme l'Atlas), `GET/POST /completion/rewards(/claim)`
+  idempotent, 50/250 écus, notification `COMPLETION_REWARD`, section `/atlas` (`details` replié
+  pour l'historique). Catalogue des médailles et `ACHIEVEMENT_PAYOUT_TOTAL = 6480` intacts.
+- **Parrainage progressif (`0036`)** : `referral_milestones` + `REFERRAL_MILESTONE_*`, paliers
+  `FIRST_TABLEAU` (100 écus) et `STREAK_7` (1 charge bonus) uniquement pour un filleul qualifié
+  **et** rémunéré (pas de contournement du plafond), déclencheurs hors transaction tableau et
+  dans la série de quêtes, notification `REFERRAL_MILESTONE`, `GET /referral/milestones` sans
+  changer `GET /referral`, bloc « Progression de vos filleuls » dans `/compte`.
+- **Documentation** : `.docs/01-architecture.md` §2.8 (règle amendée), §4.2 (routes P0), §4.10
+  (kinds) ; `.docs/02-database.md` §4.1 (16 clés) et §4.17 à §4.21 ; `DESIGN_SYSTEM.md`
+  §8.12 à §8.17 et §9.1 ; `INDEX.md` régénéré ; cartes closes archivées dans `08`.
+- **Spécifications** : `tableau-score`, `quests`, `quests-api`, `welcome`, `wishlist`,
+  `completion-rewards`, `referral-milestones` (49 cas ajoutés). E2E : `quetes`, `welcome`,
+  `wishlist`, `completion-rewards` + extensions `referral`. Les specs existantes ajustées à la
+  copie/au contrat courants sans relâcher leurs assertions (libellés Atlas/Charges/Troc/Deuxième
+  compte, modale de bienvenue dans le parcours critique, `details` du Guichet, sémantique de
+  couronne S/S-1 du Palmarès, rareté de la carte badgée).
+- **Validation Docker** : `bun run gate` verte (1 167 specs, 0 échec, 83 fichiers, perf
+  p95 23,1 ms ; 62 s) ; `docker compose --profile tools run --rm dev bun run ci:check` vert
+  (6/6, p95 22,7 ms) ; migrations `0032` à `0036` supprimées puis rejouées deux fois sur une
+  base neuve (`hexamap_replay`, 36 migrations) sans erreur ni doublon ; suite E2E complète sur
+  base neuve : 215 tests, 214 verts + 1 flaky (`welcome` « Plus tard ») rejoué vert.
+- **Navigateur** : parcours P0 vérifié sur le banc E2E (`/`, `/register`, `/releve`, `/quetes`,
+  `/souhaits`, `/atlas`, `/compte`, `/palmares?period=theme|day`, `/collection`, `/atelier`) ;
+  aucun débordement horizontal à 390 px sur `/releve`, `/quetes`, `/souhaits`, `/atlas`,
+  `/compte` ; aucune erreur console. Vivier « navigateur en attente » contrôlé : Palmarès thème
+  (onglet sélectionné), corps SSR (`<main data-seo-body>` sur `/`), dictionnaire (dev Vite
+  `/dictionnaire`, compte de vérification supprimé ensuite), accès aux règles (lien rail vers
+  `/`), instantané du jour (classement du jour rendu), exemplaires (libellés dans Le Cadastre),
+  Atelier (salle chargée). Aucun appel externe runtime dans les nouveaux écrans.
+- **Points restants** : rien de bloquant pour P0 ; aucun commit/push/PR demandé.
+
+## Quêtes quotidiennes — cinq missions et cibles bornées (2026-12-15)
+
+- Catalogue remplacé par cinq quêtes : `SCRATCH_TICKETS` (3 à 10 tickets distincts grattés),
+  `FIND_LEGENDAIRE` (1 légendaire), `FIND_EPIQUES` (1 à 3 épiques), `SAVE_ONE_TABLEAU`
+  (1 tableau) et `CRAFT_CARDS` (1 à 3 fontes, soit 3 à 9 cartes consommées).
+- Les cibles variables sont tirées de façon déterministe par jour civil et par clé
+  (`dailyQuestTarget`, FNV-1a) dans les bornes du catalogue partagé : cible stable au
+  rechargement, identique pour tous les joueurs le même jour, renouvelée chaque jour ; aucun
+  risque de cible hors de portée. Aucune migration : `user_daily_quests` ne stocke que la
+  progression et la réclamation, la cible se déduit du jour.
+- Événements branchés : première case grattée d'un ticket (`SCRATCH_TICKETS`, une seule fois par
+  ticket même après une station ou un Belvédère), obtention d'une carte par rareté dans
+  `insertUserCard`, L'Atelier (`CRAFT_CARDS` + rareté produite), achat au Comptoir et troc
+  accepté (rareté reçue).
+- UI `/quetes` : libellés et descriptions accordés à la cible du jour (`content/quetes.ts`),
+  bonus complet « toutes les quêtes » ; specs `quests`, `quests-api` et E2E `quetes` mises à
+  jour, docs `01` §2.8, `02` §4.17 et `DESIGN_SYSTEM.md` §8.12 alignées.
+
+## P0.5 — Découverte sans compte avec récupération des cartes (2026-12-15)
+
+- **Base** : migration rejouable `0037_guest_discovery` (colonne Better Auth
+  `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés
+  `GUEST_DISCOVERY_ENABLED`/`TICKETS`/`TICKET_TTL_HOURS`), enregistrée dans `migrator.ts` et
+  typée dans `schema.ts` ; `.docs/02-database.md` §4.22.
+- **Session et garde-fous** : plugin Better Auth `anonymous` avec
+  `disableDeleteAnonymousUser` et pseudo généré `Invite-…` (préfixe refusé aux inscriptions
+  normales), cookie de réclamation HMAC HttpOnly `hexamap_guest_claim` (72 h), règle de rate
+  limit `/sign-in/anonymous` (30/min par IP), garde `GUEST_REGISTRATION_REQUIRED` (403) sur
+  toutes les routes protégées sauf tickets, guest, `GET /cards` et auth. Aucun crédit de quête,
+  série, réclamation, secret, Cadastre ni notification pour un invité (garde dans les services
+  internes). Tickets invités sans charge, quota 2 sous verrou, TTL 24 h ; `claimGuest`
+  transactionnel avec verrous ordonnés, idempotence et unicité de la cible, transfert des
+  `user_cards`, suppression de l'invité en cascade, aucun ticket transféré. Nettoyage horaire
+  des invités inactifs après 72 h.
+- **Front** : `/decouverte` publique hors coquille (`content/decouverte.ts`, `lib/guest.ts`,
+  `routes/decouverte.tsx`) réutilisant `ScratchCell`/`RevealedCell` sans état React de Canvas ;
+  compteur « X cartes à récupérer », cartes obtenues, CTA « Créer mon compte pour garder mes
+  cartes », états chargement/erreur/quota/ticket expiré/session expirée. Aperçu local de `/`
+  conservé avec CTA vers `/decouverte`. `useSessionState()` expose `isGuest` ; la coquille
+  redirige un invité des salles classiques vers `/decouverte` et le traite comme non connecté
+  pour le rail, la barre et la cloche. `register.tsx`/`login.tsx` appellent la réclamation
+  invité après le parrainage, affichent « X cartes récupérées », puis naviguent vers `/releve` ;
+  un échec conserve cookie/marqueur et propose « Réessayer la récupération ».
+- **Tests** : `packages/spec/src/guest-discovery.spec.ts` (12 cas : migration rejouable,
+  session/pseudo/cookie, quota sans charges, grattage + cartes, TTL/expiration, garde 403,
+  concurrence quota et claim, transfert/bienvenue/parrainage, idempotence et refus, nettoyage) ;
+  E2E `packages/e2e/tests/decouverte.spec.ts` (3 cas : deux tickets → inscription → cartes et
+  bienvenue ; compte existant avec cookie invité ; mobile 390 px/clavier/console) et
+  `welcome.spec.ts` ajusté au nouveau CTA.
+- **Documentation** : `01` §2.6/§4.2/§4.4/§4.5, `02` §3/§4.1/§4.18/§4.22, `DESIGN_SYSTEM.md`
+  §8.14/§8.14 bis/§9.2, `INDEX.md` régénéré ; plans P1 (0038–0042) et P2 (0043–0044)
+  renumérotés sans toucher aux décisions produit. Aucun commit/push/PR demandé.
+- **Validation Docker** : `bash scripts/gate.sh` verte en 104 s (semgrep, docs, biome, typecheck,
+  madge, knip, base 37 migrations, 1 186 specs / 0 échec, 2 perf / 0 échec) ;
+  `docker compose --profile tools run --rm dev bun run ci:check` vert (6/6, 1 186 specs, 2 perf) ;
+  E2E ciblé sur base neuve : `decouverte.spec.ts` + `welcome.spec.ts`, 6/6 verts ; miroir
+  `0037` appliqué aux deux bases neuves (test et banc E2E). La spec `guest-discovery` sème son
+  propre référentiel préfixé pour rester stable en exécution parallèle.
+
+## P0.5 — correctifs accueil et Rénovation (2026-12-15)
+
+- **Page d'accueil** : suppression de l'ancienne démonstration DOM locale (`components/demo-ticket.tsx`
+  et `packages/shared/src/demo-ticket.ts`) ; `/` porte désormais une entrée éditoriale
+  « Découverte sans compte » avec lien « Essayer gratuitement » vers `/decouverte`. Un invité
+  déjà en session sur `/` est redirigé vers `/decouverte` par `app-shell.tsx` ; la vitrine
+  anonyme reste inchangée pour les visiteurs sans session.
+- **Rénovation sans carte fantôme** : `routes/tickets.ts` distingue `revealRenovation` comme
+  `revealStation` ; une case RENOVATION écrit seulement `ticket_reveals` (`card_user_id = null`),
+  arme `renovation_pending` et émet `RENOVATION_PENDING`, sans insérer de `user_cards`, sans
+  `CARD_ADDED` et sans carte dans la liste des cartes obtenues/récupérées. Régression couverte
+  dans `tickets.spec.ts` ; `expectRenovationEffects` reste vert.
+- **Specs/E2E** : `welcome.spec.ts` (spec pure et E2E) alignés sur l'entrée `/decouverte` ;
+  `welcome` E2E vérifie l'absence de l'ancienne démo et de tout appel de jeu sur `/` ;
+  `decouverte.spec.ts` vérifie aussi la redirection d'un invité revenant sur `/`.
+- **Validation** : gate verte en 113 s (1 184 specs / 0 échec, 2 perf ; semgrep, docs, biome,
+  typecheck, madge, knip) ; E2E ciblé `decouverte` (3/3) et `welcome` (3/3) verts. Les correctifs
+  de cette session restent non commités à la demande implicite de ne pas commiter sans accord.
+
+## P0.5 — ajustements directs sur `docs/plans-concurrence` (2026-12-15)
+
+- **Worktree** `hexamap-guest-discovery` supprimé après fusion de la PR #148 dans
+  `docs/plans-concurrence` ; modifications faites directement dans l'arbre principal.
+- **Accueil** : les boutons « Ouvrir le cabinet » (héros, L'Atlas, L'Atelier) mènent à
+  `/decouverte` pour un visiteur non connecté et à `/releve` pour un compte enregistré.
+- **Découverte sans second clic** : `/decouverte` ouvre automatiquement la session Better Auth
+  anonyme puis crée le premier ticket d'essai dès l'arrivée (aucun bouton « Essayer
+  gratuitement » en fonctionnement normal ; il ne reste qu'en secours après erreur).
+- **Erreur et 404** : le message « Une erreur est survenue. Réessayez » venait d'un
+  `ticketErrorMessage(null)` rendu inconditionnellement sous la grille — corrigé ; le 404 console
+  venait de `GET /tickets/current` sur un invité sans ticket actif. Ajout de
+  `GET /api/v1/guest/ticket` (200 `{ ticket: MaskedTicket | null }`), utilisé par la découverte
+  via `guestTicketQueryOptions` ; fini le 404 et le bruit console avant grattage.
+- **Vitrine accessible aux invités** : la redirection invité de `/` vers `/decouverte` a été
+  retirée ; seules les salles classiques redirigent. `/` affiche « Continuer la découverte » et
+  laisse revenir sur la vitrine.
+- **Tests/Docs** : spec `guest-discovery` couvre `guest/ticket`, E2E `welcome` vérifie
+  « Ouvrir le cabinet » → `/decouverte` → grille automatique, E2E `decouverte` vérifie le retour
+  sur `/` puis la reprise de la découverte et n'a plus de clic d'entrée ; docs `01`
+  §4.2/§4.5, `02` §4.22, `DESIGN_SYSTEM.md` §8.14/§8.14 bis/§9.2 alignées.
+- **Validation** : gate verte en 112 s (1 184 specs / 0 échec, 2 perf), E2E ciblé 6/6 verts.
+  Ajustements non commités (en attente de demande explicite).
+

@@ -37,6 +37,43 @@ export function referralMonthlyCap(summary: ReferralSummary): number {
   return Math.max(0, summary.rewardedThisMonth + summary.remainingThisMonth);
 }
 
+type ReferralMilestoneKey = 'FIRST_TABLEAU' | 'STREAK_7';
+
+type ReferralMilestoneRewardKind = 'ECUS' | 'CHARGES';
+
+/** Un palier du parrainage progressif, tel que le serveur le décrit. */
+export interface ReferralMilestoneDefinition {
+  readonly key: ReferralMilestoneKey;
+  readonly label: string;
+  readonly description: string;
+  readonly rewardKind: ReferralMilestoneRewardKind;
+  readonly rewardAmount: number;
+}
+
+interface ReferralMilestoneState {
+  readonly key: ReferralMilestoneKey;
+  readonly reached: boolean;
+  readonly awardedAt: string | null;
+}
+
+/** La progression d’un filleul qualifié, palier par palier. */
+export interface ReferralMilestoneFollower {
+  readonly referredId: string;
+  readonly pseudo: string;
+  readonly milestones: readonly ReferralMilestoneState[];
+}
+
+/** La vue rendue par `GET /api/v1/referral/milestones`. */
+export interface ReferralMilestonesView {
+  readonly enabled: boolean;
+  readonly milestones: readonly ReferralMilestoneDefinition[];
+  readonly followers: readonly ReferralMilestoneFollower[];
+}
+
+function isMilestoneKey(value: string): value is ReferralMilestoneKey {
+  return value === 'FIRST_TABLEAU' || value === 'STREAK_7';
+}
+
 function storage(): Storage | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -102,17 +139,19 @@ export async function claimPendingReferral(): Promise<void> {
   }
 }
 
-function throwReferralError(value: unknown): never {
+function throwReferralError(value: unknown, fallback: string = REFERRAL_ROOM.error): never {
   // Eden renvoie `error` sous la forme `{ status, value }` ; l’extraction suit.
   if (typeof value === 'object' && value !== null && 'value' in value) {
     const body: unknown = value.value;
     if (isApiErrorValue(body)) throw new Error(body.message);
   }
   if (isApiErrorValue(value)) throw new Error(value.message);
-  throw new Error(REFERRAL_ROOM.error);
+  throw new Error(fallback);
 }
 
 const referralQueryKey = ['referral'] as const;
+
+const referralMilestonesQueryKey = ['referral', 'milestones'] as const;
 
 async function fetchReferral(): Promise<ReferralSummary> {
   const { data, error } = await api.api.v1.referral.get();
@@ -123,10 +162,90 @@ async function fetchReferral(): Promise<ReferralSummary> {
   throwReferralError(data);
 }
 
+function parseMilestones(
+  items: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly description: string;
+    readonly rewardKind: ReferralMilestoneRewardKind;
+    readonly rewardAmount: number;
+  }[],
+): ReferralMilestoneDefinition[] {
+  const definitions: ReferralMilestoneDefinition[] = [];
+  for (const item of items) {
+    if (!isMilestoneKey(item.key)) continue;
+    definitions.push({
+      key: item.key,
+      label: item.label,
+      description: item.description,
+      rewardKind: item.rewardKind,
+      rewardAmount: item.rewardAmount,
+    });
+  }
+  return definitions;
+}
+
+function parseFollowers(
+  items: readonly {
+    readonly referredId: string;
+    readonly pseudo: string;
+    readonly milestones: readonly {
+      readonly key: string;
+      readonly reached: boolean;
+      readonly awardedAt: string | null;
+    }[];
+  }[],
+): ReferralMilestoneFollower[] {
+  const followers: ReferralMilestoneFollower[] = [];
+  for (const follower of items) {
+    const states: ReferralMilestoneState[] = [];
+    for (const state of follower.milestones) {
+      if (!isMilestoneKey(state.key)) continue;
+      states.push({ key: state.key, reached: state.reached, awardedAt: state.awardedAt });
+    }
+    followers.push({
+      referredId: follower.referredId,
+      pseudo: follower.pseudo,
+      milestones: states,
+    });
+  }
+  return followers;
+}
+
+async function fetchReferralMilestones(): Promise<ReferralMilestonesView> {
+  const { data, error } = await api.api.v1.referral.milestones.get();
+  if (error) throwReferralError(error, REFERRAL_ROOM.milestones.error);
+  if (
+    data &&
+    typeof data === 'object' &&
+    'enabled' in data &&
+    'milestones' in data &&
+    'followers' in data &&
+    Array.isArray(data.milestones) &&
+    Array.isArray(data.followers)
+  ) {
+    return {
+      enabled: data.enabled,
+      milestones: parseMilestones(data.milestones),
+      followers: parseFollowers(data.followers),
+    };
+  }
+  throwReferralError(data, REFERRAL_ROOM.milestones.error);
+}
+
 export function referralQueryOptions() {
   return queryOptions({
     queryKey: referralQueryKey,
     queryFn: fetchReferral,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function referralMilestonesQueryOptions() {
+  return queryOptions({
+    queryKey: referralMilestonesQueryKey,
+    queryFn: fetchReferralMilestones,
     staleTime: 60_000,
     retry: false,
   });

@@ -3,7 +3,9 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-12-09 (types Kysely remplacés par un renvoi à `schema.ts`).
+> Dernière mise à jour : 2026-12-15 (migration P0.5 `0037` : découverte sans compte,
+> `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés
+> `GUEST_DISCOVERY_*` ; migrations P0 `0032` à `0036` ; types Kysely dans `schema.ts`).
 
 ---
 
@@ -54,6 +56,12 @@
 | `user_secrets`, colonnes `user_profiles.title` et `"user".last_seen_at` | **Migrée** (2026-12-09) | `packages/db/migrations/0027_secrets.ts` |
 | Index `currency_ledger_referral_uniq`, clés `REFERRAL_*` dans `game_config` | **Migrée** (2026-12-04) | `packages/db/migrations/0026_referral.ts` |
 | `ref_chroniques` | **Migrée** (2026-12-10) | `packages/db/migrations/0028_chroniques.ts` |
+| `user_daily_quests`, `user_daily_bonuses`, `user_daily_streaks` | **Migrée** (2026-12-14) | `packages/db/migrations/0032_daily_quests.ts` |
+| `user_welcome_grants` | **Migrée** (2026-12-14) | `packages/db/migrations/0033_welcome_gift.ts` |
+| `wanted_cards` | **Migrée** (2026-12-14) | `packages/db/migrations/0034_wishlist.ts` |
+| `completion_rewards` | **Migrée** (2026-12-14) | `packages/db/migrations/0035_completion_rewards.ts` |
+| `referral_milestones` | **Migrée** (2026-12-14) | `packages/db/migrations/0036_referral_milestones.ts` |
+| Colonne `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés `GUEST_DISCOVERY_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0037_guest_discovery.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -84,7 +92,8 @@ create table "user" (
   "createdAt" timestamptz default CURRENT_TIMESTAMP not null,
   "updatedAt" timestamptz default CURRENT_TIMESTAMP not null,
   "pseudo" text,
-  "currency" integer
+  "currency" integer,
+  "isAnonymous" boolean not null default false
 );
 
 create table "session" (
@@ -127,6 +136,10 @@ create index "session_userId_idx" on "session" ("userId");
 create index "account_userId_idx" on "account" ("userId");
 create index "verification_identifier_idx" on "verification" ("identifier");
 ```
+
+La colonne `"isAnonymous"` est ajoutée par la migration `0037_guest_discovery` pour le plugin
+`anonymous` de Better Auth (`false` par défaut ; `true` pour un compte invité de la découverte,
+§4.22).
 
 La table `rateLimit` est créée par Better Auth uniquement quand
 `rateLimit: { storage: "database" }` est actif (sinon le rate limiting est en
@@ -184,6 +197,25 @@ un défaut silencieux dans le code) :
 | `REFERRAL_MIN_TICKETS` | number | `6` | Tickets distincts grattés exigés pour qualifier un filleul |
 | `REFERRAL_MONTHLY_CAP` | number | `10` | Filleuls rémunérés au plus par parrain et par mois UTC |
 | `REFERRAL_CLAIM_WINDOW_MS` | number | `604800000` | Délai après l'inscription pour réclamer une invitation (7 j) |
+| `DAILY_QUESTS_ENABLED` | boolean | `true` | Interrupteur des quêtes quotidiennes et de leurs réclamations |
+| `DAILY_QUEST_REWARD_ECUS` | number | `5` | Écus par quête quotidienne réclamée |
+| `DAILY_QUEST_ALL_BONUS_ECUS` | number | `10` | Écus du bonus quand toutes les quêtes sont réclamées |
+| `DAILY_STREAK_ENABLED` | boolean | `true` | Interrupteur de la série quotidienne |
+| `DAILY_STREAK_BONUS_CHARGES` | number | `1` | Charges bonus du palier de 7 jours de série |
+| `WELCOME_GIFT_ENABLED` | boolean | `true` | Interrupteur du carnet de bienvenue |
+| `WELCOME_GIFT_ECUS` | number | `100` | Écus du carnet de bienvenue |
+| `WELCOME_GIFT_BONUS_CHARGES` | number | `2` | Charges bonus du carnet de bienvenue |
+| `WISHLIST_MAX` | number | `20` | Plafond de références souhaitées par compte |
+| `WISHLIST_ALERTS_ENABLED` | boolean | `true` | Interrupteur des alertes marché des souhaits |
+| `COMPLETION_REWARDS_ENABLED` | boolean | `true` | Interrupteur des récompenses de complétion |
+| `COMPLETION_DEPARTMENT_ECUS` | number | `50` | Écus par département complété |
+| `COMPLETION_REGION_ECUS` | number | `250` | Écus par région complétée |
+| `REFERRAL_MILESTONES_ENABLED` | boolean | `true` | Interrupteur des paliers progressifs de parrainage |
+| `REFERRAL_MILESTONE_TABLEAU_ECUS` | number | `100` | Écus du palier `FIRST_TABLEAU` au parrain |
+| `REFERRAL_MILESTONE_STREAK_CHARGES` | number | `1` | Charge bonus du palier `STREAK_7` au parrain |
+| `GUEST_DISCOVERY_ENABLED` | boolean | `true` | Interrupteur de la découverte sans compte |
+| `GUEST_DISCOVERY_TICKETS` | number | `2` | Quota de tickets d'essai par compte invité |
+| `GUEST_DISCOVERY_TICKET_TTL_HOURS` | number | `24` | Durée de vie d'un ticket invité (heures) |
 
 Les onze clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
 de défaut silencieux dans le code. Leurs montants vivent ici et non dans `packages/shared` — le
@@ -196,6 +228,11 @@ Les six clés `REFERRAL_*` suivent la même règle : `readReferralConfig` lève
 `503 GAME_CONFIG_MISSING` si l'une manque. Leurs montants vivent ici et non dans
 `packages/shared`, et le plafond mensuel est un réglage de jeu, pas une constante : il se baisse
 sans migration si l'élevage de comptes devient un problème.
+
+Les seize clés P0 suivantes (`DAILY_*`, `WELCOME_GIFT_*`, `WISHLIST_*`, `COMPLETION_*`,
+`REFERRAL_MILESTONE_*`) sont semées par les migrations `0032` à `0036` et lues de la même façon
+stricte, sans défaut silencieux dans le code ; leur détail figure aux §4.17 à §4.21. Les trois
+clés `GUEST_DISCOVERY_*` sont semées par `0037` et lues par `readGuestDiscoveryConfig` (§4.22).
 
 `ACHIEVEMENT_PAYOUTS_ENABLED` existe pour un seul scénario : une faille de farming découverte
 en production. Le passer à `false` doit arrêter les primes **sans** retirer les médailles déjà
@@ -1111,6 +1148,314 @@ create table if not exists ref_chroniques (
 - **`faits` porte au plus trois entrées `{ label, valeur }`**, dans l'ordre fixe superficie →
   altitude → gentilé. Une propriété Wikidata absente ou nulle ne laisse aucune entrée : jamais de
   valeur « — ». Les unités sont formatées en français (`km²`, `m`, séparateurs `fr-FR`).
+
+### 4.17 Quêtes quotidiennes et série (migration `0032`)
+
+> **Statut : Migrée (2026-12-14).** `0032_daily_quests` applique ce DDL et sème les cinq clés
+> `DAILY_*` de `game_config`. Son `up` est rejouable (`if not exists`,
+> `on conflict (key) do nothing`).
+
+```sql
+create table if not exists user_daily_quests (
+  user_id text not null references "user" ("id") on delete cascade,
+  day date not null,
+  quest_key text not null,
+  progress integer not null default 0 check (progress >= 0),
+  claimed_at timestamptz null,
+  primary key (user_id, day, quest_key)
+);
+
+create table if not exists user_daily_bonuses (
+  user_id text not null references "user" ("id") on delete cascade,
+  day date not null,
+  bonus_kind text not null check (bonus_kind in ('ALL_QUESTS', 'STREAK_7')),
+  claimed_at timestamptz not null default now(),
+  primary key (user_id, day, bonus_kind)
+);
+
+create table if not exists user_daily_streaks (
+  user_id text primary key references "user" ("id") on delete cascade,
+  current_streak integer not null default 0 check (current_streak >= 0),
+  best_streak integer not null default 0 check (best_streak >= 0),
+  last_active_day date null,
+  updated_at timestamptz not null default now()
+);
+```
+
+Clés `game_config` (lues par `readDailyQuestsConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `DAILY_QUESTS_ENABLED` | boolean | `true` | Interrupteur des quêtes et réclamations |
+| `DAILY_QUEST_REWARD_ECUS` | number | `5` | Écus versés par quête réclamée |
+| `DAILY_QUEST_ALL_BONUS_ECUS` | number | `10` | Écus du bonus quand toutes les quêtes sont réclamées |
+| `DAILY_STREAK_ENABLED` | boolean | `true` | Interrupteur de la série et du palier |
+| `DAILY_STREAK_BONUS_CHARGES` | number | `1` | Charges bonus du palier de 7 jours |
+
+- **La journée est la date civile de `Europe/Paris`.** Cinq quêtes fermées : `SCRATCH_TICKETS`
+  (3 à 10 tickets distincts grattés — un ticket ne compte qu'une fois), `FIND_LEGENDAIRE`
+  (1 carte légendaire obtenue), `FIND_EPIQUES` (1 à 3 cartes épiques obtenues),
+  `SAVE_ONE_TABLEAU` (1 tableau enregistré) et `CRAFT_CARDS` (1 à 3 fontes à L'Atelier, soit
+  3 à 9 cartes consommées). Les cibles variables sont tirées de façon déterministe par jour
+  (`dailyQuestTarget(clé, jour)`), dans les bornes du catalogue partagé : mêmes cibles pour tous
+  les joueurs le même jour, jamais de cible impossible, stables au rechargement. La progression
+  est plafonnée à la cible et portée par la clé `(user_id, day, quest_key)`.
+- **La réclamation est explicite, atomique et idempotente.** La ligne `"user"` est verrouillée,
+  `claimed_at` n'est posé qu'une fois, `currency_ledger.reason` vaut
+  `DAILY_QUEST:<jour>:<clé>` et le solde `"user".currency` est mis à jour dans la même
+  transaction. Une quête incomplète répond `409 QUEST_NOT_COMPLETE`, une seconde réclamation
+  `409 QUEST_ALREADY_CLAIMED`, une clé inconnue `405 QUEST_UNKNOWN`, et l'interrupteur éteint
+  `503 DAILY_QUESTS_DISABLED` sans écriture.
+- **Le bonus complet est unique.** À la dernière des cinq réclamations du jour, l'insertion
+  `(user_id, day, 'ALL_QUESTS')` dans `user_daily_bonuses` accorde `DAILY_QUEST_ALL_BONUS_ECUS`
+  (raison `DAILY_BONUS:<jour>:ALL_QUESTS`) une seule fois, même sous rejeu.
+- **La série n'avance qu'une fois par jour.** `user_daily_streaks` porte la série courante, le
+  record et `last_active_day` ; le septième jour consécutif insère `(user_id, day, 'STREAK_7')`
+  dans `user_daily_bonuses`, crédite `DAILY_STREAK_BONUS_CHARGES` via
+  `creditBonusCharges` et émet une notification `DAILY_REWARD` (famille `REWARD`). La série se
+  remet à 1 après un jour manquant. Le couple unique `(user_id, day, bonus_kind)` interdit un
+  second crédit.
+- **Aucune écriture quand les quêtes sont éteintes.** `GET /api/v1/quests/daily` rend alors
+  `{ enabled: false, quests: [], streak: null }` ; les événements métier sont des no-ops et la
+  réclamation échoue en `503`.
+
+---
+
+### 4.18 Carnet de bienvenue (migration `0033`)
+
+> **Statut : Migrée (2026-12-14).** `0033_welcome_gift` applique ce DDL et sème les trois clés
+> `WELCOME_GIFT_*`. Son `up` est rejouable.
+
+```sql
+create table if not exists user_welcome_grants (
+  user_id text primary key references "user" ("id") on delete cascade,
+  granted_at timestamptz not null default now()
+);
+```
+
+Clés `game_config` (lues par `readWelcomeConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `WELCOME_GIFT_ENABLED` | boolean | `true` | Interrupteur du carnet |
+| `WELCOME_GIFT_ECUS` | number | `100` | Écus offerts au nouveau compte |
+| `WELCOME_GIFT_BONUS_CHARGES` | number | `2` | Charges bonus offertes |
+
+- **Réclamation explicite, jamais un crédit silencieux.** `GET /api/v1/welcome` rend
+  `{ enabled, eligible, ecus, bonusCharges }` ; `POST /api/v1/welcome/claim` insère la ligne
+  `user_welcome_grants` avec `on conflict (user_id) do nothing returning`, crédite le grand-livre
+  `WELCOME_GIFT:<userId>` et les charges bonus (`creditBonusCharges`) dans la même transaction
+  que le verrou utilisateur. Un second appel ou deux appels concurrents n'accordent qu'un seul
+  crédit et rendent `granted: false` avec les mêmes montants.
+- **Interrupteur éteint.** `GET` rend exactement
+  `{ enabled: false, eligible: false, ecus: 0, bonusCharges: 0 }` ; `POST /claim` répond
+  `503 WELCOME_GIFT_DISABLED` sans écriture.
+- **La page d'accueil renvoie vers la Découverte.** La démonstration DOM locale de `/` a été
+  retirée : la vitrine anonyme porte une entrée vers `/decouverte`, et un invité connecté présent
+  sur `/` y est redirigé. L'essai réel avec tickets serveur et cartes récupérables est décrit au
+  §4.22 (`0037`).
+
+---
+
+### 4.19 Souhaits et alertes marché (migration `0034`)
+
+> **Statut : Migrée (2026-12-14).** `0034_wishlist` applique ce DDL et sème les deux clés
+> `WISHLIST_*`. Son `up` est rejouable.
+
+```sql
+create table if not exists wanted_cards (
+  user_id text not null references "user" ("id") on delete cascade,
+  category text not null,
+  ref_code text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, category, ref_code)
+);
+
+create index if not exists wanted_cards_ref_idx on wanted_cards (category, ref_code);
+```
+
+Clés `game_config` (lues par `readWishlistConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `WISHLIST_MAX` | number | `20` | Plafond de références souhaitées par compte |
+| `WISHLIST_ALERTS_ENABLED` | boolean | `true` | Interrupteur des notifications d'annonce |
+
+- **La liste est bornée et idempotente.** Ajouter un doublon réussit sans créer de ligne ; la
+  21e référence distincte répond `409 WISHLIST_LIMIT_REACHED`. Une catégorie hors
+  `REGION | DEPARTEMENT | COMMUNE | RUE` répond `422 WISHLIST_INVALID_CATEGORY`, une référence
+  absente du référentiel `404 WISHLIST_REFERENCE_NOT_FOUND`, sans écriture.
+- **Une annonce `OPEN` correspondante notifie chaque joueur qui l'attend.** À la création de
+  l'annonce, `notifyWishlistMatchesForListing` joint `wanted_cards` sur `(category, ref_code)`,
+  exclut le vendeur et les blocages dans les deux sens, et émet `WISHLIST_MATCH` (famille
+  `MARKET`, clé `WISHLIST_MATCH:<listingId>`) si `WISHLIST_ALERTS_ENABLED` est vrai. Les
+  souhaits restent gérables quand les alertes sont éteintes ; une annonce annulée ne notifie pas.
+- **Le matching troc ne montre que les amis acceptés.** `GET /api/v1/wishlist/matches` liste,
+  pour chaque souhait, les amitiés `ACCEPTED` qui possèdent au moins **deux exemplaires libres**
+  (hors verrouillé, hors annonce ouverte, hors troc `PENDING` dans les deux sens). Pagination
+  bornée (20 par défaut, 50 au plus) avec curseur numérique ; un non-ami ou un joueur bloqué
+  n'apparaît jamais.
+
+---
+
+### 4.20 Récompenses de complétion (migration `0035`)
+
+> **Statut : Migrée (2026-12-14).** `0035_completion_rewards` applique ce DDL et sème les trois
+> clés `COMPLETION_*`. Son `up` est rejouable.
+
+```sql
+create table if not exists completion_rewards (
+  user_id text not null references "user" ("id") on delete cascade,
+  kind text not null check (kind in ('DEPARTEMENT', 'REGION')),
+  code text not null,
+  reward_ecus integer not null check (reward_ecus >= 0),
+  claimed_at timestamptz not null default now(),
+  primary key (user_id, kind, code)
+);
+```
+
+Clés `game_config` (lues par `readCompletionRewardsConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `COMPLETION_REWARDS_ENABLED` | boolean | `true` | Interrupteur des récompenses de complétion |
+| `COMPLETION_DEPARTMENT_ECUS` | number | `50` | Écus par département complété |
+| `COMPLETION_REGION_ECUS` | number | `250` | Écus par région complétée |
+
+- **La possession distincte est la seule mesure.** Un département est complet quand toutes ses
+  communes du référentiel (`ref_communes.code_departement`) sont possédées au moins une fois en
+  `user_cards (category = 'COMMUNE')` ; une région suit la règle de `services/atlas.ts` :
+  toutes ses communes possédées. Les doublons de cartes ne comptent pas deux fois, une carte
+  verrouillée ou posée dans un tableau reste possédée ; une commune perdue retire l'éligibilité.
+  Un département ou une région sans commune dans le référentiel n'est jamais récompensé.
+- **Hors catalogue des médailles.** L'invariant `ACHIEVEMENT_PAYOUT_TOTAL` (6 480 écus) reste
+  intact. Les récompenses se réclament via `POST /api/v1/completion/rewards/claim`, qui réclame
+  toutes les éligibles en une transaction sous verrou utilisateur. Chaque ligne insérée
+  `(user_id, kind, code)` dans `completion_rewards` porte l'idempotence ; le crédit écrit
+  `currency_ledger.reason = 'COMPLETION_REWARD:<KIND>:<code>'`, met à jour `"user".currency` et
+  émet une notification `COMPLETION_REWARD` (famille `REWARD`).
+- **Interrupteur éteint.** `GET /api/v1/completion/rewards` rend exactement
+  `{ enabled: false, eligible: [], claimed: [] }` ; `POST /claim` répond
+  `503 COMPLETION_REWARDS_DISABLED` sans écriture.
+
+---
+
+### 4.21 Parrainage progressif (migration `0036`)
+
+> **Statut : Migrée (2026-12-14).** `0036_referral_milestones` applique ce DDL et sème les trois
+> clés `REFERRAL_MILESTONE_*`. Son `up` est rejouable.
+
+```sql
+create table if not exists referral_milestones (
+  referred_id text not null references referrals (referred_id) on delete cascade,
+  milestone text not null check (milestone in ('FIRST_TABLEAU', 'STREAK_7')),
+  awarded_at timestamptz not null default now(),
+  primary key (referred_id, milestone)
+);
+```
+
+Clés `game_config` (lues par `readReferralMilestonesConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `REFERRAL_MILESTONES_ENABLED` | boolean | `true` | Interrupteur des paliers progressifs |
+| `REFERRAL_MILESTONE_TABLEAU_ECUS` | number | `100` | Écus versés au parrain au premier tableau du filleul |
+| `REFERRAL_MILESTONE_STREAK_CHARGES` | number | `1` | Charge bonus versée au parrain au palier `STREAK_7` |
+
+- **Le parrainage existant reste intact** : 50 écus au parrain, 1 charge au filleul, plafond de
+  10 par mois UTC, `REFERRAL_PAYOUTS_ENABLED`, `currency_ledger_referral_uniq`. `GET /referral`
+  garde sa forme.
+- **Deux paliers uniques par filleul qualifié et retenu.** `awardReferralMilestone` vérifie que
+  la ligne `referrals` est `qualified_at` **et** `rewarded_at` non nuls (un filleul au-delà du
+  plafond mensuel ne contourne donc pas le plafond), que l'interrupteur est allumé, puis insère
+  `(referred_id, milestone)` avec `on conflict do nothing returning`. Seule l'insertion réelle
+  crédite : `FIRST_TABLEAU` verse `REFERRAL_MILESTONE_TABLEAU_ECUS` au parrain
+  (`currency_ledger.reason = 'REFERRAL_MILESTONE:<referred_id>:FIRST_TABLEAU'`), `STREAK_7`
+  crédite `REFERRAL_MILESTONE_STREAK_CHARGES` via `creditBonusCharges`. Une notification
+  `REFERRAL_MILESTONE` (famille `REWARD`, clé `<referred_id>:<milestone>`) prévient le parrain.
+- **Déclencheurs sans bloquer l'action du filleul.** `POST /api/v1/tableaux` appelle
+  `FIRST_TABLEAU` après l'enregistrement du tableau, hors de sa transaction métier ; le service
+  de quêtes appelle `STREAK_7` quand la série atteint 7 jours consécutifs. Un non-filleul ou un
+  parrainage échoué rend `false` sans erreur remontée.
+- **`GET /api/v1/referral/milestones`** (session obligatoire) rend `{ enabled, milestones,
+  followers }` : la définition des deux paliers avec leur montant et, pour chaque filleul
+  qualifié du parrain, l'état `{ key, reached, awardedAt }` de chacun. Aucun filleul d'un autre
+  parrain n'est exposé. Interrupteur éteint : aucun nouveau crédit, mais les paliers déjà
+  atteints restent lisibles et le `GET` reste disponible.
+
+---
+
+### 4.22 Découverte sans compte avec récupération des cartes (migration `0037`)
+
+> **Statut : Migrée (2026-12-15).** `0037_guest_discovery` ajoute la colonne Better Auth
+> `"isAnonymous"`, applique ce DDL et sème les trois clés `GUEST_DISCOVERY_*`. Son `up` est
+> rejouable (`add column if not exists`, `create table if not exists`, `on conflict do nothing`).
+
+```sql
+alter table "user"
+  add column if not exists "isAnonymous" boolean not null default false;
+
+create table if not exists guest_discovery_state (
+  user_id text primary key references "user" ("id") on delete cascade,
+  tickets_created integer not null default 0 check (tickets_created >= 0),
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now()
+);
+
+create table if not exists guest_discovery_claims (
+  guest_user_id text primary key,
+  target_user_id text not null unique references "user" ("id") on delete cascade,
+  cards_transferred integer not null check (cards_transferred >= 0),
+  created_at timestamptz not null default now()
+);
+```
+
+Clés `game_config` (lues par `readGuestDiscoveryConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `GUEST_DISCOVERY_ENABLED` | boolean | `true` | Interrupteur de la découverte sans compte |
+| `GUEST_DISCOVERY_TICKETS` | number | `2` | Quota total de tickets d'essai par invité |
+| `GUEST_DISCOVERY_TICKET_TTL_HOURS` | number | `24` | Durée de vie d'un ticket invité |
+
+- **Session anonyme Better Auth.** Le plugin `anonymous` crée un utilisateur
+  `isAnonymous = true` ; le hook `databaseHooks.user.create.before` lui attribue un pseudo
+  valide et unique préfixé `Invite-`. Le préfixe est refusé aux inscriptions normales. La
+  suppression automatique du plugin au lien de compte est désactivée : la carte est d'abord
+  transférée par `claimGuest`, puis l'invité est supprimé.
+- **Tickets invités.** `POST /api/v1/tickets` route un invité vers `createGuestTicket` : aucun
+  appel à `consumeCharge` ni ligne `user_scratch_charges`, quota `GUEST_DISCOVERY_TICKETS`
+  compté dans `guest_discovery_state.tickets_created` sous verrou `FOR UPDATE`, un seul ticket
+  actif (`tickets_one_active_per_user`), expiration `now + GUEST_DISCOVERY_TICKET_TTL_HOURS`.
+  Au-delà du quota : `409 GUEST_TICKET_LIMIT_REACHED` ; ticket dépassé :
+  `409 TICKET_EXPIRED` puis statut `EXPIRED`. Aucune quête, série, notification, récompense,
+  secret ni Cadastre n'est crédité à un invité.
+- **Garde des routes.** Le middleware `authPlugin` refuse toute route protégée à un invité
+  avec `403 { code: 'GUEST_REGISTRATION_REQUIRED', message: 'Créez un compte pour accéder à
+  cette salle.' }`, sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les
+  routes Better Auth.
+- **État et cookie de réclamation.** `GET /api/v1/guest/state` rend
+  `{ enabled, isGuest, ticketsCreated, ticketsRemaining, cardsCount, claimable }` et pose ou
+  rafraîchit le cookie HttpOnly `hexamap_guest_claim` (HMAC-SHA256 dérivé de
+  `BETTER_AUTH_SECRET` avec séparation de domaine, jeton `v1.<userId>.<exp>.<sig>`, 72 h).
+  `GET /api/v1/guest/ticket` rend `{ ticket: MaskedTicket | null }` en 200 pour un invité, sans
+  exposer le 404 `NO_ACTIVE_TICKET` de `/tickets/current` sur l'écran de découverte.
+- **Réclamation.** `POST /api/v1/guest/claim` (compte enregistré obligatoire) lit le cookie et
+  appelle `claimGuest` dans une transaction : verrou des deux utilisateurs par id croissant,
+  cible non invitée (`403 GUEST_NOT_REGISTERED`), refus si la cible ou l'invité a déjà une
+  ligne `guest_discovery_claims` (`409 GUEST_ALREADY_CLAIMED`), idempotence si le même couple
+  invité→cible existe déjà (`200 { claimed: false, alreadyClaimed: true, cardsTransferred }`),
+  transfert des `user_cards`, insertion du claim, suppression de l'invité (cascade tickets,
+  sessions, état). Les tickets invités ne sont pas transférés ; aucun `user_welcome_grants`
+  n'est créé pour l'invité. Le cookie est effacé après succès. Sans cookie, cookie invalide ou
+  expiré : `404 GUEST_SESSION_NOT_FOUND`. La réponse est
+  `{ claimed, alreadyClaimed, cardsTransferred }`.
+- **Nettoyage.** `cleanupInactiveGuests` supprime les comptes `isAnonymous = true` dont
+  `guest_discovery_state.last_seen_at` (ou `user.createdAt` à défaut) est antérieur à 72 h ;
+  un planificateur horaire l'appelle dans `index.ts`, jamais dans `app.ts`. La session
+  anonyme Better Auth est plafonnée par IP (`/sign-in/anonymous`, 30 par minute).
+
+---
 
 ## 5. Schéma des référentiels (import Open Data)
 

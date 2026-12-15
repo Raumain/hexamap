@@ -726,18 +726,32 @@ test('palmarès compétitif — une composition couronnée affiche sa semaine de
   );
   expect(row?.eligibility.retryFromPeriod, 'le retour est calculé par le serveur').toBe(retry);
 
-  // Et il ne figure pas au classement de la semaine : la couronne l'écarte.
-  const weekAgain = await readPalmares(page, 'week');
+  // Une couronne posée en S par le règlement de S ne retire pas la composition
+  // du classement de S (le second règlement relit les gagnants du premier).
+  const sameWeek = await readPalmares(page, 'week');
   expect(
-    weekAgain.items.some((item) => item.tableauId === tableau.id),
-    'une composition couronnée ne concourt plus',
-  ).toBe(false);
+    sameWeek.items.some((item) => item.tableauId === tableau.id),
+    'une couronne de S reste classée en S',
+  ).toBe(true);
 
   // L'interface écrit le libellé du serveur tel quel, sans arithmétique locale.
   await page.goto('/tableaux');
   await expect(
     page.getByText(`Composition couronnée — éligible à partir de la semaine ${retry}`).first(),
   ).toBeVisible();
+
+  // En revanche une couronne antérieure (S-1) exclut la composition du classement de S.
+  await db
+    .updateTable('tableau_compositions')
+    .set({ last_crowned_period: addWeeks(week.week, -1) })
+    .where('user_id', '=', userId)
+    .where('signature', '=', signature)
+    .execute();
+  const weekAgain = await readPalmares(page, 'week');
+  expect(
+    weekAgain.items.some((item) => item.tableauId === tableau.id),
+    'une composition couronnée en S-1 ne concourt plus en S',
+  ).toBe(false);
 
   await test.info().attach('tableau-couronne', {
     body: await page.screenshot(),
@@ -856,7 +870,7 @@ test('palmarès compétitif — une planche Rue fondue et badgée tient dans le 
       user_id: userId,
       category: 'RUE',
       ref_code: odonyme.id,
-      rarity: 'INHABITUELLE',
+      rarity: 'EPIQUE',
       score: 2,
     })
     .returning('id')

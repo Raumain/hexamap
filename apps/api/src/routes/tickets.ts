@@ -1,10 +1,13 @@
 import type { TicketStatus } from '@hexamap/db';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { consumeCharge } from '../services/charges';
 import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
+import { createGuestTicket, touchGuestState } from '../services/guest-discovery';
+import { recordQuestEvent } from '../services/quests';
 import { qualifyReferral } from '../services/referral';
 import { pickIndex } from '../services/rng';
 import {
@@ -76,7 +79,7 @@ const maskedCellSchema = t.Object(
   { additionalProperties: false },
 );
 
-const maskedTicketSchema = t.Object(
+export const maskedTicketSchema = t.Object(
   {
     id: t.String(),
     status: t.Union([t.Literal('ACTIVE'), t.Literal('EXHAUSTED'), t.Literal('EXPIRED')]),
@@ -124,11 +127,10 @@ const STATION_SCRAPES_BONUS = 2;
 
 /**
  * Effets métier propres à la nature de la case, en plus de `CARD_ADDED`.
- * `STATION` a sa propre révélation, sans carte.
+ * `STATION` et `RENOVATION` ont leur propre révélation, sans carte.
  */
 const CARD_KIND_EFFECTS: Partial<Record<CellKind, readonly ScratchEffect[]>> = {
   TREASURE: ['TREASURE_FOUND'],
-  RENOVATION: ['RENOVATION_PENDING'],
 };
 
 /**
@@ -146,6 +148,7 @@ interface ScratchRun {
   effects: ScratchEffect[];
   scrapesRemaining: number;
   renovationPending: boolean;
+  isGuest: boolean;
 }
 
 /**
@@ -215,6 +218,7 @@ async function openScratchRun(input: {
   ticket: Awaited<ReturnType<typeof lockScratchableTicket>>;
   revealed: MaskedCell[];
   effects: ScratchEffect[];
+  isGuest: boolean;
 }): Promise<ScratchRun> {
   return {
     trx: input.trx,
@@ -227,6 +231,7 @@ async function openScratchRun(input: {
     effects: input.effects,
     scrapesRemaining: input.ticket.scrapes_remaining - 1,
     renovationPending: input.ticket.renovation_pending,
+    isGuest: input.isGuest,
   };
 }
 
@@ -249,11 +254,35 @@ async function revealStation(run: ScratchRun, index: number, distance: number): 
   run.effects.push('SCRAPES_ADDED');
 }
 
+/** Une rénovation ne rend aucune carte : elle arme le palier suivant. */
+async function revealRenovation(run: ScratchRun, index: number, distance: number): Promise<void> {
+  await run.trx
+    .insertInto('ticket_reveals')
+    .values({
+      ticket_id: run.ticketId,
+      cell_index: index,
+      card_user_id: null,
+      distance,
+    })
+    .execute();
+
+  run.revealed.push({
+    index,
+    revealed: true,
+    distance,
+    kind: 'RENOVATION',
+    nom: null,
+    card: null,
+  });
+  run.renovationPending = true;
+  run.effects.push('RENOVATION_PENDING');
+}
+
 /** Révèle une case porteuse de carte, en appliquant la rénovation en attente. */
 async function revealCard(
   run: ScratchRun,
   index: number,
-  target: Exclude<TicketCell, { kind: 'STATION' }>,
+  target: Exclude<TicketCell, { kind: 'STATION' | 'RENOVATION' }>,
   distance: number,
 ): Promise<void> {
   let rarity = target.card.rarity;
@@ -271,6 +300,7 @@ async function revealCard(
     { category: target.card.category, ref_code: target.card.ref_code, rarity },
     meta.score,
     meta.kind,
+    { skipRewards: run.isGuest },
   );
   await run.trx
     .insertInto('ticket_reveals')
@@ -309,9 +339,6 @@ async function revealCard(
   if (appliedRenovation) {
     run.effects.push('RENOVATION_APPLIED');
   }
-  if (target.kind === 'RENOVATION') {
-    run.renovationPending = true;
-  }
   run.effects.push(...(CARD_KIND_EFFECTS[target.kind] ?? []));
 }
 
@@ -340,6 +367,10 @@ async function revealCell(
 
   if (target.kind === 'STATION') {
     await revealStation(run, index, distance);
+    return;
+  }
+  if (target.kind === 'RENOVATION') {
+    await revealRenovation(run, index, distance);
     return;
   }
 
@@ -387,6 +418,33 @@ async function closeScratchRun(
     .execute();
 }
 
+/** Création invité : quota + TTL, aucune charge. */
+async function createTicketForGuest(userId: string) {
+  const { ticketId } = await db.transaction().execute((trx) => createGuestTicket(trx, userId));
+  return loadMaskedTicket(db, ticketId, userId);
+}
+
+/** Création classique : une charge consommée, un seul ticket actif. */
+async function createTicketForRegistered(userId: string) {
+  await expireStaleTicket(db, userId);
+
+  const active = await db
+    .selectFrom('tickets')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('status', '=', 'ACTIVE')
+    .executeTakeFirst();
+  if (active) {
+    throw new HttpError(409, 'TICKET_ALREADY_ACTIVE', 'Un ticket est déjà en cours.');
+  }
+
+  const { ticketId } = await db.transaction().execute(async (trx) => {
+    await consumeCharge(trx, userId);
+    return generateTicket(trx, userId);
+  });
+  return loadMaskedTicket(db, ticketId, userId);
+}
+
 export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/tickets' })
   .use(authPlugin)
   .post(
@@ -397,26 +455,10 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
         return unauthorized;
       }
 
-      await expireStaleTicket(db, user.id);
-
-      const active = await db
-        .selectFrom('tickets')
-        .select('id')
-        .where('user_id', '=', user.id)
-        .where('status', '=', 'ACTIVE')
-        .executeTakeFirst();
-      if (active) {
-        set.status = 409;
-        return { code: 'TICKET_ALREADY_ACTIVE', message: 'Un ticket est déjà en cours.' };
-      }
-
       try {
-        const result = await db.transaction().execute(async (trx) => {
-          const charges = await consumeCharge(trx, user.id);
-          const { ticketId } = await generateTicket(trx, user.id);
-          return { ticketId, charges };
-        });
-        const ticket = await loadMaskedTicket(db, result.ticketId, user.id);
+        const ticket = isAnonymousUser(user)
+          ? await createTicketForGuest(user.id)
+          : await createTicketForRegistered(user.id);
         set.status = 201;
         return { ticket };
       } catch (error) {
@@ -497,6 +539,7 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
 
       const revealed: MaskedCell[] = [];
       const effects: ScratchEffect[] = [];
+      const isGuest = isAnonymousUser(user);
 
       try {
         await db.transaction().execute(async (trx) => {
@@ -509,12 +552,30 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
             throw new HttpError(409, 'CELL_INVALID', 'Case invalide.');
           }
 
-          const run = await openScratchRun({ trx, userId, grid, ticket: row, revealed, effects });
+          const run = await openScratchRun({
+            trx,
+            userId,
+            grid,
+            ticket: row,
+            revealed,
+            effects,
+            isGuest,
+          });
+          // Un ticket compte une seule fois comme « gratté » : on détecte son
+          // premier coup joueur (révélation initiale offerte + 4 grattages de départ).
+          const firstScratch = row.scrapes_remaining === 4 && run.revealedSet.size <= 1;
 
           await revealCell(run, body.cellIndex, cell, true);
-          await qualifyReferral(trx, userId, new Date());
-          await unlockScratchSecrets(trx, userId);
-          await evaluateCadastre(trx, userId);
+          if (isGuest) {
+            await touchGuestState(trx, userId);
+          } else {
+            if (firstScratch) {
+              await recordQuestEvent(trx, userId, 'SCRATCH_TICKETS');
+            }
+            await qualifyReferral(trx, userId, new Date());
+            await unlockScratchSecrets(trx, userId);
+            await evaluateCadastre(trx, userId);
+          }
           await closeScratchRun(trx, row.id, row.status, run);
         });
 
@@ -522,6 +583,17 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
         return { ticket, revealed, effects };
       } catch (error) {
         if (error instanceof HttpError) {
+          // La transaction est annulée par la sortie en erreur : le marquage
+          // `EXPIRED` fait dans `lockScratchableTicket` doit être réappliqué.
+          if (error.code === 'TICKET_EXPIRED') {
+            await db
+              .updateTable('tickets')
+              .set({ status: 'EXPIRED' })
+              .where('id', '=', params.id)
+              .where('user_id', '=', userId)
+              .where('status', '=', 'ACTIVE')
+              .execute();
+          }
           set.status = error.status;
           return { code: error.code, message: error.message };
         }

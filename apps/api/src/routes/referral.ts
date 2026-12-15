@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
-import { claimReferral, readReferralSummary } from '../services/referral';
+import { claimReferral, getReferralMilestones, readReferralSummary } from '../services/referral';
 
 const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
@@ -32,6 +32,44 @@ const claimSchema = t.Object(
   { additionalProperties: false },
 );
 
+const milestoneDefinitionSchema = t.Object(
+  {
+    key: t.String(),
+    label: t.String(),
+    description: t.String(),
+    rewardKind: t.Union([t.Literal('ECUS'), t.Literal('CHARGES')]),
+    rewardAmount: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+
+const milestoneStateSchema = t.Object(
+  {
+    key: t.String(),
+    reached: t.Boolean(),
+    awardedAt: t.Union([t.String(), t.Null()]),
+  },
+  { additionalProperties: false },
+);
+
+const milestoneFollowerSchema = t.Object(
+  {
+    referredId: t.String(),
+    pseudo: t.String(),
+    milestones: t.Array(milestoneStateSchema),
+  },
+  { additionalProperties: false },
+);
+
+const milestonesSchema = t.Object(
+  {
+    enabled: t.Boolean(),
+    milestones: t.Array(milestoneDefinitionSchema),
+    followers: t.Array(milestoneFollowerSchema),
+  },
+  { additionalProperties: false },
+);
+
 function failure(error: unknown): { status: number; body: { code: string; message: string } } {
   if (error instanceof HttpError) {
     return { status: error.status, body: { code: error.code, message: error.message } };
@@ -49,6 +87,29 @@ function failure(error: unknown): { status: number; body: { code: string; messag
  */
 export const referralRoutes = new Elysia({ name: 'routes.referral', prefix: '/referral' })
   .use(authPlugin)
+  .get(
+    '/milestones',
+    async ({ user, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+      try {
+        return await getReferralMilestones(db, user.id);
+      } catch (error) {
+        const { status, body } = failure(error);
+        set.status = status;
+        return body;
+      }
+    },
+    {
+      response: {
+        200: milestonesSchema,
+        401: errorSchema,
+        503: errorSchema,
+      },
+    },
+  )
   .get(
     '/',
     async ({ user, set }) => {

@@ -33,6 +33,12 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
 
     // Redirection vers le tableau de bord et session active.
     await expect(page.getByRole('heading', { name: `Bienvenue, ${pseudo}.` })).toBeVisible();
+
+    // Le compte neuf reçoit la modale du carnet de bienvenue : on la ferme
+    // pour poursuivre le parcours sur Le Relevé sans voile devant le bouton.
+    const welcomeDialog = page.getByRole('dialog', { name: 'Votre carnet de bienvenue' });
+    await welcomeDialog.getByRole('button', { name: 'Plus tard' }).click();
+    await expect(welcomeDialog).toBeHidden();
   });
 
   await test.step('génération du ticket', async () => {
