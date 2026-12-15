@@ -430,6 +430,57 @@ test('planches — budget de 18 nœuds non-SVG par planche', async ({ page }) =>
   }
 });
 
+/* ── 4 ter. La planche Monument ──────────────────────────────────────────── */
+
+test('planches — la planche Monument tient dans 18 nœuds, un texte de 10 px et les métaux', async ({
+  page,
+}) => {
+  await page.goto('/patrimoine');
+  await expect(page.getByRole('heading', { level: 1, name: 'Le Patrimoine' })).toBeVisible();
+
+  // Le catalogue expose les 24 monuments sans dépendre d'un tirage.
+  const plates = page.locator('article.exhibit');
+  await expect(plates).toHaveCount(24);
+  await expect(page.getByText(/Édition 2026/)).toHaveCount(0);
+
+  const measures = await plates.evaluateAll((elements) =>
+    elements.map((element) => {
+      const descendants = element.querySelectorAll('*').length;
+      const svgInternals = element.querySelectorAll('svg *').length;
+      return {
+        name: (element.querySelector('h3')?.textContent ?? '').trim(),
+        nodes: descendants + 1 - svgInternals,
+        borderColor: getComputedStyle(element).borderTopColor,
+      };
+    }),
+  );
+
+  expect(measures).toHaveLength(24);
+  for (const plate of measures) {
+    expect(
+      plate.nodes,
+      `Planche Monument « ${plate.name} » : ${plate.nodes} nœuds rendus`,
+    ).toBeLessThanOrEqual(18);
+    expect(METAL_RGB, `Métal de la planche « ${plate.name} »`).toContain(plate.borderColor);
+  }
+
+  const smallTexts = await plates.evaluateAll((elements) => {
+    const scan = (element: Element): string[] => {
+      const found: string[] = [];
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = (node.textContent ?? '').trim();
+        if (text === '') continue;
+        const parent = node.parentElement;
+        if (parent && Number.parseFloat(getComputedStyle(parent).fontSize) < 10) found.push(text);
+      }
+      return found;
+    };
+    return elements.flatMap(scan).slice(0, 12);
+  });
+  expect(smallTexts, 'Aucun texte sous 10 px dans une planche Monument').toEqual([]);
+});
+
 /* ── 4 bis. La marque de fonte ───────────────────────────────────────────── */
 
 test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément', async ({ page }) => {
@@ -570,6 +621,46 @@ test('mouvement — prefers-reduced-motion coupe le balayage', () => {
   expect(reduced).toContain('.sheen::after');
   expect(reduced).toContain('animation-duration: 1ms');
   expect(reduced).toContain('animation-iteration-count: 1');
+});
+
+test('mouvement — la révélation n’anime que transform et opacity et se coupe en mouvement réduit', () => {
+  const stylesheet = readFileSync(
+    path.join(repositoryRoot, 'apps', 'web', 'src', 'styles.css'),
+    'utf8',
+  );
+
+  const keyframe = /@keyframes reveal-plate \{([\s\S]*?)\n\}/.exec(stylesheet);
+  expect(keyframe, '@keyframes reveal-plate doit exister').not.toBeNull();
+  const body = keyframe?.[1] ?? '';
+  expect(body).toContain('opacity');
+  expect(body).toContain('transform');
+  for (const property of [
+    'width',
+    'height',
+    'top',
+    'left',
+    'right',
+    'bottom',
+    'margin',
+    'padding',
+    'font-size',
+  ]) {
+    expect(body, `La keyframe de révélation ne touche pas ${property}`).not.toMatch(
+      new RegExp(`\\b${property}:`),
+    );
+  }
+
+  expect(stylesheet).toContain('.reveal-plate {');
+  for (const rarity of ['commune', 'inhabituelle', 'rare', 'epique', 'legendaire', 'mythique']) {
+    expect(stylesheet).toContain(`.reveal-plate-${rarity}`);
+  }
+
+  const reducedIndex = stylesheet.indexOf('@media (prefers-reduced-motion: reduce)');
+  expect(reducedIndex).toBeGreaterThan(-1);
+  const reduced = stylesheet.slice(reducedIndex);
+  expect(reduced).toContain('.reveal-plate,');
+  expect(reduced).toContain('.reveal-plate-mythique');
+  expect(reduced).toContain('animation: none;');
 });
 
 /* ── 8. Interdits dans les listes et autour du canvas ────────────────────── */

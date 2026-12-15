@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { E2E_PASSWORD } from './fixtures/auth';
+import { registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Le carnet de bienvenue et l'entrée vers la découverte publique (P0.3 / P0.5).
 //
@@ -19,19 +19,7 @@ interface FreshPlayer {
 }
 
 async function registerFreshPlayer(page: Page, player: FreshPlayer): Promise<void> {
-  await page.goto('/register', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-  await page.getByLabel('Pseudo').fill(player.pseudo);
-  await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-  await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-  await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
-  await page.getByRole('button', { name: "S'inscrire" }).click();
-
-  await page
-    .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
-    .waitFor({ timeout: REGISTRATION_TIMEOUT });
+  await registerFreshPlayerThroughUi(page, player);
 }
 
 async function freshPlayerContext(
