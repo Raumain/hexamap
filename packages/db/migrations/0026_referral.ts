@@ -95,6 +95,9 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`drop index if exists currency_ledger_referral_uniq`.execute(db);
   await sql`drop index if exists referrals_referrer_rewarded_idx`.execute(db);
   await sql`drop index if exists referrals_referrer_idx`.execute(db);
-  await sql`drop table if exists referrals`.execute(db);
+  // `cascade` : les migrations postérieures (0036 `referral_milestones`) portent
+  // une clé étrangère vers `referrals` ; un rejeu transactionnel de `down` doit
+  // pouvoir défaire 0026 sous ce schéma plus récent.
+  await sql`drop table if exists referrals cascade`.execute(db);
   await sql`drop table if exists user_referral_codes`.execute(db);
 }
