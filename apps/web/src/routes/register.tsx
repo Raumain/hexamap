@@ -12,6 +12,7 @@ import { track } from '../lib/analytics';
 import { signUp } from '../lib/auth';
 import { claimPendingGuestDiscovery } from '../lib/guest';
 import { claimPendingReferral, pendingReferralCode, rememberReferralCode } from '../lib/referral';
+import { markNewAccountSession } from '../lib/release-notes';
 import { isGuestUser, useInvalidateSession, useSession } from '../lib/session';
 
 export const Route = createFileRoute('/register')({
@@ -72,6 +73,7 @@ function RegisterPage() {
         }
         return;
       }
+      markNewAccountSession();
       setHandlingAuth(true);
       invalidateSession();
       // L’invitation se lit avant la réclamation : celle-ci vide le code une

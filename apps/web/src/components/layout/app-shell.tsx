@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../../content/legal';
 import { CURRENCY, priceLabel } from '../../content/market';
 import { useSessionState } from '../../lib/session';
+import { ReleaseNotesGate } from '../release-notes/release-notes-gate';
 import { BottomTabBar } from './bottom-tab-bar';
 import { HexSeal } from './hex-seal';
 import { RULES_NAV, salonForPath } from './nav-items';
@@ -153,6 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <BottomTabBar />
+      <ReleaseNotesGate />
       <PwaUpdatePrompt />
     </div>
   );
