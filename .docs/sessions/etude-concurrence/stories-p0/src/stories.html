@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Hexamap — Stories P0</title>
+<style>
+  @font-face { font-family:'Fraunces'; src:url('../../../../../apps/web/public/fonts/Fraunces-latin.woff2') format('woff2'); font-weight:100 900; font-display:block; }
+  @font-face { font-family:'Instrument'; src:url('../../../../../apps/web/public/fonts/InstrumentSans-latin.woff2') format('woff2'); font-weight:400 700; font-display:block; }
+  @font-face { font-family:'Mono'; src:url('../../../../../apps/web/public/fonts/JetBrainsMono-latin.woff2') format('woff2'); font-weight:100 900; font-display:block; }
+
+  :root{
+    --cabinet:#0c1210; --cabinet-2:#131b17; --cabinet-3:#070c0a;
+    --veil:#24312b; --veil-2:#3a4a42;
+    --vellum:#efe7d7; --vellum-2:#e3d7bd; --vellum-edge:#cbb995;
+    --ink:#1a1712; --ink-soft:#4a4237; --ink-faint:#6a5e4c;
+    --brass:#c6a15b; --brass-deep:#8a6a2f; --brass-pale:#e6d3a3;
+    --oxide:#8e3b2e; --verdigris:#4e7c6a; --indigo:#2b3a63;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--cabinet);}
+  body{font-family:'Instrument',sans-serif;color:var(--vellum);-webkit-font-smoothing:antialiased;}
+
+  .story{position:relative;display:none;width:1080px;height:1920px;overflow:hidden;
+    background:
+      radial-gradient(88% 42% at 50% -5%, rgba(198,161,91,.22) 0%, rgba(198,161,91,0) 62%),
+      radial-gradient(120% 70% at 18% 5%, rgba(96,128,104,.15) 0%, rgba(0,0,0,0) 55%),
+      radial-gradient(130% 75% at 85% 102%, rgba(198,161,91,.10) 0%, rgba(0,0,0,0) 60%),
+      linear-gradient(162deg,#141d18 0%,#0c1210 52%,#070b09 100%);
+  }
+  .story.on{display:block}
+
+  /* ── Atmosphère commune ─────────────────────────────────── */
+  .contours{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}
+  .contours path{fill:none;stroke:rgba(198,161,91,.085);stroke-width:1.6}
+  .contours .c2{stroke:rgba(198,161,91,.05)}
+  .grain{position:absolute;inset:-25%;pointer-events:none;opacity:.13;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='0.65'/></svg>");}
+  .vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(122% 78% at 50% 40%, rgba(0,0,0,0) 42%, rgba(0,0,0,.64) 100%);}
+  .floor-shadow{position:absolute;left:0;right:0;bottom:0;height:330px;pointer-events:none;
+    background:linear-gradient(to top, rgba(4,7,5,.78), rgba(4,7,5,0));}
+
+  /* ── Texte de story ─────────────────────────────────────── */
+  .content{position:absolute;left:64px;right:64px;top:290px;text-align:center;z-index:30}
+  .eyebrow{font-family:'Mono',monospace;text-transform:uppercase;letter-spacing:.32em;font-size:23px;
+    color:var(--brass);font-weight:500;padding-left:.32em}
+  .title{font-family:'Fraunces',serif;font-weight:600;letter-spacing:-.022em;line-height:.99;
+    color:var(--vellum);margin-top:24px;text-shadow:0 6px 30px rgba(0,0,0,.45);}
+  .title em{font-style:italic;color:var(--brass-pale);font-weight:500}
+  .lede{font-family:'Instrument',sans-serif;font-weight:450;color:rgba(239,231,215,.86);
+    line-height:1.32;margin-top:28px;letter-spacing:.002em}
+  .lede strong{font-weight:600;color:var(--vellum)}
+  .lede .brass{font-family:'Mono',monospace;font-weight:600;color:var(--brass-pale);letter-spacing:.01em}
+
+  /* ── Vélin, laiton, cire ────────────────────────────────── */
+  .vellum{position:relative;color:var(--ink);
+    background-color:var(--vellum);
+    background-image:
+      repeating-linear-gradient(92deg, rgba(26,23,18,.028) 0 1px, transparent 1px 4px),
+      radial-gradient(130% 95% at 50% 0%, #f6efdf 0%, #ece3d0 58%, #e0d3b8 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(255,255,255,.18),
+      0 36px 70px -30px rgba(0,0,0,.95), 0 8px 22px -10px rgba(0,0,0,.8);
+    border-radius:2px;
+  }
+  .vellum::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:2px;
+    box-shadow: inset 0 0 0 1px rgba(26,23,18,.06);}
+  .seal{position:absolute;display:flex;align-items:center;justify-content:center;z-index:20;
+    background:radial-gradient(circle at 34% 27%, #b75140 0%, #8e3b2e 46%, #5e241c 100%);
+    box-shadow: inset 0 2px 5px rgba(255,255,255,.24), inset 0 -5px 9px rgba(0,0,0,.45), 0 10px 20px rgba(0,0,0,.55);
+    border-radius:47% 53% 51% 49% / 50% 46% 54% 50%;
+    color:#e9c2b2;font-family:'Fraunces',serif;font-weight:700;line-height:1;
+    text-shadow:0 1px 1px rgba(0,0,0,.45), 0 -1px 0 rgba(255,220,200,.18);}
+  .seal::before{content:"";position:absolute;inset:11%;border-radius:50%;
+    border:1px solid rgba(255,220,200,.32);box-shadow:inset 0 0 0 4px rgba(70,22,16,.26);}
+  .seal.green{background:radial-gradient(circle at 34% 27%, #6c9c88 0%, #4e7c6a 48%, #2c4d40 100%);color:#d7e8df}
+  .brass-plate{background:linear-gradient(135deg,#e8d6aa 0%,#c6a15b 42%,#96763a 72%,#d2b26d 100%);
+    color:#211a0d;box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.32), 0 8px 18px rgba(0,0,0,.55);}
+  .mono{font-family:'Mono',monospace;text-transform:uppercase;letter-spacing:.14em}
+  .fraunces{font-family:'Fraunces',serif}
+
+  /* ═══════════════════════════════════════════════════════════
+     STORY 1 — La découverte sans compte
+     ═══════════════════════════════════════════════════════════ */
+  #s1 .title{font-size:102px}
+  #s1 .lede{font-size:44px}
+  .s1-wrap{position:absolute;inset:0;z-index:10}
+  .ticket{position:absolute;padding:24px 26px 20px;border-radius:3px;color:var(--ink);overflow:hidden;
+    background-color:var(--vellum);
+    background-image:
+      repeating-linear-gradient(92deg, rgba(26,23,18,.03) 0 1px, transparent 1px 4px),
+      radial-gradient(120% 90% at 50% 0%, #f7f0e0 0%, #ece3d0 60%, #ddcfb2 100%);
+    box-shadow: 0 38px 70px -30px rgba(0,0,0,.95), 0 8px 20px -8px rgba(0,0,0,.75), inset 0 0 0 1px rgba(26,23,18,.12);}
+  .ticket::before,.ticket::after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;
+    background:#0b100e;top:50%;transform:translateY(-50%);box-shadow:inset 0 2px 4px rgba(0,0,0,.7)}
+  .ticket::before{left:-11px}.ticket::after{right:-11px}
+  .t-back{left:352px;top:752px;width:590px;height:620px;transform:rotate(4.2deg);opacity:.9;filter:saturate(.86)}
+  .t-front{left:132px;top:708px;width:624px;height:660px;transform:rotate(-2.1deg)}
+  .t-head{display:flex;justify-content:space-between;align-items:center;font-family:'Mono',monospace;
+    font-size:13.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-faint);
+    padding-bottom:12px;border-bottom:1px solid rgba(26,23,18,.22)}
+  .t-head .brand{color:var(--ink);font-weight:700;letter-spacing:.22em}
+  .t-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}
+  .cell{position:relative;height:232px;border-radius:2px;overflow:hidden}
+  .cell.covered{background:
+      repeating-linear-gradient(118deg, rgba(255,255,255,.10) 0 2px, transparent 2px 9px),
+      linear-gradient(145deg,#8f8269 0%,#c9b992 28%,#9c8a68 52%,#d2c19a 74%,#7c6e57 100%);
+    box-shadow: inset 0 3px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(26,23,18,.35);}
+  .cell.covered::after{content:"H";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'Fraunces',serif;font-weight:600;font-size:74px;color:rgba(26,23,18,.13)}
+  .cell.scratched{background:
+      repeating-linear-gradient(118deg, rgba(255,255,255,.10) 0 2px, transparent 2px 9px),
+      linear-gradient(145deg,#8f8269 0%,#c9b992 28%,#9c8a68 52%,#d2c19a 74%,#7c6e57 100%);
+    box-shadow: inset 0 3px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(26,23,18,.35);}
+  .cell.scratched::before{content:"";position:absolute;inset:18px 24px;border-radius:50%;
+    background:
+      repeating-linear-gradient(48deg, rgba(239,231,215,.88) 0 5px, transparent 5px 10px),
+      repeating-linear-gradient(-38deg, rgba(239,231,215,.7) 0 4px, transparent 4px 12px);
+    filter:blur(.4px);opacity:.92}
+
+  .cell.card{padding:14px 15px 12px;display:flex;flex-direction:column;
+    background-color:var(--vellum);
+    background-image:
+      repeating-linear-gradient(92deg, rgba(26,23,18,.025) 0 1px, transparent 1px 4px),
+      radial-gradient(120% 90% at 50% 0%, #f7f0e1 0%, #ebe1cd 65%, #ddcfb2 100%);
+    box-shadow: inset 0 0 0 1px rgba(26,23,18,.22), inset 0 0 0 4px rgba(239,231,215,.8), inset 0 3px 10px rgba(0,0,0,.14)}
+  .card-top{display:flex;justify-content:space-between;align-items:center;font-family:'Mono',monospace;
+    font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
+  .card-top .rar{color:var(--brass-deep);letter-spacing:.08em}
+  .card-art{flex:1;margin:7px 0 6px;border-top:1px solid rgba(26,23,18,.13);
+    border-bottom:1px solid rgba(26,23,18,.13);position:relative;overflow:hidden}
+  .card-art svg{position:absolute;inset:0;width:100%;height:100%}
+  .card-art .num{position:absolute;right:8px;bottom:4px;font-family:'Fraunces',serif;font-weight:600;
+    font-size:32px;color:rgba(26,23,18,.45);line-height:1}
+  .card-name{font-family:'Fraunces',serif;font-weight:600;font-size:24px;line-height:1.05;letter-spacing:-.01em;color:var(--ink)}
+  .card-sub{font-size:13px;color:var(--ink-soft);margin-top:2px}
+  .t-foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:11px;
+    border-top:1px dashed rgba(26,23,18,.35);font-family:'Mono',monospace;font-size:11.5px;
+    letter-spacing:.15em;text-transform:uppercase;color:var(--ink-faint)}
+  .counter{position:absolute;left:618px;top:1096px;width:346px;padding:22px 26px 20px;border-radius:6px;z-index:25;
+    background:linear-gradient(150deg, rgba(18,26,22,.96), rgba(9,14,11,.97));
+    border:1.5px solid rgba(198,161,91,.72);
+    box-shadow: 0 22px 44px -18px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.1);
+    display:flex;align-items:center;gap:22px;transform:rotate(-1deg)}
+  .counter .three{font-family:'Fraunces',serif;font-weight:600;font-size:112px;line-height:.85;color:var(--brass-pale);
+    font-variant-numeric:tabular-nums;text-shadow:0 4px 18px rgba(0,0,0,.5)}
+  .counter .label{font-family:'Mono',monospace;font-size:17px;line-height:1.55;letter-spacing:.14em;
+    text-transform:uppercase;color:rgba(239,231,215,.82)}
+  .counter .label b{display:block;color:var(--brass);font-weight:500;margin-bottom:6px}
+  .s1-seal{left:88px;top:1256px;width:108px;height:108px;font-size:47px;transform:rotate(-8deg)}
+  .t-front .t-foot{padding-left:82px}
+  .s1-ribbon{position:absolute;left:124px;top:682px;width:330px;height:42px;z-index:26;
+    background:linear-gradient(90deg,rgba(12,18,16,0) 0%,rgba(12,18,16,.88) 16%,rgba(12,18,16,.88) 84%,rgba(12,18,16,0) 100%);
+    display:flex;align-items:center;justify-content:center}
+  .s1-ribbon span{font-family:'Mono',monospace;font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:var(--brass)}
+
+  /* ═══════════════════════════════════════════════════════════
+     STORY 2 — Carnet de bienvenue
+     ═══════════════════════════════════════════════════════════ */
+  #s2 .title{font-size:86px}
+  #s2 .lede{font-size:42px;margin-top:22px}
+  .book-wrap{position:absolute;left:146px;top:660px;width:790px;height:660px;z-index:12;transform:rotate(-2.1deg)}
+  .book-cover{position:absolute;inset:-12px -14px -14px -14px;background:linear-gradient(145deg,#d8c8a7,#bfa982 70%,#9f8a66);
+    border-radius:4px;box-shadow:0 42px 70px -26px rgba(0,0,0,.95), inset 0 0 0 1px rgba(26,23,18,.28)}
+  .book{position:absolute;inset:0;display:flex;border-radius:2px;overflow:hidden;
+    box-shadow: inset 0 0 0 1px rgba(26,23,18,.15), 0 10px 26px rgba(0,0,0,.5)}
+  .page{position:relative;width:50%;height:100%;padding:38px 36px 34px;color:var(--ink);
+    background-color:var(--vellum);
+    background-image:
+      repeating-linear-gradient(92deg, rgba(26,23,18,.028) 0 1px, transparent 1px 4px),
+      radial-gradient(120% 90% at 50% 0%, #f7f0e1 0%, #ebe1cd 65%, #ddcfb2 100%);}
+  .page.left{padding-right:42px;box-shadow:inset -22px 0 26px -22px rgba(26,23,18,.55)}
+  .page.right{padding-left:42px;box-shadow:inset 22px 0 26px -22px rgba(26,23,18,.55)}
+  .spine{position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(26,23,18,.18);z-index:5;
+    box-shadow:0 0 16px 5px rgba(26,23,18,.22)}
+  .book-kicker{font-family:'Mono',monospace;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint)}
+  .book-title{font-family:'Fraunces',serif;font-weight:600;font-size:46px;line-height:1.02;letter-spacing:-.02em;margin-top:18px}
+  .book-rule{height:1px;width:42%;background:rgba(26,23,18,.34);margin:18px 0}
+  .book-line{font-family:'Instrument',sans-serif;font-size:21px;line-height:1.4;color:var(--ink-soft)}
+  .book-fill{margin-top:26px;border-top:1px solid rgba(26,23,18,.25);padding-top:10px}
+  .book-fill .small{font-family:'Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint)}
+  .book-fill .hand{font-family:'Fraunces',serif;font-style:italic;font-size:27px;color:var(--ink);margin-top:8px}
+  .book-art{position:absolute;left:36px;bottom:46px;width:280px;height:170px;opacity:.55}
+  .book-art svg{width:100%;height:100%}
+  .book-seal{left:44px;bottom:28px;width:104px;height:104px;font-size:45px;transform:rotate(-7deg)}
+  .hundred{font-family:'Fraunces',serif;font-weight:600;font-size:186px;line-height:.84;letter-spacing:-.05em;
+    color:var(--ink);font-variant-numeric:lining-nums tabular-nums;margin-top:26px;text-align:center}
+  .ecus{font-family:'Mono',monospace;text-align:center;font-size:20px;letter-spacing:.34em;text-transform:uppercase;
+    color:var(--brass-deep);margin-top:6px;padding-left:.34em}
+  .pocket{position:absolute;left:28px;right:28px;bottom:28px;height:164px;padding:14px 16px;border-radius:2px;
+    background:linear-gradient(180deg, #d9c9a9 0%, #cbb894 100%);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,.22), 0 -8px 18px -12px rgba(0,0,0,.3)}
+  .pocket::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:rgba(26,23,18,.28)}
+  .pocket-label{font-family:'Mono',monospace;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);text-align:center}
+  .stubs{display:flex;gap:16px;margin-top:10px;justify-content:center}
+  .stub{width:134px;height:86px;padding:9px 10px;border-radius:2px;position:relative;overflow:hidden;
+    background:linear-gradient(145deg,#f6efdf,#e6dac1);box-shadow:0 4px 10px rgba(0,0,0,.24), inset 0 0 0 1px rgba(26,23,18,.2)}
+  .stub::before,.stub::after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;background:#cbb894;top:50%;transform:translateY(-50%)}
+  .stub::before{left:-7px}.stub::after{right:-7px}
+  .stub .k{font-family:'Mono',monospace;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint)}
+  .stub .v{font-family:'Fraunces',serif;font-weight:600;font-size:20px;line-height:1;margin-top:4px;color:var(--ink)}
+  .stub .b{font-family:'Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--oxide);margin-top:4px}
+  .book-ribbon{position:absolute;right:74px;top:-26px;width:34px;height:150px;background:linear-gradient(180deg,#9a4334,#6e2a20);
+    box-shadow:0 6px 12px rgba(0,0,0,.4);z-index:4;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
+  .book-seal-right{right:10px;bottom:-4px;width:118px;height:118px;font-size:50px;transform:rotate(6deg)}
+
+  /* ═══════════════════════════════════════════════════════════
+     STORY 3 — Les Quêtes et la Série
+     ═══════════════════════════════════════════════════════════ */
+  #s3 .title{font-size:100px}
+  #s3 .lede{font-size:43px}
+  .register{position:absolute;left:100px;top:706px;width:850px;height:648px;z-index:12;padding:32px 38px 26px;
+    transform:rotate(-1.2deg)}
+  .reg-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:14px;border-bottom:1.5px solid rgba(26,23,18,.28)}
+  .reg-kicker{font-family:'Mono',monospace;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
+  .reg-series{font-family:'Mono',monospace;font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+    padding:7px 12px;border-radius:999px;color:var(--brass-deep);border:1px solid rgba(138,106,47,.55);background:rgba(198,161,91,.13)}
+  .quest-rows{margin-top:6px}
+  .quest-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:16px;height:82px;
+    border-bottom:1px solid rgba(26,23,18,.13)}
+  .quest-row:last-child{border-bottom:none}
+  .stamp{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 35% 28%, #d9bb7b, #b58f45 55%, #7f6328);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 2px 5px rgba(0,0,0,.35);border:1px solid rgba(60,44,14,.5)}
+  .stamp svg{width:18px;height:18px}
+  .quest-name{font-family:'Instrument',sans-serif;font-size:29px;font-weight:500;color:var(--ink);letter-spacing:.002em}
+  .quest-reward{font-family:'Mono',monospace;font-size:19px;font-weight:600;color:var(--brass-deep);letter-spacing:.04em}
+  .reg-foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:14px;
+    border-top:1.5px solid rgba(26,23,18,.28);font-family:'Mono',monospace;font-size:12.5px;
+    letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft)}
+  .reg-foot b{color:var(--brass-deep);font-weight:700}
+  .series-medal{position:absolute;left:852px;top:640px;width:130px;height:130px;border-radius:50%;z-index:20;
+    background:radial-gradient(circle at 35% 28%, #ebd8a8 0%, #c6a15b 42%, #8a6a2f 78%, #5f471e 100%);
+    box-shadow: 0 18px 30px -10px rgba(0,0,0,.7), inset 0 2px 4px rgba(255,255,255,.5), inset 0 -5px 10px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;color:#241b0c;transform:rotate(5deg)}
+  .series-medal::before{content:"";position:absolute;inset:12px;border-radius:50%;border:1.5px solid rgba(58,42,14,.42);
+    box-shadow: inset 0 0 0 3px rgba(255,245,215,.14)}
+  .series-medal .n{font-family:'Fraunces',serif;font-weight:600;font-size:52px;line-height:.82;font-variant-numeric:tabular-nums}
+  .series-medal .t{font-family:'Mono',monospace;font-size:7.5px;letter-spacing:.18em;text-transform:uppercase;margin-top:4px}
+  #s3 .seal{left:74px;top:1268px;width:112px;height:112px;font-size:48px;transform:rotate(-9deg)}
+
+  /* ═══════════════════════════════════════════════════════════
+     STORY 4 — Mes Souhaits
+     ═══════════════════════════════════════════════════════════ */
+  #s4 .title{font-size:98px}
+  #s4 .lede{font-size:42px}
+  .wish-register{position:absolute;left:88px;top:700px;width:566px;height:704px;z-index:12;padding:30px 32px 24px;transform:rotate(-2deg)}
+  .wish-head .k{font-family:'Mono',monospace;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint)}
+  .wish-head h3{font-family:'Fraunces',serif;font-weight:600;font-size:40px;line-height:1;letter-spacing:-.02em;margin-top:9px;color:var(--ink)}
+  .wish-head{margin-bottom:14px;padding-bottom:12px;border-bottom:1.5px solid rgba(26,23,18,.28)}
+  .wish-row{display:flex;align-items:center;gap:12px;height:24.5px;border-bottom:1px dotted rgba(26,23,18,.2)}
+  .wish-row .idx{font-family:'Mono',monospace;font-size:10px;color:var(--ink-faint);width:20px;flex:none}
+  .wish-row.active{height:44px;background:rgba(198,161,91,.17);margin:2px -8px;padding:0 8px;border-bottom:1px solid rgba(138,106,47,.45)}
+  .wish-row.active .idx{font-size:11px}
+  .wish-row.active .name{font-family:'Fraunces',serif;font-weight:600;font-size:23px;color:var(--ink);flex:1;line-height:1}
+  .wish-row.active .sub{font-family:'Instrument',sans-serif;font-size:12px;color:var(--ink-soft);margin-left:4px}
+  .wish-row .line{flex:1;height:1px}
+  .pin{width:15px;height:15px;border-radius:50%;flex:none;
+    background:radial-gradient(circle at 35% 30%,#f0dda9,#c6a15b 52%,#7c6028);box-shadow:0 2px 3px rgba(0,0,0,.5)}
+  .wish-count{position:absolute;left:32px;right:32px;bottom:16px;display:flex;justify-content:space-between;
+    font-family:'Mono',monospace;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint)}
+  .guichet-slip{position:absolute;left:620px;top:852px;width:368px;min-height:292px;z-index:22;padding:24px 26px 54px;transform:rotate(3deg)}
+  .slip-head{display:flex;align-items:center;gap:10px;font-family:'Mono',monospace;font-size:11.5px;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);padding-bottom:10px;border-bottom:1px solid rgba(26,23,18,.22)}
+  .slip-head svg{width:19px;height:19px;flex:none}
+  .slip-body{font-family:'Instrument',sans-serif;font-size:22px;line-height:1.36;color:var(--ink);margin-top:12px}
+  .slip-body b{font-weight:600}
+  .slip-foot{position:absolute;left:26px;bottom:18px;font-family:'Mono',monospace;font-size:9.5px;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--oxide)}
+  .slip-seal{right:-8px;bottom:-18px;width:84px;height:84px;font-size:36px;transform:rotate(8deg)}
+  .friends-slip{position:absolute;left:620px;top:1184px;width:330px;padding:16px 20px;z-index:19;transform:rotate(-1.6deg);color:var(--ink)}
+  .friends-slip .k{font-family:'Mono',monospace;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint)}
+  .friends-slip .v{font-family:'Instrument',sans-serif;font-size:20px;margin-top:5px;color:var(--ink)}
+  .friends-slip .v b{font-weight:600}
+  .friends-slip::before{content:"";position:absolute;left:50%;top:-9px;width:14px;height:14px;border-radius:50%;
+    transform:translateX(-50%);background:radial-gradient(circle at 35% 30%,#f0dda9,#c6a15b 52%,#7c6028);box-shadow:0 2px 3px rgba(0,0,0,.5)}
+
+  /* ═══════════════════════════════════════════════════════════
+     STORY 5 — L'Atlas, complétion et score figé
+     ═══════════════════════════════════════════════════════════ */
+  #s5 .title{font-size:90px}
+  #s5 .lede{font-size:36px;line-height:1.36;margin-top:20px}
+  .atlas-sheet{position:absolute;left:100px;top:716px;width:880px;height:684px;z-index:12;padding:22px 22px 20px;display:flex;gap:14px;transform:rotate(-.8deg)}
+  .atlas-left{position:relative;width:520px;height:100%;flex:none}
+  .atlas-left .sheet-k{position:absolute;left:4px;top:0;font-family:'Mono',monospace;font-size:11px;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint);z-index:3}
+  #france-map{position:absolute;left:0;top:22px;width:520px;height:616px;overflow:visible}
+  #france-map path.dept{fill:rgba(239,231,215,.28);stroke:rgba(74,66,55,.72);stroke-width:1.25;stroke-linejoin:round}
+  #france-map path.region-bretagne{fill:rgba(198,161,91,.25);stroke:rgba(142,59,46,.9);stroke-width:1.9}
+  #france-map path.dept-29{fill:#c6a15b;stroke:#7c6028;stroke-width:2.4}
+  #france-map .region-ring{fill:none;stroke:#8e3b2e;stroke-width:4;stroke-dasharray:2 7;stroke-linecap:round;opacity:.9}
+  #france-map .leader{fill:none;stroke:#8a6a2f;stroke-width:1.8;stroke-dasharray:3 5;opacity:.85}
+  .atlas-right{flex:1;position:relative;padding:8px 4px 0 4px;display:flex;flex-direction:column;min-width:0}
+  .atlas-right .k{font-family:'Mono',monospace;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-faint)}
+  .atlas-right h3{font-family:'Fraunces',serif;font-weight:600;font-size:30px;line-height:1.02;margin-top:7px;color:var(--ink)}
+  .atlas-right .rule{height:1px;width:100%;background:rgba(26,23,18,.25);margin:14px 0 16px}
+  .reward-block{padding-left:14px;border-left:3px solid var(--brass);margin-bottom:18px}
+  .reward-block.region{border-left-color:var(--oxide)}
+  .reward-block .lbl{font-family:'Mono',monospace;font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-faint);line-height:1.4}
+  .reward-block .val{font-family:'Fraunces',serif;font-weight:600;font-size:26px;line-height:1.05;margin-top:5px;color:var(--ink)}
+  .reward-block .val em{font-style:normal;color:var(--brass-deep)}
+  .reward-block.region .val em{color:var(--oxide)}
+  .score-plaque{position:relative;margin-top:auto;padding:16px 16px 14px;border-radius:4px;color:var(--vellum);
+    background:linear-gradient(150deg,#151f1a,#0a100d);
+    border:1.5px solid rgba(198,161,91,.62);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 14px 26px -14px rgba(0,0,0,.8)}
+  .score-plaque .pl-k{font-family:'Mono',monospace;font-size:10px;letter-spacing:.17em;text-transform:uppercase;color:rgba(239,231,215,.58)}
+  .score-plaque .pl-v{font-family:'Fraunces',serif;font-weight:600;font-size:56px;line-height:.95;color:var(--brass-pale);
+    font-variant-numeric:lining-nums tabular-nums;margin-top:5px}
+  .score-plaque .pl-s{font-family:'Instrument',sans-serif;font-size:15px;line-height:1.25;color:rgba(239,231,215,.77);margin-top:5px}
+  .score-seal{right:-12px;bottom:-18px;width:78px;height:78px;font-size:13.5px;font-family:'Mono',monospace;
+    letter-spacing:.12em;text-transform:uppercase;color:#f0cabb;transform:rotate(8deg)}
+  .score-seal span{font-weight:600}
+
+  /* ═══════════════════════════════════════════════════════════
+     STORY 6 — Entrer au cabinet
+     ═══════════════════════════════════════════════════════════ */
+  #s6 .title{font-size:96px}
+  #s6 .lede{font-size:35px;line-height:1.4;margin-top:22px}
+  .door-scene{position:absolute;inset:0;z-index:12}
+  .door-frame{position:absolute;left:276px;top:700px;width:528px;height:650px;border-radius:5px 5px 2px 2px;
+    background:radial-gradient(120% 100% at 78% 46%, #f3e0b4 0%, #d8b97a 20%, #8c6c34 42%, #322815 68%, #0a0f0c 100%);
+    border:14px solid #6d5226;border-bottom-width:12px;
+    box-shadow:0 40px 70px -26px rgba(0,0,0,.95), inset 0 0 0 2px rgba(230,211,163,.28), inset 0 0 28px rgba(0,0,0,.7);
+  }
+  .door-frame::before{content:"";position:absolute;inset:-28px -30px -12px -30px;border-radius:14px 14px 2px 2px;
+    border:2px solid rgba(198,161,91,.28);pointer-events:none;box-shadow:0 0 0 12px rgba(0,0,0,.18)}
+  .door-leaf{position:absolute;inset:0;transform-origin:left center;transform:perspective(1250px) rotateY(-23deg);
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 2px, transparent 2px 11px, rgba(0,0,0,.08) 11px 13px, transparent 13px 22px),
+      linear-gradient(105deg,#3a2c17 0%,#5c4624 38%,#705730 62%,#3a2b15 100%);
+    box-shadow: 18px 0 40px rgba(0,0,0,.55), inset 0 0 0 2px rgba(20,13,5,.65), inset 0 0 40px rgba(0,0,0,.55);
+    border:1px solid rgba(230,211,163,.14);overflow:hidden;
+  }
+  .door-leaf .panel{position:absolute;border:2px solid rgba(20,13,5,.55);border-radius:3px;
+    box-shadow: inset 0 0 0 1px rgba(230,211,163,.14), inset 0 2px 10px rgba(0,0,0,.42)}
+  .door-leaf .p1{left:38px;right:38px;top:36px;height:240px}
+  .door-leaf .p2{left:38px;right:38px;top:310px;height:270px}
+  .handle{position:absolute;right:34px;top:49%;width:18px;height:74px;border-radius:10px;
+    background:linear-gradient(90deg,#f0dda9,#c6a15b 40%,#7c6028 100%);
+    box-shadow:0 4px 8px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.4)}
+  .handle::before{content:"";position:absolute;right:-26px;top:27px;width:42px;height:16px;border-radius:12px;
+    background:linear-gradient(180deg,#efdca8,#b18c45 60%,#6f5525);box-shadow:0 3px 6px rgba(0,0,0,.55)}
+  .light-spill{position:absolute;left:560px;top:1350px;width:520px;height:210px;z-index:11;pointer-events:none;
+    background:linear-gradient(100deg,rgba(230,211,163,.5),rgba(230,211,163,.08) 55%,rgba(230,211,163,0) 78%);
+    clip-path:polygon(0 0,100% 44%,100% 100%,0 46%);filter:blur(6px)}
+  .threshold{position:absolute;left:236px;top:1348px;width:608px;height:20px;z-index:13;border-radius:2px;
+    background:linear-gradient(180deg,#7c6028,#3a2c15);box-shadow:0 10px 24px rgba(0,0,0,.7), inset 0 1px 0 rgba(230,211,163,.25)}
+  .calling-card{position:absolute;left:398px;top:832px;width:312px;padding:24px 22px 20px;z-index:25;transform:rotate(-3deg)}
+  .calling-card .brand{font-family:'Fraunces',serif;font-weight:600;font-size:33px;letter-spacing:.17em;padding-left:.17em;text-align:center;color:var(--ink)}
+  .calling-card .rule{height:1px;width:58%;margin:12px auto;background:rgba(26,23,18,.35)}
+  .calling-card .tag{font-family:'Instrument',sans-serif;font-size:21px;text-align:center;color:var(--ink-soft)}
+  .calling-card .seal{position:relative;margin:16px auto 0;width:70px;height:70px;font-size:30px}
+  .card-nail{position:absolute;left:50%;top:-8px;width:16px;height:16px;border-radius:50%;transform:translateX(-50%);
+    background:radial-gradient(circle at 35% 30%,#f0dda9,#c6a15b 52%,#7c6028);box-shadow:0 2px 4px rgba(0,0,0,.6);z-index:30}
+  .enter-plaque{position:absolute;left:296px;top:1370px;width:488px;height:72px;border-radius:4px;z-index:26;
+    display:flex;align-items:center;justify-content:center;font-family:'Instrument',sans-serif;font-weight:600;
+    font-size:32px;letter-spacing:.02em;color:#211a0d;text-shadow:0 1px 0 rgba(255,255,255,.45);
+    background:linear-gradient(135deg,#eddab0 0%,#c6a15b 42%,#96763a 72%,#d2b26d 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.32), 0 14px 26px -10px rgba(0,0,0,.8)}
+  .enter-plaque::before{content:"";position:absolute;inset:7px;border:1px solid rgba(58,42,14,.35);border-radius:2px}
+
+  /* ═══════════════════════════════════════════════════════════
+     RELANCE J+3 — Les Quêtes du jour
+     ═══════════════════════════════════════════════════════════ */
+  #s7 .title{font-size:100px}
+  #s7 .lede{font-size:43px}
+  .relance-register{position:absolute;left:106px;top:718px;width:854px;height:640px;z-index:10;padding:32px 36px;transform:rotate(1.4deg)}
+  .relance-register .reg-head{margin-bottom:4px}
+  .relance-register .quest-row{height:80px}
+  .relance-register .quest-row.empty .stamp{background:transparent;border:1.5px dashed rgba(74,66,55,.45);box-shadow:none}
+  .relance-register .quest-row.empty .quest-name{color:var(--ink-faint);opacity:.75}
+  .dial{position:absolute;left:556px;top:768px;width:432px;height:432px;border-radius:50%;z-index:20;
+    background:radial-gradient(circle at 34% 27%, #eddab0 0%, #c6a15b 34%, #8a6a2f 68%, #5f471e 100%);
+    box-shadow: 0 30px 50px -18px rgba(0,0,0,.85), inset 0 3px 5px rgba(255,255,255,.46), inset 0 -7px 14px rgba(0,0,0,.38);
+    display:flex;align-items:center;justify-content:center;transform:rotate(-3deg)}
+  .dial::before{content:"";position:absolute;inset:22px;border-radius:50%;
+    background:radial-gradient(circle at 50% 36%, #18231d 0%, #0c1210 66%, #070c0a 100%);
+    box-shadow: inset 0 3px 12px rgba(0,0,0,.75), inset 0 0 0 2px rgba(198,161,91,.24), 0 0 0 2px rgba(58,42,14,.45)}
+  .dial-ticks{position:absolute;inset:22px;border-radius:50%;
+    background:repeating-conic-gradient(from -8deg, rgba(230,211,163,.55) 0deg 1.2deg, transparent 1.2deg 30deg);
+    -webkit-mask:radial-gradient(circle, transparent 0 82%, #000 82.5% 88%, transparent 88.5%);
+            mask:radial-gradient(circle, transparent 0 82%, #000 82.5% 88%, transparent 88.5%)}
+  .dial-face{position:relative;z-index:3;text-align:center;color:var(--vellum)}
+  .dial-face .n{font-family:'Fraunces',serif;font-weight:600;font-size:190px;line-height:.82;color:var(--brass-pale);
+    font-variant-numeric:tabular-nums;text-shadow:0 8px 24px rgba(0,0,0,.55)}
+  .dial-face .l{font-family:'Mono',monospace;font-size:14px;letter-spacing:.26em;text-transform:uppercase;color:rgba(239,231,215,.8);margin-top:8px}
+  .dial-face .b{font-family:'Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin-top:14px}
+  .dial-pointer{position:absolute;left:50%;top:34px;width:0;height:0;z-index:6;transform:translateX(-50%);
+    border-left:12px solid transparent;border-right:12px solid transparent;border-top:22px solid #8e3b2e;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
+  #s7 .seal{left:70px;top:1262px;width:110px;height:110px;font-size:47px;transform:rotate(-7deg)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ STORY 1 ══════════════ -->
+<section class="story" id="s1">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 430C220 340 730 520 1160 380"/><path class="c2" d="M-80 500C280 420 790 610 1160 470"/>
+    <path d="M-80 860C240 780 780 950 1160 820"/><path class="c2" d="M-80 960C300 890 800 1060 1160 930"/>
+    <path d="M-80 1520C260 1440 760 1600 1160 1470"/><path class="c2" d="M-80 1600C300 1540 780 1690 1160 1570"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">La découverte</div>
+    <h1 class="title">Deux tickets d’essai,<br><em>sans compte.</em></h1>
+    <div class="lede">Grattez de vraies cartes, sans charge.<br>Créez votre compte pour les retrouver.</div>
+  </div>
+  <div class="s1-wrap">
+    <div class="ticket t-back">
+      <div class="t-head"><span class="brand">HEXAMAP</span><span>Votre ticket d’essai</span></div>
+      <div class="t-grid">
+        <div class="cell covered"></div><div class="cell covered"></div>
+        <div class="cell covered"></div><div class="cell covered"></div>
+      </div>
+      <div class="t-foot"><span>Bordereau d’essai</span><span>N° 015</span></div>
+    </div>
+    <div class="ticket t-front">
+      <div class="t-head"><span class="brand">HEXAMAP</span><span>Bordereau d’essai</span></div>
+      <div class="t-grid">
+        <div class="cell card">
+          <div class="card-top"><span>Commune</span><span class="rar">Courante</span></div>
+          <div class="card-art">
+            <svg viewBox="0 0 240 120" preserveAspectRatio="none">
+              <path d="M0 84C42 70 64 92 104 76C146 60 176 82 240 66" fill="none" stroke="#4a4237" stroke-width="1.4" opacity=".6"/>
+              <path d="M0 96C48 82 76 104 116 88C154 74 188 94 240 80" fill="none" stroke="#4a4237" stroke-width="1.1" opacity=".4"/>
+              <path d="M0 72C36 58 62 80 102 64C144 48 176 70 240 54" fill="none" stroke="#8a6a2f" stroke-width="1.2" opacity=".45"/>
+              <circle cx="158" cy="52" r="4" fill="#8e3b2e"/><path d="M158 52L194 34" stroke="#8e3b2e" stroke-width="1.2"/>
+            </svg>
+          </div>
+          <div class="card-name">Saint-Malo</div>
+          <div class="card-sub">Ille-et-Vilaine</div>
+        </div>
+        <div class="cell card">
+          <div class="card-top"><span>Département</span><span class="rar">Rare</span></div>
+          <div class="card-art">
+            <svg viewBox="0 0 240 120">
+              <path d="M54 24L116 14L176 35L198 76L156 104L92 98L46 72L38 44Z" fill="rgba(198,161,91,.22)" stroke="#4a4237" stroke-width="1.6"/>
+              <path d="M86 38L126 44L146 72L108 84L76 66Z" fill="none" stroke="#8a6a2f" stroke-width="1.2" opacity=".7"/>
+              <circle cx="118" cy="60" r="4.2" fill="#8e3b2e"/>
+            </svg>
+            <div class="num">29</div>
+          </div>
+          <div class="card-name">Finistère</div>
+          <div class="card-sub">Bretagne</div>
+        </div>
+        <div class="cell card">
+          <div class="card-top"><span>Rue</span><span class="rar">Peu commune</span></div>
+          <div class="card-art">
+            <svg viewBox="0 0 240 120" preserveAspectRatio="none">
+              <path d="M-10 104C60 72 120 76 250 28" fill="none" stroke="#4a4237" stroke-width="2" opacity=".55"/>
+              <path d="M-10 116C62 84 126 88 250 40" fill="none" stroke="#8a6a2f" stroke-width="1.4" opacity=".55"/>
+              <g fill="#4a4237" opacity=".45">
+                <rect x="28" y="42" width="18" height="12"/><rect x="64" y="30" width="16" height="11"/>
+                <rect x="148" y="44" width="20" height="12"/><rect x="182" y="22" width="16" height="10"/>
+              </g>
+              <circle cx="128" cy="65" r="4" fill="#8e3b2e"/>
+            </svg>
+          </div>
+          <div class="card-name">Rue des Lices</div>
+          <div class="card-sub">Rennes</div>
+        </div>
+        <div class="cell scratched"></div>
+      </div>
+      <div class="t-foot"><span>Votre ticket d’essai</span><span>2 tickets sans charge</span></div>
+    </div>
+    <div class="counter">
+      <div class="three">3</div>
+      <div class="label"><b>Cartes obtenues</b>cartes à récupérer</div>
+    </div>
+    <div class="seal s1-seal">H</div>
+    <div class="s1-ribbon"><span>Essai en cours</span></div>
+  </div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<!-- ══════════════ STORY 2 ══════════════ -->
+<section class="story" id="s2">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 470C240 380 760 540 1160 410"/><path class="c2" d="M-80 560C300 480 800 650 1160 520"/>
+    <path d="M-80 1280C250 1200 780 1380 1160 1240"/><path class="c2" d="M-80 1380C300 1310 800 1480 1160 1350"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">Votre arrivée au cabinet</div>
+    <h1 class="title">Votre carnet de bienvenue<br><em>vous attend.</em></h1>
+    <div class="lede"><span class="brass">100 écus</span> et <span class="brass">2 charges bonus</span> à récupérer.</div>
+  </div>
+  <div class="book-wrap">
+    <div class="book-cover"></div>
+    <div class="book">
+      <div class="page left">
+        <div class="book-kicker">Cabinet de cartographie</div>
+        <div class="book-title">Carnet de<br>bienvenue</div>
+        <div class="book-rule"></div>
+        <div class="book-line">Remis au nouveau titulaire<br>pour sa première visite au cabinet.</div>
+        <div class="book-fill">
+          <div class="small">Titulaire</div>
+          <div class="hand">Votre nom, ici.</div>
+        </div>
+        <svg class="book-art" viewBox="0 0 280 170" aria-hidden="true">
+          <path d="M18 140C58 120 92 136 128 112C166 88 208 112 262 80" fill="none" stroke="#4a4237" stroke-width="1.4"/>
+          <path d="M8 154C54 134 94 150 134 126C174 102 214 126 272 94" fill="none" stroke="#4a4237" stroke-width="1" opacity=".65"/>
+          <path d="M66 106C94 76 140 64 184 82C208 92 234 94 252 82" fill="none" stroke="#8a6a2f" stroke-width="1.2" opacity=".7"/>
+          <circle cx="184" cy="82" r="4" fill="#8e3b2e"/>
+          <text x="198" y="74" font-family="Mono" font-size="10" fill="#6a5e4c">N° 001</text>
+        </svg>
+        <div class="seal book-seal">H</div>
+      </div>
+      <div class="page right">
+        <div class="hundred">100</div>
+        <div class="ecus">Écus</div>
+        <div class="pocket">
+          <div class="pocket-label">Deux charges bonus</div>
+          <div class="stubs">
+            <div class="stub">
+              <div class="k">Bordereau</div><div class="v">Bonus</div><div class="b">+ 1 charge</div>
+            </div>
+            <div class="stub">
+              <div class="k">Bordereau</div><div class="v">Bonus</div><div class="b">+ 1 charge</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="spine"></div>
+    </div>
+    <div class="book-ribbon"></div>
+    <div class="seal book-seal-right">H</div>
+  </div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<!-- ══════════════ STORY 3 ══════════════ -->
+<section class="story" id="s3">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 450C250 360 760 530 1160 400"/><path class="c2" d="M-80 540C300 460 800 620 1160 500"/>
+    <path d="M-80 1360C260 1280 780 1440 1160 1320"/><path class="c2" d="M-80 1450C300 1390 800 1540 1160 1420"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">Les Quêtes · Le registre du jour</div>
+    <h1 class="title">Cinq missions<br><em>chaque jour.</em></h1>
+    <div class="lede"><span class="brass">5 écus</span> par quête, <span class="brass">10 écus</span> de bonus complet.<br>Série de 7 jours : <span class="brass">1 charge bonus</span>.</div>
+  </div>
+  <div class="register vellum">
+    <div class="reg-head">
+      <div class="reg-kicker">Les Quêtes du jour</div>
+    </div>
+    <div class="quest-rows">
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Gratter 1 ticket</div><div class="quest-reward">+ 5 écus</div></div>
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Obtenir une légendaire</div><div class="quest-reward">+ 5 écus</div></div>
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Obtenir une épique</div><div class="quest-reward">+ 5 écus</div></div>
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Enregistrer un tableau</div><div class="quest-reward">+ 5 écus</div></div>
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Fondre 1 fois</div><div class="quest-reward">+ 5 écus</div></div>
+    </div>
+    <div class="reg-foot">
+      <span>Bonus complet <b>+ 10 écus</b></span>
+      <span>Palier de série <b>+ 1 charge bonus</b></span>
+    </div>
+  </div>
+  <div class="series-medal"><div class="n">7</div><div class="t">Jours de série</div></div>
+  <div class="seal">H</div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<!-- ══════════════ STORY 4 ══════════════ -->
+<section class="story" id="s4">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 450C250 360 760 530 1160 400"/><path class="c2" d="M-80 540C300 460 800 620 1160 500"/>
+    <path d="M-80 1370C260 1290 780 1450 1160 1330"/><path class="c2" d="M-80 1460C300 1400 800 1550 1160 1430"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">Mes Souhaits · Le registre des envies</div>
+    <h1 class="title">Dites ce que<br><em>vous cherchez.</em></h1>
+    <div class="lede">Le Comptoir vous alerte dès sa mise en vente.<br>Vos amis savent qui a un double.</div>
+  </div>
+  <div class="wish-register vellum">
+    <div class="wish-head">
+      <div class="k">Le registre des envies</div>
+      <h3>Mes Souhaits</h3>
+    </div>
+    <div class="wish-body">
+      <div class="wish-row"><span class="idx">01</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">02</span><span class="line"></span></div>
+      <div class="wish-row active"><span class="idx">03</span><span class="name">Saint-Malo</span><span class="sub">Ille-et-Vilaine</span><span class="pin"></span></div>
+      <div class="wish-row"><span class="idx">04</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">05</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">06</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">07</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">08</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">09</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">10</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">11</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">12</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">13</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">14</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">15</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">16</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">17</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">18</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">19</span><span class="line"></span></div>
+      <div class="wish-row"><span class="idx">20</span><span class="line"></span></div>
+    </div>
+    <div class="wish-count"><span>20 souhaits au plus</span><span>1 / 20</span></div>
+  </div>
+  <div class="guichet-slip vellum">
+    <div class="slip-head">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M6 17V11a6 6 0 0112 0v6M12 5V3M4 20h16" fill="none" stroke="#8a6a2f" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span>Le Guichet · Comptoir</span>
+    </div>
+    <div class="slip-body">La commune de <b>Saint-Malo</b> que vous souhaitez est en vente au Comptoir à <b>Camille</b> pour <b style="white-space:nowrap">120 écus</b>.</div>
+    <div class="slip-foot">Alerte marché</div>
+    <div class="seal green slip-seal">H</div>
+  </div>
+  <div class="friends-slip vellum">
+    <div class="k">Amis qui ont un double :</div>
+    <div class="v"><b>Camille ×2</b> · Léo ×1</div>
+  </div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<!-- ══════════════ STORY 5 ══════════════ -->
+<section class="story" id="s5">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 460C250 370 760 540 1160 410"/><path class="c2" d="M-80 550C300 470 800 630 1160 510"/>
+    <path d="M-80 1380C260 1300 780 1460 1160 1340"/><path class="c2" d="M-80 1470C300 1410 800 1560 1160 1440"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">L’Atlas · Récompenses de complétion</div>
+    <h1 class="title">Ce que vous complétez<br><em>se grave.</em></h1>
+    <div class="lede">Département complet : <span class="brass">50 écus</span>.<br>Région complète : <span class="brass">250 écus</span>.<br>Score de planche figé à l’enregistrement.</div>
+  </div>
+  <div class="atlas-sheet vellum">
+    <div class="atlas-left">
+      <div class="sheet-k">Carte de France · L’Atlas</div>
+      <svg id="france-map" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+    </div>
+    <div class="atlas-right">
+      <div class="k">L’Atlas</div>
+      <h3>Récompenses<br>de complétion</h3>
+      <div class="rule"></div>
+      <div class="reward-block">
+        <div class="lbl">Département 29 · Finistère</div>
+        <div class="val">Complet : <em>+ 50 écus</em></div>
+      </div>
+      <div class="reward-block region">
+        <div class="lbl">Région · Bretagne</div>
+        <div class="val">Complète : <em>+ 250 écus</em></div>
+      </div>
+      <div class="score-plaque">
+        <div class="pl-k">Score de planche</div>
+        <div class="pl-v">1 240</div>
+        <div class="pl-s">À l’enregistrement.</div>
+        <div class="seal score-seal"><span>Figé</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<!-- ══════════════ STORY 6 ══════════════ -->
+<section class="story" id="s6">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 460C250 370 760 540 1160 410"/><path class="c2" d="M-80 550C300 470 800 630 1160 510"/>
+    <path d="M-80 1500C260 1420 780 1580 1160 1460"/><path class="c2" d="M-80 1580C300 1520 800 1670 1160 1550"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">Le Seuil</div>
+    <h1 class="title">Entrez au<br><em>cabinet.</em></h1>
+    <div class="lede">Créez votre compte, invitez un ami avec votre lien.<br>Parrainage : <span class="brass">50 écus</span>, <span class="brass">100 écus</span>, <span class="brass">1 charge bonus</span>.</div>
+  </div>
+  <div class="door-scene">
+    <div class="door-frame">
+      <div class="door-leaf">
+        <div class="panel p1"></div>
+        <div class="panel p2"></div>
+        <div class="handle"></div>
+      </div>
+    </div>
+    <div class="light-spill"></div>
+    <div class="threshold"></div>
+    <div class="calling-card vellum">
+      <div class="card-nail"></div>
+      <div class="brand">HEXAMAP</div>
+      <div class="rule"></div>
+      <div class="tag">Cabinet de cartographie</div>
+      <div class="seal">H</div>
+    </div>
+    <div class="enter-plaque">Entrer au cabinet</div>
+  </div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<!-- ══════════════ RELANCE J+3 ══════════════ -->
+<section class="story" id="s7">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-80 450C250 360 760 530 1160 400"/><path class="c2" d="M-80 540C300 460 800 620 1160 500"/>
+    <path d="M-80 1370C260 1290 780 1450 1160 1330"/><path class="c2" d="M-80 1460C300 1400 800 1550 1160 1430"/>
+  </svg>
+  <div class="content">
+    <div class="eyebrow">Rappel · Les Quêtes du jour</div>
+    <h1 class="title">Votre série<br><em>vous attend.</em></h1>
+    <div class="lede">Sept jours : <span class="brass">1 charge bonus</span>.<br>Qu’en dites-vous ?</div>
+  </div>
+  <div class="relance-register vellum">
+    <div class="reg-head">
+      <div class="reg-kicker">Les Quêtes du jour</div>
+    </div>
+    <div class="quest-rows">
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Gratter 1 ticket</div><div class="quest-reward">Réclamé</div></div>
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Obtenir une épique</div><div class="quest-reward">Réclamé</div></div>
+      <div class="quest-row"><div class="stamp"><svg viewBox="0 0 18 18"><path d="M3.5 9.4L7.4 13.1L14.6 5.4" fill="none" stroke="#3a2a0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="quest-name">Enregistrer un tableau</div><div class="quest-reward">Réclamé</div></div>
+      <div class="quest-row empty"><div class="stamp"></div><div class="quest-name">Obtenir une légendaire</div><div class="quest-reward">À faire</div></div>
+      <div class="quest-row empty"><div class="stamp"></div><div class="quest-name">Fondre 1 fois</div><div class="quest-reward">À faire</div></div>
+    </div>
+    <div class="reg-foot">
+      <span>Bonus complet <b>+ 10 écus</b></span>
+      <span>Palier de série <b>+ 1 charge bonus</b></span>
+    </div>
+  </div>
+  <div class="dial">
+    <div class="dial-ticks"></div>
+    <div class="dial-pointer"></div>
+    <div class="dial-face">
+      <div class="n">7</div>
+      <div class="l">Jours de série</div>
+      <div class="b">1 charge bonus</div>
+    </div>
+  </div>
+  <div class="seal">H</div>
+  <div class="grain"></div><div class="vignette"></div><div class="floor-shadow"></div>
+</section>
+
+<script src="../../../promo-campagne/src/france-paths.js"></script>
+<script>
+  // Affiche la story demandée : ?story=1..7
+  const params = new URLSearchParams(location.search);
+  const n = params.get('story') || '1';
+  const el = document.getElementById('s' + n);
+  if (el) el.classList.add('on');
+
+  // Carte de France détaillée (story 5)
+  if (n === '5' && window.FRANCE_DEPS) {
+    const svg = document.getElementById('france-map');
+    const NS = 'http://www.w3.org/2000/svg';
+    const g = document.createElementNS(NS, 'g');
+    const region = new Set(['22', '29', '35', '56']);
+    const paths = new Map();
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let rMinX = Infinity, rMinY = Infinity, rMaxX = -Infinity, rMaxY = -Infinity;
+    for (const dep of window.FRANCE_DEPS) {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', dep.d);
+      p.classList.add('dept');
+      if (region.has(dep.c)) p.classList.add('region-bretagne');
+      if (dep.c === '29') p.classList.add('dept-29');
+      g.appendChild(p);
+      paths.set(dep.c, p);
+    }
+    svg.appendChild(g);
+    const all = g.getBBox();
+    svg.setAttribute('viewBox', [all.x - 18, all.y - 18, all.width + 36, all.height + 36].join(' '));
+    for (const code of region) {
+      const p = paths.get(code);
+      if (!p) continue;
+      const b = p.getBBox();
+      rMinX = Math.min(rMinX, b.x); rMinY = Math.min(rMinY, b.y);
+      rMaxX = Math.max(rMaxX, b.x + b.width); rMaxY = Math.max(rMaxY, b.y + b.height);
+    }
+    const ring = document.createElementNS(NS, 'ellipse');
+    ring.classList.add('region-ring');
+    ring.setAttribute('cx', (rMinX + rMaxX) / 2);
+    ring.setAttribute('cy', (rMinY + rMaxY) / 2);
+    ring.setAttribute('rx', (rMaxX - rMinX) / 2 + 16);
+    ring.setAttribute('ry', (rMaxY - rMinY) / 2 + 16);
+    g.appendChild(ring);
+  }
+  window.__ready = true;
+</script>
+</body>
+</html>
