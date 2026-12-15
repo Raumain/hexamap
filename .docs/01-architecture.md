@@ -2,7 +2,7 @@
 
 > **Source de vérité produit et technique.**
 > À lire avant toute implémentation. En cas de contradiction avec un autre document, ce fichier gagne.
-> Dernière mise à jour : 2026-11-19.
+> Dernière mise à jour : 2026-12-15.
 
 ---
 
@@ -193,6 +193,7 @@ Règles d'implémentation (Phase 8) :
 - **Une seule transaction, un seul verrou.** La dépense d'une charge, la génération du ticket et le tirage se font sous `SELECT … FOR UPDATE` sur la ligne de charges : deux requêtes parallèles ne peuvent pas dépenser la même dernière charge.
 - **Pas de sondage.** L'API rend `charges` et `nextChargeAt` (`null` au plafond) ; le client fait défiler le compte à rebours localement à partir de ces deux valeurs et se resynchronise à chaque mutation. `/charges` n'est pas appelé chaque minute, et le service worker ne met jamais un solde en cache.
 - **Un second seau, hors plafond et hors régénération.** `user_scratch_charges.bonus_charges` (contrat `0025`, §4.7 et §4.13 de `.docs/02-database.md`) porte les charges gagnées au Palmarès. Il n'est **jamais plafonné**, ne se régénère **jamais**, et une charge bonus se consomme **avant** une charge normale : six charges normales plus un gain de trois bonus font neuf grattages. `nextChargeAt` ne décrit que le seau normal ; le bonus n'a aucun compte à rebours. Un carnet `charges = 0` avec `bonus_charges > 0` peut encore gratter, donc La Sonnette ne sonne pas : `user_scratch_charges_empty_idx` n'indexe que `charges = 0 and bonus_charges = 0`.
+- **Découverte sans compte (P0.5).** Un visiteur peut ouvrir une session Better Auth anonyme et gratter au plus `GUEST_DISCOVERY_TICKETS = 2` tickets d'essai, sans consommer de charge, avec une expiration `GUEST_DISCOVERY_TICKET_TTL_HOURS = 24` et sans recevoir aucune quête, récompense, notification, secret ni Cadastre. Les cartes obtenues sont transférées au compte créé ou joint par `POST /api/v1/guest/claim`, puis le compte invité est supprimé (`.docs/02-database.md` §4.22).
 
 ### 2.7 Rareté inversée des rues
 
@@ -334,6 +335,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Les appels directs à `auth.api.*` ne doivent pas être utilisés pour des mutations sans vérification d'origine/CSRF.
 - Les transactions critiques (grattage, achat) utilisent une transaction Kysely et un verrou `FOR UPDATE`.
 - **Les routes P0 d'activation et de rétention** vivent sous le groupe protégé `/api/v1`, avec session obligatoire, schémas TypeBox fermés et messages français : `GET /quests/daily`, `POST /quests/daily/:key/claim` (codes `QUEST_UNKNOWN` 405, `QUEST_NOT_COMPLETE`/`QUEST_ALREADY_CLAIMED` 409, `DAILY_QUESTS_DISABLED` 503) ; `GET /welcome`, `POST /welcome/claim` (`WELCOME_GIFT_DISABLED` 503) ; `GET /wishlist`, `POST /wishlist`, `DELETE /wishlist/:category/:refCode`, `GET /wishlist/matches` (`WISHLIST_INVALID_CATEGORY` 422, `WISHLIST_REFERENCE_NOT_FOUND` 404, `WISHLIST_LIMIT_REACHED` 409) ; `GET /completion/rewards`, `POST /completion/rewards/claim` (`COMPLETION_REWARDS_DISABLED` 503) ; `GET /referral/milestones` (sans modifier `GET /referral`). Toutes les progressions, réclamations, soldes et notifications sont décidés côté serveur ; le client ne fait qu'afficher l'état reçu et invalider ses requêtes après une mutation.
+- **Découverte sans compte (P0.5).** `GET /api/v1/guest/state` rend l'état invité et pose le cookie HttpOnly signé `hexamap_guest_claim` (72 h) ; `POST /api/v1/guest/claim` réclame les cartes d'un invité pour le compte enregistré connecté (codes `GUEST_SESSION_NOT_FOUND` 404, `GUEST_ALREADY_CLAIMED` 409, `GUEST_NOT_REGISTERED` 403). `POST /api/v1/tickets` route un invité vers le quota `GUEST_TICKET_LIMIT_REACHED` 409 et le TTL, sans charge. Le middleware `middleware/auth.ts` refuse toute autre route protégée à un invité avec `403 GUEST_REGISTRATION_REQUIRED` (« Créez un compte pour accéder à cette salle. »), sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les routes Better Auth.
 - **Le dictionnaire du référentiel n'est qu'un outil de développement.** `routes/dictionary.ts` expose trois lectures paginées sous le groupe protégé : `GET /api/v1/dictionary/search`, `GET /api/v1/dictionary/:category/:refCode` et `GET /api/v1/dictionary/:category/:refCode/links`. Elles ne servent que la page `/dictionnaire`, dont le `beforeLoad` jette `notFound()` hors de Vite : aucune surface publique. Une entité absente répond `404 { code: 'ENTITY_NOT_FOUND' }` ; les listes restent bornées (25 par défaut, 50 au plus) et le total est compté côté serveur. Les liens acceptent un filtre `q` (nom, code INSEE ou code postal selon la catégorie), appliqué au total comme à la page.
 
 ### 4.3 Base de données — Kysely
@@ -352,6 +354,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Montage : `app.mount(auth.handler)`, basePath `/api/auth`.
 - Utiliser les cookies `HttpOnly`, `Secure` en production, `SameSite=Lax`, et une liste `trustedOrigins` explicite.
 - Les champs personnalisés `pseudo` et `currency` sont déclarés dans la configuration Better Auth.
+- **Découverte sans compte (P0.5).** Le plugin `anonymous` de Better Auth crée un utilisateur `isAnonymous = true` (colonne `"user".isAnonymous`, migration `0037`). Le hook `databaseHooks.user.create.before` attribue à un invité un pseudo valide et unique préfixé `Invite-` ; ce préfixe est refusé aux inscriptions normales. `disableDeleteAnonymousUser: true` empêche Better Auth de supprimer l'invité au lien de compte avant que `claimGuest` n'ait transféré ses cartes. La création de session anonyme est plafonnée par IP (`/sign-in/anonymous`, 30 par minute) ; les invités sans activité depuis 72 h sont purgés par un planificateur horaire (jamais monté par `app.ts`). Le cookie de réclamation est signé HMAC-SHA256 avec `BETTER_AUTH_SECRET` et une séparation de domaine dédiée.
 
 ### 4.5 Frontend — React / TanStack
 
@@ -361,6 +364,17 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Le navigateur ne parle qu'à l'origine du web.** Le client Eden est initialisé sur `window.location.origin` (`treaty(window.location.origin)`) : les requêtes partent vers `<origine>/api/...`, donc sur le même host et le même port que le front, quelle que soit l'adresse d'accès (localhost ou IP LAN). **Ne jamais passer une chaîne vide** : Eden la préfixe par `https://` et produit `https://api/v1/health`, où `api` devient le nom de domaine. En dev, **Vite relaye `/api` vers l'API Docker** (`server.proxy` → `API_INTERNAL_URL`, par défaut `http://api:3000`). Aucune URL absolue `localhost:3000` ne doit fuiter côté navigateur. En production, il n'y a plus de proxy : **l'API sert elle-même le SPA** sur la même origine, donc `/api/...` reste un chemin relatif au même host et au même port (voir §6.1).
 - Les composants sont en français, accessibles (rôles, labels, `aria-live`), et stylés avec Tailwind.
 - Les libellés réutilisables sont centralisés dans `apps/web/src/content/`. Pas de dépendance i18n.
+- **La découverte sans compte (P0.5) a sa propre surface.** `/decouverte` est publique et
+  rendue hors du rail et de la barre d'onglets du cabinet. `useSessionState()` expose aussi
+  `isGuest` ; la coquille redirige un invité qui tente une salle classique vers `/decouverte`,
+  et `/register` et `/login` ne redirigent plus un invité avant qu'il ait choisi de créer un
+  compte ou de se connecter. La page réutilise `ScratchCell`, `RevealedCell` et le contrôleur
+  impératif existants (aucun état React pour le Canvas) et lit l'état invité, le ticket actif
+  et les cartes via TanStack Query. Après inscription ou connexion, `register.tsx`/`login.tsx`
+  appellent `claimPendingGuestDiscovery` (après la réclamation de parrainage éventuelle, avec
+  erreur isolée et bouton « Réessayer la récupération »), affichent « X cartes récupérées »
+  puis naviguent vers `/releve` où le carnet de bienvenue normal reste disponible. Un échec de
+  récupération ne bloque jamais la session et conserve le cookie de claim.
 - **Une requête de session en échec n'est pas une déconnexion.** `useSessionState()` distingue
   `loading` / `anonymous` / `authenticated` / `unavailable` ; seule une réponse **aboutie** sans
   utilisateur redirige vers Le Seuil. Dès la première tentative échouée, TanStack expose

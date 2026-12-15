@@ -29,15 +29,15 @@ Source: `.docs/sessions/etude-concurrence/rapport.md` §6 (P2) et arbitrages uti
 | -------------------------------------------------- | -------------------- | ------------------ |
 | runtime | Aucun appel externe nouveau : le prompt d'installation utilise l'événement natif `beforeinstallprompt`, le passeport et les albums restent en base, le SEO lit `ref_communes`/`ref_chroniques` au moment du rendu SSR. Aucune géolocalisation, aucun QR, aucun partenaire B2B, aucun i18n. | 1, 2, 3, 4 |
 | regression | Moyen. Le prompt d'installation modifie la coquille et le manifeste existant ; le passeport touche `user_profiles`, `routes/profile.ts`, `routes/players.ts` et les pages SEO ; les albums/vitrine touchent la vitrine existante (`services/profile.ts`, `routes/players.ts`) ; le SEO étend `seo-meta.ts`, `geo-seo.ts`, `seo-body.ts`, `seo.ts` et `static.ts`. Filet : specs existantes `pwa.spec.ts`, `profile.spec.ts`, `vitrine.spec.ts`, `seo.spec.ts`, `seo-body.spec.ts` rejouées à chaque phase et jamais affaiblies. | 1, 2, 3, 4, 5 |
-| architecture | Deux migrations (0042 passeport, 0043 albums/vitrine) ; aucune nouvelle dépendance ; le SEO ajoute un modèle de corps `communeSeoBody` et un échantillon borné de pages (top 500 communes) pour rester sous la limite de sitemap et de budget SSR. La vitrine existante reste en place ; l'épinglage est une section additive. | 1, 2, 3, 4 |
+| architecture | Deux migrations (0043 passeport, 0044 albums/vitrine) ; aucune nouvelle dépendance ; le SEO ajoute un modèle de corps `communeSeoBody` et un échantillon borné de pages (top 500 communes) pour rester sous la limite de sitemap et de budget SSR. La vitrine existante reste en place ; l'épinglage est une section additive. | 1, 2, 3, 4 |
 | documentation | `.docs/01-architecture.md` §4.2, §4.5, §4.9, §4.12 ; `.docs/02-database.md` §4.27 et §4.28 ; `DESIGN_SYSTEM.md` §8, §9, §12 ; `.docs/03-active-task.md`, `.docs/08-journal.md`, `.docs/INDEX.md` régénéré. | 1, 2, 3, 4, 5 |
 
 ## Rules
 
 | Rule   | Why it applies |
 | ------ | -------------- |
-| Ce plan suppose P0 et P1 livrés (migrations jusqu'à 0041, Monuments/Patrimoine et récompenses de complétion inclus) | Les cadres et les albums peuvent s'appuyer sur la collection, les monuments et les profils existants ; les pages SEO peuvent référencer les monuments si P1 est présent. |
-| Numérotation des migrations : 0042 et 0043 ; prendre le prochain numéro libre si une migration a été ajoutée entre-temps | Dernière migration de référence après P1 : `0041_monuments.ts`. |
+| Ce plan suppose P0, P0.5 et P1 livrés (migrations jusqu'à 0042, Monuments/Patrimoine et récompenses de complétion inclus) | Les cadres et les albums peuvent s'appuyer sur la collection, les monuments et les profils existants ; les pages SEO peuvent référencer les monuments si P1 est présent. |
+| Numérotation des migrations : 0043 et 0044 ; prendre le prochain numéro libre si une migration a été ajoutée entre-temps | Dernière migration de référence après P1 : `0042_monuments.ts`. |
 | Tout passe par Docker et par `bun run gate` / `ci:check` | `AGENTS.md` règle 1 et 8 ; aucune commande Bun sur l'hôte. |
 | Spec-first : les specs de domaine, d'API et SEO précèdent le code ; aucune spec existante n'est relâchée | `AGENTS.md` règle 2 et `.docs/01-architecture.md` §4.8. |
 | Serveur autoritaire pour les entrées de passeport, les albums, les épinglages, les cadres et les pages SEO | `AGENTS.md` règle 5 ; les déblocages de cadres sont calculés depuis les cartes possédées côté serveur. |

@@ -24,7 +24,7 @@ status: pending
 | Setup | Démarrer la pile E2E et la base de test dédiée | Banc prêt avec TLS et alias `hexamap.test` | system |
 | Happy path | Lancer `bun run gate` puis `bun run ci:check` dans Docker | Les six étapes sont vertes, y compris documentation, specs et mesure de charge | system |
 | Happy path | Parcours navigateur P1 : `/defis` (défi du jour et duel), `/cercles`, `/marche` onglet Enchères, `/atelier` fonte, `/patrimoine` tirage, révélations | Chaque écran est atteignable, les actions principales fonctionnent sur fixture ou état vide, aucun débordement à 390 px | browser |
-| Edge case | Rejouer les migrations 0037 à 0041 sur base neuve après suppression des tables de migration, deux fois | Migration idempotente, aucune erreur d'intégrité, `ref_monuments` contient 24 lignes | system |
+| Edge case | Rejouer les migrations 0038 à 0042 sur base neuve après suppression des tables de migration, deux fois | Migration idempotente, aucune erreur d'intégrité, `ref_monuments` contient 24 lignes | system |
 | Edge case | Vérifier le budget de contexte et `docs:check` | `docs:check` vert, `INDEX.md` à jour, aucun journal dans le contexte injecté | system |
 | Teardown | Arrêter la pile E2E et supprimer les comptes de test | Aucun conteneur orphelin, base de développement intacte | system |
 
@@ -40,7 +40,7 @@ status: pending
 
 1. Lancer la suite E2E complète dans Docker (`docker compose -f docker-compose.e2e.yml run --rm playwright npx --no-install playwright test` ou la commande documentée) ; corriger les specs de navigation ou de design system sans relâcher leurs assertions.
 2. Lancer `bun run gate` puis `ci:check` complet dans Docker ; vérifier le budget de contexte, la mesure de charge et l'absence de régression des 1 000+ specs existantes.
-3. Rejouer à la main la migration 0041 sur une base neuve pour vérifier le trigger d'intégrité référentielle et le semis des monuments ; documenter la preuve dans le journal.
+3. Rejouer à la main la migration 0042 sur une base neuve pour vérifier le trigger d'intégrité référentielle et le semis des monuments ; documenter la preuve dans le journal.
 
 ### `3)` Vérification navigateur et clôture
 
@@ -53,5 +53,5 @@ status: pending
 | Task | Acceptance criteria |
 | --- | --- |
 | 1 | `docs:check` vert ; `INDEX.md` à jour ; architecture, base, Atelier et design system décrivent les cinq migrations et les nouveaux écrans ; statut et journal à jour. |
-| 2 | `ci:check` complet vert ; E2E complets verts ; migrations 0037 à 0041 rejouables deux fois ; aucune spec ignorée ou affaiblie. |
+| 2 | `ci:check` complet vert ; E2E complets verts ; migrations 0038 à 0042 rejouables deux fois ; aucune spec ignorée ou affaiblie. |
 | 3 | Parcours navigateur P1 vérifié et documenté ; aucun appel externe runtime ; aucun commit ou fusion sans demande ; gate finale verte. |
