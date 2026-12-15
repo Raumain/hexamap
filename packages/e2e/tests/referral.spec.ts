@@ -1,6 +1,7 @@
 import { expect, type Locator, test } from '@playwright/test';
 import { REFERRAL_ROOM } from '../../../apps/web/src/content/referral';
 import { isReferralCode } from '../../shared/src/referral';
+import { seedReferralMilestoneFollower } from '../fixtures/referral-milestones-fixture';
 import { E2E_PASSWORD } from './fixtures/auth';
 
 // Le parrainage se prouve sur deux surfaces seulement : le lien personnel du
@@ -133,4 +134,64 @@ test('parrainage — un compte neuf réclamé depuis le lien', async ({ page }) 
   await expect(invited).toBeVisible();
   const count = Number.parseInt((await invited.textContent())?.trim() ?? '', 10);
   expect(count).toBeGreaterThanOrEqual(1);
+});
+
+test('parrainage — la progression des filleuls est rendue dans le compte', async ({ page }) => {
+  await page.goto('/compte');
+
+  const section = page.getByRole('region', { name: REFERRAL_ROOM.title });
+  await expect(section).toBeVisible();
+
+  await expect(
+    section.getByRole('heading', { name: REFERRAL_ROOM.milestones.title }),
+  ).toBeVisible();
+
+  // Le compte du banc est neuf, mais un autre cas peut déjà lui avoir donné un
+  // filleul : l'état vide et la liste sont tous deux des états rendus valides.
+  const settled = section
+    .getByText(REFERRAL_ROOM.milestones.empty)
+    .or(section.getByRole('list', { name: REFERRAL_ROOM.milestones.title }));
+  await expect(settled).toBeVisible({ timeout: 15_000 });
+
+  // Le bloc existant reste le premier et porte toujours le seul `<code>` de la région.
+  await expect(section.locator('code')).toHaveCount(1);
+});
+
+test('parrainage — un palier atteint et un palier à venir s’affichent', async ({ page }) => {
+  await page.goto('/compte');
+  const response = await page.request.get('/api/auth/get-session');
+  expect(response.ok()).toBe(true);
+  const session = (await response.json()) as { user?: { id?: string } | null };
+  const referrerId = session.user?.id;
+  if (referrerId === undefined) {
+    throw new Error('[e2e] Session du parrain introuvable pour la fixture de progression.');
+  }
+
+  const stamp = `${Date.now().toString(36).slice(-6)}${Math.random().toString(36).slice(2, 5)}`;
+  const followerPseudo = `e2e-ref-mil-${stamp}`;
+  await seedReferralMilestoneFollower(referrerId, followerPseudo);
+
+  await page.reload();
+  const section = page.getByRole('region', { name: REFERRAL_ROOM.title });
+  await expect(section).toBeVisible();
+
+  const list = section.getByRole('list', { name: REFERRAL_ROOM.milestones.title });
+  await expect(list).toBeVisible({ timeout: 15_000 });
+
+  const row = list.locator(':scope > li').filter({ hasText: followerPseudo });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(REFERRAL_ROOM.milestones.labels.FIRST_TABLEAU);
+  await expect(row).toContainText(REFERRAL_ROOM.milestones.labels.STREAK_7);
+
+  const firstMilestone = row
+    .locator('li')
+    .filter({ hasText: REFERRAL_ROOM.milestones.labels.FIRST_TABLEAU });
+  await expect(firstMilestone).toContainText(REFERRAL_ROOM.milestones.reached);
+  await expect(firstMilestone).not.toContainText(REFERRAL_ROOM.milestones.upcoming);
+
+  const streakMilestone = row
+    .locator('li')
+    .filter({ hasText: REFERRAL_ROOM.milestones.labels.STREAK_7 });
+  await expect(streakMilestone).toContainText(REFERRAL_ROOM.milestones.upcoming);
+  await expect(streakMilestone).not.toContainText(REFERRAL_ROOM.milestones.reached);
 });

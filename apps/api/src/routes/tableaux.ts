@@ -17,6 +17,8 @@ import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from '../services/config';
 import { cardNomKey, type Executor, resolveCardNoms } from '../services/draw';
+import { recordQuestEvent } from '../services/quests';
+import { awardReferralMilestone } from '../services/referral';
 import { unlockSecrets } from '../services/secrets';
 import {
   buildTableauGeography,
@@ -1019,6 +1021,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
 
           const noms = await resolveCardNoms(trx, owned);
           const eligibility = await registerComposition(trx, user.id, cards);
+          await recordQuestEvent(trx, user.id, 'SAVE_ONE_TABLEAU');
 
           const secretKeys = tableauSecrets({
             rarities: owned.map((row) => row.rarity),
@@ -1037,6 +1040,13 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
             unlocked,
           };
         });
+
+        // Palier de parrainage hors transaction : un échec ne bloque jamais
+        // l'enregistrement du tableau du filleul.
+        await db
+          .transaction()
+          .execute((trx) => awardReferralMilestone(trx, user.id, 'FIRST_TABLEAU'))
+          .catch(() => {});
 
         set.status = 201;
         return { tableau: result };

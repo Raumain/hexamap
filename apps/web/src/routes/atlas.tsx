@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AtlasShareButton } from '../components/atlas-share';
+import { CompletionRewardsSection } from '../components/completion-rewards-section';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   ATLAS_OBJECTIVE,
@@ -503,6 +504,8 @@ function AtlasPage() {
       </header>
 
       <AtlasBoard />
+
+      <CompletionRewardsSection />
     </section>
   );
 }

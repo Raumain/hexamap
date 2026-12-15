@@ -232,7 +232,7 @@ const kindsMatch: KindsMatch = true;
 describe('Phase 39 — Le Guichet (base §4.10)', () => {
   it('0 — le type Kysely et la liste partagée portent exactement les mêmes kind', () => {
     expect(kindsMatch).toBe(true);
-    expect(NOTIFICATION_KINDS).toHaveLength(10);
+    expect(NOTIFICATION_KINDS).toHaveLength(14);
   });
 
   it('1 — notificationDedupeKey construit <kind>:<référence> pour les dix types', () => {

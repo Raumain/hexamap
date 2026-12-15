@@ -1,4 +1,5 @@
 import { SHOP_ENABLED } from '../../content/boutique';
+import { WISHLIST_ROOM } from '../../content/wishlist';
 
 type SalonPath =
   | '/releve'
@@ -8,6 +9,8 @@ type SalonPath =
   | '/atelier'
   | '/friends'
   | '/guichet'
+  | '/quetes'
+  | '/souhaits'
   | '/market'
   | '/market/mine'
   | '/achievements'
@@ -67,6 +70,18 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     label: 'Le Guichet',
     short: 'Guichet',
     glyph: 'M12 3a5 5 0 0 1 5 5v4l2 3H5l2-3V8a5 5 0 0 1 5-5M10 18a2 2 0 0 0 4 0',
+  },
+  {
+    to: '/quetes',
+    label: 'Les Quêtes',
+    short: 'Quêtes',
+    glyph: 'M5 4h14v16H5zM8.5 9l1.5 1.5L13 8M15 9h1M8.5 15l1.5 1.5L13 14M15 15h1',
+  },
+  {
+    to: '/souhaits',
+    label: WISHLIST_ROOM.nav.label,
+    short: WISHLIST_ROOM.nav.short,
+    glyph: 'M12 20s-7-4.4-7-9.5A4 4 0 0 1 12 7a4 4 0 0 1 7 3.5C19 15.6 12 20 12 20z',
   },
   {
     to: '/tableaux',
@@ -155,6 +170,8 @@ const SALON_TITLES: Record<string, string> = {
   '/atelier': "L'Atelier",
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
+  '/quetes': 'Les Quêtes',
+  '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',
   '/market/mine': 'Mes Offres',
   '/achievements': 'Les Médailles',

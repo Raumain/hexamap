@@ -35,7 +35,7 @@ function statusLine(page: Page): Locator {
 }
 
 async function openDepartementA(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Ouvrir les communes de Département E2E A' }).click();
+  await page.getByRole('button', { name: 'Ouvrir les communes : Département E2E A' }).click();
   await expect(levelTitle(page)).toHaveText('Département E2E A');
 }
 
@@ -376,7 +376,7 @@ test('atlas — la région s’ouvre sur ses départements', async ({ page }) =>
   const table = equivalentTable(page);
   await expect(table).toBeVisible();
 
-  await page.getByRole('button', { name: 'Ouvrir les départements de Région E2E A' }).click();
+  await page.getByRole('button', { name: 'Ouvrir les départements : Région E2E A' }).click();
 
   // Le titre du niveau prend le focus : même règle que la descente départementale.
   await expect(levelTitle(page)).toHaveText('Région E2E A');
@@ -506,7 +506,7 @@ test('atlas — la descente zoome dans la zone sans reconstruire la carte', asyn
     observer.observe(node, { attributes: true, attributeFilter: ['viewBox'] });
   });
 
-  await page.getByRole('button', { name: 'Ouvrir les départements de Région E2E A' }).click();
+  await page.getByRole('button', { name: 'Ouvrir les départements : Région E2E A' }).click();
   await expect(levelTitle(page)).toHaveText('Région E2E A');
 
   // Les tracés du niveau précédent restent dessinés pendant le zoom : sans eux,
@@ -570,7 +570,7 @@ test('atlas — sous mouvement réduit, la descente change de cadre sans interpo
     observer.observe(node, { attributes: true, attributeFilter: ['viewBox'] });
   });
 
-  await page.getByRole('button', { name: 'Ouvrir les départements de Région E2E A' }).click();
+  await page.getByRole('button', { name: 'Ouvrir les départements : Région E2E A' }).click();
   await expect(levelTitle(page)).toHaveText('Région E2E A');
 
   // Le cadre change, mais d'un coup : au plus une écriture, aucune interpolation.

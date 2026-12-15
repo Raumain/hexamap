@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { TROC } from '../../../apps/web/src/content/trade';
 import { ensureTradeCards, FRIEND_TRADE_CARDS } from '../fixtures/trade-fixture';
 import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
 
@@ -123,13 +124,14 @@ test.describe('Le Troc', () => {
       locale: 'fr-FR',
       timezoneId: 'Europe/Paris',
     });
+    let receiverId: string | null = null;
 
     try {
       // `newContext()` hérite du `storageState` de la configuration : sans ce
       // vidage, le contexte jouerait la session du joueur principal.
       await receiverContext.clearCookies();
       await registerFreshPlayer(receiverContext, player);
-      const receiverId = await sessionUserId(receiverContext);
+      receiverId = await sessionUserId(receiverContext);
 
       const { proposerCardId, receiverCardId } = await ensureTradeCards(proposerId, receiverId);
       expect(await cardIds(page)).toContain(proposerCardId);
@@ -151,7 +153,7 @@ test.describe('Le Troc', () => {
 
       // 2. Une seule modale, deux temps : la carte de l'ami à demander, puis la
       //    sienne. Les deux se choisissent en cliquant une planche de la liste.
-      const dialog = page.getByRole('dialog', { name: 'Proposer un troc' });
+      const dialog = page.getByRole('dialog', { name: TROC.dialogTitle });
       await expect(dialog).toBeVisible();
       await pickCard(page, dialog, /Commune E2E MYTHIQUE 1/);
 
@@ -184,6 +186,8 @@ test.describe('Le Troc', () => {
 
       const receiver = await receiverContext.newPage();
       await receiver.goto('/guichet', { waitUntil: 'domcontentloaded' });
+      // Le panneau du Troc vit dans la famille « Échanges » du Guichet.
+      await receiver.getByRole('button', { name: 'Échanges', exact: true }).click();
 
       const troc = receiver.getByRole('region', { name: 'Le Troc' });
       await expect(troc).toContainText(offeredNom);
@@ -214,11 +218,11 @@ test.describe('Le Troc', () => {
     } finally {
       // Le compte principal est partagé par tout le banc : l'amitié de ce cas
       // ne doit pas survivre à l'exécution.
-      await page.request
-        .delete(`/api/v1/friends/${await sessionUserId(receiverContext)}`, {
-          headers: { origin },
-        })
-        .catch(() => undefined);
+      if (receiverId !== null) {
+        await page.request
+          .delete(`/api/v1/friends/${receiverId}`, { headers: { origin } })
+          .catch(() => undefined);
+      }
       await receiverContext.close();
     }
   });
@@ -239,11 +243,12 @@ test.describe('Le Troc', () => {
       locale: 'fr-FR',
       timezoneId: 'Europe/Paris',
     });
+    let receiverId: string | null = null;
 
     try {
       await receiverContext.clearCookies();
       await registerFreshPlayer(receiverContext, player);
-      const receiverId = await sessionUserId(receiverContext);
+      receiverId = await sessionUserId(receiverContext);
 
       // La collection troquable de l'ami : six cartes, six raretés, six scores.
       await ensureTradeCards(proposerId, receiverId);
@@ -263,7 +268,7 @@ test.describe('Le Troc', () => {
 
       // 1. Le dialogue s'ouvre sur le temps « demandé » : c'est la collection de
       //    l'ami que la barre du sélecteur surmonte.
-      const dialog = page.getByRole('dialog', { name: 'Proposer un troc' });
+      const dialog = page.getByRole('dialog', { name: TROC.dialogTitle });
       await expect(dialog).toBeVisible();
       await expect(dialog).toContainText(`Choisissez une carte de ${player.pseudo}`);
 
@@ -338,11 +343,11 @@ test.describe('Le Troc', () => {
     } finally {
       // Le compte principal est partagé par tout le banc : l'amitié de ce cas
       // ne doit pas survivre à l'exécution.
-      await page.request
-        .delete(`/api/v1/friends/${await sessionUserId(receiverContext)}`, {
-          headers: { origin },
-        })
-        .catch(() => undefined);
+      if (receiverId !== null) {
+        await page.request
+          .delete(`/api/v1/friends/${receiverId}`, { headers: { origin } })
+          .catch(() => undefined);
+      }
       await receiverContext.close();
     }
   });

@@ -29,7 +29,7 @@ test.describe('Le second compte du banc', () => {
     const cards = page.getByRole('table', { name: 'Liste des cartes de votre collection' });
     await expect(cards).toBeVisible();
     await expect(cards.getByRole('row')).not.toHaveCount(0);
-    await expect(page.getByText(/1 carte affichée sur 1 carte/)).toBeVisible();
+    await expect(page.getByText(/1 carte au total/)).toBeVisible();
 
     // Le pseudo est l'identité du compte ; l'état enregistré doit désigner le même.
     expect(fixture.pseudo).toBe('e2e-second');

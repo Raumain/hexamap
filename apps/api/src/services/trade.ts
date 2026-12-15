@@ -12,6 +12,7 @@ import {
 } from './draw';
 import { pairCondition } from './friends';
 import { emitNotification } from './notifications';
+import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, secretTitle } from './secrets';
 
 /** Carte telle qu'une offre la rend : assez pour dessiner une planche, rien de plus. */
@@ -603,6 +604,9 @@ export async function acceptTrade(userId: string, offerId: string): Promise<Trad
       .set({ user_id: offer.proposer_id })
       .where('id', '=', requested.id)
       .execute();
+
+    await recordCardRarityQuest(trx, offer.receiver_id, offered.rarity);
+    await recordCardRarityQuest(trx, offer.proposer_id, requested.rarity);
 
     // Chaque partie acquiert une carte : les deux Cadastres se réévaluent.
     await evaluateCadastre(trx, offer.receiver_id);

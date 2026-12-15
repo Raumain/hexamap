@@ -118,8 +118,9 @@ test('carnet — à zéro charge le bouton est désarmé et le motif affiché', 
   const button = page.getByRole('button', { name: /Obtenir un ticket/ });
   await expect(button).toBeVisible();
   await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleName(/Aucune charge disponible/);
   await expect(page.getByText(/^0 charges sur 6$/)).toBeVisible();
-  await expect(page.getByText(/Aucune charge disponible/).first()).toBeVisible();
+  await expect(page.getByText('Prochaine charge à venir.')).toBeVisible();
 });
 
 test('carnet — le compte à rebours crédite sans nouvelle requête', async ({ page }) => {

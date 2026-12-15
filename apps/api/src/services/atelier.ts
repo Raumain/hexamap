@@ -16,6 +16,7 @@ import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
 import { settleWeek } from './palmares-settlement';
+import { recordCardRarityQuest, recordQuestEvent } from './quests';
 import { evaluateCadastre } from './secrets';
 import {
   type CardRow,
@@ -688,6 +689,9 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
       })
       .returningAll()
       .executeTakeFirstOrThrow();
+
+    await recordQuestEvent(trx, userId, 'CRAFT_CARDS');
+    await recordCardRarityQuest(trx, userId, created.rarity);
 
     // La carte fondue est une acquisition : le Cadastre se réévalue ici.
     await evaluateCadastre(trx, userId);

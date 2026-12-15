@@ -12,8 +12,10 @@ import {
   resolveCardNoms,
 } from '../services/draw';
 import { emitNotification } from '../services/notifications';
+import { recordCardRarityQuest } from '../services/quests';
 import { evaluateCadastre, evaluateMecene, secretTitle } from '../services/secrets';
 import { expireOffersForUser, findOpenOfferForCard } from '../services/trade';
+import { notifyWishlistMatchesForListing } from '../services/wishlist';
 import { badgeSchema } from './cards';
 import { unlockedSecretSchema } from './secrets';
 
@@ -457,6 +459,17 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             .where('id', '=', card.id)
             .execute();
 
+          const noms = await resolveCardNoms(trx, [card]);
+          await notifyWishlistMatchesForListing(trx, {
+            id: inserted.id,
+            sellerId: user.id,
+            category: card.category,
+            refCode: card.ref_code,
+            price: body.price,
+            cardName: noms.get(cardNomKey(card.category, card.ref_code)) ?? undefined,
+            rarity: card.rarity,
+          });
+
           return inserted.id;
         });
 
@@ -567,6 +580,7 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             .set({ user_id: buyer.id, locked: false, source: 'MARKET' })
             .where('id', '=', card.id)
             .execute();
+          await recordCardRarityQuest(trx, buyer.id, card.rarity);
 
           // L'acheteur acquiert une carte : le Cadastre se réévalue dans la
           // même transaction. Le vendeur, lui, n'acquiert rien — mais il peut
