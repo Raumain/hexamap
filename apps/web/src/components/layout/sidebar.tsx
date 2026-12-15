@@ -138,6 +138,7 @@ export function Sidebar() {
               <li>
                 <Link
                   to={RULES_NAV.to}
+                  hash={RULES_NAV.hash}
                   viewTransition
                   aria-current={isRulesPath(pathname) ? 'page' : undefined}
                   className="press active:bg-cabinet-sunk flex items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px] text-brass hover:text-brass-pale"

@@ -1,4 +1,4 @@
-import type { Category } from '@hexamap/shared';
+import type { DisplayCategory } from '@hexamap/shared';
 
 export interface CategoryMeta {
   /** Libellé français affiché. */
@@ -11,10 +11,10 @@ export interface CategoryMeta {
 
 /**
  * Identité de catégorie (DESIGN_SYSTEM.md §7.2).
- * Quatre gravures, quatre glyphes, aucun emprunt à la signalétique routière.
+ * Quatre gravures géographiques et la planche Monument du Patrimoine.
  * Aucun nom de gravure n'est exposé : un libellé décoratif ne dit rien au joueur.
  */
-export const CATEGORY_META: Record<Category, CategoryMeta> = {
+export const CATEGORY_META: Record<DisplayCategory, CategoryMeta> = {
   REGION: {
     label: 'Région',
     short: 'Régions',
@@ -35,6 +35,11 @@ export const CATEGORY_META: Record<Category, CategoryMeta> = {
     short: 'Rues',
     glyph: 'M6 3v18M18 3v18M6 8h12M6 13h12M6 18h12',
   },
+  MONUMENT: {
+    label: 'Monument',
+    short: 'Monuments',
+    glyph: 'M4 21h16M6 21V10l6-5 6 5v11M9 21v-6h6v6M4 10h16',
+  },
 };
 
-const _categoryLabel = (category: Category): string => CATEGORY_META[category].label;
+const _categoryLabel = (category: DisplayCategory): string => CATEGORY_META[category].label;

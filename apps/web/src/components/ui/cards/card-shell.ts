@@ -7,7 +7,7 @@ import { RARITY_THEME, type RarityTheme } from '../../../lib/rarity-theme';
  * Type local : `@hexamap/shared` ne porte pas `CardSource`, et le web n'importe pas
  * `@hexamap/db`. Il ne sert qu'à poser `data-source` et à choisir la marque de fonte.
  */
-export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
+export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT' | 'BASE';
 
 /**
  * Le badge de concours d'une planche, tel que l'API le rend sur chaque carte.

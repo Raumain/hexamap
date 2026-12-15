@@ -1,22 +1,30 @@
-import type { Category, Rarity } from '@hexamap/shared';
+import type { DisplayCategory, Rarity } from '@hexamap/shared';
 import { memo } from 'react';
 import type { CardBadgeProp, CardSource } from './cards/card-shell';
 import { CommuneCard } from './cards/commune-card';
 import { DepartementCard } from './cards/departement-card';
 import { DetailedPlate } from './cards/detailed-plate';
+import { MonumentCard } from './cards/monument-card';
 import { RegionCard } from './cards/region-card';
 import { RueCard } from './cards/rue-card';
 
 export interface CardProps {
-  type: Category;
+  type: DisplayCategory;
   rarity: Rarity;
   name: string;
   score: number;
   refCode?: string | null;
+  codeDepartement?: string | null;
+  codeRegion?: string | null;
   population?: number | null;
   occurrenceCount?: number | null;
   departementName?: string | null;
   regionName?: string | null;
+  description?: string | null;
+  edition?: string | null;
+  owned?: boolean;
+  imageUrl?: string | null;
+  imageCredit?: string | null;
   blasonUrl?: string | null;
   blasonCredit?: string | null;
   variant?: 'compact' | 'detailed';
@@ -33,10 +41,17 @@ function CardBase({
   name,
   score,
   refCode = null,
+  codeDepartement = null,
+  codeRegion = null,
   population = null,
   occurrenceCount = null,
   departementName = null,
   regionName = null,
+  description = null,
+  edition = null,
+  owned,
+  imageUrl = null,
+  imageCredit = null,
   blasonUrl = null,
   blasonCredit = null,
   variant = 'compact',
@@ -57,10 +72,16 @@ function CardBase({
         name={name}
         score={score}
         refCode={refCode}
+        codeDepartement={codeDepartement}
+        codeRegion={codeRegion}
         population={population}
         occurrenceCount={occurrenceCount}
         departementName={departementName}
         regionName={regionName}
+        description={description}
+        edition={edition}
+        imageUrl={imageUrl}
+        imageCredit={imageCredit}
         blasonUrl={blasonUrl}
         blasonCredit={blasonCredit}
         locked={locked}
@@ -70,6 +91,32 @@ function CardBase({
       />
     );
   }
+
+  if (type === 'MONUMENT') {
+    return (
+      <MonumentCard
+        rarity={rarity}
+        name={name}
+        score={score}
+        codeDepartement={codeDepartement ?? refCode}
+        codeRegion={codeRegion}
+        description={description}
+        edition={edition}
+        owned={owned}
+        departementName={departementName}
+        regionName={regionName}
+        imageUrl={imageUrl}
+        credit={imageCredit}
+        locked={locked}
+        decorative={decorative}
+        className={className}
+        source={source}
+        badge={badge}
+      />
+    );
+  }
+
+  const plateType: Exclude<DisplayCategory, 'MONUMENT'> = type;
 
   const shared = {
     rarity,
@@ -84,9 +131,9 @@ function CardBase({
     badge,
   };
 
-  if (type === 'REGION') return <RegionCard {...shared} blasonUrl={blasonUrl} />;
-  if (type === 'DEPARTEMENT') return <DepartementCard {...shared} blasonUrl={blasonUrl} />;
-  if (type === 'COMMUNE')
+  if (plateType === 'REGION') return <RegionCard {...shared} blasonUrl={blasonUrl} />;
+  if (plateType === 'DEPARTEMENT') return <DepartementCard {...shared} blasonUrl={blasonUrl} />;
+  if (plateType === 'COMMUNE')
     return <CommuneCard {...shared} blasonUrl={blasonUrl} population={population} />;
 
   return <RueCard {...shared} occurrenceCount={occurrenceCount} />;

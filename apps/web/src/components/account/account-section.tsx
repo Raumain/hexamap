@@ -1,4 +1,10 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
+import { ACCOUNT_ROOM } from '../../content/account';
+import {
+  isRevealSoundEnabled,
+  setRevealSoundEnabled,
+  subscribeRevealSoundPreference,
+} from '../../lib/scratch-audio';
 
 /**
  * Le châssis d’une section de « Mon compte » : un titre, une phrase, et le
@@ -36,5 +42,38 @@ export function AccountSection({
       <p className="mt-2 max-w-prose text-sm leading-relaxed text-vellum/70">{description}</p>
       <div className="mt-5 space-y-4">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Case à cocher du retour sonore des révélations : la préférence vit dans
+ * `localStorage`, se reflète immédiatement et reste désactivée par défaut.
+ */
+export function RevealSoundToggle() {
+  const [enabled, setEnabled] = useState(() => isRevealSoundEnabled());
+
+  useEffect(() => subscribeRevealSoundPreference(() => setEnabled(isRevealSoundEnabled())), []);
+
+  return (
+    <label className="flex items-start gap-3">
+      <input
+        type="checkbox"
+        checked={enabled}
+        onChange={(event) => {
+          const next = event.target.checked;
+          setRevealSoundEnabled(next);
+          setEnabled(next);
+        }}
+        className="mt-1 h-4 w-4 shrink-0 accent-brass"
+      />
+      <span className="min-w-0">
+        <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+          {ACCOUNT_ROOM.preferences.soundLabel}
+        </span>
+        <span className="mt-1 block text-sm leading-relaxed text-vellum/60">
+          {ACCOUNT_ROOM.preferences.soundHint}
+        </span>
+      </span>
+    </label>
   );
 }

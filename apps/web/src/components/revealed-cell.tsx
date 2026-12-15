@@ -1,3 +1,4 @@
+import { revealAnimationClass } from '@hexamap/shared';
 import { editionLabel } from '../content/rarete';
 import {
   distanceAriaLabel,
@@ -6,6 +7,7 @@ import {
   type PanelKind,
   revealedCellLabel,
 } from '../content/tickets';
+import { useRevealReducedMotion } from '../lib/reveal-feedback';
 import type { TicketCell } from '../lib/tickets';
 import { Card } from './ui/Card';
 
@@ -71,16 +73,22 @@ function CellStrip({
 
 export function RevealedCell({ cell, onOpen }: RevealedCellProps) {
   const { kind, card, nom, distance } = cell;
+  const reducedMotion = useRevealReducedMotion();
   const isTreasure = kind === 'TREASURE';
   const name = card?.nom || nom || 'Carte';
   // Une case révélée sans contenu rendu n'a rien à agrandir : sans cette garde,
   // elle ouvrirait un dialogue au titre générique et au corps vide.
   const canOpen = (isCardKind(kind) && card !== null) || isPanelKind(kind);
+  const animationClass = revealAnimationClass(
+    isCardKind(kind) && card ? card.rarity : null,
+    reducedMotion,
+  );
 
   return (
     <div
       className={[
         'reveal-halo relative flex aspect-[3/5] flex-col gap-1 overflow-hidden rounded-[2px] border border-ink/15 bg-vellum-2/40 p-1',
+        animationClass,
         isTreasure ? 'border-brass shadow-brass' : '',
       ].join(' ')}
     >

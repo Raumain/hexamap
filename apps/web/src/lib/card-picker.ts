@@ -1,11 +1,17 @@
-import { type Category, RARITY_LABELS, type Rarity } from '@hexamap/shared';
+import {
+  type Category,
+  type DisplayCategory,
+  isMonument,
+  RARITY_LABELS,
+  type Rarity,
+} from '@hexamap/shared';
 
 // I-001 — le module de choix d'une carte à mettre en vente. Pur : aucune
 // requête, aucun état, aucune couleur. Les cartes arrivent déjà déverrouillées.
 
 export interface PickableCardLike {
   id: string;
-  category: Category;
+  category: DisplayCategory;
   rarity: Rarity;
   refCode: string;
   nom: string;
@@ -37,6 +43,9 @@ export function normalizePickerText(value: string): string {
 }
 
 export function matchesPickerFilters(card: PickableCardLike, filters: PickerFilters): boolean {
+  // Un monument n'entre dans aucun sélecteur de jeu (marché, troc, Atelier).
+  if (isMonument(card.category)) return false;
+
   if (filters.categories.length > 0 && !filters.categories.includes(card.category)) {
     return false;
   }

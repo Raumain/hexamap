@@ -1,4 +1,4 @@
-import type { Category, Rarity } from '@hexamap/shared';
+import type { DisplayCategory, Rarity } from '@hexamap/shared';
 import { CATEGORY_META } from '../../../lib/category-theme';
 import { RARITY_THEME } from '../../../lib/rarity-theme';
 import { PalmaresBadge } from '../palmares-badge';
@@ -14,6 +14,7 @@ import { CraftSeal } from './craft-seal';
 import {
   CommuneEngraving,
   DepartementEngraving,
+  MonumentEngraving,
   RegionEngraving,
   RueEngraving,
 } from './engravings';
@@ -21,7 +22,8 @@ import {
 const SHIELD = 'polygon(50% 0%, 94% 22%, 94% 72%, 50% 100%, 6% 72%, 6% 22%)';
 
 /** La gravure de fond, choisie par la catégorie de la planche. */
-function GravureDeCategorie({ category, label }: { category: Category; label: string }) {
+function GravureDeCategorie({ category, label }: { category: DisplayCategory; label: string }) {
+  if (category === 'MONUMENT') return <MonumentEngraving className="opacity-30" />;
   if (category === 'REGION') return <RegionEngraving className="opacity-30" />;
   if (category === 'DEPARTEMENT') return <DepartementEngraving className="opacity-25" />;
   if (category === 'COMMUNE') return <CommuneEngraving refCode={label} />;
@@ -77,14 +79,24 @@ function lignesDeDonnees({
   regionName,
   departementName,
   occurrenceCount,
+  codeDepartement,
+  codeRegion,
 }: {
-  category: Category;
+  category: DisplayCategory;
   population: number | null;
   label: string;
   regionName: string | null;
   departementName: string | null;
   occurrenceCount: number | null;
+  codeDepartement: string | null;
+  codeRegion: string | null;
 }): string[] {
+  if (category === 'MONUMENT') {
+    const lieu = [departementName ?? codeDepartement, regionName ?? codeRegion]
+      .filter(Boolean)
+      .join(' · ');
+    return [lieu].filter((line): line is string => Boolean(line));
+  }
   if (category === 'DEPARTEMENT') return lignesDepartement(population, regionName);
   if (category === 'COMMUNE') {
     return lignesCommune({ population, label, departementName, regionName });
@@ -104,7 +116,7 @@ function SceauDePlanche({
   blasonUrl,
   blasonCredit,
 }: {
-  category: Category;
+  category: DisplayCategory;
   label: string;
   blasonUrl: string | null;
   blasonCredit: string | null;
@@ -155,15 +167,21 @@ function SceauDePlanche({
 }
 
 export interface DetailedPlateProps {
-  category: Category;
+  category: DisplayCategory;
   rarity: Rarity;
   name: string;
   score: number;
   refCode?: string | null;
+  codeDepartement?: string | null;
+  codeRegion?: string | null;
   population?: number | null;
   occurrenceCount?: number | null;
   departementName?: string | null;
   regionName?: string | null;
+  description?: string | null;
+  edition?: string | null;
+  imageUrl?: string | null;
+  imageCredit?: string | null;
   blasonUrl?: string | null;
   blasonCredit?: string | null;
   locked?: boolean;
@@ -196,10 +214,15 @@ export function DetailedPlate({
   name,
   score,
   refCode = null,
+  codeDepartement = null,
+  codeRegion = null,
   population = null,
   occurrenceCount = null,
   departementName = null,
   regionName = null,
+  description = null,
+  imageUrl = null,
+  imageCredit = null,
   blasonUrl = null,
   blasonCredit = null,
   locked = false,
@@ -211,6 +234,8 @@ export function DetailedPlate({
   const theme = RARITY_THEME[rarity];
   const meta = CATEGORY_META[category];
   const shell = cardShellProps({ rarity, locked, className, ratio: 'plate', source });
+  const sealLabel = category === 'MONUMENT' ? (codeDepartement ?? label) : label;
+  const credit = blasonCredit ?? imageCredit;
 
   const dataLines = lignesDeDonnees({
     category,
@@ -219,10 +244,12 @@ export function DetailedPlate({
     regionName,
     departementName,
     occurrenceCount,
+    codeDepartement,
+    codeRegion,
   });
 
   return (
-    <article {...shell} title={blasonCredit ?? undefined}>
+    <article {...shell} title={credit ?? undefined}>
       <div className="cartel-plate plate-field relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[6.5%] pb-[5%] pt-[5.5%] text-ink">
         <div className="flex items-start justify-between gap-[3%]">
           <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.16em] text-ink-faint">
@@ -234,13 +261,22 @@ export function DetailedPlate({
         </div>
 
         <div className="cartel-frame relative mt-[4.5%] h-[clamp(120px,46cqi,230px)] w-full overflow-hidden rounded-[1px] border border-ink/15 bg-vellum-2/50">
-          <GravureDeCategorie category={category} label={label} />
+          {category === 'MONUMENT' && imageUrl ? (
+            <img
+              src={imageUrl}
+              alt=""
+              title={imageCredit ?? undefined}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <GravureDeCategorie category={category} label={label} />
+          )}
         </div>
 
         <div className="mt-[6%] flex items-start gap-[4%]">
           <SceauDePlanche
             category={category}
-            label={label}
+            label={sealLabel}
             blasonUrl={blasonUrl}
             blasonCredit={blasonCredit}
           />
@@ -258,8 +294,19 @@ export function DetailedPlate({
                 {line}
               </p>
             ))}
+            {category === 'MONUMENT' && description ? (
+              <p className="mt-[3%] line-clamp-3 text-[clamp(10px,3cqi,12px)] leading-snug text-ink-soft break-words">
+                {description}
+              </p>
+            ) : null}
           </div>
         </div>
+
+        {category === 'MONUMENT' && imageCredit ? (
+          <p className="mt-[3%] line-clamp-2 font-mono text-[clamp(10px,2.4cqi,11px)] text-ink-faint break-words">
+            {imageCredit}
+          </p>
+        ) : null}
 
         <footer className="mt-auto flex items-end justify-between border-t border-ink/20 pt-[3%]">
           <span className="font-display text-[clamp(18px,6.4cqi,30px)] font-semibold leading-none tabular-nums text-ink">
@@ -278,7 +325,7 @@ export function DetailedPlate({
                 size={22}
               />
             ) : null}
-            <RaritySeal rarity={rarity} />
+            <RaritySeal rarity={rarity} size={category === 'MONUMENT' ? 20 : undefined} />
             <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
               {theme.label}
             </span>

@@ -1,6 +1,6 @@
 import {
   CATEGORY,
-  type Category,
+  type DisplayCategory,
   type ExemplaireGroup,
   groupExemplaires,
   RARITY,
@@ -41,7 +41,7 @@ import {
   collectionTotalLabel,
   exemplairesCountLabel,
 } from '../content/collection';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
 import {
   type CollectionCard,
@@ -49,6 +49,7 @@ import {
   collectionQueryOptions,
 } from '../lib/collection';
 import {
+  COLLECTION_CATEGORIES,
   type CollectionFilters,
   type CollectionSearchWire,
   EMPTY_COLLECTION_FILTERS,
@@ -76,6 +77,12 @@ const features = tableFeatures({
 });
 
 type CollectionRow = CollectionCard & { exemplaireCount: number };
+
+/** Une carte géographique peut ouvrir l'Atlas ; rue et monument n'ont pas de repère. */
+function atlasSearchOfCard(card: CollectionCard) {
+  if (card.category === 'RUE' || card.category === 'MONUMENT') return null;
+  return atlasSearchForCard({ category: card.category, refCode: card.refCode });
+}
 
 const columnHelper = createColumnHelper<typeof features, CollectionRow>();
 
@@ -107,10 +114,10 @@ const columns = columnHelper.columns([
                 className="w-[120px] shrink-0 md:w-[140px]"
               />
             </CardLink>
-            {card.category === 'RUE' ? null : (
+            {atlasSearchOfCard(card) === null ? null : (
               <Link
                 to="/atlas"
-                search={atlasSearchForCard(card)}
+                search={atlasSearchOfCard(card) ?? {}}
                 className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale md:block"
               >
                 {COLLECTION.atlasLink}
@@ -122,7 +129,7 @@ const columns = columnHelper.columns([
               {card.nom}
             </p>
             <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-              {CATEGORY_LABELS[card.category]} · {scoreFormatter.format(card.score)} pts
+              {categoryLabelOf(card.category)} · {scoreFormatter.format(card.score)} pts
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               <RarityBadge rarity={card.rarity} />
@@ -142,10 +149,10 @@ const columns = columnHelper.columns([
                   <LockedGlyph />
                 </span>
               ) : null}
-              {card.category === 'RUE' ? null : (
+              {atlasSearchOfCard(card) === null ? null : (
                 <Link
                   to="/atlas"
-                  search={atlasSearchForCard(card)}
+                  search={atlasSearchOfCard(card) ?? {}}
                   className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
                 >
                   {COLLECTION.atlasLink}
@@ -160,7 +167,7 @@ const columns = columnHelper.columns([
   columnHelper.accessor('category', {
     header: COLLECTION.columns.category,
     cell: (info) => (
-      <span className="text-[15px] text-vellum/75">{CATEGORY_LABELS[info.getValue()]}</span>
+      <span className="text-[15px] text-vellum/75">{categoryLabelOf(info.getValue())}</span>
     ),
   }),
   columnHelper.accessor('rarity', {
@@ -490,7 +497,7 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
               >
                 {COLLECTION.allValues}
               </button>
-              {CATEGORY.map((categorie) => {
+              {COLLECTION_CATEGORIES.map((categorie) => {
                 const active = filters.categorie.includes(categorie);
                 return (
                   <button
@@ -499,13 +506,16 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
                     aria-pressed={active}
                     onClick={() =>
                       onCommit(
-                        { ...filters, categorie: toggled(filters.categorie, categorie, CATEGORY) },
+                        {
+                          ...filters,
+                          categorie: toggled(filters.categorie, categorie, COLLECTION_CATEGORIES),
+                        },
                         { replace: false },
                       )
                     }
                     className={`${chipClass} ${chipStateClass(active)}`}
                   >
-                    {CATEGORY_LABELS[categorie]}
+                    {categoryLabelOf(categorie)}
                   </button>
                 );
               })}
@@ -572,7 +582,7 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
 
 function CollectionCounters({ items }: { items: CollectionCard[] }) {
   const counts = useMemo(() => {
-    const byCategory = new Map<Category, number>();
+    const byCategory = new Map<DisplayCategory, number>();
     for (const item of items) {
       byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
     }

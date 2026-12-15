@@ -21,6 +21,7 @@ import {
 } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
 import { readStoredFlag, SOUND_PREFERENCE_KEY, writeStoredFlag } from '../lib/preferences';
+import { playRevealFeedback } from '../lib/reveal-feedback';
 import { setScratchAudioEnabled } from '../lib/scratch-audio';
 import { useSessionState } from '../lib/session';
 import {
@@ -88,6 +89,8 @@ function TicketPage() {
       invaliderBordereauActif(data, queryClient);
       const annonce = annonceRevelation(data, variables.cellIndex);
       if (annonce) setAnnouncement(annonce);
+      const primaire = data.revealed.find((cell) => cell.index === variables.cellIndex);
+      if (primaire?.card) playRevealFeedback(primaire.card.rarity);
       const pepite = pepiteRevelee(data);
       if (pepite) setCelebration(pepite);
     },

@@ -2,6 +2,8 @@ import {
   CRAFT_BONUS_RATIO,
   CRAFT_THRESHOLD,
   EDITION_SCORE,
+  MELT_DAILY_CAP_DEFAULT,
+  MELT_SIZE,
   nextCraftRarity,
   RARITY,
   RARITY_LABELS,
@@ -188,3 +190,78 @@ export const ATELIER_EMPTY = {
   hint: 'Un second exemplaire suffit à faire apparaître la grappe, avec ce qu’il manque pour la fondre.',
   action: 'Ouvrir Le Cadastre',
 } as const;
+
+/* ── Fonte des doublons (P1.4) ───────────────────────────────────────────── */
+
+export const ATELIER_MELT = {
+  title: 'Fondre les doublons',
+  rule: `${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque référence — se fondent en une charge bonus.`,
+  exclusions:
+    'Sont ignorées : les cartes verrouillées, posées dans un tableau, en vente, en troc ou aux enchères. Le premier exemplaire libre de chaque référence est protégé.',
+  loading: 'Chargement de la fonte des doublons…',
+  errorTitle: 'Impossible de lire la fonte des doublons.',
+  retry: 'Réessayer',
+  disabledTitle: 'La fonte des doublons est désactivée.',
+  disabledDescription: 'Cette opération n’est pas ouverte pour le moment. Revenez plus tard.',
+  capReached: 'Limite du jour atteinte : revenez demain.',
+  confirmNote:
+    'Les 10 exemplaires éligibles les plus anciens seront détruits. Cette action est irréversible.',
+  confirm: 'Confirmer',
+  cancel: 'Annuler',
+  melting: 'Fonte en cours…',
+} as const;
+
+export const MELT_ACTIONS = {
+  melt: `Fondre ${MELT_SIZE} doubles → 1 charge`,
+} as const;
+
+export function meltActionLabel(rarityLabel: string): string {
+  return `Fonte de ${MELT_SIZE} doubles ${rarityLabel} → 1 charge`;
+}
+
+export function meltEligibleLabel(eligible: number, required: number): string {
+  const noun = eligible > 1 ? 'éligibles' : 'éligible';
+  return `${numberFormatter.format(eligible)} ${noun} / ${required} requis`;
+}
+
+export function meltMissingLabel(eligible: number, required: number): string {
+  const missing = Math.max(0, required - eligible);
+  return missing === 1
+    ? 'Il manque 1 exemplaire éligible.'
+    : `Il manque ${missing} exemplaires éligibles.`;
+}
+
+export function meltDailyCounter(usedToday: number, dailyCap: number): string {
+  return `Aujourd’hui : ${usedToday} fonte${usedToday === 1 ? '' : 's'} / ${dailyCap}`;
+}
+
+export function meltConfirmMessage(rarityLabel: string): string {
+  return `Fondre ${MELT_SIZE} doubles ${rarityLabel} en 1 charge bonus ?`;
+}
+
+export function meltConfirmLabel(rarityLabel: string): string {
+  return `Confirmer la fonte de ${MELT_SIZE} doubles ${rarityLabel} en 1 charge`;
+}
+
+export function meltSuccessMessage(
+  rarityLabel: string,
+  melted: number,
+  chargesGranted: number,
+): string {
+  const chargeNoun = chargesGranted === 1 ? 'charge' : 'charges';
+  return `Fonte réussie : ${melted} doubles ${rarityLabel} fondus, +${chargesGranted} ${chargeNoun} bonus créditée${chargesGranted === 1 ? '' : 's'}.`;
+}
+
+const MELT_ERRORS = {
+  MELT_NOT_ENOUGH: `Il faut ${MELT_SIZE} exemplaires éligibles pour fondre des doublons.`,
+  MELT_DAILY_CAP: `Vous avez atteint la limite de ${MELT_DAILY_CAP_DEFAULT} fontes pour aujourd’hui.`,
+  MELT_INVALID_RARITY: 'Cette rareté ne peut pas être fondue.',
+  DUPLICATE_MELT_DISABLED: 'La fonte des doublons est désactivée.',
+} as const;
+
+export function meltErrorText(code: string | null, fallback: string): string {
+  if (code !== null && code in MELT_ERRORS) {
+    return MELT_ERRORS[code as keyof typeof MELT_ERRORS];
+  }
+  return fallback;
+}

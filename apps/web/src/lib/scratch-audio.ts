@@ -1,4 +1,10 @@
-import { scratchAudioTone } from '@hexamap/shared';
+import {
+  type Rarity,
+  REVEAL_SOUND_STORAGE_KEY,
+  revealAudioTone,
+  scratchAudioTone,
+} from '@hexamap/shared';
+import { readStoredFlag, writeStoredFlag } from './preferences';
 
 /**
  * Son du grattoir : bruit blanc filtré, synthétisé, sans fichier audio.
@@ -17,6 +23,7 @@ let source: AudioBufferSourceNode | null = null;
 let filter: BiquadFilterNode | null = null;
 let gain: GainNode | null = null;
 let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+const revealListeners = new Set<() => void>();
 
 function contextCtor(): AudioContextCtor | null {
   if (typeof window === 'undefined') return null;
@@ -26,6 +33,19 @@ function contextCtor(): AudioContextCtor | null {
     webkitAudioContext?: AudioContextCtor;
   };
   return win.AudioContext ?? win.webkitAudioContext ?? null;
+}
+
+/** Un seul AudioContext pour tout le cabinet : grattoir et révélation. */
+function ensureContext(): AudioContext | null {
+  if (context) return context;
+  const Ctor = contextCtor();
+  if (!Ctor) return null;
+  try {
+    context = new Ctor();
+    return context;
+  } catch {
+    return null;
+  }
 }
 
 function makeNoise(ctx: AudioContext): AudioBuffer {
@@ -51,11 +71,9 @@ function ensureGraph(): Graph | null {
   if (context && filter && gain && source) {
     return { ctx: context, filter, gain };
   }
-  const Ctor = contextCtor();
-  if (!Ctor) return null;
+  const ctx = ensureContext();
+  if (!ctx) return null;
   try {
-    const ctx = context ?? new Ctor();
-    context = ctx;
     const noise = ctx.createBufferSource();
     noise.buffer = makeNoise(ctx);
     noise.loop = true;
@@ -169,5 +187,62 @@ export function silenceScratch(): void {
     rampToSilence();
   } catch {
     // Déjà silencieux.
+  }
+}
+
+/**
+ * Préférence « Retour sonore des révélations » : distincte du son du grattoir,
+ * rangée localement, désactivée par défaut. Jamais envoyée au serveur.
+ */
+export function isRevealSoundEnabled(): boolean {
+  return readStoredFlag(REVEAL_SOUND_STORAGE_KEY, false);
+}
+
+export function setRevealSoundEnabled(next: boolean): void {
+  writeStoredFlag(REVEAL_SOUND_STORAGE_KEY, next);
+  for (const listener of revealListeners) {
+    try {
+      listener();
+    } catch {
+      // Un abonné fautif ne bloque pas les autres.
+    }
+  }
+}
+
+export function subscribeRevealSoundPreference(listener: () => void): () => void {
+  revealListeners.add(listener);
+  return () => {
+    revealListeners.delete(listener);
+  };
+}
+
+/**
+ * Ton court de révélation, synthétisé sur l'AudioContext unique. Aucun appel
+ * avant le geste de révélation : pas d'autoplay.
+ */
+export function revealTone(rarity: Rarity): void {
+  try {
+    const ctx = ensureContext();
+    if (!ctx) return;
+    cancelSuspend();
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+    const tone = revealAudioTone(rarity);
+    const now = ctx.currentTime;
+    const duration = tone.durationMs / 1000;
+    const oscillator = ctx.createOscillator();
+    const envelope = ctx.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(tone.frequency, now);
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.linearRampToValueAtTime(tone.gain, now + 0.012);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    oscillator.connect(envelope);
+    envelope.connect(ctx.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration + 0.02);
+  } catch {
+    // Le son est un ornement : il ne bloque jamais la révélation.
   }
 }

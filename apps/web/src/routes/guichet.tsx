@@ -411,6 +411,11 @@ function NotificationRow({
             {GUICHIET.actions.viewMarket}
           </Link>
         ) : null}
+        {item.kind === 'DUEL_RECEIVED' ? (
+          <Link to="/defis" className={SECONDARY_ACTION}>
+            {GUICHIET.actions.viewDefis}
+          </Link>
+        ) : null}
         {playerId ? (
           <Link
             to="/players/$playerId"
@@ -573,6 +578,10 @@ function describeNotification(item: NotificationItem): string {
         : GUICHIET.descriptions.TRADE_DECLINED;
     case 'TRADE_EXPIRED':
       return GUICHIET.descriptions.TRADE_EXPIRED;
+    case 'DUEL_RECEIVED':
+      return GUICHIET.descriptions.DUEL_RECEIVED(
+        stringField(payload, 'pseudo') ?? GUICHIET.unknownPseudo,
+      );
     case 'REFERRAL_REWARDED':
       return GUICHIET.descriptions.REFERRAL_REWARDED(
         stringField(payload, 'pseudo') ?? GUICHIET.unknownPseudo,

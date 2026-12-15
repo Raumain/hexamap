@@ -1021,6 +1021,36 @@
     animation: enter-plate 420ms var(--ease-cabinet) both;
   }
 
+  /* L'entrée d'une case révélée : même keyframe pour les six raretés, seule la
+     durée change (REVEAL_DURATION_MS dans packages/shared/src/reveal.ts). */
+  .reveal-plate {
+    animation: reveal-plate 300ms var(--ease-cabinet) backwards;
+  }
+
+  .reveal-plate-commune {
+    animation-duration: 220ms;
+  }
+
+  .reveal-plate-inhabituelle {
+    animation-duration: 260ms;
+  }
+
+  .reveal-plate-rare {
+    animation-duration: 300ms;
+  }
+
+  .reveal-plate-epique {
+    animation-duration: 340ms;
+  }
+
+  .reveal-plate-legendaire {
+    animation-duration: 420ms;
+  }
+
+  .reveal-plate-mythique {
+    animation-duration: 520ms;
+  }
+
   /* Les trois entrées d'un overlay. Un panneau collé au bord bas monte du bas ;
      un panneau centré n'apparaît qu'en fondu, pour ne jamais combattre le
      `transform` qui le centre. La sortie est une transition écrite par
@@ -1130,6 +1160,20 @@
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* La révélation d'une case : uniquement transform et opacity, jamais de
+   propriété de mise en page. `backwards` rend la main à l'état de repos sans
+   transformer le bloc conteneur des overlays `fixed`. */
+@keyframes reveal-plate {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -1256,6 +1300,15 @@
   .sheen::after {
     animation-duration: 1ms;
     animation-iteration-count: 1;
+  }
+  .reveal-plate,
+  .reveal-plate-commune,
+  .reveal-plate-inhabituelle,
+  .reveal-plate-rare,
+  .reveal-plate-epique,
+  .reveal-plate-legendaire,
+  .reveal-plate-mythique {
+    animation: none;
   }
   .press,
   .press:active,

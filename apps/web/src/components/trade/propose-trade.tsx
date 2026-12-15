@@ -418,7 +418,10 @@ export function ProposeTradeDialog({
     onError: (failure) => setError(tradeErrorMessage(failure)),
   });
 
-  const friendCardsAll = useMemo(() => friendCards.data?.cards ?? [], [friendCards.data]);
+  const friendCardsAll = useMemo(
+    () => (friendCards.data?.cards ?? []).filter((card) => card.category !== 'MONUMENT'),
+    [friendCards.data],
+  );
   const friendTotal = friendCards.data?.total ?? 0;
   const visibleFriendCards = useMemo(
     () => sortTradeCards(filterTradeCards(friendCardsAll, friendPicker), friendPicker.sort),
@@ -426,7 +429,8 @@ export function ProposeTradeDialog({
   );
 
   const ownCardsAll = useMemo(
-    () => (collection.data?.items ?? []).filter((card) => !card.locked),
+    () =>
+      (collection.data?.items ?? []).filter((card) => !card.locked && card.category !== 'MONUMENT'),
     [collection.data],
   );
   const visibleOwnCards = useMemo(

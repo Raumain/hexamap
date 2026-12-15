@@ -26,7 +26,7 @@ import {
   TABLEAU,
   TABLEAUX_LIST,
 } from '../content/tableau';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { categoryLabelOf } from '../content/tickets';
 import { accountProfileQueryKey } from '../lib/account';
 import { CATEGORY_META, type CategoryMeta } from '../lib/category-theme';
 import {
@@ -594,7 +594,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
         <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/60">
-          {CATEGORY_LABELS[card.category]} · {card.refCode}
+          {categoryLabelOf(card.category)} · {card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <RaritySeal rarity={card.rarity} size={18} />
@@ -822,7 +822,7 @@ function CardDrawer({
                     <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
                     <div className="mt-0.5 flex items-center gap-2">
                       <p className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
-                        {CATEGORY_LABELS[card.category]} · {card.refCode}
+                        {categoryLabelOf(card.category)} · {card.refCode}
                       </p>
                       {row.count > 1 ? (
                         <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass">
