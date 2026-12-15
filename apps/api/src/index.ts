@@ -1,5 +1,6 @@
 import { app } from './app';
 import { env } from './env';
+import { startGuestCleanupScheduler } from './services/guest-cleanup-scheduler';
 import { startPalmaresScheduler } from './services/palmares-scheduler';
 import { startPushScheduler } from './services/push-scheduler';
 
@@ -16,9 +17,13 @@ const scheduler = startPushScheduler();
 // depuis `app.ts`.
 const palmaresScheduler = startPalmaresScheduler();
 
+// Découverte sans compte : purge horaire des invités inactifs depuis 72 h.
+const guestCleanupScheduler = startGuestCleanupScheduler();
+
 function shutdown(): void {
   scheduler?.stop();
   palmaresScheduler.stop();
+  guestCleanupScheduler.stop();
 }
 
 process.on('SIGTERM', shutdown);

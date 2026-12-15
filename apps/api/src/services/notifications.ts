@@ -7,6 +7,7 @@ import {
   notificationDedupeKey,
 } from '@hexamap/shared';
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 
 export type NotificationExecutor = Kysely<Database> | Transaction<Database>;
@@ -41,6 +42,8 @@ export async function emitNotification(
   input: { userId: string; kind: string; ref: string; payload: Record<string, unknown> },
 ): Promise<void> {
   assertNotificationKind(input.kind);
+  // Un invité n'a ni Guichet ni notification : rien ne doit s'accumuler pour lui.
+  if (await isGuestAccount(exec, input.userId)) return;
 
   await exec
     .insertInto('notifications')

@@ -20,6 +20,7 @@ import { completionRewardRoutes } from './routes/completion-rewards';
 import { dictionaryRoutes } from './routes/dictionary';
 import { friendRoutes } from './routes/friends';
 import { geoRoutes } from './routes/geo';
+import { guestRoutes } from './routes/guest';
 import { importStatusRoutes } from './routes/import-status';
 import { marketRoutes } from './routes/market';
 import { notificationRoutes } from './routes/notifications';
@@ -73,6 +74,7 @@ function buildProtectedRoutes(provider: PaymentProvider) {
       .use(authPlugin)
       .use(refRoutes)
       .use(dictionaryRoutes)
+      .use(guestRoutes)
       .use(ticketRoutes)
       .use(cardRoutes)
       .use(tableauRoutes)
