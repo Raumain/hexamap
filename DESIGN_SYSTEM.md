@@ -825,24 +825,21 @@ et resynchronise.
 - **Mouvement réduit** : l'entrée emprunte `overlay-enter-fade` et le voile `sheet-veil`, éteints
   par `prefers-reduced-motion: reduce`.
 
-### 8.14 Le ticket d'essai public
+### 8.14 L'entrée vers la Découverte — section de la page d'accueil `/`
 
-La **démonstration DOM** de la page d'accueil `/`, juste après le héros : une grille 4 × 4 sans
-Canvas, sans compte, sans appel réseau, issue de `packages/shared/src/demo-ticket.ts`.
+La **démonstration DOM locale** a été retirée de `/` : la section située juste après le héros est
+une entrée éditoriale vers la page publique `/decouverte`.
 
-- **Wireframe** : deux colonnes sur bureau, empilées sur téléphone. À gauche, sur-titre, titre
-  « Essayez un ticket sans compte », consigne, mention d'aperçu local, progression,
-  zone `aria-live="polite"` et lien « Essayer gratuitement » vers `/decouverte` (l'essai réel
-  avec tickets serveur et cartes récupérables). À droite, la grille 4 × 4 (`<fieldset>` nommé
-  « Grille du ticket d'essai »), puis les planches révélées.
-- **Cases** : quatre cases révélables seulement (trois cartes, une station), rendues en boutons
-  focusables de 44 px minimum nommés « Révéler la case N », désactivés une fois révélées. Les
-  autres cases sont inertes et `aria-hidden`.
-- **Révélation** : chaque case révélée montre son métal et son lieu, ou « Station-service » ; les
-  trois cartes de démonstration s'affichent en dessous avec le composant `Card`. Chaque révélation
-  est annoncée (`aria-live="polite"`) ; la quatrième annonce la fin de la démonstration.
-- **Mouvement réduit** : seules les transitions de couleur de 150 ms existent ; aucune animation ni
-  Canvas. Aucune requête `/api/v1/` n'est déclenchée par la démonstration sur `/` anonyme.
+- **Wireframe** : deux colonnes sur bureau, empilées sur téléphone. À gauche, sur-titre
+  « La découverte », titre « Découverte sans compte », introduction et bouton « Essayer
+  gratuitement » (lien vers `/decouverte`). À droite, trois repères numérotés en liste : deux
+  tickets offerts, sans inscription au départ, cartes récupérables.
+- **Aucune démonstration interactive ni appel de jeu.** Pas de grille locale, pas de boutons de
+  cases, aucune requête `/api/v1/` sur `/` anonyme : la seule requête `/api/` tolérée reste le
+  contrôle de session Better Auth (`/api/auth/get-session`).
+- **Invité déjà en session** : un visiteur dont la session Better Auth est anonyme est redirigé
+  de `/` vers `/decouverte` par la coquille ; la vitrine publique reste intacte pour les visiteurs
+  sans session et pour les comptes enregistrés.
 
 ### 8.14 bis La Découverte — `/decouverte`
 
@@ -986,10 +983,10 @@ alimenté par `GET /api/v1/referral/milestones`, sans modifier le bloc de parrai
   navigation du rail : les salles secondaires vivent dans le rail sur bureau (§9.1) et
   dans la feuille sur mobile.
 - **La Découverte n'appartient pas au cabinet.** `/decouverte` est rendue sans rail ni barre
-  d'onglets ; un invité (session Better Auth anonyme) qui ouvre une salle classique est ramené
-  vers `/decouverte`. Le rail, la barre basse et la cloche traitent l'invité comme non connecté
-  (aucune navigation complète du cabinet, aucune requête de notifications) jusqu'à la création
-  d'un compte.
+  d'onglets ; un invité (session Better Auth anonyme) qui ouvre la vitrine `/` ou une salle
+  classique est ramené vers `/decouverte`. Le rail, la barre basse et la cloche traitent l'invité
+  comme non connecté (aucune navigation complète du cabinet, aucune requête de notifications)
+  jusqu'à la création d'un compte.
 - Le contenu a `pb-24 md:pb-10`.
 
 `viewport-fit=cover` est obligatoire dans `index.html`.

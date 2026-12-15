@@ -6,9 +6,10 @@
 
 # Tâche en cours — P0.5 Découverte sans compte avec récupération des cartes
 
-Statut : **livrée sur la branche `feat/guest-discovery` (depuis `docs/plans-concurrence`), gate
-verte (1 186 specs, 0 échec, 2 perf), `ci:check` vert, E2E ciblé `decouverte` + `welcome` vert
-(6 tests), aucun commit**. Migration `0037_guest_discovery` (colonne `"user".isAnonymous`, tables
+Statut : **livrée sur la branche `feat/guest-discovery` (depuis `docs/plans-concurrence`),
+correctifs accueil + Rénovation validés (gate verte : 1 184 specs, 0 échec ; 2 perf ; E2E ciblé
+6/6), premier lot commité/poussé et PR #147 ouverte, correctifs non commités**. Migration
+`0037_guest_discovery` (colonne `"user".isAnonymous`, tables
 `guest_discovery_state` et `guest_discovery_claims`, clés `GUEST_DISCOVERY_*`), session Better
 Auth anonyme avec pseudo réservé `Invite-`, quota de 2 tickets sans charges avec TTL 24 h,
 garde `GUEST_REGISTRATION_REQUIRED` sur les routes du cabinet, cookie de réclamation HMAC

@@ -171,7 +171,7 @@ Règles d'implémentation (Phase 8) :
 - Composition secrète :
   - **1 Pépite** : carte garantie Rare → Mythique.
   - **2 Lieux jumelés** : cartes Inhabituelle/Rare liées géographiquement à la Pépite.
-  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (+1 palier de rareté **et le gain de score du palier (§2.4)** à la prochaine carte découverte).
+  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (**aucune carte** : arme +1 palier de rareté **et le gain de score du palier (§2.4)** pour la prochaine carte découverte).
   - **10 Routes communales** : cartes Commune ou Inhabituelle.
 - **1 case standard est pré-grattée gratuitement** à l'ouverture, avec son panneau kilométrique.
 - Chaque case révélée affiche la distance de pas jusqu'à la Pépite : `|L1-L2| + |C1-C2|`.
@@ -365,16 +365,18 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Les composants sont en français, accessibles (rôles, labels, `aria-live`), et stylés avec Tailwind.
 - Les libellés réutilisables sont centralisés dans `apps/web/src/content/`. Pas de dépendance i18n.
 - **La découverte sans compte (P0.5) a sa propre surface.** `/decouverte` est publique et
-  rendue hors du rail et de la barre d'onglets du cabinet. `useSessionState()` expose aussi
-  `isGuest` ; la coquille redirige un invité qui tente une salle classique vers `/decouverte`,
-  et `/register` et `/login` ne redirigent plus un invité avant qu'il ait choisi de créer un
-  compte ou de se connecter. La page réutilise `ScratchCell`, `RevealedCell` et le contrôleur
-  impératif existants (aucun état React pour le Canvas) et lit l'état invité, le ticket actif
-  et les cartes via TanStack Query. Après inscription ou connexion, `register.tsx`/`login.tsx`
-  appellent `claimPendingGuestDiscovery` (après la réclamation de parrainage éventuelle, avec
-  erreur isolée et bouton « Réessayer la récupération »), affichent « X cartes récupérées »
-  puis naviguent vers `/releve` où le carnet de bienvenue normal reste disponible. Un échec de
-  récupération ne bloque jamais la session et conserve le cookie de claim.
+  rendue hors du rail et de la barre d'onglets du cabinet ; la page d'accueil `/` ne porte plus
+  l'ancienne démonstration locale mais une entrée vers `/decouverte`. `useSessionState()` expose
+  aussi `isGuest` ; la coquille redirige un invité présent sur `/` ou qui tente une salle
+  classique vers `/decouverte`, et `/register` et `/login` ne redirigent plus un invité avant
+  qu'il ait choisi de créer un compte ou de se connecter. La page réutilise `ScratchCell`,
+  `RevealedCell` et le contrôleur impératif existants (aucun état React pour le Canvas) et lit
+  l'état invité, le ticket actif et les cartes via TanStack Query. Après inscription ou
+  connexion, `register.tsx`/`login.tsx` appellent `claimPendingGuestDiscovery` (après la
+  réclamation de parrainage éventuelle, avec erreur isolée et bouton « Réessayer la
+  récupération »), affichent « X cartes récupérées » puis naviguent vers `/releve` où le carnet
+  de bienvenue normal reste disponible. Un échec de récupération ne bloque jamais la session et
+  conserve le cookie de claim.
 - **Une requête de session en échec n'est pas une déconnexion.** `useSessionState()` distingue
   `loading` / `anonymous` / `authenticated` / `unavailable` ; seule une réponse **aboutie** sans
   utilisateur redirige vers Le Seuil. Dès la première tentative échouée, TanStack expose

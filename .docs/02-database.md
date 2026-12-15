@@ -1250,10 +1250,10 @@ Clés `game_config` (lues par `readWelcomeConfig`, sans défaut silencieux) :
 - **Interrupteur éteint.** `GET` rend exactement
   `{ enabled: false, eligible: false, ecus: 0, bonusCharges: 0 }` ; `POST /claim` répond
   `503 WELCOME_GIFT_DISABLED` sans écriture.
-- **L'aperçu de la page d'accueil reste local.** La démonstration DOM de `/` (grille 4 × 4
-  déterministe, quatre cases révélables dont trois cartes et une station) vit toujours dans
-  `packages/shared/src/demo-ticket.ts`, sans persistance serveur, et invite vers `/decouverte`.
-  L'essai réel avec tickets serveur et cartes récupérables est décrit au §4.22 (`0037`).
+- **La page d'accueil renvoie vers la Découverte.** La démonstration DOM locale de `/` a été
+  retirée : la vitrine anonyme porte une entrée vers `/decouverte`, et un invité connecté présent
+  sur `/` y est redirigé. L'essai réel avec tickets serveur et cartes récupérables est décrit au
+  §4.22 (`0037`).
 
 ---
 
