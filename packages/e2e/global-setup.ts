@@ -43,6 +43,18 @@ export default async function globalSetup(): Promise<void> {
     await openRegistration(page, baseURL);
     await register(page, { pseudo, email });
 
+    // Le compte principal du banc réclame son carnet de bienvenue avant tout
+    // parcours : les specs existantes n'ont pas à composer avec la modale, et
+    // le test dédié s'inscrit son propre compte neuf.
+    const welcomeClaim = await page.request.post('/api/v1/welcome/claim', {
+      headers: { origin: baseURL },
+    });
+    if (!welcomeClaim.ok()) {
+      throw new Error(
+        `Réclamation du carnet de bienvenue impossible (statut ${welcomeClaim.status()}).`,
+      );
+    }
+
     const userId = await sessionUserId(page);
 
     // Premier appel, avant le grattage : il donne à `collectCards` la géographie
@@ -191,7 +203,10 @@ async function collectCards(page: Page): Promise<CollectedCards> {
   const obtained = new Set<Category>();
   let tickets = 0;
 
-  while (obtained.size < CATEGORIES.length && tickets < MAX_TICKETS) {
+  // Le carnet de bienvenue crédite deux charges bonus, consommées avant les
+  // charges normales : deux billets les absorbent, si bien que le carnet normal
+  // reste intact pour `charges.spec.ts`, qui mesure son décrément.
+  while ((obtained.size < CATEGORIES.length || tickets < 2) && tickets < MAX_TICKETS) {
     tickets += 1;
     await obtainTicket(page);
     await scratchTicket(page);
