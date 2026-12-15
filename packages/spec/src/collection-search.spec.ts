@@ -54,6 +54,13 @@ const regionIdf: CollectionCardLike = {
   nom: 'Île-de-France',
 };
 
+const tourEiffel: CollectionCardLike = {
+  category: 'MONUMENT',
+  rarity: 'MYTHIQUE',
+  refCode: 'tour-eiffel',
+  nom: 'Tour Eiffel',
+};
+
 describe('Cadastre filtres §2.1 — lecture des paramètres d’URL', () => {
   it('Cadastre filtres §2.1 — une liste est séparée par des virgules, pas répétée', () => {
     const filters = parseCollectionSearch({ categorie: 'COMMUNE,RUE' });
@@ -293,6 +300,36 @@ describe('Cadastre filtres §2.7 — appariement d’une carte', () => {
 
     expect(kept[0]?.id).toBe('c1');
     expect(kept[0]?.score).toBe(3200);
+  });
+});
+
+describe('Cadastre filtres §2.9 — la catégorie Monument', () => {
+  it('Cadastre filtres §2.9 — la catégorie MONUMENT se lit, s’écrit et reste en fin de domaine', () => {
+    expect(parseCollectionSearch({ categorie: 'MONUMENT,RUE' }).categorie).toEqual([
+      'RUE',
+      'MONUMENT',
+    ]);
+    expect(parseCollectionSearch({ categorie: 'monument' }).categorie).toEqual(['MONUMENT']);
+    expect(serializeCollectionSearch(filtersOf({ categorie: ['MONUMENT'] }))).toEqual({
+      categorie: 'MONUMENT',
+    });
+  });
+
+  it('Cadastre filtres §2.9 — le filtre Monument retient les monuments sans capter les autres', () => {
+    const filters = filtersOf({ categorie: ['MONUMENT'] });
+
+    expect(collectionCardMatches(tourEiffel, filters)).toBe(true);
+    expect(collectionCardMatches(paris, filters)).toBe(false);
+    expect(collectionCardMatches(rueEglise, filters)).toBe(false);
+  });
+
+  it('Cadastre filtres §2.9 — Monument reste exclu de CATEGORY et se cherche par son nom', () => {
+    expect(CATEGORY).not.toContain('MONUMENT');
+    expect(collectionCardMatches(tourEiffel, filtersOf({ q: 'eiffel' }))).toBe(true);
+    expect(collectionCardMatches(tourEiffel, filtersOf({ q: 'tour-eiffel' }))).toBe(false);
+    expect(collectionCardMatches(paris, filtersOf({ categorie: ['COMMUNE', 'MONUMENT'] }))).toBe(
+      true,
+    );
   });
 });
 
