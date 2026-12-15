@@ -57,6 +57,34 @@ export const REFERRAL_ROOM = {
     'Les primes de parrainage sont momentanément suspendues. Vos filleuls déjà qualifiés et vos acquis restent enregistrés.',
   noQualifiedYet: 'Aucun filleul qualifié.',
 
+  milestones: {
+    title: 'Progression de vos filleuls',
+    description: 'Chaque palier atteint par un filleul qualifié vous verse sa récompense.',
+    loading: 'Chargement de la progression de vos filleuls…',
+    error: 'La progression de vos filleuls n’a pas pu être chargée.',
+    retry: 'Réessayer',
+    empty: 'Aucun filleul qualifié à ce jour.',
+    disabled:
+      'Les nouveaux crédits de paliers sont momentanément suspendus. Les paliers déjà atteints restent enregistrés.',
+    labels: {
+      FIRST_TABLEAU: 'Premier tableau',
+      STREAK_7: 'Série de 7 jours',
+    } satisfies Record<'FIRST_TABLEAU' | 'STREAK_7', string>,
+    reward: (definition: {
+      readonly rewardKind: 'ECUS' | 'CHARGES';
+      readonly rewardAmount: number;
+    }): string => {
+      const amount = Math.max(0, Math.trunc(definition.rewardAmount));
+      if (definition.rewardKind === 'ECUS') {
+        return `${formatCount(amount)} ${amount > 1 ? 'écus' : 'écu'}`;
+      }
+      return `${formatCount(amount)} ${amount > 1 ? 'charges' : 'charge'} bonus`;
+    },
+    reached: 'Atteint',
+    upcoming: 'À venir',
+    awardedOn: (date: string): string => `obtenu le ${date}`,
+  },
+
   registerInvite:
     'Vous arrivez par une invitation : elle sera rattachée à votre compte dès l’inscription.',
 } as const;

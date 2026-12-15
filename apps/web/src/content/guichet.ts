@@ -15,6 +15,16 @@ function toPlayer(pseudo: string | null): string {
   return pseudo === null ? '' : ` à ${pseudo}`;
 }
 
+/** « 1 écu » / « 5 écus ». */
+function ecusCount(amount: number): string {
+  return `${amount} ${amount === 1 ? 'écu' : 'écus'}`;
+}
+
+/** « 1 charge bonus » / « 2 charges bonus ». */
+function bonusChargeCount(count: number): string {
+  return `${count} ${count === 1 ? 'charge' : 'charges'} bonus`;
+}
+
 /**
  * Copie française du Guichet. Les familles nomment les filtres ; les dix `kind`
  * ne fournissent plus de sections : la salle range par date, pas par nature.
@@ -30,6 +40,7 @@ export const GUICHIET = {
   emptyBody: 'Rien à dépouiller.',
   unknownPseudo: 'un joueur',
   unknownLabel: 'une médaille',
+  unknownMilestone: 'un palier de parrainage',
   markAll: 'Tout marquer comme lu',
   markAllDone: (count: number) =>
     count === 1 ? '1 avis marqué comme lu.' : `${count} avis marqués comme lus.`,
@@ -53,10 +64,12 @@ export const GUICHIET = {
   emptyFilter: {
     unread: 'Aucun avis non lu.',
     family: (label: string) => `Aucun avis dans « ${label} ».`,
+    announce: (label: string) => `Filtre « ${label} » : aucun avis.`,
   },
   actions: {
     markRead: 'Marquer comme lu',
     viewPlayer: 'Voir le joueur',
+    viewMarket: 'Voir le Comptoir',
   },
   descriptions: {
     FRIEND_REQUEST: (pseudo: string) => `${pseudo} vous demande en ami.`,
@@ -87,6 +100,16 @@ export const GUICHIET = {
         cardName === null ? 'une carte du Comptoir' : `« ${cardName} »${rarityGroup(rarityLabel)}`;
       return `Vous avez acheté ${card}${toPlayer(sellerPseudo)} ${amountWord(price)}.`;
     },
+    WISHLIST_MATCH: (
+      cardName: string | null,
+      rarityLabel: string | null,
+      price: number | null,
+      sellerPseudo: string | null,
+    ) => {
+      const card =
+        cardName === null ? 'Une carte' : `La carte « ${cardName} »${rarityGroup(rarityLabel)}`;
+      return `${card} que vous souhaitez est en vente au Comptoir${toPlayer(sellerPseudo)} ${amountWord(price)}.`;
+    },
     TRADE_OFFER: (pseudo: string) => `${pseudo} vous propose un échange.`,
     TRADE_ACCEPTED: 'Votre échange a été accepté.',
     TRADE_DECLINED: 'Votre échange a été refusé.',
@@ -96,6 +119,51 @@ export const GUICHIET = {
       `${pseudo} a qualifié votre invitation : ${ecus} écus et ${bonusCharges} charge${
         bonusCharges === 1 ? '' : 's'
       } bonus.`,
+    DAILY_REWARD: (
+      reward: string | null,
+      ecus: number | null,
+      bonusCharges: number | null,
+    ): string => {
+      if (reward === 'ALL_QUESTS') {
+        return ecus === null || ecus <= 0
+          ? 'Bonus complet des quêtes du jour réclamé.'
+          : `Bonus complet des quêtes du jour : ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
+      }
+      if (reward === 'STREAK_7') {
+        return bonusCharges === null || bonusCharges <= 0
+          ? 'Palier de série atteint.'
+          : `Palier de série atteint : ${bonusChargeCount(bonusCharges)}.`;
+      }
+      return 'Récompense quotidienne reçue.';
+    },
+    COMPLETION_REWARD: (kind: string | null, nom: string | null, ecus: number | null): string => {
+      const heading =
+        kind === 'REGION'
+          ? 'Région complétée'
+          : kind === 'DEPARTEMENT'
+            ? 'Département complété'
+            : 'Territoire complété';
+      const subject = nom === null ? heading : `${heading} : ${nom}`;
+      if (ecus === null || ecus <= 0) {
+        return `${subject}.`;
+      }
+      return `${subject} — ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
+    },
+    REFERRAL_MILESTONE: (
+      pseudo: string,
+      label: string,
+      ecus: number | null,
+      bonusCharges: number | null,
+    ): string => {
+      const reached = `${pseudo} a atteint « ${label} »`;
+      if (ecus !== null && ecus > 0) {
+        return `${reached} : ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
+      }
+      if (bonusCharges !== null && bonusCharges > 0) {
+        return `${reached} : ${bonusChargeCount(bonusCharges)} versée${bonusCharges > 1 ? 's' : ''}.`;
+      }
+      return `${reached}.`;
+    },
     unknown: 'Un avis est arrivé au guichet.',
   },
   when: {

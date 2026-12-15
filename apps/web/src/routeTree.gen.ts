@@ -23,10 +23,12 @@ import { Route as HomeRouteImport } from './routes/home'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as PalmaresRouteImport } from './routes/palmares'
+import { Route as QuetesRouteImport } from './routes/quetes'
 import { Route as RareteRouteImport } from './routes/rarete'
 import { Route as RegionsRouteImport } from './routes/regions'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReleveRouteImport } from './routes/releve'
+import { Route as SouhaitsRouteImport } from './routes/souhaits'
 import { Route as TableauRouteImport } from './routes/tableau'
 import { Route as TableauxRouteImport } from './routes/tableaux'
 import { Route as ArchivesPalmaresRouteImport } from './routes/archives.palmares'
@@ -113,6 +115,11 @@ const PalmaresRoute = PalmaresRouteImport.update({
   path: '/palmares',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuetesRoute = QuetesRouteImport.update({
+  id: '/quetes',
+  path: '/quetes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RareteRoute = RareteRouteImport.update({
   id: '/rarete',
   path: '/rarete',
@@ -131,6 +138,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ReleveRoute = ReleveRouteImport.update({
   id: '/releve',
   path: '/releve',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SouhaitsRoute = SouhaitsRouteImport.update({
+  id: '/souhaits',
+  path: '/souhaits',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TableauRoute = TableauRouteImport.update({
@@ -225,10 +237,12 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
+  '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/releve': typeof ReleveRoute
+  '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
   '/archives/palmares': typeof ArchivesPalmaresRoute
@@ -260,10 +274,12 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
+  '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/releve': typeof ReleveRoute
+  '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
   '/archives/palmares': typeof ArchivesPalmaresRoute
@@ -296,10 +312,12 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
+  '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/releve': typeof ReleveRoute
+  '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
   '/tableaux': typeof TableauxRoute
   '/archives/palmares': typeof ArchivesPalmaresRoute
@@ -333,10 +351,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/mentions-legales'
     | '/palmares'
+    | '/quetes'
     | '/rarete'
     | '/regions'
     | '/register'
     | '/releve'
+    | '/souhaits'
     | '/tableau'
     | '/tableaux'
     | '/archives/palmares'
@@ -368,10 +388,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/mentions-legales'
     | '/palmares'
+    | '/quetes'
     | '/rarete'
     | '/regions'
     | '/register'
     | '/releve'
+    | '/souhaits'
     | '/tableau'
     | '/tableaux'
     | '/archives/palmares'
@@ -403,10 +425,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/mentions-legales'
     | '/palmares'
+    | '/quetes'
     | '/rarete'
     | '/regions'
     | '/register'
     | '/releve'
+    | '/souhaits'
     | '/tableau'
     | '/tableaux'
     | '/archives/palmares'
@@ -439,10 +463,12 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   PalmaresRoute: typeof PalmaresRoute
+  QuetesRoute: typeof QuetesRoute
   RareteRoute: typeof RareteRoute
   RegionsRoute: typeof RegionsRoute
   RegisterRoute: typeof RegisterRoute
   ReleveRoute: typeof ReleveRoute
+  SouhaitsRoute: typeof SouhaitsRoute
   TableauRoute: typeof TableauRoute
   TableauxRoute: typeof TableauxRoute
   ArchivesPalmaresRoute: typeof ArchivesPalmaresRoute
@@ -560,6 +586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PalmaresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quetes': {
+      id: '/quetes'
+      path: '/quetes'
+      fullPath: '/quetes'
+      preLoaderRoute: typeof QuetesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rarete': {
       id: '/rarete'
       path: '/rarete'
@@ -586,6 +619,13 @@ declare module '@tanstack/react-router' {
       path: '/releve'
       fullPath: '/releve'
       preLoaderRoute: typeof ReleveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/souhaits': {
+      id: '/souhaits'
+      path: '/souhaits'
+      fullPath: '/souhaits'
+      preLoaderRoute: typeof SouhaitsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tableau': {
@@ -711,10 +751,12 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
   PalmaresRoute: PalmaresRoute,
+  QuetesRoute: QuetesRoute,
   RareteRoute: RareteRoute,
   RegionsRoute: RegionsRoute,
   RegisterRoute: RegisterRoute,
   ReleveRoute: ReleveRoute,
+  SouhaitsRoute: SouhaitsRoute,
   TableauRoute: TableauRoute,
   TableauxRoute: TableauxRoute,
   ArchivesPalmaresRoute: ArchivesPalmaresRoute,

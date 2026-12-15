@@ -1,17 +1,21 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { Button } from '../components/button';
 import { ChargesMeter } from '../components/charges-meter';
 import { FormError } from '../components/form-error';
 import { Card } from '../components/ui/Card';
 import { PlayerName } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { WelcomeGiftDialog } from '../components/welcome-gift-dialog';
 import { COLLECTION } from '../content/collection';
+import { QUETES_ROOM } from '../content/quetes';
 import { SESSION } from '../content/session';
 import { CHARGES, scrapesLabel, TICKET } from '../content/tickets';
 import { accountProfileQueryOptions } from '../lib/account';
 import { chargesQueryKey, chargesQueryOptions } from '../lib/charges';
+import { questsQueryOptions } from '../lib/quests';
 import { useSessionState } from '../lib/session';
 import {
   createTicket,
@@ -21,6 +25,7 @@ import {
   ticketQueryKey,
 } from '../lib/tickets';
 import { useChargeCountdown } from '../lib/use-charge-countdown';
+import { dismissWelcomeGift, isWelcomeGiftDismissed, welcomeQueryOptions } from '../lib/welcome';
 
 export const Route = createFileRoute('/releve')({
   component: DashboardPage,
@@ -87,6 +92,19 @@ function DashboardPage() {
     ...accountProfileQueryOptions(),
     enabled: session.status === 'authenticated',
   });
+  // Le compteur de quêtes réclamables se dérive de la seule réponse serveur.
+  const questsQuery = useQuery({
+    ...questsQueryOptions(),
+    enabled: session.status === 'authenticated',
+  });
+  // Le carnet de bienvenue : une requête qui échoue ne bloque jamais le Relevé,
+  // elle laisse simplement la modale absente.
+  const welcomeQuery = useQuery({
+    ...welcomeQueryOptions,
+    enabled: session.status === 'authenticated',
+  });
+  const [welcomeDismissed, setWelcomeDismissed] = useState(isWelcomeGiftDismissed);
+  const [welcomeClaimed, setWelcomeClaimed] = useState(false);
 
   if (session.status === 'loading') {
     return (
@@ -105,6 +123,16 @@ function DashboardPage() {
   }
 
   const user = session.user;
+  const questsView = questsQuery.data;
+  const claimableQuests = questsView?.enabled
+    ? questsView.quests.filter((quest) => !quest.claimed && quest.progress >= quest.target).length
+    : 0;
+  const welcomeGift =
+    welcomeQuery.data?.enabled === true &&
+    !welcomeDismissed &&
+    (welcomeQuery.data.eligible || welcomeClaimed)
+      ? welcomeQuery.data
+      : null;
 
   return (
     <section className="space-y-12">
@@ -118,7 +146,10 @@ function DashboardPage() {
 
       <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr]">
         <div>
-          <h2 className="font-display text-lg italic text-vellum/80">
+          <h2
+            aria-label={`Bienvenue, ${user.pseudo ?? user.name}.`}
+            className="font-display text-lg italic text-vellum/80"
+          >
             Bienvenue,{' '}
             <PlayerName
               pseudo={user.pseudo ?? user.name}
@@ -142,6 +173,14 @@ function DashboardPage() {
               className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
               {TICKET.atlasLink}
+            </Link>
+            <Link
+              to="/quetes"
+              className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            >
+              {claimableQuests > 0
+                ? QUETES_ROOM.releveLink.withCount(claimableQuests)
+                : QUETES_ROOM.releveLink.label}
             </Link>
           </div>
         </div>
@@ -176,6 +215,19 @@ function DashboardPage() {
           </div>
         ))}
       </dl>
+
+      {welcomeGift ? (
+        <WelcomeGiftDialog
+          ecus={welcomeGift.ecus}
+          bonusCharges={welcomeGift.bonusCharges}
+          onClaimed={() => setWelcomeClaimed(true)}
+          onClose={() => setWelcomeClaimed(false)}
+          onDismiss={() => {
+            dismissWelcomeGift();
+            setWelcomeDismissed(true);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

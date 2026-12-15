@@ -1,6 +1,7 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { RARITY, RARITY_LABELS, RARITY_WEIGHTS } from '@hexamap/shared';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { DemoTicket } from '../components/demo-ticket';
 import { HexSeal } from '../components/layout/hex-seal';
 import { Card } from '../components/ui/Card';
 import { RaritySeal } from '../components/ui/rarity-seal';
@@ -456,6 +457,7 @@ function HomePage() {
       <HomeHeader />
       <main className="enter-salon">
         <Hero />
+        <DemoTicket />
         <Gesture />
         <Categories />
         <Atlas />

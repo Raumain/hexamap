@@ -2,7 +2,15 @@ import { referralLink } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { REFERRAL_ROOM } from '../../content/referral';
-import { type ReferralSummary, referralMonthlyCap, referralQueryOptions } from '../../lib/referral';
+import {
+  type ReferralMilestoneDefinition,
+  type ReferralMilestoneFollower,
+  type ReferralMilestonesView,
+  type ReferralSummary,
+  referralMilestonesQueryOptions,
+  referralMonthlyCap,
+  referralQueryOptions,
+} from '../../lib/referral';
 import { copyShareText } from '../../lib/share';
 import { FormError } from '../form-error';
 import { outlineButtonClass } from '../ui/button-classes';
@@ -69,6 +77,8 @@ export function ReferralSection() {
           summary={query.data}
         />
       )}
+
+      <ReferralMilestones />
     </AccountSection>
   );
 }
@@ -146,5 +156,118 @@ function ReferralContent({ link, copyState, onCopy, summary }: ReferralContentPr
         ) : null}
       </div>
     </div>
+  );
+}
+
+function formatAwardedDate(iso: string): string | null {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(date);
+}
+
+/**
+ * La progression des filleuls qualifiés, palier par palier. Le bloc vit sous
+ * le contenu existant et garde son propre chargement : un résumé du parrainage
+ * lisible n’empêche jamais la progression de s’afficher, et réciproquement.
+ */
+function ReferralMilestones() {
+  const query = useQuery(referralMilestonesQueryOptions());
+
+  return (
+    <div className="space-y-3 border-t border-veil/70 pt-5">
+      <div>
+        <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+          {REFERRAL_ROOM.milestones.title}
+        </h3>
+        <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-vellum/70">
+          {REFERRAL_ROOM.milestones.description}
+        </p>
+      </div>
+
+      {query.isPending ? (
+        <p className="text-sm text-vellum/70">{REFERRAL_ROOM.milestones.loading}</p>
+      ) : query.isError ? (
+        <div className="space-y-4">
+          <FormError message={REFERRAL_ROOM.milestones.error} />
+          <button type="button" className={outlineButtonClass} onClick={() => void query.refetch()}>
+            {REFERRAL_ROOM.milestones.retry}
+          </button>
+        </div>
+      ) : (
+        <ReferralMilestonesContent view={query.data} />
+      )}
+    </div>
+  );
+}
+
+function ReferralMilestonesContent({ view }: { view: ReferralMilestonesView }) {
+  return (
+    <div className="space-y-4">
+      {!view.enabled ? (
+        <p
+          role="note"
+          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide"
+        >
+          {REFERRAL_ROOM.milestones.disabled}
+        </p>
+      ) : null}
+
+      {view.followers.length === 0 ? (
+        <p className="text-sm leading-relaxed text-vellum/60">{REFERRAL_ROOM.milestones.empty}</p>
+      ) : (
+        <ul aria-label={REFERRAL_ROOM.milestones.title} className="space-y-3">
+          {view.followers.map((follower) => (
+            <FollowerProgression
+              key={follower.referredId}
+              definitions={view.milestones}
+              follower={follower}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface FollowerProgressionProps {
+  follower: ReferralMilestoneFollower;
+  definitions: readonly ReferralMilestoneDefinition[];
+}
+
+function FollowerProgression({ follower, definitions }: FollowerProgressionProps) {
+  return (
+    <li className="min-w-0 rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
+      <p className="break-words font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/80">
+        {follower.pseudo}
+      </p>
+      <ul className="mt-1.5 flex flex-col gap-1 text-sm leading-relaxed text-vellum/80 sm:flex-row sm:flex-wrap sm:gap-x-5">
+        {definitions.map((definition) => {
+          const state = follower.milestones.find((item) => item.key === definition.key);
+          const reached = state?.reached === true;
+          const awarded = reached && state?.awardedAt ? formatAwardedDate(state.awardedAt) : null;
+          const label = REFERRAL_ROOM.milestones.labels[definition.key];
+
+          return (
+            <li key={definition.key} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+              <span aria-hidden="true" className={reached ? 'text-verdigris' : 'text-vellum/45'}>
+                {reached ? '✓' : '○'}
+              </span>
+              <span className={reached ? 'text-vellum' : 'text-vellum/65'}>{label}</span>
+              <span className="text-vellum/60">
+                — {REFERRAL_ROOM.milestones.reward(definition)}
+              </span>
+              <span className="sr-only">
+                {reached ? REFERRAL_ROOM.milestones.reached : REFERRAL_ROOM.milestones.upcoming}
+              </span>
+              {awarded ? (
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/45">
+                  {REFERRAL_ROOM.milestones.awardedOn(awarded)}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </li>
   );
 }

@@ -28,6 +28,7 @@ import {
 import { exemplairesCountLabel } from '../content/collection';
 import { CURRENCY } from '../content/market';
 import { CATEGORY_LABELS } from '../content/tickets';
+import { WISHLIST_ROOM } from '../content/wishlist';
 import {
   type CardDetail,
   cardDetailErrorMessage,
@@ -45,6 +46,13 @@ import {
 import { sessionQueryKey, useSessionState, useSessionUser } from '../lib/session';
 import { tableauxListQueryKey } from '../lib/tableaux';
 import { collectionStatsQueryKey } from '../lib/tickets';
+import {
+  isWished,
+  useAddWishlistItem,
+  useRemoveWishlistItem,
+  wishlistErrorMessage,
+  wishlistQueryOptions,
+} from '../lib/wishlist';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
@@ -189,6 +197,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
           {CATEGORY_LABELS[card.category]} · {RARITY_LABELS[card.rarity]} ·{' '}
           {scoreFormatter.format(card.score)} {CARD_DETAIL.scoreUnit}
         </p>
+        <CardWishlistButton category={card.category} refCode={card.refCode} />
       </header>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
@@ -216,6 +225,73 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
         </Link>
       </div>
     </section>
+  );
+}
+
+function CardWishlistButton({
+  category,
+  refCode,
+}: {
+  category: CardDetail['category'];
+  refCode: string;
+}) {
+  const wishlistQuery = useQuery(wishlistQueryOptions());
+  const addMutation = useAddWishlistItem();
+  const removeMutation = useRemoveWishlistItem();
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+
+  const wished = isWished(wishlistQuery.data?.items, category, refCode);
+  const busy = addMutation.isPending || removeMutation.isPending;
+  const disabled = busy || wishlistQuery.isPending;
+
+  const toggle = () => {
+    setNotice(null);
+    const identity = { category, refCode };
+    if (wished) {
+      removeMutation.mutate(identity, {
+        onSuccess: () => setNotice({ tone: 'success', message: WISHLIST_ROOM.feedback.removed }),
+        onError: (error) => setNotice({ tone: 'error', message: wishlistErrorMessage(error) }),
+      });
+      return;
+    }
+    addMutation.mutate(identity, {
+      onSuccess: (result) =>
+        setNotice({
+          tone: 'success',
+          message: result.added
+            ? WISHLIST_ROOM.feedback.added
+            : WISHLIST_ROOM.feedback.alreadyWished,
+        }),
+      onError: (error) => setNotice({ tone: 'error', message: wishlistErrorMessage(error) }),
+    });
+  };
+
+  let label: string = WISHLIST_ROOM.actions.add;
+  if (busy) label = wished ? WISHLIST_ROOM.actions.removing : WISHLIST_ROOM.actions.adding;
+  else if (wished) label = WISHLIST_ROOM.actions.removeLong;
+
+  return (
+    <div>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={toggle}
+          disabled={disabled}
+          aria-busy={disabled || undefined}
+          className={wished ? outlineButtonClass : primaryButtonClass}
+        >
+          {label}
+        </button>
+      </div>
+      <p
+        aria-live="polite"
+        className={`mt-2 min-h-[1.25rem] break-words text-xs ${
+          notice?.tone === 'error' ? 'text-oxide' : 'text-brass'
+        }`}
+      >
+        {notice?.message ?? ''}
+      </p>
+    </div>
   );
 }
 
