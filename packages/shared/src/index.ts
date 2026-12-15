@@ -10,7 +10,6 @@ export * from './charges';
 export * from './chronique';
 export * from './commune-code';
 export * from './completion-rewards';
-export * from './demo-ticket';
 export * from './dictionary';
 export * from './exemplaires';
 export * from './notifications';

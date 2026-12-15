@@ -1,15 +1,12 @@
-import { DEMO_CARD_COUNT, type DemoCard, type DemoCell, RARITY_LABELS } from '@hexamap/shared';
 import { FALLBACK_MESSAGE } from './messages';
 import { SESSION } from './session';
-import { CATEGORY_LABELS } from './tickets';
 
 /**
- * Copie française du carnet de bienvenue et du ticket d'essai public.
- * Aucun texte visible n'est écrit dans un composant.
+ * Copie française du carnet de bienvenue. Aucun texte visible n'est écrit
+ * dans un composant.
  */
 
 const COUNT_FORMATTER = new Intl.NumberFormat('fr-FR');
-const SCORE_FORMATTER = new Intl.NumberFormat('fr-FR');
 
 function amount(count: number): number {
   return Math.max(0, Math.trunc(count));
@@ -53,43 +50,4 @@ export const WELCOME_GIFT = {
   },
   alreadyClaimed: 'Votre carnet de bienvenue a déjà été réclamé.',
   errorFallback: FALLBACK_MESSAGE,
-} as const;
-
-const STATION_LABEL = 'Station-service';
-
-export const DEMO_TICKET = {
-  eyebrow: 'Le ticket d’essai',
-  title: 'Essayez un ticket sans compte',
-  intro:
-    'Quatre cases cachent trois cartes et une station. Touchez-les pour voir comment se gratte un bordereau.',
-  networkNote:
-    'Aperçu local de la démonstration : l’essai réel, avec deux tickets et vos cartes à récupérer, vit dans la Découverte.',
-  gridLabel: 'Grille du ticket d’essai',
-  cellLabel(index: number): string {
-    return `Révéler la case ${index + 1}`;
-  },
-  cellRevealedLabel(index: number): string {
-    return `Case ${index + 1}, révélée`;
-  },
-  hiddenCellLabel: 'Case non révélable',
-  stationLabel: STATION_LABEL,
-  stationDetail: 'Deux grattages de plus sur un vrai ticket.',
-  revealedCardsTitle: 'Les cartes de la démonstration',
-  cardMeta(card: DemoCard): string {
-    return `${CATEGORY_LABELS[card.category]} · ${RARITY_LABELS[card.rarity]} · ${SCORE_FORMATTER.format(card.score)} points`;
-  },
-  progress(cards: number): string {
-    return `${cards} ${cards > 1 ? 'cartes révélées' : 'carte révélée'} sur ${DEMO_CARD_COUNT}`;
-  },
-  revealAnnouncement(cell: DemoCell): string {
-    if (!cell.revealable) return '';
-    if (cell.kind === 'STATION') {
-      return `Case ${cell.index + 1} révélée : ${STATION_LABEL}.`;
-    }
-    const card = cell.card;
-    return `Case ${cell.index + 1} révélée : ${card.name}, ${CATEGORY_LABELS[card.category]}, ${RARITY_LABELS[card.rarity]}.`;
-  },
-  completeAnnouncement: `Les ${DEMO_CARD_COUNT} cartes et la station sont révélées. Créez un compte pour conserver vos vraies planches.`,
-  emptyHint: 'Révélez une case pour découvrir une carte.',
-  cta: 'Essayer gratuitement',
 } as const;

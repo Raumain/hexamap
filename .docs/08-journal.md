@@ -7540,3 +7540,22 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   `0037` appliqué aux deux bases neuves (test et banc E2E). La spec `guest-discovery` sème son
   propre référentiel préfixé pour rester stable en exécution parallèle.
 
+## P0.5 — correctifs accueil et Rénovation (2026-12-15)
+
+- **Page d'accueil** : suppression de l'ancienne démonstration DOM locale (`components/demo-ticket.tsx`
+  et `packages/shared/src/demo-ticket.ts`) ; `/` porte désormais une entrée éditoriale
+  « Découverte sans compte » avec lien « Essayer gratuitement » vers `/decouverte`. Un invité
+  déjà en session sur `/` est redirigé vers `/decouverte` par `app-shell.tsx` ; la vitrine
+  anonyme reste inchangée pour les visiteurs sans session.
+- **Rénovation sans carte fantôme** : `routes/tickets.ts` distingue `revealRenovation` comme
+  `revealStation` ; une case RENOVATION écrit seulement `ticket_reveals` (`card_user_id = null`),
+  arme `renovation_pending` et émet `RENOVATION_PENDING`, sans insérer de `user_cards`, sans
+  `CARD_ADDED` et sans carte dans la liste des cartes obtenues/récupérées. Régression couverte
+  dans `tickets.spec.ts` ; `expectRenovationEffects` reste vert.
+- **Specs/E2E** : `welcome.spec.ts` (spec pure et E2E) alignés sur l'entrée `/decouverte` ;
+  `welcome` E2E vérifie l'absence de l'ancienne démo et de tout appel de jeu sur `/` ;
+  `decouverte.spec.ts` vérifie aussi la redirection d'un invité revenant sur `/`.
+- **Validation** : gate verte en 113 s (1 184 specs / 0 échec, 2 perf ; semgrep, docs, biome,
+  typecheck, madge, knip) ; E2E ciblé `decouverte` (3/3) et `welcome` (3/3) verts. Les correctifs
+  de cette session restent non commités à la demande implicite de ne pas commiter sans accord.
+

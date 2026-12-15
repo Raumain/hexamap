@@ -2,16 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { claimWelcomeGift } from '@hexamap/api/services/welcome';
 import { createDb, runMigrations } from '@hexamap/db';
-import {
-  DEMO_CARD_COUNT,
-  DEMO_GRID_SIZE,
-  DEMO_REVEALABLE_INDICES,
-  DEMO_TICKET_GRID,
-  demoRevealedCards,
-  revealDemoCells,
-  WELCOME_DEFAULT_BONUS_CHARGES,
-  WELCOME_DEFAULT_ECUS,
-} from '@hexamap/shared';
+import { WELCOME_DEFAULT_BONUS_CHARGES, WELCOME_DEFAULT_ECUS } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -101,49 +92,7 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe('P0.3 — le ticket d’essai public est pur et déterministe', () => {
-  it('expose une grille 4 × 4 avec quatre cases révélables et trois cartes', () => {
-    expect(DEMO_GRID_SIZE).toBe(16);
-    expect(DEMO_TICKET_GRID).toHaveLength(16);
-    expect(DEMO_REVEALABLE_INDICES).toHaveLength(4);
-    const cards = DEMO_TICKET_GRID.filter((cell) => cell.revealable && cell.kind === 'CARD');
-    expect(cards).toHaveLength(DEMO_CARD_COUNT);
-    expect(DEMO_TICKET_GRID.map((cell) => cell.index)).toEqual(
-      Array.from({ length: 16 }, (_, index) => index),
-    );
-  });
-
-  it('ne révèle que les cases préparées, jamais deux fois, et dans l’ordre', () => {
-    const first = DEMO_REVEALABLE_INDICES[0] ?? -1;
-    const second = DEMO_REVEALABLE_INDICES[1] ?? -1;
-    const hidden = DEMO_TICKET_GRID.find((cell) => !cell.revealable)?.index ?? -1;
-
-    let revealed = revealDemoCells([], hidden);
-    expect(revealed).toEqual([]);
-    revealed = revealDemoCells(revealed, second);
-    revealed = revealDemoCells(revealed, first);
-    revealed = revealDemoCells(revealed, first);
-    expect(revealed).toEqual([...revealed].sort((a, b) => a - b));
-    expect(new Set(revealed).size).toBe(2);
-    expect(revealed).toContain(first);
-    expect(revealed).toContain(second);
-  });
-
-  it('rend les cartes révélées dans l’ordre de la grille', () => {
-    const all = revealDemoCells(
-      revealDemoCells(
-        revealDemoCells([], DEMO_REVEALABLE_INDICES[0] ?? -1),
-        DEMO_REVEALABLE_INDICES[1] ?? -1,
-      ),
-      DEMO_REVEALABLE_INDICES[2] ?? -1,
-    );
-    expect(demoRevealedCards(all).map((card) => card.name)).toEqual(['Bretagne', 'Finistère']);
-    expect(demoRevealedCards(DEMO_REVEALABLE_INDICES.slice(0, 4)).map((card) => card.name)).toEqual(
-      ['Bretagne', 'Finistère', 'Lyon'],
-    );
-    expect(demoRevealedCards([])).toEqual([]);
-  });
-
+describe('P0.3 — le carnet de bienvenue suit le contrat', () => {
   it('les constantes du carnet sont celles du contrat', () => {
     expect(WELCOME_DEFAULT_ECUS).toBe(100);
     expect(WELCOME_DEFAULT_BONUS_CHARGES).toBe(2);
