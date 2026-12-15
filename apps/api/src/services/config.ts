@@ -279,6 +279,35 @@ export async function readCompletionRewardsConfig(
   };
 }
 
+/** Découverte sans compte (`.docs/02-database.md` §4.22). */
+export interface GuestDiscoveryConfig {
+  enabled: boolean;
+  tickets: number;
+  ticketTtlHours: number;
+}
+
+const GUEST_DISCOVERY_KEYS = [
+  'GUEST_DISCOVERY_ENABLED',
+  'GUEST_DISCOVERY_TICKETS',
+  'GUEST_DISCOVERY_TICKET_TTL_HOURS',
+];
+
+/** Lit l'interrupteur, le quota et le TTL des tickets invités. Aucun défaut. */
+export async function readGuestDiscoveryConfig(exec: Executor): Promise<GuestDiscoveryConfig> {
+  const rows = await exec
+    .selectFrom('game_config')
+    .select(['key', 'value'])
+    .where('key', 'in', GUEST_DISCOVERY_KEYS)
+    .execute();
+  const values = new Map(rows.map((row) => [row.key, row.value]));
+
+  return {
+    enabled: requireBoolean(values.get('GUEST_DISCOVERY_ENABLED')),
+    tickets: requireNumber(values.get('GUEST_DISCOVERY_TICKETS')),
+    ticketTtlHours: requireNumber(values.get('GUEST_DISCOVERY_TICKET_TTL_HOURS')),
+  };
+}
+
 /** Parrainage progressif (`.docs/02-database.md` §4.21). */
 export interface ReferralMilestonesConfig {
   enabled: boolean;

@@ -1,8 +1,8 @@
-import { Link, useRouterState } from '@tanstack/react-router';
+import { Link, Navigate, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../../content/legal';
 import { CURRENCY, priceLabel } from '../../content/market';
-import { useSession } from '../../lib/session';
+import { useSessionState } from '../../lib/session';
 import { BottomTabBar } from './bottom-tab-bar';
 import { HexSeal } from './hex-seal';
 import { RULES_NAV, salonForPath } from './nav-items';
@@ -10,10 +10,32 @@ import { NotificationBell } from './notification-bell';
 import { PwaUpdatePrompt } from './pwa-update-prompt';
 import { Sidebar } from './sidebar';
 
+function isClassicCabinetPath(pathname: string): boolean {
+  const roots = [
+    '/releve',
+    '/collection',
+    '/tableau',
+    '/tableaux',
+    '/atelier',
+    '/friends',
+    '/guichet',
+    '/quetes',
+    '/souhaits',
+    '/market',
+    '/achievements',
+    '/atlas',
+    '/palmares',
+    '/boutique',
+    '/compte',
+    '/tickets',
+  ];
+  return roots.some((root) => pathname === root || pathname.startsWith(`${root}/`));
+}
+
 function MobileHeader() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const session = useSession();
-  const user = session.data?.user ?? undefined;
+  const session = useSessionState();
+  const user = session.status === 'authenticated' && !session.isGuest ? session.user : undefined;
 
   return (
     <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:hidden">
@@ -70,17 +92,24 @@ function MobileHeader() {
 /** La coquille du cabinet : rail, en-tête mobile, contenu, barre basse. */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const session = useSessionState();
+  const isGuest = session.status === 'authenticated' && session.isGuest;
 
-  // La présentation publique porte sa propre coquille (en-tête, `<main>`,
-  // pied) : le rail et la barre d'onglets ne s'y montent pas. L'invitation de
-  // mise à jour reste, elle ne dépend d'aucune salle.
-  if (pathname === '/') {
+  // La présentation publique et la découverte portent leur propre coquille
+  // (en-tête, `<main>`, pied) : le rail et la barre d'onglets ne s'y montent pas.
+  if (pathname === '/' || pathname === '/decouverte') {
     return (
       <>
         {children}
         <PwaUpdatePrompt />
       </>
     );
+  }
+
+  // Un invité ne circule pas dans les salles classiques du cabinet : il reste
+  // sur la Découverte tant qu'il n'a pas créé de compte.
+  if (isGuest && isClassicCabinetPath(pathname)) {
+    return <Navigate to="/decouverte" replace />;
   }
 
   const year = new Date().getFullYear();

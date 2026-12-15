@@ -3,8 +3,9 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-12-14 (migrations P0 `0032` à `0036` : quêtes, bienvenue, souhaits,
-> complétion, paliers de parrainage ; types Kysely dans `schema.ts`).
+> Dernière mise à jour : 2026-12-15 (migration P0.5 `0037` : découverte sans compte,
+> `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés
+> `GUEST_DISCOVERY_*` ; migrations P0 `0032` à `0036` ; types Kysely dans `schema.ts`).
 
 ---
 
@@ -60,6 +61,7 @@
 | `wanted_cards` | **Migrée** (2026-12-14) | `packages/db/migrations/0034_wishlist.ts` |
 | `completion_rewards` | **Migrée** (2026-12-14) | `packages/db/migrations/0035_completion_rewards.ts` |
 | `referral_milestones` | **Migrée** (2026-12-14) | `packages/db/migrations/0036_referral_milestones.ts` |
+| Colonne `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés `GUEST_DISCOVERY_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0037_guest_discovery.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -90,7 +92,8 @@ create table "user" (
   "createdAt" timestamptz default CURRENT_TIMESTAMP not null,
   "updatedAt" timestamptz default CURRENT_TIMESTAMP not null,
   "pseudo" text,
-  "currency" integer
+  "currency" integer,
+  "isAnonymous" boolean not null default false
 );
 
 create table "session" (
@@ -133,6 +136,10 @@ create index "session_userId_idx" on "session" ("userId");
 create index "account_userId_idx" on "account" ("userId");
 create index "verification_identifier_idx" on "verification" ("identifier");
 ```
+
+La colonne `"isAnonymous"` est ajoutée par la migration `0037_guest_discovery` pour le plugin
+`anonymous` de Better Auth (`false` par défaut ; `true` pour un compte invité de la découverte,
+§4.22).
 
 La table `rateLimit` est créée par Better Auth uniquement quand
 `rateLimit: { storage: "database" }` est actif (sinon le rate limiting est en
@@ -206,6 +213,9 @@ un défaut silencieux dans le code) :
 | `REFERRAL_MILESTONES_ENABLED` | boolean | `true` | Interrupteur des paliers progressifs de parrainage |
 | `REFERRAL_MILESTONE_TABLEAU_ECUS` | number | `100` | Écus du palier `FIRST_TABLEAU` au parrain |
 | `REFERRAL_MILESTONE_STREAK_CHARGES` | number | `1` | Charge bonus du palier `STREAK_7` au parrain |
+| `GUEST_DISCOVERY_ENABLED` | boolean | `true` | Interrupteur de la découverte sans compte |
+| `GUEST_DISCOVERY_TICKETS` | number | `2` | Quota de tickets d'essai par compte invité |
+| `GUEST_DISCOVERY_TICKET_TTL_HOURS` | number | `24` | Durée de vie d'un ticket invité (heures) |
 
 Les onze clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
 de défaut silencieux dans le code. Leurs montants vivent ici et non dans `packages/shared` — le
@@ -221,7 +231,8 @@ sans migration si l'élevage de comptes devient un problème.
 
 Les seize clés P0 suivantes (`DAILY_*`, `WELCOME_GIFT_*`, `WISHLIST_*`, `COMPLETION_*`,
 `REFERRAL_MILESTONE_*`) sont semées par les migrations `0032` à `0036` et lues de la même façon
-stricte, sans défaut silencieux dans le code ; leur détail figure aux §4.17 à §4.21.
+stricte, sans défaut silencieux dans le code ; leur détail figure aux §4.17 à §4.21. Les trois
+clés `GUEST_DISCOVERY_*` sont semées par `0037` et lues par `readGuestDiscoveryConfig` (§4.22).
 
 `ACHIEVEMENT_PAYOUTS_ENABLED` existe pour un seul scénario : une faille de farming découverte
 en production. Le passer à `false` doit arrêter les primes **sans** retirer les médailles déjà
@@ -1239,9 +1250,10 @@ Clés `game_config` (lues par `readWelcomeConfig`, sans défaut silencieux) :
 - **Interrupteur éteint.** `GET` rend exactement
   `{ enabled: false, eligible: false, ecus: 0, bonusCharges: 0 }` ; `POST /claim` répond
   `503 WELCOME_GIFT_DISABLED` sans écriture.
-- **Le ticket d'essai public reste local.** Aucune table, aucune route : une grille DOM de 4 × 4
-  cases déterministe, quatre cases révélables (trois cartes de démonstration et une station)
-  vivent dans `packages/shared/src/demo-ticket.ts`, sans persistance serveur.
+- **L'aperçu de la page d'accueil reste local.** La démonstration DOM de `/` (grille 4 × 4
+  déterministe, quatre cases révélables dont trois cartes et une station) vit toujours dans
+  `packages/shared/src/demo-ticket.ts`, sans persistance serveur, et invite vers `/decouverte`.
+  L'essai réel avec tickets serveur et cartes récupérables est décrit au §4.22 (`0037`).
 
 ---
 
@@ -1370,6 +1382,76 @@ Clés `game_config` (lues par `readReferralMilestonesConfig`, sans défaut silen
   qualifié du parrain, l'état `{ key, reached, awardedAt }` de chacun. Aucun filleul d'un autre
   parrain n'est exposé. Interrupteur éteint : aucun nouveau crédit, mais les paliers déjà
   atteints restent lisibles et le `GET` reste disponible.
+
+---
+
+### 4.22 Découverte sans compte avec récupération des cartes (migration `0037`)
+
+> **Statut : Migrée (2026-12-15).** `0037_guest_discovery` ajoute la colonne Better Auth
+> `"isAnonymous"`, applique ce DDL et sème les trois clés `GUEST_DISCOVERY_*`. Son `up` est
+> rejouable (`add column if not exists`, `create table if not exists`, `on conflict do nothing`).
+
+```sql
+alter table "user"
+  add column if not exists "isAnonymous" boolean not null default false;
+
+create table if not exists guest_discovery_state (
+  user_id text primary key references "user" ("id") on delete cascade,
+  tickets_created integer not null default 0 check (tickets_created >= 0),
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now()
+);
+
+create table if not exists guest_discovery_claims (
+  guest_user_id text primary key,
+  target_user_id text not null unique references "user" ("id") on delete cascade,
+  cards_transferred integer not null check (cards_transferred >= 0),
+  created_at timestamptz not null default now()
+);
+```
+
+Clés `game_config` (lues par `readGuestDiscoveryConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `GUEST_DISCOVERY_ENABLED` | boolean | `true` | Interrupteur de la découverte sans compte |
+| `GUEST_DISCOVERY_TICKETS` | number | `2` | Quota total de tickets d'essai par invité |
+| `GUEST_DISCOVERY_TICKET_TTL_HOURS` | number | `24` | Durée de vie d'un ticket invité |
+
+- **Session anonyme Better Auth.** Le plugin `anonymous` crée un utilisateur
+  `isAnonymous = true` ; le hook `databaseHooks.user.create.before` lui attribue un pseudo
+  valide et unique préfixé `Invite-`. Le préfixe est refusé aux inscriptions normales. La
+  suppression automatique du plugin au lien de compte est désactivée : la carte est d'abord
+  transférée par `claimGuest`, puis l'invité est supprimé.
+- **Tickets invités.** `POST /api/v1/tickets` route un invité vers `createGuestTicket` : aucun
+  appel à `consumeCharge` ni ligne `user_scratch_charges`, quota `GUEST_DISCOVERY_TICKETS`
+  compté dans `guest_discovery_state.tickets_created` sous verrou `FOR UPDATE`, un seul ticket
+  actif (`tickets_one_active_per_user`), expiration `now + GUEST_DISCOVERY_TICKET_TTL_HOURS`.
+  Au-delà du quota : `409 GUEST_TICKET_LIMIT_REACHED` ; ticket dépassé :
+  `409 TICKET_EXPIRED` puis statut `EXPIRED`. Aucune quête, série, notification, récompense,
+  secret ni Cadastre n'est crédité à un invité.
+- **Garde des routes.** Le middleware `authPlugin` refuse toute route protégée à un invité
+  avec `403 { code: 'GUEST_REGISTRATION_REQUIRED', message: 'Créez un compte pour accéder à
+  cette salle.' }`, sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les
+  routes Better Auth.
+- **État et cookie de réclamation.** `GET /api/v1/guest/state` rend
+  `{ enabled, isGuest, ticketsCreated, ticketsRemaining, cardsCount, claimable }` et pose ou
+  rafraîchit le cookie HttpOnly `hexamap_guest_claim` (HMAC-SHA256 dérivé de
+  `BETTER_AUTH_SECRET` avec séparation de domaine, jeton `v1.<userId>.<exp>.<sig>`, 72 h).
+- **Réclamation.** `POST /api/v1/guest/claim` (compte enregistré obligatoire) lit le cookie et
+  appelle `claimGuest` dans une transaction : verrou des deux utilisateurs par id croissant,
+  cible non invitée (`403 GUEST_NOT_REGISTERED`), refus si la cible ou l'invité a déjà une
+  ligne `guest_discovery_claims` (`409 GUEST_ALREADY_CLAIMED`), idempotence si le même couple
+  invité→cible existe déjà (`200 { claimed: false, alreadyClaimed: true, cardsTransferred }`),
+  transfert des `user_cards`, insertion du claim, suppression de l'invité (cascade tickets,
+  sessions, état). Les tickets invités ne sont pas transférés ; aucun `user_welcome_grants`
+  n'est créé pour l'invité. Le cookie est effacé après succès. Sans cookie, cookie invalide ou
+  expiré : `404 GUEST_SESSION_NOT_FOUND`. La réponse est
+  `{ claimed, alreadyClaimed, cardsTransferred }`.
+- **Nettoyage.** `cleanupInactiveGuests` supprime les comptes `isAnonymous = true` dont
+  `guest_discovery_state.last_seen_at` (ou `user.createdAt` à défaut) est antérieur à 72 h ;
+  un planificateur horaire l'appelle dans `index.ts`, jamais dans `app.ts`. La session
+  anonyme Better Auth est plafonnée par IP (`/sign-in/anonymous`, 30 par minute).
 
 ---
 

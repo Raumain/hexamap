@@ -17,6 +17,11 @@ export function useSession() {
   return useQuery(sessionQueryOptions);
 }
 
+/** Vrai pour une session Better Auth anonyme (découverte sans compte). */
+export function isGuestUser(user: { isAnonymous?: boolean | null } | null | undefined): boolean {
+  return user?.isAnonymous === true;
+}
+
 /**
  * État de session tel qu'un garde de route doit le lire. Une requête en échec
  * n'est pas une déconnexion : seule une réponse aboutie sans utilisateur vaut
@@ -25,7 +30,7 @@ export function useSession() {
 export type SessionState =
   | { status: 'loading' }
   | { status: 'anonymous' }
-  | { status: 'authenticated'; user: SessionUser }
+  | { status: 'authenticated'; user: SessionUser; isGuest: boolean }
   | { status: 'unavailable'; retry: () => void };
 
 export function useSessionState(): SessionState {
@@ -33,7 +38,7 @@ export function useSessionState(): SessionState {
   const user = query.data?.user;
 
   if (user) {
-    return { status: 'authenticated', user };
+    return { status: 'authenticated', user, isGuest: isGuestUser(user) };
   }
 
   if (query.isSuccess) {

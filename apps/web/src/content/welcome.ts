@@ -62,7 +62,8 @@ export const DEMO_TICKET = {
   title: 'Essayez un ticket sans compte',
   intro:
     'Quatre cases cachent trois cartes et une station. Touchez-les pour voir comment se gratte un bordereau.',
-  networkNote: 'Démonstration locale : aucune inscription, aucun appel au serveur.',
+  networkNote:
+    'Aperçu local de la démonstration : l’essai réel, avec deux tickets et vos cartes à récupérer, vit dans la Découverte.',
   gridLabel: 'Grille du ticket d’essai',
   cellLabel(index: number): string {
     return `Révéler la case ${index + 1}`;
@@ -90,5 +91,5 @@ export const DEMO_TICKET = {
   },
   completeAnnouncement: `Les ${DEMO_CARD_COUNT} cartes et la station sont révélées. Créez un compte pour conserver vos vraies planches.`,
   emptyHint: 'Révélez une case pour découvrir une carte.',
-  cta: 'Créer mon compte pour conserver',
+  cta: 'Essayer gratuitement',
 } as const;

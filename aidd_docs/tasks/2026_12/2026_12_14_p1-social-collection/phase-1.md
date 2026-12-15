@@ -8,8 +8,8 @@ status: pending
 
 ```txt
 .
-├── packages/db/migrations/0037_geo_challenges.ts         ✅ create  (tables + game_config)
-├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0037)
+├── packages/db/migrations/0038_geo_challenges.ts         ✅ create  (tables + game_config)
+├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0038)
 ├── packages/db/src/schema.ts                             ✏️ modify  (types geo_challenge_attempts, geo_duels)
 ├── packages/shared/src/geo-challenges.ts                 ✅ create  (questions déterministes, scoring pur)
 ├── packages/shared/src/index.ts                          ✏️ modify  (exporter geo-challenges)
@@ -89,10 +89,10 @@ status: pending
 3. Le PRNG existant est `createRng` (`apps/api/src/services/rng.ts`) ; `weightedCategory` de `draw.ts` n'est pas touché par cette phase.
 4. Les tests API utilisent `app.handle(new Request(...))`, l'origine `http://localhost:5174`, le préfixe aléatoire `crypto.randomUUID().slice(0, 8)` et `createdUserIds` ; reprendre le patron de `packages/spec/src/atelier-api.spec.ts:1-193` pour `signUp`, `authFetch`, `extractSessionCookie`. Les comptes E2E utilisent `ensureSecondAccount` et `secondStorageStatePath` (`packages/e2e/global-setup.ts:84,86`) ; ne pas modifier `global-setup.ts` si le second compte suffit.
 
-### `3)` Migration 0037, service et routes
+### `3)` Migration 0038, service et routes
 
 1. Documenter dans `.docs/02-database.md` §4.22 : `geo_challenge_attempts(user_id text not null references "user"(id) on delete cascade, challenge_date date not null, score smallint not null check (score between 0 and 3), reward_ecus integer not null default 0, completed_at timestamptz not null default now(), primary key (user_id, challenge_date))` ; `geo_duels(id bigserial primary key, challenger_id text not null references "user"(id) on delete cascade, opponent_id text not null references "user"(id) on delete cascade, seed text not null, status text not null check (status in ('PENDING','COMPLETED','DECLINED','EXPIRED')), challenger_score smallint not null check (challenger_score between 0 and 3), opponent_score smallint null check (opponent_score between 0 and 3), created_at timestamptz not null default now(), expires_at timestamptz not null, responded_at timestamptz null, completed_at timestamptz null, constraint geo_duels_distinct_users check (challenger_id <> opponent_id))` avec index `(opponent_id, status)` et `(challenger_id, created_at)` ; clés `game_config` `GEO_CHALLENGES_ENABLED` (true), `GEO_CHALLENGE_REWARD_PARTIAL_ECUS` (5), `GEO_CHALLENGE_REWARD_FULL_ECUS` (10), `GEO_DUEL_WIN_ECUS` (10), `GEO_DUEL_DAILY_LIMIT` (3), `GEO_DUEL_TTL_HOURS` (72).
-2. Créer `packages/db/migrations/0037_geo_challenges.ts` (réutilisable : `create table if not exists`, `insert ... on conflict do nothing`), enregistrer dans `migrator.ts`, typer dans `schema.ts`.
+2. Créer `packages/db/migrations/0038_geo_challenges.ts` (réutilisable : `create table if not exists`, `insert ... on conflict do nothing`), enregistrer dans `migrator.ts`, typer dans `schema.ts`.
 3. Ajouter dans `apps/api/src/services/geo.ts` un chargeur de pool `loadChallengeCommunes(exec)` : `select code_insee, nom, code_departement, code_region, population from ref_communes where population > 0 order by code_insee`, avec le nom du département (`ref_departements.nom`) ; aucune fonction aléatoire SQL.
 4. Créer `apps/api/src/lib/challenge-clock.ts` (interface `now()` injectable, défaut `() => new Date()`; les tests peuvent appeler les services avec une date fixe).
 5. Créer `apps/api/src/services/geo-challenges.ts` : `getDailyChallenge(exec, userId, now)`, `submitDailyChallenge(exec, userId, answers, now)` (transaction, verrou `"user"` par `FOR UPDATE`, `INSERT ... ON CONFLICT DO NOTHING RETURNING` ou détection de doublon, crédit `currency_ledger` raison `GEO_CHALLENGE:<YYYY-MM-DD>`, `user.currency += reward`), `listDuels(exec, userId, now)`, `getDuel(exec, duelId, viewerId, now)`, `createDuel(exec, challengerId, opponentId, answers, now)`, `playDuel(exec, duelId, opponentId, answers, now)`, `declineDuel(exec, duelId, opponentId, now)`, `expireDueDuels(exec, now)` appelé en tête des lectures/écritures. Le seed d'un duel est un identifiant aléatoire stocké dans `seed` ; les deux joueurs reçoivent le même `createQuestionSet(seed, pool)`. Le gagnant reçoit `GEO_DUEL_WIN:<duelId>` via `currency_ledger` une seule fois.
@@ -122,6 +122,6 @@ status: pending
 | --- | --- |
 | 1 | `createQuestionSet` est déterministe pour un même seed et un même pool ; la forme publique ne contient aucune réponse ; `checkAnswers` renvoie le bon nombre de bonnes réponses ; `dailyReward` renvoie 0, 5, 5, 10. |
 | 2 | La spec rouge échoue avant le service ; le patron d'amitié est celui de `trade.ts` (symétrique, `ACCEPTED`, blocage vérifié) ; aucun nouveau helper d'amitié n'est dupliqué sans raison ; la spec API utilise bien `app.handle` et nettoie ses données. |
-| 3 | La migration 0037 est rejouable ; une seule tentative quotidienne par joueur et par jour ; les récompenses sont créditées exactement une fois ; un duel exige une amitié acceptée, n'est lisible que par ses participants, n'est jouable que par l'adversaire, se règle une seule fois et expire correctement ; la désactivation n'écrit rien ; les routes et leurs codes d'erreur sont conformes. |
+| 3 | La migration 0038 est rejouable ; une seule tentative quotidienne par joueur et par jour ; les récompenses sont créditées exactement une fois ; un duel exige une amitié acceptée, n'est lisible que par ses participants, n'est jouable que par l'adversaire, se règle une seule fois et expire correctement ; la désactivation n'écrit rien ; les routes et leurs codes d'erreur sont conformes. |
 | 4 | `/defis` est accessible depuis le rail et la feuille mobile ; les deux onglets fonctionnent au clavier et sur mobile ; tous les textes sont dans `content/defis.ts` ; aucun débordement à 390 px ; les liens de navigation ajoutés sont comptés/mis à jour dans les tests existants si nécessaire. |
 | 5 | `geo-challenges.spec.ts`, `geo-challenges-api.spec.ts` et `defis.spec.ts` E2E sont verts ; `friends.spec.ts`, `mobile.spec.ts`, `notifications.spec.ts` restent verts ; lint et typecheck verts. |

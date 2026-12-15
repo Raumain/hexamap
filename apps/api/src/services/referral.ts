@@ -14,6 +14,7 @@ import {
   referralMonthStart,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
 import { readReferralConfig, readReferralMilestonesConfig } from './config';
@@ -204,6 +205,7 @@ export async function qualifyReferral(
   userId: string,
   now: Date,
 ): Promise<ReferralQualification | null> {
+  if (await isGuestAccount(exec, userId)) return null;
   const referral = await exec
     .selectFrom('referrals')
     .select(['referrer_id', 'qualified_at'])

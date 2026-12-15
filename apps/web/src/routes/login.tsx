@@ -1,12 +1,15 @@
 import { useForm } from '@tanstack/react-form';
+import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { HexSeal } from '../components/layout/hex-seal';
 import { TextField } from '../components/text-field';
+import { DECOUVERTE } from '../content/decouverte';
 import { signIn } from '../lib/auth';
-import { useInvalidateSession, useSession } from '../lib/session';
+import { claimPendingGuestDiscovery } from '../lib/guest';
+import { isGuestUser, useInvalidateSession, useSession } from '../lib/session';
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -16,9 +19,34 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function LoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const session = useSession();
   const invalidateSession = useInvalidateSession();
   const [formError, setFormError] = useState<string | null>(null);
+  const [handlingAuth, setHandlingAuth] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimSuccess, setClaimSuccess] = useState<string | null>(null);
+
+  async function finishAuth(): Promise<void> {
+    const outcome = await claimPendingGuestDiscovery(queryClient);
+    if (outcome.kind === 'error') {
+      setHandlingAuth(false);
+      setClaimError(outcome.message);
+      return;
+    }
+    if (outcome.kind === 'success' && !outcome.alreadyClaimed && outcome.cardsTransferred > 0) {
+      setClaimError(null);
+      setClaimSuccess(DECOUVERTE.cardsRecovered(outcome.cardsTransferred));
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    }
+    await router.navigate({ to: '/releve' });
+  }
+
+  function retryGuestClaim(): void {
+    setClaimError(null);
+    setHandlingAuth(true);
+    void finishAuth();
+  }
 
   const form = useForm({
     defaultValues: { email: '', password: '' },
@@ -32,12 +60,14 @@ function LoginPage() {
         setFormError('Adresse e-mail ou mot de passe incorrect.');
         return;
       }
+      setHandlingAuth(true);
       invalidateSession();
-      await router.navigate({ to: '/releve' });
+      await finishAuth();
     },
   });
 
-  if (session.data?.user) {
+  const sessionUser = session.data?.user;
+  if (sessionUser && !isGuestUser(sessionUser) && !handlingAuth && !claimError && !claimSuccess) {
     return <Navigate to="/releve" />;
   }
 
@@ -69,6 +99,39 @@ function LoginPage() {
 
         <div className="mt-6 space-y-5">
           <FormError message={formError} />
+          {claimSuccess ? (
+            <div
+              role="status"
+              className="rounded-[2px] border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
+            >
+              <p className="font-display text-base text-ink">{DECOUVERTE.claimSuccessTitle}</p>
+              <p className="mt-1 text-ink-soft">{claimSuccess}</p>
+            </div>
+          ) : null}
+          {claimError ? (
+            <div
+              role="alert"
+              className="space-y-3 rounded-[2px] border border-oxide/40 bg-oxide/5 p-4"
+            >
+              <FormError message={claimError} />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  isPending={handlingAuth}
+                  onClick={retryGuestClaim}
+                >
+                  {DECOUVERTE.retryClaim}
+                </Button>
+                <Link
+                  to="/releve"
+                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
+                >
+                  {DECOUVERTE.continueToCabinet}
+                </Link>
+              </div>
+            </div>
+          ) : null}
 
           <form
             noValidate

@@ -103,11 +103,11 @@ test.describe('le ticket d’essai public — sans session', () => {
     const gameCalls = apiCalls.filter((path) => !path.startsWith('/api/auth/get-session'));
     expect(gameCalls, 'La démonstration anonyme ne doit appeler aucune route de jeu.').toEqual([]);
 
-    const cta = page.getByRole('link', { name: 'Créer mon compte pour conserver' });
-    await expect(cta).toHaveAttribute('href', '/register');
+    const cta = page.getByRole('link', { name: 'Essayer gratuitement' });
+    await expect(cta).toHaveAttribute('href', '/decouverte');
     await cta.click();
-    await expect(page).toHaveURL(/\/register$/);
-    await expect(page.getByRole('heading', { name: 'Inscription' })).toBeVisible();
+    await expect(page).toHaveURL(/\/decouverte$/);
+    await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
   });
 });
 

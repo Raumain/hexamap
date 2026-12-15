@@ -24,7 +24,7 @@ status: pending
 | Setup | Démarrer la pile E2E et la base de test dédiée | Banc prêt avec TLS et alias `hexamap.test` | system |
 | Happy path | Lancer `bun run gate` puis `bun run ci:check` dans Docker | Les six étapes sont vertes, y compris documentation, specs et mesure de charge | system |
 | Happy path | Parcours navigateur P2 : prompt d'installation (simulé et iOS), `/passeport`, commune de cœur sur `/compte`, `/albums`, épingles et cadre sur vitrine publique, page `/communes/<code>` | Chaque écran est atteignable, les actions principales fonctionnent sur fixture ou état vide, aucun débordement à 390 px | browser |
-| Edge case | Rejouer les migrations 0042 et 0043 sur base neuve après suppression des tables de migration, deux fois | Migration idempotente, aucune erreur, colonnes et tables conformes | system |
+| Edge case | Rejouer les migrations 0043 et 0044 sur base neuve après suppression des tables de migration, deux fois | Migration idempotente, aucune erreur, colonnes et tables conformes | system |
 | Edge case | Vérifier le budget de contexte et `docs:check` | `docs:check` vert, `INDEX.md` à jour, aucun journal dans le contexte injecté | system |
 | Teardown | Arrêter la pile E2E et supprimer les comptes de test | Aucun conteneur orphelin, base de développement intacte | system |
 
@@ -40,7 +40,7 @@ status: pending
 
 1. Lancer la suite E2E complète dans Docker (`docker compose -f docker-compose.e2e.yml run --rm playwright npx --no-install playwright test` ou la commande documentée) ; corriger les specs de navigation, SEO ou design system sans affaiblir leurs assertions.
 2. Lancer `bun run gate` puis `ci:check` complet dans Docker ; vérifier le budget de contexte, la mesure de charge et l'absence de régression des specs existantes.
-3. Rejouer les migrations 0042 et 0043 deux fois sur une base neuve et consigner la preuve dans le journal.
+3. Rejouer les migrations 0043 et 0044 deux fois sur une base neuve et consigner la preuve dans le journal.
 
 ### `3)` Vérification navigateur et clôture
 
@@ -53,5 +53,5 @@ status: pending
 | Task | Acceptance criteria |
 | --- | --- |
 | 1 | `docs:check` vert ; `INDEX.md` à jour ; architecture, base et design system décrivent les deux migrations et les nouveaux écrans ; le rituel de release est dans le journal et le statut dans `03-active-task`. |
-| 2 | `ci:check` complet vert ; E2E complets verts ; migrations 0042 et 0043 rejouables deux fois ; aucune spec ignorée ou affaiblie. |
+| 2 | `ci:check` complet vert ; E2E complets verts ; migrations 0043 et 0044 rejouables deux fois ; aucune spec ignorée ou affaiblie. |
 | 3 | Parcours navigateur P2 vérifié et documenté ; aucun appel externe runtime ; aucune monétisation, aucun B2B, aucun i18n ; aucun commit ou fusion sans demande ; gate finale verte. |

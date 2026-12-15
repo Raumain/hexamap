@@ -1,6 +1,7 @@
 import { addWeeks } from '@hexamap/shared';
 import { SECRET_KEYS, type SecretKey, secretByKey } from '@hexamap/shared/secrets';
 import { sql } from 'kysely';
+import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import type { Executor } from './draw';
 
@@ -187,6 +188,9 @@ export async function hasCadastre(exec: Executor, userId: string): Promise<boole
  * les révéler au joueur sans relire `user_secrets`.
  */
 export async function evaluateCadastre(trx: Executor, userId: string): Promise<UnlockedSecret[]> {
+  if (await isGuestAccount(trx, userId)) {
+    return [];
+  }
   if (!(await hasCadastre(trx, userId))) {
     return [];
   }
@@ -224,6 +228,9 @@ export async function unlockSecrets(
   userId: string,
   keys: readonly SecretKey[],
 ): Promise<UnlockedSecret[]> {
+  if (await isGuestAccount(trx, userId)) {
+    return [];
+  }
   // Dédoublonnage en conservant l'ordre, puis élimination des clés hors
   // catalogue : une condition d'appel ne doit jamais annuler la transaction
   // du joueur.

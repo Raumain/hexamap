@@ -831,9 +831,10 @@ La **démonstration DOM** de la page d'accueil `/`, juste après le héros : une
 Canvas, sans compte, sans appel réseau, issue de `packages/shared/src/demo-ticket.ts`.
 
 - **Wireframe** : deux colonnes sur bureau, empilées sur téléphone. À gauche, sur-titre, titre
-  « Essayez un ticket sans compte », consigne, mention « démonstration locale », progression,
-  zone `aria-live="polite"` et lien « Créer mon compte pour conserver » vers `/register`. À droite,
-  la grille 4 × 4 (`<fieldset>` nommé « Grille du ticket d'essai »), puis les planches révélées.
+  « Essayez un ticket sans compte », consigne, mention d'aperçu local, progression,
+  zone `aria-live="polite"` et lien « Essayer gratuitement » vers `/decouverte` (l'essai réel
+  avec tickets serveur et cartes récupérables). À droite, la grille 4 × 4 (`<fieldset>` nommé
+  « Grille du ticket d'essai »), puis les planches révélées.
 - **Cases** : quatre cases révélables seulement (trois cartes, une station), rendues en boutons
   focusables de 44 px minimum nommés « Révéler la case N », désactivés une fois révélées. Les
   autres cases sont inertes et `aria-hidden`.
@@ -842,6 +843,30 @@ Canvas, sans compte, sans appel réseau, issue de `packages/shared/src/demo-tick
   est annoncée (`aria-live="polite"`) ; la quatrième annonce la fin de la démonstration.
 - **Mouvement réduit** : seules les transitions de couleur de 150 ms existent ; aucune animation ni
   Canvas. Aucune requête `/api/v1/` n'est déclenchée par la démonstration sur `/` anonyme.
+
+### 8.14 bis La Découverte — `/decouverte`
+
+La **surface publique de la découverte sans compte (P0.5)** : elle porte son propre en-tête
+(sceau + « Hexamap », lien « Se connecter » et bouton « Créer mon compte »), son `<main>` et son
+pied, sans rail ni barre d'onglets du cabinet.
+
+- **Entrée anonyme** : titre « Découverte sans compte », explication des deux tickets d'essai,
+  bouton « Essayer gratuitement » qui ouvre la session Better Auth anonyme puis lit
+  `GET /api/v1/guest/state`.
+- **Espace invité** : au-dessus de la grille, compteur de tickets restants ; le ticket actif est
+  rendu par le même `TicketBoard` que Le Relevé (`ScratchCell`, `RevealedCell`,
+  `RevealedCellModal`, groupe « Grille du ticket »), sans état React pour le Canvas. Le compteur
+  « X cartes à récupérer » et la liste « Vos cartes obtenues » (planches `Card` + nom) vivent en
+  colonne latérale, avec le lien « Créer mon compte pour garder mes cartes » vers `/register`.
+- **États** : chargement, erreur avec « Réessayer », quota atteint, ticket expiré, session
+  d'essai expirée (relance ou création de compte), découverte désactivée. Un ticket soldé propose
+  « Ouvrir un autre ticket » s'il reste du quota, sinon la création de compte. Un compte
+  enregistré voit « Votre cabinet vous attend » et le lien vers `/releve`.
+- **Après inscription ou connexion** : le message « X cartes récupérées » s'affiche, puis la
+  redirection mène à `/releve` (carnet de bienvenue normal). Un échec de récupération affiche
+  « Réessayer la récupération » et « Continuer vers Le Relevé » sans bloquer la session.
+- **Accessibilité et mobile** : cibles de 44 px minimum, grattage clavier par Entrée/Espace sur
+  les cases non révélées, aucune erreur console, aucun débordement horizontal à 390 px.
 
 ### 8.15 Mes Souhaits — `/souhaits`
 
@@ -960,6 +985,11 @@ alimenté par `GET /api/v1/referral/milestones`, sans modifier le bloc de parrai
 - **Le contrôle `Plus` n'apparaît qu'avec une session ouverte**, comme le bloc de
   navigation du rail : les salles secondaires vivent dans le rail sur bureau (§9.1) et
   dans la feuille sur mobile.
+- **La Découverte n'appartient pas au cabinet.** `/decouverte` est rendue sans rail ni barre
+  d'onglets ; un invité (session Better Auth anonyme) qui ouvre une salle classique est ramené
+  vers `/decouverte`. Le rail, la barre basse et la cloche traitent l'invité comme non connecté
+  (aucune navigation complète du cabinet, aucune requête de notifications) jusqu'à la création
+  d'un compte.
 - Le contenu a `pb-24 md:pb-10`.
 
 `viewport-fit=cover` est obligatoire dans `index.html`.

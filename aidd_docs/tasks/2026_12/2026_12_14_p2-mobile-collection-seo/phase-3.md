@@ -8,8 +8,8 @@ status: pending
 
 ```txt
 .
-├── packages/db/migrations/0043_albums_vitrine.ts         ✅ create  (tables + colonne profils)
-├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0043)
+├── packages/db/migrations/0044_albums_vitrine.ts         ✅ create  (tables + colonne profils)
+├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0044)
 ├── packages/db/src/schema.ts                             ✏️ modify  (types albums, entrées, épingles, frame)
 ├── packages/shared/src/albums.ts                         ✅ create  (limites, validation, types)
 ├── packages/shared/src/cosmetics.ts                      ✅ create  (catalogue des 3 cadres et seuils)
@@ -90,16 +90,16 @@ status: pending
 
 ### `2)` Constat vérifié du dépôt à respecter
 
-1. `user_profiles` contient `user_id`, `bio`, `profile_public`, `title`, `updated_at` (`schema.ts:241-248`) ; la migration 0043 ajoute `frame text null` par `add column if not exists`.
+1. `user_profiles` contient `user_id`, `bio`, `profile_public`, `title`, `updated_at` (`schema.ts:241-248`) ; la migration 0044 ajoute `frame text null` par `add column if not exists`.
 2. `PlayerProfile` (`apps/api/src/services/profile.ts:60-79`) est retourné par `loadPlayerProfile` (l. 725-820) ; `playerSchema` (`apps/api/src/routes/players.ts:89-108`) et `profileSchema` (`apps/api/src/routes/profile.ts:7-16`) sont fermés : ajouter `pins` et `frame` aux types, aux requêtes de chargement (`user_profiles` l. 756-760, `user_cards` l. 767-771), à l'objet retourné et aux schémas TypeBox.
 3. Les noms de cartes se résolvent via le helper existant `resolveCardNoms` / `nomsOfCategory` (`apps/api/src/services/draw.ts:330+`, `377-466`) ; les épingles stockent `user_card_id` et sont jointes à `user_cards` pour renvoyer catégorie, `ref_code`, rareté et nom ; `user_cards.id` est un `string`.
 4. La vitrine publique existante expose un `bestTableau` dont les emplacements sont rendus dans une liste de 4 éléments (`packages/e2e/tests/vitrine.spec.ts:56`, `ol > li` `toHaveCount(4)`) : conserver cette liste et rendre les épingles dans une section/liste distincte pour ne pas casser ce test.
 5. `routes/profile.ts` a déjà `GET /profile`, `PATCH /profile`, `PATCH /profile/title` ; ajouter `PUT /profile/pins` et `PUT /profile/frame` sans modifier les corps existants. Les tests API suivent `signUp`/`authFetch`/`createDb`/`runMigrations` d'`atelier-api.spec.ts`.
 
-### `3)` Migration 0043, service et routes
+### `3)` Migration 0044, service et routes
 
 1. Documenter dans `.docs/02-database.md` §4.28 : `user_albums(id bigserial primary key, user_id text not null references "user"(id) on delete cascade, name text not null check (char_length(name) between 1 and 60), created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (user_id, name))` avec index `(user_id)` ; `user_album_entries(album_id bigint not null references user_albums(id) on delete cascade, category text not null, ref_code text not null, added_at timestamptz not null default now(), primary key (album_id, category, ref_code))` ; `user_pinned_cards(user_id text not null references "user"(id) on delete cascade, position smallint not null check (position between 1 and 5), user_card_id text not null references user_cards(id) on delete cascade, primary key (user_id, position), unique (user_id, user_card_id))` ; `alter table user_profiles add column if not exists frame text null`.
-2. Créer `packages/db/migrations/0043_albums_vitrine.ts` (rejouable), enregistrer dans `migrator.ts`, typer dans `schema.ts` (noter `user_card_id: string`).
+2. Créer `packages/db/migrations/0044_albums_vitrine.ts` (rejouable), enregistrer dans `migrator.ts`, typer dans `schema.ts` (noter `user_card_id: string`).
 3. Créer `apps/api/src/services/albums.ts` : `listAlbums(exec, userId)` (résumé + compteur), `getAlbum(exec, userId, albumId)` (vérifie propriété, joint noms et `owned = EXISTS user_cards user_id/category/ref_code`), `createAlbum(exec, userId, name)` (transaction, limite 5, unicité de nom → `409 ALBUM_NAME_TAKEN`), `renameAlbum`, `deleteAlbum`, `addEntry(exec, userId, albumId, category, refCode)` (valide la référence selon `category` : `COMMUNE`/`DEPARTEMENT`/`REGION` via `ref_*`, `RUE` via `ref_odonymes`, `MONUMENT` via `ref_monuments` ; limite 50 ; doublon idempotent), `removeEntry`, `setPins(exec, userId, userCardIds)` (transaction : au plus 5, pas de doublons, toutes les `user_cards` appartiennent au joueur → `409 PIN_NOT_OWNED` ; remplace les lignes `user_pinned_cards` dans l'ordre du tableau ; retourne les épingles enrichies via `resolveCardNoms`), `setFrame(exec, userId, frame)` (valide `isKnownFrame` → `422 FRAME_INVALID`, calcule le nombre de cartes distinctes possédées `count(distinct (category, ref_code, rarity))` → `403 FRAME_NOT_UNLOCKED`, met à jour `user_profiles.frame` en conservant les autres colonnes, `null` accepté).
 4. Créer `apps/api/src/routes/albums.ts` (préfixe `/albums`, monté dans `buildProtectedRoutes` de `app.ts` l. 70-92) :
    - `GET /` → 200 `{ albums: [{ id, name, entryCount, updatedAt }], maxAlbums: 5 }`
@@ -125,7 +125,7 @@ status: pending
 | Task | Acceptance criteria |
 | --- | --- |
 | 1 | Les limites, seuils de cadres et validations sont purs et testés ; aucun cadre payant n'existe ; la spec rouge échoue avant le service. |
-| 2 | La migration 0043 est rejouable ; les albums sont privés et bornés à 5/50 avec unicité de nom et de référence ; une entrée indique correctement la possession ; l'épinglage exige la possession, respecte l'ordre et la limite 5 ; un cadre non débloqué est refusé ; la suppression de compte nettoie tout ; la vitrine privée ne fuit ni épingles ni cadre ; les schémas fermés sont complets. |
+| 2 | La migration 0044 est rejouable ; les albums sont privés et bornés à 5/50 avec unicité de nom et de référence ; une entrée indique correctement la possession ; l'épinglage exige la possession, respecte l'ordre et la limite 5 ; un cadre non débloqué est refusé ; la suppression de compte nettoie tout ; la vitrine privée ne fuit ni épingles ni cadre ; les schémas fermés sont complets. |
 | 3 | Les endpoints `/albums`, `PUT /profile/pins`, `PUT /profile/frame` respectent formes et codes ; `profileSchema`/`playerSchema` déclarent les nouveaux champs ; la vitrine existante conserve sa liste `ol > li` de 4 emplacements et affiche les épingles/cadre séparément. |
 | 4 | `/albums` et la section profil de `/compte` fonctionnent au clavier et sur mobile ; les cadres sont visuellement distincts et accessibles ; la vitrine publique affiche épingles et cadre sans régression ; les libellés sont centralisés. |
 | 5 | `albums.spec.ts` API et E2E sont verts ; `profile.spec.ts`, `vitrine.spec.ts`, `design-system.spec.ts`, `mobile.spec.ts` restent verts ; lint et typecheck verts. |

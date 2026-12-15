@@ -8,8 +8,8 @@ status: pending
 
 ```txt
 .
-├── packages/db/migrations/0040_duplicate_melt.ts          ✅ create  (table + game_config)
-├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0040)
+├── packages/db/migrations/0041_duplicate_melt.ts          ✅ create  (table + game_config)
+├── packages/db/src/migrator.ts                           ✏️ modify  (enregistrer 0041)
 ├── packages/db/src/schema.ts                             ✏️ modify  (type duplicate_melt_events)
 ├── packages/shared/src/melt.ts                           ✅ create  (constantes et éligibilité pure)
 ├── packages/shared/src/index.ts                          ✏️ modify  (exporter melt)
@@ -83,10 +83,10 @@ Section dans /atelier — 390 px
 4. Les routes et services de l'Atelier existent (`routes/atelier.ts:137`, `services/atelier.ts`) ; les tests API suivent le patron `atelier-api.spec.ts` (`createDb`, `runMigrations`, `signUp`, `authFetch`, `createdUserIds`, nettoyage).
 5. `user_cards.id` est un `string` (`Generated<string>`), `acquired_at: Generated<Date>`, `locked: Generated<boolean>`, `kind` (`BASE|RENOVATED|CRAFT|UNKNOWN`) ; les typages Kysely doivent rester cohérents.
 
-### `3)` Migration 0040, service et routes
+### `3)` Migration 0041, service et routes
 
 1. Documenter dans `.docs/02-database.md` §4.25 `duplicate_melt_events(id bigserial primary key, user_id text not null references "user"(id) on delete cascade, rarity text not null, cards_consumed smallint not null check (cards_consumed between 1 and 50), charges_granted smallint not null check (charges_granted >= 1), created_at timestamptz not null default now())` avec index `(user_id, created_at)` ; clés `game_config` `DUPLICATE_MELT_ENABLED` (true), `DUPLICATE_MELT_DAILY_CAP` (2), `DUPLICATE_MELT_SIZE` (10).
-2. Créer `packages/db/migrations/0040_duplicate_melt.ts` (rejouable), enregistrer dans `migrator.ts`, typer dans `schema.ts`.
+2. Créer `packages/db/migrations/0041_duplicate_melt.ts` (rejouable), enregistrer dans `migrator.ts`, typer dans `schema.ts`.
 3. Créer `apps/api/src/services/melt.ts` : `getMeltState(exec, userId, now)` (comptes éligibles par rareté via une requête SQL calquée sur `listCraftGroups`, compteur du jour à `Europe/Paris`), `meltDuplicates(exec, userId, rarity, now)` (transaction, verrou `"user"` `FOR UPDATE`, contrôles flag/rareté/cap, sélection `SELECT user_cards ... FOR UPDATE` des exemplaires libres hors `locked`, `market_listings OPEN`, `trade_offers PENDING`, `market_auctions OPEN`, `tableaux` (4 colonnes), en gardant le plus ancien de chaque groupe et en prenant les suivants par `(acquired_at, id)` jusqu'à `MELT_SIZE` ; si insuffisant → `409 MELT_NOT_ENOUGH` avec compteurs ; suppression des ids consommés, insertion `duplicate_melt_events`, incrément `user_scratch_charges.bonus_charges` (upsert si la ligne n'existe pas), retour `{ melted, rarity, chargesGranted, remainingEligible, remainingToday }`). Erreurs `MELT_NOT_ENOUGH` (409), `MELT_DAILY_CAP` (409), `MELT_INVALID_RARITY` (422), `DUPLICATE_MELT_DISABLED` (503).
 4. Ajouter dans `apps/api/src/routes/atelier.ts` les routes `GET /api/v1/atelier/melt` et `POST /api/v1/atelier/melt` avec schémas TypeBox fermés : `GET` → `{ enabled, dailyCap, usedToday, remainingToday, rarities: [{ rarity, eligible, required: 10, canMelt }] }` ; `POST` body `{ rarity }` → `{ melted, rarity, chargesGranted, remainingEligible, remainingToday }`. Lire les clés dans `services/config.ts` (lecture stricte, `GAME_CONFIG_MISSING` si absente).
 
@@ -107,6 +107,6 @@ Section dans /atelier — 390 px
 | --- | --- |
 | 1 | Les fonctions pures d'éligibilité excluent toujours le premier exemplaire de chaque groupe et calculent exactement le contingent ; la spec rouge échoue avant le service. |
 | 2 | La suppression suit le patron `deleteFrom('user_cards')` de l'Atelier après verrouillage ; les exclusions couvrent `locked`, marché ouvert, troc en attente, enchère ouverte et tableau ; le crédit de charge réutilise le helper existant sans modifier les plafonds. |
-| 3 | La migration 0040 est rejouable ; une fonte consomme exactement 10 exemplaires éligibles, ne supprime jamais un dernier exemplaire ni une carte engagée, crédite une charge une seule fois, respecte le cap de 2 fontes par jour à Paris, sérialise les appels concurrents et n'écrit rien si désactivée ou insuffisante ; les formes et codes d'erreur sont conformes. |
+| 3 | La migration 0041 est rejouable ; une fonte consomme exactement 10 exemplaires éligibles, ne supprime jamais un dernier exemplaire ni une carte engagée, crédite une charge une seule fois, respecte le cap de 2 fontes par jour à Paris, sérialise les appels concurrents et n'écrit rien si désactivée ou insuffisante ; les formes et codes d'erreur sont conformes. |
 | 4 | `/atelier` affiche la section, les compteurs et l'action, accessible au clavier et sur mobile ; les libellés sont dans `content/atelier.ts` ; les docs décrivent la règle et ses risques. |
 | 5 | `melt.spec.ts` API et E2E sont verts ; `atelier*.spec.ts`, `exemplaires.spec.ts`, `charges.spec.ts` restent verts ; aucune règle 3→1 modifiée ; lint et typecheck verts. |
