@@ -72,6 +72,14 @@ export const ACCOUNT_ROOM = {
     error: 'Impossible de charger vos badges.',
     empty: 'Aucun badge de concours. Le Palmarès récompense chaque semaine et chaque jour.',
   },
+  preferences: {
+    title: 'Préférences d’affichage',
+    description:
+      'Ces réglages restent dans votre navigateur : ils ne sont jamais envoyés au serveur ni attachés à votre compte.',
+    soundLabel: 'Retour sonore des révélations',
+    soundHint:
+      'Un ton court, synthétisé, accompagne chaque carte ou Pépite révélée. Désactivé par défaut ; aucun son n’est joué avant votre geste.',
+  },
   export: {
     title: 'Vos données',
     description:

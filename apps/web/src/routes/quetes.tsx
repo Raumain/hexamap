@@ -4,6 +4,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { FormError } from '../components/form-error';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
+import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { QUETES_ROOM } from '../content/quetes';
 import {
@@ -31,16 +32,13 @@ function QuetesPage() {
 
   return (
     <section className="space-y-10">
-      <header>
-        <p className="salon-eyebrow">{QUETES_ROOM.eyebrow}</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {QUETES_ROOM.title}
-        </h1>
-        <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/70">
-          {QUETES_ROOM.subtitle}
-        </p>
-      </header>
+      <RoomHeader
+        room="quetes"
+        eyebrow={QUETES_ROOM.eyebrow}
+        title={QUETES_ROOM.title}
+        subtitle={QUETES_ROOM.subtitle}
+        subtitleClassName="max-w-2xl text-[15px] leading-relaxed text-vellum/70"
+      />
 
       {session.status === 'loading' ? (
         <p

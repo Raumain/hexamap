@@ -4,6 +4,7 @@ import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FormError } from '../components/form-error';
 import { outlineButtonClass } from '../components/ui/button-classes';
+import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { WISHLIST_ROOM } from '../content/wishlist';
 import { useSessionState } from '../lib/session';
@@ -53,16 +54,13 @@ function SouhaitsPage() {
 
   return (
     <section className="space-y-10">
-      <header>
-        <p className="salon-eyebrow">{WISHLIST_ROOM.eyebrow}</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {WISHLIST_ROOM.title}
-        </h1>
-        <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/70">
-          {WISHLIST_ROOM.subtitle}
-        </p>
-      </header>
+      <RoomHeader
+        room="souhaits"
+        eyebrow={WISHLIST_ROOM.eyebrow}
+        title={WISHLIST_ROOM.title}
+        subtitle={WISHLIST_ROOM.subtitle}
+        subtitleClassName="max-w-2xl text-[15px] leading-relaxed text-vellum/70"
+      />
 
       {session.status === 'loading' ? (
         <p

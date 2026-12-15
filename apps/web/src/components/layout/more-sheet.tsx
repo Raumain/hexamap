@@ -89,6 +89,7 @@ export function MoreSheet({ pathname, onClose, ref }: MoreSheetProps) {
       <div className="mt-3 shrink-0 border-t border-veil pt-3">
         <Link
           to={RULES_NAV.to}
+          hash={RULES_NAV.hash}
           viewTransition
           onClick={onClose}
           aria-current={isRulesPath(pathname) ? 'page' : undefined}

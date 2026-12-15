@@ -1,4 +1,5 @@
 import {
+  REVEAL_ANIMATION_BASE_CLASS,
   SCRATCH_COVERAGE_STRIDE,
   SCRATCH_REVEAL_THRESHOLD,
   scratchBrushRadius,
@@ -890,7 +891,7 @@ export function ScratchCell({
       {pending ? (
         <div
           aria-hidden="true"
-          className="absolute inset-0 z-10 flex items-center justify-center bg-cabinet/70"
+          className={`${REVEAL_ANIMATION_BASE_CLASS} absolute inset-0 z-10 flex items-center justify-center bg-cabinet/70`}
         >
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
             Révélation…

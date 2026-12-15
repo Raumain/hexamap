@@ -13,6 +13,8 @@ export const CARD_DETAIL = {
   rarityLabel: 'Rareté',
   editionLabel: 'Édition',
   editionLink: 'Comprendre les six éditions',
+  descriptionLabel: 'Description',
+  creditLabel: 'Crédit',
   scoreLabel: 'Score',
   /** L'unité du score, seule source du mot : le Cartel et l'image partagée la lisent ici. */
   scoreUnit: 'pts',
@@ -80,6 +82,7 @@ export const CARD_SOURCE_LABELS = {
   MARKET: 'Acquise au comptoir',
   REWARD: 'Récompense',
   CRAFT: 'Fondue à l’Atelier',
+  BASE: 'Ouvert au carnet',
 } as const;
 
 /** Forme courte de l'origine, pour les listes d'exemplaires et les libellés d'options. */
@@ -88,6 +91,7 @@ export const CARD_SOURCE_SHORT = {
   MARKET: 'Marché',
   REWARD: 'Récompense',
   CRAFT: 'Fonte',
+  BASE: 'Carnet',
 } as const;
 
 /**

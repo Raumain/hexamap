@@ -61,6 +61,53 @@ function around(cx: number, cy: number, radius: number, angle: number) {
   };
 }
 
+/**
+ * La gravure de la planche Monument (DESIGN_SYSTEM.md §7.8) : un fronton sur
+ * colonnes, posé sur une ligne de sol, dans la même encre que les quatre
+ * gravures géographiques. Purement décorative, aucun aléatoire, aucun réseau.
+ */
+export function MonumentEngraving({ className = '' }: EngravingProps) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={`${BASE} ${className}`}
+      viewBox="0 0 100 140"
+      preserveAspectRatio="xMidYMid slice"
+      fill="none"
+      opacity="0.42"
+    >
+      <path
+        d="M0 118H100M0 126H100M0 134H100"
+        stroke="currentColor"
+        strokeWidth="0.35"
+        strokeOpacity="0.3"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M22 116V58l28-22 28 22v58M18 116h64M14 58h72M22 58l28 22 28-22M50 36v80"
+        stroke="currentColor"
+        strokeWidth="0.8"
+        strokeOpacity="0.7"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M32 74v42M42 66v50M58 66v50M68 74v42M22 66h56M26 92h48M26 102h48"
+        stroke="currentColor"
+        strokeWidth="0.5"
+        strokeOpacity="0.55"
+        vectorEffect="non-scaling-stroke"
+      />
+      <path
+        d="M50 14l4 8 8 2-6 6 2 8-8-4-8 4 2-8-6-6 8-2z"
+        stroke="currentColor"
+        strokeWidth="0.5"
+        strokeOpacity="0.5"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
 export function RegionEngraving({ className = '' }: EngravingProps) {
   return (
     <svg

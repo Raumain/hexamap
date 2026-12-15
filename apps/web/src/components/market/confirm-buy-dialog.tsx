@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useId, useRef } from 'react';
 import { MARKET, pointsLabel, priceLabel } from '../../content/market';
-import { CATEGORY_LABELS } from '../../content/tickets';
+import { categoryLabelOf } from '../../content/tickets';
 import type { MarketListing } from '../../lib/market';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { RarityBadge } from '../ui/rarity-badge';
@@ -78,7 +78,7 @@ export function ConfirmBuyDialog({
       <div className="mt-4 border-y border-veil py-3">
         <p className="font-display text-lg leading-tight text-vellum">{card.nom}</p>
         <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
-          {CATEGORY_LABELS[card.category]} · {card.refCode}
+          {categoryLabelOf(card.category)} · {card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <RarityBadge rarity={card.rarity} />

@@ -27,7 +27,7 @@ import {
 } from '../content/card-detail';
 import { exemplairesCountLabel } from '../content/collection';
 import { CURRENCY } from '../content/market';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { categoryLabelOf } from '../content/tickets';
 import { WISHLIST_ROOM } from '../content/wishlist';
 import {
   type CardDetail,
@@ -152,6 +152,8 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
   const card = detailQuery.data;
   const isOwn = card.owner.id === viewerId;
+  const shareCategory = card.category === 'MONUMENT' ? null : card.category;
+  const wishlistCategory = card.category === 'MONUMENT' ? null : card.category;
 
   return (
     <section className="space-y-10">
@@ -159,18 +161,20 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
         <div className="flex items-center justify-between gap-3">
           <p className="salon-eyebrow min-w-0">{CARD_DETAIL.eyebrow}</p>
           <div className="flex shrink-0 items-center gap-1">
-            <CardShareButton
-              card={{
-                nom: card.nom,
-                category: card.category,
-                refCode: card.refCode,
-                rarity: card.rarity,
-                score: card.score,
-                blasonUrl: card.blasonUrl,
-                ownerPseudo: card.owner.pseudo,
-              }}
-              onStatus={setShareNotice}
-            />
+            {shareCategory === null ? null : (
+              <CardShareButton
+                card={{
+                  nom: card.nom,
+                  category: shareCategory,
+                  refCode: card.refCode,
+                  rarity: card.rarity,
+                  score: card.score,
+                  blasonUrl: card.blasonUrl,
+                  ownerPseudo: card.owner.pseudo,
+                }}
+                onStatus={setShareNotice}
+              />
+            )}
             <button
               type="button"
               onClick={() => router.history.back()}
@@ -194,10 +198,12 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
         </h1>
         <div className="brass-rule mt-5 w-24" />
         <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/70">
-          {CATEGORY_LABELS[card.category]} · {RARITY_LABELS[card.rarity]} ·{' '}
+          {categoryLabelOf(card.category)} · {RARITY_LABELS[card.rarity]} ·{' '}
           {scoreFormatter.format(card.score)} {CARD_DETAIL.scoreUnit}
         </p>
-        <CardWishlistButton category={card.category} refCode={card.refCode} />
+        {wishlistCategory === null ? null : (
+          <CardWishlistButton category={wishlistCategory} refCode={card.refCode} />
+        )}
       </header>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
@@ -232,7 +238,7 @@ function CardWishlistButton({
   category,
   refCode,
 }: {
-  category: CardDetail['category'];
+  category: Exclude<CardDetail['category'], 'MONUMENT'>;
   refCode: string;
 }) {
   const wishlistQuery = useQuery(wishlistQueryOptions());
@@ -306,10 +312,16 @@ function CardMount({ card }: { card: CardDetail }) {
           name={card.nom}
           score={card.score}
           refCode={card.refCode}
+          codeDepartement={card.detail.codeDepartement}
+          codeRegion={card.detail.codeRegion}
           population={card.detail.population}
           occurrenceCount={card.detail.nbCommunes}
           departementName={card.detail.nomDepartement}
           regionName={card.detail.nomRegion}
+          description={card.detail.description}
+          edition={card.detail.edition}
+          imageUrl={card.detail.imageUrl}
+          imageCredit={card.detail.imageCredit}
           blasonUrl={card.blasonUrl}
           blasonCredit={card.blasonCredit}
           locked={card.locked}
@@ -374,7 +386,7 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
       <dl className="mt-5 divide-y divide-ink/12">
         <CartelRow label={CARD_DETAIL.categoryLabel}>
-          <span className="text-[15px] text-ink">{CATEGORY_LABELS[card.category]}</span>
+          <span className="text-[15px] text-ink">{categoryLabelOf(card.category)}</span>
         </CartelRow>
 
         <CartelRow label={editionCategory ? CARD_DETAIL.editionLabel : CARD_DETAIL.rarityLabel}>
@@ -419,7 +431,35 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
             {stateLabel(card.locked, card.listing !== null)}
           </span>
         </CartelRow>
+
+        {card.category === 'MONUMENT' && card.detail.edition ? (
+          <CartelRow label={CARD_DETAIL.editionLabel}>
+            <span className="text-[14px] text-ink-soft">{card.detail.edition}</span>
+          </CartelRow>
+        ) : null}
       </dl>
+
+      {card.category === 'MONUMENT' && card.detail.description ? (
+        <div className="mt-4 border-t border-ink/12 pt-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+            {CARD_DETAIL.descriptionLabel}
+          </p>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
+            {card.detail.description}
+          </p>
+        </div>
+      ) : null}
+
+      {card.category === 'MONUMENT' && card.detail.imageCredit ? (
+        <div className="mt-4 border-t border-ink/12 pt-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+            {CARD_DETAIL.creditLabel}
+          </p>
+          <p className="mt-2 font-mono text-[10px] leading-relaxed text-ink-soft">
+            {card.detail.imageCredit}
+          </p>
+        </div>
+      ) : null}
 
       {editionCategory ? (
         <p className="mt-4 border-t border-ink/12 pt-4 text-[12px] leading-relaxed text-ink-soft">

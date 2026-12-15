@@ -1,14 +1,16 @@
-import { RARITY_LABELS } from '@hexamap/shared';
+import { RARITY_LABELS, type Rarity } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
+import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   ATELIER,
   ATELIER_ACTIONS,
   ATELIER_EMPTY,
+  ATELIER_MELT,
   ATELIER_RULE,
   blockedReasonLabel,
   CRAFT_HOLD_KEYS,
@@ -18,12 +20,20 @@ import {
   craftActionLabel,
   craftSuccessMessage,
   elevatedLabel,
+  MELT_ACTIONS,
+  meltActionLabel,
+  meltConfirmLabel,
+  meltConfirmMessage,
+  meltDailyCounter,
+  meltEligibleLabel,
+  meltMissingLabel,
+  meltSuccessMessage,
   missingLabel,
   readCraftedTableaux,
   tableauxUpdateMessage,
 } from '../content/atelier';
 import { exemplairesMark } from '../content/collection';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { categoryLabelOf } from '../content/tickets';
 import {
   atelierErrorMessage,
   atelierQueryKey,
@@ -31,6 +41,11 @@ import {
   type CraftGroup,
   type CraftInput,
   craftCards,
+  type MeltRarityState,
+  type MeltState,
+  meltErrorMessage,
+  meltQueryOptions,
+  useMeltDuplicatesMutation,
 } from '../lib/atelier';
 import { collectionQueryKey } from '../lib/collection';
 import { useSessionState } from '../lib/session';
@@ -67,14 +82,12 @@ function AtelierPage() {
 
   return (
     <section>
-      <header>
-        <p className="salon-eyebrow">{ATELIER.eyebrow}</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {ATELIER.title}
-        </h1>
-        <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 text-[15px] leading-relaxed text-vellum/70">{ATELIER.subtitle}</p>
-      </header>
+      <RoomHeader
+        room="atelier"
+        eyebrow={ATELIER.eyebrow}
+        title={ATELIER.title}
+        subtitle={ATELIER.subtitle}
+      />
 
       <div className="mt-8">
         {session.status === 'loading' ? (
@@ -176,6 +189,7 @@ function AtelierBody() {
         onRequestConfirm={requestConfirm}
         onCancel={cancelConfirm}
       />
+      <MeltPanel />
     </div>
   );
 }
@@ -386,7 +400,7 @@ function CraftGroupCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className={labelClass}>
-              {CRAFT_STATUS_LABELS[group.status]} · {CATEGORY_LABELS[group.category]}
+              {CRAFT_STATUS_LABELS[group.status]} · {categoryLabelOf(group.category)}
             </p>
             <h3 id={headingId} className="mt-1 font-display text-xl tracking-tight text-vellum">
               {group.nom}
@@ -521,5 +535,210 @@ function AtelierGroups({
         ))}
       </ul>
     </div>
+  );
+}
+
+/* ── Fonte des doublons (P1.4) ───────────────────────────────────────────── */
+
+interface MeltRarityRowProps {
+  entry: MeltRarityState;
+  state: MeltState;
+  confirming: boolean;
+  busy: boolean;
+  meltPending: boolean;
+  onRequestConfirm: (rarity: Rarity) => void;
+  onStartMelt: (rarity: Rarity) => void;
+  onCancel: () => void;
+}
+
+function MeltRarityRow({
+  entry,
+  state,
+  confirming,
+  busy,
+  meltPending,
+  onRequestConfirm,
+  onStartMelt,
+  onCancel,
+}: MeltRarityRowProps) {
+  const rarityLabel = RARITY_LABELS[entry.rarity];
+  const headingId = `atelier-melt-${entry.rarity.toLowerCase()}`;
+  const capReached = state.remainingToday === 0;
+  const insufficient = entry.eligible < entry.required;
+  const disabled = meltPending || capReached || !entry.canMelt || !state.enabled;
+
+  return (
+    <li>
+      <section
+        aria-labelledby={headingId}
+        aria-busy={busy}
+        className="rounded-sheet border border-veil bg-cabinet-sunk p-4 md:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <h3 id={headingId} className="font-display text-lg tracking-tight text-vellum">
+              {rarityLabel}
+            </h3>
+            <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">
+              {meltEligibleLabel(entry.eligible, entry.required)}
+            </p>
+          </div>
+          {!insufficient && !capReached ? null : (
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+              {capReached
+                ? ATELIER_MELT.capReached
+                : meltMissingLabel(entry.eligible, entry.required)}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4">
+          {confirming ? (
+            <fieldset className="space-y-3">
+              <legend className="text-sm leading-relaxed text-vellum">
+                {meltConfirmMessage(rarityLabel)}
+              </legend>
+              <p className="text-sm leading-relaxed text-vellum/60">{ATELIER_MELT.confirmNote}</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={primaryButtonClass}
+                  aria-label={meltConfirmLabel(rarityLabel)}
+                  disabled={meltPending}
+                  onClick={() => onStartMelt(entry.rarity)}
+                >
+                  {busy ? ATELIER_MELT.melting : ATELIER_MELT.confirm}
+                </button>
+                <button
+                  type="button"
+                  className={outlineButtonClass}
+                  disabled={meltPending}
+                  onClick={onCancel}
+                >
+                  {ATELIER_MELT.cancel}
+                </button>
+              </div>
+            </fieldset>
+          ) : (
+            <button
+              type="button"
+              className={primaryButtonClass}
+              aria-label={meltActionLabel(rarityLabel)}
+              aria-disabled={disabled}
+              disabled={disabled}
+              onClick={() => onRequestConfirm(entry.rarity)}
+            >
+              {MELT_ACTIONS.melt}
+            </button>
+          )}
+        </div>
+      </section>
+    </li>
+  );
+}
+
+function MeltPanel() {
+  const meltQuery = useQuery(meltQueryOptions);
+  const melt = useMeltDuplicatesMutation();
+  const [confirmingRarity, setConfirmingRarity] = useState<Rarity | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const meltPending = melt.isPending;
+  const pendingRarity = meltPending ? (melt.variables?.rarity ?? null) : null;
+  const state = meltQuery.data ?? null;
+
+  function requestConfirm(rarity: Rarity) {
+    setNotice(null);
+    setConfirmingRarity(rarity);
+  }
+
+  function cancelConfirm() {
+    setConfirmingRarity(null);
+  }
+
+  function startMelt(rarity: Rarity) {
+    setNotice(null);
+    melt.mutate(
+      { rarity },
+      {
+        onSuccess: (result) => {
+          setConfirmingRarity(null);
+          setNotice({
+            tone: 'success',
+            message: meltSuccessMessage(
+              RARITY_LABELS[result.rarity],
+              result.melted,
+              result.chargesGranted,
+            ),
+          });
+        },
+        onError: (error) => {
+          setConfirmingRarity(null);
+          setNotice({ tone: 'error', message: meltErrorMessage(error) });
+        },
+      },
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby="atelier-melt"
+      className="rounded-sheet border border-veil bg-cabinet-raised p-5"
+    >
+      <h2 id="atelier-melt" className="font-display text-2xl tracking-tight text-vellum">
+        {ATELIER_MELT.title}
+      </h2>
+      <div className="brass-rule mt-3 w-16" />
+      <p className="mt-3 text-[15px] leading-relaxed text-vellum/75">{ATELIER_MELT.rule}</p>
+
+      <div className="mt-5 space-y-4">
+        <CraftNotice notice={notice} />
+        {meltQuery.isPending ? (
+          <p className="text-sm text-vellum/70">{ATELIER_MELT.loading}</p>
+        ) : meltQuery.isError ? (
+          <div className="rounded-sheet border border-oxide/40 bg-cabinet-sunk p-5">
+            <p className="text-sm text-vellum/75">{ATELIER_MELT.errorTitle}</p>
+            <button
+              type="button"
+              className={`${outlineButtonClass} mt-4`}
+              onClick={() => void meltQuery.refetch()}
+            >
+              {ATELIER_MELT.retry}
+            </button>
+          </div>
+        ) : state === null || !state.enabled ? (
+          <div className="rounded-sheet border border-dashed border-veil bg-cabinet-sunk p-5">
+            <h3 className="font-display text-lg tracking-tight text-vellum">
+              {ATELIER_MELT.disabledTitle}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-vellum/70">
+              {ATELIER_MELT.disabledDescription}
+            </p>
+          </div>
+        ) : (
+          <>
+            <ul className="space-y-3">
+              {state.rarities.map((entry) => (
+                <MeltRarityRow
+                  key={entry.rarity}
+                  entry={entry}
+                  state={state}
+                  confirming={confirmingRarity === entry.rarity}
+                  busy={pendingRarity === entry.rarity}
+                  meltPending={meltPending}
+                  onRequestConfirm={requestConfirm}
+                  onStartMelt={startMelt}
+                  onCancel={cancelConfirm}
+                />
+              ))}
+            </ul>
+            <p className="font-mono text-[11px] tabular-nums text-brass">
+              {meltDailyCounter(state.usedToday, state.dailyCap)}
+            </p>
+            <p className="text-sm leading-relaxed text-vellum/60">{ATELIER_MELT.exclusions}</p>
+          </>
+        )}
+      </div>
+    </section>
   );
 }

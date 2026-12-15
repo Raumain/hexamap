@@ -1,13 +1,22 @@
-import type { Category } from '@hexamap/shared';
+import { type Category, type DisplayCategory, isMonument } from '@hexamap/shared';
 import { SESSION } from './session';
 /** Les libellés de rareté appartiennent au domaine : une seule source. */
 
+/** Les quatre catégories de jeu gardent leurs libellés ; `MONUMENT` n'y entre pas. */
 export const CATEGORY_LABELS: Record<Category, string> = {
   REGION: 'Région',
   DEPARTEMENT: 'Département',
   COMMUNE: 'Commune',
   RUE: 'Rue',
 };
+
+/** Libellé centralisé de la catégorie d'affichage Monument. */
+const MONUMENT_LABEL = 'Monument';
+
+/** Libellé d'une catégorie de carte possédée, y compris `MONUMENT`. */
+export function categoryLabelOf(category: DisplayCategory): string {
+  return isMonument(category) ? MONUMENT_LABEL : CATEGORY_LABELS[category];
+}
 
 export const STATUS_LABELS: Record<'ACTIVE' | 'EXHAUSTED' | 'EXPIRED', string> = {
   ACTIVE: 'En cours',

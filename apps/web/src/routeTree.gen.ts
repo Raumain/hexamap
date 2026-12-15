@@ -14,16 +14,19 @@ import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AssemblageRouteImport } from './routes/assemblage'
 import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AtlasRouteImport } from './routes/atlas'
+import { Route as CerclesRouteImport } from './routes/cercles'
 import { Route as CollectionRouteImport } from './routes/collection'
 import { Route as CompteRouteImport } from './routes/compte'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as DecouverteRouteImport } from './routes/decouverte'
+import { Route as DefisRouteImport } from './routes/defis'
 import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as GuichetRouteImport } from './routes/guichet'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as PalmaresRouteImport } from './routes/palmares'
+import { Route as PatrimoineRouteImport } from './routes/patrimoine'
 import { Route as QuetesRouteImport } from './routes/quetes'
 import { Route as RareteRouteImport } from './routes/rarete'
 import { Route as RegionsRouteImport } from './routes/regions'
@@ -71,6 +74,11 @@ const AtlasRoute = AtlasRouteImport.update({
   path: '/atlas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CerclesRoute = CerclesRouteImport.update({
+  id: '/cercles',
+  path: '/cercles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CollectionRoute = CollectionRouteImport.update({
   id: '/collection',
   path: '/collection',
@@ -89,6 +97,11 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
 const DecouverteRoute = DecouverteRouteImport.update({
   id: '/decouverte',
   path: '/decouverte',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DefisRoute = DefisRouteImport.update({
+  id: '/defis',
+  path: '/defis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FriendsRoute = FriendsRouteImport.update({
@@ -119,6 +132,11 @@ const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
 const PalmaresRoute = PalmaresRouteImport.update({
   id: '/palmares',
   path: '/palmares',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatrimoineRoute = PatrimoineRouteImport.update({
+  id: '/patrimoine',
+  path: '/patrimoine',
   getParentRoute: () => rootRouteImport,
 } as any)
 const QuetesRoute = QuetesRouteImport.update({
@@ -234,16 +252,19 @@ export interface FileRoutesByFullPath {
   '/assemblage': typeof AssemblageRoute
   '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
+  '/cercles': typeof CerclesRoute
   '/collection': typeof CollectionRoute
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
+  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
+  '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
@@ -272,16 +293,19 @@ export interface FileRoutesByTo {
   '/assemblage': typeof AssemblageRoute
   '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
+  '/cercles': typeof CerclesRoute
   '/collection': typeof CollectionRoute
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
+  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
+  '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
@@ -311,16 +335,19 @@ export interface FileRoutesById {
   '/assemblage': typeof AssemblageRoute
   '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
+  '/cercles': typeof CerclesRoute
   '/collection': typeof CollectionRoute
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
+  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
+  '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
@@ -351,16 +378,19 @@ export interface FileRouteTypes {
     | '/assemblage'
     | '/atelier'
     | '/atlas'
+    | '/cercles'
     | '/collection'
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
+    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
     | '/login'
     | '/mentions-legales'
     | '/palmares'
+    | '/patrimoine'
     | '/quetes'
     | '/rarete'
     | '/regions'
@@ -389,16 +419,19 @@ export interface FileRouteTypes {
     | '/assemblage'
     | '/atelier'
     | '/atlas'
+    | '/cercles'
     | '/collection'
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
+    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
     | '/login'
     | '/mentions-legales'
     | '/palmares'
+    | '/patrimoine'
     | '/quetes'
     | '/rarete'
     | '/regions'
@@ -427,16 +460,19 @@ export interface FileRouteTypes {
     | '/assemblage'
     | '/atelier'
     | '/atlas'
+    | '/cercles'
     | '/collection'
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
+    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
     | '/login'
     | '/mentions-legales'
     | '/palmares'
+    | '/patrimoine'
     | '/quetes'
     | '/rarete'
     | '/regions'
@@ -466,16 +502,19 @@ export interface RootRouteChildren {
   AssemblageRoute: typeof AssemblageRoute
   AtelierRoute: typeof AtelierRoute
   AtlasRoute: typeof AtlasRoute
+  CerclesRoute: typeof CerclesRoute
   CollectionRoute: typeof CollectionRoute
   CompteRoute: typeof CompteRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   DecouverteRoute: typeof DecouverteRoute
+  DefisRoute: typeof DefisRoute
   FriendsRoute: typeof FriendsRoute
   GuichetRoute: typeof GuichetRoute
   HomeRoute: typeof HomeRoute
   LoginRoute: typeof LoginRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   PalmaresRoute: typeof PalmaresRoute
+  PatrimoineRoute: typeof PatrimoineRoute
   QuetesRoute: typeof QuetesRoute
   RareteRoute: typeof RareteRoute
   RegionsRoute: typeof RegionsRoute
@@ -536,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AtlasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cercles': {
+      id: '/cercles'
+      path: '/cercles'
+      fullPath: '/cercles'
+      preLoaderRoute: typeof CerclesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/collection': {
       id: '/collection'
       path: '/collection'
@@ -562,6 +608,13 @@ declare module '@tanstack/react-router' {
       path: '/decouverte'
       fullPath: '/decouverte'
       preLoaderRoute: typeof DecouverteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/defis': {
+      id: '/defis'
+      path: '/defis'
+      fullPath: '/defis'
+      preLoaderRoute: typeof DefisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/friends': {
@@ -604,6 +657,13 @@ declare module '@tanstack/react-router' {
       path: '/palmares'
       fullPath: '/palmares'
       preLoaderRoute: typeof PalmaresRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patrimoine': {
+      id: '/patrimoine'
+      path: '/patrimoine'
+      fullPath: '/patrimoine'
+      preLoaderRoute: typeof PatrimoineRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quetes': {
@@ -762,16 +822,19 @@ const rootRouteChildren: RootRouteChildren = {
   AssemblageRoute: AssemblageRoute,
   AtelierRoute: AtelierRoute,
   AtlasRoute: AtlasRoute,
+  CerclesRoute: CerclesRoute,
   CollectionRoute: CollectionRoute,
   CompteRoute: CompteRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   DecouverteRoute: DecouverteRoute,
+  DefisRoute: DefisRoute,
   FriendsRoute: FriendsRoute,
   GuichetRoute: GuichetRoute,
   HomeRoute: HomeRoute,
   LoginRoute: LoginRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
   PalmaresRoute: PalmaresRoute,
+  PatrimoineRoute: PatrimoineRoute,
   QuetesRoute: QuetesRoute,
   RareteRoute: RareteRoute,
   RegionsRoute: RegionsRoute,

@@ -21,6 +21,9 @@ function isClassicCabinetPath(pathname: string): boolean {
     '/friends',
     '/guichet',
     '/quetes',
+    '/defis',
+    '/cercles',
+    '/patrimoine',
     '/souhaits',
     '/market',
     '/achievements',
@@ -49,7 +52,8 @@ function MobileHeader() {
         </Link>
         <div className="flex shrink-0 items-center gap-1">
           <Link
-            to="/"
+            to={RULES_NAV.to}
+            hash={RULES_NAV.hash}
             viewTransition
             aria-label={RULES_NAV.label}
             title={RULES_NAV.label}

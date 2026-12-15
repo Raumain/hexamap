@@ -10,6 +10,9 @@ type SalonPath =
   | '/friends'
   | '/guichet'
   | '/quetes'
+  | '/defis'
+  | '/cercles'
+  | '/patrimoine'
   | '/souhaits'
   | '/market'
   | '/market/mine'
@@ -76,6 +79,26 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     label: 'Les Quêtes',
     short: 'Quêtes',
     glyph: 'M5 4h14v16H5zM8.5 9l1.5 1.5L13 8M15 9h1M8.5 15l1.5 1.5L13 14M15 15h1',
+  },
+  {
+    to: '/defis',
+    label: 'Les Défis',
+    short: 'Défis',
+    glyph:
+      'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
+  },
+  {
+    to: '/cercles',
+    label: 'Les Cercles',
+    short: 'Cercles',
+    glyph:
+      'M8.5 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6M15.5 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6M3 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5M12.5 15.4c1-.3 2-.4 3-.4 3 0 5.5 2 5.5 5',
+  },
+  {
+    to: '/patrimoine',
+    label: 'Le Patrimoine',
+    short: 'Patrimoine',
+    glyph: 'M4 21h16M6 21V10l6-5 6 5v11M9 21v-6h6v6M4 10h16',
   },
   {
     to: '/souhaits',
@@ -157,10 +180,16 @@ export const ACCOUNT_NAV = { to: '/compte', label: 'Mon compte' } as const;
 /**
  * Les règles du jeu. Ce n'est pas une salle non plus : la page vit hors du shell
  * authentifié (`app-shell.tsx` la rend sans rail ni barre d'onglets) et reste la
- * seule surface d'explications. Le lien est posé en repère — pied du rail, pied
- * de la feuille mobile, en-tête mobile — pour ramener qui s'est perdu.
+ * seule surface d'explications. Le lien vise la section `#regles` de `/` ; il est
+ * posé en repère — pied du rail, pied de la feuille mobile, en-tête mobile — pour
+ * ramener qui s'est perdu.
  */
-export const RULES_NAV = { to: '/', label: 'Les règles du jeu', short: 'Règles' } as const;
+export const RULES_NAV = {
+  to: '/',
+  hash: 'regles',
+  label: 'Les règles du jeu',
+  short: 'Règles',
+} as const;
 
 const SALON_TITLES: Record<string, string> = {
   '/releve': 'Le Relevé',
@@ -171,6 +200,9 @@ const SALON_TITLES: Record<string, string> = {
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
   '/quetes': 'Les Quêtes',
+  '/defis': 'Les Défis',
+  '/cercles': 'Les Cercles',
+  '/patrimoine': 'Le Patrimoine',
   '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',
   '/market/mine': 'Mes Offres',
