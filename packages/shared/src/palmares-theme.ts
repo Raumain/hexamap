@@ -257,8 +257,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isPalmaresThemeSlot(value: unknown): value is PalmaresThemeSlot {
+/** Vrai si la valeur est un type admis par un thème (jamais `MONUMENT`). */
+export function isPalmaresThemeSlot(value: unknown): value is PalmaresThemeSlot {
   return typeof value === 'string' && SLOT_SET.has(value);
+}
+
+/**
+ * Type de thème porté par une catégorie de carte, ou `null` quand elle n'entre
+ * pas dans un thème (rue et monument).
+ */
+export function palmaresThemeSlotOf(category: string): PalmaresThemeSlot | null {
+  return isPalmaresThemeSlot(category) ? category : null;
 }
 
 function parseConstraint(value: unknown): PalmaresThemeConstraint | null {

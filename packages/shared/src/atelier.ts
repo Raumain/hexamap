@@ -1,4 +1,5 @@
-import { EDITION_SCORE, type Rarity } from './rarity';
+import type { DisplayCategory } from './display-category';
+import { type Category, EDITION_SCORE, type Rarity } from './rarity';
 
 /**
  * L'Atelier — la fusion de doublons.
@@ -43,6 +44,11 @@ export function nextCraftRarity(rarity: Rarity): Rarity | null {
 /** Vrai si ce palier peut être fondu (donc s'il a un successeur). */
 export function isCraftableRarity(rarity: Rarity): boolean {
   return CRAFT_TRANSITIONS[rarity] !== null;
+}
+
+/** L'Atelier ne fond que les quatre catégories de jeu : un monument en est exclu. */
+export function isCraftableCategory(category: DisplayCategory): category is Category {
+  return category !== 'MONUMENT';
 }
 
 /**

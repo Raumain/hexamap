@@ -13,7 +13,7 @@ import type { Database } from './schema';
  * La garde `TRUNCATE` de la migration `0014_ref_integrity` reste la ceinture :
  * même un opérateur qui lancerait le `TRUNCATE` à la main est arrêté.
  */
-export type ReferenceScope = 'REGION' | 'DEPARTEMENT' | 'COMMUNE' | 'RUE';
+export type ReferenceScope = 'REGION' | 'DEPARTEMENT' | 'COMMUNE' | 'RUE' | 'MONUMENT';
 
 interface ReferenceSpec {
   readonly table: string;
@@ -44,6 +44,12 @@ const REFERENCE_SPECS: Record<ReferenceScope, ReferenceSpec> = {
     keepKey: 'nom_normalise',
     citeKey: 'id',
     castToText: true,
+  },
+  MONUMENT: {
+    table: 'ref_monuments',
+    keepKey: 'code',
+    citeKey: 'code',
+    castToText: false,
   },
 };
 

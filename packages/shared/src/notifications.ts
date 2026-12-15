@@ -21,6 +21,9 @@ export const NOTIFICATION_KINDS = [
   'WISHLIST_MATCH',
   'COMPLETION_REWARD',
   'REFERRAL_MILESTONE',
+  'AUCTION_WON',
+  'AUCTION_SOLD',
+  'DUEL_RECEIVED',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -51,6 +54,9 @@ export const NOTIFICATION_FAMILY: Record<NotificationKind, NotificationFamily> =
   WISHLIST_MATCH: 'MARKET',
   COMPLETION_REWARD: 'REWARD',
   REFERRAL_MILESTONE: 'REWARD',
+  AUCTION_WON: 'MARKET',
+  AUCTION_SOLD: 'MARKET',
+  DUEL_RECEIVED: 'SOCIAL',
 };
 
 const NOTIFICATION_FAMILY_SET: ReadonlySet<string> = new Set(NOTIFICATION_FAMILIES);
