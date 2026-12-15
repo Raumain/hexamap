@@ -93,7 +93,7 @@ function Hero() {
                 {HOME_PAGE.resumeCta}
               </Link>
             ) : (
-              <Link to="/register" className={PRIMARY_CTA}>
+              <Link to="/decouverte" className={PRIMARY_CTA}>
                 {HOME_PAGE.primaryCta}
               </Link>
             )}
@@ -241,7 +241,15 @@ function Categories() {
   );
 }
 
+function useCabinetEntryTarget(): '/releve' | '/decouverte' {
+  const sessionState = useSessionState();
+  return sessionState.status === 'authenticated' && !sessionState.isGuest
+    ? '/releve'
+    : '/decouverte';
+}
+
 function Atlas() {
+  const cabinetTarget = useCabinetEntryTarget();
   return (
     <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
       <div className="grid gap-10 lg:grid-cols-2">
@@ -255,7 +263,7 @@ function Atlas() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/register" className={PRIMARY_CTA}>
+            <Link to={cabinetTarget} className={PRIMARY_CTA}>
               {HOME_PAGE.atlasCta}
             </Link>
             <Link
@@ -362,6 +370,7 @@ function Palmares() {
 }
 
 function Atelier() {
+  const cabinetTarget = useCabinetEntryTarget();
   return (
     <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
       <div className="grid gap-10 lg:grid-cols-2">
@@ -375,7 +384,7 @@ function Atelier() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link to="/register" className={PRIMARY_CTA}>
+            <Link to={cabinetTarget} className={PRIMARY_CTA}>
               {HOME_PAGE.atelierCta}
             </Link>
           </div>

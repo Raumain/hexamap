@@ -3,6 +3,7 @@ import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
 
 export const ticketQueryKey = ['tickets', 'current'] as const;
+export const guestTicketQueryKey = ['guest', 'ticket'] as const;
 export const collectionStatsQueryKey = ['collection', 'stats'] as const;
 
 export function isApiErrorValue(value: unknown): value is { code: string; message: string } {
@@ -55,6 +56,13 @@ async function fetchCurrentTicket() {
   throwTicketError(data);
 }
 
+async function fetchGuestTicket(): Promise<Awaited<ReturnType<typeof fetchCurrentTicket>>> {
+  const { data, error } = await api.api.v1.guest.ticket.get();
+  if (error) throwTicketError(error);
+  if (data && typeof data === 'object' && 'ticket' in data) return data.ticket;
+  throwTicketError(data);
+}
+
 export async function createTicket() {
   const { data, error } = await api.api.v1.tickets.post();
   if (error) throwTicketError(error);
@@ -72,6 +80,13 @@ export async function scratchTicketCell(ticketId: string, cellIndex: number) {
 export const currentTicketQueryOptions = queryOptions({
   queryKey: ticketQueryKey,
   queryFn: fetchCurrentTicket,
+  staleTime: 15_000,
+  retry: false,
+});
+
+export const guestTicketQueryOptions = queryOptions({
+  queryKey: guestTicketQueryKey,
+  queryFn: fetchGuestTicket,
   staleTime: 15_000,
   retry: false,
 });

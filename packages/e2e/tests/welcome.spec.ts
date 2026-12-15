@@ -86,12 +86,15 @@ test.describe('l’entrée vers la découverte — sans session', () => {
     const gameCalls = apiCalls.filter((path) => !path.startsWith('/api/auth/get-session'));
     expect(gameCalls, 'La vitrine anonyme ne doit appeler aucune route de jeu.').toEqual([]);
 
-    const cta = page.getByRole('link', { name: 'Essayer gratuitement' }).first();
-    await expect(cta).toHaveAttribute('href', '/decouverte');
-    await cta.click();
+    const openCabinet = page.getByRole('link', { name: 'Ouvrir le cabinet' }).first();
+    await expect(openCabinet).toHaveAttribute('href', '/decouverte');
+    await openCabinet.click();
     await expect(page).toHaveURL(/\/decouverte$/);
     await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Essayer gratuitement' })).toBeVisible();
+    // La session anonyme et le premier ticket s'ouvrent sans second clic.
+    await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
+      timeout: REGISTRATION_TIMEOUT,
+    });
   });
 });
 

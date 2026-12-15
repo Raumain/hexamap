@@ -23,13 +23,13 @@ import {
 import { type SessionState, sessionQueryKey, useSessionState } from '../lib/session';
 import {
   createTicket,
-  currentTicketQueryOptions,
+  guestTicketQueryKey,
+  guestTicketQueryOptions,
   scratchTicketCell,
   type Ticket,
   TicketApiError,
   type TicketCell,
   ticketErrorMessage,
-  ticketQueryKey,
 } from '../lib/tickets';
 
 export const Route = createFileRoute('/decouverte')({
@@ -133,11 +133,13 @@ function AnonymousLanding({
       <div className="brass-rule w-24" />
       <p className="text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
       <FormError message={startError} />
-      <div>
-        <Button isPending={pending} onClick={onStart}>
-          {pending ? DECOUVERTE.starting : DECOUVERTE.startCta}
-        </Button>
-      </div>
+      {pending || !startError ? (
+        <LoadingLine label={DECOUVERTE.starting} />
+      ) : (
+        <div>
+          <Button onClick={onStart}>{DECOUVERTE.startCta}</Button>
+        </div>
+      )}
     </section>
   );
 }
@@ -356,6 +358,48 @@ function TicketStartPanel({
   );
 }
 
+function ActiveTicketBody({
+  ticket,
+  pending,
+  pendingIndex,
+  onReveal,
+  onOpen,
+  scratchError,
+  quotaReached,
+  createPending,
+  onCreate,
+}: {
+  ticket: Ticket;
+  pending: boolean;
+  pendingIndex: number | undefined;
+  onReveal: (cellIndex: number) => void;
+  onOpen: (cell: TicketCell) => void;
+  scratchError: unknown;
+  quotaReached: boolean;
+  createPending: boolean;
+  onCreate: () => void;
+}) {
+  return (
+    <>
+      <TicketBoard
+        ticket={ticket}
+        pending={pending}
+        pendingIndex={pendingIndex}
+        onReveal={onReveal}
+        onOpen={onOpen}
+      />
+      {scratchError ? <FormError message={ticketErrorMessage(scratchError)} /> : null}
+      {ticket.status === 'EXHAUSTED' ? (
+        <ExhaustedPanel
+          quotaReached={quotaReached}
+          createPending={createPending}
+          onCreate={onCreate}
+        />
+      ) : null}
+    </>
+  );
+}
+
 interface TicketSectionProps {
   state: GuestState;
   ticket: Ticket | null;
@@ -391,6 +435,7 @@ function TicketSection({
 }: TicketSectionProps) {
   const quotaReached = state.ticketsRemaining <= 0;
 
+  const waitingForFirstTicket = state.ticketsCreated === 0 && !createError;
   let body: ReactNode;
   if (typeof ticketError !== 'undefined' && ticketError !== null) {
     body = <TicketErrorPanel message={ticketErrorMessage(ticketError)} onRetry={onRetryTicket} />;
@@ -398,28 +443,22 @@ function TicketSection({
     body = (
       <ExpiredPanel quotaReached={quotaReached} createPending={createPending} onCreate={onCreate} />
     );
-  } else if (ticketPending) {
-    body = <LoadingLine label={DECOUVERTE.loadingTicket} />;
   } else if (ticket) {
     body = (
-      <>
-        <TicketBoard
-          ticket={ticket}
-          pending={scratchPending}
-          pendingIndex={scratchIndex}
-          onReveal={onReveal}
-          onOpen={onOpen}
-        />
-        <FormError message={ticketErrorMessage(scratchError)} />
-        {ticket.status === 'EXHAUSTED' ? (
-          <ExhaustedPanel
-            quotaReached={quotaReached}
-            createPending={createPending}
-            onCreate={onCreate}
-          />
-        ) : null}
-      </>
+      <ActiveTicketBody
+        ticket={ticket}
+        pending={scratchPending}
+        pendingIndex={scratchIndex}
+        onReveal={onReveal}
+        onOpen={onOpen}
+        scratchError={scratchError}
+        quotaReached={quotaReached}
+        createPending={createPending}
+        onCreate={onCreate}
+      />
     );
+  } else if (ticketPending || waitingForFirstTicket) {
+    body = <LoadingLine label={DECOUVERTE.loadingTicket} />;
   } else if (quotaReached) {
     body = <ExhaustedPanel quotaReached createPending={createPending} onCreate={onCreate} />;
   } else {
@@ -723,17 +762,14 @@ function DecouvertePage() {
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
   const firedCells = useRef(new Set<number>());
+  const autoStartRef = useRef(false);
+  const autoTicketRef = useRef(false);
 
   const isGuest = session.status === 'authenticated' && session.isGuest;
   const isRegistered = session.status === 'authenticated' && !session.isGuest;
 
   const guestStateQuery = useQuery({ ...guestStateQueryOptions, enabled: isGuest });
-  // Un invité sans ticket n'a rien à lire : on évite le 404 de `/tickets/current`
-  // avant la première création, puis on lit le ticket actif dès qu'il en existe un.
-  const ticketQuery = useQuery({
-    ...currentTicketQueryOptions,
-    enabled: isGuest && (guestStateQuery.data?.ticketsCreated ?? 0) > 0,
-  });
+  const ticketQuery = useQuery({ ...guestTicketQueryOptions, enabled: isGuest });
   const cardsQuery = useQuery({ ...collectionQueryOptions, enabled: isGuest });
 
   useEffect(() => {
@@ -761,7 +797,7 @@ function DecouvertePage() {
     onSuccess: (ticket) => {
       setExpiredNotice(false);
       firedCells.current.clear();
-      queryClient.setQueryData(ticketQueryKey, ticket);
+      queryClient.setQueryData(guestTicketQueryKey, ticket);
       void queryClient.invalidateQueries({ queryKey: guestStateQueryKey });
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
     },
@@ -770,7 +806,7 @@ function DecouvertePage() {
         error instanceof TicketApiError &&
         (error.code === 'GUEST_TICKET_LIMIT_REACHED' || error.code === 'TICKET_ALREADY_ACTIVE')
       ) {
-        void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
+        void queryClient.invalidateQueries({ queryKey: guestTicketQueryKey });
       }
       void queryClient.invalidateQueries({ queryKey: guestStateQueryKey });
     },
@@ -780,7 +816,7 @@ function DecouvertePage() {
     mutationFn: (variables: { ticketId: string; cellIndex: number }) =>
       scratchTicketCell(variables.ticketId, variables.cellIndex),
     onSuccess: (data, variables) => {
-      queryClient.setQueryData(ticketQueryKey, data.ticket);
+      queryClient.setQueryData(guestTicketQueryKey, data.ticket);
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
       void queryClient.invalidateQueries({ queryKey: guestStateQueryKey });
       if (data.revealed.some((cell) => cell.index === variables.cellIndex)) {
@@ -791,13 +827,29 @@ function DecouvertePage() {
       firedCells.current.delete(variables.cellIndex);
       if (error instanceof TicketApiError && error.code === 'TICKET_EXPIRED') {
         setExpiredNotice(true);
-        void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
+        void queryClient.invalidateQueries({ queryKey: guestTicketQueryKey });
         void queryClient.invalidateQueries({ queryKey: guestStateQueryKey });
       } else if (error instanceof TicketApiError && error.code === 'TICKET_NOT_ACTIVE') {
-        void queryClient.invalidateQueries({ queryKey: ticketQueryKey });
+        void queryClient.invalidateQueries({ queryKey: guestTicketQueryKey });
       }
     },
   });
+
+  // Arriver sur /decouverte suffit : la session anonyme s'ouvre d'elle-même,
+  // puis le premier ticket d'essai est créé sans second clic.
+  useEffect(() => {
+    if (session.status !== 'anonymous' || autoStartRef.current) return;
+    autoStartRef.current = true;
+    startMutation.mutate();
+  }, [session.status, startMutation]);
+
+  useEffect(() => {
+    if (!isGuest || autoTicketRef.current || !guestStateQuery.data) return;
+    const state = guestStateQuery.data;
+    if (!state.enabled || state.ticketsCreated > 0 || state.ticketsRemaining <= 0) return;
+    autoTicketRef.current = true;
+    createMutation.mutate();
+  }, [isGuest, guestStateQuery.data, createMutation]);
 
   function handleReveal(ticket: Ticket | null, cellIndex: number) {
     if (!ticket || firedCells.current.has(cellIndex)) return;

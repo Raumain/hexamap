@@ -10,8 +10,9 @@ const TIMEOUT = 30_000;
 const CLAIM_PATH = '/api/v1/guest/claim';
 
 // Bruit du banc, jamais une erreur applicative : le certificat de l'AC interne
-// n'est pas cru par le fetch du service worker, et le navigateur journalise les
-// 404 attendus de `/tickets/current` ; ces derniers sont contrôlés par URL ci-dessous.
+// n'est pas cru par le fetch du service worker, et `/releve` journalise encore le
+// 404 attendu de `/tickets/current` après inscription ; les autres statuts sont
+// contrôlés par URL ci-dessous.
 const EXPECTED_CONSOLE_NOISE = new Set([
   'An SSL certificate error occurred when fetching the script.',
   'Failed to load resource: the server responded with a status of 404 ()',
@@ -74,17 +75,15 @@ function watchClaimRequests(page: Page): string[] {
 async function startGuest(page: Page): Promise<void> {
   await page.goto('/decouverte', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
-  await page.getByRole('button', { name: 'Essayer gratuitement' }).click();
-  await expect(page.getByRole('button', { name: 'Obtenir un ticket' })).toBeVisible({
+  // La session anonyme et le premier ticket s'ouvrent automatiquement.
+  await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
     timeout: TIMEOUT,
   });
 }
 
-async function createGuestTicket(
-  page: Page,
-  label: 'Obtenir un ticket' | 'Ouvrir un autre ticket',
-) {
-  await page.getByRole('button', { name: label }).click();
+async function createNextGuestTicket(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Ouvrir un autre ticket' }).click();
+  await expect(page.getByRole('heading', { name: 'Ce ticket d’essai est soldé.' })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
     timeout: TIMEOUT,
   });
@@ -171,19 +170,22 @@ test.describe('la découverte sans compte', () => {
 
     try {
       await startGuest(fresh);
-      // Un invité déjà en session qui revient sur la vitrine est ramené ici.
+      // Un invité peut revenir sur la vitrine et reprendre la découverte.
       await fresh.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(fresh).toHaveURL(/\/$/);
+      await expect(
+        fresh.getByRole('heading', { name: 'La France se collectionne, case par case.' }),
+      ).toBeVisible();
+      const resume = fresh.getByRole('link', { name: 'Continuer la découverte' });
+      await expect(resume).toHaveAttribute('href', '/decouverte');
+      await resume.click();
       await expect(fresh).toHaveURL(/\/decouverte$/);
-      await expect(fresh.getByRole('button', { name: 'Obtenir un ticket' })).toBeVisible({
+      await expect(fresh.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
         timeout: TIMEOUT,
       });
-      await createGuestTicket(fresh, 'Obtenir un ticket');
       await scratchUntilExhausted(fresh);
 
-      await createGuestTicket(fresh, 'Ouvrir un autre ticket');
-      await expect(
-        fresh.getByRole('heading', { name: 'Ce ticket d’essai est soldé.' }),
-      ).toHaveCount(0);
+      await createNextGuestTicket(fresh);
       await scratchUntilExhausted(fresh);
 
       await expect(fresh.getByRole('button', { name: 'Ouvrir un autre ticket' })).toHaveCount(0);
@@ -256,7 +258,6 @@ test.describe('la découverte sans compte', () => {
 
     try {
       await startGuest(fresh);
-      await createGuestTicket(fresh, 'Obtenir un ticket');
       await scratchUntilExhausted(fresh);
       const expectedCards = await cardsToRecover(fresh);
       expect(expectedCards).toBeGreaterThan(0);
@@ -296,24 +297,13 @@ test.describe('la découverte sans compte', () => {
     try {
       await fresh.goto('/decouverte', { waitUntil: 'domcontentloaded' });
       await expect(fresh.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
+      await expect(fresh.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
+        timeout: TIMEOUT,
+      });
       const fits = await fresh.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth + 1,
       );
       expect(fits).toBe(true);
-
-      const start = fresh.getByRole('button', { name: 'Essayer gratuitement' });
-      await start.focus();
-      await fresh.keyboard.press('Enter');
-      await expect(fresh.getByRole('button', { name: 'Obtenir un ticket' })).toBeVisible({
-        timeout: TIMEOUT,
-      });
-
-      const obtain = fresh.getByRole('button', { name: 'Obtenir un ticket' });
-      await obtain.focus();
-      await fresh.keyboard.press('Enter');
-      await expect(fresh.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
-        timeout: TIMEOUT,
-      });
 
       const scratchable = fresh.getByRole('button', { name: /^Case \d+, non révélée$/ });
       const before = await scratchable.count();
