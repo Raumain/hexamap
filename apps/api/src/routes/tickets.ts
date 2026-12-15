@@ -79,7 +79,7 @@ const maskedCellSchema = t.Object(
   { additionalProperties: false },
 );
 
-const maskedTicketSchema = t.Object(
+export const maskedTicketSchema = t.Object(
   {
     id: t.String(),
     status: t.Union([t.Literal('ACTIVE'), t.Literal('EXHAUSTED'), t.Literal('EXPIRED')]),

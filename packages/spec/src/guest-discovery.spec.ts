@@ -359,6 +359,10 @@ describe('P0.5 — session invité et état', () => {
       claimable: false,
     });
 
+    const current = await authFetch('/api/v1/guest/ticket', {}, guest.cookie);
+    expect(current.status).toBe(200);
+    expect(await current.json()).toEqual({ ticket: null });
+
     const rawCookie = extractSetCookies(res).find((cookie) =>
       cookie.startsWith(`${GUEST_CLAIM_COOKIE}=`),
     );
@@ -398,6 +402,11 @@ describe('P0.5 — tickets invités, quota et absence de charges', () => {
     const ttl = new Date(first.expiresAt ?? 0).getTime() - Date.now();
     expect(ttl).toBeGreaterThan(23 * 60 * 60 * 1000);
     expect(ttl).toBeLessThan(25 * 60 * 60 * 1000);
+
+    const currentTicket = await authFetch('/api/v1/guest/ticket', {}, guest.cookie);
+    expect(currentTicket.status).toBe(200);
+    const currentBody = (await currentTicket.json()) as { ticket: { id: string } | null };
+    expect(currentBody.ticket?.id).toBe(first.id);
 
     const chargesAfterFirst = await db
       .selectFrom('user_scratch_charges')
