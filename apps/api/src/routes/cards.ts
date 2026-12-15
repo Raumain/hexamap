@@ -26,6 +26,7 @@ const categorySchema = t.Union([
   t.Literal('DEPARTEMENT'),
   t.Literal('COMMUNE'),
   t.Literal('RUE'),
+  t.Literal('MONUMENT'),
 ]);
 
 /** Origine du score, orthogonale à `source` (§4.2). `UNKNOWN` n'est écrit que par le rattrapage. */
@@ -63,6 +64,7 @@ const cardSchema = t.Object(
       t.Literal('MARKET'),
       t.Literal('REWARD'),
       t.Literal('CRAFT'),
+      t.Literal('BASE'),
     ]),
     kind: kindSchema,
     locked: t.Boolean(),
@@ -114,6 +116,10 @@ const detailSchema = t.Object(
     nomDepartement: t.Union([t.String(), t.Null()]),
     codeRegion: t.Union([t.String(), t.Null()]),
     nomRegion: t.Union([t.String(), t.Null()]),
+    description: t.Optional(t.Union([t.String(), t.Null()])),
+    edition: t.Optional(t.Union([t.String(), t.Null()])),
+    imageUrl: t.Optional(t.Union([t.String(), t.Null()])),
+    imageCredit: t.Optional(t.Union([t.String(), t.Null()])),
   },
   { additionalProperties: false },
 );
@@ -163,6 +169,7 @@ const cardDetailSchema = t.Object(
           t.Literal('MARKET'),
           t.Literal('REWARD'),
           t.Literal('CRAFT'),
+          t.Literal('BASE'),
         ]),
         kind: kindSchema,
         locked: t.Boolean(),

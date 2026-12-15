@@ -12,6 +12,14 @@ export interface CardDetail {
   nomDepartement: string | null;
   codeRegion: string | null;
   nomRegion: string | null;
+  /*
+   * Champs propres au monument (`§4.27`), optionnels pour que la fiche d'une
+   * carte géographique garde exactement sa forme historique.
+   */
+  description?: string | null;
+  edition?: string | null;
+  imageUrl?: string | null;
+  imageCredit?: string | null;
 }
 
 export const EMPTY_CARD_DETAIL: CardDetail = {
@@ -104,6 +112,46 @@ export async function resolveCardDetail(
           return { ...EMPTY_CARD_DETAIL };
         }
         return { ...EMPTY_CARD_DETAIL, nbCommunes: row.nb_communes };
+      }
+      case 'MONUMENT': {
+        const row = await exec
+          .selectFrom('ref_monuments')
+          .select([
+            'code_departement',
+            'code_region',
+            'description',
+            'edition',
+            'image_url',
+            'image_credit',
+          ])
+          .where('code', '=', refCode)
+          .executeTakeFirst();
+        if (!row) {
+          return { ...EMPTY_CARD_DETAIL };
+        }
+        const [departement, region] = await Promise.all([
+          exec
+            .selectFrom('ref_departements')
+            .select(['nom'])
+            .where('code', '=', row.code_departement)
+            .executeTakeFirst(),
+          exec
+            .selectFrom('ref_regions')
+            .select(['nom'])
+            .where('code', '=', row.code_region)
+            .executeTakeFirst(),
+        ]);
+        return {
+          ...EMPTY_CARD_DETAIL,
+          codeDepartement: row.code_departement,
+          nomDepartement: departement?.nom ?? null,
+          codeRegion: row.code_region,
+          nomRegion: region?.nom ?? null,
+          description: row.description,
+          edition: row.edition,
+          imageUrl: row.image_url,
+          imageCredit: row.image_credit,
+        };
       }
     }
   } catch {

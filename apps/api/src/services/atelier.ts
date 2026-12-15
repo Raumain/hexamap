@@ -7,6 +7,7 @@ import {
   currentWeekLabel,
   EDITION_SCORE,
   evaluateTableau,
+  isCraftableCategory,
   nextCraftRarity,
   RARITY,
   weekLabelAt,
@@ -258,6 +259,7 @@ export async function listCraftGroups(userId: string): Promise<CraftGroupsView> 
               or tb.commune_card_id = uc.id or tb.rue_card_id = uc.id) as tabled
       from user_cards uc
       where uc.user_id = ${userId}
+        and uc.category <> 'MONUMENT'
     )
     select category, ref_code, rarity,
       (count(*))::int as total,
@@ -650,6 +652,14 @@ async function transferCrowns(
  * produire.
  */
 export async function craftCards(userId: string, input: CraftInput): Promise<CraftResult> {
+  if (!isCraftableCategory(input.category)) {
+    throw new HttpError(
+      409,
+      'MONUMENT_NOT_CRAFTABLE',
+      'Un monument ne peut pas être fondu à L’Atelier.',
+    );
+  }
+
   const target = nextCraftRarity(input.rarity);
   if (target === null) {
     throw new HttpError(

@@ -9,6 +9,7 @@ import { db } from '../db';
 import { accountDeletionEnabled } from '../lib/account-switch';
 import { HttpError } from '../lib/http-error';
 import { mailTransportConfigured } from '../lib/mailer';
+import { releaseCirclesBeforeAccountDeletion } from './circles';
 
 /** `23505` est le code PostgreSQL d'une violation d'unicité. */
 function isUniqueViolation(error: unknown): boolean {
@@ -589,6 +590,10 @@ export async function deleteAccount(
   const ticketIds = ticketRows.map((row) => row.id);
 
   await cancelOpenListings(userId);
+  // Les cercles possédés sont transmis au membre le plus ancien (ou supprimés)
+  // avant que Better Auth n'efface le compte : `circles.owner_id` en cascade
+  // supprimerait sinon le cercle encore peuplé.
+  await db.transaction().execute((trx) => releaseCirclesBeforeAccountDeletion(trx, userId));
   await auth.api.deleteUser({ body: { password: input.password }, headers });
 
   return { deleted: true, cascade: await assertAccountPurged(userId, ticketIds) };

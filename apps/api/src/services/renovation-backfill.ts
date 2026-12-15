@@ -1,8 +1,10 @@
-import type { CardCategory, Rarity } from '@hexamap/db';
+import type { Rarity } from '@hexamap/db';
 import {
+  type Category,
   currentWeekLabel,
   evaluateRenovationBackfill,
   evaluateTableau,
+  isTableauCategory,
   type RenovationBackfillAmbiguousReason,
   type RenovationBackfillVerdict,
   utcDay,
@@ -84,7 +86,7 @@ export interface RenovationBackfillReport {
 interface CandidateRow {
   id: string;
   user_id: string;
-  category: CardCategory;
+  category: Category;
   ref_code: string;
   rarity: Rarity;
   score: number;
@@ -170,7 +172,16 @@ async function loadCandidates(exec: Executor, cardIds?: string[]): Promise<Candi
   const communes = await communeQuery.execute();
   const rues = await rueQuery.execute();
 
-  return [...communes, ...rues];
+  return [...communes, ...rues].flatMap((row) =>
+    isTableauCategory(row.category)
+      ? [
+          {
+            ...row,
+            category: row.category,
+          },
+        ]
+      : [],
+  );
 }
 
 /** Le rapport d'un balayage qui n'a encore rien décidé. */

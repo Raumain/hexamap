@@ -1,9 +1,11 @@
 import {
   badgePeriodLabel,
+  type Category,
   type CommuneOdonymeRef,
   currentWeekLabel,
   evaluateTableau,
   hasConstrainingSelection,
+  isTableauCategory,
   slotMatchesCategory,
   TABLEAU_SLOTS,
   type TableauGeography,
@@ -157,11 +159,19 @@ const cardNotOwned = {
   message: 'Carte introuvable dans votre collection.',
 };
 
+/** La catégorie d'une carte de slot : un monument n'a jamais sa place ici. */
+function slotCardCategory(card: CardRow): Category {
+  if (!isTableauCategory(card.category)) {
+    throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
+  }
+  return card.category;
+}
+
 /** Projette une carte résolue en carte de slot (nom via la map des noms). */
 function toSlotCard(noms: Map<string, string>, slot: TableauSlot, card: CardRow) {
   return {
     id: card.id,
-    category: card.category,
+    category: slotCardCategory(card),
     refCode: card.ref_code,
     nom: noms.get(cardNomKey(card.category, card.ref_code)) ?? '',
     rarity: card.rarity,

@@ -24,6 +24,7 @@ const categorySchema = t.Union([
   t.Literal('DEPARTEMENT'),
   t.Literal('COMMUNE'),
   t.Literal('RUE'),
+  t.Literal('MONUMENT'),
 ]);
 
 const raritySchema = t.Union([
@@ -414,6 +415,14 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
 
           if (!card) {
             throw new HttpError(404, 'CARD_NOT_FOUND', 'Carte introuvable.');
+          }
+
+          if (card.category === 'MONUMENT') {
+            throw new HttpError(
+              409,
+              'MONUMENT_NOT_TRADEABLE',
+              'Un monument ne peut pas être mis en vente.',
+            );
           }
 
           if (card.locked) {

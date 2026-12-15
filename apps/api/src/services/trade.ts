@@ -390,6 +390,13 @@ export interface ProposeTradeInput {
   requestedCardId: string;
 }
 
+/** Un monument n'entre jamais dans un troc (§4.27). */
+function assertTradeableNotMonument(cards: ReadonlyArray<{ category: string }>): void {
+  if (cards.some((card) => card.category === 'MONUMENT')) {
+    throw new HttpError(409, 'MONUMENT_NOT_TRADEABLE', 'Un monument ne peut pas être échangé.');
+  }
+}
+
 /** Propose une carte contre une autre, sous verrou des deux cartes. */
 export async function proposeTrade(
   userId: string,
@@ -420,6 +427,7 @@ export async function proposeTrade(
       if (!offered || !requested) {
         throw new HttpError(404, 'CARD_NOT_FOUND', 'Carte introuvable.');
       }
+      assertTradeableNotMonument([offered, requested]);
       if (offered.user_id !== userId) {
         throw new HttpError(403, 'CARD_NOT_OWNED', 'Cette carte ne vous appartient pas.');
       }

@@ -1,5 +1,7 @@
-import type { CardCategory, Rarity } from '@hexamap/db';
+import type { Rarity } from '@hexamap/db';
 import {
+  type Category,
+  isTableauCategory,
   PALMARES_ARCHIVE_LIMIT,
   type PalmaresArchiveKind,
   palmaresArchiveKind,
@@ -26,7 +28,7 @@ import { secretTitle } from './secrets';
 
 export interface ArchiveCard {
   cardId: string;
-  category: CardCategory;
+  category: Category;
   refCode: string;
   nom: string;
   rarity: Rarity;
@@ -61,7 +63,7 @@ interface RawWinner {
 
 interface CardRow {
   id: string;
-  category: CardCategory;
+  category: Category;
   ref_code: string;
   rarity: Rarity;
   score: number;
@@ -124,7 +126,18 @@ async function loadCardRows(exec: Executor, ids: readonly string[]): Promise<Map
     .select(['id', 'category', 'ref_code', 'rarity', 'score'])
     .where('id', 'in', [...ids])
     .execute();
-  return new Map(rows.map((row) => [row.id, row]));
+  const cards = new Map<string, CardRow>();
+  for (const row of rows) {
+    if (!isTableauCategory(row.category)) continue;
+    cards.set(row.id, {
+      id: row.id,
+      category: row.category,
+      ref_code: row.ref_code,
+      rarity: row.rarity,
+      score: row.score,
+    });
+  }
+  return cards;
 }
 
 export async function loadPalmaresArchive(label: string): Promise<PalmaresArchive> {

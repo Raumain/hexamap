@@ -13,16 +13,20 @@ import { accountRoutes } from './routes/account';
 import { achievementRoutes } from './routes/achievements';
 import { atelierRoutes } from './routes/atelier';
 import { atlasRoutes } from './routes/atlas';
+import { auctionRoutes } from './routes/auctions';
 import { blasonRoutes } from './routes/blasons';
 import { cardRoutes } from './routes/cards';
 import { chargeRoutes } from './routes/charges';
+import { circleRoutes } from './routes/circles';
 import { completionRewardRoutes } from './routes/completion-rewards';
 import { dictionaryRoutes } from './routes/dictionary';
 import { friendRoutes } from './routes/friends';
 import { geoRoutes } from './routes/geo';
+import { challengeRoutes } from './routes/geo-challenges';
 import { guestRoutes } from './routes/guest';
 import { importStatusRoutes } from './routes/import-status';
 import { marketRoutes } from './routes/market';
+import { monumentRoutes } from './routes/monuments';
 import { notificationRoutes } from './routes/notifications';
 import { palmaresRoutes } from './routes/palmares';
 import { palmaresArchiveRoutes } from './routes/palmares-archive';
@@ -68,28 +72,44 @@ function buildPublicRoutes(provider: PaymentProvider) {
     .use(shopWebhookRoutes(provider));
 }
 
-function buildProtectedRoutes(provider: PaymentProvider) {
+/**
+ * Les routes protégées sont réparties en trois groupes montés ensemble : un
+ * seul enchaînement de trente `.use` dépasse la profondeur d'instanciation de
+ * TypeScript depuis l'ajout des enchères (TS2589 sur le type de l'application).
+ */
+function buildCollectionRoutes() {
+  return new Elysia()
+    .use(refRoutes)
+    .use(dictionaryRoutes)
+    .use(guestRoutes)
+    .use(ticketRoutes)
+    .use(cardRoutes)
+    .use(tableauRoutes)
+    .use(atelierRoutes)
+    .use(challengeRoutes)
+    .use(circleRoutes)
+    .use(marketRoutes)
+    .use(auctionRoutes)
+    .use(monumentRoutes);
+}
+
+function buildSocialRoutes() {
+  return new Elysia()
+    .use(chargeRoutes)
+    .use(friendRoutes)
+    .use(achievementRoutes)
+    .use(secretRoutes)
+    .use(profileRoutes)
+    .use(accountRoutes)
+    .use(notificationRoutes)
+    .use(tradeRoutes)
+    .use(palmaresRoutes)
+    .use(pushRoutes);
+}
+
+function buildAccountRoutes(provider: PaymentProvider) {
   return (
-    new Elysia({ prefix: '/api/v1' })
-      .use(authPlugin)
-      .use(refRoutes)
-      .use(dictionaryRoutes)
-      .use(guestRoutes)
-      .use(ticketRoutes)
-      .use(cardRoutes)
-      .use(tableauRoutes)
-      .use(atelierRoutes)
-      .use(marketRoutes)
-      .use(chargeRoutes)
-      .use(friendRoutes)
-      .use(achievementRoutes)
-      .use(secretRoutes)
-      .use(profileRoutes)
-      .use(accountRoutes)
-      .use(notificationRoutes)
-      .use(tradeRoutes)
-      .use(palmaresRoutes)
-      .use(pushRoutes)
+    new Elysia()
       .use(referralRoutes)
       .use(questRoutes)
       .use(welcomeRoutes)
@@ -100,21 +120,29 @@ function buildProtectedRoutes(provider: PaymentProvider) {
       .use(importStatusRoutes)
       .use(shopCheckoutRoutes(provider))
       .use(atlasRoutes)
-      .get('/me', ({ user, status }) => {
-        if (!user) {
-          return status(401, { code: 'UNAUTHORIZED', message: 'Non authentifié' });
-        }
-        return {
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            pseudo: user.pseudo,
-            currency: user.currency,
-          },
-        };
-      })
   );
+}
+
+function buildProtectedRoutes(provider: PaymentProvider) {
+  return new Elysia({ prefix: '/api/v1' })
+    .use(authPlugin)
+    .use(buildCollectionRoutes())
+    .use(buildSocialRoutes())
+    .use(buildAccountRoutes(provider))
+    .get('/me', ({ user, status }) => {
+      if (!user) {
+        return status(401, { code: 'UNAUTHORIZED', message: 'Non authentifié' });
+      }
+      return {
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          pseudo: user.pseudo,
+          currency: user.currency,
+        },
+      };
+    });
 }
 
 export interface CreateAppOptions {

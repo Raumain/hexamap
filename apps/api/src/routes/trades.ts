@@ -19,6 +19,7 @@ const categorySchema = t.Union([
   t.Literal('DEPARTEMENT'),
   t.Literal('COMMUNE'),
   t.Literal('RUE'),
+  t.Literal('MONUMENT'),
 ]);
 
 const raritySchema = t.Union([
