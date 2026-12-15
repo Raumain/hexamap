@@ -1,10 +1,10 @@
 import type { Category, Rarity } from '@hexamap/shared';
 import { RARITY, RARITY_LABELS, RARITY_WEIGHTS } from '@hexamap/shared';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { DemoTicket } from '../components/demo-ticket';
 import { HexSeal } from '../components/layout/hex-seal';
 import { Card } from '../components/ui/Card';
 import { RaritySeal } from '../components/ui/rarity-seal';
+import { DECOUVERTE } from '../content/decouverte';
 import { HOME_PAGE } from '../content/home';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
 import { useSessionState } from '../lib/session';
@@ -123,6 +123,51 @@ function Hero() {
             </div>
           ))}
         </div>
+      </div>
+    </section>
+  );
+}
+
+function DecouverteEntry() {
+  return (
+    <section
+      aria-labelledby="decouverte-entry-title"
+      className="gutter-safe mx-auto w-full max-w-6xl border-b border-veil/60 py-16 md:py-20"
+    >
+      <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+        <div>
+          <p className="salon-eyebrow">{DECOUVERTE.eyebrow}</p>
+          <h2
+            id="decouverte-entry-title"
+            className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl"
+          >
+            {DECOUVERTE.title}
+          </h2>
+          <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-vellum/65">
+            {DECOUVERTE.intro}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Link to="/decouverte" className={PRIMARY_CTA}>
+              {DECOUVERTE.startCta}
+            </Link>
+          </div>
+        </div>
+
+        <ul className="self-start space-y-3 rounded-sheet border border-veil bg-cabinet-sunk p-5">
+          {DECOUVERTE.entryHighlights.map((highlight) => (
+            <li
+              key={highlight.title}
+              className="flex items-baseline gap-3 text-sm leading-relaxed text-vellum/70"
+            >
+              <span aria-hidden="true" className="font-mono text-brass">
+                ✓
+              </span>
+              <span>
+                <span className="font-medium text-vellum">{highlight.title}.</span> {highlight.body}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -462,7 +507,7 @@ function HomePage() {
       <HomeHeader />
       <main className="enter-salon">
         <Hero />
-        <DemoTicket />
+        <DecouverteEntry />
         <Gesture />
         <Categories />
         <Atlas />

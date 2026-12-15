@@ -66,6 +66,20 @@ export const DECOUVERTE = {
   footerSources: 'Sources : Etalab (Licence Ouverte 2.0), Base Adresse Nationale, INSEE, IGN.',
   guestMark: 'Essai en cours',
   claimSuccessTitle: 'Vos cartes sont récupérées',
+  entryHighlights: [
+    {
+      title: 'Deux tickets offerts',
+      body: 'Deux tickets d’essai à gratter, sans consommer de charge.',
+    },
+    {
+      title: 'Sans inscription au départ',
+      body: 'Ouvrez votre essai en un geste et découvrez de vraies cartes.',
+    },
+    {
+      title: 'Cartes récupérables',
+      body: 'Créez votre compte pour retrouver chaque carte obtenue dans votre cabinet.',
+    },
+  ],
 } as const;
 
 export function guestClaimErrorMessage(code: string | null, fallback: string | null): string {

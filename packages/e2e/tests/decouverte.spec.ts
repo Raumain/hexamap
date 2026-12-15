@@ -171,6 +171,12 @@ test.describe('la découverte sans compte', () => {
 
     try {
       await startGuest(fresh);
+      // Un invité déjà en session qui revient sur la vitrine est ramené ici.
+      await fresh.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(fresh).toHaveURL(/\/decouverte$/);
+      await expect(fresh.getByRole('button', { name: 'Obtenir un ticket' })).toBeVisible({
+        timeout: TIMEOUT,
+      });
       await createGuestTicket(fresh, 'Obtenir un ticket');
       await scratchUntilExhausted(fresh);
 

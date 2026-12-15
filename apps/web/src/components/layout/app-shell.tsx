@@ -95,6 +95,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const session = useSessionState();
   const isGuest = session.status === 'authenticated' && session.isGuest;
 
+  // Un invité ne circule ni dans les salles classiques ni sur la vitrine : il
+  // reste sur la Découverte tant qu'il n'a pas créé de compte.
+  if (isGuest && (pathname === '/' || isClassicCabinetPath(pathname))) {
+    return <Navigate to="/decouverte" replace />;
+  }
+
   // La présentation publique et la découverte portent leur propre coquille
   // (en-tête, `<main>`, pied) : le rail et la barre d'onglets ne s'y montent pas.
   if (pathname === '/' || pathname === '/decouverte') {
@@ -104,12 +110,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <PwaUpdatePrompt />
       </>
     );
-  }
-
-  // Un invité ne circule pas dans les salles classiques du cabinet : il reste
-  // sur la Découverte tant qu'il n'a pas créé de compte.
-  if (isGuest && isClassicCabinetPath(pathname)) {
-    return <Navigate to="/decouverte" replace />;
   }
 
   const year = new Date().getFullYear();
