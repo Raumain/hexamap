@@ -127,11 +127,10 @@ const STATION_SCRAPES_BONUS = 2;
 
 /**
  * Effets métier propres à la nature de la case, en plus de `CARD_ADDED`.
- * `STATION` a sa propre révélation, sans carte.
+ * `STATION` et `RENOVATION` ont leur propre révélation, sans carte.
  */
 const CARD_KIND_EFFECTS: Partial<Record<CellKind, readonly ScratchEffect[]>> = {
   TREASURE: ['TREASURE_FOUND'],
-  RENOVATION: ['RENOVATION_PENDING'],
 };
 
 /**
@@ -255,11 +254,35 @@ async function revealStation(run: ScratchRun, index: number, distance: number): 
   run.effects.push('SCRAPES_ADDED');
 }
 
+/** Une rénovation ne rend aucune carte : elle arme le palier suivant. */
+async function revealRenovation(run: ScratchRun, index: number, distance: number): Promise<void> {
+  await run.trx
+    .insertInto('ticket_reveals')
+    .values({
+      ticket_id: run.ticketId,
+      cell_index: index,
+      card_user_id: null,
+      distance,
+    })
+    .execute();
+
+  run.revealed.push({
+    index,
+    revealed: true,
+    distance,
+    kind: 'RENOVATION',
+    nom: null,
+    card: null,
+  });
+  run.renovationPending = true;
+  run.effects.push('RENOVATION_PENDING');
+}
+
 /** Révèle une case porteuse de carte, en appliquant la rénovation en attente. */
 async function revealCard(
   run: ScratchRun,
   index: number,
-  target: Exclude<TicketCell, { kind: 'STATION' }>,
+  target: Exclude<TicketCell, { kind: 'STATION' | 'RENOVATION' }>,
   distance: number,
 ): Promise<void> {
   let rarity = target.card.rarity;
@@ -316,9 +339,6 @@ async function revealCard(
   if (appliedRenovation) {
     run.effects.push('RENOVATION_APPLIED');
   }
-  if (target.kind === 'RENOVATION') {
-    run.renovationPending = true;
-  }
   run.effects.push(...(CARD_KIND_EFFECTS[target.kind] ?? []));
 }
 
@@ -347,6 +367,10 @@ async function revealCell(
 
   if (target.kind === 'STATION') {
     await revealStation(run, index, distance);
+    return;
+  }
+  if (target.kind === 'RENOVATION') {
+    await revealRenovation(run, index, distance);
     return;
   }
 
