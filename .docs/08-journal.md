@@ -8119,3 +8119,19 @@ specs ciblées `profile`, `albums`, `account` sur `hexamap_test` après `db:prep
 `design-system` — **91 passed, 0 failed** ; pile arrêtée par `down -v`, `ps -a` E2E vide.
 Aucune capture d'écran temporaire n'a été générée pour ce lot : la mise en page est vérifiée par
 les bounding boxes E2E à 320/390/1280 px. Aucun commit, aucun push.
+
+**Lien « Voir mon profil public » sur `/compte`.** La section « Identité » reçoit `userId={user.id}`
+et rend, juste après le pseudo actuel et avant le formulaire, un `Link` TanStack Router
+(`to="/players/$playerId"`, `params={{ playerId: userId }}`) portant `outlineButtonClass` (cible
+44 px, focus visible global) et le libellé `ACCOUNT_ROOM.identity.viewProfile` (« Voir mon profil
+public »). La vitrine reste accessible à l'utilisateur connecté même si « Vitrine publique » est
+décochée (`isSelf`). Documentation : `DESIGN_SYSTEM.md` §8.25, `.docs/01-architecture.md` §4.5,
+`.docs/03-active-task.md`, INDEX régénéré. Tests : `account.spec.ts` vérifie dans le cas principal
+le nom accessible, `href` `/players/<user.id>`, hauteur ≥ 44 px, puis le clic vers la vitrine
+(URL égale au `href`, `[data-profile-card]` et `<h1>` du pseudo visibles) ; un cas 320 px vérifie
+l'absence de débordement horizontal et une cible ≥ 44 px.
+**Validation Docker.** `lint` 0 erreur (32 avertissements `noConsole` préexistants), `typecheck`
+vert, `build` vert, `docs:check` vert (index régénéré, contexte injecté 17,7 Ko / 19,5 Ko) ;
+specs ciblées `account`, `profile` sur `hexamap_test` — **38 pass, 0 fail** ; E2E ciblés
+`account` (9/9) et `mobile` (66 passed, 1 flaky préexistant « gratter au doigt révèle la case »
+passé au retry) ; pile arrêtée par `down -v`. Aucun commit, aucun push.
