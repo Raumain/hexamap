@@ -8021,3 +8021,117 @@ terminées, validées, non commitées, prêtes pour revue ».
 **Fichiers modifiés par la clôture.** `plan.md` (`status: implemented`), `.docs/03-active-task.md`,
 `.docs/08-journal.md`, `.docs/INDEX.md` (régénéré). État git : changements du lot P2 et des
 retours P2 non commités sur `feat/p2-mobile-collection-seo`.
+
+## Carte d'identité de la vitrine (2026-12-16)
+
+Tâche « en-tête de profil en carte soignée » (branche `feat/profil-entete-carte`, depuis
+`feat/p2-mobile-collection-seo` commit `bd2c9cb`, non commité, aucun push).
+
+**Décision de design.** L'en-tête de `/players/$playerId` devient un `<fieldset data-profile-card
+class="profile-card profile-frame">` nommé « Carte d'identité » (`PLAYER_PROFILE.identityCardLabel`) :
+`fieldset` porte nativement le rôle `group` (Biome refuse `role="group"` sur un `div`), conserve
+`.profile-frame[data-frame]` et le nom écrit du cadre. La carte reste dans le `<header>`, hors
+`article.exhibit` et hors `ol > li` ; le `<h1>` reste unique, un monogramme `.profile-card-crest`
+`aria-hidden` (initiale du pseudo) le précède, et les métadonnées passent en `<dl>` responsive
+(Cadre / Commune de cœur) en jetons seuls. La règle `.profile-card` vit après `.profile-frame` :
+lumière du haut, fond cabinet, filet et équerres en `::before`/`::after` sans `overflow: hidden`
+(fleurons du `.brass-rule`), ombre `--shadow-lifted`. Aucune autre section de la vitrine n'est
+déplacée ; bouton retour en cible 44 × 44 px.
+
+**Stats à la place de « Cadre ».** Le libellé « Cadre » et le nom écrit du cadre quittent la
+carte d'identité : le `<dl>` devient un composant local `PlayerStats` en tuiles (Cartes possédées
+via `player.cardsOwned`, Badges d'or via `goldBadgeCount(player.badges)` qui filtre `key === 'OR'`
+sur les badges de concours, et Commune de cœur en pleine largeur si `communeCoeur` existe). Le
+cadre reste purement visuel via `.profile-frame[data-frame]`. `PLAYER_PROFILE` gagne
+`cardsOwnedLabel` / `goldBadgesLabel` ; `frameLabel` et `profileFrameLabel` sont supprimés
+(inutilisés) et aucun champ API n'est ajouté. La fixture `vitrine-fixture.ts` expose
+`primaryCardsOwned` et `primaryGoldBadges` lus en base ; `vitrine.spec.ts` et `albums.spec.ts`
+remplacent les assertions « Cadre »/« Cuivre » par l'absence de ces textes dans la carte, la
+présence et la valeur exacte des deux statistiques, l'absence conditionnelle de la Commune de
+cœur et la lisibilité des tuiles à 390/320 px.
+
+**Tests.** `vitrine.spec.ts` ajoute un cas sur la carte (rôle nommé, attribut, monogramme, h1
+unique = pseudo, ancienneté, hors `article.exhibit`/`ol`, `ol > li` = 4, absence Médailles) ;
+`albums.spec.ts` vérifie sur la vitrine à cadre CUIVRE la carte, `data-frame`, l'absence du
+libellé « Cadre » et du nom « Cuivre », les statistiques exactes, l'ancienneté et la carte
+visible à 320 px. Aucune assertion existante retirée.
+
+**Validation Docker.** `lint` 0 erreur (32 avertissements `noConsole` préexistants), `typecheck`
+vert, `build` vert, `docs:check` vert (index régénéré, contexte injecté 16,9 Ko / 19,5 Ko) ;
+specs ciblées `profile`, `albums`, `account` sur `hexamap_test` après `db:prepare` — **57 pass,
+0 fail** (633 `expect()`, 20,35 s) ; E2E ciblés `vitrine` + `albums` — **7 passed, 0 failed,
+0 flaky** (`vitrine` 5/5 au premier passage, `albums` 2/2 après correction du test sur la valeur
+`data-profile-card="true"` rendue par React), pile arrêtée par `down -v`.
+
+**Validation Docker (stats à la place de Cadre).** `docs:check` vert (index régénéré, contexte
+injecté 17,1 Ko / 19,5 Ko) ; `lint` 0 erreur (32 avertissements `noConsole` préexistants),
+`typecheck` vert, `build` vert ; specs ciblées `profile`, `albums`, `account` sur `hexamap_test`
+après `db:prepare` — **57 pass, 0 fail** (633 `expect()`) ; E2E ciblés `vitrine` + `albums` —
+**7 passed, 0 failed**, pile arrêtée par `down -v`.
+
+**Alignement mobile de la carte d'identité.** Retour utilisateur sur `/players/$playerId` :
+sous le monogramme, une colonne vide à gauche ; liseré perçu décalé à gauche du nom ; « Membre
+depuis » d'apparence divergente. La rangée de la carte passe en `flex flex-col items-start gap-3
+sm:flex-row sm:items-start sm:gap-4` et la colonne de contenu en `min-w-0 w-full sm:w-auto
+sm:flex-1` : sous `sm`, le monogramme s'empile au-dessus du nom, du liseré, de « Membre depuis »
+et des statistiques, qui occupent toute la largeur utile et partagent le même bord gauche ; à
+partir de `sm`, la composition reste en ligne (carré à gauche, contenu à droite). Dans la carte,
+`.profile-card .brass-rule { margin-inline-start: 9px; }` (jeton de décalage, commentaire
+français) compense le débordement du fleuron gauche `::before` (`left: -9px`) pour aligner son
+bord visible sur l'axe du nom. Le `<h1>` passe à `text-3xl sm:text-4xl md:text-5xl` pour éviter
+une casse en trois lignes des pseudos longs à 320 px. `DESIGN_SYSTEM.md` §8.8 précise empilement
+mobile, retour en ligne et compensation du liseré. `vitrine.spec.ts` ajoute un cas 320/390 px
+(bounding boxes : monogramme au-dessus du contenu, nom/ancienneté/statistiques au même `left` à
+1 px, fleuron gauche du liseré aligné, aucun débordement horizontal) et vérifie le retour en
+ligne à 1280 px ; aucune assertion existante retirée.
+
+**Validation Docker (alignement mobile).** `lint` 0 erreur (32 avertissements `noConsole`
+préexistants), `typecheck` vert, `build` vert, `docs:check` vert (index régénéré, contexte
+injecté 17,5 Ko / 19,5 Ko) ; specs ciblées `profile`, `albums`, `account` sur `hexamap_test`
+après `db:prepare` — **57 pass, 0 fail** (633 `expect()`) ; E2E ciblés `vitrine` + `albums` +
+`mobile` — **66 passed, 0 failed, 0 flaky** ; `vitrine` rejoué après l'ajustement typographique
+— **6/6**, pile arrêtée par `down -v`. Captures temporaires 320/390 px de la carte examinées
+(monogramme au-dessus, nom, liseré à fleuron aligné, « Membre depuis » et tuiles sur le même
+axe, aucun débordement), fichiers temporaires supprimés. Aucun commit, aucun push.
+
+**Bio dans la carte d'identité et ordre sur `/compte`.** Deux retours utilisateur : sur
+`/players/$playerId`, la bio quitte sa section `.vellum` séparée et rejoint la carte d'identité
+(`p.profile-card-bio`) ; sur `/compte`, « Bio et visibilité » remonte juste après « Identité »,
+avant « Courriel » et « Mot de passe ». La carte utilise une grille `.profile-card-layout`
+(`grid-template-areas` et `:where()` pour ne pas créer de spécificité descendante) : sous `sm`,
+le monogramme occupe la première colonne et la bio la seconde (à sa droite), le bloc identité
+passe dessous sur toute la largeur utile ; à partir de `sm`, le monogramme reste à gauche,
+l'identité à droite et la bio sous l'identité, sur l'axe gauche du nom. Sans bio, la cellule
+libre reste vide et l'empilement d'avant est conservé ; ordre DOM crest → identité → bio (le
+`<h1>` reste identifiable, la bio est placée visuellement en grille). Bio en
+`font-display text-sm leading-relaxed text-vellum/85 sm:text-base break-words max-w-[68ch]`,
+jetons uniquement, aucune animation, `overflow: hidden` toujours absent. Documentation : §8.8 et
+§12 de `DESIGN_SYSTEM.md`, `.docs/01-architecture.md` §4.5, `.docs/03-active-task.md`, INDEX
+régénéré. Tests : `albums.spec.ts` remplace « épingles avant bio » par « bio dans la carte avant
+cartes épinglées », vérifie l'unicité de la bio, et contrôle à 390 et 320 px que la bio est à
+droite du monogramme, dans la carte, avant le bloc identité (helper `expectBioInCardBesideCrest`)
+sans débordement ; `vitrine.spec.ts` vérifie la bio dans la carte quand elle existe (mobile et
+desktop) ; `account.spec.ts` vérifie « Identité » avant « Bio et visibilité » avant « Courriel ».
+**Validation Docker.** `lint` 0 erreur (32 avertissements `noConsole` préexistants), `typecheck`
+vert, `build` vert, `docs:check` vert (index régénéré, contexte injecté 17,5 Ko / 19,5 Ko) ;
+specs ciblées `profile`, `albums`, `account` sur `hexamap_test` après `db:prepare` — **57 pass,
+0 fail** (633 `expect()`) ; E2E ciblés `vitrine`, `albums`, `account`, `mobile`,
+`design-system` — **91 passed, 0 failed** ; pile arrêtée par `down -v`, `ps -a` E2E vide.
+Aucune capture d'écran temporaire n'a été générée pour ce lot : la mise en page est vérifiée par
+les bounding boxes E2E à 320/390/1280 px. Aucun commit, aucun push.
+
+**Lien « Voir mon profil public » sur `/compte`.** La section « Identité » reçoit `userId={user.id}`
+et rend, juste après le pseudo actuel et avant le formulaire, un `Link` TanStack Router
+(`to="/players/$playerId"`, `params={{ playerId: userId }}`) portant `outlineButtonClass` (cible
+44 px, focus visible global) et le libellé `ACCOUNT_ROOM.identity.viewProfile` (« Voir mon profil
+public »). La vitrine reste accessible à l'utilisateur connecté même si « Vitrine publique » est
+décochée (`isSelf`). Documentation : `DESIGN_SYSTEM.md` §8.25, `.docs/01-architecture.md` §4.5,
+`.docs/03-active-task.md`, INDEX régénéré. Tests : `account.spec.ts` vérifie dans le cas principal
+le nom accessible, `href` `/players/<user.id>`, hauteur ≥ 44 px, puis le clic vers la vitrine
+(URL égale au `href`, `[data-profile-card]` et `<h1>` du pseudo visibles) ; un cas 320 px vérifie
+l'absence de débordement horizontal et une cible ≥ 44 px.
+**Validation Docker.** `lint` 0 erreur (32 avertissements `noConsole` préexistants), `typecheck`
+vert, `build` vert, `docs:check` vert (index régénéré, contexte injecté 17,7 Ko / 19,5 Ko) ;
+specs ciblées `account`, `profile` sur `hexamap_test` — **38 pass, 0 fail** ; E2E ciblés
+`account` (9/9) et `mobile` (66 passed, 1 flaky préexistant « gratter au doigt révèle la case »
+passé au retry) ; pile arrêtée par `down -v`. Aucun commit, aucun push.
