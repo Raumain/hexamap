@@ -700,7 +700,10 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   « Aucun cadre ») et « Cartes épinglées » : épingles et candidates rendues en `Card` compactes
   (`article.exhibit`) en grille responsive, ordre de 1 à 5, Monter/Descendre, retrait et
   « Épingler » à 44 px, plafond explicite (candidates désactivées à cinq). La section « Bio et
-  visibilité » suit immédiatement « Identité » (avant « Courriel » et « Mot de passe »). Les filtres de
+  visibilité » suit immédiatement « Identité » (avant « Courriel » et « Mot de passe »). La section
+  « Identité » porte un lien `Link` « Voir mon profil public » (`outlineButtonClass`, 44 px) vers
+  `/players/<user.id>` de l'utilisateur connecté, sa propre vitrine restant lisible même vitrine
+  privée (`isSelf`). Les filtres de
   collection sont un composant partagé
   (`apps/web/src/components/collection/collection-filters.tsx`) utilisé par `/collection` et
   `/compte` : recherche débouncée, catégories `aria-pressed`, raretés `role="checkbox"` et

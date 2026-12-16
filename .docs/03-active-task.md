@@ -13,7 +13,9 @@ sous `sm`, sous l'identité en desktop) et section bio remontée juste après «
 (`fieldset[data-profile-card].profile-card.profile-frame[data-frame]`) nommée « Carte
 d'identité » garde son monogramme `aria-hidden`, le `<h1>` unique, le `<dl>` de statistiques et
 le liseré compensé de 9 px ; la bio (`p.profile-card-bio`) n'est plus une section vélin séparée,
-et `/compte` ordonne Identité puis Bio et visibilité avant Courriel/Mot de passe ; épingles,
+et `/compte` ordonne Identité puis Bio et visibilité avant Courriel/Mot de passe ; la section
+Identité porte aussi un lien « Voir mon profil public » vers `/players/<user.id>` de l'utilisateur
+connecté (44 px) ; épingles,
 compteurs, meilleur tableau (`ol > li` = 4), badges et absence de Médailles inchangés.
 Détail et validations : `.docs/08-journal.md` (2026-12-16).
 

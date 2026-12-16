@@ -1191,6 +1191,10 @@ libellé « Mes Albums »).
   possédée » (`oxide`) et bouton « Retirer » nommant la carte ; ajout par catégorie
   (`REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`, `MONUMENT`) avec recherche débouncée, résultats
   bornés à 20 et bouton « Ajouter » désactivé pour « Déjà dans l’album » ou album complet.
+- **Profil public (`/compte`).** La section « Identité » porte, sous le pseudo actuel, un lien
+  `Link` « Voir mon profil public » (`outlineButtonClass`, cible 44 px, focus visible global) vers
+  `/players/<user.id>` de l'utilisateur connecté ; sa propre vitrine reste accessible même si
+  « Vitrine publique » est décochée. Libellé `ACCOUNT_ROOM.identity.viewProfile`.
 - **Cadre de profil (`/compte`).** Champ `fieldset` de radios `name="profile-frame"` : « Aucun
   cadre », puis `PROFILE_FRAMES` (Cuivre 100, Argent 1 000, Or 5 000 cartes différentes), chaque
   option portant `.profile-frame-swatch[data-frame]` et le badge « Débloqué »/« Verrouillé » ;
