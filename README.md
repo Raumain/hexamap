@@ -45,15 +45,17 @@ docker compose --profile tools run --rm dev bun run ci:check
 docker compose --profile tools run --rm dev bun run ci:check
 ```
 
-`bun run ci:check` (`scripts/ci-check.ts`) est le garde-fou unique : quatre étapes
+`bun run ci:check` (`scripts/ci-check.ts`) est le garde-fou local : six étapes
 séquentielles, arrêt à la première en échec.
 
 | Étape | Commande |
 | :--- | :--- |
-| `1/4 Lint` | `biome check .` |
-| `2/4 Typecheck` | `bun run typecheck` |
-| `3/4 Base de données` | `bun run --cwd packages/db ping` |
-| `4/4 Spécifications` | `bun test packages/spec` |
+| `1/6 Documentation` | `bun run docs:check` |
+| `2/6 Lint` | `biome check .` |
+| `3/6 Typecheck` | `bun run typecheck` |
+| `4/6 Base de données` | `bun run --cwd packages/db db:prepare` |
+| `5/6 Spécifications` | `bun test packages/spec/src` |
+| `6/6 Mesure de charge` | `bun test packages/spec/perf` |
 
 La suite de spécifications tourne **toujours sur une base de test dédiée**, jamais
 sur la base de développement. Le script impose `TEST_DATABASE_URL` et refuse de
@@ -68,9 +70,10 @@ démarrer dans trois cas :
 TEST_DATABASE_URL=postgres://hexamap:hexamap@db:5432/hexamap_test
 ```
 
-C'est exactement ce qu'exécute la CI (`.github/workflows/ci.yml` :
-`oven-sh/setup-bun@v2`, service `postgres:16-alpine`, `bun install --frozen-lockfile`,
-puis un unique `bun run ci:check`), et la seule case à cocher de la pull request.
+La CI GitHub (`.github/workflows/ci.yml` : `oven-sh/setup-bun@v2`, service
+`postgres:16-alpine` sur `hexamap_test`, `bun install --frozen-lockfile`) exécute
+directement `bun run gate` avec `GATE_NO_REEXEC=1`. La seule case à cocher de la pull
+request reste la gate.
 
 ## Quality Gate
 
@@ -94,7 +97,7 @@ directement.
 | `typecheck` | `tsc --noEmit` (+ `apps/web/tsconfig.sw.json`) | une vraie erreur de type : corriger le code, **jamais** la config |
 | `madge` | `madge --circular` | un cycle d'imports : casser le cycle, pas le contourner |
 | `knip` | `knip` | export/fichier/dépendance morts : supprimer, ou déclarer une entrée réelle dans `knip.json` |
-| `semgrep` | `semgrep scan …` | secrets, motifs Node/React dangereux. Tourne hors du conteneur `dev` : binaire du `PATH`, sinon service Docker `semgrep` (voir `GATE-NOTES.md` §4) |
+| `semgrep` | `semgrep scan …` | secrets, motifs Node/React dangereux. Tourne hors du conteneur `dev` : binaire du `PATH`, sinon service Docker `semgrep`, sinon il est ignoré (voir `GATE-NOTES.md` §4) |
 | `database` | `bun run --cwd packages/db db:prepare` | `TEST_DATABASE_URL` absente, ou base de test injoignable |
 | `tests` | `bun test packages/spec/src --coverage` | une spécification est rouge : c'est elle qui a raison |
 | `perf` | `bun test packages/spec/perf` | la mesure de charge dépasse son budget |
@@ -105,8 +108,9 @@ désactivé, pas de seuil abaissé, pas de code supprimé pour éteindre un warn
 exclusions admises sont ponctuelles (une règle, un périmètre nommé) et **chacune est justifiée
 dans [`GATE-NOTES.md`](GATE-NOTES.md)**.
 
-`bun run ci:check` reste la gate de la CI GitHub : la gate locale en est le sur-ensemble
-(docs, lint, typecheck, cycles, code mort, secrets, base, specs, charge).
+`bun run ci:check` reste le garde-fou local rapide ; `bun run gate` est le sur-ensemble
+(docs, lint, typecheck, cycles, code mort, secrets, base, specs, charge) et c'est lui que
+la CI GitHub exécute.
 
 ## Déploiement (production)
 
@@ -179,6 +183,12 @@ pour ne pas hériter des valeurs de développement de `.env` :
 - **Cookies** : `Secure` est forcé en production. Le banc E2E l'exerce aussi
   réellement : `AUTH_COOKIE_SECURE=true`, parce que son origine est en HTTPS.
 
+### Dokploy
+
+`docker-compose.dokploy.yml` surcharge la pile de production pour un déploiement
+Dokploy : le service `api` rejoint le réseau externe `dokploy-network` et son port
+cible `3000` est réaffirmé.
+
 ## Installation (PWA)
 
 Hexamap s'installe comme une application de bureau ou de téléphone : manifeste déclaré,
@@ -190,7 +200,7 @@ alors « Installer Hexamap ».
 | Manifeste | `apps/web/public/manifest.webmanifest` | fichier **statique** lié par `index.html` ; `vite-plugin-pwa` tourne avec `manifest: false` et ne le génère jamais |
 | Icônes | `apps/web/public/icons/` | dérivées du favicon hexagonal par `apps/web/pwa-assets.config.ts` — 64, 192, 512, maskable 512, apple-touch 180 — et **versionnées** |
 | Service worker | `apps/web/vite.config.ts` | `strategies: 'generateSW'`, `filename: 'sw.js'`, `registerType: 'prompt'` |
-| Preuve | `packages/e2e/tests/pwa.spec.ts` | 7 cas, projet Playwright `pwa` |
+| Preuve | `packages/e2e/tests/pwa.spec.ts` | 8 cas, projet Playwright `pwa` |
 
 Les icônes se régénèrent depuis `apps/web` : `bunx pwa-assets-generator`. Les PNG produits
 sont versionnés, donc le build Docker n'a besoin d'aucun réseau.
@@ -273,12 +283,12 @@ dans un **contexte sécurisé**, et c'est aussi ce qui permet d'exercer de vrais
 `Secure` (`AUTH_COOKIE_SECURE=true`, sans dérogation). Ce que l'application installable
 précache, et ce qu'elle ne met jamais en cache, est décrit dans « Installation (PWA) ».
 
-Les parcours couverts sont `packages/e2e/tests/core-loop.spec.ts` (inscription,
-génération d'un ticket, grattage complet, inventaire, marché),
-`tests/mobile.spec.ts` (projets Pixel 7 et iPhone 13) et
-`tests/pwa.spec.ts` (7 cas d'installation et hors ligne, projet `pwa`). Les
-sélecteurs sont orientés utilisateur (`getByRole`, `getByLabel`) : aucun sélecteur
-CSS fragile.
+Le dossier `packages/e2e/tests/` contient 35 fichiers de spécification couvrant le
+cœur du jeu (`core-loop`, `market-buy`, `market-sell`, `trade`, `decouverte`, `atelier`,
+`tableau`, `quetes`, `palmares`, `atlas`, `seo`…). Playwright définit quatre projets :
+`chromium` (par défaut), `pwa` (`pwa.spec.ts`, 8 cas d'installation et hors ligne),
+`Pixel 7` et `iPhone 13` (`mobile.spec.ts`). Les sélecteurs sont orientés utilisateur
+(`getByRole`, `getByLabel`) : aucun sélecteur CSS fragile.
 
 ## Inspecter la base de données
 
@@ -303,8 +313,14 @@ L'import **n'est pas exécuté au démarrage de l'API** : c'est un batch one-sho
 persistent dans le volume PostgreSQL `pgdata`. Aucun appel aux API gouvernementales n'a lieu au
 runtime.
 
-- `./scripts/bootstrap.sh` et `./dev.sh --fresh` lancent automatiquement un import
-  `--lite --if-empty` (Bretagne), donc **rien n'est réimporté** si le référentiel est déjà complet.
+- `./scripts/bootstrap.sh` lance l'**import national complet** (régions, départements,
+  communes, voies, blasons puis contours IGN), qui peut prendre plusieurs heures. Il est
+  rejouable : les tables de référence sont vidées avant rechargement. `SKIP_BAN=1` et
+  `SKIP_BLASONS=1` permettent de sauter les étapes longues ; un échec réseau est signalé
+  sans interrompre le démarrage.
+- `./dev.sh --fresh` repart d'une base vide, applique les migrations puis lance l'import
+  `--lite` (Bretagne, ~20 s), sans `--if-empty`. `./dev.sh` et `./dev.sh --no-build`
+  démarrent ou reconstruisent la pile sans toucher aux données.
 - Import national complet, une seule fois :
   `docker compose --profile tools run --rm dev bun run scripts/import/index.ts`
 - Import développement (Bretagne, ~20 s) :
@@ -354,8 +370,29 @@ packages/
   spec/               tests de spécification issus du GDD
   e2e/                parcours Playwright (banc Docker dédié)
 scripts/
-  import/             pipeline Open Data (Phase 3)
+  import/             pipeline d'import Open Data (voir scripts/import/README.md)
+  ci-check.ts         garde-fou local en six étapes
+  gate.sh             gate déterministe (sur-ensemble)
+  docs-index.ts       génération de .docs/INDEX.md
+  bootstrap.sh        amorçage complet + import national
+  prod-entrypoint.sh  point d'entrée du conteneur de production
+  backup*.sh          sauvegardes PostgreSQL
+  e2e/Caddyfile       terminaison TLS du banc Playwright
+.docs/                documentation de référence (commencer par .docs/INDEX.md)
 ```
+
+### Fonctionnalités clés
+
+- **Découverte sans compte** (`/decouverte`) : accessible hors session, elle crée une
+  session Better Auth anonyme et un premier ticket invité, avec un quota de deux tickets
+  sans charges et un TTL de 24 h. Les cartes obtenues sont réclamables après inscription
+  ou connexion (cookie HMAC HttpOnly de 72 h, transfert idempotent), puis l'invité est
+  supprimé. Migration `0037_guest_discovery` ; les bornes `GUEST_DISCOVERY_*` sont des
+  réglages en base, pas des variables d'environnement. Voir `.docs/03-active-task.md`.
+- **L'Atelier** (`/atelier`) : fonte des doublons de cartes. Règle, formule de score et
+  économie dans `.docs/11-atelier.md` et `.docs/01-architecture.md` §2.10.
+- **Le reste du cabinet** : collection, marché, tableaux, quêtes, succès, amis, palmarès,
+  archives, atlas géographique, dictionnaire, boutique, guichet, souhaits et compte.
 
 ### Design system
 
