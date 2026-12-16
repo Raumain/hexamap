@@ -9,7 +9,3 @@ Décrire le besoin et la référence GDD concernée.
 ## Vérifications
 
 - [ ] `bun run ci:check`
-
-## Issue liée
-
-Closes #
