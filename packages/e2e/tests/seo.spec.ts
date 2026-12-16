@@ -97,6 +97,10 @@ test('I-005 — le sitemap est servi par l’API de production, sur l’origine 
   expect(body).toContain('<loc>https://hexamap.test/</loc>');
   expect(body).not.toContain('/api/');
   expect(body).not.toContain('http://localhost');
+  expect(body).toContain('<loc>https://hexamap.test/communes/95101</loc>');
+  for (const path of ['/collection', '/tableaux', '/market/mine', '/guichet']) {
+    expect(body).not.toContain(`<loc>https://hexamap.test${path}</loc>`);
+  }
 
   const robots = await request.get('/robots.txt');
   expect(robots.status()).toBe(200);
@@ -200,5 +204,154 @@ test.describe('I-005 — le HTML servi porte ses métadonnées', () => {
     const html = await response.text();
     expect(html).toContain('name="robots" content="noindex, nofollow"');
     expect(html).not.toContain('name="robots" content="index, follow"');
+  });
+});
+
+// Les pages communes du SEO longue traîne : `/communes/:code`. Les communes
+// 95101 (avec chronique) et 95102 (sans) sont semées avant le démarrage par
+// `packages/e2e/fixtures/commune-seo-fixture.ts` (service `seed`).
+const COMMUNE_AVEC_CHRONIQUE = '95101';
+const COMMUNE_SANS_CHRONIQUE = '95102';
+const COMMUNE_TITLE = 'Commune SEO Chronique E2E — Département SEO E2E — Hexamap';
+const COMMUNE_DESCRIPTION =
+  'La commune de Commune SEO Chronique E2E : 12 345 habitants, département Département SEO E2E, région Région SEO E2E.';
+
+test.describe('I-005 — la page commune', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('le HTML servi porte titre, corps, Open Graph et canonique propres', async ({ request }) => {
+    const response = await request.get(`/communes/${COMMUNE_AVEC_CHRONIQUE}`);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+
+    expect(html.match(/<title\b[^>]*>[\s\S]*?<\/title>/gi) ?? []).toHaveLength(1);
+    expect(html).toContain(`<title>${COMMUNE_TITLE}</title>`);
+    expect(html.match(/<meta\b[^>]*name="description"/gi) ?? []).toHaveLength(1);
+    expect(html).toContain(`<meta name="description" content="${COMMUNE_DESCRIPTION}">`);
+
+    for (const [property, content] of [
+      ['og:title', COMMUNE_TITLE],
+      ['og:description', COMMUNE_DESCRIPTION],
+      ['og:url', `https://hexamap.test/communes/${COMMUNE_AVEC_CHRONIQUE}`],
+      ['og:image', 'https://hexamap.test/og/hexamap-1200x630.jpg'],
+    ] as const) {
+      expect(html.match(new RegExp(`property="${property}"`, 'g')) ?? []).toHaveLength(1);
+      expect(html).toContain(`property="${property}" content="${content}"`);
+    }
+
+    expect(html.match(/<link\b[^>]*rel="canonical"/gi) ?? []).toHaveLength(1);
+    expect(html).toContain(
+      `<link rel="canonical" href="https://hexamap.test/communes/${COMMUNE_AVEC_CHRONIQUE}">`,
+    );
+    expect(html).toContain('<meta name="robots" content="index, follow">');
+
+    // Le corps prérendu avant toute hydratation : nom, chiffres, chronique et
+    // crédit source, plus les liens internes.
+    expect(html).toContain('<div id="root">');
+    expect(html).toContain('Commune SEO Chronique E2E');
+    expect(html).toContain('12 345 habitants');
+    expect(html).toContain('Département SEO E2E (951)');
+    expect(html).toContain('Région SEO E2E (95)');
+    expect(html).toContain('La chronique du lieu');
+    expect(html).toContain('La commune SEO Chronique E2E est une fixture');
+    expect(html).toContain('CC BY-SA 4.0');
+    for (const href of ['/departements/951', '/regions/95', '/dictionnaire', '/atlas']) {
+      expect(html).toContain(`href="${href}"`);
+    }
+  });
+
+  test('une commune sans chronique garde un corps complet, sans bloc vide', async ({ request }) => {
+    const response = await request.get(`/communes/${COMMUNE_SANS_CHRONIQUE}`);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+
+    expect(html).toContain(
+      '<title>Commune SEO Sans Chronique E2E — Département SEO E2E — Hexamap</title>',
+    );
+    expect(html).toContain('Population : non renseignée');
+    expect(html).not.toContain('La chronique du lieu');
+    expect(html).not.toContain('Chronique du lieu');
+  });
+
+  test('une commune inconnue suit le repli des pages géo, jamais un 500', async ({ request }) => {
+    const response = await request.get('/communes/99999');
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('<title>Une commune — Hexamap</title>');
+
+    const api = await request.get('/api/v1/geo/communes/99999');
+    expect(api.status()).toBe(404);
+    const body = (await api.json()) as { code: string };
+    expect(body.code).toBe('COMMUNE_NOT_FOUND');
+  });
+
+  test('la page commune se lit à 390 px, liens internes fonctionnels', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/communes/${COMMUNE_AVEC_CHRONIQUE}`);
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Commune SEO Chronique E2E');
+    await expect(page).toHaveTitle(COMMUNE_TITLE);
+    const canonical = page.locator('link[rel="canonical"]');
+    await expect(canonical).toHaveCount(1);
+    await expect(canonical).toHaveAttribute(
+      'href',
+      `https://hexamap.test/communes/${COMMUNE_AVEC_CHRONIQUE}`,
+    );
+    await expect(page.getByRole('heading', { name: 'Chronique du lieu' })).toBeVisible();
+    await expect(page.getByText('12 345 habitants')).toBeVisible();
+
+    const links = page.getByRole('navigation', { name: 'Liens de la commune' });
+    for (const name of [
+      'Le département Département SEO E2E',
+      'La région Région SEO E2E',
+      'Le dictionnaire des lieux',
+      'L’Atlas',
+      'Découvrir Hexamap',
+    ]) {
+      await expect(links.getByRole('link', { name })).toBeVisible();
+    }
+
+    // Cibles tactiles de 44 px et aucun débordement horizontal à 390 px.
+    const heights = await links
+      .getByRole('link')
+      .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+    for (const height of heights) {
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow, 'La page ne doit pas déborder horizontalement').toBe(false);
+
+    await links.getByRole('link', { name: 'Le département Département SEO E2E' }).click();
+    await expect(page).toHaveURL(/\/departements\/951$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Département SEO E2E');
+
+    await page.goto(`/communes/${COMMUNE_AVEC_CHRONIQUE}`);
+    await page
+      .getByRole('navigation', { name: 'Liens de la commune' })
+      .getByRole('link', { name: 'La région Région SEO E2E' })
+      .click();
+    await expect(page).toHaveURL(/\/regions\/95$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Région SEO E2E');
+
+    await page.goto(`/communes/${COMMUNE_AVEC_CHRONIQUE}`);
+    await page
+      .getByRole('navigation', { name: 'Liens de la commune' })
+      .getByRole('link', { name: 'Découvrir Hexamap' })
+      .click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  test('une commune inconnue affiche l’état introuvable sans erreur serveur', async ({ page }) => {
+    const response = await page.goto('/communes/99999');
+    expect(response?.status() ?? 0).toBeLessThan(500);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Cette commune n’existe pas dans le référentiel.',
+    );
+    await expect(page.getByRole('link', { name: 'Toutes les régions' })).toBeVisible();
   });
 });

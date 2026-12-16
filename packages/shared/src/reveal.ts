@@ -8,7 +8,7 @@ import type { Rarity } from './rarity';
  * jouer ou non le retour sonore.
  */
 
-/** Clé locale de la préférence « Retour sonore des révélations ». */
+/** Clé locale de la préférence « Jouer un son lors des révélations ». */
 export const REVEAL_SOUND_STORAGE_KEY = 'hexamap.reveal-sound';
 
 /** Classe commune à toute entrée de case révélée. */

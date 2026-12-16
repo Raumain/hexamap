@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SEO_PAGES, seoPageForPath, sitemapPaths } from '@hexamap/shared';
+import { SEO_COMMUNE_LIMIT, SEO_PAGES, seoPageForPath, sitemapPaths } from '@hexamap/shared';
 
 // I-005 — la table des métadonnées partagée (`packages/shared/src/seo-meta.ts`).
 // Module pur : aucune base, aucun `process.env`. Elle verrouille la forme des
@@ -43,6 +43,23 @@ describe('I-005 — la table SEO partagée', () => {
 
   it('un chemin inconnu ne rend aucun descripteur', () => {
     expect(seoPageForPath('/inexistant')).toBeNull();
+  });
+
+  it('reconnaît une page commune avec un descripteur de repli propre', () => {
+    expect(SEO_COMMUNE_LIMIT).toBe(500);
+
+    for (const path of ['/communes/99001', '/communes/2A004']) {
+      const page = seoPageForPath(path);
+      expect(page, path).not.toBeNull();
+      expect(page?.path).toBe('/communes/:code');
+      expect(page?.indexable).toBe(true);
+      expect(page?.title.trim().length).toBeGreaterThan(0);
+      expect(page?.title.length).toBeLessThanOrEqual(60);
+      expect(page?.description.length).toBeGreaterThanOrEqual(50);
+      expect(page?.description.length).toBeLessThanOrEqual(160);
+    }
+    // Une URL de commune n'est jamais un chemin fixe du sitemap.
+    expect(sitemapPaths().some((path) => path.startsWith('/communes'))).toBe(false);
   });
 
   it('le sitemap ne contient que des pages indexables fixes', () => {

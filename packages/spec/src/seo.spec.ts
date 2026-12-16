@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
+import { resetSeoBodyCache } from '@hexamap/api/lib/seo-body';
+import {
+  geoSeoPage,
+  resetGeoSeoCache,
+  setGeoSeoLimit,
+  setGeoSeoSource,
+} from '@hexamap/api/services/geo-seo';
 import { createDb, runMigrations } from '@hexamap/db';
+import { SEO_COMMUNE_LIMIT } from '@hexamap/shared';
 
 // Le sitemap est construit depuis le contenu public **réel** : il faut donc une
 // base, trois comptes et leurs réglages de vitrine. Même patron que
@@ -23,6 +31,12 @@ const defaultId = `${prefix}-default`;
 const emptyId = `${prefix}-empty`;
 const bioId = `${prefix}-bio`;
 const createdUserIds = [publicId, privateId, defaultId, emptyId, bioId];
+
+// Fixtures géographiques de la phase 4 : préfixe `96` propre à ce fichier pour
+// ne jamais croiser les fixtures des specs voisines qui tournent en parallèle.
+const COMMUNE_REGION = '96';
+const COMMUNE_DEPARTEMENT = '96';
+const COMMUNE_CODES = ['96001', '96002', '96003'];
 
 // L'origine canonique vient de `PUBLIC_ORIGIN` : la spécification ne la réécrit
 // jamais, sans quoi elle prouverait une valeur que la production n'utilise pas.
@@ -88,6 +102,61 @@ async function seedCards(): Promise<void> {
     .execute();
 }
 
+/** Trois communes du sitemap, préfixées `96`, avec des populations décroissantes. */
+async function seedCommunes(): Promise<void> {
+  await db.deleteFrom('ref_communes').where('code_insee', 'in', COMMUNE_CODES).execute();
+  await db.deleteFrom('ref_departements').where('code', '=', COMMUNE_DEPARTEMENT).execute();
+  await db.deleteFrom('ref_regions').where('code', '=', COMMUNE_REGION).execute();
+
+  await db
+    .insertInto('ref_regions')
+    .values({ code: COMMUNE_REGION, nom: 'Région Sitemap' })
+    .execute();
+  await db
+    .insertInto('ref_departements')
+    .values({
+      code: COMMUNE_DEPARTEMENT,
+      nom: 'Département Sitemap',
+      code_region: COMMUNE_REGION,
+      population: 4_500,
+    })
+    .execute();
+  await db
+    .insertInto('ref_communes')
+    .values([
+      {
+        code_insee: '96001',
+        nom: 'Commune Sitemap Un',
+        code_departement: COMMUNE_DEPARTEMENT,
+        code_region: COMMUNE_REGION,
+        population: 3_000,
+        rarete: 'RARE',
+        score_base: 1_600,
+      },
+      {
+        code_insee: '96002',
+        nom: 'Commune Sitemap Deux',
+        code_departement: COMMUNE_DEPARTEMENT,
+        code_region: COMMUNE_REGION,
+        population: 1_000,
+        rarete: 'COMMUNE',
+        score_base: 1_000,
+      },
+      {
+        code_insee: '96003',
+        nom: 'Commune Sitemap Trois',
+        code_departement: COMMUNE_DEPARTEMENT,
+        code_region: COMMUNE_REGION,
+        population: 500,
+        rarete: 'COMMUNE',
+        score_base: 900,
+      },
+    ])
+    .execute();
+  resetSeoBodyCache();
+  resetGeoSeoCache();
+}
+
 describe('I-005 — le fond SEO servi par l’API', () => {
   beforeAll(async () => {
     await runMigrations(db);
@@ -98,6 +167,7 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     await seedUser(bioId, `Bio${prefix}`);
     await seedProfiles();
     await seedCards();
+    await seedCommunes();
   });
 
   afterAll(async () => {
@@ -108,6 +178,11 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     // l'ordre explicite garde le nettoyage lisible.
     await db.deleteFrom('user_profiles').where('user_id', 'in', createdUserIds).execute();
     await db.deleteFrom('user').where('id', 'in', createdUserIds).execute();
+    await db.deleteFrom('ref_communes').where('code_insee', 'in', COMMUNE_CODES).execute();
+    await db.deleteFrom('ref_departements').where('code', '=', COMMUNE_DEPARTEMENT).execute();
+    await db.deleteFrom('ref_regions').where('code', '=', COMMUNE_REGION).execute();
+    resetSeoBodyCache();
+    resetGeoSeoCache();
   });
 
   it('sert un robots.txt qui renvoie au sitemap absolu', async () => {
@@ -238,6 +313,122 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     // faire, et une entrée de ce type ferait crawler des réponses JSON.
     expect(body).not.toContain('/api/');
     expect(body).not.toContain('/blasons/');
+  });
+
+  it('ajoute les communes éligibles au sitemap', async () => {
+    const body = await (await request('/sitemap.xml')).text();
+
+    for (const code of COMMUNE_CODES) {
+      expect(body).toContain(`<loc>${origin}/communes/${code}</loc>`);
+    }
+    expect(body).not.toMatch(/\/communes\/\d+<\/loc><lastmod>/);
+  });
+
+  it('n’expose que l’échantillon de communes reconnu, jamais une hors échantillon', async () => {
+    resetGeoSeoCache();
+    const restore = setGeoSeoSource({
+      listCommuneSeo: async () => [
+        {
+          code: '96001',
+          nom: 'Commune Sitemap Un',
+          population: 3_000,
+          rarity: 'RARE',
+          codeDepartement: COMMUNE_DEPARTEMENT,
+          nomDepartement: 'Département Sitemap',
+          codeRegion: COMMUNE_REGION,
+          nomRegion: 'Région Sitemap',
+        },
+      ],
+    });
+
+    try {
+      const body = await (await request('/sitemap.xml')).text();
+
+      expect(body).toContain(`<loc>${origin}/communes/96001</loc>`);
+      expect(body).not.toContain(`<loc>${origin}/communes/96002</loc>`);
+      expect(body).not.toContain(`<loc>${origin}/communes/96003</loc>`);
+      // Les pages géographiques existantes restent annoncées.
+      expect(body).toContain(`<loc>${origin}/regions/${COMMUNE_REGION}</loc>`);
+      expect(body).toContain(`<loc>${origin}/departements/${COMMUNE_DEPARTEMENT}</loc>`);
+    } finally {
+      restore();
+      resetGeoSeoCache();
+    }
+  });
+
+  it('borne l’appel des communes à SEO_COMMUNE_LIMIT et permet une limite réduite', async () => {
+    resetGeoSeoCache();
+    const seen: number[] = [];
+    const restore = setGeoSeoSource({
+      listCommuneSeo: async (_exec, limit) => {
+        seen.push(limit ?? -1);
+        return [];
+      },
+    });
+    const restoreLimit = setGeoSeoLimit(1);
+
+    try {
+      await geoSeoPage('/communes/96001');
+      expect(seen).toContain(1);
+
+      restoreLimit();
+      resetGeoSeoCache();
+      seen.length = 0;
+      await geoSeoPage('/communes/96001');
+      expect(seen).toContain(SEO_COMMUNE_LIMIT);
+    } finally {
+      restoreLimit();
+      restore();
+      resetGeoSeoCache();
+    }
+  });
+
+  it('dégrade le sitemap sans les communes quand leur lecture échoue', async () => {
+    resetGeoSeoCache();
+    const restore = setGeoSeoSource({
+      listCommuneSeo: async () => {
+        throw new Error('lecture des communes simulée');
+      },
+    });
+    const warnings: string[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map(String).join(' '));
+    };
+
+    try {
+      const response = await request('/sitemap.xml');
+      expect(response.status).toBe(200);
+      const body = await response.text();
+
+      expect(body).toContain(`<loc>${origin}/</loc>`);
+      expect(body).toContain(`<loc>${origin}/regions/${COMMUNE_REGION}</loc>`);
+      expect(body).not.toContain(`<loc>${origin}/communes/96001</loc>`);
+      expect(body.trimEnd()).toEndWith('</urlset>');
+      expect(warnings.some((message) => message.includes('sitemap sans les pages communes'))).toBe(
+        true,
+      );
+    } finally {
+      console.warn = originalWarn;
+      restore();
+      resetGeoSeoCache();
+    }
+  });
+
+  it('borne le sitemap à 50 000 URL', async () => {
+    const body = await (await request('/sitemap.xml')).text();
+    const count = body.match(/<url>/g)?.length ?? 0;
+
+    expect(count).toBeLessThanOrEqual(50_000);
+    expect(body.trimEnd()).toEndWith('</urlset>');
+  });
+
+  it('n’expose aucune salle privée ni route inconnue dans le sitemap', async () => {
+    const body = await (await request('/sitemap.xml')).text();
+
+    for (const path of ['/tableaux', '/market/mine', '/guichet', '/route-inconnue']) {
+      expect(body, path).not.toContain(`<loc>${origin}${path}</loc>`);
+    }
   });
 
   it('I-005 — toutes les vitrines fermées : le sitemap reste valide', async () => {

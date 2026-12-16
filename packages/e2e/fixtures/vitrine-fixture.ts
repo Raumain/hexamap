@@ -28,6 +28,18 @@ import { createDb } from '../../db/src/index';
 /** Nom porté par les deux lignes : c'est la clé d'idempotence du nettoyage. */
 export const VITRINE_TABLEAU_NAME = 'Vitrine E2E';
 
+/**
+ * Médailles technique semée sur la vitrine du compte principal : elle vérifie
+ * que la page n'affiche plus de clé brute (`SCRATCH_TICKETS_1000`), sans
+ * dépendre d'un déblocage réel du compte de démonstration.
+ */
+export const VITRINE_ACHIEVEMENT_KEY = 'SCRATCH_TICKETS_1000';
+
+/** Badge de concours semé sur la vitrine du compte principal. */
+export const VITRINE_BADGE_PERIOD_KIND = 'DAY' as const;
+export const VITRINE_BADGE_PERIOD_LABEL = '1999-01-01';
+export const VITRINE_BADGE_DISPLAY_LABEL = '01/01/1999';
+
 /** Géographie du combo semé par `ensureComboCards` (`global-setup.ts`). */
 const REGION_CODE = 'E2E-R1';
 const DEPARTEMENT_CODE = 'E2E-D1';
@@ -123,6 +135,29 @@ export async function ensureVitrineTableaux(): Promise<VitrineFixture> {
       `[e2e] Tableau troué de la Vitrine prêt pour ${secondUserId} : commune seule, 3 emplacements vides.`,
     );
 
+    // La vitrine publique ne doit plus exposer les clés techniques des
+    // médailles, mais elle garde les badges de concours nommés. La médaille
+    // technique et le badge (sans source, pour ne pas badger une planche) sont
+    // posés sur le compte principal et retirés avec les tableaux.
+    await db
+      .insertInto('user_achievements')
+      .values({ user_id: primaryUserId, achievement_key: VITRINE_ACHIEVEMENT_KEY })
+      .onConflict((oc) => oc.columns(['user_id', 'achievement_key']).doNothing())
+      .execute();
+
+    await db
+      .insertInto('user_badges')
+      .values({
+        user_id: primaryUserId,
+        period_kind: VITRINE_BADGE_PERIOD_KIND,
+        period_label: VITRINE_BADGE_PERIOD_LABEL,
+        badge_key: 'OR',
+        source_tableau_id: null,
+        source_card_id: null,
+      })
+      .onConflict((oc) => oc.columns(['user_id', 'period_kind', 'period_label']).doNothing())
+      .execute();
+
     return { primaryUserId, secondUserId };
   } finally {
     await db.destroy();
@@ -163,6 +198,19 @@ async function deleteVitrineRows(db: Db, userIds: string[]): Promise<void> {
     .deleteFrom('tableaux')
     .where('user_id', 'in', userIds)
     .where('name', '=', VITRINE_TABLEAU_NAME)
+    .execute();
+
+  await db
+    .deleteFrom('user_achievements')
+    .where('user_id', 'in', userIds)
+    .where('achievement_key', '=', VITRINE_ACHIEVEMENT_KEY)
+    .execute();
+
+  await db
+    .deleteFrom('user_badges')
+    .where('user_id', 'in', userIds)
+    .where('period_kind', '=', VITRINE_BADGE_PERIOD_KIND)
+    .where('period_label', '=', VITRINE_BADGE_PERIOD_LABEL)
     .execute();
 }
 

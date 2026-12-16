@@ -1,4 +1,5 @@
 import {
+  communeSeoBody,
   departementSeoBody,
   regionSeoBody,
   regionsIndexSeoBody,
@@ -6,8 +7,10 @@ import {
   type SeoBodyModel,
   staticSeoBody,
 } from '@hexamap/shared';
+import { db } from '../db';
 import { loadChronique } from '../services/chronique';
-import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { listRegions, loadCommuneSeo, loadDepartment, loadRegion } from '../services/geo';
+import { geoSeoPage } from '../services/geo-seo';
 
 /**
  * Le corps prérendu d'une page publique : `staticSeoBody` décide pour les pages
@@ -25,14 +28,17 @@ import { listRegions, loadDepartment, loadRegion } from '../services/geo';
  */
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-// 119 pages géographiques + l'index + une marge ; au-delà, on évince l'entrée la
-// plus ancienne. Un cache non borné sur une URL paramétrable est une fuite.
+// 119 pages géographiques + les 500 communes éligibles + une marge ; au-delà,
+// on évince l'entrée la plus ancienne. Un cache non borné sur une URL
+// paramétrable est une fuite.
 const CACHE_MAX_ENTRIES = 140;
 
 const REGION_PATH = /^\/regions\/([^/]+)$/;
 const DEPARTEMENT_PATH = /^\/departements\/([^/]+)$/;
+const COMMUNE_PATH = /^\/communes\/([^/]+)$/;
 const REGION_CODE = /^[0-9]{2}$/;
 const DEPARTEMENT_CODE = /^([0-9]{2}|2A|2B)$/;
+const COMMUNE_CODE = /^(?:\d{5}|2[AB]\d{3})$/;
 
 interface CachedBody {
   at: number;
@@ -74,7 +80,13 @@ function totalCommunes(byRarity: Array<{ count: number }>): number {
  * sans toucher au reste : la spec de dégradation remplace une seule d'entre
  * elles, et `resolveSeoBody` doit rendre `null` sans lever.
  */
-const source = { listRegions, loadRegion, loadDepartment, loadChronique };
+const source = {
+  listRegions,
+  loadRegion,
+  loadDepartment,
+  loadCommuneSeo: (code: string) => loadCommuneSeo(db, code),
+  loadChronique,
+};
 
 type GeoSeoSource = typeof source;
 
@@ -129,7 +141,33 @@ async function geoModel(pathname: string): Promise<SeoBodyModel | null> {
     });
   }
 
+  const commune = COMMUNE_PATH.exec(pathname);
+  if (commune !== null) {
+    return communeGeoModel(pathname, decodeURIComponent(commune[1] ?? ''));
+  }
+
   return null;
+}
+
+async function communeGeoModel(pathname: string, code: string): Promise<SeoBodyModel | null> {
+  if (!COMMUNE_CODE.test(code)) return null;
+  // Seules les communes de l'échantillon reconnu existent pour le SEO, comme
+  // pour le `<head>` : hors échantillon, le corps reste vide comme une page
+  // géographique absente.
+  if ((await geoSeoPage(pathname)) === null) return null;
+  const detail = await source.loadCommuneSeo(code);
+  if (detail === null) return null;
+  return communeSeoBody({
+    code: detail.code,
+    nom: detail.nom,
+    population: detail.population,
+    rarete: detail.rarity,
+    codeDepartement: detail.codeDepartement,
+    nomDepartement: detail.nomDepartement,
+    codeRegion: detail.codeRegion,
+    nomRegion: detail.nomRegion,
+    chronique: detail.chronique,
+  });
 }
 
 /**

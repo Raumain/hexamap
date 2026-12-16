@@ -1,5 +1,5 @@
 import type { PalmaresBadgeKey, PalmaresPeriodKind } from '@hexamap/shared';
-import { PALMARES_BADGE_LABELS } from '@hexamap/shared';
+import { PALMARES_BADGE_LABELS, PROFILE_FRAMES } from '@hexamap/shared';
 import { SESSION } from './session';
 
 export const PLAYER_PROFILE = {
@@ -13,8 +13,6 @@ export const PLAYER_PROFILE = {
   completenessTitle: 'Complétude',
   bestTableauTitle: 'Meilleur tableau',
   bestTableauEmpty: 'Aucun tableau composé.',
-  medalsTitle: 'Médailles',
-  medalsEmpty: 'Aucune médaille obtenue.',
   badgesTitle: 'Badges de concours',
   badgesEmpty: 'Aucun badge de concours.',
   listingsLabel: 'Annonces ouvertes',
@@ -28,7 +26,16 @@ export const PLAYER_PROFILE = {
   pts: 'pts',
   bestTableauCardsLabel: 'Les quatre planches',
   bestTableauSlotEmpty: 'Emplacement vide',
+  frameLabel: 'Cadre',
+  pinnedCardsTitle: 'Cartes épinglées',
+  pinnedCardsAriaLabel: 'Cartes épinglées sur la vitrine',
 } as const;
+
+/** Le nom écrit du cadre : la couleur seule ne le porte jamais. */
+export function profileFrameLabel(key: string): string {
+  const frame = PROFILE_FRAMES.find((candidate) => candidate.key === key);
+  return frame?.label ?? key;
+}
 
 export function bestTableauLinksLabel(links: number): string {
   if (links <= 0) return 'Aucun lien d’alignement';

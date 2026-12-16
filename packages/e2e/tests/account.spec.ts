@@ -483,4 +483,59 @@ test.describe('Le registre, session ouverte', () => {
     // 5. Aucune erreur console, aucune exception de page sur tout le parcours.
     expect(consoleErrors, `erreurs console : ${consoleErrors.join(' | ')}`).toHaveLength(0);
   });
+
+  test('compte — le réglage sonore porte un nom clair, s’explique et persiste', async ({
+    page,
+  }) => {
+    const REVEAL_SOUND_KEY = 'hexamap.reveal-sound';
+    await page.goto('/compte', { waitUntil: 'domcontentloaded' });
+
+    const initialStored = await page.evaluate(
+      (key) => window.localStorage.getItem(key),
+      REVEAL_SOUND_KEY,
+    );
+
+    try {
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Son des révélations' }),
+      ).toBeVisible();
+      await expect(page.getByText('Préférences d’affichage')).toHaveCount(0);
+
+      const toggle = page.getByRole('checkbox', {
+        name: 'Jouer un son lors des révélations',
+      });
+      await expect(toggle).toBeVisible();
+      await expect(toggle).toHaveAccessibleDescription(
+        /Un court son accompagne l’ouverture d’un ticket ou d’une Pépite\. Désactivé par défaut\./,
+      );
+
+      const label = page.locator('label').filter({ hasText: 'Jouer un son lors des révélations' });
+      const box = await label.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      const initialChecked = await toggle.isChecked();
+      await toggle.click();
+      await expect(toggle).toBeChecked({ checked: !initialChecked });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+
+      const reloaded = page.getByRole('checkbox', {
+        name: 'Jouer un son lors des révélations',
+      });
+      await expect(reloaded).toBeChecked({ checked: !initialChecked });
+    } finally {
+      await page.evaluate(
+        ([key, value]) => {
+          if (value === null) window.localStorage.removeItem(key);
+          else window.localStorage.setItem(key, value);
+        },
+        [REVEAL_SOUND_KEY, initialStored] as const,
+      );
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      const restored = page.getByRole('checkbox', {
+        name: 'Jouer un son lors des révélations',
+      });
+      await expect(restored).toBeChecked({ checked: initialStored === 'true' });
+    }
+  });
 });

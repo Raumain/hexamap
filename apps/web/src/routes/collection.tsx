@@ -3,8 +3,6 @@ import {
   type DisplayCategory,
   type ExemplaireGroup,
   groupExemplaires,
-  RARITY,
-  RARITY_LABELS,
 } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -28,6 +26,10 @@ import {
 } from '@tanstack/react-table';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CollectionFiltersChange,
+  CollectionFiltersPanel,
+} from '../components/collection/collection-filters';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
 import { RarityBadge } from '../components/ui/rarity-badge';
@@ -49,8 +51,6 @@ import {
   collectionQueryOptions,
 } from '../lib/collection';
 import {
-  COLLECTION_CATEGORIES,
-  type CollectionFilters,
   type CollectionSearchWire,
   EMPTY_COLLECTION_FILTERS,
   filterCollectionCards,
@@ -236,32 +236,9 @@ const inputClass =
 const outlineButtonClass =
   'inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
-const legendClass = 'font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60';
-
-const fieldsetClass = 'm-0 border-0 p-0';
-
-const chipClass =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150';
-
 const atelierLinkClass =
   'inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
 const EMPTY_ITEMS: CollectionCard[] = [];
-
-type CommitFilters = (next: CollectionFilters, options: { replace: boolean }) => void;
-
-// L'ordre exposé reste celui du domaine (`CATEGORY` / `RARITY`), pas celui des clics.
-function toggled<T>(values: readonly T[], value: T, domain: readonly T[]): T[] {
-  const next = values.includes(value)
-    ? values.filter((entry) => entry !== value)
-    : [...values, value];
-  return domain.filter((entry) => next.includes(entry));
-}
-
-function chipStateClass(active: boolean): string {
-  return active
-    ? 'border-brass bg-brass/10 text-brass'
-    : 'border-veil text-vellum/65 hover:border-brass/50 hover:text-vellum';
-}
 
 export const Route = createFileRoute('/collection')({
   validateSearch: (search: Record<string, unknown>) => parseCollectionWire(search),
@@ -322,7 +299,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
   const visible = useMemo(() => filterCollectionCards(items, filters), [items, filters]);
   const groups = useMemo(() => groupExemplaires(visible), [visible]);
 
-  const commitFilters = useCallback<CommitFilters>(
+  const commitFilters = useCallback<CollectionFiltersChange>(
     (next, options) => {
       navigate({
         to: '/collection',
@@ -419,7 +396,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
           <CollectionFiltersPanel
             filters={filters}
             isDesktop={isDesktop}
-            onCommit={commitFilters}
+            onChange={commitFilters}
           />
           {visible.length === 0 ? (
             <div className="border-y border-veil px-4 py-16 text-center">
@@ -442,140 +419,6 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-interface CollectionFiltersPanelProps {
-  filters: CollectionFilters;
-  isDesktop: boolean;
-  onCommit: CommitFilters;
-}
-
-function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFiltersPanelProps) {
-  const [pending, setPending] = useState(filters.q);
-  // Ce que nous avons nous-mêmes écrit dans l'URL : réaligner la saisie sur tout `q`
-  // validé écraserait une frappe tapée pendant la fenêtre entre le minuteur et
-  // l'atterrissage de la navigation. Seule une valeur venue d'ailleurs (retour arrière)
-  // réécrit donc le champ.
-  const lastEmitted = useRef(filters.q);
-
-  // Le retour arrière réécrit l'URL sous la saisie : la saisie s'y réaligne, sauf si
-  // l'URL porte précisément le `q` que nous venons d'émettre.
-  useEffect(() => {
-    if (filters.q !== lastEmitted.current) {
-      lastEmitted.current = filters.q;
-      setPending(filters.q);
-    }
-  }, [filters.q]);
-
-  // Anti-ré-bond : la frappe ne remplace l'URL qu'après 250 ms, et sans historique.
-  useEffect(() => {
-    if (pending === filters.q) return;
-    const timer = window.setTimeout(() => {
-      lastEmitted.current = pending;
-      onCommit({ ...filters, q: pending }, { replace: true });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [pending, filters, onCommit]);
-
-  return (
-    <div className="space-y-3">
-      <details open={isDesktop} className="rounded-sheet border border-veil bg-cabinet-raised">
-        <summary className="cursor-pointer px-4 py-3 font-mono text-[10px] uppercase tracking-[0.18em] text-brass md:px-5">
-          {COLLECTION_FILTERS.summary}
-        </summary>
-        <div className="space-y-5 px-4 pb-4 md:px-5 md:pb-5">
-          <fieldset className={fieldsetClass}>
-            <legend className={legendClass}>{COLLECTION_FILTERS.categorie}</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                aria-pressed={filters.categorie.length === 0}
-                onClick={() => onCommit({ ...filters, categorie: [] }, { replace: false })}
-                className={`${chipClass} ${chipStateClass(filters.categorie.length === 0)}`}
-              >
-                {COLLECTION.allValues}
-              </button>
-              {COLLECTION_CATEGORIES.map((categorie) => {
-                const active = filters.categorie.includes(categorie);
-                return (
-                  <button
-                    key={categorie}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() =>
-                      onCommit(
-                        {
-                          ...filters,
-                          categorie: toggled(filters.categorie, categorie, COLLECTION_CATEGORIES),
-                        },
-                        { replace: false },
-                      )
-                    }
-                    className={`${chipClass} ${chipStateClass(active)}`}
-                  >
-                    {categoryLabelOf(categorie)}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <fieldset className={fieldsetClass}>
-            <legend className={legendClass}>{COLLECTION_FILTERS.rarete}</legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {RARITY.map((rarete) => {
-                const active = filters.rarete.includes(rarete);
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: le palier de rareté est un bouton bascule, pas une case de formulaire — le contrat expose `aria-checked` sur `<button role="checkbox">`.
-                  <button
-                    key={rarete}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={active}
-                    onClick={() =>
-                      onCommit(
-                        { ...filters, rarete: toggled(filters.rarete, rarete, RARITY) },
-                        { replace: false },
-                      )
-                    }
-                    className={`${chipClass} ${chipStateClass(active)}`}
-                  >
-                    <span aria-hidden="true">{active ? '☑' : '☐'}</span>
-                    {RARITY_LABELS[rarete]}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <fieldset className={fieldsetClass}>
-            <legend className={legendClass}>{COLLECTION_FILTERS.recherche}</legend>
-            <label htmlFor="collection-filter-search" className="sr-only">
-              {COLLECTION_FILTERS.recherche}
-            </label>
-            <input
-              id="collection-filter-search"
-              type="search"
-              value={pending}
-              placeholder={COLLECTION_FILTERS.recherchePlaceholder}
-              onChange={(event) => setPending(event.target.value)}
-              className={`${inputClass} mt-2 w-full md:max-w-sm`}
-            />
-          </fieldset>
-
-          <div className="flex justify-end border-t border-veil pt-4">
-            <button
-              type="button"
-              onClick={() => onCommit(EMPTY_COLLECTION_FILTERS, { replace: false })}
-              className={outlineButtonClass}
-            >
-              {COLLECTION_FILTERS.reset}
-            </button>
-          </div>
-        </div>
-      </details>
     </div>
   );
 }

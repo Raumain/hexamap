@@ -17,6 +17,9 @@ export const BRAND_DESCRIPTION =
 
 export const DEFAULT_OG_IMAGE_PATH = '/og/hexamap-1200x630.jpg';
 
+/** Nombre maximal de pages communes reconnues et annoncées dans le sitemap. */
+export const SEO_COMMUNE_LIMIT = 500;
+
 export interface SeoPageMeta {
   /** Chemin exact (`/rarete`), préfixe terminé par `/` (`/card/`), ou modèle (`/players/:id`). */
   path: string;
@@ -237,6 +240,14 @@ const DEPARTEMENT_PAGE: SeoPageMeta = {
   indexable: true,
 };
 
+const COMMUNE_PAGE: SeoPageMeta = {
+  path: '/communes/:code',
+  title: 'Une commune — Hexamap',
+  description:
+    'Une commune de France : sa population, sa rareté, sa région, son département et sa chronique.',
+  indexable: true,
+};
+
 const PLAYER_PAGE: SeoPageMeta = {
   path: '/players/:id',
   title: 'La Vitrine — Hexamap',
@@ -261,6 +272,7 @@ export function seoPageForPath(pathname: string): SeoPageMeta | null {
 
   if (pathname.startsWith('/regions/')) return REGION_PAGE;
   if (pathname.startsWith('/departements/')) return DEPARTEMENT_PAGE;
+  if (pathname.startsWith('/communes/')) return COMMUNE_PAGE;
 
   const exact = SEO_PAGES.find((page) => page.path === pathname);
   if (exact !== undefined) {

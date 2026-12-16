@@ -13,6 +13,8 @@ type SalonPath =
   | '/defis'
   | '/cercles'
   | '/patrimoine'
+  | '/passeport'
+  | '/albums'
   | '/souhaits'
   | '/market'
   | '/market/mine'
@@ -99,6 +101,18 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     label: 'Le Patrimoine',
     short: 'Patrimoine',
     glyph: 'M4 21h16M6 21V10l6-5 6 5v11M9 21v-6h6v6M4 10h16',
+  },
+  {
+    to: '/passeport',
+    label: 'Mon Passeport',
+    short: 'Passeport',
+    glyph: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 8h6v8H9zM9 11h6',
+  },
+  {
+    to: '/albums',
+    label: 'Mes Albums',
+    short: 'Albums',
+    glyph: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 4v13M9 8h6M9 12h6',
   },
   {
     to: '/souhaits',
@@ -203,6 +217,8 @@ const SALON_TITLES: Record<string, string> = {
   '/defis': 'Les Défis',
   '/cercles': 'Les Cercles',
   '/patrimoine': 'Le Patrimoine',
+  '/passeport': 'Mon Passeport',
+  '/albums': 'Mes Albums',
   '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',
   '/market/mine': 'Mes Offres',
