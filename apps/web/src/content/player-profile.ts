@@ -1,5 +1,5 @@
 import type { PalmaresBadgeKey, PalmaresPeriodKind } from '@hexamap/shared';
-import { PALMARES_BADGE_LABELS, PROFILE_FRAMES } from '@hexamap/shared';
+import { PALMARES_BADGE_LABELS } from '@hexamap/shared';
 import { SESSION } from './session';
 
 export const PLAYER_PROFILE = {
@@ -8,6 +8,7 @@ export const PLAYER_PROFILE = {
   loading: 'Chargement de la vitrine…',
   loadingSession: SESSION.loading,
   retry: 'Réessayer',
+  identityCardLabel: 'Carte d’identité',
   memberSinceLabel: 'Membre depuis',
   cardsLabel: 'Planches',
   completenessTitle: 'Complétude',
@@ -26,16 +27,11 @@ export const PLAYER_PROFILE = {
   pts: 'pts',
   bestTableauCardsLabel: 'Les quatre planches',
   bestTableauSlotEmpty: 'Emplacement vide',
-  frameLabel: 'Cadre',
+  cardsOwnedLabel: 'Cartes possédées',
+  goldBadgesLabel: 'Badges d’or',
   pinnedCardsTitle: 'Cartes épinglées',
   pinnedCardsAriaLabel: 'Cartes épinglées sur la vitrine',
 } as const;
-
-/** Le nom écrit du cadre : la couleur seule ne le porte jamais. */
-export function profileFrameLabel(key: string): string {
-  const frame = PROFILE_FRAMES.find((candidate) => candidate.key === key);
-  return frame?.label ?? key;
-}
 
 export function bestTableauLinksLabel(links: number): string {
   if (links <= 0) return 'Aucun lien d’alignement';
@@ -48,6 +44,11 @@ export const BADGE_METAL_ORDER: readonly PalmaresBadgeKey[] = ['OR', 'ARGENT', '
 /** Le nom du métal, écrit : un badge ne se lit jamais à la couleur seule. */
 export function badgeMetalLabel(key: PalmaresBadgeKey): string {
   return PALMARES_BADGE_LABELS[key];
+}
+
+/** Nombre de badges de concours du plus haut métal : même clé que `BADGE_METAL_ORDER`. */
+export function goldBadgeCount(badges: readonly { key: PalmaresBadgeKey }[]): number {
+  return badges.filter((badge) => badge.key === 'OR').length;
 }
 
 export function badgeKindLabel(kind: PalmaresPeriodKind): string {

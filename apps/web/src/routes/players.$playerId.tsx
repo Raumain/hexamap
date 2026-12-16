@@ -12,8 +12,8 @@ import {
   BADGE_METAL_ORDER,
   badgeMetalLabel,
   bestTableauLinksLabel,
+  goldBadgeCount,
   PLAYER_PROFILE,
-  profileFrameLabel,
 } from '../content/player-profile';
 import { CATEGORY_LABELS } from '../content/tickets';
 import {
@@ -125,37 +125,49 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           <button
             type="button"
             onClick={() => router.history.back()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             <span aria-hidden="true">←</span> {PLAYER_PROFILE.back}
           </button>
         </div>
 
-        <div
-          className={`mt-3 min-w-0 ${player.frame ? 'profile-frame p-4 md:p-6' : ''}`}
+        <fieldset
+          className="profile-card profile-frame mt-4 min-w-0 p-5 md:p-6"
+          data-profile-card
           data-frame={player.frame ?? undefined}
+          aria-label={PLAYER_PROFILE.identityCardLabel}
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-              {player.displayName}
-            </h1>
-            {player.title ? <ProfileTitle title={player.title} /> : null}
+          <div className="profile-card-layout">
+            <span className="profile-card-crest" aria-hidden="true">
+              {profileInitial(player.displayName)}
+            </span>
+            <div className="profile-card-identity">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="min-w-0 break-words font-display text-3xl font-semibold tracking-tight text-vellum sm:text-4xl md:text-5xl">
+                  {player.displayName}
+                </h1>
+                {player.title ? <ProfileTitle title={player.title} /> : null}
+              </div>
+              <div className="brass-rule mt-5 w-24" />
+              <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
+                {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}
+              </p>
+              <PlayerStats
+                cardsOwned={player.cardsOwned}
+                goldBadges={goldBadgeCount(player.badges)}
+                communeCoeur={player.communeCoeur}
+              />
+            </div>
+            {player.bio ? (
+              <p className="profile-card-bio max-w-[68ch] break-words font-display text-sm leading-relaxed text-vellum/85 sm:text-base">
+                {player.bio}
+              </p>
+            ) : null}
           </div>
-          <div className="brass-rule mt-5 w-24" />
-          <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
-            {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}
-          </p>
-          <PlayerMeta frame={player.frame} communeCoeur={player.communeCoeur} />
-        </div>
+        </fieldset>
       </header>
 
       <PinnedCardsSheet player={player} />
-
-      {player.bio ? (
-        <section className="vellum rounded-sheet p-6 md:p-8">
-          <p className="max-w-[68ch] font-display text-lg leading-relaxed text-ink">{player.bio}</p>
-        </section>
-      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
         <CountersSheet player={player} />
@@ -173,33 +185,49 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
   );
 }
 
-function PlayerMeta({
-  frame,
+function PlayerStats({
+  cardsOwned,
+  goldBadges,
   communeCoeur,
 }: {
-  frame: string | null;
+  cardsOwned: number;
+  goldBadges: number;
   communeCoeur: { nom: string } | null;
 }) {
   return (
-    <>
-      {frame ? (
-        <p className="mt-2 text-sm text-vellum/70">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
-            {PLAYER_PROFILE.frameLabel}
-          </span>{' '}
-          · <span className="break-words text-vellum">{profileFrameLabel(frame)}</span>
-        </p>
-      ) : null}
+    <dl className="mt-5 grid grid-cols-2 gap-2 sm:gap-3">
+      <div className="min-w-0 rounded-sheet border border-veil bg-cabinet-sunk/30 p-3">
+        <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+          {PLAYER_PROFILE.cardsOwnedLabel}
+        </dt>
+        <dd className="mt-1 break-words font-display text-2xl tabular-nums text-vellum">
+          {scoreFormatter.format(cardsOwned)}
+        </dd>
+      </div>
+      <div className="min-w-0 rounded-sheet border border-veil bg-cabinet-sunk/30 p-3">
+        <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+          {PLAYER_PROFILE.goldBadgesLabel}
+        </dt>
+        <dd className="mt-1 break-words font-display text-2xl tabular-nums text-vellum">
+          {scoreFormatter.format(goldBadges)}
+        </dd>
+      </div>
       {communeCoeur ? (
-        <p className="mt-2 text-sm text-vellum/70">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        <div className="col-span-2 min-w-0 rounded-sheet border border-veil bg-cabinet-sunk/30 p-3">
+          <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
             {PASSPORT_COMMUNE_COEUR.vitrineLabel}
-          </span>{' '}
-          · <span className="break-words text-vellum">{communeCoeur.nom}</span>
-        </p>
+          </dt>
+          <dd className="mt-1 break-words font-display text-lg text-vellum">{communeCoeur.nom}</dd>
+        </div>
       ) : null}
-    </>
+    </dl>
   );
+}
+
+/** Initiale du pseudo pour le sceau de la carte d'identité (ornement). */
+function profileInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed.length > 0 ? trimmed.charAt(0).toLocaleUpperCase('fr-FR') : '·';
 }
 
 function memberSinceLabel(value: string): string {
