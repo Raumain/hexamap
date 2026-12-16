@@ -699,9 +699,9 @@ Le **cercle du joueur** : une seule salle pour ajouter, accepter et retenir ses 
 ### 8.8 La Vitrine — `/players/$playerId`
 
 La **fiche publique d'un joueur**, en deux colonnes à partir de `lg`, une seule requête
-serveur et aucun recalcul : pseudo, ancienneté, cartes épinglées sous l'en-tête, biographie en
-vélin, complétude en quatre tuiles, meilleur tableau (score et `×N`), badges de concours nommés,
-annonces et amis.
+serveur et aucun recalcul : carte d'identité (pseudo, monogramme, ancienneté, biographie si le
+joueur en porte une), cartes épinglées sous l'en-tête, complétude en quatre tuiles, meilleur
+tableau (score et `×N`), badges de concours nommés, annonces et amis.
 
 - Aucune section « Médailles » : les clés techniques `achievements` restent dans la réponse API et
   l'export de compte, mais ne s'affichent jamais sur la vitrine. Seuls les Badges de concours
@@ -709,13 +709,32 @@ annonces et amis.
 - Liste blanche stricte : jamais l'adresse électronique, le solde, l'état `locked`, la
   `grid` d'un ticket ni la Pépite (§2.6).
 - Une vitrine privée répond `404` : un `403` confirmerait l'existence du compte.
-- Le cadre choisi s'applique à l'en-tête via `.profile-frame[data-frame="CUIVRE|ARGENT|OR"]`
-  (bordure et halo `--profile-frame-metal`, tokens `--color-metal-*`), avec le nom écrit du
-  cadre dans la ligne « Cadre ». Les cartes épinglées suivent immédiatement l'en-tête, avant la
-  bio, les compteurs d'annonces/amis et le meilleur tableau : section « Cartes épinglées » et
-  `ul` nommé « Cartes épinglées sur la vitrine », rendus en `Card` compactes (`article.exhibit`)
-  dans une grille de 2 colonnes sur mobile à 5 en `md`, dans l'ordre des positions (section
-  absente sans épingle). La liste `ol > li` du meilleur tableau reste à quatre emplacements.
+- **L'en-tête est une carte d'identité** : `fieldset[data-profile-card]` (classe `.profile-card`,
+  aussi `.profile-frame`) nommé par son rôle de groupe et `aria-label` « Carte d'identité »
+  (`PLAYER_PROFILE.identityCardLabel`), dans le `<header>`, hors `article.exhibit` et hors
+  `ol > li`. Le cadre choisi s'y applique via `.profile-frame[data-frame="CUIVRE|ARGENT|OR"]`
+  (bordure `--profile-frame-metal`, tokens `--color-metal-*`) ; `.profile-card` ajoute la lumière
+  venant du haut (`radial-gradient` centré à 0 %), un fond cabinet, un filet intérieur et quatre
+  équerres en `::before`/`::after` — sans `overflow: hidden`, qui rognerait les fleurons du
+  `.brass-rule` —, l'ombre `--shadow-lifted` et le rayon `--radius-sheet`. Un monogramme
+  `.profile-card-crest` `aria-hidden` (initiale du pseudo sur plaque de laiton, taille responsive)
+  précède le `<h1>` unique. La grille `.profile-card-layout` place sous `sm` le monogramme à
+  gauche et la bio éventuelle (`p.profile-card-bio`, `font-display text-sm leading-relaxed
+  text-vellum/85 sm:text-base break-words`, `min-width: 0`) à sa droite ; le contenu identité
+  (nom, liseré, ancienneté, statistiques) occupe la rangée suivante sur toute la largeur utile.
+  À partir de `sm`, le monogramme reste à gauche, l'identité à droite et la bio se glisse sous
+  l'identité dans la même colonne, sur l'axe gauche du nom. La bio n'est jamais une section
+  vélin séparée ; sans bio, la cellule libre reste vide et la carte garde l'empilement d'avant.
+  Dans la carte, `.profile-card .brass-rule` décale le filet de 9 px pour que le fleuron gauche,
+  qui déborde d'autant, s'aligne sur l'axe gauche du nom. Les métadonnées sont un `<dl>` en
+  grille de deux colonnes (Cartes possédées, Badges d'or, et Commune de cœur en pleine largeur
+  si elle existe), en tuiles `rounded-sheet border border-veil bg-cabinet-sunk/30 p-3` ; le nom
+  du cadre n'est plus écrit dans la carte, le cadre restant visuel via
+  `.profile-frame[data-frame]`. Les cartes épinglées suivent immédiatement l'en-tête, avant les
+  compteurs d'annonces/amis et le meilleur tableau : section « Cartes épinglées » et `ul` nommé
+  « Cartes épinglées sur la vitrine », rendus en `Card` compactes (`article.exhibit`) dans une
+  grille de 2 colonnes sur mobile à 5 en `md`, dans l'ordre des positions (section absente sans
+  épingle). La liste `ol > li` du meilleur tableau reste à quatre emplacements.
 
 ### 8.9 Le Guichet — `/guichet`
 
@@ -1457,6 +1476,12 @@ Les titres de salle sont des noms, pas des verbes. « Le Cadastre », pas « Ma 
 - Les changements de score et de multiplicateur sont en `aria-live="polite"`.
 - Aucune information portée par la seule couleur : le métal est toujours doublé du libellé.
   Un cadre est nommé (Cuivre, Argent, Or) et porte son badge Débloqué/Verrouillé.
+- Sur la vitrine, la carte d'identité est un groupe accessible nommé (« Carte d'identité »), son
+  monogramme est `aria-hidden`, sa bio éventuelle vit dans la carte (à droite du monogramme en
+  mobile, sous l'identité en desktop) et ses statistiques (Cartes possédées, Badges d'or, Commune
+  de cœur) sont un `<dl>` ; le cadre reste porté visuellement par `.profile-frame[data-frame]`,
+  jamais par son seul nom. Sur `/compte`, « Bio et visibilité » suit immédiatement « Identité »
+  (avant « Courriel » et « Mot de passe »).
 - La bannière d'installation est une `region` non bloquante (aucun piège de focus) ; ses
   actions et la feuille iOS respectent 44 px et rendent le focus à son déclencheur.
 

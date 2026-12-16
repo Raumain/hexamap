@@ -699,17 +699,25 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   « Cadre de profil » (radios `profile-frame`, seuils visibles, `profile-frame-swatch`, retrait
   « Aucun cadre ») et « Cartes épinglées » : épingles et candidates rendues en `Card` compactes
   (`article.exhibit`) en grille responsive, ordre de 1 à 5, Monter/Descendre, retrait et
-  « Épingler » à 44 px, plafond explicite (candidates désactivées à cinq). Les filtres de
+  « Épingler » à 44 px, plafond explicite (candidates désactivées à cinq). La section « Bio et
+  visibilité » suit immédiatement « Identité » (avant « Courriel » et « Mot de passe »). Les filtres de
   collection sont un composant partagé
   (`apps/web/src/components/collection/collection-filters.tsx`) utilisé par `/collection` et
   `/compte` : recherche débouncée, catégories `aria-pressed`, raretés `role="checkbox"` et
   réinitialisation ; `PinsEditor` réutilise `filterCollectionCards`/`normalizeSearchText` de
   `lib/collection-search.ts` et affiche un compteur de résultats explicite. `/players/$playerId`
-  rend les épingles juste sous l'en-tête, avant la bio, les compteurs et le meilleur tableau,
+  rend les épingles juste sous l'en-tête, avant les compteurs et le meilleur tableau,
   dans une section « Cartes épinglées » distincte : `Card` compactes (`article.exhibit`) en
   grille responsive (2 colonnes mobile, 5 en `md`), `ul` nommé dans l'ordre des positions,
   section absente sans épingle. La liste `ol > li` du meilleur tableau garde exactement quatre
-  emplacements, et le cadre `.profile-frame[data-frame]` entoure l'en-tête. La section Médailles
+  emplacements. L'en-tête est une carte d'identité (`fieldset[data-profile-card]`, classe
+  `.profile-card`, libellé accessible « Carte d'identité ») qui porte `.profile-frame[data-frame]`,
+  un monogramme décoratif `aria-hidden`, le `<h1>` unique et un `<dl>` de statistiques (Cartes
+  possédées, Badges d'or, et Commune de cœur en pleine largeur si choisie) ; la biographie
+  éventuelle vit dans cette carte (`p.profile-card-bio`), à droite du monogramme sous `sm` et
+  sous l'identité à partir de `sm`, sans section vélin séparée ; le nom du cadre
+  n'est plus écrit dans la carte, le cadre restant visuel via `.profile-frame[data-frame]`,
+  hors `article.exhibit` et hors `ol > li`. La section Médailles
   n'est plus rendue sur la vitrine : les champs API `achievements`/`badges`, l'export de compte
   et l'endpoint `/api/v1/achievements` restent inchangés, mais seuls les « Badges de concours »
   (métal + période en français) s'affichent ; la description SEO de la vitrine ne cite plus les

@@ -29,14 +29,14 @@
 
 ## Coût des sections (pour choisir une lecture, pas un fichier entier)
 
-### `.docs/01-architecture.md` — 141,5 Ko
+### `.docs/01-architecture.md` — 142,2 Ko
 
 | Section | Taille |
 | :--- | ---: |
 | 1. Vision | 0,5 Ko |
 | 2. Règles du jeu (GDD condensé et normatif) | 53,5 Ko |
 | 3. Stack technique | 0,6 Ko |
-| 4. Règles d'architecture | 72,6 Ko |
+| 4. Règles d'architecture | 73,4 Ko |
 | 5. Arborescence | 0,6 Ko |
 | 6. Commandes (toujours via Docker) | 13,2 Ko |
 | 7. Où écrire quoi | 0,5 Ko |
@@ -84,7 +84,7 @@
 | 10. Ce qui n'est pas retenu | 1,7 Ko |
 | 11. Ce qui reste à surveiller | 0,5 Ko |
 
-### `DESIGN_SYSTEM.md` — 97,4 Ko
+### `DESIGN_SYSTEM.md` — 99,8 Ko
 
 | Section | Taille |
 | :--- | ---: |
@@ -95,11 +95,11 @@
 | 5. Typographie | 1,4 Ko |
 | 6. Grille et rythme | 0,5 Ko |
 | 7. Les planches (cartes) | 18,5 Ko |
-| 8. Écrans | 51,2 Ko |
+| 8. Écrans | 53,0 Ko |
 | 9. Navigation | 5,7 Ko |
 | 10. Mouvement | 5,3 Ko |
 | 11. Voix | 0,6 Ko |
-| 12. Accessibilité | 1,3 Ko |
+| 12. Accessibilité | 1,8 Ko |
 | 13. Performance | 0,6 Ko |
 | 14. Interdits | 0,8 Ko |
 | 15. Carte d'implémentation | 1,2 Ko |
