@@ -10,7 +10,7 @@
 - Les tests de formules sont table-driven et reprennent les exemples chiffrés du GDD.
 - Les tests statistiques injectent un RNG seedé (`createRng(seed)`) pour être déterministes.
 - Les tests d'intégration utilisent un vrai PostgreSQL et un schéma isolé par worker.
-- Les specs non implémentées peuvent être marquées `skip` avec une issue liée, mais restent la cible.
+- Les specs non implémentées peuvent être marquées `skip`, mais restent la cible.
 - La CI exécute toute la suite et bloque le merge en cas d'échec.
 
 ## Commandes
