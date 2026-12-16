@@ -58,7 +58,7 @@ Chaque route est une salle nommée. Le nom de salle est un titre, pas un libell�
 | `/market` | **Le Comptoir** | Parcourir les lots mis en vente, acheter. |
 | `/market/mine` | **Mes Offres** | Suivre et retirer ses propres lots. |
 | `/card/$cardId` | **Le Cartel** | Lire la fiche complète d'une planche : cartel, lieu, réserves, mise à l'offre. |
-| `/players/$playerId` | **La Vitrine** | Lire la fiche publique d'un joueur : complétude, meilleur tableau, médailles, annonces, amis. |
+| `/players/$playerId` | **La Vitrine** | Lire la fiche publique d'un joueur : complétude, meilleur tableau, badges de concours, annonces, amis. |
 | `/atlas` | **L'Atlas** | Descendre la carte de France : régions, départements, communes, du possédé au couvert. |
 | `/guichet` | **Le Guichet** | Lire ce que le cabinet a laissé : demandes d'ami, ventes, médailles. |
 | `/palmares` | **Le Palmarès** | Lire le classement hebdomadaire des meilleurs tableaux, au score figé à la soumission. |
@@ -699,12 +699,23 @@ Le **cercle du joueur** : une seule salle pour ajouter, accepter et retenir ses 
 ### 8.8 La Vitrine — `/players/$playerId`
 
 La **fiche publique d'un joueur**, en deux colonnes à partir de `lg`, une seule requête
-serveur et aucun recalcul : pseudo, ancienneté, biographie en vélin, complétude en quatre
-tuiles, meilleur tableau (score et `×N`), médailles en clés nues, annonces et amis.
+serveur et aucun recalcul : pseudo, ancienneté, cartes épinglées sous l'en-tête, biographie en
+vélin, complétude en quatre tuiles, meilleur tableau (score et `×N`), badges de concours nommés,
+annonces et amis.
 
+- Aucune section « Médailles » : les clés techniques `achievements` restent dans la réponse API et
+  l'export de compte, mais ne s'affichent jamais sur la vitrine. Seuls les Badges de concours
+  (métal + période en français) sont rendus, avec leur état vide honnête.
 - Liste blanche stricte : jamais l'adresse électronique, le solde, l'état `locked`, la
   `grid` d'un ticket ni la Pépite (§2.6).
 - Une vitrine privée répond `404` : un `403` confirmerait l'existence du compte.
+- Le cadre choisi s'applique à l'en-tête via `.profile-frame[data-frame="CUIVRE|ARGENT|OR"]`
+  (bordure et halo `--profile-frame-metal`, tokens `--color-metal-*`), avec le nom écrit du
+  cadre dans la ligne « Cadre ». Les cartes épinglées suivent immédiatement l'en-tête, avant la
+  bio, les compteurs d'annonces/amis et le meilleur tableau : section « Cartes épinglées » et
+  `ul` nommé « Cartes épinglées sur la vitrine », rendus en `Card` compactes (`article.exhibit`)
+  dans une grille de 2 colonnes sur mobile à 5 en `md`, dans l'ordre des positions (section
+  absente sans épingle). La liste `ol > li` du meilleur tableau reste à quatre emplacements.
 
 ### 8.9 Le Guichet — `/guichet`
 
@@ -1116,6 +1127,89 @@ accessible du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV`).
   horizontal à 390 px, cibles ≥ 44 px. Le Cadastre propose le filtre `MONUMENT` sans l'ajouter
   aux sélecteurs de Tableau, d'Atelier, de thème, de marché ou d'enchères.
 
+### 8.24 Le Passeport du cartographe — `/passeport`
+
+Salle dédiée aux communes visitées et à la commune de cœur (P2,
+`.docs/01-architecture.md` §2.16), accessible du rail desktop et de la feuille « Plus » mobile
+(`SECONDARY_NAV_BASE`, libellé « Mon Passeport »).
+
+- **En-tête.** Sur-titre `SALLE · MON PASSEPORT`, titre « Mon Passeport », filet de laiton et
+  sous-titre ; garde de session inline (chargement, `SessionUnavailable`, anonyme → `/login`,
+  invité → `/decouverte`).
+- **Compteurs.** Panneau « Votre avancée » : communes, départements et régions distincts rendus
+  en chiffres tabulaires (`PASSPORT.communes/departements/regions`), avec rappel du plafond de
+  200 étapes (`maxEntries`).
+- **Formulaire.** Recherche de commune (`GET /ref/communes?q=…&limit=20`, résultats en boutons
+  `min-h-11` avec nom lisible et code en repère), date de visite (`input type="date"`), note
+  facultative avec compteur 280 caractères, bouton principal d'ajout ou d'enregistrement selon
+  l'édition, annulation en édition, messages succès en `role="status"` et erreurs en `role="alert"`.
+  Les codes `PASSPORT_COMMUNE_NOT_FOUND`, `PASSPORT_LIMIT_REACHED`, `PASSPORT_INVALID_DATE` et
+  `PASSPORT_INVALID_NOTE` sont traduits dans `content/passport.ts`.
+- **Liste des étapes.** Liste `Liste des communes visitées`, triées par l'API de la plus récente
+  à la plus ancienne : nom, département · région, date française, note, boutons « Modifier » et
+  « Supprimer » (44 px, libellé accessible nommant la commune). État vide explicite.
+- **Commune de cœur.** Section « Commune de cœur » sur `/compte` : valeur actuelle (nom ou
+  « Aucune commune de cœur choisie. »), recherche référentielle, choix immédiat et bouton
+  « Retirer la commune de cœur ». Sur `/players/$playerId`, la commune de cœur est affichée sous
+  l'ancienneté seulement quand l'API la rend (vitrine publique ou lecteur lui-même).
+- **Textes et style.** Libellés dans `content/passport.ts`, requêtes dans `lib/passport.ts`
+  (invalidation de `passport` après mutation, recherche cache 60 s), jetons `@theme` uniquement,
+  aucun débordement horizontal à 390 px.
+
+### 8.25 Mes Albums, cadres et épingles — `/albums` et `/compte`
+
+Salle des albums privés (P2 phase 3, `.docs/01-architecture.md` §4.5) et réglages de vitrine
+sur `/compte`, accessibles du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV_BASE`,
+libellé « Mes Albums »).
+
+- **En-tête.** Sur-titre `SALLE · MES ALBUMS`, titre « Mes Albums », filet de laiton, sous-titre
+  et compteur `n/5` (libellés `content/albums.ts`), garde de session inline.
+- **Création et liste.** Formulaire « Nouvel album » (label « Nom de l’album », compteur 60
+  caractères, bouton « Créer l’album », limite atteinte expliquée), liste `Liste de vos albums`
+  en boutons `min-h-11` (nom, nombre de cartes, « Ouvrir » / « Album ouvert »), état vide.
+- **Détail.** En-tête avec compteur `n / 50`, renommage et suppression en `alertdialog` ;
+  `ul` « Cartes enregistrées dans cet album » avec badge « Possédée » (`verdigris`) ou « Non
+  possédée » (`oxide`) et bouton « Retirer » nommant la carte ; ajout par catégorie
+  (`REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`, `MONUMENT`) avec recherche débouncée, résultats
+  bornés à 20 et bouton « Ajouter » désactivé pour « Déjà dans l’album » ou album complet.
+- **Cadre de profil (`/compte`).** Champ `fieldset` de radios `name="profile-frame"` : « Aucun
+  cadre », puis `PROFILE_FRAMES` (Cuivre 100, Argent 1 000, Or 5 000 cartes différentes), chaque
+  option portant `.profile-frame-swatch[data-frame]` et le badge « Débloqué »/« Verrouillé » ;
+  les options verrouillées sont désactivées, aucun achat. Le cadre actif est rappelé au-dessus.
+- **Épingles (`/compte`).** Liste ordonnée `ol` « Cartes épinglées, dans l’ordre de la vitrine » :
+  chaque épingle est une `Card` compacte (`article.exhibit`) en grille de 2 colonnes sur mobile et
+  5 à partir de `md`, avec position, boutons Monter/Descendre et Retirer en 44 px. Compteur
+  `n / 5` et plafond expliqué : à cinq épingles, les candidates sont désactivées avec le message
+  de limite. Les cartes possédées non épinglées sont rendues en grille de planches compactes
+  (2 colonnes mobile, 5 sur bureau, défilement vertical borné) avec compteur de résultats
+  explicite et bouton « Épingler » nommant la carte. Les filtres partagés
+  (`components/collection/collection-filters.tsx`, aussi utilisés par `/collection`) offrent
+  recherche débouncée (nom ou code), catégories `aria-pressed`, raretés `role="checkbox"` et
+  « Réinitialiser les filtres » ; aucun plafond silencieux, état vide filtré explicite.
+- **Textes et style.** Libellés `content/albums.ts`, `content/account.ts`,
+  `content/player-profile.ts` ; requêtes `lib/albums.ts` et TanStack Query ; jetons `@theme`
+  uniquement, cibles 44 px et aucun débordement horizontal à 390 px.
+
+### 8.26 La page commune — `/communes/:code`
+
+Page publique de longue traîne (P2 phase 4, `/communes/:code`, sans session),
+alimentée par `GET /api/v1/geo/communes/:code` et `lib/geo.ts`.
+
+- **En-tête.** Fil d'Ariane en `nav aria-label="Fil d’Ariane"` vers `/regions`, la région
+  (`/regions/$code`) et le département (`/departements/$code`), sur-titre `COMMUNE`, `h1`
+  unique au nom de la commune, sous-ligne département · région, filet de laiton.
+- **Chiffres clés.** Panneau `Chiffres clés` en `dl` deux colonnes : population (ou « non
+  renseignée »), rareté (`RARITY_LABELS`), code INSEE, département, région, score de base.
+- **Chronique du lieu.** Section optionnelle (absente si pas de chronique) : résumé, faits en
+  `dl`, lien source 44 px avec crédit `Source : …, sous licence …`.
+- **Liens internes.** `nav aria-label="Liens de la commune"` vers département, région,
+  dictionnaire, Atlas et `/` ; tous en `min-h-11` (44 px). État chargement en texte mono ;
+  état introuvable (404) avec `h1` « Cette commune n’existe pas dans le référentiel. » et
+  retour vers les régions et l'Atlas.
+- **Textes et style.** Libellés et format du titre/description dans `content/seo.ts`
+  (alignés sur `geo-seo.ts`) ; jetons `@theme` uniquement, aucun débordement horizontal à
+  390 px.
+
 ### 8.23 Les règles des salles — section de `/` et bouton « ? » en salle
 
 Deux surfaces pour un même mode d'emploi, alimentées par `apps/web/src/content/rules.ts`
@@ -1166,12 +1260,14 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
   **L'Atlas** `/atlas`.
 - Entrées secondaires, plus petites, séparées par un filet :
   **Le Comptoir** `/market`, **Le Guichet** `/guichet`, **Les Quêtes** `/quetes`,
-  **Les Défis** `/defis`, **Le Patrimoine** `/patrimoine`, **Mes Souhaits** `/souhaits`,
+  **Les Défis** `/defis`, **Le Patrimoine** `/patrimoine`, **Mon Passeport** `/passeport`,
+  **Mes Albums** `/albums`, **Mes Souhaits** `/souhaits`,
   **Les Planches** `/tableaux`,
   **Les Amis** `/friends`, **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`.
   Le Comptoir ouvre la liste depuis que L'Atlas a rejoint le rail ; Le Guichet la suit,
   avec la cloche qui le signale juste au-dessus ; Les Quêtes et Mes Souhaits complètent
-  les salles P0 d'activation et de rétention.
+  les salles P0 d'activation et de rétention ; Mon Passeport et Mes Albums sont les
+  salles secondaires de la P2 (§8.24, §8.25).
 - État actif : fond `cabinet`, filet gauche de laiton de 2 px, libellé en `vellum`.
   `aria-current="page"`.
 - En bas : la **bourse** (pièce de laiton + « 1 250 écus » en mono) et l'**usager**
@@ -1224,6 +1320,20 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
 
 Changement de route : fondu 160 ms + montée de 6 px, une seule fois, sur le conteneur de
 `main`. Pas de transition croisée, pas de scaling.
+
+### 9.4 Bannière d'installation (PWA)
+
+- Bannière discrète, non bloquante, `role="region"` nommée « Installer Hexamap », ancrée
+  au-dessus de la barre basse sur mobile (`bottom-[calc(5rem+env(safe-area-inset-bottom))]`),
+  à gauche sur bureau. Aucun piège de focus ; seule chaque action capte le pointeur, le reste
+  de la bannière laisse passer les appuis.
+- Actions de 44 px minimum : « Installer » (invite native), « Plus tard » et fermeture
+  « Fermer ». Sur iOS sans `beforeinstallprompt`, l'action devient « Installer sur iPhone » et
+  ouvre une feuille `role="dialog" aria-modal="true"` (titre `h2`, Partager → Sur l’écran
+  d’accueil, Échap, voile, focus rendu au déclencheur).
+- Masquée en mode standalone, après installation et pendant 14 jours de report
+  (`hexamap.install-dismissed-until`). Elle s'efface entièrement sur `/tickets/:id` : le Canvas
+  de grattage ne perd aucun pointeur.
 
 ---
 
@@ -1302,7 +1412,7 @@ d'une planche est inchangé.
   de `apps/web/src/lib/scratch-audio.ts` (aucun fichier audio, aucun second contexte). Chaque
   rareté a sa hauteur, sa durée et son gain (`REVEAL_AUDIO_TONE`). La préférence est distincte du
   son du grattoir : clé locale `hexamap.reveal-sound`, valeur par défaut désactivée, lue et
-  écrite de façon défensive, jamais envoyée au serveur. La case à cocher « Retour sonore des
+  écrite de façon défensive, jamais envoyée au serveur. La case à cocher « Jouer un son lors des
   révélations » vit dans `/compte` et se reflète immédiatement ; `playRevealFeedback(rarity)`
   n'est appelé qu'après le geste de révélation, et `shouldPlayRevealSound(preference,
   reducedMotion)` interdit le son si la préférence est inactive ou le mouvement réduit. En
@@ -1346,6 +1456,9 @@ Les titres de salle sont des noms, pas des verbes. « Le Cadastre », pas « Ma 
   `aria-label` (« Case 7, non révélée »).
 - Les changements de score et de multiplicateur sont en `aria-live="polite"`.
 - Aucune information portée par la seule couleur : le métal est toujours doublé du libellé.
+  Un cadre est nommé (Cuivre, Argent, Or) et porte son badge Débloqué/Verrouillé.
+- La bannière d'installation est une `region` non bloquante (aucun piège de focus) ; ses
+  actions et la feuille iOS respectent 44 px et rendent le focus à son déclencheur.
 
 ---
 
