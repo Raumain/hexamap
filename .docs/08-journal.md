@@ -2,7 +2,7 @@
 
 > Archive des entrées retirées de `.docs/03-active-task.md`. On ne l'ouvre que pour
 > retrouver une décision passée ; le travail en cours vit dans `03`.
-> Dernière mise à jour : 2026-12-09.
+> Dernière mise à jour : 2026-12-16.
 
 ---
 ### 2026-12-09 — Le contexte de démarrage passe de 405 Ko à 12 Ko
@@ -7734,3 +7734,290 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   `iPhone 13` 29) ; `docs:check` vert ; pile E2E nettoyée (`down -v`). Branche locale, sans
   commit ni push.
 
+## P2 — Mobile, collection, SEO : PWA, passeport, albums, pages communes (2026-12-16)
+
+> Session de clôture documentaire et live-ops. Branche `feat/p2-mobile-collection-seo`,
+> sans commit ni push. La validation finale complète appartient à la phase 5b.
+
+**Périmètre par phase.**
+- **Phase 1 — PWA mobile-first et prompt d'installation.**
+  `packages/shared/src/install.ts` (clé `hexamap.install-dismissed-until`, report 14 jours,
+  détection iOS, `shouldShowInstallPrompt`, `installDismissedUntil`),
+  `apps/web/src/lib/install.ts` (`beforeinstallprompt` gardé en mémoire, `appinstalled`,
+  `display-mode: standalone`), `install-prompt.tsx` monté dans `app-shell.tsx` (bannière
+  `role="region"`, feuille iOS `role="dialog"`, masquée sur `/tickets/:id`), libellés
+  `content/install.ts`. Spec `packages/spec/src/install.spec.ts` ; E2E
+  `packages/e2e/tests/install.spec.ts` (6/6, projets `install` et `install-ios`),
+  `pwa.spec.ts` (8) et `mobile.spec.ts` (390/320 px) préservés.
+- **Phase 2 — Passeport du cartographe et commune de cœur.**
+  Migration `0044_passport` (`travel_entries`, index `travel_entries_user_visited_idx`,
+  `user_profiles.commune_coeur_code`) ; règles pures `packages/shared/src/passport.ts` ;
+  routes `/api/v1/passport` (`GET /`, `POST /entries`, `DELETE /entries/:codeInsee`) et
+  `PUT /api/v1/profile/commune-coeur` ; front `/passeport`, sélecteur sur `/compte`,
+  affichage sur `/players/$playerId` ; salle `Mon Passeport` dans `nav-items.ts` ; specs
+  `passport.spec.ts`, E2E `passeport.spec.ts`.
+- **Phase 3 — Albums personnalisés, vitrine épinglée et cadres gagnables.**
+  Migration `0045_albums_vitrine` (`user_albums`, `user_album_entries`,
+  `user_pinned_cards`, `user_profiles.frame`) ; règles `packages/shared/src/albums.ts` et
+  `cosmetics.ts` (5 albums, 50 entrées, 5 épingles ; cadres Cuivre 100 / Argent 1 000 /
+  Or 5 000 cartes distinctes, aucun achat) ; routes `/api/v1/albums`, `PUT /profile/pins`,
+  `PUT /profile/frame` ; écrans `/albums`, sections cadre/épingles sur `/compte`, vitrine
+  `/players/$playerId` avec `.profile-frame[data-frame]` ; salle `Mes Albums` ; specs
+  `albums.spec.ts`, E2E `albums.spec.ts` (2/2).
+- **Phase 4 — SEO longue traîne.**
+  `GET /api/v1/geo/communes/:code` public, 500 communes (`SEO_COMMUNE_LIMIT`) classées par
+  population ; `/communes/:code` avec chiffres clés, chronique du lieu, liens internes ;
+  `geo-seo.ts` enrichi (`<title>` commune, description, OG `og:title`/`og:description`/
+  `og:url`/`og:image`, canonique) ; sitemap à 619 URLs ; `seoForPath` rend `null` pour
+  `/communes/*` ; `content/seo.ts`, `lib/geo.ts`, `lib/seo.ts`. E2E `seo.spec.ts`
+  (16/16, géo 2/2, not-found 8/8), fixture `commune-seo-fixture.ts`.
+
+**Migrations et écarts assumés.**
+- `0043_p1_schema_catchup.ts` existait déjà : les migrations P2 sont `0044_passport.ts` et
+  `0045_albums_vitrine.ts` (le plan nommait 0043/0044).
+- Documentation DB : le Passeport est §4.28 et les Albums/Vitrine §4.29 ; §4.27 reste
+  Monuments.
+- **Décision `normalize`.** Pas de `normalize: false` global sur Elysia : les routes P2
+  (`passport`, `profile` pour `commune-coeur`/`pins`/`frame`, `albums`) rejettent localement
+  les clés inconnues dans un `transform` (`422 VALIDATION`, « Corps invalide. »). `kind`
+  (`user_cards.kind`) est ajouté au schéma d'export compte pour rester aligné sur le service.
+- **Fixtures E2E.** Communes `95101` et `95102` (région 95, département 951) semées par
+  `docker-compose.e2e.yml` pour le Passeport et les pages communes ; carte `E2E-ALB-*`
+  pour débloquer le cadre CUIVRE.
+- **Front.** `/albums`, `/passeport`, `/communes/:code`, `/compte`, `/players/:id` et prompt
+  PWA ; libellés français, jetons `@theme`, cibles 44 px, aucun débordement à 390 px.
+- **Notes de version in-app.** Entrée `2026-12-16-p2` dans `apps/web/src/content/releases.ts`
+  (cinq points : installation PWA, Passeport/commune de cœur, albums privés, épingles/cadres
+  gagnables, pages communes et métadonnées enrichies), `CURRENT_RELEASE_ID` mis à jour ;
+  spec `release-notes.spec.ts` ajustée sans retirer d'assertion (P1 et P0 conservées), E2E
+  `release-notes.spec.ts` dynamique sur `currentRelease()`.
+
+**Tests E2E ciblés connus (phases 1–4).** `install.spec.ts` 6/6 (`install`/`install-ios`),
+`pwa.spec.ts` 8, `mobile.spec.ts` (390/320 px), `passeport.spec.ts`, `albums.spec.ts` 2/2,
+`seo.spec.ts` 16/16, géo 2/2, not-found 8/8, `design-system`, `account`, `vitrine` ; lint,
+typecheck, build et docs:check verts sur les phases concernées.
+
+**Validation finale 5b — E2E complet.** Suite complète sur pile neuve : **259 tests —
+258 passed, 1 flaky, 0 failed, 0 skipped** en **8,6 min** ; le flaky est
+`mobile — gratter ne fait pas défiler la page` (projet `iPhone 13`), repassé vert en
+isolation. Corrections E2E : blasons SVG des fixtures SEO (`95101`/`95102`, `951`, `95`) ;
+le filtre `path_d is not null` introduit dans `services/atlas.ts` cassait 3 specs de
+contrat (`atlas-api.spec.ts` attend les régions sans tracé avec `pathD: null` et les
+totaux non filtrés) — filtre retiré, l'invariant du banc E2E « un tracé pour chaque
+ligne » est conservé en donnant un `path_d` aux fixtures P2 (`commune-seo-fixture.ts`,
+`passeport.spec.ts`, `defis.spec.ts`, `geo.spec.ts`).
+
+**Validation finale 5b — rejeu migrations `0044`/`0045`.** Base temporaire neuve
+`hexamap_p2_replay` : 45 migrations appliquées, puis suppression des lignes
+`kysely_migration` `0044_passport`/`0045_albums_vitrine` et relance deux fois — chaque
+reprise applique les deux migrations sans erreur (NOTICE `already exists, skipping` sur
+tables, index et colonnes). Contrôle SQL : `travel_entries` (+ index
+`travel_entries_user_visited_idx`, PK, CHECK note, FK cascade), `user_albums` (+ index
+`user_albums_user_idx`, UNIQUE `(user_id, name)`, CHECK nom), `user_album_entries`
+(PK, FK cascade), `user_pinned_cards` (PK, UNIQUE, CHECK position 1–5, FK cascade),
+`user_profiles.commune_coeur_code` et `user_profiles.frame` ; 45 lignes dans
+`kysely_migration`. Rollback symétrique vérifié : `down` des deux migrations vide les
+4 tables et les 2 colonnes, `up` les restaure à l'identique. Base temporaire supprimée.
+
+**Validation finale 5b — gates.** `ci:check` vert (6/6 étapes : Documentation 17,3 Ko /
+19,5 Ko, Lint, Typecheck, Base 45 migrations, Spécifications **1 383 pass, 0 fail**,
+Mesure de charge **2 pass**, p95 Atlas 21,8 ms sur 2 000 cartes). `gate` verte en **87 s**
+(semgrep, docs, biome, typecheck, madge, knip, database 45 migrations, tests
+**1 383 pass, 0 fail**, perf **2 pass**, p95 Atlas 14,6 ms). Corrections : exports
+orphelins signalés par knip (`SITEMAP_MAX_URLS`, `frameThresholdLabel`,
+`distinctCardsLabel`, `communePopulation`, clés de requête albums/passeport,
+`AlbumEntryInput`, `GeoChronique`) rendus internes à leur fichier.
+
+**Vérification navigateur desktop / 390 px / 320 px des parcours P2.** Fait en 5b3 via un
+spec Playwright temporaire (supprimé ensuite) sur la pile E2E ; 20 captures pleine page et un
+`report.json` conservés hors dépôt dans `/tmp/opencode/p2-verification/` (desktop 1280 px,
+mobile 390 px, audit 320 px ; les PNG mobiles portent le DPR de l'appareil : Pixel 7 ×2,625,
+iPhone 13 ×3). Parcours couverts : bannière `beforeinstallprompt` simulée (Pixel 7, 390 puis
+320 px), feuille iOS `Installer sur iPhone` (iPhone 13, 390 puis 320 px, focus et fermeture),
+`/passeport` (ajout d'une commune fixture, compteurs 1 commune / 1 département / 1 région,
+date et note), commune de cœur sur `/compte` puis vitrine `/players/:id` (commune de cœur
+affichée), `/albums` (création d'album et ajout d'une carte possédée), vitrine vue par le
+second compte avec cadre CUIVRE, deux épingles dans l'ordre, tableau complet dont la liste
+`ol > li` reste à **4**, et `/communes/95101` SSR : titre `Commune SEO Chronique E2E —
+Département SEO E2E — Hexamap`, H1, population, chronique, description, `og:title`,
+`og:description`, `og:url` (`https://hexamap.test/communes/95101`), `og:image`
+(`https://hexamap.test/og/hexamap-1200x630.jpg`) et canonique. Débordement mesuré :
+`scrollWidth − innerWidth = 0` à 390 px et à 320 px sur bannière, feuille iOS, `/passeport`,
+`/compte`, `/albums`, vitrine et `/communes/95101` (15 mesures). **Bug réel corrigé** :
+`/albums` débordait de 37 px à 320 px avec le détail d'un album ouvert, à cause de
+`shrink-0` sur le conteneur d'actions de l'en-tête (`AlbumDetailHeader`, `albums.tsx`),
+remplacé par `min-w-0` ; un contrôle 320 px a été ajouté à `albums.spec.ts` (étape 3 bis).
+**Audit réseau** : requêtes capturées par `page.on('request')` — bannière Android 45,
+feuille iOS 50, pages principales 164, vitrine 45, commune 40 — aucune requête externe hors
+`https://hexamap.test` (liste externe vide pour chaque parcours ; seuls `data:`/`blob:` et
+l'origine du banc apparaissent). Grep ciblé des nouveaux écrans P2 : aucun
+`navigator.geolocation`, paiement, B2B ni dépendance i18n (seuls `Intl.DateTimeFormat` /
+`Intl.NumberFormat` locaux `fr-FR`/`fr-CA` pour le formatage).
+**Régressions de fixtures P2 corrigées dans `atlas.spec.ts`.** La région `95` et le
+département `951` semés par `commune-seo-fixture.ts` portent le niveau national à
+**4 régions et 4 départements** (statut national mis à jour, commentaire compris) ; le
+premier tracé de département cliqué au doigt cible désormais explicitement `E2E-D1` (le code
+`95` trie avant `E2E-`) ; le panneau « Prochain objectif » peut légitimement désigner
+`Département SEO E2E` (code `951`, 0/2 communes possédées) et l'assertion relie le code
+attendu au département nommé (`951` pour ce nom, sinon `E2E-(OM-)?D\d+`). `atlas.spec.ts`
+repassé **26/26** en isolation.
+
+**Rejeu E2E complet final (après correctifs P2 et fixture atlas).** Pile neuve (`down -v`,
+`up -d db api proxy`, `run --rm playwright`) : **259 tests — 259 passed, 0 failed, 0 flaky,
+0 skipped** en **7,7 min** (`EXIT:0`). Le flaky `mobile — gratter ne fait pas défiler la page`
+(iPhone 13) ne s'est pas reproduit ; `atlas.spec.ts` 26/26, `albums.spec.ts` 2/2 (avec le
+contrôle 320 px), `install.spec.ts` 6/6, `seo.spec.ts` 16/16, `passeport.spec.ts` 2/2,
+`pwa.spec.ts`, `mobile.spec.ts` (Pixel 7 et iPhone 13) tous verts.
+
+**Rituel de release P2.**
+- [ ] `bun run docs:index` puis `bun run docs:check` verts (index à jour, budget du contexte
+  injecté respecté).
+- [ ] `lint`, `typecheck`, `build` verts dans Docker.
+- [ ] Specs complètes sur base de test.
+- [ ] E2E complet dans Docker (desktop, mobile, PWA/install).
+- [ ] Migrations `0044`/`0045` rejouées deux fois sur base neuve.
+- [ ] Vérification navigateur desktop / 390 px / 320 px des parcours P2.
+- [ ] `bun run gate` puis `ci:check` verts.
+- [ ] Note de version in-app, statut de `03-active-task.md` et journal à jour.
+- [ ] Aucun commit ni fusion sans demande explicite ; branche `feat/p2-mobile-collection-seo`,
+  commits atomiques et PR brouillon vers `main` seulement si la livraison est demandée.
+
+
+## Retours P2 — cartes épinglées visuelles et filtres sur `/compte` (2026-12-16)
+
+Phase 1 du plan `aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/phase-1.md`
+(branche `feat/p2-mobile-collection-seo`, non commité). Les tâches 1 à 3 avaient livré le contrat
+`PinnedCard` enrichi (`score`, `blasonUrl`, `blasonCredit`), le composant partagé
+`components/collection/collection-filters.tsx` et le rendu en `Card` compactes de la section
+« Cartes épinglées » de `/compte`.
+
+**Tâche 4 — tests, validation et documentation.**
+- `packages/e2e/tests/albums.spec.ts` vérifie désormais les épingles et candidates en planches
+  `article.exhibit` (grille, score `pts`), les filtres partagés (catégorie `aria-pressed`,
+  rareté `role="checkbox"`, recherche par code puis nom, état vide filtré, réinitialisation,
+  compteur de résultats), l'ordre (Monter/Descendre), la limite de cinq épingles (message
+  explicite et candidates désactivées), le retrait, la vitrine publique (`ol > li` = 4) et
+  l'absence de débordement à 390 px et 320 px ; les actions des épingles sont mesurées à 44 px
+  minimum. Les filtres partagés passent à 44 px (`min-h-11`/`h-11`) et le libellé inutilisé
+  `ACCOUNT_ROOM.pins.searchLabel` est retiré.
+- Validation Docker : specs ciblées `albums`, `profile`, `account` sur `hexamap_test` après
+  `db:prepare` — **57 pass, 0 fail** ; `lint` sans erreur (32 avertissements `noConsole`
+  préexistants) ; `typecheck` vert ; build de l'image E2E puis specs `albums`, `vitrine`,
+  `account`, `mobile`, `design-system` — **86 passed, 0 failed, 0 flaky** en 6,1 min ; pile
+  E2E arrêtée (`down -v`).
+- Documentation : `DESIGN_SYSTEM.md` §8.25, `.docs/01-architecture.md` §4.2/§4.5, statut `03`,
+  `.docs/INDEX.md` régénéré, `docs:check` vert. Phases 2 à 4 restent à traiter.
+
+
+## Retours P2 — phase 2 : réglage sonore (2026-12-16)
+
+Phase 2 du plan `aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/phase-2.md`
+(branche `feat/p2-mobile-collection-seo`, non commité).
+
+**Décision de nommage.** La section `/compte` s'appelait « Préférences d'affichage » alors
+qu'elle ne règle qu'un paramètre sonore ; elle devient « Son des révélations », avec la
+description simple « Le son des révélations se règle sur cet appareil. » Le libellé de la case
+devient « Jouer un son lors des révélations » et l'aide « Un court son accompagne l'ouverture
+d'un ticket ou d'une Pépite. Désactivé par défaut. » — sans jargon de synthèse ni promesse
+nouvelle. `RevealSoundToggle` expose le libellé comme nom accessible et l'aide par
+`aria-describedby` ; la case reste dans une cible d'au moins 44 px, atteignable au clavier.
+Le stockage local (`hexamap.reveal-sound`) et le comportement désactivé par défaut sont
+inchangés. `packages/e2e/tests/reveal.spec.ts` et `account.spec.ts` visent le nouveau libellé
+et vérifient titre, aide, bascule et persistance après rechargement ; `DESIGN_SYSTEM.md` §10.2
+et `.docs/01-architecture.md` §4.6 citent désormais le nouveau libellé.
+
+
+## Retours P2 — phase 3 : vitrine, cartes épinglées sous l'en-tête (2026-12-16)
+
+Phase 3 du plan `aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/phase-3.md`
+(branche `feat/p2-mobile-collection-seo`, non commité).
+
+**Décision d'ordre et de rendu.** `/players/$playerId` place désormais
+`<PinnedCardsSheet>` juste après `<header>` (nom, cadre, titre, ancienneté, commune de cœur),
+avant la bio, les compteurs « Annonces ouvertes »/« Amis », le meilleur tableau, les médailles
+et les badges ; la section reste absente quand `pins` est vide. Les épingles sont rendues en
+`Card` compactes (`article.exhibit`) dans un `ul` nommé « Cartes épinglées sur la vitrine »,
+grille `grid-cols-2` sur mobile à `md:grid-cols-5`, dans l'ordre des positions, alimentées par
+les champs déjà enrichis par l'API (`score`, `refCode`, `blasonUrl`, `blasonCredit`). Le
+meilleur tableau et sa liste `ol > li` à quatre emplacements restent inchangés ;
+`MedalsSheet` et `BadgesSheet` ne sont pas touchés (phase 4).
+
+**Tests.** `packages/e2e/tests/albums.spec.ts` vérifie sur la vitrine les cartes visuelles
+(nom, `pts`, sceau `Rareté : Rare`), l'ordre des positions, l'ordre DOM en-tête → cartes
+épinglées → bio (bio de fixture posée puis restaurée) → compteurs → meilleur tableau,
+`ol > li` = 4 dans la section Meilleur tableau, la grille de 2 colonnes et l'absence de
+débordement à 390 px et 320 px. Aucune assertion existante n'est affaiblie.
+
+**Validation Docker.** Specs ciblées `albums` + `profile` sur `hexamap_test` après
+`db:prepare` — **32 pass, 0 fail** (444 `expect()`) ; `lint` sans erreur (32 avertissements
+`noConsole` préexistants) ; `typecheck` vert ; `build` vert ; `docs:check` vert (contexte
+injecté dans le budget de 19,5 Ko) ; E2E ciblés `albums`, `vitrine`, `account`, `mobile`,
+`design-system` — **87 passed, 0 failed, 0 flaky** en 7,0 min ; pile E2E arrêtée (`down -v`).
+Documentation : `DESIGN_SYSTEM.md` §8.8, `.docs/01-architecture.md` §4.5, statut `03`,
+`.docs/INDEX.md` régénéré par `docs:index`.
+
+
+## Retours P2 — phase 4 : retrait de la section Médailles de la vitrine (2026-12-16)
+
+Phase 4 du plan `aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/phase-4.md`
+(branche `feat/p2-mobile-collection-seo`, non commité).
+
+**Décision.** La vitrine `/players/$playerId` ne rend plus `MedalsSheet` ni les clés techniques
+`achievements` ; `medalsTitle`/`medalsEmpty` sont retirés de `content/player-profile.ts`, la
+description SEO devient « La collection de {pseudo} sur Hexamap : cartes et tableaux. » et la
+description `/compte` ne cite plus « vos médailles ». `BadgesSheet`, le contrôle ami, les champs
+API `achievements`/`badges`, l'export de compte et `/api/v1/achievements` restent inchangés.
+
+**Tests.** `packages/e2e/fixtures/vitrine-fixture.ts` sème sur le compte principal une médaille
+technique (`SCRATCH_TICKETS_1000`) et un badge de concours (`OR`, `DAY 1999-01-01`), puis les
+nettoie avec les tableaux. `packages/e2e/tests/vitrine.spec.ts` vérifie l'absence du titre
+« Médailles », de l'état vide et de la clé semée, la description SEO sans « médailles », la
+feuille « Badges de concours » avec son badge (`Or — 01/01/1999`) et `ol > li` = 4 ; le cas du
+tableau troué vérifie aussi l'absence de titre « Médailles » et l'état vide des badges. Le budget
+`article.exhibit` (≤ 18 / ≤ 19 nœuds) reste inchangé.
+
+**Validation Docker.** Specs ciblées `profile`, `achievements`, `account` sur `hexamap_test` après
+`db:prepare` — **103 pass, 0 fail** (848 `expect()`). `lint` : 0 erreur, 32 avertissements
+`noConsole` préexistants ; `typecheck` vert ; `build` vert ; `docs:check` vert (index régénéré,
+contexte injecté 15,3 Ko / 19,5 Ko). Pile E2E (`docker-compose.e2e.yml build` puis `up -d`) :
+`vitrine`, `albums`, `account`, `mobile`, `design-system` — **88 passed, 0 failed, 0 flaky**
+(6,7 min), puis `down -v` et `ps -a` vide. Documentation : `DESIGN_SYSTEM.md` §2 et §8.8,
+`.docs/01-architecture.md` §2.9 et §4.5, `.docs/03-active-task.md` (entrées P2 condensées pour
+tenir le budget), `.docs/INDEX.md` régénéré.
+
+
+## Finalisation — plan Retours P2 (2026-12-16)
+
+Plan `aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/plan.md` passé à
+`status: implemented`, phases 1 à 4 `done` ; branche `feat/p2-mobile-collection-seo`, non commité,
+aucun push.
+
+**Vérification de clôture.** Aucun fichier parasite (`git diff --check` propre, aucun `*.log`,
+`*.orig` ou `*.rej` hors caches) ; plus aucun libellé « Préférences d'affichage » dans le code ni
+les docs actifs ; la section « Médailles » n'est plus rendue sur la vitrine (ne restent que les
+références légitimes : page `/achievements`, clés techniques API/export, tests d'absence E2E,
+journal et plan). Aucune correction applicative n'a été nécessaire.
+
+**Validation finale (Docker).**
+- E2E complet (`docker-compose.e2e.yml build`, `up -d`, puis
+  `run --rm playwright npx --no-install playwright test`) : **261 passed, 0 failed, 0 flaky,
+  0 skipped** en **15,3 min** (261 tests, 1 worker) ; pile arrêtée par `down -v`, `ps -a` E2E vide.
+- `bun run ci:check` : **6/6 verts** — Documentation (index à jour, contexte injecté 15,6 Ko /
+  19,5 Ko), Lint (0 erreur, 32 avertissements `noConsole` préexistants), Typecheck, Base de
+  données (45 migrations), Spécifications (**1384 pass, 0 fail**, 24 727 `expect()`, 154,03 s,
+  95 fichiers), Mesure de charge (2 pass, p95 du résumé = 32,8 ms, département 900 communes =
+  360 927 octets).
+- `bash scripts/gate.sh` : **verte en 171 s** — semgrep, docs (15,6 Ko / 19,5 Ko), biome (0 erreur,
+  32 avertissements `noConsole`), typecheck, madge (aucun cycle), knip, database (45 migrations),
+  tests (1384 pass, 0 fail, 24 726 `expect()`), perf (2 pass, p95 = 47,4 ms).
+- `bun run docs:index` régénéré (4,8 Ko) puis `bun run docs:check` vert.
+
+**Décisions.** Le plan et ses phases sont clos sans modification de contrat : les retours P2
+restent limités aux épingles en `Card` filtrables sur `/compte`, au réglage « Son des
+révélations » et au retrait de la section Médailles de la vitrine ; API `achievements`/`badges`
+et export conservés. `.docs/03-active-task.md` porte le statut « Retours P2 — phases 1 à 4
+terminées, validées, non commitées, prêtes pour revue ».
+
+**Fichiers modifiés par la clôture.** `plan.md` (`status: implemented`), `.docs/03-active-task.md`,
+`.docs/08-journal.md`, `.docs/INDEX.md` (régénéré). État git : changements du lot P2 et des
+retours P2 non commités sur `feat/p2-mobile-collection-seo`.

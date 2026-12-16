@@ -4,51 +4,43 @@
 
 ---
 
-## Retours post-P1 — Défis, patrimoine, cercles et règles des salles
+## Retours P2 — phases 1 à 4 : terminées, validées, prêtes pour revue
 
-Statut : **implémenté, non commité, validé**. Défis : correction détaillée des réponses par
-question (`review` créateur/adversaire, sans fuite avant réponse), aperçu de duel stable,
-notification `DUEL_RECEIVED` au Guichet, crédit de 10 écus au vainqueur réel. Cercles :
-3 paliers hebdomadaires avec raretés (Éclaireurs 150 cartes différentes + 3 Épiques → 10 écus ;
-Explorateurs 300 + 8 Épiques + 1 Légendaire → 20 écus ; Maîtres 500 + 15 Épiques + 3 Légendaires
-+ 1 Mythique → 30 écus), réclamation unique par palier/membre/semaine. Règles : textes simples
-sans jargon, section `#regles` sur `/`, bouton « ? » de 44 px à droite du titre de chaque salle
-ouvrant un panneau repliable. Patrimoine : badge « Édition 2026 » retiré (données conservées).
-Validation Docker : gate verte (1 319 specs, 2 perf), `ci:check` vert, E2E complète 244/244
-(0 échec, 0 flaky), `docs:check` vert. Détail au journal.
-
----
-
-## Tâche en cours — P1 clôturée sur `feat/p1-social-collection`
-
-Statut : **P1 (phases 1 à 7) terminée, non commitée, prête pour revue**. Cinq migrations
-`0038`–`0042` (défis/duels, cercles, enchères, fonte des doublons, monuments), écrans `/defis`,
-`/cercles`, `/patrimoine`, onglet Enchères, fonte dans `/atelier`, révélation/son et notes de
-version P1. Validation : gate verte (1 317 specs, 2 perf), `ci:check` vert, E2E 244/244, écrans
-vérifiés en navigateur desktop 1280×800 et mobile 390×844 (captures
-`/tmp/opencode/p1-verification/`). Vérité : `02` §4.23–§4.27, `01` §2.12–§2.15, §4.2, §4.5,
-§4.6, §4.9, `11-atelier.md`, `DESIGN_SYSTEM.md`. Détail, décisions et écarts au journal.
+Statut : **Retours P2 — phases 1 à 4 terminées, validées, non commitées, prêtes pour revue** —
+branche `feat/p2-mobile-collection-seo`, plan
+`aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/plan.md` (`status: implemented`) ;
+aucun commit ni push.
+- Phases 1–2 : épingles visuelles filtrables sur `/compte`, « Son des révélations » simplifié.
+- Phase 3 : épingles en `Card` compactes sous l'en-tête de `/players/:id` ; E2E `albums` étendu.
+- Phase 4 : section « Médailles » retirée de la vitrine, description SEO et `/compte` sans
+  mentions fausses, « Badges de concours » et API `achievements`/`badges`/export conservés ;
+  E2E `vitrine` étendu (absence de « Médailles » et de clé semée, badges rendus, `ol > li` = 4).
+Validation finale : E2E complet **261/261**, `ci:check` et `gate.sh` verts, `docs:check` vert —
+détail dans `.docs/08-journal.md` (2026-12-16).
 
 ---
 
-## Historique P1 (détail au `.docs/08-journal.md`)
+## P2 — Mobile, collection, SEO : prête pour revue
 
-- P1.1 Défis/duels : migration `0038`, `/api/v1/challenges`, `/defis`.
-- P1.2 Cercles : migration `0039`, `/api/v1/circles`, `/cercles`.
-- P1.3 Enchères : migration `0040`, `/api/v1/market/auctions`, planificateur, onglet Enchères.
-- P1.4 Fonte : migration `0041`, `/api/v1/atelier/melt`, section de `/atelier`.
-- P1.5 Monuments : migration `0042`, `/api/v1/monuments`, planche et `/patrimoine`.
-- P1.6 Révélation/son : `reveal.ts`, préférence dans `/compte`.
-- P0.5 Découverte sans compte : fusionnée dans `docs/plans-concurrence` (PR #148).
+Statut : **P2 terminée, non commitée, prête pour revue** — branche `feat/p2-mobile-collection-seo`,
+aucun commit ni push. Détail : `.docs/08-journal.md` (entrée P2 du 2026-12-16).
+Périmètre : PWA/install, Passeport/commune de cœur (migration `0044`), albums/épingles/cadres
+(`0045`), SEO `/communes/:code` (sitemap 619 URLs), notes in-app. Validation : E2E complet 259/259,
+migrations rejouées 2×, vérif navigateur desktop/390/320, gate/ci:check verts.
+
+---
+
+## Phases antérieures (validées)
+
+P1 (défis/duels, cercles, enchères, fonte, monuments, révélation) et P0/P0.5 :
+détail dans `.docs/08-journal.md`.
 
 ---
 
 ## Points ouverts (hérités)
 
-1. **Relire `v2`** — c'est l'état de référence, mesuré sur place.
+1. **Relire `v2`** — état de référence mesuré sur place.
 2. **`main` n'a rien reçu** : une release fusionne `v2` dans `main` sur demande explicite.
-3. **Le test de charge de l'Atlas (`p95 ≤ 200 ms`)** a expiré une fois sous contention.
-4. **`market — un double-appui n'achète qu'une fois`** : instabilité expliquée et corrigée en P1
-   (annonce dédiée par projet tactile, restauration de l'état).
-5. **Le service `dev` monte `./node_modules`** : `bun install` installe dans l'arbre principal.
-6. **L'Atelier** attend son découpage de commits et sa PR vers `main`.
+3. **Test de charge Atlas (`p95 ≤ 200 ms`)** : a expiré une fois sous contention.
+4. **Le service `dev` monte `./node_modules`** : `bun install` installe dans l'arbre principal.
+5. **L'Atelier** attend son découpage de commits et sa PR vers `main`.
