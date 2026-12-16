@@ -41,6 +41,7 @@ export const ACCOUNT_ROOM = {
     unchanged: 'C’est déjà votre pseudo.',
     submit: 'Changer de pseudo',
     success: 'Votre pseudo est à jour.',
+    viewProfile: 'Voir mon profil public',
   },
   email: {
     title: 'Courriel',

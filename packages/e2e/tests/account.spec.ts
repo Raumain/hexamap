@@ -6,7 +6,7 @@ import {
   type SecondAccountFixture,
   secondStorageStatePath,
 } from '../fixtures/second-account';
-import { storageStatePath } from './fixtures/auth';
+import { readAccountFixture, storageStatePath } from './fixtures/auth';
 
 /**
  * Les comptes — deux joueurs réels.
@@ -480,6 +480,15 @@ test.describe('Le registre, session ouverte', () => {
     await expect(page.getByLabel('Biographie')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Télécharger mes données' })).toBeVisible();
 
+    // Le lien vers sa propre vitrine : nom accessible, cible tactile 44 px et
+    // adresse `/players/<user.id>`.
+    const viewProfileLink = page.getByRole('link', { name: 'Voir mon profil public' });
+    await expect(viewProfileLink).toBeVisible();
+    await expect(viewProfileLink).toHaveAttribute('href', /^\/players\/[^/]+$/);
+    const viewProfileBox = await viewProfileLink.boundingBox();
+    expect(viewProfileBox, 'Lien vers le profil public mesurable').not.toBeNull();
+    expect(viewProfileBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
     // 3. Plus aucune pastille d'état : R-001 ne demande plus de confirmer
     // l'adresse, donc l'écran ne reproche plus rien.
     await expect(page.getByText(/^(Vérifiée|Non vérifiée)$/)).toHaveCount(0);
@@ -499,8 +508,38 @@ test.describe('Le registre, session ouverte', () => {
     await expect(newEmail).toHaveValue('sans-verification@hexamap.test');
     await expect(page.getByRole('button', { name: 'Changer d’adresse' })).toBeEnabled();
 
-    // 5. Aucune erreur console, aucune exception de page sur tout le parcours.
+    // 5. Le lien mène bien à sa propre vitrine, sans rechargement complet : la
+    // carte d'identité et le pseudo du compte connecté y sont rendus.
+    const profileHref = await viewProfileLink.getAttribute('href');
+    await viewProfileLink.click();
+    await expect(page).toHaveURL((url) => url.pathname === profileHref);
+    await expect(page.locator('[data-profile-card]')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: readAccountFixture().pseudo }),
+    ).toBeVisible();
+
+    // 6. Aucune erreur console, aucune exception de page sur tout le parcours.
     expect(consoleErrors, `erreurs console : ${consoleErrors.join(' | ')}`).toHaveLength(0);
+  });
+
+  test('compte — le lien vers le profil public ne déborde pas à 320 px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/compte', { waitUntil: 'domcontentloaded' });
+
+    const viewProfileLink = page.getByRole('link', { name: 'Voir mon profil public' });
+    await expect(viewProfileLink).toBeVisible();
+    const box = await viewProfileLink.boundingBox();
+    expect(box, 'Lien vers le profil public mesurable').not.toBeNull();
+    if (box) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, 'Aucun débordement horizontal à 320 px').toBeLessThanOrEqual(1);
   });
 
   test('compte — le réglage sonore porte un nom clair, s’explique et persiste', async ({
