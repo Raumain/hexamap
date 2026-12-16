@@ -8,7 +8,7 @@ import {
   validatePseudo,
 } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
 import { AccountSection, RevealSoundToggle } from '../components/account/account-section';
 import { ReferralSection } from '../components/account/referral-section';
@@ -121,7 +121,11 @@ function AccountRoom({ user }: { user: SessionUser }) {
       </header>
 
       <div className="mt-8 space-y-6">
-        <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
+        <IdentitySection
+          currentPseudo={pseudo}
+          title={profileQuery.data?.title ?? null}
+          userId={user.id}
+        />
         <ProfileSection />
         <EmailSection user={user} />
         <PasswordSection />
@@ -185,9 +189,11 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
 function IdentitySection({
   currentPseudo,
   title,
+  userId,
 }: {
   currentPseudo: string;
   title: string | null;
+  userId: string;
 }) {
   const [value, setValue] = useState(currentPseudo);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -218,6 +224,12 @@ function IdentitySection({
         label={ACCOUNT_ROOM.identity.currentLabel}
         value={<PlayerName pseudo={currentPseudo} title={title} />}
       />
+
+      {/* La vitrine attend l'identifiant utilisateur, jamais le pseudo ; le
+          lecteur lui-même y accède même si sa vitrine est privée. */}
+      <Link to="/players/$playerId" params={{ playerId: userId }} className={outlineButtonClass}>
+        {ACCOUNT_ROOM.identity.viewProfile}
+      </Link>
 
       <form
         noValidate
