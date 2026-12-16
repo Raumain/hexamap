@@ -122,9 +122,9 @@ function AccountRoom({ user }: { user: SessionUser }) {
 
       <div className="mt-8 space-y-6">
         <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
+        <ProfileSection />
         <EmailSection user={user} />
         <PasswordSection />
-        <ProfileSection />
         <FrameSection />
         <PinsSection />
         <CommuneCoeurSection />

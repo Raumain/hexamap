@@ -449,11 +449,30 @@ test.describe('Le registre, session ouverte', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Mon compte' })).toBeVisible();
 
     // 2. Les six sections du registre, par leur titre français.
-    await expect(page.getByRole('heading', { level: 2, name: 'Identité' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Courriel' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Mot de passe' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'Bio et visibilité' })).toBeVisible();
+    const identityHeading = page.getByRole('heading', { level: 2, name: 'Identité' });
+    const emailHeading = page.getByRole('heading', { level: 2, name: 'Courriel' });
+    const passwordHeading = page.getByRole('heading', { level: 2, name: 'Mot de passe' });
+    const bioHeading = page.getByRole('heading', { level: 2, name: 'Bio et visibilité' });
+    await expect(identityHeading).toBeVisible();
+    await expect(emailHeading).toBeVisible();
+    await expect(passwordHeading).toBeVisible();
+    await expect(bioHeading).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Vos données' })).toBeVisible();
+
+    // Identité et bio se suivent : la bio remonte juste après l'identité,
+    // avant les sections Courriel et Mot de passe.
+    const [identityBox, bioBox, emailBox] = await Promise.all([
+      identityHeading.boundingBox(),
+      bioHeading.boundingBox(),
+      emailHeading.boundingBox(),
+    ]);
+    expect(identityBox, 'Titre Identité mesurable').not.toBeNull();
+    expect(bioBox, 'Titre Bio et visibilité mesurable').not.toBeNull();
+    expect(emailBox, 'Titre Courriel mesurable').not.toBeNull();
+    if (identityBox && bioBox && emailBox) {
+      expect(identityBox.y, 'Identité précède Bio et visibilité').toBeLessThan(bioBox.y);
+      expect(bioBox.y, 'Bio et visibilité précède Courriel').toBeLessThan(emailBox.y);
+    }
 
     // Les formulaires sont réellement montés, pas seulement leurs titres.
     await expect(page.getByLabel('Nouveau pseudo')).toBeVisible();
