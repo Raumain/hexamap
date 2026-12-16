@@ -4,6 +4,21 @@
 
 ---
 
+## Carte d'identité de la vitrine — prête pour revue
+
+Statut : **bio intégrée à la carte d'identité de `/players/$playerId` (à droite du monogramme
+sous `sm`, sous l'identité en desktop) et section bio remontée juste après « Identité » sur
+`/compte`, validé, non commité, prêt pour revue** — branche `feat/profil-entete-carte`
+(depuis `feat/p2-mobile-collection-seo`, commit `bd2c9cb`) ; aucun commit ni push. La carte
+(`fieldset[data-profile-card].profile-card.profile-frame[data-frame]`) nommée « Carte
+d'identité » garde son monogramme `aria-hidden`, le `<h1>` unique, le `<dl>` de statistiques et
+le liseré compensé de 9 px ; la bio (`p.profile-card-bio`) n'est plus une section vélin séparée,
+et `/compte` ordonne Identité puis Bio et visibilité avant Courriel/Mot de passe ; épingles,
+compteurs, meilleur tableau (`ol > li` = 4), badges et absence de Médailles inchangés.
+Détail et validations : `.docs/08-journal.md` (2026-12-16).
+
+---
+
 ## Retours P2 — phases 1 à 4 : terminées, validées, prêtes pour revue
 
 Statut : **Retours P2 — phases 1 à 4 terminées, validées, non commitées, prêtes pour revue** —
