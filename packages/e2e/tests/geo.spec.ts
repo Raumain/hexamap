@@ -16,7 +16,14 @@ test.beforeAll(async () => {
   await db.deleteFrom('ref_departements').where('code', '=', DEPARTEMENT).execute();
   await db.deleteFrom('ref_regions').where('code', '=', REGION).execute();
 
-  await db.insertInto('ref_regions').values({ code: REGION, nom: 'Région E2E Géo' }).execute();
+  await db
+    .insertInto('ref_regions')
+    .values({
+      code: REGION,
+      nom: 'Région E2E Géo',
+      path_d: 'M10 10L20 10L20 20L10 20Z',
+    })
+    .execute();
   await db
     .insertInto('ref_departements')
     .values({
@@ -24,6 +31,7 @@ test.beforeAll(async () => {
       nom: 'Département E2E Géo',
       code_region: REGION,
       population: 480_000,
+      path_d: 'M12 12L18 12L18 18L12 18Z',
     })
     .execute();
   await db
@@ -37,6 +45,7 @@ test.beforeAll(async () => {
         population: 350,
         rarete: 'COMMUNE',
         score_base: 400,
+        path_d: 'M13 13L14 13L14 14L13 14Z',
       },
       {
         code_insee: '96102',
@@ -46,6 +55,7 @@ test.beforeAll(async () => {
         population: 260_000,
         rarete: 'MYTHIQUE',
         score_base: 3_500,
+        path_d: 'M14 14L15 14L15 15L14 15Z',
       },
       {
         code_insee: '96103',
@@ -55,6 +65,7 @@ test.beforeAll(async () => {
         population: 9_000,
         rarete: 'RARE',
         score_base: 1_600,
+        path_d: 'M15 15L16 15L16 16L15 16Z',
       },
     ])
     .execute();

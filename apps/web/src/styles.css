@@ -756,6 +756,57 @@
       stroke-width: 2.5;
     }
   }
+
+  /* Les cadres de profil (DESIGN_SYSTEM.md §8.24) : trois métaux gagnables,
+     chacun assez distinct pour se lire sans la couleur — le libellé écrit du
+     cadre accompagne toujours la bordure. Aucune couleur hors des jetons. */
+  .profile-frame,
+  .profile-frame-swatch {
+    --profile-frame-metal: var(--color-brass);
+  }
+
+  .profile-frame[data-frame="CUIVRE"],
+  .profile-frame-swatch[data-frame="CUIVRE"] {
+    --profile-frame-metal: var(--color-metal-cuivre);
+  }
+
+  .profile-frame[data-frame="ARGENT"],
+  .profile-frame-swatch[data-frame="ARGENT"] {
+    --profile-frame-metal: var(--color-metal-argent);
+  }
+
+  .profile-frame[data-frame="OR"],
+  .profile-frame-swatch[data-frame="OR"] {
+    --profile-frame-metal: var(--color-metal-or);
+  }
+
+  .profile-frame {
+    border: 2px solid color-mix(in oklab, var(--profile-frame-metal) 72%, var(--color-cabinet));
+    border-radius: var(--radius-sheet);
+    background-color: color-mix(
+      in oklab,
+      var(--profile-frame-metal) 7%,
+      var(--color-cabinet-raised)
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--profile-frame-metal) 35%, transparent),
+      0 1px 0 color-mix(in oklab, var(--profile-frame-metal) 22%, transparent);
+  }
+
+  .profile-frame-swatch {
+    display: inline-flex;
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-shrink: 0;
+    border: 2px solid color-mix(in oklab, var(--profile-frame-metal) 72%, var(--color-cabinet));
+    border-radius: var(--radius-sheet);
+    background-color: color-mix(
+      in oklab,
+      var(--profile-frame-metal) 14%,
+      var(--color-cabinet-sunk)
+    );
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--profile-frame-metal) 35%, transparent);
+  }
 }
 
 /* ── Mouvements ───────────────────────────────────────────────────────────── */

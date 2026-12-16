@@ -44,8 +44,22 @@ export default defineConfig({
       // mobile : `mobile.spec.ts` porte les seuls contrôles tactiles, et
       // `pwa.spec.ts` a son propre projet.
       name: 'chromium',
-      testIgnore: [/mobile\.spec\.ts/, /pwa\.spec\.ts/],
+      testIgnore: [/mobile\.spec\.ts/, /pwa\.spec\.ts/, /install\.spec\.ts/],
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // Le prompt d'installation se joue sur un projet tactile : Pixel 7 porte
+      // les scénarios avec invite native simulée, iPhone 13 la feuille iOS.
+      name: 'install',
+      testMatch: /install\.spec\.ts/,
+      grepInvert: /@ios/,
+      use: { ...devices['Pixel 7'] },
+    },
+    {
+      name: 'install-ios',
+      testMatch: /install\.spec\.ts/,
+      grep: /@ios/,
+      use: { ...devices['iPhone 13'] },
     },
     {
       // Le worker ne se vérifie que sur un navigateur de bureau, sous HTTPS :

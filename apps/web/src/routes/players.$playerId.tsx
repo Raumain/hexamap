@@ -7,11 +7,13 @@ import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { ProfileTitle } from '../components/ui/profile-title';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { PASSPORT_COMMUNE_COEUR } from '../content/passport';
 import {
   BADGE_METAL_ORDER,
   badgeMetalLabel,
   bestTableauLinksLabel,
   PLAYER_PROFILE,
+  profileFrameLabel,
 } from '../content/player-profile';
 import { CATEGORY_LABELS } from '../content/tickets';
 import {
@@ -81,7 +83,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           description:
             pseudo === null
               ? BRAND_DESCRIPTION
-              : `La collection de ${pseudo} sur Hexamap : cartes, tableaux et médailles.`,
+              : `La collection de ${pseudo} sur Hexamap : cartes et tableaux.`,
           path: `/players/${playerId}`,
           origin: currentOrigin(),
         }),
@@ -129,17 +131,25 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-            {player.displayName}
-          </h1>
-          {player.title ? <ProfileTitle title={player.title} /> : null}
+        <div
+          className={`mt-3 min-w-0 ${player.frame ? 'profile-frame p-4 md:p-6' : ''}`}
+          data-frame={player.frame ?? undefined}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
+              {player.displayName}
+            </h1>
+            {player.title ? <ProfileTitle title={player.title} /> : null}
+          </div>
+          <div className="brass-rule mt-5 w-24" />
+          <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
+            {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}
+          </p>
+          <PlayerMeta frame={player.frame} communeCoeur={player.communeCoeur} />
         </div>
-        <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
-          {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}
-        </p>
       </header>
+
+      <PinnedCardsSheet player={player} />
 
       {player.bio ? (
         <section className="vellum rounded-sheet p-6 md:p-8">
@@ -154,14 +164,41 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
 
       <BestTableauSheet player={player} />
 
-      <MedalsSheet player={player} />
-
       <BadgesSheet player={player} />
 
       {friendState !== null && friendState !== 'SELF' ? (
         <FriendControl state={friendState} />
       ) : null}
     </section>
+  );
+}
+
+function PlayerMeta({
+  frame,
+  communeCoeur,
+}: {
+  frame: string | null;
+  communeCoeur: { nom: string } | null;
+}) {
+  return (
+    <>
+      {frame ? (
+        <p className="mt-2 text-sm text-vellum/70">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+            {PLAYER_PROFILE.frameLabel}
+          </span>{' '}
+          · <span className="break-words text-vellum">{profileFrameLabel(frame)}</span>
+        </p>
+      ) : null}
+      {communeCoeur ? (
+        <p className="mt-2 text-sm text-vellum/70">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+            {PASSPORT_COMMUNE_COEUR.vitrineLabel}
+          </span>{' '}
+          · <span className="break-words text-vellum">{communeCoeur.nom}</span>
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -291,23 +328,31 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
   );
 }
 
-function MedalsSheet({ player }: { player: PlayerProfile }) {
+function PinnedCardsSheet({ player }: { player: PlayerProfile }) {
+  if (player.pins.length === 0) return null;
+
   return (
-    <Sheet title={PLAYER_PROFILE.medalsTitle}>
-      {player.achievements.length === 0 ? (
-        <p className="mt-4 font-display italic text-vellum/60">{PLAYER_PROFILE.medalsEmpty}</p>
-      ) : (
-        <ul className="mt-5 space-y-4">
-          {player.achievements.map((key) => (
-            <li key={key} className="space-y-2">
-              <div aria-hidden="true" className="brass-rule w-10" />
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/80">
-                {key}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Sheet title={PLAYER_PROFILE.pinnedCardsTitle}>
+      <ul
+        aria-label={PLAYER_PROFILE.pinnedCardsAriaLabel}
+        className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-5"
+      >
+        {player.pins.map((pin) => (
+          <li key={pin.userCardId} className="min-w-0">
+            <Card
+              type={pin.category}
+              rarity={pin.rarity}
+              name={pin.nom}
+              score={pin.score}
+              refCode={pin.refCode}
+              blasonUrl={pin.blasonUrl ?? undefined}
+              blasonCredit={pin.blasonCredit ?? undefined}
+              variant="compact"
+              className="w-full"
+            />
+          </li>
+        ))}
+      </ul>
     </Sheet>
   );
 }

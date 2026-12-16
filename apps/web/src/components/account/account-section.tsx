@@ -51,29 +51,36 @@ export function AccountSection({
  */
 export function RevealSoundToggle() {
   const [enabled, setEnabled] = useState(() => isRevealSoundEnabled());
+  const inputId = useId();
+  const hintId = useId();
 
   useEffect(() => subscribeRevealSoundPreference(() => setEnabled(isRevealSoundEnabled())), []);
 
   return (
-    <label className="flex items-start gap-3">
+    <div className="flex min-h-11 items-start gap-3">
       <input
+        id={inputId}
         type="checkbox"
         checked={enabled}
+        aria-describedby={hintId}
         onChange={(event) => {
           const next = event.target.checked;
           setRevealSoundEnabled(next);
           setEnabled(next);
         }}
-        className="mt-1 h-4 w-4 shrink-0 accent-brass"
+        className="mt-1 h-5 w-5 shrink-0 accent-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass"
       />
-      <span className="min-w-0">
-        <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+      <div className="min-w-0">
+        <label
+          htmlFor={inputId}
+          className="flex min-h-11 cursor-pointer items-center font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65"
+        >
           {ACCOUNT_ROOM.preferences.soundLabel}
-        </span>
-        <span className="mt-1 block text-sm leading-relaxed text-vellum/60">
+        </label>
+        <p id={hintId} className="text-sm leading-relaxed text-vellum/60">
           {ACCOUNT_ROOM.preferences.soundHint}
-        </span>
-      </span>
-    </label>
+        </p>
+      </div>
+    </div>
   );
 }

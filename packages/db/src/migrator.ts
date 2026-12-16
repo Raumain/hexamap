@@ -43,6 +43,8 @@ import * as marketAuctions from '../migrations/0040_market_auctions';
 import * as duplicateMelt from '../migrations/0041_duplicate_melt';
 import * as monuments from '../migrations/0042_monuments';
 import * as p1SchemaCatchup from '../migrations/0043_p1_schema_catchup';
+import * as passport from '../migrations/0044_passport';
+import * as albumsVitrine from '../migrations/0045_albums_vitrine';
 import type { Database } from './schema';
 
 /**
@@ -95,6 +97,8 @@ const migrations: Record<string, Migration> = {
   '0041_duplicate_melt': duplicateMelt,
   '0042_monuments': monuments,
   '0043_p1_schema_catchup': p1SchemaCatchup,
+  '0044_passport': passport,
+  '0045_albums_vitrine': albumsVitrine,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

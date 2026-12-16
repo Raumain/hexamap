@@ -191,7 +191,7 @@ export function silenceScratch(): void {
 }
 
 /**
- * Préférence « Retour sonore des révélations » : distincte du son du grattoir,
+ * Préférence « Jouer un son lors des révélations » : distincte du son du grattoir,
  * rangée localement, désactivée par défaut. Jamais envoyée au serveur.
  */
 export function isRevealSoundEnabled(): boolean {

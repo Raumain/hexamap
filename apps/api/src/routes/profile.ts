@@ -1,8 +1,50 @@
 import { SECRET_KEYS, secretByKey } from '@hexamap/shared/secrets';
-import { Elysia, t } from 'elysia';
+import { Elysia, status, t } from 'elysia';
 import { db } from '../db';
+import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
+import { setFrame, setPins } from '../services/albums';
+import { setCommuneCoeur } from '../services/passport';
 import { loadAccountProfileSettings } from '../services/profile';
+
+const communeCoeurSchema = t.Object(
+  { codeInsee: t.String(), nom: t.String() },
+  { additionalProperties: false },
+);
+
+const communeCoeurNullableSchema = t.Union([communeCoeurSchema, t.Null()]);
+
+const albumCategorySchema = t.Union([
+  t.Literal('REGION'),
+  t.Literal('DEPARTEMENT'),
+  t.Literal('COMMUNE'),
+  t.Literal('RUE'),
+  t.Literal('MONUMENT'),
+]);
+
+const pinRaritySchema = t.Union([
+  t.Literal('COMMUNE'),
+  t.Literal('INHABITUELLE'),
+  t.Literal('RARE'),
+  t.Literal('EPIQUE'),
+  t.Literal('LEGENDAIRE'),
+  t.Literal('MYTHIQUE'),
+]);
+
+const pinnedCardSchema = t.Object(
+  {
+    position: t.Integer(),
+    userCardId: t.String(),
+    category: albumCategorySchema,
+    refCode: t.String(),
+    rarity: pinRaritySchema,
+    nom: t.String(),
+    score: t.Integer(),
+    blasonUrl: t.Union([t.String(), t.Null()]),
+    blasonCredit: t.Union([t.String(), t.Null()]),
+  },
+  { additionalProperties: false },
+);
 
 const profileSchema = t.Object(
   {
@@ -11,6 +53,9 @@ const profileSchema = t.Object(
     profilePublic: t.Boolean(),
     // Le titre est rendu en libellé, jamais en clé : la clé ne quitte pas l'API.
     title: t.Union([t.String(), t.Null()]),
+    communeCoeur: communeCoeurNullableSchema,
+    pins: t.Array(pinnedCardSchema),
+    frame: t.Union([t.String(), t.Null()]),
   },
   { additionalProperties: false },
 );
@@ -31,7 +76,10 @@ const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 const titleBodySchema = t.Union([t.Null(), ...SECRET_KEYS.map((key) => t.Literal(key))]);
 
 const titleSchema = t.Object(
-  { title: t.Union([t.String(), t.Null()]) },
+  {
+    title: t.Union([t.String(), t.Null()]),
+    communeCoeur: communeCoeurNullableSchema,
+  },
   { additionalProperties: false },
 );
 
@@ -59,6 +107,9 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
           bio: settings.bio,
           profilePublic: settings.profilePublic,
           title: settings.title,
+          communeCoeur: settings.communeCoeur,
+          pins: settings.pins,
+          frame: settings.frame,
         },
       };
     },
@@ -104,6 +155,9 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
           bio: settings.bio,
           profilePublic: settings.profilePublic,
           title: settings.title,
+          communeCoeur: settings.communeCoeur,
+          pins: settings.pins,
+          frame: settings.frame,
         },
       };
     },
@@ -142,7 +196,8 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
             oc.column('user_id').doUpdateSet({ title: null, updated_at: new Date() }),
           )
           .execute();
-        return { title: null };
+        const settings = await loadAccountProfileSettings(db, user.id);
+        return { title: null, communeCoeur: settings.communeCoeur };
       }
 
       const unlocked = await db
@@ -169,7 +224,11 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         .execute();
 
       // La clé reste en base ; la réponse ne porte que le libellé.
-      return { title: secretByKey(body.title)?.title ?? null };
+      const settings = await loadAccountProfileSettings(db, user.id);
+      return {
+        title: secretByKey(body.title)?.title ?? null,
+        communeCoeur: settings.communeCoeur,
+      };
     },
     {
       body: t.Object({ title: titleBodySchema }, { additionalProperties: false }),
@@ -177,6 +236,131 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         200: titleSchema,
         401: errorSchema,
         403: errorSchema,
+      },
+    },
+  )
+  /**
+   * Commune de cœur : `null` la retire. Le code est validé contre
+   * `ref_communes` par le service ; un code inconnu répond 404 sans rien écrire.
+   */
+  .put(
+    '/profile/commune-coeur',
+    async ({ user, body, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+      try {
+        const communeCoeur = await setCommuneCoeur(db, user.id, body.codeInsee);
+        return { communeCoeur };
+      } catch (error) {
+        if (error instanceof HttpError) {
+          set.status = error.status;
+          return { code: error.code, message: error.message };
+        }
+        throw error;
+      }
+    },
+    {
+      body: t.Object(
+        { codeInsee: t.Union([t.String(), t.Null()]) },
+        { additionalProperties: false },
+      ),
+      transform({ body }) {
+        // Elysia filtre les propriétés inconnues avant validation : refuser
+        // explicitement une clé hors schéma sans changer le comportement global.
+        if (
+          typeof body === 'object' &&
+          body !== null &&
+          Object.keys(body).some((key) => key !== 'codeInsee')
+        ) {
+          throw status(422, { code: 'VALIDATION', message: 'Corps invalide.' });
+        }
+      },
+      response: {
+        200: t.Object(
+          { communeCoeur: communeCoeurNullableSchema },
+          { additionalProperties: false },
+        ),
+        401: errorSchema,
+        403: errorSchema,
+        404: errorSchema,
+        422: errorSchema,
+      },
+    },
+  )
+  /** Cartes épinglées de la vitrine : tableau ordonné, cinq cartes au plus. */
+  .put(
+    '/profile/pins',
+    async ({ user, body, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+      try {
+        return await setPins(db, user.id, body.userCardIds);
+      } catch (error) {
+        if (error instanceof HttpError) {
+          set.status = error.status;
+          return { code: error.code, message: error.message };
+        }
+        throw error;
+      }
+    },
+    {
+      body: t.Object({ userCardIds: t.Array(t.String()) }, { additionalProperties: false }),
+      transform({ body }) {
+        if (
+          typeof body === 'object' &&
+          body !== null &&
+          Object.keys(body).some((key) => key !== 'userCardIds')
+        ) {
+          throw status(422, { code: 'VALIDATION', message: 'Corps invalide.' });
+        }
+      },
+      response: {
+        200: t.Object({ pins: t.Array(pinnedCardSchema) }, { additionalProperties: false }),
+        401: errorSchema,
+        403: errorSchema,
+        409: errorSchema,
+        422: errorSchema,
+      },
+    },
+  )
+  /** Cadre de profil : `null` le retire, une clé connue et débloquée le choisit. */
+  .put(
+    '/profile/frame',
+    async ({ user, body, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+      try {
+        return await setFrame(db, user.id, body.frame);
+      } catch (error) {
+        if (error instanceof HttpError) {
+          set.status = error.status;
+          return { code: error.code, message: error.message };
+        }
+        throw error;
+      }
+    },
+    {
+      body: t.Object({ frame: t.Union([t.String(), t.Null()]) }, { additionalProperties: false }),
+      transform({ body }) {
+        if (
+          typeof body === 'object' &&
+          body !== null &&
+          Object.keys(body).some((key) => key !== 'frame')
+        ) {
+          throw status(422, { code: 'VALIDATION', message: 'Corps invalide.' });
+        }
+      },
+      response: {
+        200: t.Object({ frame: t.Union([t.String(), t.Null()]) }, { additionalProperties: false }),
+        401: errorSchema,
+        403: errorSchema,
+        422: errorSchema,
       },
     },
   );

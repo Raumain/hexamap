@@ -11,6 +11,7 @@ import { compressionPlugin } from './lib/compression-plugin';
 import { authPlugin } from './middleware/auth';
 import { accountRoutes } from './routes/account';
 import { achievementRoutes } from './routes/achievements';
+import { albumRoutes } from './routes/albums';
 import { atelierRoutes } from './routes/atelier';
 import { atlasRoutes } from './routes/atlas';
 import { auctionRoutes } from './routes/auctions';
@@ -30,6 +31,7 @@ import { monumentRoutes } from './routes/monuments';
 import { notificationRoutes } from './routes/notifications';
 import { palmaresRoutes } from './routes/palmares';
 import { palmaresArchiveRoutes } from './routes/palmares-archive';
+import { passportRoutes } from './routes/passport';
 import { playerRoutes } from './routes/players';
 import { profileRoutes } from './routes/profile';
 import { pushRoutes } from './routes/push';
@@ -100,6 +102,7 @@ function buildSocialRoutes() {
     .use(achievementRoutes)
     .use(secretRoutes)
     .use(profileRoutes)
+    .use(passportRoutes)
     .use(accountRoutes)
     .use(notificationRoutes)
     .use(tradeRoutes)
@@ -128,6 +131,7 @@ function buildProtectedRoutes(provider: PaymentProvider) {
     .use(authPlugin)
     .use(buildCollectionRoutes())
     .use(buildSocialRoutes())
+    .use(albumRoutes)
     .use(buildAccountRoutes(provider))
     .get('/me', ({ user, status }) => {
       if (!user) {

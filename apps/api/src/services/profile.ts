@@ -4,14 +4,19 @@ import {
   type Category,
   type CommuneOdonymeRef,
   evaluateTableau,
+  isKnownFrame,
+  type PinnedCard,
+  type ProfileFrameKey,
   RARITY_LABELS,
   type Rarity,
   rueExistsInCommune,
   type TableauGeography,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { listPinnedCards } from './albums';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { blasonOf, type Executor } from './draw';
+import { type CommuneCoeur, getCommuneCoeur } from './passport';
 import { secretTitle } from './secrets';
 
 /** Relation du lecteur avec le joueur affiché ; `null` quand les amitiés ne sont pas migrées. */
@@ -70,6 +75,12 @@ export interface PlayerProfile {
    * jamais d'ici. `null` tant que le joueur n'en a pas choisi un.
    */
   title: string | null;
+  /** Commune de cœur, exposée seulement après la garde de vitrine publique. */
+  communeCoeur: CommuneCoeur | null;
+  /** Cartes épinglées, ordonnées, exposées seulement après la garde de vitrine publique. */
+  pins: PinnedCard[];
+  /** Cadre de profil choisi (`CUIVRE`, `ARGENT`, `OR`) ou `null`. */
+  frame: ProfileFrameKey | null;
   cardsOwned: number;
   completeness: ProfileCompleteness[];
   bestTableau: PlayerBestTableau | null;
@@ -110,6 +121,12 @@ const TABLEAU_SLOT_CATEGORIES = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'] as c
 /** Le catalogue des libellés de `packages/shared` est la seule autorité sur les paliers. */
 function isRarity(value: string): value is Rarity {
   return Object.hasOwn(RARITY_LABELS, value);
+}
+
+/** Une clé de cadre stockée n'est rendue que si le catalogue la connaît encore. */
+function resolveFrame(value: string | null): ProfileFrameKey | null {
+  const stored = value ?? null;
+  return stored !== null && isKnownFrame(stored) ? stored : null;
 }
 
 /**
@@ -758,13 +775,20 @@ export async function loadPlayerProfile(
 
   const profileRow = await exec
     .selectFrom('user_profiles')
-    .select(['bio', 'profile_public', 'title'])
+    .select(['bio', 'profile_public', 'title', 'frame'])
     .where('user_id', '=', playerId)
     .executeTakeFirst();
 
   if (!isSelf && profileRow?.profile_public === false) {
     return null;
   }
+
+  const frame = resolveFrame(profileRow?.frame ?? null);
+
+  const [communeCoeur, pins] = await Promise.all([
+    getCommuneCoeur(exec, playerId),
+    listPinnedCards(exec, playerId),
+  ]);
 
   const [cardRows, totals, openListingsRow] = await Promise.all([
     exec
@@ -811,6 +835,9 @@ export async function loadPlayerProfile(
     memberSince: user.createdAt.toISOString(),
     bio: profileRow?.bio ?? null,
     title: secretTitle(profileRow?.title ?? null),
+    communeCoeur,
+    pins,
+    frame,
     cardsOwned: cardRows.length,
     completeness,
     bestTableau,
@@ -828,6 +855,9 @@ export interface AccountProfileSettings {
   profilePublic: boolean;
   /** Le titre actif, résolu en libellé ; la clé stockée ne sort pas du service. */
   title: string | null;
+  communeCoeur: CommuneCoeur | null;
+  pins: PinnedCard[];
+  frame: ProfileFrameKey | null;
 }
 
 /**
@@ -839,15 +869,24 @@ export async function loadAccountProfileSettings(
   exec: Executor,
   userId: string,
 ): Promise<AccountProfileSettings> {
-  const row = await exec
-    .selectFrom('user_profiles')
-    .select(['bio', 'profile_public', 'title'])
-    .where('user_id', '=', userId)
-    .executeTakeFirst();
+  const [row, communeCoeur, pins] = await Promise.all([
+    exec
+      .selectFrom('user_profiles')
+      .select(['bio', 'profile_public', 'title', 'frame'])
+      .where('user_id', '=', userId)
+      .executeTakeFirst(),
+    getCommuneCoeur(exec, userId),
+    listPinnedCards(exec, userId),
+  ]);
+
+  const frame = resolveFrame(row?.frame ?? null);
 
   return {
     bio: row?.bio ?? null,
     profilePublic: row?.profile_public ?? true,
     title: secretTitle(row?.title ?? null),
+    communeCoeur,
+    pins,
+    frame,
   };
 }

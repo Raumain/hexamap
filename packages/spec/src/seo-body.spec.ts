@@ -9,8 +9,11 @@ import {
   resolveSeoBody,
   setGeoSeoSource,
 } from '@hexamap/api/lib/seo-body';
+import { resetGeoSeoCache, setGeoSeoLimit } from '@hexamap/api/services/geo-seo';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
+  communeSeoBody,
+  DEFAULT_OG_IMAGE_PATH,
   RARITY,
   RARITY_LABELS,
   RARITY_WEIGHTS,
@@ -166,6 +169,67 @@ describe('SEO — corps de page composé par le serveur', () => {
   });
 });
 
+describe('SEO — le modèle de page commune', () => {
+  const base = {
+    code: '99001',
+    nom: 'Bourg <Test>',
+    population: 3000,
+    rarete: 'RARE' as const,
+    codeDepartement: '99',
+    nomDepartement: 'Département 99',
+    codeRegion: '99',
+    nomRegion: 'Région 99',
+  };
+
+  const chronique = {
+    resume: 'Une chronique de test <sûre>.',
+    faits: [{ label: 'Superficie', valeur: '12 km²' }],
+    sourceTitre: 'Commune de test',
+    sourceUrl: 'https://fr.wikipedia.org/wiki/Commune_de_test',
+    licence: 'CC BY-SA 4.0',
+  };
+
+  it('compose le modèle avec chronique, données et liens internes', () => {
+    const model = communeSeoBody({ ...base, chronique });
+    const html = renderSeoBody(model);
+
+    expect(model.h1).toBe('Bourg <Test>');
+    expect(model.chapeau).toContain('3 000 habitants');
+    expect(model.chapeau).toContain('Département 99');
+    expect(model.chapeau).toContain('Région 99');
+
+    expect(model.sections.some((section) => section.title === 'La chronique du lieu')).toBe(true);
+    expect(html).toContain('La chronique du lieu');
+    expect(html).toContain(chronique.resume.replace('<', '&lt;').replace('>', '&gt;'));
+    expect(html).toContain('CC BY-SA 4.0');
+    expect(html).toContain('href="https://fr.wikipedia.org/wiki/Commune_de_test"');
+
+    expect(html).toContain('Population : 3 000 habitants');
+    expect(html).toContain('Département : Département 99 (99)');
+    expect(html).toContain('Région : Région 99 (99)');
+    expect(html).toContain(`Rareté : ${RARITY_LABELS.RARE}`);
+    expect(html).toContain('Code INSEE : 99001');
+
+    for (const href of ['/departements/99', '/regions/99', '/dictionnaire', '/atlas', '/']) {
+      expect(html, href).toContain(`href="${href}"`);
+    }
+  });
+
+  it('échappe le nom et reste complet sans chronique ni population', () => {
+    const model = communeSeoBody({ ...base, population: 0, chronique: null });
+    const html = renderSeoBody(model);
+
+    expect(html).not.toContain('<Test>');
+    expect(html).not.toContain('<sûre>');
+    expect(html).toContain('Bourg &lt;Test&gt;');
+    expect(html).toContain('Population : non renseignée');
+    expect(html).not.toContain('La chronique du lieu');
+    expect(html).not.toContain('licence');
+    expect(html).not.toContain('href="https://fr.wikipedia.org');
+    expect(model.sections).toHaveLength(1);
+  });
+});
+
 /* ------------------------------------------------------------------------- *
  * Phase 2 — les pages géographiques, sur une base réelle.
  *
@@ -181,6 +245,7 @@ const REGIONS = [
   { code: '84', nom: 'Auvergne-Rhône-Alpes' },
   { code: '11', nom: 'Île-de-France' },
   { code: '94', nom: 'Corse' },
+  { code: '99', nom: 'Région Test' },
 ] as const;
 
 const DEPARTEMENTS = [
@@ -190,6 +255,7 @@ const DEPARTEMENTS = [
   { code: '92', nom: 'Hauts-de-Seine', code_region: '11', population: 1_620_000 },
   { code: '2A', nom: 'Corse-du-Sud', code_region: '94', population: 160_000 },
   { code: '2B', nom: 'Haute-Corse', code_region: '94', population: 180_000 },
+  { code: '99', nom: 'Département Test', code_region: '99', population: 4_500 },
 ] as const;
 
 const COMMUNES = [
@@ -247,7 +313,44 @@ const COMMUNES = [
     rarete: 'INHABITUELLE',
     score_base: 1_200,
   },
+  {
+    code_insee: '99001',
+    nom: 'Bourg-Neuf',
+    code_departement: '99',
+    code_region: '99',
+    population: 3_000,
+    rarete: 'RARE',
+    score_base: 1_600,
+  },
+  {
+    code_insee: '99002',
+    nom: 'Petit-Village',
+    code_departement: '99',
+    code_region: '99',
+    population: 1_000,
+    rarete: 'COMMUNE',
+    score_base: 1_000,
+  },
+  {
+    code_insee: '99003',
+    nom: 'Hameau',
+    code_departement: '99',
+    code_region: '99',
+    population: 500,
+    rarete: 'COMMUNE',
+    score_base: 900,
+  },
 ] as const;
+
+/** La chronique de commune de la phase 4. */
+const CHRONIQUE_COMMUNE = {
+  refCode: '99001',
+  resume: 'Bourg-Neuf s’est bâti autour d’un pont de pierre, là où la rivière quitte les collines.',
+  faits: [{ label: 'Fondation', valeur: 'XIIe siècle' }],
+  sourceTitre: 'Bourg-Neuf',
+  sourceUrl: 'https://fr.wikipedia.org/wiki/Bourg-Neuf',
+  licence: 'CC BY-SA 4.0',
+};
 
 /** Le seul département de la suite qui porte une chronique. */
 const CHRONIQUE = {
@@ -267,6 +370,7 @@ let createdRegions: string[] = [];
 let createdDepartements: string[] = [];
 let createdCommunes: string[] = [];
 let chroniqueWasAbsent = false;
+let chroniqueCommuneWasAbsent = false;
 
 beforeAll(async () => {
   await runMigrations(db);
@@ -342,6 +446,26 @@ beforeAll(async () => {
             ${JSON.stringify(CHRONIQUE.faits)}::jsonb, ${CHRONIQUE.sourceTitre},
             ${CHRONIQUE.sourceUrl}, ${CHRONIQUE.licence})
   `.execute(db);
+
+  const existingChroniqueCommune = await db
+    .selectFrom('ref_chroniques')
+    .select('ref_code')
+    .where('ref_type', '=', 'COMMUNE')
+    .where('ref_code', '=', CHRONIQUE_COMMUNE.refCode)
+    .executeTakeFirst();
+  chroniqueCommuneWasAbsent = existingChroniqueCommune === undefined;
+  await db
+    .deleteFrom('ref_chroniques')
+    .where('ref_type', '=', 'COMMUNE')
+    .where('ref_code', '=', CHRONIQUE_COMMUNE.refCode)
+    .execute();
+  await sql`
+    insert into ref_chroniques (ref_type, ref_code, resume, faits, source_titre, source_url, licence)
+    values ('COMMUNE', ${CHRONIQUE_COMMUNE.refCode}, ${CHRONIQUE_COMMUNE.resume},
+            ${JSON.stringify(CHRONIQUE_COMMUNE.faits)}::jsonb, ${CHRONIQUE_COMMUNE.sourceTitre},
+            ${CHRONIQUE_COMMUNE.sourceUrl}, ${CHRONIQUE_COMMUNE.licence})
+  `.execute(db);
+  resetGeoSeoCache();
 });
 
 afterAll(async () => {
@@ -361,7 +485,15 @@ afterAll(async () => {
       .where('ref_code', '=', CHRONIQUE.refCode)
       .execute();
   }
+  if (chroniqueCommuneWasAbsent) {
+    await db
+      .deleteFrom('ref_chroniques')
+      .where('ref_type', '=', 'COMMUNE')
+      .where('ref_code', '=', CHRONIQUE_COMMUNE.refCode)
+      .execute();
+  }
   resetSeoBodyCache();
+  resetGeoSeoCache();
   await db.destroy();
 });
 
@@ -409,7 +541,7 @@ describe('SEO — pages géographiques (phase 2)', () => {
   });
 
   it('ne rend aucun corps et ne répond pas 500 sur un code absent ou mal formé', async () => {
-    for (const path of ['/departements/99', '/regions/abc', '/regions/999']) {
+    for (const path of ['/departements/97', '/regions/abc', '/regions/999']) {
       const response = await request(path);
 
       expect(response.status, path).toBe(200);
@@ -537,5 +669,162 @@ describe('SEO — pages géographiques (phase 2)', () => {
     const body = await (await request('/departements/75')).text();
 
     expect(Buffer.byteLength(body, 'utf8')).toBeLessThan(60 * 1024);
+  });
+});
+
+describe('SEO — pages communes (phase 4)', () => {
+  const origin = env.PUBLIC_ORIGIN;
+  const title = 'Bourg-Neuf — Département Test — Hexamap';
+  const description =
+    'La commune de Bourg-Neuf : 3 000 habitants, département Département Test, région Région Test.';
+
+  it('sert /communes/99001 avec titre, description, canonique, OG et corps SSR', async () => {
+    const response = await request('/communes/99001');
+    expect(response.status).toBe(200);
+    const body = await response.text();
+
+    expect(body.match(/<title>/g)?.length).toBe(1);
+    expect(body).toContain(`<title>${title}</title>`);
+    expect(body).toContain(`<meta name="description" content="${description}">`);
+    expect(body).toContain(`<link rel="canonical" href="${origin}/communes/99001">`);
+    expect(body.match(/property="og:title"/g)?.length).toBe(1);
+    expect(body).toContain(`<meta property="og:title" content="${title}">`);
+    expect(body).toContain(`<meta property="og:description" content="${description}">`);
+    expect(body).toContain(`<meta property="og:url" content="${origin}/communes/99001">`);
+    expect(body).toContain(
+      `<meta property="og:image" content="${origin}${DEFAULT_OG_IMAGE_PATH}">`,
+    );
+    expect(body).toContain('<meta name="robots" content="index, follow">');
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).toContain('<h1>Bourg-Neuf</h1>');
+    expect(h1Count(body)).toBe(1);
+    expect(body).toContain('3 000 habitants');
+    expect(body).toContain('Département : Département Test (99)');
+    expect(body).toContain('Région : Région Test (99)');
+    expect(body).toContain(CHRONIQUE_COMMUNE.resume);
+    expect(body).toContain(CHRONIQUE_COMMUNE.sourceTitre);
+    expect(body).toContain(CHRONIQUE_COMMUNE.licence);
+    expect(body).toContain(`href="${CHRONIQUE_COMMUNE.sourceUrl}"`);
+    for (const href of ['/departements/99', '/regions/99', '/dictionnaire', '/atlas', '/']) {
+      expect(body, href).toContain(`href="${href}"`);
+    }
+  });
+
+  it('sert une commune sans chronique sans bloc vide ni licence', async () => {
+    const body = await (await request('/communes/99002')).text();
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).toContain('<h1>Petit-Village</h1>');
+    expect(body).toContain('1 000 habitants');
+    expect(body).not.toContain('La chronique du lieu');
+    expect(body).not.toContain('licence');
+  });
+
+  it('rend le repli SPA, sans corps ni 500, pour une commune inconnue', async () => {
+    const response = await request('/communes/99999');
+    expect(response.status).toBe(200);
+    const body = await response.text();
+
+    expect(body).toContain('<div id="root"></div>');
+    expect(body).not.toContain('<main data-seo-body>');
+    expect(body).not.toContain('<h1>');
+    expect(body).toContain('<meta name="robots" content="index, follow">');
+  });
+
+  it('ne reconnaît pas une commune hors de l’échantillon (limite injectée à 1)', async () => {
+    resetSeoBodyCache();
+    resetGeoSeoCache();
+    const restoreLimit = setGeoSeoLimit(1);
+
+    try {
+      const top = await request('/communes/75056');
+      expect(top.status).toBe(200);
+      expect(await top.text()).toContain('<h1>Paris</h1>');
+
+      const hors = await request('/communes/99003');
+      expect(hors.status).toBe(200);
+      const horsBody = await hors.text();
+      expect(horsBody).toContain('<div id="root"></div>');
+      expect(horsBody).not.toContain('<main data-seo-body>');
+      expect(horsBody).not.toContain('Hameau');
+    } finally {
+      restoreLimit();
+      resetSeoBodyCache();
+      resetGeoSeoCache();
+    }
+  });
+
+  it('change d’ETag et de corps quand la chronique de la commune change', async () => {
+    const path = '/communes/99001';
+    const nouveauResume = 'Un nouveau récit pour Bourg-Neuf, entre pont et collines.';
+
+    resetSeoBodyCache();
+    try {
+      const avant = await request(path, { 'accept-encoding': 'gzip' });
+      const etagAvant = avant.headers.get('etag') ?? '';
+
+      expect(etagAvant).toBeTruthy();
+      expect(avant.headers.get('content-encoding')).toBe('gzip');
+      expect(await readBody(avant)).toContain(CHRONIQUE_COMMUNE.resume);
+
+      await sql`
+        update ref_chroniques set resume = ${nouveauResume}
+        where ref_type = 'COMMUNE' and ref_code = ${CHRONIQUE_COMMUNE.refCode}
+      `.execute(db);
+      resetSeoBodyCache();
+
+      const apres = await request(path, { 'accept-encoding': 'gzip' });
+      expect(apres.headers.get('etag')).not.toBe(etagAvant);
+      expect(apres.headers.get('content-encoding')).toBe('gzip');
+      expect(await readBody(apres)).toContain(nouveauResume);
+    } finally {
+      await sql`
+        update ref_chroniques set resume = ${CHRONIQUE_COMMUNE.resume}
+        where ref_type = 'COMMUNE' and ref_code = ${CHRONIQUE_COMMUNE.refCode}
+      `.execute(db);
+      resetSeoBodyCache();
+    }
+  });
+
+  it('rend null, sans lever, quand la lecture d’une commune échoue', async () => {
+    resetSeoBodyCache();
+    resetGeoSeoCache();
+    const restore = setGeoSeoSource({
+      loadCommuneSeo: async () => {
+        throw new Error('base indisponible (simulation)');
+      },
+    });
+
+    try {
+      await expect(resolveSeoBody('/communes/99001')).resolves.toBeNull();
+    } finally {
+      restore();
+      resetSeoBodyCache();
+      resetGeoSeoCache();
+    }
+  });
+
+  it('garde les salles privées et les routes inconnues noindex et hors sitemap', async () => {
+    const sitemap = await (await request('/sitemap.xml')).text();
+
+    for (const path of ['/tableaux', '/market/mine', '/guichet']) {
+      const body = await (await request(path)).text();
+      expect(body, path).toContain('<meta name="robots" content="noindex, nofollow">');
+      expect(sitemap, path).not.toContain(`<loc>${origin}${path}</loc>`);
+    }
+
+    const inconnue = await (await request('/route-inconnue')).text();
+    expect(inconnue).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(sitemap).not.toContain('/route-inconnue');
+  });
+
+  it('ajoute les trois communes éligibles au sitemap', async () => {
+    const body = await (await request('/sitemap.xml')).text();
+
+    for (const code of ['99001', '99002', '99003']) {
+      expect(body).toContain(`<loc>${origin}/communes/${code}</loc>`);
+    }
+    expect(body).not.toMatch(/\/communes\/\d+<\/loc><lastmod>/);
   });
 });

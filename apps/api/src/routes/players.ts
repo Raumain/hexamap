@@ -20,6 +20,29 @@ const raritySchema = t.Union([
   t.Literal('MYTHIQUE'),
 ]);
 
+const displayCategorySchema = t.Union([
+  t.Literal('REGION'),
+  t.Literal('DEPARTEMENT'),
+  t.Literal('COMMUNE'),
+  t.Literal('RUE'),
+  t.Literal('MONUMENT'),
+]);
+
+const pinnedCardSchema = t.Object(
+  {
+    position: t.Integer(),
+    userCardId: t.String(),
+    category: displayCategorySchema,
+    refCode: t.String(),
+    rarity: raritySchema,
+    nom: t.String(),
+    score: t.Integer(),
+    blasonUrl: t.Union([t.String(), t.Null()]),
+    blasonCredit: t.Union([t.String(), t.Null()]),
+  },
+  { additionalProperties: false },
+);
+
 const bestTableauSlotSchema = t.Object(
   {
     category: categorySchema,
@@ -95,6 +118,12 @@ const playerSchema = t.Object(
     bio: t.Union([t.String(), t.Null()]),
     // Le titre est déjà résolu en libellé par le service : jamais une clé.
     title: t.Union([t.String(), t.Null()]),
+    communeCoeur: t.Union([
+      t.Object({ codeInsee: t.String(), nom: t.String() }, { additionalProperties: false }),
+      t.Null(),
+    ]),
+    pins: t.Array(pinnedCardSchema),
+    frame: t.Union([t.String(), t.Null()]),
     cardsOwned: t.Integer(),
     completeness: t.Array(completenessSchema),
     bestTableau: t.Union([bestTableauSchema, t.Null()]),

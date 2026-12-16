@@ -1,6 +1,8 @@
+import { isKnownFrame, type PinnedCard, type ProfileFrameKey } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { accountErrorMessage } from '../content/account';
 import { api } from './api';
+import type { CommuneCoeur } from './passport';
 import { isApiErrorValue } from './tickets';
 
 class AccountApiError extends Error {
@@ -110,11 +112,29 @@ export interface AccountProfile {
   readonly profilePublic: boolean;
   /** Le titre choisi, résolu en libellé par le serveur ; `null` si aucun. */
   readonly title: string | null;
+  /** La commune de cœur, avec son nom, ou `null` si aucune. */
+  readonly communeCoeur: CommuneCoeur | null;
+  /** Les cartes épinglées, dans l’ordre de la vitrine publique. */
+  readonly pins: PinnedCard[];
+  /** Le cadre de profil actif, ou `null` s’il n’y en a pas. */
+  readonly frame: ProfileFrameKey | null;
+}
+
+function toProfileFrame(value: unknown): ProfileFrameKey | null {
+  return typeof value === 'string' && isKnownFrame(value) ? value : null;
 }
 
 export interface AccountProfileInput {
   readonly bio?: string | null;
   readonly profilePublic?: boolean;
+}
+
+function toCommuneCoeur(value: unknown): CommuneCoeur | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const codeInsee = Reflect.get(value, 'codeInsee');
+  const nom = Reflect.get(value, 'nom');
+  if (typeof codeInsee !== 'string' || typeof nom !== 'string') return null;
+  return { codeInsee, nom };
 }
 
 export async function saveAccountProfile(input: AccountProfileInput): Promise<AccountProfile> {
@@ -128,7 +148,44 @@ export async function saveAccountProfile(input: AccountProfileInput): Promise<Ac
       bio: data.profile.bio,
       profilePublic: data.profile.profilePublic,
       title: data.profile.title,
+      communeCoeur: toCommuneCoeur(data.profile.communeCoeur),
+      pins: data.profile.pins,
+      frame: toProfileFrame(data.profile.frame),
     };
+  }
+  throwAccountError(data);
+}
+
+/** Choisit la commune de cœur, ou la retire avec `null`. */
+export async function setAccountCommuneCoeur(
+  codeInsee: string | null,
+): Promise<CommuneCoeur | null> {
+  const { data, error } = await api.api.v1.profile['commune-coeur'].put({ codeInsee });
+  if (error) throwAccountError(error);
+  if (data && typeof data === 'object' && 'communeCoeur' in data) {
+    return toCommuneCoeur(data.communeCoeur);
+  }
+  throwAccountError(data);
+}
+
+/** Épingle les cartes possédées, dans l’ordre fourni ; remplace toute la liste. */
+export async function setAccountPins(userCardIds: string[]): Promise<PinnedCard[]> {
+  const { data, error } = await api.api.v1.profile.pins.put({ userCardIds });
+  if (error) throwAccountError(error);
+  if (data && typeof data === 'object' && 'pins' in data) {
+    return data.pins;
+  }
+  throwAccountError(data);
+}
+
+/** Choisit un cadre débloqué, ou le retire avec `null`. */
+export async function setAccountFrame(
+  frame: ProfileFrameKey | null,
+): Promise<ProfileFrameKey | null> {
+  const { data, error } = await api.api.v1.profile.frame.put({ frame });
+  if (error) throwAccountError(error);
+  if (data && typeof data === 'object' && 'frame' in data) {
+    return toProfileFrame(data.frame);
   }
   throwAccountError(data);
 }
@@ -148,6 +205,9 @@ async function fetchAccountProfile(): Promise<AccountProfile> {
       bio: data.profile.bio,
       profilePublic: data.profile.profilePublic,
       title: data.profile.title,
+      communeCoeur: toCommuneCoeur(data.profile.communeCoeur),
+      pins: data.profile.pins,
+      frame: toProfileFrame(data.profile.frame),
     };
   }
   throwAccountError(data);

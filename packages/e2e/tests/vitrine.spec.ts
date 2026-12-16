@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import {
   clearVitrineTableaux,
   ensureVitrineTableaux,
+  VITRINE_ACHIEVEMENT_KEY,
+  VITRINE_BADGE_DISPLAY_LABEL,
   type VitrineFixture,
 } from '../fixtures/vitrine-fixture';
 
@@ -80,6 +82,48 @@ test('vitrine — les quatre planches du meilleur tableau sont visibles', async 
   await expect(page.getByText('Emplacement vide')).toHaveCount(0);
 });
 
+test('vitrine — la section Médailles a disparu, les badges de concours restent', async ({
+  page,
+}) => {
+  await page.goto(`/players/${fixture.primaryUserId}`);
+
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+
+  // La liste de clés techniques (`achievements`) n'a plus de feuille ni de titre
+  // vide : le compte pourtant porteur d'une médaille semée ne montre rien d'elle.
+  await expect(
+    page.getByRole('heading', { name: 'Médailles', exact: true }),
+    'La feuille « Médailles » ne doit plus être montée.',
+  ).toHaveCount(0);
+  await expect(page.getByText('Aucune médaille obtenue.')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(VITRINE_ACHIEVEMENT_KEY);
+
+  // La description SEO ne promet plus de médailles.
+  const description = page.locator('meta[name="description"]');
+  await expect(description).toHaveAttribute('content', /cartes et tableaux/);
+  await expect(description).not.toHaveAttribute('content', /médailles/i);
+
+  // Les badges de concours gardent leur feuille et leurs libellés français.
+  const badges = page
+    .locator('section', {
+      has: page.getByRole('heading', { name: 'Badges de concours', exact: true }),
+    })
+    .last();
+  await expect(badges, 'La feuille « Badges de concours » doit rester montée.').toBeVisible();
+  await expect(badges.locator('[data-metal]').first()).toHaveAttribute(
+    'aria-label',
+    `Or — ${VITRINE_BADGE_DISPLAY_LABEL}`,
+  );
+  await expect(
+    badges.getByText(`Or · ${VITRINE_BADGE_DISPLAY_LABEL}`, { exact: true }),
+  ).toBeVisible();
+
+  // Le meilleur tableau garde ses quatre emplacements.
+  const section = bestTableauSection(page);
+  await expect(section).toBeVisible();
+  await expect(section.locator('ol > li')).toHaveCount(4);
+});
+
 test('vitrine — un tableau troué montre un emplacement vide', async ({ page }) => {
   await page.goto(`/players/${fixture.secondUserId}`);
 
@@ -110,6 +154,18 @@ test('vitrine — un tableau troué montre un emplacement vide', async ({ page }
 
   // Le repli sur l'état vide serait un mensonge : le joueur a bien un tableau.
   await expect(page.getByText('Aucun tableau composé.')).toHaveCount(0);
+
+  // Sans médaille ni badge semés sur ce compte, aucun titre « Médailles » vide
+  // n'apparaît et la feuille des badges garde son état vide honnête.
+  await expect(page.getByRole('heading', { name: 'Médailles', exact: true })).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(VITRINE_ACHIEVEMENT_KEY);
+  const badges = page
+    .locator('section', {
+      has: page.getByRole('heading', { name: 'Badges de concours', exact: true }),
+    })
+    .last();
+  await expect(badges).toBeVisible();
+  await expect(badges.getByText('Aucun badge de concours.', { exact: true })).toBeVisible();
 });
 
 test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', async ({ page }) => {

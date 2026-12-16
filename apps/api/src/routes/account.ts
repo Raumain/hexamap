@@ -40,6 +40,7 @@ const cardExportSchema = t.Object(
     score: t.Number(),
     acquiredAt: t.String(),
     source: t.String(),
+    kind: t.String(),
   },
   { additionalProperties: false },
 );

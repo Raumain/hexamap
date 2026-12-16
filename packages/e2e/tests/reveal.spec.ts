@@ -209,7 +209,7 @@ test('révélation — aucun son au chargement et réglage sonore visible dans M
 
   await page.goto('/compte');
   await expect(page.getByRole('heading', { level: 1, name: 'Mon compte' })).toBeVisible();
-  const toggle = page.getByRole('checkbox', { name: /Retour sonore des révélations/ });
+  const toggle = page.getByRole('checkbox', { name: /Jouer un son lors des révélations/ });
   await expect(toggle).toBeVisible();
   await expect(toggle).not.toBeChecked();
   expect(await oscillatorCount(page), 'Aucun son au chargement du compte').toBe(0);
@@ -274,7 +274,7 @@ test('révélation — le réglage persiste et le son ne part qu’au grattage s
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   await page.goto('/compte');
-  const toggle = page.getByRole('checkbox', { name: /Retour sonore des révélations/ });
+  const toggle = page.getByRole('checkbox', { name: /Jouer un son lors des révélations/ });
   await expect(toggle).toBeVisible();
   await toggle.check();
   await expect(toggle).toBeChecked();
@@ -284,7 +284,9 @@ test('révélation — le réglage persiste et le son ne part qu’au grattage s
   ).toBe('true');
 
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: /Retour sonore des révélations/ })).toBeChecked();
+  await expect(
+    page.getByRole('checkbox', { name: /Jouer un son lors des révélations/ }),
+  ).toBeChecked();
   expect(
     await page.evaluate((key) => window.localStorage.getItem(key), REVEAL_SOUND_KEY),
     'La préférence survit au rechargement',
