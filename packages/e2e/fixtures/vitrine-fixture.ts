@@ -52,6 +52,10 @@ const SECOND_ACCOUNT_EMAIL = 'second-e2e@hexamap.test';
 export interface VitrineFixture {
   primaryUserId: string;
   secondUserId: string;
+  /** Total de cartes possédées par le compte principal, tel que la vitrine le rend. */
+  primaryCardsOwned: number;
+  /** Badges de concours OR du compte principal, tel que la vitrine le rend. */
+  primaryGoldBadges: number;
 }
 
 type Db = ReturnType<typeof createDb>;
@@ -158,7 +162,26 @@ export async function ensureVitrineTableaux(): Promise<VitrineFixture> {
       .onConflict((oc) => oc.columns(['user_id', 'period_kind', 'period_label']).doNothing())
       .execute();
 
-    return { primaryUserId, secondUserId };
+    const [cardsRow, goldBadgesRow] = await Promise.all([
+      db
+        .selectFrom('user_cards')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('user_id', '=', primaryUserId)
+        .executeTakeFirst(),
+      db
+        .selectFrom('user_badges')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('user_id', '=', primaryUserId)
+        .where('badge_key', '=', 'OR')
+        .executeTakeFirst(),
+    ]);
+
+    return {
+      primaryUserId,
+      secondUserId,
+      primaryCardsOwned: Number(cardsRow?.count ?? 0),
+      primaryGoldBadges: Number(goldBadgesRow?.count ?? 0),
+    };
   } finally {
     await db.destroy();
   }

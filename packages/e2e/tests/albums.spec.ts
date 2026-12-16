@@ -11,6 +11,7 @@ import {
   ensureVitrineTableaux,
   type VitrineFixture,
 } from '../fixtures/vitrine-fixture';
+import { readAccountFixture } from './fixtures/auth';
 
 // P2 phase 3 — Albums personnalisés, vitrine épinglée et cadres gagnables.
 //
@@ -105,6 +106,20 @@ async function seedFixtureCards(userId: string): Promise<void> {
   }
 }
 
+async function countPrimaryCards(userId: string): Promise<number> {
+  const db = createDb(databaseUrl());
+  try {
+    const row = await db
+      .selectFrom('user_cards')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    return Number(row?.count ?? 0);
+  } finally {
+    await db.destroy();
+  }
+}
+
 async function readPrimaryBio(userId: string): Promise<string | null> {
   const db = createDb(databaseUrl());
   try {
@@ -156,6 +171,41 @@ async function expectNoOverflow(page: Page): Promise<void> {
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow, 'La salle ne doit pas déborder horizontalement').toBeLessThanOrEqual(0);
+}
+
+/**
+ * La bio de la vitrine vit dans la carte d'identité : sous `sm`, à droite du
+ * monogramme, au-dessus du bloc identité ; elle ne déborde ni de la carte ni de
+ * la page et ne chevauche jamais le sceau.
+ */
+async function expectBioInCardBesideCrest(
+  card: Locator,
+  bioText: string,
+  width: number,
+): Promise<void> {
+  const bio = card.getByText(bioText, { exact: true });
+  await expect(bio).toBeVisible();
+  const [cardBox, crestBox, bioBox, headingBox] = await Promise.all([
+    card.boundingBox(),
+    card.locator('.profile-card-crest').boundingBox(),
+    bio.boundingBox(),
+    card.getByRole('heading', { level: 1 }).boundingBox(),
+  ]);
+  expect(cardBox, `Carte mesurable à ${width} px`).not.toBeNull();
+  expect(crestBox, `Monogramme mesurable à ${width} px`).not.toBeNull();
+  expect(bioBox, `Bio mesurable à ${width} px`).not.toBeNull();
+  expect(headingBox, `Nom mesurable à ${width} px`).not.toBeNull();
+  if (!cardBox || !crestBox || !bioBox || !headingBox) return;
+  expect(bioBox.x, `À ${width} px, la bio commence à droite du monogramme.`).toBeGreaterThanOrEqual(
+    crestBox.x + crestBox.width - 1,
+  );
+  expect(bioBox.x + bioBox.width, `À ${width} px, la bio reste dans la carte.`).toBeLessThanOrEqual(
+    cardBox.x + cardBox.width + 1,
+  );
+  expect(
+    bioBox.y + bioBox.height,
+    `À ${width} px, le bloc identité passe sous la rangée monogramme/bio.`,
+  ).toBeLessThanOrEqual(headingBox.y + 1);
 }
 
 async function expectTouchTargets(locator: Locator, label: string): Promise<void> {
@@ -472,8 +522,45 @@ test.describe('Albums, épingles et cadres', () => {
 
       const frameBox = secondPage.locator('.profile-frame[data-frame="CUIVRE"]');
       await expect(frameBox).toBeVisible();
-      await expect(frameBox).toContainText('Cuivre');
-      await expect(secondPage.getByText('Cuivre', { exact: true })).toBeVisible();
+      await expect(frameBox).not.toContainText('Cuivre');
+      await expect(secondPage.getByText('Cuivre', { exact: true })).toHaveCount(0);
+
+      // La carte d'identité : rôle nommé, un seul h1, statistiques et ancienneté.
+      // Le cadre reste visuel (`data-frame="CUIVRE"`), son nom n'est plus écrit.
+      const identityCard = secondPage.getByRole('group', {
+        name: PLAYER_PROFILE.identityCardLabel,
+      });
+      await expect(identityCard).toBeVisible();
+      await expect(identityCard).toHaveAttribute('data-profile-card', 'true');
+      await expect(identityCard).toHaveAttribute('data-frame', 'CUIVRE');
+      await expect(identityCard.locator('h1')).toHaveCount(1);
+      await expect(identityCard.getByRole('heading', { level: 1 })).toHaveText(
+        readAccountFixture().pseudo,
+      );
+      await expect(identityCard.getByText('Cadre', { exact: true })).toHaveCount(0);
+      await expect(identityCard.getByText('Cuivre', { exact: true })).toHaveCount(0);
+      const cardsTile = identityCard
+        .locator('dl div')
+        .filter({ hasText: PLAYER_PROFILE.cardsOwnedLabel });
+      const goldTile = identityCard
+        .locator('dl div')
+        .filter({ hasText: PLAYER_PROFILE.goldBadgesLabel });
+      await expect(cardsTile.locator('dt')).toHaveText(PLAYER_PROFILE.cardsOwnedLabel);
+      await expect(cardsTile.locator('dd')).toHaveText(
+        new Intl.NumberFormat('fr-FR').format(await countPrimaryCards(primaryUserId)),
+      );
+      await expect(goldTile.locator('dt')).toHaveText(PLAYER_PROFILE.goldBadgesLabel);
+      await expect(goldTile.locator('dd')).toHaveText(
+        new Intl.NumberFormat('fr-FR').format(vitrine?.primaryGoldBadges ?? 0),
+      );
+      await expect(identityCard).toContainText(PLAYER_PROFILE.memberSinceLabel);
+      const cardInsideForbidden = await identityCard.evaluate(
+        (element) => element.closest('article.exhibit') !== null || element.closest('ol') !== null,
+      );
+      expect(
+        cardInsideForbidden,
+        'La carte d’identité reste hors article.exhibit et hors ol.',
+      ).toBe(false);
 
       // Le meilleur tableau garde exactement quatre emplacements.
       const bestSection = sectionByHeading(secondPage, PLAYER_PROFILE.bestTableauTitle);
@@ -507,15 +594,17 @@ test.describe('Albums, épingles et cadres', () => {
         ).toBeVisible();
       }
 
-      // Ordre des sections : en-tête, cartes épinglées, bio, compteurs, meilleur tableau.
-      const bioSection = secondPage.getByText(VITRINE_BIO, { exact: true });
+      // Ordre des sections : la bio vit dans la carte d'identité de l'en-tête,
+      // puis viennent les cartes épinglées, les compteurs et le meilleur tableau.
+      const bioSection = identityCard.getByText(VITRINE_BIO, { exact: true });
       const listingsCounter = secondPage.getByText(PLAYER_PROFILE.listingsLabel, { exact: true });
       const friendsCounter = secondPage.getByText(PLAYER_PROFILE.friendsLabel, { exact: true });
       await expect(bioSection).toBeVisible();
+      await expect(secondPage.getByText(VITRINE_BIO, { exact: true })).toHaveCount(1);
       await expect(listingsCounter).toBeVisible();
       await expect(friendsCounter).toBeVisible();
       await expectPrecedes(playerHeader, pinnedSection, 'en-tête avant cartes épinglées');
-      await expectPrecedes(pinnedSection, bioSection, 'cartes épinglées avant la bio');
+      await expectPrecedes(bioSection, pinnedSection, 'bio dans l’en-tête avant cartes épinglées');
       await expectPrecedes(pinnedSection, listingsCounter, 'cartes épinglées avant les annonces');
       await expectPrecedes(pinnedSection, friendsCounter, 'cartes épinglées avant les amis');
       await expectPrecedes(
@@ -530,11 +619,15 @@ test.describe('Albums, épingles et cadres', () => {
       await secondPage.reload({ waitUntil: 'domcontentloaded' });
       await expect(secondPage.getByRole('heading', { level: 1 }).first()).toBeVisible();
       await expect(secondPage.locator('.profile-frame[data-frame="CUIVRE"]')).toBeVisible();
+      await expect(identityCard).toBeVisible();
+      await expect(identityCard).toContainText(PLAYER_PROFILE.cardsOwnedLabel);
+      await expect(identityCard).toContainText(PLAYER_PROFILE.goldBadgesLabel);
       await expect(bestSection.locator('ol > li')).toHaveCount(4);
       await expect(publicPinItems).toHaveCount(2);
       await expect(publicPinPlates).toHaveCount(2);
       await expect(publicPinItems.nth(0)).toContainText(OWNED_NAME);
       await expect(publicPinItems.nth(1)).toContainText(SECOND_PIN_NAME);
+      await expectBioInCardBesideCrest(identityCard, VITRINE_BIO, 390);
       const mobileColumns = await publicPins.evaluate(
         (element) =>
           getComputedStyle(element).gridTemplateColumns.split(' ').filter(Boolean).length,
@@ -546,6 +639,12 @@ test.describe('Albums, épingles et cadres', () => {
       await secondPage.setViewportSize({ width: 320, height: 844 });
       await secondPage.reload({ waitUntil: 'domcontentloaded' });
       await expect(secondPage.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expect(
+        secondPage.getByRole('group', { name: PLAYER_PROFILE.identityCardLabel }),
+      ).toBeVisible();
+      await expect(identityCard).toContainText(PLAYER_PROFILE.cardsOwnedLabel);
+      await expect(identityCard).toContainText(PLAYER_PROFILE.goldBadgesLabel);
+      await expectBioInCardBesideCrest(identityCard, VITRINE_BIO, 320);
       await expect(pinnedSection).toBeVisible();
       await expect(publicPinItems).toHaveCount(2);
       await expect(publicPinPlates).toHaveCount(2);
