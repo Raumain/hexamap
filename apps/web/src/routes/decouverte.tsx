@@ -115,6 +115,22 @@ function RegisteredPanel() {
   );
 }
 
+function DiscoveryHighlights() {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-3">
+      {DECOUVERTE.entryHighlights.map((highlight) => (
+        <li
+          key={highlight.title}
+          className="rounded-sheet border border-veil bg-cabinet-raised p-4"
+        >
+          <p className="font-display text-base font-semibold text-vellum">{highlight.title}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-vellum/65">{highlight.body}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function AnonymousLanding({
   startError,
   pending,
@@ -132,6 +148,7 @@ function AnonymousLanding({
       </h1>
       <div className="brass-rule w-24" />
       <p className="text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
+      <DiscoveryHighlights />
       <FormError message={startError} />
       {pending || !startError ? (
         <LoadingLine label={DECOUVERTE.starting} />
@@ -621,6 +638,8 @@ function GuestDiscoveryView({
           )}
         </p>
       </header>
+
+      <DiscoveryHighlights />
 
       <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
         <TicketSection

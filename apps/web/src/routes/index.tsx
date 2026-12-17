@@ -459,12 +459,20 @@ function Metals() {
         ))}
       </dl>
 
-      <Link
-        to="/rarete"
-        className="mt-6 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
-      >
-        {HOME_PAGE.metalsLink}
-      </Link>
+      <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Link
+          to="/rarete"
+          className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        >
+          {HOME_PAGE.metalsLink}
+        </Link>
+        <Link
+          to="/regles"
+          className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        >
+          {HOME_PAGE.rulesLink}
+        </Link>
+      </div>
     </section>
   );
 }
