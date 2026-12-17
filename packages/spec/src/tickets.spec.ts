@@ -758,6 +758,55 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(revealRow.card_ref_code).toBeNull();
   });
 
+  it('GDD §2.6 — une case BELVEDERE ne porte aucune carte et ne crédite que le voisin révélé', async () => {
+    const { cookie, userId } = await signUp();
+    const ticket = await createTicket(cookie);
+
+    const row = await db
+      .selectFrom('tickets')
+      .select('grid')
+      .where('id', '=', ticket.id)
+      .executeTakeFirstOrThrow();
+    const grid = parseGrid(row.grid);
+    const belvedereIndex = grid.findIndex((cell) => cell.kind === 'BELVEDERE');
+    expect(belvedereIndex).toBeGreaterThanOrEqual(0);
+    expect(grid[belvedereIndex]?.card).toBeUndefined();
+
+    const cardsBefore = await db
+      .selectFrom('user_cards')
+      .select(db.fn.countAll().as('total'))
+      .where('user_id', '=', userId)
+      .executeTakeFirstOrThrow();
+
+    const res = await scratch(cookie, ticket.id, belvedereIndex);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScratchBody;
+
+    const revealed = body.revealed.find((cell) => cell.index === belvedereIndex);
+    expect(revealed?.kind).toBe('BELVEDERE');
+    expect(revealed?.card).toBeNull();
+    expect(body.effects).toContain('ADJACENT_REVEALED');
+    expect(body.revealed.length).toBe(2);
+
+    // Le panneau lui-même n'offre aucune carte : seule la case voisine en porte une.
+    const expectedAdded = body.revealed.filter((cell) => cell.card !== null).length;
+    const cardsAfter = await db
+      .selectFrom('user_cards')
+      .select(db.fn.countAll().as('total'))
+      .where('user_id', '=', userId)
+      .executeTakeFirstOrThrow();
+    expect(Number(cardsAfter.total) - Number(cardsBefore.total)).toBe(expectedAdded);
+
+    const revealRow = await db
+      .selectFrom('ticket_reveals')
+      .select(['card_user_id', 'card_ref_code'])
+      .where('ticket_id', '=', ticket.id)
+      .where('cell_index', '=', belvedereIndex)
+      .executeTakeFirstOrThrow();
+    expect(revealRow.card_user_id).toBeNull();
+    expect(revealRow.card_ref_code).toBeNull();
+  });
+
   it('Plan §5.6 — regratter la même case renvoie 409 CELL_ALREADY_REVEALED sans décrémenter', async () => {
     const { cookie } = await signUp();
     const ticket = await createTicket(cookie);

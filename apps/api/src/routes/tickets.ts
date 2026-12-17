@@ -127,7 +127,7 @@ const STATION_SCRAPES_BONUS = 2;
 
 /**
  * Effets métier propres à la nature de la case, en plus de `CARD_ADDED`.
- * `STATION` et `RENOVATION` ont leur propre révélation, sans carte.
+ * `STATION`, `RENOVATION` et `BELVEDERE` ont leur propre révélation, sans carte.
  */
 const CARD_KIND_EFFECTS: Partial<Record<CellKind, readonly ScratchEffect[]>> = {
   TREASURE: ['TREASURE_FOUND'],
@@ -278,11 +278,28 @@ async function revealRenovation(run: ScratchRun, index: number, distance: number
   run.effects.push('RENOVATION_PENDING');
 }
 
+/** Un Belvédère ne rend aucune carte : il révèle gratuitement un voisin. */
+async function revealBelvedere(run: ScratchRun, index: number, distance: number): Promise<void> {
+  await run.trx
+    .insertInto('ticket_reveals')
+    .values({ ticket_id: run.ticketId, cell_index: index, card_user_id: null, distance })
+    .execute();
+
+  run.revealed.push({
+    index,
+    revealed: true,
+    distance,
+    kind: 'BELVEDERE',
+    nom: null,
+    card: null,
+  });
+}
+
 /** Révèle une case porteuse de carte, en appliquant la rénovation en attente. */
 async function revealCard(
   run: ScratchRun,
   index: number,
-  target: Exclude<TicketCell, { kind: 'STATION' | 'RENOVATION' }>,
+  target: Exclude<TicketCell, { kind: 'STATION' | 'RENOVATION' | 'BELVEDERE' }>,
   distance: number,
 ): Promise<void> {
   let rarity = target.card.rarity;
@@ -373,12 +390,15 @@ async function revealCell(
     await revealRenovation(run, index, distance);
     return;
   }
+  if (target.kind === 'BELVEDERE') {
+    await revealBelvedere(run, index, distance);
+    if (cascade) {
+      await revealAdjacentBelvedere(run, index);
+    }
+    return;
+  }
 
   await revealCard(run, index, target, distance);
-
-  if (target.kind === 'BELVEDERE' && cascade) {
-    await revealAdjacentBelvedere(run, index);
-  }
 }
 
 /**

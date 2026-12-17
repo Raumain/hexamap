@@ -323,7 +323,7 @@ type TicketCell =
   | { kind: 'TREASURE'; card: TicketCard }
   | { kind: 'TWIN'; card: TicketCard }
   | { kind: 'STATION' }
-  | { kind: 'BELVEDERE'; card: TicketCard }
+  | { kind: 'BELVEDERE' }
   | { kind: 'RENOVATION'; card: TicketCard };
 
 interface TicketCard {

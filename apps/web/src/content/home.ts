@@ -63,7 +63,7 @@ export const HOME_PAGE = {
     },
     {
       title: 'Les Panneaux',
-      body: 'Station-Service rend deux coups de grattoir. Belvédère donne une carte Commune et révèle gratuitement une case voisine. Rénovation élève d’un palier la prochaine carte concernée — une Commune ou une Rue — et lui ajoute le gain de score de ce palier.',
+      body: 'Station-Service rend deux coups de grattoir. Belvédère révèle gratuitement une case voisine. Rénovation élève d’un palier la prochaine carte concernée — une Commune ou une Rue — et lui ajoute le gain de score de ce palier.',
     },
     {
       title: 'Le carnet de charges',

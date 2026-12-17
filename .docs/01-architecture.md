@@ -171,7 +171,7 @@ Règles d'implémentation (Phase 8) :
 - Composition secrète :
   - **1 Pépite** : carte garantie Rare → Mythique.
   - **2 Lieux jumelés** : cartes Inhabituelle/Rare liées géographiquement à la Pépite.
-  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (carte Commune + révélation gratuite d'une case adjacente), Rénovation (**aucune carte** : arme +1 palier de rareté **et le gain de score du palier (§2.4)** pour la prochaine carte découverte).
+  - **3 Panneaux** : Station-Service (+2 coups), Belvédère (**aucune carte** : révèle gratuitement une case adjacente), Rénovation (**aucune carte** : arme +1 palier de rareté **et le gain de score du palier (§2.4)** pour la prochaine carte découverte).
   - **10 Routes communales** : cartes Commune ou Inhabituelle.
 - **1 case standard est pré-grattée gratuitement** à l'ouverture, avec son panneau kilométrique.
 - Chaque case révélée affiche la distance de pas jusqu'à la Pépite : `|L1-L2| + |C1-C2|`.
