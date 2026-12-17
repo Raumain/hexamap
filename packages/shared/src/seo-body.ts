@@ -130,7 +130,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             title: 'Le Relevé Topographique',
             paragraphs: [
               'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement. Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
-              'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère donne une carte Commune et révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine Commune ou Rue et lui ajoute le gain de score de ce palier.',
+              'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine Commune ou Rue et lui ajoute le gain de score de ce palier.',
               'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — médailles, palmarès, parrainage — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
             ],
           },

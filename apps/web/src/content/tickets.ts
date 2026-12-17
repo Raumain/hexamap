@@ -32,7 +32,7 @@ export const PANEL_CONTENT: Record<PanelKind, PanelContent> = {
   },
   BELVEDERE: {
     label: 'Belvédère',
-    description: 'Une carte Commune et une case voisine révélée.',
+    description: 'Une case voisine révélée gratuitement.',
     icon: 'M4 8V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3M16 8V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3M2 12a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2ZM14 12a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2ZM12 10v9',
   },
   RENOVATION: {

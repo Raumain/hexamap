@@ -28,7 +28,7 @@ export type TicketCell =
   | { kind: 'TREASURE'; card: TicketCardRef }
   | { kind: 'TWIN'; card: TicketCardRef }
   | { kind: 'STATION' }
-  | { kind: 'BELVEDERE'; card: TicketCardRef }
+  | { kind: 'BELVEDERE' }
   | { kind: 'RENOVATION'; card: TicketCardRef };
 
 export type CellKind = TicketCell['kind'];
@@ -136,7 +136,7 @@ export function parseGrid(value: unknown): TicketCell[] {
     if (typeof kind !== 'string' || !CELL_KINDS.includes(kind)) {
       throw new HttpError(503, 'TICKET_CORRUPTED', 'Ticket illisible.');
     }
-    if (kind !== 'STATION' && !hasCardRef(record.card)) {
+    if (kind !== 'STATION' && kind !== 'BELVEDERE' && !hasCardRef(record.card)) {
       throw new HttpError(503, 'TICKET_CORRUPTED', 'Ticket illisible.');
     }
   }
@@ -618,7 +618,6 @@ export async function generateTicket(
 
   const twins = await drawTwins(exec, treasure, rng);
 
-  const belvedere = await drawCard(exec, 'COMMUNE', undefined, rng);
   const renovation = await drawCard(exec, weightedCategory(rng), undefined, rng);
 
   const cardCells: TicketCell[] = [];
@@ -640,7 +639,7 @@ export async function generateTicket(
     { kind: 'TWIN', card: twinA },
     { kind: 'TWIN', card: twinB },
     { kind: 'STATION' },
-    { kind: 'BELVEDERE', card: belvedere.card },
+    { kind: 'BELVEDERE' },
     { kind: 'RENOVATION', card: renovation.card },
     ...cardCells,
   ];
