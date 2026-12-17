@@ -253,38 +253,11 @@ export interface UserProfileTable {
   updated_at: Generated<Date>;
 }
 
-/** Contrat `0045` — un album privé d'un joueur (§4.29). */
-export interface UserAlbumTable {
-  id: Generated<string>;
-  user_id: string;
-  name: string;
-  created_at: Generated<Date>;
-  updated_at: Generated<Date>;
-}
-
-/** Contrat `0045` — une référence rangée dans un album (§4.29). */
-export interface UserAlbumEntryTable {
-  album_id: string;
-  category: CardCategory;
-  ref_code: string;
-  added_at: Generated<Date>;
-}
-
 /** Contrat `0045` — une carte possédée épinglée sur la vitrine (§4.29). */
 export interface UserPinnedCardTable {
   user_id: string;
   position: number;
   user_card_id: string;
-}
-
-/** Contrat `0044` — une étape du Passeport par joueur et par commune. */
-export interface TravelEntryTable {
-  user_id: string;
-  code_insee: string;
-  visited_on: string;
-  note: string | null;
-  created_at: Generated<Date>;
-  updated_at: Generated<Date>;
 }
 
 export interface UserSecretTable {
@@ -690,8 +663,5 @@ export interface Database {
   ref_monuments: RefMonumentTable;
   user_patrimoine: UserPatrimoineTable;
   user_patrimoine_grants: UserPatrimoineGrantTable;
-  travel_entries: TravelEntryTable;
-  user_albums: UserAlbumTable;
-  user_album_entries: UserAlbumEntryTable;
   user_pinned_cards: UserPinnedCardTable;
 }

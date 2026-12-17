@@ -3,9 +3,9 @@ import { Elysia, status, t } from 'elysia';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
-import { setFrame, setPins } from '../services/albums';
-import { setCommuneCoeur } from '../services/passport';
+import { setCommuneCoeur } from '../services/commune-coeur';
 import { loadAccountProfileSettings } from '../services/profile';
+import { setFrame, setPins } from '../services/showcase';
 
 const communeCoeurSchema = t.Object(
   { codeInsee: t.String(), nom: t.String() },
@@ -14,7 +14,7 @@ const communeCoeurSchema = t.Object(
 
 const communeCoeurNullableSchema = t.Union([communeCoeurSchema, t.Null()]);
 
-const albumCategorySchema = t.Union([
+const showcaseCategorySchema = t.Union([
   t.Literal('REGION'),
   t.Literal('DEPARTEMENT'),
   t.Literal('COMMUNE'),
@@ -35,7 +35,7 @@ const pinnedCardSchema = t.Object(
   {
     position: t.Integer(),
     userCardId: t.String(),
-    category: albumCategorySchema,
+    category: showcaseCategorySchema,
     refCode: t.String(),
     rarity: pinRaritySchema,
     nom: t.String(),

@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AchievementsRouteImport } from './routes/achievements'
-import { Route as AlbumsRouteImport } from './routes/albums'
 import { Route as AssemblageRouteImport } from './routes/assemblage'
 import { Route as AtelierRouteImport } from './routes/atelier'
 import { Route as AtlasRouteImport } from './routes/atlas'
@@ -27,7 +26,6 @@ import { Route as HomeRouteImport } from './routes/home'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
 import { Route as PalmaresRouteImport } from './routes/palmares'
-import { Route as PasseportRouteImport } from './routes/passeport'
 import { Route as PatrimoineRouteImport } from './routes/patrimoine'
 import { Route as QuetesRouteImport } from './routes/quetes'
 import { Route as RareteRouteImport } from './routes/rarete'
@@ -60,11 +58,6 @@ const IndexRoute = IndexRouteImport.update({
 const AchievementsRoute = AchievementsRouteImport.update({
   id: '/achievements',
   path: '/achievements',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AlbumsRoute = AlbumsRouteImport.update({
-  id: '/albums',
-  path: '/albums',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssemblageRoute = AssemblageRouteImport.update({
@@ -140,11 +133,6 @@ const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
 const PalmaresRoute = PalmaresRouteImport.update({
   id: '/palmares',
   path: '/palmares',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PasseportRoute = PasseportRouteImport.update({
-  id: '/passeport',
-  path: '/passeport',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PatrimoineRoute = PatrimoineRouteImport.update({
@@ -267,7 +255,6 @@ const DictionnaireCategoryRefCodeRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
-  '/albums': typeof AlbumsRoute
   '/assemblage': typeof AssemblageRoute
   '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
@@ -283,7 +270,6 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
-  '/passeport': typeof PasseportRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
@@ -311,7 +297,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
-  '/albums': typeof AlbumsRoute
   '/assemblage': typeof AssemblageRoute
   '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
@@ -327,7 +312,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
-  '/passeport': typeof PasseportRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
@@ -356,7 +340,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
-  '/albums': typeof AlbumsRoute
   '/assemblage': typeof AssemblageRoute
   '/atelier': typeof AtelierRoute
   '/atlas': typeof AtlasRoute
@@ -372,7 +355,6 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
   '/palmares': typeof PalmaresRoute
-  '/passeport': typeof PasseportRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
   '/rarete': typeof RareteRoute
@@ -402,7 +384,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/achievements'
-    | '/albums'
     | '/assemblage'
     | '/atelier'
     | '/atlas'
@@ -418,7 +399,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mentions-legales'
     | '/palmares'
-    | '/passeport'
     | '/patrimoine'
     | '/quetes'
     | '/rarete'
@@ -446,7 +426,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/achievements'
-    | '/albums'
     | '/assemblage'
     | '/atelier'
     | '/atlas'
@@ -462,7 +441,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mentions-legales'
     | '/palmares'
-    | '/passeport'
     | '/patrimoine'
     | '/quetes'
     | '/rarete'
@@ -490,7 +468,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/achievements'
-    | '/albums'
     | '/assemblage'
     | '/atelier'
     | '/atlas'
@@ -506,7 +483,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/mentions-legales'
     | '/palmares'
-    | '/passeport'
     | '/patrimoine'
     | '/quetes'
     | '/rarete'
@@ -535,7 +511,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AchievementsRoute: typeof AchievementsRoute
-  AlbumsRoute: typeof AlbumsRoute
   AssemblageRoute: typeof AssemblageRoute
   AtelierRoute: typeof AtelierRoute
   AtlasRoute: typeof AtlasRoute
@@ -551,7 +526,6 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
   PalmaresRoute: typeof PalmaresRoute
-  PasseportRoute: typeof PasseportRoute
   PatrimoineRoute: typeof PatrimoineRoute
   QuetesRoute: typeof QuetesRoute
   RareteRoute: typeof RareteRoute
@@ -591,13 +565,6 @@ declare module '@tanstack/react-router' {
       path: '/achievements'
       fullPath: '/achievements'
       preLoaderRoute: typeof AchievementsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/albums': {
-      id: '/albums'
-      path: '/albums'
-      fullPath: '/albums'
-      preLoaderRoute: typeof AlbumsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assemblage': {
@@ -703,13 +670,6 @@ declare module '@tanstack/react-router' {
       path: '/palmares'
       fullPath: '/palmares'
       preLoaderRoute: typeof PalmaresRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/passeport': {
-      id: '/passeport'
-      path: '/passeport'
-      fullPath: '/passeport'
-      preLoaderRoute: typeof PasseportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/patrimoine': {
@@ -879,7 +839,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AchievementsRoute: AchievementsRoute,
-  AlbumsRoute: AlbumsRoute,
   AssemblageRoute: AssemblageRoute,
   AtelierRoute: AtelierRoute,
   AtlasRoute: AtlasRoute,
@@ -895,7 +854,6 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
   PalmaresRoute: PalmaresRoute,
-  PasseportRoute: PasseportRoute,
   PatrimoineRoute: PatrimoineRoute,
   QuetesRoute: QuetesRoute,
   RareteRoute: RareteRoute,

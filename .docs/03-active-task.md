@@ -4,55 +4,26 @@
 
 ---
 
-## Carte d'identité de la vitrine — prête pour revue
+## Retrait du carnet de voyage et des albums — validé, prêt pour revue
 
-Statut : **bio intégrée à la carte d'identité de `/players/$playerId` (à droite du monogramme
-sous `sm`, sous l'identité en desktop) et section bio remontée juste après « Identité » sur
-`/compte`, validé, non commité, prêt pour revue** — branche `feat/profil-entete-carte`
-(depuis `feat/p2-mobile-collection-seo`, commit `bd2c9cb`) ; aucun commit ni push. La carte
-(`fieldset[data-profile-card].profile-card.profile-frame[data-frame]`) nommée « Carte
-d'identité » garde son monogramme `aria-hidden`, le `<h1>` unique, le `<dl>` de statistiques et
-le liseré compensé de 9 px ; la bio (`p.profile-card-bio`) n'est plus une section vélin séparée,
-et `/compte` ordonne Identité puis Bio et visibilité avant Courriel/Mot de passe ; la section
-Identité porte aussi un lien « Voir mon profil public » vers `/players/<user.id>` de l'utilisateur
-connecté (44 px) ; épingles,
-compteurs, meilleur tableau (`ol > li` = 4), badges et absence de Médailles inchangés.
-Détail et validations : `.docs/08-journal.md` (2026-12-16).
-
----
-
-## Retours P2 — phases 1 à 4 : terminées, validées, prêtes pour revue
-
-Statut : **Retours P2 — phases 1 à 4 terminées, validées, non commitées, prêtes pour revue** —
-branche `feat/p2-mobile-collection-seo`, plan
-`aidd_docs/tasks/2026_12/2026_12_16_p2-retours-compte-vitrine/plan.md` (`status: implemented`) ;
-aucun commit ni push.
-- Phases 1–2 : épingles visuelles filtrables sur `/compte`, « Son des révélations » simplifié.
-- Phase 3 : épingles en `Card` compactes sous l'en-tête de `/players/:id` ; E2E `albums` étendu.
-- Phase 4 : section « Médailles » retirée de la vitrine, description SEO et `/compte` sans
-  mentions fausses, « Badges de concours » et API `achievements`/`badges`/export conservés ;
-  E2E `vitrine` étendu (absence de « Médailles » et de clé semée, badges rendus, `ol > li` = 4).
-Validation finale : E2E complet **261/261**, `ci:check` et `gate.sh` verts, `docs:check` vert —
-détail dans `.docs/08-journal.md` (2026-12-16).
-
----
-
-## P2 — Mobile, collection, SEO : prête pour revue
-
-Statut : **P2 terminée, non commitée, prête pour revue** — branche `feat/p2-mobile-collection-seo`,
-aucun commit ni push. Détail : `.docs/08-journal.md` (entrée P2 du 2026-12-16).
-Périmètre : PWA/install, Passeport/commune de cœur (migration `0044`), albums/épingles/cadres
-(`0045`), SEO `/communes/:code` (sitemap 619 URLs), notes in-app. Validation : E2E complet 259/259,
-migrations rejouées 2×, vérif navigateur desktop/390/320, gate/ci:check verts.
+Statut : **validé, non commité, prêt pour revue** — branche `feat/retirer-passeport-albums`
+(depuis `b722356`) ; aucun commit ni push.
+- Retiré : carnet (`travel_entries`, `/api/v1/passport`, `/passeport`) et albums (`user_albums`,
+  `user_album_entries`, `/api/v1/albums`, `/albums`).
+- Conservé : commune de cœur (`commune_coeur_code`, `PUT /profile/commune-coeur`, `communeCoeur`,
+  `PASSPORT_COMMUNE_NOT_FOUND`) et épingles/cadres/vitrine (`user_pinned_cards`, `frame`,
+  `PUT /profile/pins|frame`, `cosmetics.ts`, `PinnedCard`).
+- Migration `0046_retrait_carnet_albums` symétrique, rejeu `down`/`up` 2× sur base neuve ; specs
+  **1366/1366**, E2E ciblés **15/15** puis complets **264/264**, `build`, `gate.sh`, `ci:check` et
+  `docs:check` verts. Détail : `.docs/08-journal.md` (2026-12-17).
 
 ---
 
 ## Phases antérieures (validées)
 
-P1 (défis/duels, cercles, enchères, fonte, monuments, révélation) et P0/P0.5 :
-détail dans `.docs/08-journal.md`.
-
----
+P2 (PWA, commune de cœur, épingles/cadres, pages communes, notes in-app), Retours P2 phases 1–4 et
+carte d'identité de la vitrine : validés, non commités. Détail : `.docs/08-journal.md`
+(2026-12-16). P0/P0.5/P1 : `.docs/08-journal.md`.
 
 ## Points ouverts (hérités)
 

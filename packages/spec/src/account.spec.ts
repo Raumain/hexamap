@@ -796,9 +796,8 @@ describe('Comptes §2.9 — la lecture des réglages de vitrine', () => {
     };
     expect(Object.keys(body)).toEqual(['profile']);
     // `title` a rejoint la vitrine avec les Easter eggs (lot 4a), la commune
-    // de cœur avec le Passeport et enfin les épingles et le cadre : un compte
-    // neuf n'en a pas choisi, la lecture rend `null` et un tableau vide comme
-    // pour la bio.
+    // de cœur puis les épingles et le cadre : un compte neuf n'en a pas choisi,
+    // la lecture rend `null` et un tableau vide comme pour la bio.
     expect(Object.keys(body.profile).sort()).toEqual([
       'bio',
       'communeCoeur',

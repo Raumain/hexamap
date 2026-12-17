@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { ACCOUNT_ROOM } from '../../../apps/web/src/content/account';
-import { ALBUM_CATEGORY_LABELS, ALBUMS_ROOM } from '../../../apps/web/src/content/albums';
 import { COLLECTION, COLLECTION_FILTERS } from '../../../apps/web/src/content/collection';
 import { PLAYER_PROFILE } from '../../../apps/web/src/content/player-profile';
 import { CATEGORY_LABELS } from '../../../apps/web/src/content/tickets';
@@ -13,29 +12,25 @@ import {
 } from '../fixtures/vitrine-fixture';
 import { readAccountFixture } from './fixtures/auth';
 
-// P2 phase 3 — Albums personnalisés, vitrine épinglée et cadres gagnables.
+// P2 phase 3 — Vitrine épinglée et cadres gagnables.
 //
-// Le compte principal du banc compose un album sur `/albums`, épingle deux
-// cartes et choisit le cadre `CUIVRE` sur `/compte`. Le second compte réel
-// consulte ensuite la vitrine publique : le cadre, les épingles dans leur
-// section distincte, et le meilleur tableau qui garde ses quatre emplacements.
+// Le compte principal du banc épingle des cartes et choisit le cadre `CUIVRE`
+// sur `/compte`. Le second compte réel consulte ensuite la vitrine publique :
+// le cadre, les épingles dans leur section distincte, et le meilleur tableau
+// qui garde ses quatre emplacements.
 //
 // Le cadre Cuivre exige 100 cartes différentes : la fixture SQL insère 100
-// cartes COMMUNE préfixées `E2E-ALB-` pour le compte principal, puis les retire
-// en `afterAll`. Pour garantir une entrée non possédée, la commune E2E
-// `E2E-C-MYTHIQUE-1` lui est retirée le temps du cas. Le tableau de la vitrine
-// vient de `fixtures/vitrine-fixture.ts`, qui le nettoie lui-même.
+// cartes COMMUNE préfixées `E2E-VIT-` pour le compte principal, puis les retire
+// en `afterAll`. Le tableau de la vitrine vient de
+// `fixtures/vitrine-fixture.ts`, qui le nettoie lui-même.
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'https://hexamap.test';
 
-const ALBUM_PREFIX = 'E2E Album';
-const FIXTURE_CARD_PREFIX = 'E2E-ALB-';
+const FIXTURE_CARD_PREFIX = 'E2E-VIT-';
 const FIXTURE_CARD_COUNT = 100;
 
 const OWNED_CODE = 'E2E-C-RARE-0';
 const OWNED_NAME = 'Commune E2E RARE 0';
-const NON_OWNED_CODE = 'E2E-C-MYTHIQUE-1';
-const NON_OWNED_NAME = 'Commune E2E MYTHIQUE 1';
 const SECOND_PIN_NAME = 'Région E2E A';
 const THIRD_PIN_NAME = 'Département E2E A';
 const RUE_PIN_NAME = 'Rue E2E INHABITUELLE 0';
@@ -56,7 +51,7 @@ let originalBio: string | null = null;
 
 function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('[e2e] DATABASE_URL absente : les albums ne peuvent pas semer.');
+  if (!url) throw new Error('[e2e] DATABASE_URL absente : la vitrine ne peut pas semer.');
   return url;
 }
 
@@ -70,20 +65,9 @@ async function cleanupPrimary(userId: string): Promise<void> {
       .where('user_id', '=', userId)
       .execute();
     await db
-      .deleteFrom('user_albums')
-      .where('user_id', '=', userId)
-      .where('name', 'like', `${ALBUM_PREFIX} %`)
-      .execute();
-    await db
       .deleteFrom('user_cards')
       .where('user_id', '=', userId)
       .where('ref_code', 'like', `${FIXTURE_CARD_PREFIX}%`)
-      .execute();
-    await db
-      .deleteFrom('user_cards')
-      .where('user_id', '=', userId)
-      .where('category', '=', 'COMMUNE')
-      .where('ref_code', '=', NON_OWNED_CODE)
       .execute();
   } finally {
     await db.destroy();
@@ -236,7 +220,7 @@ function sectionByHeading(page: Page, title: string) {
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('Albums, épingles et cadres', () => {
+test.describe('Épingles, cadre et vitrine', () => {
   test.beforeAll(async () => {
     vitrine = await ensureVitrineTableaux();
     primaryUserId = vitrine.primaryUserId;
@@ -254,66 +238,15 @@ test.describe('Albums, épingles et cadres', () => {
     await clearVitrineTableaux();
   });
 
-  test('albums — créer un album, ajouter des cartes, épingler et choisir un cadre', async ({
+  test('vitrine — choisir un cadre, épingler des cartes et voir la vitrine publique', async ({
     page,
     browser,
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto('/albums', { waitUntil: 'domcontentloaded' });
-
-    await expect(page.getByRole('heading', { level: 1, name: ALBUMS_ROOM.title })).toBeVisible();
-    await expect(page.getByText(ALBUMS_ROOM.list.empty)).toBeVisible();
-
-    // 1. Création de l'album.
-    const albumName = `${ALBUM_PREFIX} ${Date.now()}`;
-    await page.getByLabel(ALBUMS_ROOM.create.label).fill(albumName);
-    await page.getByRole('button', { name: ALBUMS_ROOM.create.submit }).click();
-    await expect(page.getByText(ALBUMS_ROOM.create.success(albumName))).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: albumName })).toBeVisible();
-
-    // 2. Ajout d'une carte possédée puis d'une non possédée, badges à l'appui.
-    const search = page.getByLabel(ALBUMS_ROOM.add.searchLabel);
-    await search.fill(OWNED_NAME);
-    const addOwned = page.getByRole('button', {
-      name: ALBUMS_ROOM.add.addAria(OWNED_NAME, ALBUM_CATEGORY_LABELS.COMMUNE),
-    });
-    await expect(addOwned).toBeVisible();
-    await addOwned.click();
-
-    const entries = page.getByRole('list', { name: ALBUMS_ROOM.detail.entriesAriaLabel });
-    await expect(entries.getByRole('listitem')).toHaveCount(1);
-    const ownedItem = entries.getByRole('listitem').filter({ hasText: OWNED_NAME });
-    await expect(ownedItem.getByText(ALBUMS_ROOM.detail.owned, { exact: true })).toBeVisible();
-
-    await search.fill(NON_OWNED_NAME);
-    const addNotOwned = page.getByRole('button', {
-      name: ALBUMS_ROOM.add.addAria(NON_OWNED_NAME, ALBUM_CATEGORY_LABELS.COMMUNE),
-    });
-    await expect(addNotOwned).toBeVisible();
-    await addNotOwned.click();
-
-    await expect(entries.getByRole('listitem')).toHaveCount(2);
-    const notOwnedItem = entries.getByRole('listitem').filter({ hasText: NON_OWNED_NAME });
-    await expect(
-      notOwnedItem.getByText(ALBUMS_ROOM.detail.notOwned, { exact: true }),
-    ).toBeVisible();
-
-    // 3. Retrait de l'entrée non possédée : l'album garde la carte possédée.
-    await page.getByRole('button', { name: ALBUMS_ROOM.detail.removeAria(NON_OWNED_NAME) }).click();
-    await expect(page.getByText(ALBUMS_ROOM.detail.removed(NON_OWNED_NAME))).toBeVisible();
-    await expect(entries.getByRole('listitem')).toHaveCount(1);
-    await expect(entries.getByRole('listitem')).toContainText(OWNED_NAME);
-
-    // 3 bis. Le panneau de détail (en-tête et actions) ne déborde pas à 320 px.
-    await page.setViewportSize({ width: 320, height: 844 });
-    await expect(page.getByRole('heading', { level: 1, name: ALBUMS_ROOM.title })).toBeVisible();
-    await expectNoOverflow(page);
-
-    // 4. Sur /compte : cadre CUIVRE débloqué par les 100 cartes de la fixture.
-    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/compte', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: ACCOUNT_ROOM.title })).toBeVisible();
 
+    // 1. Sur /compte : cadre CUIVRE débloqué par les 100 cartes de la fixture.
     const frameSection = page.getByRole('region', { name: ACCOUNT_ROOM.frame.title });
     await expect(frameSection).toBeVisible();
     await expect(frameSection.getByText(ACCOUNT_ROOM.frame.current(null))).toBeVisible();
@@ -327,7 +260,7 @@ test.describe('Albums, épingles et cadres', () => {
     await expect(page.getByText(ACCOUNT_ROOM.frame.success('Cuivre'))).toBeVisible();
     await expect(frameSection.getByText(ACCOUNT_ROOM.frame.current('Cuivre'))).toBeVisible();
 
-    // 5. Épingles : cartes visuelles, filtres partagés et ordre depuis la collection.
+    // 2. Épingles : cartes visuelles, filtres partagés et ordre depuis la collection.
     const pinsSection = page.getByRole('region', { name: ACCOUNT_ROOM.pins.title });
     await expect(pinsSection).toBeVisible();
     await expect(pinsSection.getByText(ACCOUNT_ROOM.pins.empty)).toBeVisible();
@@ -462,6 +395,7 @@ test.describe('Albums, épingles et cadres', () => {
     await pinSearch.fill(RUE_PIN_NAME);
     await pinsSection
       .getByRole('button', { name: ACCOUNT_ROOM.pins.addAria(RUE_PIN_NAME) })
+      .first()
       .click();
     await expect(pinnedItems).toHaveCount(4);
 
@@ -506,7 +440,7 @@ test.describe('Albums, épingles et cadres', () => {
     await expect(pinnedItems.nth(1)).toContainText(SECOND_PIN_NAME);
     await expect(pinnedPlates).toHaveCount(2);
 
-    // 6. Le second compte réel consulte la vitrine publique.
+    // 3. Le second compte réel consulte la vitrine publique.
     const secondContext = await browser.newContext({
       baseURL: BASE_URL,
       storageState: secondStorageStatePath,
@@ -655,22 +589,10 @@ test.describe('Albums, épingles et cadres', () => {
     }
   });
 
-  test('albums — accessible depuis la feuille mobile et sans débordement à 390 px', async ({
+  test('vitrine — cadre et épingles sur /compte sans débordement à 390 et 320 px', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/releve', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-
-    await page.getByRole('button', { name: 'Plus', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'Autres salles' });
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole('link', { name: 'Mes Albums' }).click();
-
-    await expect(page).toHaveURL(/\/albums$/);
-    await expect(page.getByRole('heading', { level: 1, name: ALBUMS_ROOM.title })).toBeVisible();
-    await expectNoOverflow(page);
-
     await page.goto('/compte', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: ACCOUNT_ROOM.title })).toBeVisible();
     await expect(page.getByRole('region', { name: ACCOUNT_ROOM.frame.title })).toBeVisible();

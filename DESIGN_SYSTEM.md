@@ -1146,51 +1146,26 @@ accessible du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV`).
   horizontal à 390 px, cibles ≥ 44 px. Le Cadastre propose le filtre `MONUMENT` sans l'ajouter
   aux sélecteurs de Tableau, d'Atelier, de thème, de marché ou d'enchères.
 
-### 8.24 Le Passeport du cartographe — `/passeport`
+### 8.24 La commune de cœur — `/compte` et la vitrine
 
-Salle dédiée aux communes visitées et à la commune de cœur (P2,
-`.docs/01-architecture.md` §2.16), accessible du rail desktop et de la feuille « Plus » mobile
-(`SECONDARY_NAV_BASE`, libellé « Mon Passeport »).
+Réglage de la commune de cœur (P2, `.docs/01-architecture.md` §2.16), conservé après le retrait du
+carnet `/passeport` et des albums.
 
-- **En-tête.** Sur-titre `SALLE · MON PASSEPORT`, titre « Mon Passeport », filet de laiton et
-  sous-titre ; garde de session inline (chargement, `SessionUnavailable`, anonyme → `/login`,
-  invité → `/decouverte`).
-- **Compteurs.** Panneau « Votre avancée » : communes, départements et régions distincts rendus
-  en chiffres tabulaires (`PASSPORT.communes/departements/regions`), avec rappel du plafond de
-  200 étapes (`maxEntries`).
-- **Formulaire.** Recherche de commune (`GET /ref/communes?q=…&limit=20`, résultats en boutons
-  `min-h-11` avec nom lisible et code en repère), date de visite (`input type="date"`), note
-  facultative avec compteur 280 caractères, bouton principal d'ajout ou d'enregistrement selon
-  l'édition, annulation en édition, messages succès en `role="status"` et erreurs en `role="alert"`.
-  Les codes `PASSPORT_COMMUNE_NOT_FOUND`, `PASSPORT_LIMIT_REACHED`, `PASSPORT_INVALID_DATE` et
-  `PASSPORT_INVALID_NOTE` sont traduits dans `content/passport.ts`.
-- **Liste des étapes.** Liste `Liste des communes visitées`, triées par l'API de la plus récente
-  à la plus ancienne : nom, département · région, date française, note, boutons « Modifier » et
-  « Supprimer » (44 px, libellé accessible nommant la commune). État vide explicite.
-- **Commune de cœur.** Section « Commune de cœur » sur `/compte` : valeur actuelle (nom ou
-  « Aucune commune de cœur choisie. »), recherche référentielle, choix immédiat et bouton
-  « Retirer la commune de cœur ». Sur `/players/$playerId`, la commune de cœur est affichée sous
-  l'ancienneté seulement quand l'API la rend (vitrine publique ou lecteur lui-même).
-- **Textes et style.** Libellés dans `content/passport.ts`, requêtes dans `lib/passport.ts`
-  (invalidation de `passport` après mutation, recherche cache 60 s), jetons `@theme` uniquement,
-  aucun débordement horizontal à 390 px.
+- **Sur `/compte`.** Section « Commune de cœur » : valeur actuelle (nom ou « Aucune commune de
+  cœur choisie. »), recherche référentielle (`GET /ref/communes?q=…&limit=20`, résultats en
+  boutons `min-h-11` avec nom lisible et code en repère), choix immédiat et bouton « Retirer la
+  commune de cœur ». Messages succès en `role="status"` et erreurs en `role="alert"`.
+- **Sur `/players/$playerId`.** La commune de cœur est affichée sous l'ancienneté seulement quand
+  l'API la rend (vitrine publique ou lecteur lui-même).
+- **Textes et style.** Libellés dans `content/commune-coeur.ts`, requêtes dans
+  `lib/commune-coeur.ts` (recherche cache 60 s) et `lib/account.ts` (`PUT /profile/commune-coeur`,
+  invalidation du profil), jetons `@theme` uniquement, aucun débordement horizontal à 390 px.
 
-### 8.25 Mes Albums, cadres et épingles — `/albums` et `/compte`
+### 8.25 Cadres et épingles — `/compte` et la vitrine
 
-Salle des albums privés (P2 phase 3, `.docs/01-architecture.md` §4.5) et réglages de vitrine
-sur `/compte`, accessibles du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV_BASE`,
-libellé « Mes Albums »).
+Réglages de vitrine (P2 phase 3, `.docs/01-architecture.md` §4.5) sur `/compte` et la vitrine ;
+les albums `/albums` et leur navigation ont été retirés.
 
-- **En-tête.** Sur-titre `SALLE · MES ALBUMS`, titre « Mes Albums », filet de laiton, sous-titre
-  et compteur `n/5` (libellés `content/albums.ts`), garde de session inline.
-- **Création et liste.** Formulaire « Nouvel album » (label « Nom de l’album », compteur 60
-  caractères, bouton « Créer l’album », limite atteinte expliquée), liste `Liste de vos albums`
-  en boutons `min-h-11` (nom, nombre de cartes, « Ouvrir » / « Album ouvert »), état vide.
-- **Détail.** En-tête avec compteur `n / 50`, renommage et suppression en `alertdialog` ;
-  `ul` « Cartes enregistrées dans cet album » avec badge « Possédée » (`verdigris`) ou « Non
-  possédée » (`oxide`) et bouton « Retirer » nommant la carte ; ajout par catégorie
-  (`REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`, `MONUMENT`) avec recherche débouncée, résultats
-  bornés à 20 et bouton « Ajouter » désactivé pour « Déjà dans l’album » ou album complet.
 - **Profil public (`/compte`).** La section « Identité » porte, sous le pseudo actuel, un lien
   `Link` « Voir mon profil public » (`outlineButtonClass`, cible 44 px, focus visible global) vers
   `/players/<user.id>` de l'utilisateur connecté ; sa propre vitrine reste accessible même si
@@ -1209,9 +1184,12 @@ libellé « Mes Albums »).
   (`components/collection/collection-filters.tsx`, aussi utilisés par `/collection`) offrent
   recherche débouncée (nom ou code), catégories `aria-pressed`, raretés `role="checkbox"` et
   « Réinitialiser les filtres » ; aucun plafond silencieux, état vide filtré explicite.
-- **Textes et style.** Libellés `content/albums.ts`, `content/account.ts`,
-  `content/player-profile.ts` ; requêtes `lib/albums.ts` et TanStack Query ; jetons `@theme`
-  uniquement, cibles 44 px et aucun débordement horizontal à 390 px.
+- **Vitrine (`/players/$playerId`).** La carte d'identité porte le cadre visuel
+  (`.profile-frame[data-frame]`) et les épingles vivent dans une section « Cartes épinglées »
+  distincte en `Card` compactes.
+- **Textes et style.** Libellés `content/account.ts`, `content/player-profile.ts` ; requêtes
+  `lib/account.ts` et TanStack Query ; jetons `@theme` uniquement, cibles 44 px et aucun
+  débordement horizontal à 390 px.
 
 ### 8.26 La page commune — `/communes/:code`
 
@@ -1283,14 +1261,13 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
   **L'Atlas** `/atlas`.
 - Entrées secondaires, plus petites, séparées par un filet :
   **Le Comptoir** `/market`, **Le Guichet** `/guichet`, **Les Quêtes** `/quetes`,
-  **Les Défis** `/defis`, **Le Patrimoine** `/patrimoine`, **Mon Passeport** `/passeport`,
-  **Mes Albums** `/albums`, **Mes Souhaits** `/souhaits`,
+  **Les Défis** `/defis`, **Le Patrimoine** `/patrimoine`, **Mes Souhaits** `/souhaits`,
   **Les Planches** `/tableaux`,
   **Les Amis** `/friends`, **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`.
   Le Comptoir ouvre la liste depuis que L'Atlas a rejoint le rail ; Le Guichet la suit,
   avec la cloche qui le signale juste au-dessus ; Les Quêtes et Mes Souhaits complètent
-  les salles P0 d'activation et de rétention ; Mon Passeport et Mes Albums sont les
-  salles secondaires de la P2 (§8.24, §8.25).
+  les salles P0 d'activation et de rétention ; la commune de cœur et les réglages de
+  vitrine vivent sur `/compte` (§8.24, §8.25).
 - État actif : fond `cabinet`, filet gauche de laiton de 2 px, libellé en `vellum`.
   `aria-current="page"`.
 - En bas : la **bourse** (pièce de laiton + « 1 250 écus » en mono) et l'**usager**

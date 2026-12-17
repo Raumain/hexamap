@@ -30,7 +30,7 @@ import {
   ACCOUNT_ROOM,
   PIN_MAX,
 } from '../content/account';
-import { PASSPORT_COMMUNE_COEUR } from '../content/passport';
+import { COMMUNE_COEUR } from '../content/commune-coeur';
 import { BADGE_METAL_ORDER, badgeKindLabel, badgeMetalLabel } from '../content/player-profile';
 import { PUSH_ROOM } from '../content/push';
 import {
@@ -57,9 +57,9 @@ import {
 } from '../lib/collection-search';
 import {
   type CommuneCoeur,
-  passportCommuneSearchQueryOptions,
-  passportErrorMessage,
-} from '../lib/passport';
+  communeCoeurErrorMessage,
+  communeCoeurSearchQueryOptions,
+} from '../lib/commune-coeur';
 import { playerProfileErrorMessage, playerProfileQueryOptions } from '../lib/player-profile';
 import { useInvalidateSession, useSessionState } from '../lib/session';
 
@@ -509,11 +509,11 @@ function CommuneCoeurSection() {
 
   return (
     <AccountSection
-      title={PASSPORT_COMMUNE_COEUR.sectionTitle}
-      description={PASSPORT_COMMUNE_COEUR.sectionDescription}
+      title={COMMUNE_COEUR.sectionTitle}
+      description={COMMUNE_COEUR.sectionDescription}
     >
       {query.isPending ? (
-        <p className="text-sm text-vellum/70">{PASSPORT_COMMUNE_COEUR.loading}</p>
+        <p className="text-sm text-vellum/70">{COMMUNE_COEUR.loading}</p>
       ) : query.isError ? (
         <div className="space-y-4">
           <FormError message={accountErrorMessageOf(query.error)} />
@@ -533,7 +533,7 @@ function CommuneCoeurEditor({ current }: { current: CommuneCoeur | null }) {
   const [searchText, setSearchText] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const searchId = useId();
-  const searchQuery = useQuery(passportCommuneSearchQueryOptions(searchText));
+  const searchQuery = useQuery(communeCoeurSearchQueryOptions(searchText));
 
   const mutation = useMutation({
     mutationFn: (codeInsee: string | null) => setAccountCommuneCoeur(codeInsee),
@@ -542,13 +542,11 @@ function CommuneCoeurEditor({ current }: { current: CommuneCoeur | null }) {
       setSearchText('');
       setNotice({
         tone: 'success',
-        message: commune
-          ? PASSPORT_COMMUNE_COEUR.success(commune.nom)
-          : PASSPORT_COMMUNE_COEUR.removed,
+        message: commune ? COMMUNE_COEUR.success(commune.nom) : COMMUNE_COEUR.removed,
       });
     },
     onError: (error) => {
-      setNotice({ tone: 'error', message: passportErrorMessage(error) });
+      setNotice({ tone: 'error', message: communeCoeurErrorMessage(error) });
     },
   });
 
@@ -560,8 +558,8 @@ function CommuneCoeurEditor({ current }: { current: CommuneCoeur | null }) {
   return (
     <div className="space-y-4">
       <CurrentValue
-        label={PASSPORT_COMMUNE_COEUR.currentLabel}
-        value={current ? current.nom : PASSPORT_COMMUNE_COEUR.none}
+        label={COMMUNE_COEUR.currentLabel}
+        value={current ? current.nom : COMMUNE_COEUR.none}
       />
 
       <div>
@@ -569,20 +567,18 @@ function CommuneCoeurEditor({ current }: { current: CommuneCoeur | null }) {
           htmlFor={searchId}
           className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65"
         >
-          {PASSPORT_COMMUNE_COEUR.searchLabel}
+          {COMMUNE_COEUR.searchLabel}
         </label>
         <input
           id={searchId}
           type="search"
           value={searchText}
-          placeholder={PASSPORT_COMMUNE_COEUR.searchPlaceholder}
+          placeholder={COMMUNE_COEUR.searchPlaceholder}
           autoComplete="off"
           onChange={(event) => setSearchText(event.target.value)}
           className="mt-1.5 h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-[15px] text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
         />
-        <p className="mt-1.5 font-mono text-[10px] text-vellum/55">
-          {PASSPORT_COMMUNE_COEUR.searchHint}
-        </p>
+        <p className="mt-1.5 font-mono text-[10px] text-vellum/55">{COMMUNE_COEUR.searchHint}</p>
 
         {searchText.trim().length >= 2 ? (
           <div className="mt-2">
@@ -608,7 +604,7 @@ function CommuneCoeurEditor({ current }: { current: CommuneCoeur | null }) {
             mutation.mutate(null);
           }}
         >
-          {PASSPORT_COMMUNE_COEUR.remove}
+          {COMMUNE_COEUR.remove}
         </button>
       ) : null}
 
@@ -632,10 +628,10 @@ function CommuneCoeurSearchResults({
   busy: boolean;
   onChoose: (codeInsee: string) => void;
 }) {
-  if (pending) return <p className="text-sm text-vellum/60">{PASSPORT_COMMUNE_COEUR.searching}</p>;
-  if (errored) return <FormError message={passportErrorMessage(error)} />;
+  if (pending) return <p className="text-sm text-vellum/60">{COMMUNE_COEUR.searching}</p>;
+  if (errored) return <FormError message={communeCoeurErrorMessage(error)} />;
   if (items.length === 0) {
-    return <p className="text-sm text-vellum/60">{PASSPORT_COMMUNE_COEUR.searchEmpty}</p>;
+    return <p className="text-sm text-vellum/60">{COMMUNE_COEUR.searchEmpty}</p>;
   }
 
   return (
@@ -645,7 +641,7 @@ function CommuneCoeurSearchResults({
           <button
             type="button"
             disabled={busy}
-            aria-label={PASSPORT_COMMUNE_COEUR.choose(item.nom)}
+            aria-label={COMMUNE_COEUR.choose(item.nom)}
             onClick={() => onChoose(item.codeInsee)}
             className="press flex min-h-11 w-full items-center justify-between gap-2 rounded-[2px] px-2 text-left text-[14px] text-vellum hover:bg-cabinet-raised focus-visible:outline-2 focus-visible:outline-brass disabled:opacity-50"
           >

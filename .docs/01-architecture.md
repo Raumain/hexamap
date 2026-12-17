@@ -440,22 +440,17 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 
 ---
 
-### 2.16 Passeport du cartographe et commune de cœur
+### 2.16 Commune de cœur
 
-- **Passeport privé.** Chaque joueur enregistré tient une liste d'étapes « commune visitée »
-  (`travel_entries`, une par commune, clé `(user_id, code_insee)`), avec une date de visite
-  `AAAA-MM-JJ` réelle et non future comparée au jour civil `Europe/Paris`, et une note facultative
-  de 280 caractères au plus. Le Passeport est plafonné à 200 communes ; une mise à jour d'une
-  commune déjà présente reste permise au plafond. Les compteurs comptent les communes, départements
-  et régions distincts.
 - **Commune de cœur.** Chaque joueur peut choisir une commune de cœur dans `ref_communes`
   (`user_profiles.commune_coeur_code`, `null` pour la retirer). Elle apparaît sur sa vitrine
   publique `/players/:id` uniquement si `profile_public` est vrai, après la garde existante qui
-  répond le même 404 pour un compte inconnu, une vitrine privée ou un blocage. Aucune étape de
-  voyage n'est jamais exposée par une route publique.
-- **Autorité serveur.** La commune et la date sont validées côté serveur contre le référentiel et
-  l'horloge de Paris ; les erreurs stables sont `PASSPORT_COMMUNE_NOT_FOUND` 404,
-  `PASSPORT_LIMIT_REACHED` 409, `PASSPORT_INVALID_DATE` 422 et `PASSPORT_INVALID_NOTE` 422.
+  répond le même 404 pour un compte inconnu, une vitrine privée ou un blocage.
+- **Historique du retrait.** Le carnet de voyage (table `travel_entries`, routes
+  `/api/v1/passport`) a été retiré par la migration `0046_retrait_carnet_albums` ; la commune de
+  cœur et son code d'erreur stable `PASSPORT_COMMUNE_NOT_FOUND` (404) sont conservés.
+- **Autorité serveur.** La commune est validée côté serveur contre le référentiel ; un code
+  inconnu répond 404 `PASSPORT_COMMUNE_NOT_FOUND` sans rien écrire.
 
 ## 3. Stack technique
 
@@ -556,30 +551,16 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   503 si une clé `DUPLICATE_MELT_*` manque. Les invités sont refusés par la garde
   `403 GUEST_REGISTRATION_REQUIRED` existante ; compteurs, plafond et charge bonus sont
   décidés côté serveur.
-- **Passeport du cartographe (`/api/v1/passport`) et commune de cœur.** Routes montées dans
-  `buildProtectedRoutes` avec schémas TypeBox fermés : `GET /passport` rend `{ entries: [{ codeInsee,
-  nom, codeDepartement, departementNom, codeRegion, regionNom, visitedOn, note }], stats: {
-  communes, departements, regions }, maxEntries: 200 }` ; `POST /passport/entries` reçoit `{
-  codeInsee, visitedOn, note? }` et rend `{ entry, stats }` ; `DELETE /passport/entries/:codeInsee`
-  rend `{ deleted, stats }` (`deleted: false` sans erreur si absente). `PUT /profile/commune-coeur`
-  reçoit `{ codeInsee: string | null }` et rend `{ communeCoeur: { codeInsee, nom } | null }`.
-  Codes : `PASSPORT_COMMUNE_NOT_FOUND` 404, `PASSPORT_LIMIT_REACHED` 409,
-  `PASSPORT_INVALID_DATE`/`PASSPORT_INVALID_NOTE` 422. Les invités sont refusés par le middleware
-  avec `403 GUEST_REGISTRATION_REQUIRED`. `GET /profile` et `PATCH /profile` incluent
-  `profile.communeCoeur` ; `GET /players/:id` ajoute `player.communeCoeur` après la garde de vitrine
-  publique/privée/bloquée, sans jamais exposer `travel_entries`. `GET /ref/communes?q=…` reste
-  inchangée.
-- **Albums personnalisés, épingles et cadres (`/api/v1/albums`, `PUT /profile/pins`, `PUT
-  /profile/frame`).** Routes montées dans `buildProtectedRoutes` avec schémas TypeBox fermés :
-  `GET /albums` rend `{ albums: [{ id, name, entryCount, updatedAt }], maxAlbums: 5 }` ;
-  `POST /albums` (`{ name }`, 1–60 caractères après `trim`) rend 201 `{ album }` ; `GET
-  /albums/:id` rend `{ album: { id, name, entries: [{ category, refCode, nom, owned }] },
-  maxEntries: 50 }` (`owned` reflète la possession réelle) ; `PATCH /albums/:id` (`{ name }`) et
-  `DELETE /albums/:id` (`{ deleted: true }`) ; `POST /albums/:id/entries` (`{ category, refCode }`)
-  et `DELETE /albums/:id/entries/:category/:refCode` rendent `{ album }`. Catégories
-  `REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`, `MONUMENT`. Codes : `ALBUM_NOT_FOUND` 404,
-  `ALBUM_LIMIT_REACHED`/`ALBUM_ENTRY_LIMIT_REACHED`/`ALBUM_NAME_TAKEN` 409,
-  `ALBUM_INVALID_NAME` 422, `ALBUM_REFERENCE_NOT_FOUND` 404. `PUT /profile/pins` (`{ userCardIds }`,
+- **Commune de cœur (`PUT /profile/commune-coeur`).** `PUT /profile/commune-coeur` reçoit `{
+  codeInsee: string | null }` et rend `{ communeCoeur: { codeInsee, nom } | null }`. Codes :
+  `PASSPORT_COMMUNE_NOT_FOUND` 404 (code conservé pour la stabilité de l'API), `422 VALIDATION`
+  pour un corps hors schéma. Les invités sont refusés par le middleware avec `403
+  GUEST_REGISTRATION_REQUIRED`. `GET /profile` et `PATCH /profile` incluent
+  `profile.communeCoeur` ; `GET /players/:id` ajoute `player.communeCoeur` après la garde de
+  vitrine publique/privée/bloquée. `GET /ref/communes?q=…` reste inchangée. Le carnet de voyage
+  (`/api/v1/passport`) a été retiré par la migration `0046_retrait_carnet_albums`.
+- **Épingles et cadres (`PUT /profile/pins`, `PUT /profile/frame`).** Routes montées dans
+  `buildProtectedRoutes` avec schémas TypeBox fermés : `PUT /profile/pins` (`{ userCardIds }`,
   5 max, possession requise, ordre conservé) rend `{ pins: [{ position, userCardId, category,
   refCode, rarity, nom, score, blasonUrl, blasonCredit }] }` : `PinnedCard` est enrichi du score
   et du blason résolu (`resolveCardAssets`/`blasonOf`, sans requête externe) et exposé par le
@@ -588,12 +569,13 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   sans achat. Codes : `PIN_NOT_OWNED`/`PIN_LIMIT_REACHED`/`PIN_DUPLICATE` 409, `FRAME_INVALID` 422,
   `FRAME_NOT_UNLOCKED` 403. `GET`/`PATCH /profile` et `GET /players/:id` exposent `pins` (même
   `PinnedCard` enrichi) et `frame` (ce dernier après la garde de vitrine publique/privée/bloquée),
-  sans fuite sur une vitrine privée. Migration `0045_albums_vitrine`.
+  sans fuite sur une vitrine privée. Migration `0045_albums_vitrine` ; les albums `/api/v1/albums`
+  ont été retirés par `0046_retrait_carnet_albums`.
 - **Rejet localisé des clés inconnues (P2).** Aucun `normalize: false` global n'est posé sur
-  Elysia : chaque route P2 `/passport`, `/profile` (`commune-coeur`, `pins`, `frame`) et
-  `/albums` refuse dans un `transform` local tout corps portant une clé hors schéma
-  (`422 VALIDATION`, « Corps invalide. »). Le schéma de réponse de `GET /account/export`
-  inclut `kind` (colonne `user_cards.kind`) pour rester aligné sur le service d'export.
+  Elysia : chaque route P2 `/profile` (`commune-coeur`, `pins`, `frame`) refuse dans un
+  `transform` local tout corps portant une clé hors schéma (`422 VALIDATION`, « Corps
+  invalide. »). Le schéma de réponse de `GET /account/export` inclut `kind` (colonne
+  `user_cards.kind`) pour rester aligné sur le service d'export.
 - **Le dictionnaire du référentiel n'est qu'un outil de développement.** `routes/dictionary.ts` expose trois lectures paginées sous le groupe protégé : `GET /api/v1/dictionary/search`, `GET /api/v1/dictionary/:category/:refCode` et `GET /api/v1/dictionary/:category/:refCode/links`. Elles ne servent que la page `/dictionnaire`, dont le `beforeLoad` jette `notFound()` hors de Vite : aucune surface publique. Une entité absente répond `404 { code: 'ENTITY_NOT_FOUND' }` ; les listes restent bornées (25 par défaut, 50 au plus) et le total est compté côté serveur. Les liens acceptent un filtre `q` (nom, code INSEE ou code postal selon la catégorie), appliqué au total comme à la page.
 
 ### 4.3 Base de données — Kysely
@@ -677,33 +659,22 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   filtre aussi `MONUMENT` (`COLLECTION_CATEGORIES` dans `lib/collection-search.ts`) alors que
   `CATEGORY` partagé reste les quatre catégories de jeu, donc Tableau, Atelier, thème, marché et
   enchères n'offrent jamais de monument.
-- **Le Passeport du cartographe (P2) a sa salle `/passeport`.** Route
-  `apps/web/src/routes/passeport.tsx` (garde de session inline, redirection des invités vers
-  `/decouverte`, libellés `content/passport.ts`, Eden + TanStack Query dans `lib/passport.ts` sur
-  `GET /api/v1/passport`, `POST /api/v1/passport/entries`, `DELETE
-  /api/v1/passport/entries/:codeInsee` et recherche `GET /api/v1/ref/communes?q=…&limit=20`) :
-  compteurs communes/départements/régions, formulaire de recherche de commune + date + note,
-  liste des étapes avec modification et suppression, états chargement/erreur avec « Réessayer » et
-  état vide. La salle est déclarée dans `nav-items.ts` (`SalonPath`, `SECONDARY_NAV_BASE`
-  « Mon Passeport », `SALON_TITLES`) et dans `isClassicCabinetPath` d'`app-shell.tsx`. `/compte`
-  porte le sélecteur de commune de cœur (recherche référentielle, choix, retrait) et
-  `/players/$playerId` affiche `communeCoeur` s'il existe sans changer la vitrine existante.
-- **Les Albums, les épingles et les cadres de profil (P2 phase 3) vivent sur `/albums`,
-  `/compte` et la vitrine.** Route `apps/web/src/routes/albums.tsx` (garde de session inline,
-  libellés `content/albums.ts`, Eden + TanStack Query dans `lib/albums.ts` sur `/api/v1/albums`
-  et la recherche `/ref/regions`, `/ref/departements`, `/ref/communes`, `/ref/odonymes`,
-  `/monuments`) : compteur d'albums, création, liste privée, détail avec entrées et badge
-  possédé/non possédé, renommage, suppression confirmée, ajout par catégorie et retrait. La salle
-  est déclarée dans `nav-items.ts` (`SalonPath`, `SECONDARY_NAV_BASE` « Mes Albums »,
-  `SALON_TITLES`) et `isClassicCabinetPath` d'`app-shell.tsx`. `/compte` porte les sections
-  « Cadre de profil » (radios `profile-frame`, seuils visibles, `profile-frame-swatch`, retrait
-  « Aucun cadre ») et « Cartes épinglées » : épingles et candidates rendues en `Card` compactes
-  (`article.exhibit`) en grille responsive, ordre de 1 à 5, Monter/Descendre, retrait et
-  « Épingler » à 44 px, plafond explicite (candidates désactivées à cinq). La section « Bio et
-  visibilité » suit immédiatement « Identité » (avant « Courriel » et « Mot de passe »). La section
-  « Identité » porte un lien `Link` « Voir mon profil public » (`outlineButtonClass`, 44 px) vers
-  `/players/<user.id>` de l'utilisateur connecté, sa propre vitrine restant lisible même vitrine
-  privée (`isSelf`). Les filtres de
+- **La commune de cœur (P2) vit sur `/compte` et la vitrine.** Route `/compte` : section
+  « Commune de cœur » (`CommuneCoeurSection`), libellés dans
+  `content/commune-coeur.ts`, Eden + TanStack Query dans `lib/commune-coeur.ts` (recherche
+  `GET /api/v1/ref/communes?q=…&limit=20`, choix, retrait ; `PUT /profile/commune-coeur` via
+  `lib/account.ts`). `/players/$playerId` affiche `communeCoeur` s'il existe sans changer la
+  vitrine existante. Le carnet `/passeport` et sa navigation ont été retirés.
+- **Les épingles et les cadres de profil (P2 phase 3) vivent sur `/compte` et la vitrine.**
+  `/compte` porte les sections « Cadre de profil » (radios `profile-frame`, seuils visibles,
+  `profile-frame-swatch`, retrait « Aucun cadre ») et « Cartes épinglées » : épingles et
+  candidates rendues en `Card` compactes (`article.exhibit`) en grille responsive, ordre de 1 à
+  5, Monter/Descendre, retrait et « Épingler » à 44 px, plafond explicite (candidates désactivées
+  à cinq). La section « Bio et visibilité » suit immédiatement « Identité » (avant « Courriel »
+  et « Mot de passe »). La section « Identité » porte un lien `Link` « Voir mon profil public »
+  (`outlineButtonClass`, 44 px) vers `/players/<user.id>` de l'utilisateur connecté, sa propre
+  vitrine restant lisible même vitrine privée (`isSelf`). Les albums `/albums` ont été retirés
+  de `nav-items.ts` et d'`app-shell.tsx`. Les filtres de
   collection sont un composant partagé
   (`apps/web/src/components/collection/collection-filters.tsx`) utilisé par `/collection` et
   `/compte` : recherche débouncée, catégories `aria-pressed`, raretés `role="checkbox"` et

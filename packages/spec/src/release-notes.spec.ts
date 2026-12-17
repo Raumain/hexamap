@@ -55,7 +55,7 @@ describe('notes de version — contenu', () => {
     expect(release.date).toBe('2026-12-16');
     expect(release.items.length).toBe(5);
     expect(release.items.every((item) => item.title.length > 0 && item.body.length > 0)).toBe(true);
-    expect(release.cta?.href).toBe('/passeport');
+    expect(release.cta?.href).toBe('/compte');
     expect(RELEASES.some((entry) => entry.id === CURRENT_RELEASE_ID)).toBe(true);
     expect(releaseById('2026-12-15-p1')?.title).toBe('Le cabinet s’agrandit et se raconte');
     expect(releaseById('2026-12-15-p0')?.title).toBe('Le cabinet récompense vos gestes');
