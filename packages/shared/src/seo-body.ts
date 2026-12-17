@@ -389,8 +389,8 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
  * Les textes reprennent ceux que le front rend déjà (`content/geo.ts` et les
  * pages `regions_.$code.tsx` / `departements_.$code.tsx`) : le corps servi doit
  * être le même que celui que React affichera une seconde plus tard, sinon le
- * lecteur voit deux versions. Aucune section n'est inventée : chronique,
- * départements, communes les plus cotées, voisins — rien d'autre.
+ * lecteur voit deux versions. Aucune section n'est inventée : statistiques de
+ * découverte, chronique, départements, communes les plus cotées, voisins.
  * ------------------------------------------------------------------------- */
 
 /** Une commune telle que le référentiel la donne : la rareté est encore une clé. */
@@ -426,6 +426,20 @@ export interface SeoChronique {
   licence: string;
 }
 
+/**
+ * Agrégats publics d'un territoire, calculés sur les seules cartes `COMMUNE` :
+ * aucun `user_id`, aucune grille, aucune case verrouillée.
+ */
+export interface GeoStats {
+  players: number;
+  communesDiscovered: number;
+}
+
+export type GeoStatsScope = 'region' | 'departement';
+
+/** Titre partagé entre le corps prérendu et le bloc React (parité vérifiée par spec). */
+export const GEO_STATS_TITLE = 'La découverte en chiffres';
+
 export interface GeoRegionInput {
   code: string;
   nom: string;
@@ -434,6 +448,7 @@ export interface GeoRegionInput {
   communes: number;
   topCommunes: GeoCommuneInput[];
   chronique?: SeoChronique | null;
+  stats?: GeoStats | null;
 }
 
 export interface GeoDepartementInput {
@@ -445,6 +460,7 @@ export interface GeoDepartementInput {
   topCommunes: GeoCommuneInput[];
   neighbours: SeoGeoRegion[];
   chronique?: SeoChronique | null;
+  stats?: GeoStats | null;
 }
 
 // Mêmes règles de comptage que `content/geo.ts` : le singulier se déduit du
@@ -457,6 +473,37 @@ function communesCount(count: number): string {
 
 function departementsCount(count: number): string {
   return count === 1 ? '1 département' : `${count} départements`;
+}
+
+/**
+ * La phrase courte et unique d'un territoire, partagée par le corps prérendu et
+ * l'UI. Déterministe : zéro joueur ou zéro commune découverte donne la même
+ * formulation neutre, jamais un chiffre négatif ni une phrase vide.
+ */
+export function geoStatsSentence(stats: GeoStats, communes: number, scope: GeoStatsScope): string {
+  const territory = scope === 'region' ? 'cette région' : 'ce département';
+  if (stats.players <= 0 || stats.communesDiscovered <= 0) {
+    return `Aucun joueur n’a encore découvert de commune de ${territory}.`;
+  }
+  const players = NUMBER_FORMAT.format(stats.players);
+  const discovered = NUMBER_FORMAT.format(stats.communesDiscovered);
+  const total = NUMBER_FORMAT.format(communes);
+  const playerWord = stats.players === 1 ? 'joueur' : 'joueurs';
+  const verb = stats.players === 1 ? 'a' : 'ont';
+  if (communes === 1 && stats.communesDiscovered === 1) {
+    return `Déjà ${players} ${playerWord} ${verb} découvert l’unique commune de ${territory}.`;
+  }
+  const communeWord = communes === 1 ? 'commune' : 'communes';
+  return `Déjà ${players} ${playerWord} ${verb} découvert ${discovered} des ${total} ${communeWord} de ${territory}.`;
+}
+
+function statsSection(
+  stats: GeoStats | null | undefined,
+  communes: number,
+  scope: GeoStatsScope,
+): SeoBodySection[] {
+  if (stats === null || stats === undefined) return [];
+  return [{ title: GEO_STATS_TITLE, paragraphs: [geoStatsSentence(stats, communes, scope)] }];
 }
 
 function toSeoCommune(commune: GeoCommuneInput): SeoGeoCommune {
@@ -514,6 +561,7 @@ function topCommunesSection(topCommunes: GeoCommuneInput[]): SeoBodySection[] {
 /** `/regions/:code` : le nom, les comptes, la chronique, les départements, le classement. */
 export function regionSeoBody(input: GeoRegionInput): SeoBodyModel {
   const sections: SeoBodySection[] = [];
+  sections.push(...statsSection(input.stats, input.communes, 'region'));
   if (input.chronique) sections.push(chroniqueSection(input.chronique));
 
   if (input.departments.length > 0) {
@@ -545,6 +593,7 @@ export function regionSeoBody(input: GeoRegionInput): SeoBodyModel {
 /** `/departements/:code` : le nom, les comptes, la chronique et ses repères, le classement, les voisins. */
 export function departementSeoBody(input: GeoDepartementInput): SeoBodyModel {
   const sections: SeoBodySection[] = [];
+  sections.push(...statsSection(input.stats, input.communes, 'departement'));
   if (input.chronique) sections.push(chroniqueSection(input.chronique));
 
   sections.push(...topCommunesSection(input.topCommunes));

@@ -29,14 +29,14 @@
 
 ## Coût des sections (pour choisir une lecture, pas un fichier entier)
 
-### `.docs/01-architecture.md` — 108,5 Ko
+### `.docs/01-architecture.md` — 109,2 Ko
 
 | Section | Taille |
 | :--- | ---: |
 | 1. Vision | 0,5 Ko |
 | 2. Règles du jeu (GDD condensé et normatif) | 40,3 Ko |
 | 3. Stack technique | 0,6 Ko |
-| 4. Règles d'architecture | 52,8 Ko |
+| 4. Règles d'architecture | 53,5 Ko |
 | 5. Arborescence | 0,6 Ko |
 | 6. Commandes (toujours via Docker) | 13,2 Ko |
 | 7. Où écrire quoi | 0,5 Ko |

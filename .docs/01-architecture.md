@@ -786,11 +786,19 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   budget de crawl. Le grain retenu est celui qui porte un fait unique — le classement des
   communes d'un département par rareté.
 - **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code` et
-  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et ne lisent
-  que `ref_regions`, `ref_departements` et `ref_communes` : aucune table de joueur, donc
-  aucune question de confidentialité et une réponse cachable une heure. Les totaux viennent
-  d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du domaine
-  (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend.
+  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et lisent le
+  référentiel (`ref_regions`, `ref_departements`, `ref_communes`) ainsi que deux agrégats
+  anonymes de `user_cards` — cartes `COMMUNE` uniquement, `count(distinct user_id)` et
+  `count(distinct ref_code)` groupés par département puis par région. Aucune donnée
+  personnelle n'est exposée : jamais de `user_id`, de grille, de `treasure_index` ni de case
+  verrouillée. Les deux maps globales sont calculées en deux requêtes groupées et gardées en
+  mémoire **dix minutes** ; un échec de l'agrégat journalise un avertissement et rend
+  `stats: null` sans jamais répondre `500`, la page reste servie. Les totaux du référentiel
+  viennent d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du
+  domaine (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend. La phrase de découverte
+  (`geoStatsSentence`) est partagée entre le corps prérendu et l'UI (parité vérifiée par
+  spec), et les réponses régions/départements portent `stats: { players,
+  communesDiscovered } | null`.
 - **Le titre servi vient de la base, une fois.** `buildSeoHead` est synchrone : `static.ts`
   résout d'abord `geoSeoPage(pathname)` (`services/geo-seo.ts`), qui garde en mémoire un
   index de 119 noms et de leurs compteurs pendant **dix minutes**, puis le passe par

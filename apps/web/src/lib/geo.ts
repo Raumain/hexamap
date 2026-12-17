@@ -1,4 +1,4 @@
-import type { Rarity } from '@hexamap/shared';
+import type { GeoStats, Rarity } from '@hexamap/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
@@ -45,6 +45,7 @@ export interface GeoRegionDetail {
   byRarity: GeoRarityCount[];
   departments: GeoDepartmentSummary[];
   topCommunes: GeoCommune[];
+  stats: GeoStats | null;
 }
 
 export interface GeoDepartmentDetail {
@@ -55,6 +56,7 @@ export interface GeoDepartmentDetail {
   byRarity: GeoRarityCount[];
   topCommunes: GeoCommune[];
   neighbours: Array<{ code: string; nom: string }>;
+  stats: GeoStats | null;
 }
 
 function messageOf(error: unknown): string {
