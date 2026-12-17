@@ -167,6 +167,8 @@ describe('I-005 — le fond SEO servi par l’API', () => {
 
     // La racine et les pages publiques fixes.
     expect(body).toContain(`<loc>${origin}/</loc>`);
+    expect(body).toContain(`<loc>${origin}/decouverte</loc>`);
+    expect(body).toContain(`<loc>${origin}/regles</loc>`);
     expect(body).toContain(`<loc>${origin}/rarete</loc>`);
     expect(body).toContain(`<loc>${origin}/mentions-legales</loc>`);
     expect(body).toContain(`<loc>${origin}/confidentialite</loc>`);

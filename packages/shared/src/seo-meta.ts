@@ -48,6 +48,20 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
     indexable: true,
   },
   {
+    path: '/decouverte',
+    title: 'Découverte sans compte — Hexamap',
+    description:
+      'Deux tickets d’essai à gratter sans charge ni inscription : découvrez Hexamap et créez votre compte pour récupérer vos cartes.',
+    indexable: true,
+  },
+  {
+    path: '/regles',
+    title: 'Les règles du jeu — Hexamap',
+    description:
+      'Le ticket à gratter, la Pépite, les tableaux et leurs multiplicateurs, L’Atelier et la collection : toutes les règles d’Hexamap.',
+    indexable: true,
+  },
+  {
     path: '/rarete',
     title: 'Les raretés — Hexamap',
     description:
