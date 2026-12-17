@@ -13,11 +13,11 @@ import {
   type TableauGeography,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
-import { listPinnedCards } from './albums';
 import { type CardBadge, loadCardBadges } from './card-detail';
+import { type CommuneCoeur, getCommuneCoeur } from './commune-coeur';
 import { blasonOf, type Executor } from './draw';
-import { type CommuneCoeur, getCommuneCoeur } from './passport';
 import { secretTitle } from './secrets';
+import { listPinnedCards } from './showcase';
 
 /** Relation du lecteur avec le joueur affiché ; `null` quand les amitiés ne sont pas migrées. */
 export type FriendState = 'SELF' | 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'FRIENDS' | null;

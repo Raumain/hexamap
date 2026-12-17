@@ -8135,3 +8135,69 @@ vert, `build` vert, `docs:check` vert (index régénéré, contexte injecté 17,
 specs ciblées `account`, `profile` sur `hexamap_test` — **38 pass, 0 fail** ; E2E ciblés
 `account` (9/9) et `mobile` (66 passed, 1 flaky préexistant « gratter au doigt révèle la case »
 passé au retry) ; pile arrêtée par `down -v`. Aucun commit, aucun push.
+
+## Retrait du carnet de voyage et des albums personnalisés (2026-12-17)
+
+Branche `feat/retirer-passeport-albums` (depuis `b722356`), non commitée. Décision produit :
+retirer le carnet de voyage (`travel_entries`, `/api/v1/passport`, écran `/passeport`, partagé et
+spécifications) et les albums personnalisés (`user_albums`, `user_album_entries`, `/api/v1/albums`,
+écran `/albums`, partagé et spécifications), tout en conservant intégralement la commune de cœur
+(`user_profiles.commune_coeur_code`, `PUT /api/v1/profile/commune-coeur`, `communeCoeur` sur
+`GET/PATCH /profile` et `GET /players/:id`, sélecteur `/compte`, affichage vitrine, code d'erreur
+`PASSPORT_COMMUNE_NOT_FOUND` conservé pour stabilité) et les épingles/cadres
+(`user_pinned_cards`, `user_profiles.frame`, `PUT /profile/pins`, `PUT /profile/frame`,
+`cosmetics.ts`, `PinnedCard`, vitrine, carte d'identité, bio et absence de Médailles).
+
+**Base de données.** Nouvelle migration `packages/db/migrations/0046_retrait_carnet_albums.ts`,
+enregistrée dans `packages/db/src/migrator.ts`. `up` supprime uniquement `travel_entries` (et son
+index `travel_entries_user_visited_idx`), `user_album_entries`, l'index `user_albums_user_idx` et
+`user_albums`, dans l'ordre enfant→parent, avec `drop ... if exists` (rejouable). `down` recrée à
+l'identique les DDL, contraintes, clés étrangères et index de `0044` et `0045` sans toucher à
+`commune_coeur_code`, `user_pinned_cards` ni `frame`. `packages/db/src/schema.ts` retire
+`TravelEntryTable`, `UserAlbumTable`, `UserAlbumEntryTable` et leurs entrées `Database`, en
+conservant `UserPinnedCardTable`, `commune_coeur_code` et `frame`. `0044` et `0045` sont restées
+immuables.
+
+**Partagé et API.** `packages/shared/src/passport.ts` et `albums.ts` supprimés ;
+`packages/shared/src/showcase.ts` porte `PinnedCard` et `ShowcaseCategory = DisplayCategory`,
+exporté par l'index ; `cosmetics.ts` inchangé. Suppression de `routes/passport.ts`,
+`services/passport.ts`, `routes/albums.ts`, `services/albums.ts` et de leurs montages dans
+`app.ts`. Création de `services/commune-coeur.ts` (`CommuneCoeur`, `getCommuneCoeur`,
+`setCommuneCoeur`, validation `ref_communes`, `PASSPORT_COMMUNE_NOT_FOUND`) et
+`services/showcase.ts` (`listPinnedCards`, `setPins`, `getUserFrame`, `setFrame`). `routes/profile.ts`
+et `services/profile.ts` mis à jour, schémas TypeBox fermés et messages français inchangés.
+
+**Web.** Suppression des routes et modules `passeport`/`albums` ; création de
+`content/commune-coeur.ts` (`COMMUNE_COEUR`, `COMMUNE_COEUR_ERRORS`) et `lib/commune-coeur.ts`
+(`CommuneCoeur`, gestion d'erreur, `communeCoeurSearchQueryOptions`). `lib/account.ts`,
+`routes/compte.tsx`, `routes/players.$playerId.tsx` adaptés ; `/passeport` et `/albums` retirés de
+`nav-items.ts` et `app-shell.tsx`. `routeTree.gen.ts` régénéré par le build outillé.
+`content/releases.ts` : note P2 réécrite sans Passeport ni albums, cinq points conservés, CTA
+valide vers `/compte` ; `release-notes.spec.ts` adapté.
+
+**Tests et documentation.** `passport.spec.ts` → `commune-coeur.spec.ts` (PUT, profil, vitrine
+publique/privée, 404, retrait, clé inconnue refusée, suppression de compte, recherche communale) ;
+`albums.spec.ts` → `showcase.spec.ts` (cadres purs, épingles ordonnées/limites/possession,
+cadres 100/1000/5000, 404 sans fuite, invités/anonymes, cascade de compte, sans tables albums).
+E2E `passeport.spec.ts` → `commune-coeur.spec.ts` (sélection `/compte`, affichage
+`/players/:id`, retrait, mobile 390 sans débordement) ; `albums.spec.ts` → `showcase.spec.ts`
+(cadre CUIVRE, filtres et épingles jusqu'à 5, ordre, retrait, limite, vitrine publique, bio,
+390/320, sans création d'album ni navigation `/albums`). `vitrine.spec.ts` et `account.spec.ts`
+adaptés. Documentation : `.docs/02-database.md` §2, §4.28, §4.29, nouveau §4.30 ;
+`.docs/01-architecture.md` §2.16, §4.2, §4.5 ; `DESIGN_SYSTEM.md` §8.24, §8.25, §9.1 ;
+`03-active-task.md` ; INDEX régénéré.
+
+**Validation Docker.** `bun run lint` : 0 erreur, 32 avertissements `noConsole` préexistants ;
+`bun run typecheck` vert (shared, db, api, web, spec, e2e) ; `bun run build` vert (API + web,
+`routeTree.gen.ts` régénéré sans `/passeport` ni `/albums`) ; `bun run docs:index` et
+`bun run docs:check` verts (contexte injecté 14,3 Ko / 19,5 Ko). `db:prepare` sur
+`hexamap_test` applique 46 migrations dont `0046_retrait_carnet_albums`. Migration 0046 vérifiée
+par script Docker sur une base neuve dédiée (`hexamap_migration_check`) : `down` deux fois recrée
+`travel_entries`, `user_albums`, `user_album_entries` en conservant `user_pinned_cards`,
+`commune_coeur_code` et `frame` ; `up` deux fois les retire à nouveau. Specs ciblées
+(`commune-coeur`, `showcase`, `profile`, `account`, `release-notes`) : **66 pass, 0 fail** ; suite
+complète `bun test packages/spec/src` : **1366 pass, 0 fail**. E2E Playwright sur le banc dédié :
+ciblés `commune-coeur`, `showcase`, `vitrine`, `release-notes` **15/15**, puis suite complète
+**264/264** (`showcase.spec.ts` rendu robuste aux rues homonymes semées par les autres suites ;
+pile arrêtée par `down -v`). `bash scripts/gate.sh` et `ci:check` verts (le test de charge Atlas,
+sensible à la contention, a été relancé et passe à 41,5 ms). Aucun commit, aucun push.

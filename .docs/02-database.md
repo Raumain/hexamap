@@ -67,8 +67,9 @@
 | `market_auctions`, `market_bids`, clés `AUCTION_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0040_market_auctions.ts` |
 | `duplicate_melt_events`, clés `DUPLICATE_MELT_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0041_duplicate_melt.ts` |
 | `ref_monuments`, `user_patrimoine`, `user_patrimoine_grants`, clés `MONUMENTS_*`, CHECK `user_cards.category` élargi à `MONUMENT`, trigger `ref_monuments_truncate_guard`, `orphan_user_cards()` étendu | **Migrée** (2026-12-15) | `packages/db/migrations/0042_monuments.ts` |
-| `travel_entries`, index `travel_entries_user_visited_idx`, colonne `user_profiles.commune_coeur_code` | **Migrée** (2026-12-16) | `packages/db/migrations/0044_passport.ts` |
-| `user_albums`, index `user_albums_user_idx`, `user_album_entries`, `user_pinned_cards`, colonne `user_profiles.frame` | **Migrée** (2026-12-16) | `packages/db/migrations/0045_albums_vitrine.ts` |
+| `travel_entries`, index `travel_entries_user_visited_idx`, colonne `user_profiles.commune_coeur_code` | **Migrée** (2026-12-16), `travel_entries` et son index **retirés** par `0046` (2026-12-17) ; `commune_coeur_code` conservée | `packages/db/migrations/0044_passport.ts` |
+| `user_albums`, index `user_albums_user_idx`, `user_album_entries`, `user_pinned_cards`, colonne `user_profiles.frame` | **Migrée** (2026-12-16), albums et index **retirés** par `0046` (2026-12-17) ; `user_pinned_cards` et `frame` conservés | `packages/db/migrations/0045_albums_vitrine.ts` |
+| Retrait de `travel_entries`, `user_albums`, `user_album_entries` et leurs index ; `commune_coeur_code`, `user_pinned_cards`, `frame` conservés | **Migrée** (2026-12-17) | `packages/db/migrations/0046_retrait_carnet_albums.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -1947,81 +1948,41 @@ Clés `game_config` (lues par `readMonumentsConfig`, sans défaut silencieux) :
   `POST /trades`, `POST /market/auctions` (`409 MONUMENT_NOT_TRADEABLE`) ; la fonte exclut déjà
   `MONUMENT` par filtre préventif.
 
-### 4.28 Passeport du cartographe et commune de cœur (migration `0044`)
+### 4.28 Commune de cœur (migration `0044`, carnet retiré par `0046`)
 
-> **Statut : Migrée (2026-12-16).** `0044_passport` applique ce DDL. Son `up` est rejouable
-> (`create table if not exists`, `create index if not exists`, `add column if not exists`) et son
-> `down` est symétrique. Numérotation : le plan nommait cette fiche §4.27, déjà pris par les
-> Monuments (`0042`), et la migration `0043_p1_schema_catchup` était déjà livrée après `0042` ;
-> la migration de cette phase est donc `0044_passport`.
+> **Statut : Migrée (2026-12-16).** `0044_passport` a créé `travel_entries`, son index et
+> `user_profiles.commune_coeur_code`. La migration `0046_retrait_carnet_albums` (2026-12-17) a
+> retiré `travel_entries` et `travel_entries_user_visited_idx`. Seule la colonne
+> `commune_coeur_code` subsiste de cette fiche ; `down` de `0046` recrée les objets retirés à
+> l'identique.
 
 ```sql
-create table if not exists travel_entries (
-  user_id text not null references "user" ("id") on delete cascade,
-  code_insee text not null,
-  visited_on date not null,
-  note text null check (char_length(note) <= 280),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  primary key (user_id, code_insee)
-);
-
-create index if not exists travel_entries_user_visited_idx
-  on travel_entries (user_id, visited_on);
-
 alter table user_profiles
   add column if not exists commune_coeur_code text null;
 ```
 
-- **`travel_entries`.** Une seule étape par commune et par joueur (`primary key (user_id,
-  code_insee)`), l'upsert remplaçant `visited_on`, `note` et `updated_at`. La suppression du
-  compte emporte les étapes par `on delete cascade`. Aucune entrée n'est exposée par une route
-  publique : la lecture et l'écriture passent par `/api/v1/passport` sous session enregistrée.
 - **`user_profiles.commune_coeur_code`.** Commune de cœur facultative, sans clé étrangère : la
   validation contre `ref_communes` est faite par le service (`404 PASSPORT_COMMUNE_NOT_FOUND`
   pour un code inconnu, `null` pour retirer). L'upsert de `PUT /profile/commune-coeur` conserve
   `bio`, `profile_public` et `title` et met à jour `updated_at`.
-- **Règles pures.** `packages/shared/src/passport.ts` porte `PASSPORT_MAX_ENTRIES = 200`,
-  `PASSPORT_NOTE_MAX = 280`, `parisDateString(now)` (jour civil `Europe/Paris`), la validation
-  de date ISO réelle non future `passportDateProblem(value, now)`, la normalisation de note
-  `normalizePassportNote(note)` et `computePassportStats(entries)` (communes, départements et
-  régions distincts).
-- **Service et routes.** `apps/api/src/services/passport.ts` porte `listPassport`,
-  `upsertEntry` (transaction, validation commune/date/note, limite 200 → `409
-  PASSPORT_LIMIT_REACHED` seulement pour une nouvelle commune), `deleteEntry`, `setCommuneCoeur`
-  et `getCommuneCoeur`. `apps/api/src/routes/passport.ts` expose `GET /api/v1/passport`,
-  `POST /api/v1/passport/entries` et `DELETE /api/v1/passport/entries/:codeInsee` ; `PUT
-  /api/v1/profile/commune-coeur` vit dans `routes/profile.ts`. `GET /api/v1/players/:id` expose
-  `communeCoeur` uniquement après la garde de vitrine publique/privée/bloquée existante.
+- **Historique du retrait.** La table `travel_entries` (étapes « commune visitée »), son index
+  et le carnet `/api/v1/passport` ont été retirés par `0046_retrait_carnet_albums` ; le code
+  d'erreur `PASSPORT_COMMUNE_NOT_FOUND` reste conservé pour la stabilité de l'API.
+  `packages/shared/src/passport.ts` et `apps/api/src/services/passport.ts` sont supprimés.
+- **Service et routes.** `apps/api/src/services/commune-coeur.ts` porte le type `CommuneCoeur`,
+  `getCommuneCoeur` et `setCommuneCoeur`. `PUT /api/v1/profile/commune-coeur` vit dans
+  `routes/profile.ts` ; `GET`/`PATCH /api/v1/profile` exposent `profile.communeCoeur`, et
+  `GET /api/v1/players/:id` expose `player.communeCoeur` uniquement après la garde de vitrine
+  publique/privée/bloquée existante. `GET /ref/communes?q=…` reste inchangée.
 
-### 4.29 Albums personnalisés, vitrine épinglée et cadres gagnables (migration `0045`)
+### 4.29 Vitrine épinglée et cadres gagnables (migration `0045`, albums retirés par `0046`)
 
-> **Statut : Migrée (2026-12-16).** `0045_albums_vitrine` applique ce DDL. Son `up` est rejouable
-> (`create table if not exists`, `create index if not exists`, `add column if not exists`) et son
-> `down` est symétrique. Numérotation : le plan nommait cette fiche §4.28 et la migration `0044`,
-> déjà pris par le Passeport (`0044_passport`) ; la migration de cette phase est donc
-> `0045_albums_vitrine`.
+> **Statut : Migrée (2026-12-16).** `0045_albums_vitrine` a créé `user_albums`,
+> `user_albums_user_idx`, `user_album_entries`, `user_pinned_cards` et
+> `user_profiles.frame`. La migration `0046_retrait_carnet_albums` (2026-12-17) a retiré les
+> albums et leurs entrées ; `user_pinned_cards` et `user_profiles.frame` restent en place.
 
 ```sql
-create table if not exists user_albums (
-  id bigserial primary key,
-  user_id text not null references "user" ("id") on delete cascade,
-  name text not null check (char_length(name) between 1 and 60),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (user_id, name)
-);
-
-create index if not exists user_albums_user_idx on user_albums (user_id);
-
-create table if not exists user_album_entries (
-  album_id bigint not null references user_albums (id) on delete cascade,
-  category text not null,
-  ref_code text not null,
-  added_at timestamptz not null default now(),
-  primary key (album_id, category, ref_code)
-);
-
 create table if not exists user_pinned_cards (
   user_id text not null references "user" ("id") on delete cascade,
   position smallint not null check (position between 1 and 5),
@@ -2034,12 +1995,6 @@ alter table user_profiles
   add column if not exists frame text null;
 ```
 
-- **`user_albums`.** Cinq albums privés au plus par joueur, nom unique par joueur (après `trim`)
-  de 1 à 60 caractères. La suppression du compte emporte les albums par `on delete cascade`.
-- **`user_album_entries`.** Au plus 50 entrées par album (`ALBUM_MAX_ENTRIES`), une seule par
-  `(album_id, category, ref_code)`. `category` accueille les quatre catégories de jeu et
-  `MONUMENT` ; aucune contrainte stricte n'est posée côté base, la validation de la référence et
-  de la catégorie est faite par le service. La suppression de l'album emporte ses entrées.
 - **`user_pinned_cards`.** Au plus 5 cartes épinglées par joueur, positions 1 à 5 contiguës. La
   carte épinglée appartient au joueur (`user_cards.id`, de type `uuid` en base et `string` côté
   Kysely) et disparaît par cascade avec la carte ou le compte. Aucune position n'est réutilisée
@@ -2047,19 +2002,37 @@ alter table user_profiles
 - **`user_profiles.frame`.** Clé d'un cadre débloqué (`CUIVRE`, `ARGENT`, `OR`) ou `null`. La clé
   n'est jamais validée par une contrainte SQL : `isKnownFrame` et `isFrameUnlocked` côté service
   font foi.
-- **Règles pures.** `packages/shared/src/albums.ts` porte `ALBUM_MAX_COUNT = 5`,
-  `ALBUM_MAX_ENTRIES = 50`, `ALBUM_NAME_MAX = 60`, `ALBUM_CATEGORIES` (inclut `MONUMENT`),
-  `isAlbumCategory` et `normalizeAlbumName`. `packages/shared/src/cosmetics.ts` porte
+- **Historique du retrait.** Les tables `user_albums`, `user_album_entries` et l'index
+  `user_albums_user_idx`, ainsi que les routes `/api/v1/albums`, ont été retirés par
+  `0046_retrait_carnet_albums`.
+- **Règles pures.** `packages/shared/src/showcase.ts` porte le type `PinnedCard` (et son alias de
+  catégorie `ShowcaseCategory = DisplayCategory`). `packages/shared/src/cosmetics.ts` porte
   `PROFILE_FRAMES` (trois cadres gagnables par seuil de cartes distinctes : 100, 1 000, 5 000),
   `isKnownFrame`, `isFrameUnlocked` et `unlockedFrames`. Aucun cadre n'est achetable.
-- **Service et routes.** `apps/api/src/services/albums.ts` porte `listAlbums`, `getAlbum`,
-  `createAlbum`, `renameAlbum`, `deleteAlbum`, `addEntry`, `removeEntry`, `setPins`, `setFrame`,
-  `listPinnedCards` et `getUserFrame`. `apps/api/src/routes/albums.ts` expose
-  `GET/POST /api/v1/albums`, `GET/PATCH/DELETE /api/v1/albums/:id`,
-  `POST /api/v1/albums/:id/entries` et `DELETE /api/v1/albums/:id/entries/:category/:refCode`.
-  `PUT /api/v1/profile/pins` et `PUT /api/v1/profile/frame` vivent dans `routes/profile.ts`.
-  `GET /api/v1/profile` et `GET /api/v1/players/:id` exposent `pins` (ordonnés) et `frame`, la
-  vitrine publique seulement après la garde de visibilité existante.
+- **Service et routes.** `apps/api/src/services/showcase.ts` porte `listPinnedCards`, `setPins`,
+  `getUserFrame` et `setFrame`. `PUT /api/v1/profile/pins` et `PUT /api/v1/profile/frame` vivent
+  dans `routes/profile.ts`. `GET /api/v1/profile` et `GET /api/v1/players/:id` exposent `pins`
+  (ordonnés) et `frame`, la vitrine publique seulement après la garde de visibilité existante.
+
+### 4.30 Retrait du carnet de voyage et des albums personnalisés (migration `0046`)
+
+> **Statut : Migrée (2026-12-17).** `0046_retrait_carnet_albums` retire les objets créés par
+> `0044_passport` et `0045_albums_vitrine` qui ne sont plus utilisés. Son `up` est rejouable
+> (`drop ... if exists`) et son `down` recrée les DDL, contraintes, clés étrangères et index
+> exacts de `0044` et `0045`, sans toucher à `user_profiles.commune_coeur_code`,
+> `user_pinned_cards` ni `user_profiles.frame`.
+
+```sql
+drop index if exists travel_entries_user_visited_idx;
+drop table if exists travel_entries;
+drop table if exists user_album_entries;
+drop index if exists user_albums_user_idx;
+drop table if exists user_albums;
+```
+
+- **Schéma Kysely.** `packages/db/src/schema.ts` retire `TravelEntryTable`, `UserAlbumTable`,
+  `UserAlbumEntryTable` et leurs entrées `Database` ; `UserPinnedCardTable` et les colonnes
+  `commune_coeur_code`/`frame` restent.
 
 ---
 

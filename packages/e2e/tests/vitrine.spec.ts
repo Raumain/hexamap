@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { PASSPORT_COMMUNE_COEUR } from '../../../apps/web/src/content/passport';
+import { COMMUNE_COEUR } from '../../../apps/web/src/content/commune-coeur';
 import { PLAYER_PROFILE } from '../../../apps/web/src/content/player-profile';
 import {
   clearVitrineTableaux,
@@ -134,9 +134,7 @@ test('vitrine — l’en-tête est une carte d’identité soignée et accessibl
     new Intl.NumberFormat('fr-FR').format(fixture.primaryGoldBadges),
   );
   // Le compte de la fixture n'a pas de commune de cœur : la tuile reste absente.
-  await expect(
-    identityCard.getByText(PASSPORT_COMMUNE_COEUR.vitrineLabel, { exact: true }),
-  ).toHaveCount(0);
+  await expect(identityCard.getByText(COMMUNE_COEUR.vitrineLabel, { exact: true })).toHaveCount(0);
 
   // La carte n'est ni une planche exposée ni un emplacement de tableau.
   const insideForbidden = await identityCard.evaluate(

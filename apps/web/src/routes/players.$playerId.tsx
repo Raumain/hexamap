@@ -7,7 +7,7 @@ import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { ProfileTitle } from '../components/ui/profile-title';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
-import { PASSPORT_COMMUNE_COEUR } from '../content/passport';
+import { COMMUNE_COEUR } from '../content/commune-coeur';
 import {
   BADGE_METAL_ORDER,
   badgeMetalLabel,
@@ -215,7 +215,7 @@ function PlayerStats({
       {communeCoeur ? (
         <div className="col-span-2 min-w-0 rounded-sheet border border-veil bg-cabinet-sunk/30 p-3">
           <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
-            {PASSPORT_COMMUNE_COEUR.vitrineLabel}
+            {COMMUNE_COEUR.vitrineLabel}
           </dt>
           <dd className="mt-1 break-words font-display text-lg text-vellum">{communeCoeur.nom}</dd>
         </div>

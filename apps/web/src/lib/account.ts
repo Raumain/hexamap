@@ -2,7 +2,7 @@ import { isKnownFrame, type PinnedCard, type ProfileFrameKey } from '@hexamap/sh
 import { queryOptions } from '@tanstack/react-query';
 import { accountErrorMessage } from '../content/account';
 import { api } from './api';
-import type { CommuneCoeur } from './passport';
+import type { CommuneCoeur } from './commune-coeur';
 import { isApiErrorValue } from './tickets';
 
 class AccountApiError extends Error {

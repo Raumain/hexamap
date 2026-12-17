@@ -25,8 +25,6 @@ function isClassicCabinetPath(pathname: string): boolean {
     '/defis',
     '/cercles',
     '/patrimoine',
-    '/passeport',
-    '/albums',
     '/souhaits',
     '/market',
     '/achievements',

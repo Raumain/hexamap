@@ -32,21 +32,17 @@ export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
     date: '2026-12-16',
-    title: 'Le cabinet s’installe partout et se range dans vos albums',
+    title: 'Le cabinet s’installe partout et s’agrandit',
     intro:
-      'Un passeport, des albums, une vitrine à votre image et des pages dédiées aux communes : votre collection prend de l’ampleur.',
+      'Une commune de cœur, une vitrine à votre image, des cadres à gagner et des pages dédiées aux communes : votre collection prend de l’ampleur.',
     items: [
       {
         title: 'Installez Hexamap depuis votre navigateur',
         body: 'Sur mobile comme sur ordinateur, une bannière discrète propose d’ajouter Hexamap à votre écran d’accueil. Sur iPhone, une courte feuille explique les gestes de Safari ; « Plus tard » laisse le cabinet tranquille pendant quatorze jours.',
       },
       {
-        title: 'Le Passeport du cartographe et votre commune de cœur',
-        body: 'Enregistrez les communes visitées avec leur date et une note, suivez vos compteurs de communes, départements et régions, puis choisissez votre commune de cœur. Elle apparaît sur votre vitrine lorsque celle-ci est publique.',
-      },
-      {
-        title: 'Des albums privés pour ranger votre collection',
-        body: 'Créez jusqu’à cinq albums de cinquante cartes au plus, garnis par régions, départements, communes, rues ou monuments. Renommez-les, complétez-les et repérez d’un coup d’œil les cartes que vous possédez déjà.',
+        title: 'Votre commune de cœur sur votre vitrine',
+        body: 'Choisissez une commune de cœur depuis Mon compte. Elle apparaît sur votre vitrine lorsque celle-ci est publique.',
       },
       {
         title: 'Une vitrine épinglée et des cadres gagnables',
@@ -56,10 +52,14 @@ export const RELEASES: readonly ReleaseNote[] = [
         title: 'Les pages communes et des métadonnées enrichies',
         body: 'Les cinq cents communes les plus peuplées ont désormais leur page publique : chiffres clés, chronique du lieu et liens vers leur département et leur région. Chaque page porte son propre titre, sa description et ses métadonnées enrichies.',
       },
+      {
+        title: 'Les nouveautés se lisent depuis Mon compte',
+        body: 'Une section « Nouveautés » réunit les notes de version : la dernière s’ouvre une fois à votre connexion, et les précédentes restent consultables à tout moment.',
+      },
     ],
     cta: {
-      label: 'Ouvrir mon Passeport',
-      href: '/passeport',
+      label: 'Personnaliser ma vitrine',
+      href: '/compte',
     },
   },
   {
