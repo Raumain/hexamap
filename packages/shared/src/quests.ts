@@ -1,3 +1,5 @@
+import type { Category } from './rarity';
+
 /**
  * Les quêtes quotidiennes et la série (`.docs/02-database.md` §4.17).
  *
@@ -31,6 +33,8 @@ export interface DailyQuestDefinition {
   maxTarget: number;
   label: string;
   description: string;
+  /** Catégorie de carte requise pour que la quête soit disponible, si besoin. */
+  requiresCategory?: Category;
 }
 
 export const DAILY_QUESTS: readonly DailyQuestDefinition[] = [
@@ -61,6 +65,7 @@ export const DAILY_QUESTS: readonly DailyQuestDefinition[] = [
     maxTarget: 1,
     label: 'Enregistrer un tableau',
     description: 'Enregistrez un tableau aujourd’hui.',
+    requiresCategory: 'REGION',
   },
   {
     key: 'CRAFT_CARDS',
@@ -73,6 +78,15 @@ export const DAILY_QUESTS: readonly DailyQuestDefinition[] = [
 
 export function dailyQuestDefinition(key: string): DailyQuestDefinition | null {
   return DAILY_QUESTS.find((quest) => quest.key === key) ?? null;
+}
+
+/** Vrai si le joueur possède la catégorie éventuellement exigée par la quête. */
+export function dailyQuestAvailable(
+  definition: DailyQuestDefinition,
+  ownedCategories: ReadonlySet<Category>,
+): boolean {
+  if (!definition.requiresCategory) return true;
+  return ownedCategories.has(definition.requiresCategory);
 }
 
 export const STREAK_MILESTONE_DAY = 7;

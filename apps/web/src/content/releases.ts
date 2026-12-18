@@ -74,8 +74,8 @@ export const RELEASES: readonly ReleaseNote[] = [
         body: 'Un tableau enregistré garde le score obtenu au moment où il est posé. Plus de variation après coup : votre travail reste celui que vous avez réellement accompli.',
       },
       {
-        title: 'Cinq quêtes quotidiennes et une série récompensée',
-        body: 'Chaque jour vous propose cinq missions à mener. Les réunir toutes débloque un bonus, et la régularité sur plusieurs jours fait monter un palier de série.',
+        title: 'Des quêtes quotidiennes et une série récompensée',
+        body: 'Chaque jour, des missions à mener. Les réunir toutes débloque un bonus, et la régularité sur plusieurs jours fait monter un palier de série.',
       },
       {
         title: 'Un carnet de bienvenue et un ticket d’essai',
