@@ -77,6 +77,9 @@ test('geo — une région mène à ses communes, sans session', async ({ page })
 
   await expect(page).toHaveURL(new RegExp(`/regions/${REGION}$`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Région E2E Géo');
+  await expect(page.locator('[data-geo-stats]')).toContainText(
+    'Aucun joueur n’a encore découvert de commune de cette région.',
+  );
 
   // Le classement est celui du serveur : la plus cotée d'abord, jamais un tri
   // du navigateur.
@@ -88,6 +91,9 @@ test('geo — une région mène à ses communes, sans session', async ({ page })
 
   await expect(page).toHaveURL(new RegExp(`/departements/${DEPARTEMENT}$`));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Département E2E Géo');
+  await expect(page.locator('[data-geo-stats]')).toContainText(
+    'Aucun joueur n’a encore découvert de commune de ce département.',
+  );
   await expect(page).toHaveTitle(/Département E2E Géo/);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
     'href',

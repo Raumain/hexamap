@@ -1,9 +1,14 @@
-import { isMonumentAvailable, RARITY_LABELS } from '@hexamap/shared';
+import { isMonumentAvailable } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  MonumentReveal,
+  type MonumentRevealResult,
+} from '../components/patrimoine/monument-reveal';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
+import { MonumentModeToggle } from '../components/ui/monument-mode-toggle';
 import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { PATRIMOINE } from '../content/patrimoine';
@@ -193,7 +198,7 @@ function MonumentGrid({
         className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
       >
         {monuments.map((monument) => (
-          <li key={monument.code} className="min-w-0">
+          <li key={monument.code} className="relative min-w-0">
             <button
               type="button"
               aria-label={`${PATRIMOINE.openDetail(monument.nom)} — ${
@@ -204,9 +209,7 @@ function MonumentGrid({
             >
               <Card
                 type="MONUMENT"
-                rarity={monument.rarete}
                 name={monument.nom}
-                score={monument.scoreBase}
                 refCode={monument.code}
                 codeDepartement={monument.codeDepartement}
                 codeRegion={monument.codeRegion}
@@ -221,6 +224,14 @@ function MonumentGrid({
                 className="w-full"
               />
             </button>
+            {monument.owned ? (
+              <MonumentModeToggle
+                code={monument.code}
+                unlocked
+                variant="overlay"
+                className="absolute right-2 top-2 z-10"
+              />
+            ) : null}
           </li>
         ))}
       </ul>
@@ -285,9 +296,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
           <div className="min-w-0">
             <Card
               type="MONUMENT"
-              rarity={monument.rarete}
               name={monument.nom}
-              score={monument.scoreBase}
               refCode={monument.code}
               codeDepartement={monument.codeDepartement}
               codeRegion={monument.codeRegion}
@@ -310,6 +319,8 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
               </span>
             </div>
 
+            <MonumentModeToggle code={monument.code} unlocked={monument.owned} variant="inline" />
+
             <dl className="space-y-3">
               <div>
                 <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
@@ -322,22 +333,6 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
                   {PATRIMOINE.regionLabel}
                 </dt>
                 <dd className="mt-0.5 break-words text-sm text-vellum">{locationParts[1]}</dd>
-              </div>
-              <div className="flex flex-wrap gap-x-8 gap-y-3">
-                <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
-                    {PATRIMOINE.rarityLabel}
-                  </dt>
-                  <dd className="mt-0.5 text-sm text-vellum">{RARITY_LABELS[monument.rarete]}</dd>
-                </div>
-                <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
-                    {PATRIMOINE.scoreLabel}
-                  </dt>
-                  <dd className="mt-0.5 font-display text-2xl tabular-nums text-brass">
-                    {PATRIMOINE.scoreLabelValue(monument.scoreBase)}
-                  </dd>
-                </div>
               </div>
               <div>
                 <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
@@ -369,6 +364,7 @@ function PatrimoineBody() {
   const query = useQuery(patrimoineQueryOptions);
   const draw = useDrawPatrimoineMutation();
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [reveal, setReveal] = useState<MonumentRevealResult | null>(null);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
 
   const closeDialog = useCallback(() => setSelectedCode(null), []);
@@ -416,12 +412,19 @@ function PatrimoineBody() {
     setNotice(null);
     draw.mutate(undefined, {
       onSuccess: (result) => {
-        setNotice(noticeOfDraw(result, state.drawCost));
+        // La révélation modale porte le succès ; le bandeau `role="status"`
+        // attend la fermeture pour ne pas annoncer deux fois le même nom.
+        setReveal(result);
       },
       onError: (error) => {
         setNotice({ tone: 'error', message: patrimoineErrorMessage(error) });
       },
     });
+  }
+
+  function handleRevealClose() {
+    if (reveal) setNotice(noticeOfDraw(reveal, state.drawCost));
+    setReveal(null);
   }
 
   return (
@@ -434,6 +437,9 @@ function PatrimoineBody() {
         onSelect={(monument) => setSelectedCode(monument.code)}
       />
       {selected ? <MonumentDialog monument={selected} onClose={closeDialog} /> : null}
+      {reveal ? (
+        <MonumentReveal result={reveal} drawCost={state.drawCost} onClose={handleRevealClose} />
+      ) : null}
     </div>
   );
 }

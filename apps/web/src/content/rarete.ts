@@ -71,6 +71,7 @@ export const RARETE = {
   footer: {
     navLabel: 'Liens du cabinet',
     discovery: 'Découvrir Hexamap',
+    rules: 'Les règles du jeu',
     register: 'Créer un compte',
   },
 } as const;

@@ -1,4 +1,4 @@
-import { RARITY_LABELS } from '@hexamap/shared';
+import { geoStatsSentence, RARITY_LABELS } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSeoHead } from '../components/seo-head';
@@ -67,6 +67,17 @@ function RegionPage() {
         </p>
         <div className="brass-rule mt-5 w-24" />
       </header>
+
+      {region.data.stats ? (
+        <section className="space-y-3" data-geo-stats>
+          <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+            {GEO.statsTitle}
+          </h2>
+          <p className="rounded-sheet border border-veil bg-cabinet-raised px-4 py-3 text-sm text-vellum/75 md:px-6">
+            {geoStatsSentence(region.data.stats, total, 'region')}
+          </p>
+        </section>
+      ) : null}
 
       <section className="space-y-3">
         <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">

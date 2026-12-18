@@ -3,9 +3,12 @@ import { HttpError } from '../lib/http-error';
 import { listRegions, loadDepartment, loadRegion } from '../services/geo';
 
 /**
- * Les pages géographiques, **publiques** : un moteur n'a pas de session, et le
- * référentiel ne contient aucune donnée de joueur. Les codes sont validés par la
- * forme avant toute lecture ; un code inconnu répond `404`, jamais une page vide.
+ * Les pages géographiques, **publiques** : un moteur n'a pas de session. Seules
+ * des données de référentiel et deux agrégats anonymes de `user_cards` (cartes
+ * `COMMUNE` uniquement : joueurs distincts et communes distinctes découvertes)
+ * sont exposés — aucune donnée personnelle, jamais de `user_id`, de grille ni de
+ * case verrouillée. Les codes sont validés par la forme avant toute lecture ; un
+ * code inconnu répond `404`, jamais une page vide.
  */
 
 const raritySchema = t.Union([
@@ -55,6 +58,17 @@ const regionSummarySchema = t.Object(
   { additionalProperties: false },
 );
 
+const geoStatsSchema = t.Union([
+  t.Object(
+    {
+      players: t.Integer(),
+      communesDiscovered: t.Integer(),
+    },
+    { additionalProperties: false },
+  ),
+  t.Null(),
+]);
+
 const regionDetailSchema = t.Object(
   {
     code: t.String(),
@@ -62,6 +76,7 @@ const regionDetailSchema = t.Object(
     byRarity: t.Array(rarityCountSchema),
     departments: t.Array(departmentSummarySchema),
     topCommunes: t.Array(communeSchema),
+    stats: geoStatsSchema,
   },
   { additionalProperties: false },
 );
@@ -77,6 +92,7 @@ const departmentDetailSchema = t.Object(
     neighbours: t.Array(
       t.Object({ code: t.String(), nom: t.String() }, { additionalProperties: false }),
     ),
+    stats: geoStatsSchema,
   },
   { additionalProperties: false },
 );

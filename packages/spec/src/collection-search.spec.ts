@@ -56,7 +56,7 @@ const regionIdf: CollectionCardLike = {
 
 const tourEiffel: CollectionCardLike = {
   category: 'MONUMENT',
-  rarity: 'MYTHIQUE',
+  rarity: null,
   refCode: 'tour-eiffel',
   nom: 'Tour Eiffel',
 };

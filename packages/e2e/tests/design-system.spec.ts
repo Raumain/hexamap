@@ -432,7 +432,7 @@ test('planches — budget de 18 nœuds non-SVG par planche', async ({ page }) =>
 
 /* ── 4 ter. La planche Monument ──────────────────────────────────────────── */
 
-test('planches — la planche Monument tient dans 18 nœuds, un texte de 10 px et les métaux', async ({
+test('planches — la planche Monument tient dans 18 nœuds, un texte de 10 px, le verdigris et l’écusson', async ({
   page,
 }) => {
   await page.goto('/patrimoine');
@@ -443,14 +443,28 @@ test('planches — la planche Monument tient dans 18 nœuds, un texte de 10 px e
   await expect(plates).toHaveCount(24);
   await expect(page.getByText(/Édition 2026/)).toHaveCount(0);
 
+  // Le métal fixe d'un monument vient du jeton `--color-verdigris` (§7.8) ;
+  // on résout la valeur réellement calculée plutôt que de recopier une teinte.
+  const verdigris = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-verdigris)';
+    document.body.appendChild(probe);
+    const resolved = getComputedStyle(probe).color;
+    probe.remove();
+    return resolved;
+  });
+  expect(verdigris).not.toBe('');
+
   const measures = await plates.evaluateAll((elements) =>
     elements.map((element) => {
       const descendants = element.querySelectorAll('*').length;
       const svgInternals = element.querySelectorAll('svg *').length;
+      const seal = element.querySelector('[role="img"][aria-label="Monument"]');
       return {
         name: (element.querySelector('h3')?.textContent ?? '').trim(),
         nodes: descendants + 1 - svgInternals,
         borderColor: getComputedStyle(element).borderTopColor,
+        sealColor: seal ? getComputedStyle(seal).backgroundColor : null,
       };
     }),
   );
@@ -461,8 +475,16 @@ test('planches — la planche Monument tient dans 18 nœuds, un texte de 10 px e
       plate.nodes,
       `Planche Monument « ${plate.name} » : ${plate.nodes} nœuds rendus`,
     ).toBeLessThanOrEqual(18);
-    expect(METAL_RGB, `Métal de la planche « ${plate.name} »`).toContain(plate.borderColor);
+    expect(plate.borderColor, `Métal de la planche « ${plate.name} »`).toBe(verdigris);
+    expect(METAL_RGB, 'Le monument ne reprend aucun métal de rareté').not.toContain(
+      plate.borderColor,
+    );
+    expect(plate.sealColor, `Écusson de la planche « ${plate.name} »`).toBe(verdigris);
   }
+
+  const seals = page.getByRole('img', { name: 'Monument' });
+  await expect(seals).toHaveCount(24);
+  await expect(seals.first()).toBeVisible();
 
   const smallTexts = await plates.evaluateAll((elements) => {
     const scan = (element: Element): string[] => {

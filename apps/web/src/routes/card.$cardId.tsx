@@ -1,9 +1,4 @@
-import {
-  badgePeriodLabel,
-  craftGroupKey,
-  PALMARES_BADGE_LABELS,
-  RARITY_LABELS,
-} from '@hexamap/shared';
+import { badgePeriodLabel, PALMARES_BADGE_LABELS, RARITY_LABELS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -13,6 +8,8 @@ import { TextField } from '../components/text-field';
 import { ProposeTrade } from '../components/trade/propose-trade';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
+import { MonumentModeToggle } from '../components/ui/monument-mode-toggle';
+import { MonumentSeal } from '../components/ui/monument-seal';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { PlayerName } from '../components/ui/player-name';
 import { RaritySeal } from '../components/ui/rarity-seal';
@@ -72,6 +69,20 @@ const coordinateFormatter = new Intl.NumberFormat('fr-FR', {
   maximumFractionDigits: 3,
 });
 
+function detailGroupKey(card: {
+  category: string;
+  refCode: string;
+  rarity: string | null;
+}): string {
+  return `${card.category}:${card.refCode}:${card.rarity ?? '—'}`;
+}
+
+function cardSubtitle(card: CardDetail): string {
+  const category = categoryLabelOf(card.category);
+  if (card.category === 'MONUMENT' || card.rarity === null || card.score === null) return category;
+  return `${category} · ${RARITY_LABELS[card.rarity]} · ${scoreFormatter.format(card.score)} ${CARD_DETAIL.scoreUnit}`;
+}
+
 export const Route = createFileRoute('/card/$cardId')({
   component: CardDetailPage,
 });
@@ -111,14 +122,14 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
   const [shareNotice, setShareNotice] = useState('');
 
   const groupKey = useMemo(
-    () => (detailQuery.data ? craftGroupKey(detailQuery.data) : null),
+    () => (detailQuery.data ? detailGroupKey(detailQuery.data) : null),
     [detailQuery.data],
   );
 
   const siblings = useMemo<CollectionCard[]>(() => {
     const items = collectionQuery.data?.items ?? [];
     if (groupKey === null) return [];
-    return items.filter((item) => craftGroupKey(item) === groupKey);
+    return items.filter((item) => detailGroupKey(item) === groupKey);
   }, [collectionQuery.data, groupKey]);
 
   const partialList =
@@ -161,7 +172,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
         <div className="flex items-center justify-between gap-3">
           <p className="salon-eyebrow min-w-0">{CARD_DETAIL.eyebrow}</p>
           <div className="flex shrink-0 items-center gap-1">
-            {shareCategory === null ? null : (
+            {shareCategory === null || card.rarity === null || card.score === null ? null : (
               <CardShareButton
                 card={{
                   nom: card.nom,
@@ -198,8 +209,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
         </h1>
         <div className="brass-rule mt-5 w-24" />
         <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/70">
-          {categoryLabelOf(card.category)} · {RARITY_LABELS[card.rarity]} ·{' '}
-          {scoreFormatter.format(card.score)} {CARD_DETAIL.scoreUnit}
+          {cardSubtitle(card)}
         </p>
         {wishlistCategory === null ? null : (
           <CardWishlistButton category={wishlistCategory} refCode={card.refCode} />
@@ -208,7 +218,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-12 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="min-w-0 lg:sticky lg:top-8 lg:self-start">
-          <CardMount card={card} />
+          <CardMount card={card} isOwn={isOwn} />
         </div>
 
         <div className="min-w-0 space-y-6">
@@ -301,16 +311,16 @@ function CardWishlistButton({
   );
 }
 
-function CardMount({ card }: { card: CardDetail }) {
+function CardMount({ card, isOwn }: { card: CardDetail; isOwn: boolean }) {
   return (
     <div className="relative overflow-hidden rounded-sheet border border-veil bg-cabinet-raised p-5 sm:p-8 md:p-10">
       <div aria-hidden="true" className="light-cone pointer-events-none absolute inset-0" />
       <div className="enter-plate relative mx-auto w-full max-w-[260px] sm:max-w-[300px] lg:max-w-[340px] xl:max-w-[380px]">
         <Card
           type={card.category}
-          rarity={card.rarity}
+          rarity={card.category === 'MONUMENT' ? undefined : card.rarity}
           name={card.nom}
-          score={card.score}
+          score={card.category === 'MONUMENT' ? undefined : card.score}
           refCode={card.refCode}
           codeDepartement={card.detail.codeDepartement}
           codeRegion={card.detail.codeRegion}
@@ -325,11 +335,17 @@ function CardMount({ card }: { card: CardDetail }) {
           blasonUrl={card.blasonUrl}
           blasonCredit={card.blasonCredit}
           locked={card.locked}
+          dayUnlocked={card.category === 'MONUMENT' ? isOwn : undefined}
           variant="detailed"
           source={card.source}
           badge={card.badges[0] ?? null}
         />
       </div>
+      {card.category === 'MONUMENT' ? (
+        <div className="relative mt-5 flex justify-center">
+          <MonumentModeToggle code={card.refCode} unlocked={isOwn} variant="inline" />
+        </div>
+      ) : null}
       <div className="relative mt-6 flex items-center justify-center gap-3">
         <div aria-hidden="true" className="brass-rule w-10 opacity-60" />
         <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brass">{card.refCode}</p>
@@ -372,6 +388,51 @@ function CardKindBadge({
   );
 }
 
+function CartelRatingRows({
+  card,
+  editionCategory,
+}: {
+  card: CardDetail;
+  editionCategory: 'REGION' | 'DEPARTEMENT' | null;
+}) {
+  if (card.category === 'MONUMENT' || card.rarity === null) return null;
+  return (
+    <>
+      <CartelRow label={editionCategory ? CARD_DETAIL.editionLabel : CARD_DETAIL.rarityLabel}>
+        <span className="inline-flex items-baseline gap-2">
+          <RaritySeal rarity={card.rarity} size={20} />
+          <span className="text-[15px] text-ink">{RARITY_LABELS[card.rarity]}</span>
+        </span>
+      </CartelRow>
+      {card.score === null ? null : (
+        <CartelRow label={CARD_DETAIL.scoreLabel}>
+          <span className="font-display text-3xl tabular-nums text-ink">
+            {scoreFormatter.format(card.score)}
+          </span>
+        </CartelRow>
+      )}
+    </>
+  );
+}
+
+function EditionNote({
+  category,
+  rarity,
+}: {
+  category: 'REGION' | 'DEPARTEMENT';
+  rarity: CardDetail['rarity'];
+}) {
+  if (rarity === null) return null;
+  return (
+    <p className="mt-4 border-t border-ink/12 pt-4 text-[12px] leading-relaxed text-ink-soft">
+      {editionNote(category, rarity)}{' '}
+      <Link to="/rarete" className="text-brass-deep underline underline-offset-2 hover:text-ink">
+        {CARD_DETAIL.editionLink}
+      </Link>
+    </p>
+  );
+}
+
 function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCount: number }) {
   // Une région et un département n'ont pas de rareté intrinsèque : leur palier est
   // l'édition de la carte. Une commune et une rue gardent leur lecture.
@@ -386,21 +447,13 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
       <dl className="mt-5 divide-y divide-ink/12">
         <CartelRow label={CARD_DETAIL.categoryLabel}>
-          <span className="text-[15px] text-ink">{categoryLabelOf(card.category)}</span>
-        </CartelRow>
-
-        <CartelRow label={editionCategory ? CARD_DETAIL.editionLabel : CARD_DETAIL.rarityLabel}>
-          <span className="inline-flex items-baseline gap-2">
-            <RaritySeal rarity={card.rarity} size={20} />
-            <span className="text-[15px] text-ink">{RARITY_LABELS[card.rarity]}</span>
+          <span className="inline-flex items-center gap-2">
+            {card.category === 'MONUMENT' ? <MonumentSeal size={20} /> : null}
+            <span className="text-[15px] text-ink">{categoryLabelOf(card.category)}</span>
           </span>
         </CartelRow>
 
-        <CartelRow label={CARD_DETAIL.scoreLabel}>
-          <span className="font-display text-3xl tabular-nums text-ink">
-            {scoreFormatter.format(card.score)}
-          </span>
-        </CartelRow>
+        <CartelRatingRows card={card} editionCategory={editionCategory} />
 
         <CartelRow label={CARD_DETAIL.exemplairesLabel}>
           <span className="text-[14px] text-ink-soft">
@@ -461,17 +514,7 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
         </div>
       ) : null}
 
-      {editionCategory ? (
-        <p className="mt-4 border-t border-ink/12 pt-4 text-[12px] leading-relaxed text-ink-soft">
-          {editionNote(editionCategory, card.rarity)}{' '}
-          <Link
-            to="/rarete"
-            className="text-brass-deep underline underline-offset-2 hover:text-ink"
-          >
-            {CARD_DETAIL.editionLink}
-          </Link>
-        </p>
-      ) : null}
+      {editionCategory ? <EditionNote category={editionCategory} rarity={card.rarity} /> : null}
     </section>
   );
 }
@@ -744,10 +787,16 @@ function ExemplairesSheet({
             className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-4 gap-y-1 py-3"
           >
             <span className="font-display text-lg tabular-nums text-vellum">
-              {scoreFormatter.format(exemplaire.score)}
-              <span className="ml-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
-                {CARD_DETAIL.scoreUnit}
-              </span>
+              {exemplaire.score === null ? (
+                '—'
+              ) : (
+                <>
+                  {scoreFormatter.format(exemplaire.score)}
+                  <span className="ml-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+                    {CARD_DETAIL.scoreUnit}
+                  </span>
+                </>
+              )}
             </span>
             <span className="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-vellum/70">
               <span>{CARD_SOURCE_SHORT[exemplaire.source]}</span>
@@ -777,6 +826,9 @@ interface OfferSheetProps {
 function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
   const [justListed, setJustListed] = useState(false);
   const listing = card.listing;
+
+  // Marché et troc sont des flux de jeu : un monument n'y entre jamais.
+  if (card.category === 'MONUMENT') return null;
 
   if (isOwn) {
     return (
@@ -837,10 +889,33 @@ function SellForm({
   const candidates = useMemo<SellCandidate[]>(() => {
     // La carte consultée d'abord : son détail est la source la plus fraîche pour
     // son libellé. Les exemplaires du groupe complètent, dédoublonnés par id.
-    const byId = new Map<string, SellCandidate>([[card.id, card]]);
+    // Marché exclut les monuments et les lignes sans score : rien n'est inventé.
+    const byId = new Map<string, SellCandidate>();
+    if (card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null) {
+      byId.set(card.id, {
+        id: card.id,
+        score: card.score,
+        source: card.source,
+        acquiredAt: card.acquiredAt,
+      });
+    }
     for (const exemplaire of exemplaires) {
       if (exemplaire.locked) continue;
-      if (!byId.has(exemplaire.id)) byId.set(exemplaire.id, exemplaire);
+      if (
+        exemplaire.category === 'MONUMENT' ||
+        exemplaire.rarity === null ||
+        exemplaire.score === null
+      ) {
+        continue;
+      }
+      if (!byId.has(exemplaire.id)) {
+        byId.set(exemplaire.id, {
+          id: exemplaire.id,
+          score: exemplaire.score,
+          source: exemplaire.source,
+          acquiredAt: exemplaire.acquiredAt,
+        });
+      }
     }
     return [...byId.values()];
   }, [exemplaires, card]);

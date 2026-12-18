@@ -85,20 +85,20 @@ test('accueil — la section « Règles des salles » explique chaque salle en l
 });
 
 test.describe('navigation vers les règles', () => {
-  test('le rail desktop mène à /#regles', async ({ page }) => {
+  test('le rail desktop mène à /regles', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/releve', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
 
     const link = page.locator('aside').getByRole('link', { name: 'Les règles du jeu' });
-    await expect(link).toHaveAttribute('href', '/#regles');
+    await expect(link).toHaveAttribute('href', '/regles');
     await link.click();
 
-    await expect(page).toHaveURL((url) => url.pathname === '/' && url.hash === '#regles');
-    await expect(page.locator('section#regles')).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === '/regles');
+    await expect(page.getByRole('heading', { level: 1, name: 'Les règles du jeu' })).toBeVisible();
   });
 
-  test('la feuille Plus mobile mène à /#regles avec une cible de 44 px', async ({ page }) => {
+  test('la feuille Plus mobile mène à /regles avec une cible de 44 px', async ({ page }) => {
     await page.setViewportSize(MOBILE);
     await page.goto('/releve', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
@@ -109,14 +109,14 @@ test.describe('navigation vers les règles', () => {
     await expect(sheet).toBeVisible();
 
     const link = sheet.getByRole('link', { name: 'Les règles du jeu' });
-    await expect(link).toHaveAttribute('href', '/#regles');
+    await expect(link).toHaveAttribute('href', '/regles');
     const box = await link.boundingBox();
     expect(box?.height ?? 0, 'Cible tactile « Les règles du jeu »').toBeGreaterThanOrEqual(44);
 
     await link.click();
-    await expect(page).toHaveURL((url) => url.pathname === '/' && url.hash === '#regles');
-    await expect(page.locator('section#regles')).toBeVisible();
-    await expectNoOverflow(page, '/#regles');
+    await expect(page).toHaveURL((url) => url.pathname === '/regles');
+    await expect(page.getByRole('heading', { level: 1, name: 'Les règles du jeu' })).toBeVisible();
+    await expectNoOverflow(page, '/regles');
   });
 });
 
@@ -177,7 +177,7 @@ test('salles — le bouton « ? » près du titre ouvre et ferme les règles au 
     await expect(panel.getByText(ROOM_RULES[room].points[0] ?? '', { exact: false })).toBeVisible();
     await expect(panel.getByRole('link', { name: ROOM_RULES_UI.homeLink })).toHaveAttribute(
       'href',
-      '/#regles',
+      '/regles',
     );
     await expectNoOverflow(page, `${path} (règles ouvertes)`);
 

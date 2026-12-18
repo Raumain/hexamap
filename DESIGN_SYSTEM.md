@@ -154,6 +154,22 @@ est un bug.
   --color-verdigris: #4e7c6a;
   --color-indigo: #2b3a63;
 
+  /* ── Palette jour des planches Monument (§7.8) ────────────── */
+  --color-jour-ciel: #bfd8d2;
+  --color-jour-ciel-haut: #e7efe4;
+  --color-jour-horizon: #f4e4c4;
+  --color-jour-soleil: #f0c36d;
+  --color-jour-soleil-pale: #f8e7b6;
+  --color-jour-eau: #74aaa0;
+  --color-jour-eau-profonde: #3f7f76;
+  --color-jour-feuille: #7a9f76;
+  --color-jour-feuille-profonde: #3f6b52;
+  --color-jour-pierre: #f1e5cc;
+  --color-jour-pierre-ombre: #d7c3a0;
+  --color-jour-terre: #c47e56;
+  --color-jour-ombre: #42524a;
+  --color-jour-brume: #efe8d8;
+
   /* ── Métaux de rareté (ordre strict) ──────────────────────── */
   --color-metal-etain: #8f979a;
   --color-metal-cuivre: #b2703f;
@@ -507,32 +523,84 @@ période qui l'a couronnée. Il ne dit rien de la rareté et ne la remplace jama
 - **Jamais sur une planche compacte.** La planche Rue est déjà à 18 nœuds (§7.5) : le badge vit
   sur Le Cartel (budget 26), Le Palmarès et La Vitrine, jamais dans une liste de planches.
 
-### 7.8 La planche Monument
+### 7.8 La planche Monument — « Les planches nocturnes du Patrimoine »
 
-La planche **Monument** du Patrimoine (`.docs/01-architecture.md` §2.15) suit le même châssis
-que les quatre planches géographiques : `cardShellProps`, carton de métal de rareté
-(`--plate-metal`, six métaux du §7.3), vélin gaufré, pas de couleur littérale. Elle vit dans
-`apps/web/src/components/ui/cards/monument-card.tsx` et `Card.tsx` l'enregistre pour
-`type === 'MONUMENT'` (le repli provisoire sur Rue est retiré).
+La planche **Monument** du Patrimoine (`.docs/01-architecture.md` §2.15) est une **carte unique**
+et volontairement hors des codes des quatre planches géographiques : pas de carton vélin clair,
+pas de rareté, pas de score. C'est une affiche nocturne pleine illustration, sombre et colorée,
+qui se reconnaît au premier coup d'œil dans une grille. Elle vit dans
+`apps/web/src/components/ui/cards/monument-card.tsx` ; `Card.tsx` l'enregistre pour
+`type === 'MONUMENT'` et lui délègue **les deux variantes**, compacte et `detailed` (le Cartel
+géographique n'est jamais utilisé pour un monument).
 
-- **Gravure.** `MonumentEngraving` dans `engravings.tsx` : fronton sur colonnes, ligne de sol et
-  étoile, encre monochrome, internes SVG hors budget. Si `imageUrl` est fourni, l'image locale
-  remplace la gravure (`alt=""`, crédit en `title`).
+- **Châssis.** Même carton extérieur verdigris que le reste de la collection
+  (`MONUMENT_THEME`, `--plate-metal: var(--color-verdigris)`, `data-treatment="monument"`,
+  bordure et écusson verdigris), mais le champ `.plate-field` est écrasé en profondeur nocturne
+  (dégradés `cabinet-sunk`/`indigo`/`verdigris`/`foil-deep`), avec double filet intérieur
+  verdigris + laiton, voile dégradé sombre en bas et **aucun** chanfrein ni `clip-path`.
+- **Illustration unique.** Chaque monument possède sa propre scène SVG dessinée à la main :
+  `apps/web/src/components/ui/cards/monument-art/set-1.tsx` à `set-4.tsx` (6 monuments par
+  fichier), résolue par `MONUMENT_ART` dans `monument-art/index.tsx` et rendue par
+  `MonumentEngraving({ code })`. Repère `0 0 200 280`, fragment React sans `<svg>` englobant,
+  aucun `<text>`, aucune couleur littérale (jetons `var(--color-…)` uniquement), aucun aléatoire,
+  aucun appel réseau, `id` de `<defs>` préfixés par `useId()`. Chaque scène a sa palette, sa
+  composition et son ornement de cadre propres ; la zone basse reste sombre pour le voile et les
+  textes.
 - **Contenu compact.** En-tête « Monument » (sans badge ni mention d'édition : la donnée
-  `edition` reste portée par l'API et la base mais n'est plus affichée), nom,
-  département et région (`departementName`/`regionName`, repli sur les codes), description
-  courte masquée sous 110 px, score et `pts`, crédit discret, sceau de rareté à taille fixe 20 px.
-  Un monument non possédé (`owned === false`) reste dans la grille en silhouette : planche
-  voilée (`cardShellProps locked`), sans description ni crédit, `data-owned="false"`.
-- **Budget et typographie.** ≤ 18 nœuds non-SVG (mesuré : 11 à 15 selon les champs), aucun texte
-  sous 10 px (tous les `clamp()` ont un plancher de 10 px ; le sceau de rareté reçoit `size={20}`
-  pour que son initiale mesure 10 px). Le rendu `detailed` du Cartel reprend la gravure, le nom,
-  département/région, description, crédit, rareté et score, sans dépasser le budget
-  du Cartel (§7.1).
-- **Fiche.** La fiche `/card/:id` d'un monument affiche en plus du cartel commun sa description
+  `edition` reste portée par l'API et la base mais n'est plus affichée), nom en Fraunces vélin,
+  département et région en laiton pâle (`departementName`/`regionName`, repli sur les codes),
+  description courte en vélin adouci masquée sous 110 px, crédit discret, et l'écusson « M »
+  verdigris à taille fixe 20 px (`MonumentSeal`, `role="img"` et `aria-label="Monument"`).
+  Aucune rareté ni aucun score ne sont affichés. Un monument non possédé (`owned === false`)
+  reste dans la grille en silhouette : planche voilée (`cardShellProps locked`), sans description
+  ni crédit, `data-owned="false"`.
+- **Variante `detailed`.** Même direction artistique, planche plus haute (`ratio: 'plate'`),
+  nom et description plus généreux (4 lignes), pour le dialogue `/patrimoine` et la fiche
+  `/card/:id`.
+- **Budget et typographie.** ≤ 18 nœuds non-SVG (mesuré : 13 à 14 selon les champs ; les
+  internes `<svg>` sont hors budget), aucun texte sous 10 px (tous les `clamp()` ont un plancher
+  de 10 px ; l'écusson reçoit `size={20}` pour que son initiale « M » mesure 10 px).
+- **Mode jour déblocable.** Chaque monument possède une version jour (`set-1-day.tsx` à
+  `set-4-day.tsx`, même contrat de scène, jetons `--color-jour-*` de §4), disponible **uniquement
+  si le joueur possède ce monument** : un monument non possédé reste en nuit (silhouette), sans
+  couche jour, sans bascule active ; son dialogue affiche le contrôle désactivé avec la phrase
+  « Le mode jour se débloque avec ce monument. ». La préférence est cosmétique, locale
+  (`localStorage`, clé `hexamap.monument-mode`, objet JSON `{ [code]: 'day' }`, défaut nuit,
+  lecture tolérante aux erreurs et au JSON corrompu), sans serveur ni base ; le hook
+  `useMonumentMode(code, unlocked)` (`lib/monument-mode.ts`) s'appuie sur `useSyncExternalStore`
+  et un évènement `window` (+ `storage`) pour synchroniser grille, dialogue, fiche et collection.
+  `unlocked === false` impose la nuit et ignore toute écriture.
+- **Deux couches en fondu.** Pour un monument débloqué, `MonumentCard` superpose la couche nuit
+  (`monument-art--night`, toujours dessous) et la couche jour (`monument-art--day`, `opacity: 0`
+  par défaut) ; la carte porte `data-monument-mode="night|day"`. En mode jour la couche jour
+  passe à `opacity: 1` avec un léger `scale(1.025 → 1)` sur ~700 ms `var(--ease-cabinet)`, et
+  refade à 0 au retour en nuit. Un monument verrouillé ne rend qu'une seule couche nuit.
+  `decorative` et `detailed` suivent la même logique.
+- **Thème clair de la carte.** Ciblé par `[data-treatment="monument"][data-monument-mode="day"]` :
+  le carton extérieur reste le métal verdigris de collection, tandis que le champ `.plate-field`
+  devient clair (dégradés vélin/brume/ciel/horizon, double filet laiton/verdigris), que le voile
+  bas devient clair (`jour-brume`, élément `.monument-veil-day` en fondu enchaîné avec le voile
+  de nuit) et que les textes passent en encre foncée (`--color-ink`, `--color-ink-soft`, lieu en
+  `--color-brass-deep`/verdigris, crédit discret, filet de pied laiton/verdigris). Le mode nuit
+  garde exactement le rendu précédent ; couleurs, textes et ombres transitionnent sur ~600 ms.
+  `prefers-reduced-motion: reduce` rend la bascule immédiate, sans transition ni `scale`.
+- **Contrôles.** `MonumentModeToggle` (`components/ui/monument-mode-toggle.tsx`) : variante
+  `inline` segmentée « Affichage » (`Nuit`/`Jour`, `aria-pressed`, cibles ≥ 44 px, focus visible,
+  icônes soleil/lune `aria-hidden`, contrôle désactivé et phrase de déverrouillage pour un
+  monument non possédé) dans le dialogue `/patrimoine` et la fiche `/card/:id` ; variante
+  `overlay` (bouton rond translucide ≥ 44 px en surimpression haut-droite, icône soleil en nuit
+  / lune en jour, `aria-label` « Passer en mode jour/nuit », `aria-pressed`) sur chaque carte
+  possédée de la grille, en frère du bouton d'ouverture du `<li>` pour éviter un bouton imbriqué
+  et ne pas ouvrir la fiche. La collection `/collection` reflète le mode sauvegardé via
+  `MonumentCard`, sans overlay. Attributs de test : `data-monument-mode` sur `article.exhibit`,
+  `data-monument-toggle` sur les boutons, classes `monument-art--night`/`monument-art--day`.
+  Tous les textes vivent dans `content/patrimoine.ts`.
+- **Fiche.** La fiche `/card/:id` d'un monument affiche en plus de la planche sa description
   et son crédit, issus de `CardDetail` (`description`, `imageUrl`, `imageCredit` optionnels) ;
-  aucune mention « Édition 2026 » n'y figure. Les quatre catégories géographiques gardent
-  exactement leur forme.
+  ni rareté, ni score, ni mention « Édition 2026 » n'y figurent (les champs `rarity`/`score` de
+  l'API valent `null` pour `category === 'MONUMENT'`). Le contrôle inline y est débloqué pour le
+  propriétaire de la carte, verrouillé pour un visiteur. Les quatre catégories géographiques
+  gardent exactement leur forme.
 
 ---
 
@@ -1100,12 +1168,38 @@ accessible du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV`).
   dans `content/patrimoine.ts`.
 - **Grille des 24 monuments.** Liste `Grille des monuments` en grille responsive (2 colonnes à
   390 px, 6 en large desktop), chaque entrée un bouton ouvrant la fiche. Planches `Card`
-  `type="MONUMENT"` : possédées en couleur, non possédées en silhouette, sans badge ni mention
-  d'édition, `departementNom`/`regionNom` avec repli sur les codes.
+  `type="MONUMENT"` : les 24 **planches nocturnes uniques** (§7.8), possédées en couleur,
+  non possédées en silhouette, sans badge ni mention d'édition, `departementNom`/`regionNom`
+  avec repli sur les codes. Chaque carte possédée porte en surimpression haut-droite le bouton
+  rond de bascule Nuit/Jour (`MonumentModeToggle` variante `overlay`, ≥ 44 px, frère du bouton
+  d'ouverture, sans ouvrir la fiche) ; aucun overlay pour un monument non possédé. La carte
+  possédée affiche la couche jour en fondu quand son mode local est « jour ».
 - **Fiche détaillée accessible.** Dialogue modal (`role="dialog"`, `aria-modal="true"`,
   `aria-labelledby` sur le nom, Échap et voile de fermeture, focus sur « Fermer ») montrant la
-  planche `detailed` Monument, le badge possédé, département, région, rareté, score,
-  description et crédit ; aucune mention « Édition 2026 ».
+  planche `detailed` Monument, le badge possédé, le contrôle segmenté « Affichage » Nuit/Jour
+  (`inline`, désactivé avec la phrase de déverrouillage pour un monument non possédé),
+  département, région, description et crédit, ainsi que l'écusson « M » fixe — sans rareté ni
+  score ; aucune mention « Édition 2026 ». La fiche `/card/:id` porte le même contrôle inline
+  pour un monument, débloqué pour son propriétaire.
+- **Révélation d'un carnet (`MonumentReveal`, §10.3).** Après un tirage réussi, un overlay modal
+  plein écran (`data-monument-reveal`, portail au-dessus de `z-50`, fond `bg-cabinet/90` et halo
+  laiton, `role="dialog"`, `aria-modal="true"`, `aria-labelledby`) déroule trois temps :
+  **scellé** (`data-reveal-phase="sealed"`, 1 100 ms) — carnet de cuir verdigris, coins/filets
+  laiton, sceau de cire « M » oxide, compas et cartes dos fantômes qui battent derrière, titre
+  « Un carnet du Patrimoine s’ouvre… », ligne « Quel monument va se révéler ? » et bouton
+  « Passer l’animation » (≥ 44 px) ; **ouverture** (`opening`, 800 ms) — le sceau se brise en deux
+  éclats, la couverture pivote en `rotateY` 3D, les rayons et le halo jaillissent, les cartes
+  fantômes s'écartent et quelques points scintillent ; **révélation** (`revealed`) — la
+  `Card` Monument `detailed` du monument obtenu (`data-monument-reveal-card`, largeur
+  `w-[min(300px,78vw)]`) jaillit du carnet (`translateY` + `scale` + `rotateY`, 820 ms), puis se
+  pose dans un cadre laiton avec le titre « Nouveau monument obtenu », le reste de fragments
+  (`successDetail`) et le bouton « Continuer » (`primaryButtonClass`, focus automatique). Le
+  nom est annoncé en `role="status"` à la révélation. Pendant le suspense, Échap, le voile ou
+  « Passer l’animation » saute à `revealed` sans perdre le résultat ; une fois révélé, Échap, le
+  voile ou « Continuer » ferment l'overlay et rendent le focus, laissant la grille avec la carte
+  possédée et le bandeau `role="status"` de succès. Le scroll de `body` est verrouillé pendant
+  l'overlay. Sous `prefers-reduced-motion: reduce`, le composant démarre directement à
+  `revealed` (pas de carnet, pas de rotation ni de translation). Aucun son n'est joué.
 - **États.** Chargement, erreur avec « Réessayer », panneau désactivé qui conserve la grille en
   lecture, fragments insuffisants et collection complète expliqués. Les explications simples
   (fragments, carnet, collection personnelle) vivent dans le panneau « ? » de l'en-tête
@@ -1142,14 +1236,14 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
   fermeture au clic, à Échap, focus rendu au bouton. Le contenu est une suite de `<p>` (aucun
   `h1`/`h2`, aucun `<li>`, donc aucune collision avec les comptages `h3` de `/quetes`, les
   `listitem` filtrés ou les 24 entrées de la grille des monuments) et un lien `min-h-11` vers
-  `/#regles`. Les points sont en `text-[13.5px] text-vellum/70`, `min-w-0 break-words`, sans
-  couleur littérale.
+  `/regles` (le guide public `content/regles.ts`). Les points sont en
+  `text-[13.5px] text-vellum/70`, `min-w-0 break-words`, sans couleur littérale.
 - **Intégration.** `RoomHeader` remplace l'en-tête et l'ancien bloc replié sous l'en-tête de
   `/defis`, `/cercles`, `/patrimoine`, `/quetes`, `/souhaits`, `/atelier` et `/market` (Le
   Comptoir). `/atelier` conserve sa section « La règle » (`ATELIER_RULE`) sous l'en-tête ;
   `/patrimoine` n'affiche plus la grosse section de légendes sous la grille, ses explications
   simples vivant dans le panneau « ? ». Le repère de navigation « Les règles du jeu » vise
-  `/#regles` depuis le rail desktop, la feuille « Plus » mobile et l'en-tête mobile.
+  `/regles` depuis le rail desktop, la feuille « Plus » mobile et l'en-tête mobile.
 
 ---
 
@@ -1234,6 +1328,7 @@ Changement de route : fondu 160 ms + montée de 6 px, une seule fois, sur le con
 | Survol, focus, changement de couleur | 150 ms | `linear` |
 | Ouverture d'un tiroir / panneau | 320 ms | `--ease-cabinet` |
 | Révélation d'une case (`COMMUNE` → `MYTHIQUE`) | 220 → 520 ms | `--ease-cabinet` |
+| Révélation d'un carnet du Patrimoine | 1 100 + 800 + 820 ms | `--ease-cabinet` |
 | Balayage `MYTHIQUE` | 8 s | `ease-in-out` |
 | Entrée de salle | 180 ms | `--ease-cabinet` |
 
@@ -1307,6 +1402,38 @@ d'une planche est inchangé.
   n'est appelé qu'après le geste de révélation, et `shouldPlayRevealSound(preference,
   reducedMotion)` interdit le son si la préférence est inactive ou le mouvement réduit. En
   découverte sans compte, aucun son n'est joué et aucun réglage persistant n'est requis.
+
+### 10.3 La révélation d'un carnet du Patrimoine
+
+L'ouverture d'un carnet (`MonumentReveal`, §8.22) est l'unique animation de révélation
+ponctuelle en trois temps ; elle ne dure que le temps de la révélation et ne tourne jamais en
+boucle.
+
+| Étape | Durée | Ce qui bouge (transform / opacity seulement) |
+| :--- | :--- | :--- |
+| `sealed` | 1 100 ms | carnet qui se pose, respire et tremble de plus en plus (`monument-book-anticipate`), sceau qui pulse (`monument-seal-pulse`), cartes fantômes qui battent (`monument-ghost-beat`), halo qui monte |
+| `opening` | 800 ms | couverture qui pivote en 3D (`rotateY`, `preserve-3d`, `perspective`), sceau qui se brise en deux éclats, pages qui s'ouvrent, rayons et halo qui éclatent (`monument-rays-burst`, `monument-halo-burst`), cartes fantômes qui s'écartent, points de scintillement finis |
+| `revealed` | 820 ms | la `Card` Monument détaillée jaillit du carnet (`monument-card-rise` : `translateY`, `scale`, `rotateY`), halo qui se pose ; le titre, le reste de fragments et « Continuer » sont déjà là |
+
+- **Machine à états** `'sealed' | 'opening' | 'revealed'` dans
+  `apps/web/src/components/patrimoine/monument-reveal.tsx` ; les minuteurs sont nettoyés au
+  changement d'étape et au démontage. Les attributs `data-monument-reveal`,
+  `data-reveal-phase` et `data-monument-reveal-card` et les classes `.monument-reveal-*`
+  stabilisent les tests.
+- **Fin de séquence.** Total à l'état révélé posé : ~1,9 s après le clic, ~2,7 s avec la pose de
+  la carte. Aucun rebond, aucun mouvement continu infini, seuls `transform` et `opacity`
+  s'animent (plus les couleurs de jetons au repos), courbe `--ease-cabinet`, durées par étape
+  entre 600 et 1 100 ms.
+- **Reduced motion.** `useRevealReducedMotion()` fait démarrer la machine à l'état `revealed`
+  (fondu discret autorisé, aucune rotation ni translation) et le bloc
+  `@media (prefers-reduced-motion: reduce)` de `styles.css` neutralise toutes les animations et
+  transformations `.monument-reveal-*`.
+- **Sans son.** Contrairement à la révélation d'une case (§10.2), cette séquence n'ajoute ni
+  préférence ni retour sonore : aucun appel à `playRevealFeedback`, aucune clé locale.
+- **Accessibilité.** Dialogue unique à la fois, focus initial sur « Passer l’animation » puis sur
+  « Continuer » à la révélation, focus restauré à la fermeture, Échap et voile qui sautent le
+  suspense (ou ferment après révélation), `role="status"` pour annoncer le nom, cibles ≥ 44 px,
+  pas de flash > 3 Hz.
 
 ---
 

@@ -1,4 +1,4 @@
-import type { TableauAlignment, TableauSlot } from '@hexamap/shared';
+import type { Rarity, TableauAlignment, TableauSlot } from '@hexamap/shared';
 import { slotMatchesCategory, TABLEAU_SLOT_LABELS, TABLEAU_SLOTS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
@@ -597,7 +597,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
           {categoryLabelOf(card.category)} · {card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <RaritySeal rarity={card.rarity} size={18} />
+          {card.rarity === null ? null : <RaritySeal rarity={card.rarity} size={18} />}
           <button
             type="button"
             onClick={onOpen}
@@ -704,9 +704,10 @@ function CardDrawer({
 
   const eligible = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items.filter((card) => {
+    return items.filter((card): card is CollectionCard & { rarity: Rarity; score: number } => {
       if (!slotMatchesCategory(slot, card.category)) return false;
       if (card.locked) return false;
+      if (card.category === 'MONUMENT' || card.rarity === null || card.score === null) return false;
       if (query === '') return true;
       return card.nom.toLowerCase().includes(query) || card.refCode.toLowerCase().includes(query);
     });

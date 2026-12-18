@@ -403,11 +403,12 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 
 - **Catalogue.** `ref_monuments` porte 24 monuments sourceés et crédités (`.docs/02-database.md`
   §4.27), couvrant les 18 régions (métropole et cinq DROM). Chaque entrée expose `code`, `nom`,
-  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `rarete`,
-  `scoreBase` (barème des éditions), `edition`, `imageUrl`, `imageCredit`, `availableFrom`,
-  `availableTo` et `owned`. La catégorie `MONUMENT` est une catégorie d'affichage et de collection
-  (`DisplayCategory`), jamais une catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`,
-  `COMMUNE`, `RUE`.
+  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `edition`,
+  `imageUrl`, `imageCredit`, `availableFrom`, `availableTo` et `owned`. Les monuments sont une
+  **collection pure** : ni rareté, ni score (`ref_monuments` ne porte pas `rarete`/`score_base`,
+  et une carte `MONUMENT` de `user_cards` a `rarity = NULL` et `score = NULL`). La catégorie
+  `MONUMENT` est une catégorie d'affichage et de collection (`DisplayCategory`), jamais une
+  catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`.
 - **Fragments de patrimoine.** Deux sources, uniques par joueur, par journée civile
   `Europe/Paris` et par source (`user_patrimoine_grants`) : `QUESTS` quand toutes les quêtes
   quotidiennes du jour sont réclamées (bonus `ALL_QUESTS`), `CHALLENGE` quand le défi du jour du
@@ -419,8 +420,8 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   injecté côté service) parmi les monuments de la fenêtre active non déjà possédés ; les bornes
   `available_from` / `available_to` sont incluses, `null` signifie toujours actif. La carte est
   insérée directement dans `user_cards` avec `category = 'MONUMENT'`, `ref_code = code`,
-  `rarity = rarete`, `score = score_base`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason,
-  aucun tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
+  `rarity = NULL`, `score = NULL`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason, aucun
+  tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
   exactement le coût.
 - **Refus propres.** Fragments insuffisants : `409 MONUMENTS_NOT_ENOUGH_FRAGMENTS` ; aucun
   monument actif non possédé : `409 MONUMENTS_COMPLETE` ; Patrimoine désactivé :
@@ -524,7 +525,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Monuments du Patrimoine (`/api/v1/monuments`).** Routes montées dans `buildProtectedRoutes`
   (groupe collection) avec schémas TypeBox fermés : `GET /` rend `{ enabled, fragments, drawCost,
   monuments: [{ code, nom, codeDepartement, codeRegion, departementNom, regionNom, description,
-  rarete, scoreBase, edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
+  edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
   catalogue restant projeté même quand `MONUMENTS_ENABLED = false` ; `POST /draw` rend `{ monument,
   cardId, fragments }`. Codes : `MONUMENTS_DISABLED` 503, `MONUMENTS_NOT_ENOUGH_FRAGMENTS` 409,
   `MONUMENTS_COMPLETE` 409, `GAME_CONFIG_MISSING` 503 si une clé `MONUMENTS_*` manque. Les invités
@@ -642,15 +643,16 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   révélation/son) rendue par `ReglesDesSalles` dans `routes/index.tsx`, après `Cabinet` et avant
   `Metals`. Chaque carte relie sa salle et résume ses règles exécutables (seuils importés de
   `@hexamap/shared`, dont les trois paliers hebdomadaires `CIRCLE_WEEKLY_TIERS` des Cercles).
-  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.hash = 'regles'` ; le rail
-  (`sidebar.tsx`), la feuille « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`)
-  passent ce `hash` à leur `<Link>` et visent donc `/#regles`, tandis que `isRulesPath(pathname)`
-  reste l'égalité sur `/`. Dans les salles (`/defis`, `/cercles`, `/patrimoine`, `/quetes`,
-  `/souhaits`, `/atelier`, `/market`), `components/ui/room-rules.tsx` exporte `RoomHeader` : le
+  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.to = '/regles'` et vise le
+  guide public `routes/regles.tsx` (`content/regles.ts`) ; le rail (`sidebar.tsx`), la feuille
+  « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`) pointent vers `/regles`, et
+  `isRulesPath(pathname)` reste l'égalité sur `/regles`. Dans les salles (`/defis`, `/cercles`,
+  `/patrimoine`, `/quetes`, `/souhaits`, `/atelier`, `/market`),
+  `components/ui/room-rules.tsx` exporte `RoomHeader` : le
   `<h1>` de la salle et un bouton « ? » (cible 44 × 44 px, `aria-label="Règles : <titre>"`,
   `aria-expanded`, `aria-controls`) partagent une rangée, et le bouton ouvre dans le flux un
   panneau `<section>` alimenté par `ROOM_RULES` (fermeture au clic et à Échap, focus rendu au
-  bouton, lien vers `/#regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
+  bouton, lien vers `/regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
   pour ne pas perturber les comptages E2E (5 `h3` des quêtes, 24 entrées de la grille du
   Patrimoine, filtres de `listitem`). `/patrimoine` n'affiche plus de section de légendes sous
   la grille ; ses explications simples vivent dans le panneau « ? », et le badge « Édition 2026 »
@@ -1058,11 +1060,19 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   budget de crawl. Le grain retenu est celui qui porte un fait unique — le classement des
   communes d'un département par rareté.
 - **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code` et
-  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et ne lisent
-  que `ref_regions`, `ref_departements` et `ref_communes` : aucune table de joueur, donc
-  aucune question de confidentialité et une réponse cachable une heure. Les totaux viennent
-  d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du domaine
-  (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend.
+  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et lisent le
+  référentiel (`ref_regions`, `ref_departements`, `ref_communes`) ainsi que deux agrégats
+  anonymes de `user_cards` — cartes `COMMUNE` uniquement, `count(distinct user_id)` et
+  `count(distinct ref_code)` groupés par département puis par région. Aucune donnée
+  personnelle n'est exposée : jamais de `user_id`, de grille, de `treasure_index` ni de case
+  verrouillée. Les deux maps globales sont calculées en deux requêtes groupées et gardées en
+  mémoire **dix minutes** ; un échec de l'agrégat journalise un avertissement et rend
+  `stats: null` sans jamais répondre `500`, la page reste servie. Les totaux du référentiel
+  viennent d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du
+  domaine (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend. La phrase de découverte
+  (`geoStatsSentence`) est partagée entre le corps prérendu et l'UI (parité vérifiée par
+  spec), et les réponses régions/départements portent `stats: { players,
+  communesDiscovered } | null`.
 - **Le titre servi vient de la base, une fois.** `buildSeoHead` est synchrone : `static.ts`
   résout d'abord `geoSeoPage(pathname)` (`services/geo-seo.ts`), qui garde en mémoire un
   index de 119 noms et de leurs compteurs pendant **dix minutes**, puis le passe par

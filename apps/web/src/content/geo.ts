@@ -9,6 +9,7 @@ export const GEO = {
   departmentsTitle: 'Les départements',
   topTitle: 'Les communes les plus cotées',
   rarityTitle: 'Répartition des raretés',
+  statsTitle: 'La découverte en chiffres',
   neighboursTitle: 'Départements voisins',
   backToRegions: 'Toutes les régions',
   backToRegion: 'Revenir à la région',

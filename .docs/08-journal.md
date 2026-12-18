@@ -7734,3 +7734,121 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   `iPhone 13` 29) ; `docs:check` vert ; pile E2E nettoyée (`down -v`). Branche locale, sans
   commit ni push.
 
+
+## Retours post-P1 — Monuments en collection pure et pack stories (2026-12-18)
+
+- **Pack stories P1.** Le brief `.docs/sessions/etude-concurrence/stories-p1.md` et ses rendus
+  `stories-p1/` portent les retours : story 2 recentrée sur les paliers de rareté des Cercles
+  (150/3 Épiques, 300/8 Épiques + 1 Légendaire, 500/15 Épiques + 3 Légendaires + 1 Mythique),
+  story 4 limitée aux enchères et à la fonte sans mention des 2 minutes ni de la protection du
+  dernier exemplaire, aucune story consacrée au réglage de son. Rendu vérifié via Docker.
+- **Monuments sans rareté ni score.** Décision produit : les monuments sont une collection pure,
+  chaque monument restant une carte unique personnalisée par ses données. Migration `0044`
+  (`packages/db/migrations/0044_monuments_collection.ts`) : suppression de
+  `ref_monuments.rarete` et `ref_monuments.score_base`, `user_cards.rarity`/`score` nullables
+  pour `MONUMENT` uniquement avec contraintes conditionnelles, valeurs des cartes MONUMENT
+  existantes remises à NULL. `0042_monuments` et le semis n'écrivent plus rareté/score.
+  `@hexamap/shared` perd `MONUMENT_RARITIES`/`MONUMENT_SCORE` ; l'API `GET/POST /monuments`
+  n'expose plus `rarete`/`scoreBase`, le tirage insère sans rareté/score, `GET /cards` et
+  `/cards/:id` exposent `null` pour un monument, `byRarity` ignore les monuments et le filtre
+  rareté ne les retourne jamais. `resolveCardMeta` ne lit plus `score_base`.
+- **Écusson « M ».** Nouveau composant `MonumentSeal` (`role="img"`, `aria-label="Monument"`,
+  initiale `M`, verdigris fixe). `MonumentCard` et `DetailedPlate` n'affichent plus ni rareté ni
+  score pour un monument ; le carton utilise `MONUMENT_THEME` (verdigris fixe, traitement
+  `monument`) au lieu des six métaux de rareté. La collection, la fiche carte et le Cartel
+  gèrent `rarity`/`score` nullables ; les flux de jeu (marché, enchères, troc, Tableau, Atelier,
+  Palmarès) excluent explicitement les monuments. Documentation `01` §2.15, `02` §4.2/§4.27,
+  `DESIGN_SYSTEM.md` §7.8/§8.22 et `INDEX.md` mises à jour.
+- **Validation Docker.** `bun run gate` verte en 136 s : 1 321 specs / 0 échec, 2 perf, docs,
+  biome, typecheck, madge, knip et semgrep verts (scripts inclus). Suites E2E ciblées
+  `patrimoine.spec.ts` + `design-system.spec.ts` sur banc neuf : 18 passed / 0 failed
+  (écusson M, verdigris fixe, budget ≤ 18 nœuds, 10 px). Typecheck, lint et build web verts.
+  E2E complète non rejouée après le refactor. Base dev : migration `0044` appliquée ; deux
+  lignes de migration parasites (`0044_passport`, `0045_albums_vitrine`) absentes du dépôt ont
+  été retirées de `kysely_migration` pour débloquer `db:migrate` (aucune table supprimée).
+  Travail non commité (branche `docs/stories-p1`, le commit de stories `7146fb1` y figure).
+
+## Refonte visuelle — « Les planches nocturnes du Patrimoine » (2026-12-18)
+
+- **Direction.** Les 24 cartes Monument abandonnent le carton vélin clair des planches
+  géographiques pour des affiches nocturnes pleine illustration, sombres et colorées. Châssis
+  extérieur verdigris conservé (`data-treatment="monument"`, bordure et écusson « M »), champ
+  `.plate-field` écrasé en dégradés `cabinet-sunk`/`indigo`/`verdigris`/`foil-deep`, double
+  filet intérieur verdigris + laiton, voile sombre bas et textes vélin/laiton pâle. Aucune
+  rareté ni score.
+- **24 SVG uniques.** `apps/web/src/components/ui/cards/monument-art/` : `set-1.tsx` à
+  `set-4.tsx` (6 monuments chacun), registre `MONUMENT_ART` et wrapper `MonumentEngraving({ code })`
+  dans `index.tsx` ; `types.ts` documente le contrat (repère 200×280, fragment sans `<svg>`,
+  aucun `<text>`, jetons `var(--color-…)` uniquement, aucun aléatoire/réseau, `id` via `useId()`).
+  Chaque scène a sa palette, sa composition et son ornement de cadre (Tour Eiffel, Fourvière,
+  Citadelles, Remparts, Carnac, Chambord, Chartres, Calvi, Strasbourg, Place Stanislas, Amiens,
+  Mont-Saint-Michel, Abbaye aux Hommes, Dune du Pilat, Phare de Cordouan, Pont du Gard,
+  Carcassonne, Château des ducs, Palais des Papes, Fort Delgrès, Fort Saint-Louis, Îles du Salut,
+  Piton de la Fournaise, Îlot Mbouzi).
+- **Composants.** `MonumentCard` gère désormais compact, `detailed` et `decorative`, avec
+  `refCode` et `detailed` ; `Card.tsx` route tous les MONUMENT vers `MonumentCard` avant la
+  branche `DetailedPlate`, dont les branches MONUMENT ont été retirées (`DetailedPlateCategory`).
+  Ancienne `MonumentEngraving` générique supprimée de `engravings.tsx` ; l'image `imageUrl` n'est
+  plus substituée à l'illustration. Budget DOM 13–14 nœuds non-SVG (≤ 18), textes ≥ 10 px.
+  `DESIGN_SYSTEM.md` §7.8/§8.22 réécrits.
+- **Validation.** `bun run typecheck`, `lint` (30 warnings `noConsole` préexistants) et `build`
+  verts ; E2E ciblées `patrimoine.spec.ts` + `design-system.spec.ts` sur banc neuf :
+  **18 passed / 0 failed** (écusson M, verdigris, ≤ 18 nœuds, 10 px). Captures visuelles desktop
+  1440 px, mobile 390 px et dialogue vérifiées sur les 24 scènes. Gate complète verte en
+  130 s : 1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep verts ;
+  détail des 24 scènes et captures non commités.
+
+## Mode jour des cartes Monument (2026-12-18)
+
+- **24 scènes jour.** `set-1-day.tsx` à `set-4-day.tsx` : contreparties diurnes des 24
+  illustrations (soleil, ciels celadon/azur, pierres et feuillages clairs, bas de scène
+  éclairci vers `jour-brume`/`vellum`), mêmes compositions et ornements adaptés. Nouveaux
+  jetons `@theme` `--color-jour-*` dans `styles.css` ; aucun littéral de couleur dans les SVG.
+- **Déverrouillage et bascule.** `apps/web/src/lib/monument-mode.ts` persiste la préférence par
+  code dans `localStorage` (`hexamap.monument-mode`, `{ [code]: 'day' }`, défaut nuit) et expose
+  `useMonumentMode(code, unlocked)` (`useSyncExternalStore`, événement custom + `storage`).
+  Tant que le monument n'est pas possédé (`unlocked === false`), la carte reste en nuit et toute
+  écriture est ignorée. `MonumentModeToggle` : variante `overlay` (bouton soleil/lune 44 px en
+  surimpression sur les cartes possédées de la grille `/patrimoine`, frère du bouton d'ouverture)
+  et variante inline (`<fieldset>` « Affichage » Nuit/Jour dans le dialogue et la fiche
+  `/card/:id`) ; état verrouillé désactivé avec phrase « Le mode jour se débloque avec ce
+  monument. ». Textes français dans `PATRIMOINE.mode`.
+- **Rendu et transition.** `MonumentEngraving` accepte `tone="night" | "day"` ; `MonumentCard`
+  rend deux couches SVG superposées pour un monument débloqué (nuit dessous, jour au-dessus en
+  `opacity: 0`), fond enchaîné sur ~700 ms `var(--ease-cabinet)` avec léger `scale(1.025 → 1)`,
+  voiles nuit/jour en fondu 600 ms, thème clair de la carte (`[data-monument-mode="day"]` :
+  champ intérieur vélin/brume, textes encre, accents laiton/verdigris) en conservant le carton
+  extérieur verdigris et l'écusson M. `prefers-reduced-motion: reduce` supprime transitions et
+  scale. `DESIGN_SYSTEM.md` §4/§7.8/§8.22 complétés.
+- **Validation.** Typecheck, lint (avertissements `noConsole` préexistants et
+  `noDescendingSpecificity` CSS monument), build verts ; E2E ciblées `patrimoine` +
+  `design-system` : 18/18 passés (verrouillage/désactivation, overlay, bascule, persistance
+  après rechargement, durées de transition, budget ≤ 18 nœuds conservé) ; captures jour
+  desktop/mobile/dialogue inspectées sur les 24 scènes. Gate complète verte en 130 s
+  (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep verts).
+
+## Révélation scénarisée à l'ouverture d'un carnet (2026-12-18)
+
+- **Composant.** `apps/web/src/components/patrimoine/monument-reveal.tsx` (`MonumentReveal`) :
+  portail `OverlayPortal`, overlay `z-[60]`, machine à états `sealed` (1 100 ms) → `opening`
+  (800 ms) → `revealed` (~820 ms de pose, total ~2,7 s). Carnet fermé verdigris/laiton avec
+  sceau de cire « M », anticipation (respiration + micro-tremblement fini, sceau qui pulse,
+  cartes fantômes), puis couverture 3D `rotateY`, sceau brisé, rayons, pages et scintillement
+  fini ; la `MonumentCard` détaillée du monument jaillit ensuite au centre avec halo, titre
+  « Nouveau monument obtenu », reste de fragments et bouton « Continuer » (focus automatique).
+  Échap/voile/« Passer l’animation » pendant le suspense sautent à l'état révélé ; après
+  révélation, Échap/voile/« Continuer » ferment. Focus mémorisé/restauré, scroll `body`
+  verrouillé, `aria-labelledby` + annonce `role="status"`, aucun son ajouté. Textes dans
+  `PATRIMOINE.reveal`.
+- **Intégration.** `routes/patrimoine.tsx` monte `MonumentReveal` dès le succès du tirage ; le
+  bandeau `role="status"` de succès n'est posé qu'à la fermeture par `handleRevealClose` ; la
+  grille et les queries sont déjà à jour derrière. Aucun changement API/DB.
+- **Mouvement et accessibilité.** Keyframes finies en `transform`/`opacity` uniquement, jetons
+  `@theme` exclusivement, `prefers-reduced-motion: reduce` démarre directement en `revealed` et
+  neutralise toutes les animations/transformations. `DESIGN_SYSTEM.md` §8.22 et §10.3 complétés.
+- **Validation.** Typecheck, lint (avertissements préexistants) et build verts ; E2E
+  `patrimoine.spec.ts` + `design-system.spec.ts` : **20/20 passed** (parcours principal avec
+  attente de `revealed`, saut par « Passer », scénario reduced motion, fermeture Échap ; budget
+  DOM inchangé) ; captures sealed/opening/revealed desktop + mobile vérifiées visuellement.
+  Gate complète : verte (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep).
+  Base dev : 5 fragments recrédités au compte de test `caca@gmail.com` après validation.

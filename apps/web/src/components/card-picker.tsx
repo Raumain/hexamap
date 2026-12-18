@@ -215,12 +215,14 @@ export function CardPicker({ cards, value, onChange }: CardPickerProps) {
                     <span className="mt-0.5 block truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
                       {categoryLabelOf(card.category)} · {card.refCode}
                     </span>
-                    <span className="mt-1 block">
-                      <RarityBadge rarity={card.rarity} />
-                    </span>
+                    {card.rarity === null ? null : (
+                      <span className="mt-1 block">
+                        <RarityBadge rarity={card.rarity} />
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 font-mono text-[11px] tabular-nums text-brass">
-                    {scoreFormatter.format(card.score)}
+                    {card.score === null ? '—' : scoreFormatter.format(card.score)}
                   </span>
                 </button>
               );

@@ -247,8 +247,12 @@ async function findBlasonCell(
   let contour: BlasonChoice | null = null;
 
   for (let index = 0; index < grid.length; index++) {
-    const cellCard = grid[index]?.card;
+    const cell = grid[index];
+    const cellCard = cell?.card;
     if (cellCard === undefined) continue;
+    // Une case RENOVATION porte aussi une carte dans la grille, mais la gratter
+    // ne rend aucune carte : seule une case porteuse de carte révèle un blason.
+    if (cell?.kind !== 'CARD' && cell?.kind !== 'TREASURE' && cell?.kind !== 'TWIN') continue;
     if (!BLASON_CATEGORIES.includes(cellCard.category)) continue;
     if (ticket.cells.some((c) => c.index === index && c.revealed)) continue;
     if (await hasReferenceBlason(cellCard)) {

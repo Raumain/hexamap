@@ -8,6 +8,7 @@ import {
   TABLEAU_SLOTS,
 } from '@hexamap/shared';
 import { db } from '../db';
+import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { cardNomKey, type Executor, resolveCardAssets, resolveCardNoms } from './draw';
@@ -133,8 +134,8 @@ async function loadCardRows(exec: Executor, ids: readonly string[]): Promise<Map
       id: row.id,
       category: row.category,
       ref_code: row.ref_code,
-      rarity: row.rarity,
-      score: row.score,
+      rarity: requireRarity(row.rarity),
+      score: requireScore(row.score),
     });
   }
   return cards;

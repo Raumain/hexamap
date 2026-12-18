@@ -56,8 +56,8 @@ const cardSchema = t.Object(
     codePostal: t.Union([t.String(), t.Null()]),
     blasonUrl: t.Union([t.String(), t.Null()]),
     blasonCredit: t.Union([t.String(), t.Null()]),
-    rarity: raritySchema,
-    score: t.Integer(),
+    rarity: t.Union([raritySchema, t.Null()]),
+    score: t.Union([t.Integer(), t.Null()]),
     acquiredAt: t.String(),
     source: t.Union([
       t.Literal('TICKET'),
@@ -161,8 +161,8 @@ const cardDetailSchema = t.Object(
         category: categorySchema,
         refCode: t.String(),
         nom: t.String(),
-        rarity: raritySchema,
-        score: t.Integer(),
+        rarity: t.Union([raritySchema, t.Null()]),
+        score: t.Union([t.Integer(), t.Null()]),
         acquiredAt: t.String(),
         source: t.Union([
           t.Literal('TICKET'),

@@ -3,9 +3,11 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-12-15 (migration P1.5a `0042_monuments` : `ref_monuments`,
-> `user_patrimoine`, `user_patrimoine_grants`, clés `MONUMENTS_*` ; migrations P1 `0038` à `0041` ;
-> types Kysely dans `schema.ts`).
+> Dernière mise à jour : 2026-12-18 (migration `0044_monuments_collection` : monuments en
+> collection pure — `ref_monuments` sans `rarete`/`score_base`, `user_cards.rarity`/`score`
+> nullables pour `MONUMENT` ; migration P1.5a `0042_monuments` : `ref_monuments`,
+> `user_patrimoine`, `user_patrimoine_grants`, clés `MONUMENTS_*` ; migrations P1 `0038` à
+> `0041` ; types Kysely dans `schema.ts`).
 
 ---
 
@@ -67,6 +69,7 @@
 | `market_auctions`, `market_bids`, clés `AUCTION_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0040_market_auctions.ts` |
 | `duplicate_melt_events`, clés `DUPLICATE_MELT_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0041_duplicate_melt.ts` |
 | `ref_monuments`, `user_patrimoine`, `user_patrimoine_grants`, clés `MONUMENTS_*`, CHECK `user_cards.category` élargi à `MONUMENT`, trigger `ref_monuments_truncate_guard`, `orphan_user_cards()` étendu | **Migrée** (2026-12-15) | `packages/db/migrations/0042_monuments.ts` |
+| Monuments en collection pure : `ref_monuments` sans `rarete`/`score_base`, `user_cards.rarity`/`score` nullables pour `MONUMENT` et contraintes conditionnelles | **Migrée** (2026-12-18) | `packages/db/migrations/0044_monuments_collection.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -277,10 +280,8 @@ create table user_cards (
     category in ('REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE', 'MONUMENT')
   ),
   ref_code text not null,
-  rarity text not null check (
-    rarity in ('COMMUNE', 'INHABITUELLE', 'RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE')
-  ),
-  score integer not null check (score >= 0),
+  rarity text,
+  score integer,
   acquired_at timestamptz not null default now(),
   source text not null default 'TICKET'
     check (source in ('TICKET', 'MARKET', 'REWARD', 'CRAFT')),
@@ -294,6 +295,8 @@ create index user_cards_ref_idx on user_cards (category, ref_code);
 ```
 
 `ref_code` contient : le code région, le code département, le code INSEE de la commune, l'identifiant `ref_odonymes.id` sérialisé en texte, ou le `code` de `ref_monuments` pour une carte `MONUMENT` (§4.27). La contrainte `CHECK user_cards_category_check` est élargie à `MONUMENT` par `0042_monuments` (remplacement idempotent : `drop constraint if exists` puis `add constraint`). `CATEGORY` partagé reste les quatre catégories de jeu : `MONUMENT` n'est ni tiré par un ticket, ni admis au Tableau, au Palmarès, à l'Atelier, au marché, au troc ou aux enchères (`packages/shared/src/display-category.ts`).
+
+`rarity` et `score` sont **nullables uniquement pour un monument** depuis `0044_monuments_collection` : les contraintes `user_cards_rarity_check` et `user_cards_score_check` imposent `MONUMENT ⇒ rarity IS NULL AND score IS NULL`, et pour les quatre catégories de jeu `rarity IN ('COMMUNE', 'INHABITUELLE', 'RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE')`, `score IS NOT NULL AND score >= 0`. Les cartes de jeu gardent donc exactement leur contrat historique ; un monument est une collection pure, sans rareté ni score.
 
 `score` est figé à l'insertion. Pour une COMMUNE ou une RUE **rénovée** (panneau RENOVATION, rareté élevée d'un palier), il vaut `score_base + différentiel du barème d'édition` — `renovationBonus` de `packages/shared/src/scoring.ts`, sans plafond (`.docs/01-architecture.md` §2.4). Pour une REGION ou un DEPARTEMENT, il vaut `EDITION_SCORE[palier]` (plus le bonus de population d'un département) : leur édition porte déjà le score, la rénovation n'ajoute donc aucun différentiel.
 
@@ -1857,13 +1860,17 @@ Clés `game_config` (lues par `readDuplicateMeltConfig`, sans défaut silencieux
   répond `503 DUPLICATE_MELT_DISABLED` sans écriture. Les invités sont refusés par la garde
   `403 GUEST_REGISTRATION_REQUIRED` existante.
 
-### 4.27 Monuments / Patrimoine (migration `0042`)
+### 4.27 Monuments / Patrimoine (migrations `0042` et `0044`)
 
-> **Statut : Migrée (2026-12-15).** `0042_monuments` applique ce DDL, élargit le `CHECK` de
-> `user_cards.category` à `MONUMENT`, étend `orphan_user_cards()` et protège `ref_monuments` d'un
-> `TRUNCATE` cité. Son `up` est rejouable (`create table if not exists`, `on conflict … do nothing`,
-> `drop constraint if exists` / `drop trigger if exists` avant recréation) et son `down` symétrique.
-> Numérotation : le plan nommait cette fiche §4.26, déjà pris par la fonte des doublons (`0041`).
+> **Statut : Migrée (2026-12-15, contrat collection pure depuis `0044` le 2026-12-18).**
+> `0042_monuments` applique ce DDL, élargit le `CHECK` de `user_cards.category` à `MONUMENT`,
+> étend `orphan_user_cards()` et protège `ref_monuments` d'un `TRUNCATE` cité. Son `up` est
+> rejouable (`create table if not exists`, `on conflict … do nothing`, `drop constraint if exists` /
+> `drop trigger if exists` avant recréation) et son `down` symétrique. `0044_monuments_collection`
+> retire `rarete` et `score_base` de `ref_monuments`, rend `user_cards.rarity`/`score` nullables
+> pour les seuls `MONUMENT` et remplace les contraintes de domaine par des contraintes
+> conditionnelles (voir §4.2). Numérotation : le plan nommait cette fiche §4.26, déjà pris par la
+> fonte des doublons (`0041`).
 
 ```sql
 create table if not exists ref_monuments (
@@ -1872,10 +1879,6 @@ create table if not exists ref_monuments (
   code_departement text not null,
   code_region text not null,
   description text not null,
-  rarete text not null check (
-    rarete in ('COMMUNE', 'INHABITUELLE', 'RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE')
-  ),
-  score_base integer not null check (score_base > 0),
   edition text,
   image_url text,
   image_credit text,
@@ -1912,18 +1915,17 @@ Clés `game_config` (lues par `readMonumentsConfig`, sans défaut silencieux) :
 | `MONUMENTS_DRAW_FRAGMENTS` | number | `5` | Fragments de patrimoine consommés par ouverture de carnet |
 
 - **Semis.** `packages/db/src/seed/monuments.ts` porte exactement 24 monuments couvrant les 18
-  régions (métropole et cinq DROM), `score_base = EDITION_SCORE[rarete]`, `image_url` et
-  `image_credit` nuls. Quatre monuments portent `edition = 'Édition 2026'` avec
-  `available_from = '2026-01-01T00:00:00Z'` et `available_to = '2027-01-01T00:00:00Z'` :
-  `tour-eiffel`, `basilique-fourviere` (quatrième édition ajoutée pour tenir le critère des quatre
-  éditions), `mont-saint-michel`, `pont-du-gard`. La migration les insère avec
-  `on conflict (code) do nothing`.
-- **Règles pures.** `packages/shared/src/monuments.ts` porte `MONUMENT_RARITIES` (les six `RARITY`),
-  `MONUMENT_SCORE = EDITION_SCORE`, `isMonumentAvailable(monument, now)` (bornes incluses, `null` =
-  toujours actif), `PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'CHALLENGE']`,
-  `MONUMENTS_DRAW_FRAGMENTS_DEFAULT = 5` et `fragmentsAfterDraw(fragments, drawCost)`. Le type
-  d'affichage `DisplayCategory = Category | 'MONUMENT'` et le garde `isMonument` vivent dans
-  `packages/shared/src/display-category.ts` ; `CATEGORY` reste les quatre catégories de jeu.
+  régions (métropole et cinq DROM), sans rareté ni score, `image_url` et `image_credit` nuls.
+  Quatre monuments portent `edition = 'Édition 2026'` avec `available_from = '2026-01-01T00:00:00Z'`
+  et `available_to = '2027-01-01T00:00:00Z'` : `tour-eiffel`, `basilique-fourviere` (quatrième
+  édition ajoutée pour tenir le critère des quatre éditions), `mont-saint-michel`, `pont-du-gard`.
+  La migration les insère avec `on conflict (code) do nothing`.
+- **Règles pures.** `packages/shared/src/monuments.ts` porte `isMonumentAvailable(monument, now)`
+  (bornes incluses, `null` = toujours actif), `PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'CHALLENGE']`,
+  `MONUMENTS_DRAW_FRAGMENTS_DEFAULT = 5` et `fragmentsAfterDraw(fragments, drawCost)`. Il ne porte
+  plus ni rareté ni barème de monument. Le type d'affichage `DisplayCategory = Category | 'MONUMENT'`
+  et le garde `isMonument` vivent dans `packages/shared/src/display-category.ts` ; `CATEGORY` reste
+  les quatre catégories de jeu.
 - **Intégrité (`0042`).** `orphan_user_cards()` reçoit la branche
   `uc.category = 'MONUMENT'` comparée à `ref_monuments.code` (les quatre branches historiques,
   comparateur numérique de rue compris, sont conservées mot pour mot). Le trigger
@@ -1937,8 +1939,9 @@ Clés `game_config` (lues par `readMonumentsConfig`, sans défaut silencieux) :
   (insert idempotent `user_patrimoine_grants` puis incrément de `user_patrimoine`, branché sur les
   quêtes complètes `QUESTS` et sur le défi du jour 3/3 `CHALLENGE`), `loadActiveMonuments` et
   `drawMonument` (transaction, `FOR UPDATE`, fenêtre active, tirage uniforme, carte `MONUMENT`
-  `kind = 'BASE'`, `source = 'BASE'`). `apps/api/src/routes/monuments.ts` expose `GET /monuments` et
-  `POST /monuments/draw` sous le groupe protégé.
+  `rarity = NULL`, `score = NULL`, `kind = 'BASE'`, `source = 'BASE'`). `apps/api/src/routes/monuments.ts`
+  expose `GET /monuments` et `POST /monuments/draw` sous le groupe protégé, sans `rarete` ni
+  `scoreBase` dans les schémas.
 - **Comportement refusé.** `drawCard` refuse `MONUMENT`
   (`422 MONUMENT_NOT_DRAWABLE`), `POST /tableaux` le refuse par slot (`400 INVALID_CARD_SET`),
   `POST /atelier/craft` (`409 MONUMENT_NOT_CRAFTABLE`), `POST /market/listings`,
