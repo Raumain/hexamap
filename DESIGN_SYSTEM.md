@@ -58,7 +58,7 @@ Chaque route est une salle nommée. Le nom de salle est un titre, pas un libell�
 | `/market` | **Le Comptoir** | Parcourir les lots mis en vente, acheter. |
 | `/market/mine` | **Mes Offres** | Suivre et retirer ses propres lots. |
 | `/card/$cardId` | **Le Cartel** | Lire la fiche complète d'une planche : cartel, lieu, réserves, mise à l'offre. |
-| `/players/$playerId` | **La Vitrine** | Lire la fiche publique d'un joueur : complétude, meilleur tableau, médailles, annonces, amis. |
+| `/players/$playerId` | **La Vitrine** | Lire la fiche publique d'un joueur : complétude, meilleur tableau, badges de concours, annonces, amis. |
 | `/atlas` | **L'Atlas** | Descendre la carte de France : régions, départements, communes, du possédé au couvert. |
 | `/guichet` | **Le Guichet** | Lire ce que le cabinet a laissé : demandes d'ami, ventes, médailles. |
 | `/palmares` | **Le Palmarès** | Lire le classement hebdomadaire des meilleurs tableaux, au score figé à la soumission. |
@@ -767,12 +767,42 @@ Le **cercle du joueur** : une seule salle pour ajouter, accepter et retenir ses 
 ### 8.8 La Vitrine — `/players/$playerId`
 
 La **fiche publique d'un joueur**, en deux colonnes à partir de `lg`, une seule requête
-serveur et aucun recalcul : pseudo, ancienneté, biographie en vélin, complétude en quatre
-tuiles, meilleur tableau (score et `×N`), médailles en clés nues, annonces et amis.
+serveur et aucun recalcul : carte d'identité (pseudo, monogramme, ancienneté, biographie si le
+joueur en porte une), cartes épinglées sous l'en-tête, complétude en quatre tuiles, meilleur
+tableau (score et `×N`), badges de concours nommés, annonces et amis.
 
+- Aucune section « Médailles » : les clés techniques `achievements` restent dans la réponse API et
+  l'export de compte, mais ne s'affichent jamais sur la vitrine. Seuls les Badges de concours
+  (métal + période en français) sont rendus, avec leur état vide honnête.
 - Liste blanche stricte : jamais l'adresse électronique, le solde, l'état `locked`, la
   `grid` d'un ticket ni la Pépite (§2.6).
 - Une vitrine privée répond `404` : un `403` confirmerait l'existence du compte.
+- **L'en-tête est une carte d'identité** : `fieldset[data-profile-card]` (classe `.profile-card`,
+  aussi `.profile-frame`) nommé par son rôle de groupe et `aria-label` « Carte d'identité »
+  (`PLAYER_PROFILE.identityCardLabel`), dans le `<header>`, hors `article.exhibit` et hors
+  `ol > li`. Le cadre choisi s'y applique via `.profile-frame[data-frame="CUIVRE|ARGENT|OR"]`
+  (bordure `--profile-frame-metal`, tokens `--color-metal-*`) ; `.profile-card` ajoute la lumière
+  venant du haut (`radial-gradient` centré à 0 %), un fond cabinet, un filet intérieur et quatre
+  équerres en `::before`/`::after` — sans `overflow: hidden`, qui rognerait les fleurons du
+  `.brass-rule` —, l'ombre `--shadow-lifted` et le rayon `--radius-sheet`. Un monogramme
+  `.profile-card-crest` `aria-hidden` (initiale du pseudo sur plaque de laiton, taille responsive)
+  précède le `<h1>` unique. La grille `.profile-card-layout` place sous `sm` le monogramme à
+  gauche et la bio éventuelle (`p.profile-card-bio`, `font-display text-sm leading-relaxed
+  text-vellum/85 sm:text-base break-words`, `min-width: 0`) à sa droite ; le contenu identité
+  (nom, liseré, ancienneté, statistiques) occupe la rangée suivante sur toute la largeur utile.
+  À partir de `sm`, le monogramme reste à gauche, l'identité à droite et la bio se glisse sous
+  l'identité dans la même colonne, sur l'axe gauche du nom. La bio n'est jamais une section
+  vélin séparée ; sans bio, la cellule libre reste vide et la carte garde l'empilement d'avant.
+  Dans la carte, `.profile-card .brass-rule` décale le filet de 9 px pour que le fleuron gauche,
+  qui déborde d'autant, s'aligne sur l'axe gauche du nom. Les métadonnées sont un `<dl>` en
+  grille de deux colonnes (Cartes possédées, Badges d'or, et Commune de cœur en pleine largeur
+  si elle existe), en tuiles `rounded-sheet border border-veil bg-cabinet-sunk/30 p-3` ; le nom
+  du cadre n'est plus écrit dans la carte, le cadre restant visuel via
+  `.profile-frame[data-frame]`. Les cartes épinglées suivent immédiatement l'en-tête, avant les
+  compteurs d'annonces/amis et le meilleur tableau : section « Cartes épinglées » et `ul` nommé
+  « Cartes épinglées sur la vitrine », rendus en `Card` compactes (`article.exhibit`) dans une
+  grille de 2 colonnes sur mobile à 5 en `md`, dans l'ordre des positions (section absente sans
+  épingle). La liste `ol > li` du meilleur tableau reste à quatre emplacements.
 
 ### 8.9 Le Guichet — `/guichet`
 
@@ -1210,6 +1240,71 @@ accessible du rail desktop et de la feuille « Plus » mobile (`SECONDARY_NAV`).
   horizontal à 390 px, cibles ≥ 44 px. Le Cadastre propose le filtre `MONUMENT` sans l'ajouter
   aux sélecteurs de Tableau, d'Atelier, de thème, de marché ou d'enchères.
 
+### 8.24 La commune de cœur — `/compte` et la vitrine
+
+Réglage de la commune de cœur (P2, `.docs/01-architecture.md` §2.16), conservé après le retrait du
+carnet `/passeport` et des albums.
+
+- **Sur `/compte`.** Section « Commune de cœur » : valeur actuelle (nom ou « Aucune commune de
+  cœur choisie. »), recherche référentielle (`GET /ref/communes?q=…&limit=20`, résultats en
+  boutons `min-h-11` avec nom lisible et code en repère), choix immédiat et bouton « Retirer la
+  commune de cœur ». Messages succès en `role="status"` et erreurs en `role="alert"`.
+- **Sur `/players/$playerId`.** La commune de cœur est affichée sous l'ancienneté seulement quand
+  l'API la rend (vitrine publique ou lecteur lui-même).
+- **Textes et style.** Libellés dans `content/commune-coeur.ts`, requêtes dans
+  `lib/commune-coeur.ts` (recherche cache 60 s) et `lib/account.ts` (`PUT /profile/commune-coeur`,
+  invalidation du profil), jetons `@theme` uniquement, aucun débordement horizontal à 390 px.
+
+### 8.25 Cadres et épingles — `/compte` et la vitrine
+
+Réglages de vitrine (P2 phase 3, `.docs/01-architecture.md` §4.5) sur `/compte` et la vitrine ;
+les albums `/albums` et leur navigation ont été retirés.
+
+- **Profil public (`/compte`).** La section « Identité » porte, sous le pseudo actuel, un lien
+  `Link` « Voir mon profil public » (`outlineButtonClass`, cible 44 px, focus visible global) vers
+  `/players/<user.id>` de l'utilisateur connecté ; sa propre vitrine reste accessible même si
+  « Vitrine publique » est décochée. Libellé `ACCOUNT_ROOM.identity.viewProfile`.
+- **Cadre de profil (`/compte`).** Champ `fieldset` de radios `name="profile-frame"` : « Aucun
+  cadre », puis `PROFILE_FRAMES` (Cuivre 100, Argent 1 000, Or 5 000 cartes différentes), chaque
+  option portant `.profile-frame-swatch[data-frame]` et le badge « Débloqué »/« Verrouillé » ;
+  les options verrouillées sont désactivées, aucun achat. Le cadre actif est rappelé au-dessus.
+- **Épingles (`/compte`).** Liste ordonnée `ol` « Cartes épinglées, dans l’ordre de la vitrine » :
+  chaque épingle est une `Card` compacte (`article.exhibit`) en grille de 2 colonnes sur mobile et
+  5 à partir de `md`, avec position, boutons Monter/Descendre et Retirer en 44 px. Compteur
+  `n / 5` et plafond expliqué : à cinq épingles, les candidates sont désactivées avec le message
+  de limite. Les cartes possédées non épinglées sont rendues en grille de planches compactes
+  (2 colonnes mobile, 5 sur bureau, défilement vertical borné) avec compteur de résultats
+  explicite et bouton « Épingler » nommant la carte. Les filtres partagés
+  (`components/collection/collection-filters.tsx`, aussi utilisés par `/collection`) offrent
+  recherche débouncée (nom ou code), catégories `aria-pressed`, raretés `role="checkbox"` et
+  « Réinitialiser les filtres » ; aucun plafond silencieux, état vide filtré explicite.
+- **Vitrine (`/players/$playerId`).** La carte d'identité porte le cadre visuel
+  (`.profile-frame[data-frame]`) et les épingles vivent dans une section « Cartes épinglées »
+  distincte en `Card` compactes.
+- **Textes et style.** Libellés `content/account.ts`, `content/player-profile.ts` ; requêtes
+  `lib/account.ts` et TanStack Query ; jetons `@theme` uniquement, cibles 44 px et aucun
+  débordement horizontal à 390 px.
+
+### 8.26 La page commune — `/communes/:code`
+
+Page publique de longue traîne (P2 phase 4, `/communes/:code`, sans session),
+alimentée par `GET /api/v1/geo/communes/:code` et `lib/geo.ts`.
+
+- **En-tête.** Fil d'Ariane en `nav aria-label="Fil d’Ariane"` vers `/regions`, la région
+  (`/regions/$code`) et le département (`/departements/$code`), sur-titre `COMMUNE`, `h1`
+  unique au nom de la commune, sous-ligne département · région, filet de laiton.
+- **Chiffres clés.** Panneau `Chiffres clés` en `dl` deux colonnes : population (ou « non
+  renseignée »), rareté (`RARITY_LABELS`), code INSEE, département, région, score de base.
+- **Chronique du lieu.** Section optionnelle (absente si pas de chronique) : résumé, faits en
+  `dl`, lien source 44 px avec crédit `Source : …, sous licence …`.
+- **Liens internes.** `nav aria-label="Liens de la commune"` vers département, région,
+  dictionnaire, Atlas et `/` ; tous en `min-h-11` (44 px). État chargement en texte mono ;
+  état introuvable (404) avec `h1` « Cette commune n’existe pas dans le référentiel. » et
+  retour vers les régions et l'Atlas.
+- **Textes et style.** Libellés et format du titre/description dans `content/seo.ts`
+  (alignés sur `geo-seo.ts`) ; jetons `@theme` uniquement, aucun débordement horizontal à
+  390 px.
+
 ### 8.23 Les règles des salles — section de `/` et bouton « ? » en salle
 
 Deux surfaces pour un même mode d'emploi, alimentées par `apps/web/src/content/rules.ts`
@@ -1265,7 +1360,8 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
   **Les Amis** `/friends`, **Mes Offres** `/market/mine`, **Le Palmarès** `/palmares`.
   Le Comptoir ouvre la liste depuis que L'Atlas a rejoint le rail ; Le Guichet la suit,
   avec la cloche qui le signale juste au-dessus ; Les Quêtes et Mes Souhaits complètent
-  les salles P0 d'activation et de rétention.
+  les salles P0 d'activation et de rétention ; la commune de cœur et les réglages de
+  vitrine vivent sur `/compte` (§8.24, §8.25).
 - État actif : fond `cabinet`, filet gauche de laiton de 2 px, libellé en `vellum`.
   `aria-current="page"`.
 - En bas : la **bourse** (pièce de laiton + « 1 250 écus » en mono) et l'**usager**
@@ -1318,6 +1414,20 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
 
 Changement de route : fondu 160 ms + montée de 6 px, une seule fois, sur le conteneur de
 `main`. Pas de transition croisée, pas de scaling.
+
+### 9.4 Bannière d'installation (PWA)
+
+- Bannière discrète, non bloquante, `role="region"` nommée « Installer Hexamap », ancrée
+  au-dessus de la barre basse sur mobile (`bottom-[calc(5rem+env(safe-area-inset-bottom))]`),
+  à gauche sur bureau. Aucun piège de focus ; seule chaque action capte le pointeur, le reste
+  de la bannière laisse passer les appuis.
+- Actions de 44 px minimum : « Installer » (invite native), « Plus tard » et fermeture
+  « Fermer ». Sur iOS sans `beforeinstallprompt`, l'action devient « Installer sur iPhone » et
+  ouvre une feuille `role="dialog" aria-modal="true"` (titre `h2`, Partager → Sur l’écran
+  d’accueil, Échap, voile, focus rendu au déclencheur).
+- Masquée en mode standalone, après installation et pendant 14 jours de report
+  (`hexamap.install-dismissed-until`). Elle s'efface entièrement sur `/tickets/:id` : le Canvas
+  de grattage ne perd aucun pointeur.
 
 ---
 
@@ -1397,7 +1507,7 @@ d'une planche est inchangé.
   de `apps/web/src/lib/scratch-audio.ts` (aucun fichier audio, aucun second contexte). Chaque
   rareté a sa hauteur, sa durée et son gain (`REVEAL_AUDIO_TONE`). La préférence est distincte du
   son du grattoir : clé locale `hexamap.reveal-sound`, valeur par défaut désactivée, lue et
-  écrite de façon défensive, jamais envoyée au serveur. La case à cocher « Retour sonore des
+  écrite de façon défensive, jamais envoyée au serveur. La case à cocher « Jouer un son lors des
   révélations » vit dans `/compte` et se reflète immédiatement ; `playRevealFeedback(rarity)`
   n'est appelé qu'après le geste de révélation, et `shouldPlayRevealSound(preference,
   reducedMotion)` interdit le son si la préférence est inactive ou le mouvement réduit. En
@@ -1473,6 +1583,15 @@ Les titres de salle sont des noms, pas des verbes. « Le Cadastre », pas « Ma 
   `aria-label` (« Case 7, non révélée »).
 - Les changements de score et de multiplicateur sont en `aria-live="polite"`.
 - Aucune information portée par la seule couleur : le métal est toujours doublé du libellé.
+  Un cadre est nommé (Cuivre, Argent, Or) et porte son badge Débloqué/Verrouillé.
+- Sur la vitrine, la carte d'identité est un groupe accessible nommé (« Carte d'identité »), son
+  monogramme est `aria-hidden`, sa bio éventuelle vit dans la carte (à droite du monogramme en
+  mobile, sous l'identité en desktop) et ses statistiques (Cartes possédées, Badges d'or, Commune
+  de cœur) sont un `<dl>` ; le cadre reste porté visuellement par `.profile-frame[data-frame]`,
+  jamais par son seul nom. Sur `/compte`, « Bio et visibilité » suit immédiatement « Identité »
+  (avant « Courriel » et « Mot de passe »).
+- La bannière d'installation est une `region` non bloquante (aucun piège de focus) ; ses
+  actions et la feuille iOS respectent 44 px et rendent le focus à son déclencheur.
 
 ---
 

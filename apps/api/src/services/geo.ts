@@ -1,7 +1,8 @@
 import type { Rarity } from '@hexamap/db';
-import type { GeoCommunePoolEntry, GeoStats } from '@hexamap/shared';
+import { type GeoCommunePoolEntry, type GeoStats, SEO_COMMUNE_LIMIT } from '@hexamap/shared';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
+import { type Chronique, loadChronique } from './chronique';
 import type { Executor } from './draw';
 
 /**
@@ -428,4 +429,98 @@ export async function listGeoIndex(): Promise<{
   ]);
 
   return { regions, departements };
+}
+
+export interface GeoCommuneSeo {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  codeDepartement: string;
+  nomDepartement: string;
+  codeRegion: string;
+  nomRegion: string;
+}
+
+export interface GeoCommuneSeoDetail extends GeoCommuneSeo {
+  score: number;
+  chronique: Chronique | null;
+}
+
+/**
+ * Les communes éligibles au SEO longue traîne : les plus peuplées d'abord,
+ * code INSEE croissant pour départager. Colonnes légères, aucune géométrie.
+ */
+export async function listCommuneSeo(
+  exec: Executor,
+  limit: number = SEO_COMMUNE_LIMIT,
+): Promise<GeoCommuneSeo[]> {
+  const rows = await exec
+    .selectFrom('ref_communes')
+    .innerJoin('ref_departements', 'ref_departements.code', 'ref_communes.code_departement')
+    .innerJoin('ref_regions', 'ref_regions.code', 'ref_communes.code_region')
+    .select([
+      'ref_communes.code_insee as code',
+      'ref_communes.nom as nom',
+      'ref_communes.population as population',
+      'ref_communes.rarete as rarity',
+      'ref_communes.code_departement as code_departement',
+      'ref_departements.nom as nom_departement',
+      'ref_communes.code_region as code_region',
+      'ref_regions.nom as nom_region',
+    ])
+    .orderBy('ref_communes.population', 'desc')
+    .orderBy('ref_communes.code_insee', 'asc')
+    .limit(limit)
+    .execute();
+
+  return rows.map((row) => ({
+    code: row.code,
+    nom: row.nom,
+    population: row.population,
+    rarity: row.rarity,
+    codeDepartement: row.code_departement,
+    nomDepartement: row.nom_departement,
+    codeRegion: row.code_region,
+    nomRegion: row.nom_region,
+  }));
+}
+
+/** Une commune avec son département, sa région et sa chronique éventuelle. */
+export async function loadCommuneSeo(
+  exec: Executor,
+  codeInsee: string,
+): Promise<GeoCommuneSeoDetail | null> {
+  const row = await exec
+    .selectFrom('ref_communes')
+    .innerJoin('ref_departements', 'ref_departements.code', 'ref_communes.code_departement')
+    .innerJoin('ref_regions', 'ref_regions.code', 'ref_communes.code_region')
+    .select([
+      'ref_communes.code_insee as code',
+      'ref_communes.nom as nom',
+      'ref_communes.population as population',
+      'ref_communes.rarete as rarity',
+      'ref_communes.score_base as score',
+      'ref_communes.code_departement as code_departement',
+      'ref_departements.nom as nom_departement',
+      'ref_communes.code_region as code_region',
+      'ref_regions.nom as nom_region',
+    ])
+    .where('ref_communes.code_insee', '=', codeInsee)
+    .executeTakeFirst();
+
+  if (row === undefined) return null;
+
+  return {
+    code: row.code,
+    nom: row.nom,
+    population: row.population,
+    rarity: row.rarity,
+    score: row.score,
+    codeDepartement: row.code_departement,
+    nomDepartement: row.nom_departement,
+    codeRegion: row.code_region,
+    nomRegion: row.nom_region,
+    chronique: await loadChronique('COMMUNE', row.code),
+  };
 }

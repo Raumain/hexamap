@@ -15,11 +15,12 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 // sans quoi le cadre du département, calculé sur sa bbox, les exclurait. Depuis
 // la phase 50, `drom-fixture.ts` ajoute un groupe d'outre-mer (une région, un
 // département, deux communes), rendu dans un encart : les tracés de l'encart
-// comptent donc aussi, et le niveau national annonce trois régions et trois
-// départements.
+// comptent donc aussi. La fixture SEO P2 (`commune-seo-fixture.ts`) ajoute en
+// plus la région 95 et le département 951 (communes 95101/95102) : le niveau
+// national annonce donc quatre régions et quatre départements.
 
 const TABLE_NAME = 'Table équivalente de la carte';
-const NATIONAL_STATUS = /^Niveau national : 3 régions et 3 départements\.$/;
+const NATIONAL_STATUS = /^Niveau national : 4 régions et 4 départements\.$/;
 const ENTITY_PATH = 'svg path[data-entity-code]';
 
 function equivalentTable(page: Page): Locator {
@@ -805,9 +806,17 @@ test('atlas — l’objectif ouvre le département et mène au Relevé', async (
   await openMissing.click();
 
   const params = new URL(page.url()).searchParams;
-  expect(params.get('departement'), 'L’action ouvre un département du banc').toMatch(
-    /^E2E-(?:OM-)?D\d+$/,
-  );
+  // La fixture SEO P2 ajoute le département 951 (0 / 2 communes possédées) :
+  // quand le compte ne détient aucune commune d'un E2E-D*, c'est lui que le
+  // panneau peut désigner comme plus petit département. Le code attendu reste
+  // déterminé par le département nommé — jamais un code quelconque.
+  if (target === 'Département SEO E2E') {
+    expect(params.get('departement'), 'L’action ouvre le département nommé').toBe('951');
+  } else {
+    expect(params.get('departement'), 'L’action ouvre un département du banc').toMatch(
+      /^E2E-(?:OM-)?D\d+$/,
+    );
+  }
   await expect(levelTitle(page)).toHaveText(target);
   // La table du département est celle qui dit « Manquante », là où le Cadastre
   // ne montre que le possédé.
@@ -918,9 +927,12 @@ test.describe('atlas — le doigt pilote la carte', () => {
     await expect(equivalentTable(page)).toBeVisible();
     await expect(levelTitle(page)).toHaveText('La France entière');
 
-    const departement = page
-      .locator('svg[data-map-frame="metropole"] path[data-entity-kind="departement"]')
-      .first();
+    // Le premier tracé du DOM n'est plus garanti `E2E-D*` depuis que la fixture
+    // SEO P2 a ajouté le département 951 (code 95 trié avant `E2E-`) : on cible
+    // explicitement `E2E-D1` pour garder le cas déterministe.
+    const departement = page.locator(
+      'svg[data-map-frame="metropole"] path[data-entity-code="E2E-D1"]',
+    );
     await expect(departement).toBeAttached();
     await departement.scrollIntoViewIfNeeded();
     const box = await departement.boundingBox();

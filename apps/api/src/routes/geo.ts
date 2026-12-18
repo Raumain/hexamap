@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
-import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { listRegions, loadCommuneSeo, loadDepartment, loadRegion } from '../services/geo';
 
 /**
  * Les pages géographiques, **publiques** : un moteur n'a pas de session. Seules
@@ -32,6 +33,35 @@ const communeSchema = t.Object(
     population: t.Integer(),
     rarity: raritySchema,
     score: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+
+const chroniqueSchema = t.Object(
+  {
+    resume: t.String(),
+    faits: t.Array(
+      t.Object({ label: t.String(), valeur: t.String() }, { additionalProperties: false }),
+    ),
+    sourceTitre: t.Union([t.String(), t.Null()]),
+    sourceUrl: t.String(),
+    licence: t.String(),
+  },
+  { additionalProperties: false },
+);
+
+const communeSeoDetailSchema = t.Object(
+  {
+    code: t.String(),
+    nom: t.String(),
+    population: t.Integer(),
+    rarity: raritySchema,
+    score: t.Integer(),
+    codeDepartement: t.String(),
+    nomDepartement: t.String(),
+    codeRegion: t.String(),
+    nomRegion: t.String(),
+    chronique: t.Union([chroniqueSchema, t.Null()]),
   },
   { additionalProperties: false },
 );
@@ -147,5 +177,30 @@ export const geoRoutes = new Elysia({ name: 'routes.geo' })
     {
       params: t.Object({ code: t.String({ pattern: '^([0-9]{2,3}|2[AB])$' }) }),
       response: { 200: departmentDetailSchema, 404: errorSchema },
+    },
+  )
+  .get(
+    '/geo/communes/:code',
+    async ({ params, set }) => {
+      try {
+        const commune = await loadCommuneSeo(db, params.code);
+        if (commune === null) {
+          throw new HttpError(
+            404,
+            'COMMUNE_NOT_FOUND',
+            "Cette commune n'existe pas dans le référentiel.",
+          );
+        }
+        return commune;
+      } catch (error) {
+        const mapped = toError(error);
+        if (mapped === null) throw error;
+        set.status = mapped.status;
+        return mapped.body;
+      }
+    },
+    {
+      params: t.Object({ code: t.String({ pattern: '^([0-9]{5}|2[AB][0-9]{3})$' }) }),
+      response: { 200: communeSeoDetailSchema, 404: errorSchema },
     },
   );

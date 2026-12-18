@@ -45,7 +45,11 @@ async function ensureChallengePool(): Promise<void> {
 
     await db
       .insertInto('ref_regions')
-      .values({ code: CHALLENGE_FIXTURE.region, nom: 'Région E2E Défis' })
+      .values({
+        code: CHALLENGE_FIXTURE.region,
+        nom: 'Région E2E Défis',
+        path_d: 'M10 10L20 10L20 20L10 20Z',
+      })
       .execute();
     await db
       .insertInto('ref_departements')
@@ -54,6 +58,7 @@ async function ensureChallengePool(): Promise<void> {
         nom: 'Département E2E Défis',
         code_region: CHALLENGE_FIXTURE.region,
         population: 123_456,
+        path_d: 'M12 12L18 12L18 18L12 18Z',
       })
       .execute();
     await db
@@ -66,6 +71,7 @@ async function ensureChallengePool(): Promise<void> {
         population: 123_456,
         rarete: 'COMMUNE',
         score_base: 100,
+        path_d: 'M13 13L17 13L17 17L13 17Z',
       })
       .execute();
   } finally {

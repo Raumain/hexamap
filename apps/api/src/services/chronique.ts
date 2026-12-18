@@ -13,7 +13,7 @@ import { db } from '../db';
  * Aucune table de joueur n'est lue ici — c'est un référentiel public.
  */
 
-interface Chronique {
+export interface Chronique {
   resume: string;
   faits: { label: string; valeur: string }[];
   sourceTitre: string | null;

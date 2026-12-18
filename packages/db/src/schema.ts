@@ -246,7 +246,18 @@ export interface UserProfileTable {
   profile_public: Generated<boolean>;
   /** Une clé de secret débloqué, jamais du texte libre (`0027_secrets`). */
   title: string | null;
+  /** Commune de cœur validée contre `ref_communes` par le service (`0044`). */
+  commune_coeur_code: string | null;
+  /** Clé d'un cadre débloqué (`CUIVRE`, `ARGENT`, `OR`) ou `null` (`0045`). */
+  frame: string | null;
   updated_at: Generated<Date>;
+}
+
+/** Contrat `0045` — une carte possédée épinglée sur la vitrine (§4.29). */
+export interface UserPinnedCardTable {
+  user_id: string;
+  position: number;
+  user_card_id: string;
 }
 
 export interface UserSecretTable {
@@ -650,4 +661,5 @@ export interface Database {
   ref_monuments: RefMonumentTable;
   user_patrimoine: UserPatrimoineTable;
   user_patrimoine_grants: UserPatrimoineGrantTable;
+  user_pinned_cards: UserPinnedCardTable;
 }

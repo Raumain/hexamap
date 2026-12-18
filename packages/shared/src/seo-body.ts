@@ -463,6 +463,18 @@ export interface GeoDepartementInput {
   stats?: GeoStats | null;
 }
 
+export interface GeoCommuneSeoInput {
+  code: string;
+  nom: string;
+  population: number;
+  rarete: Rarity;
+  codeDepartement: string;
+  nomDepartement: string;
+  codeRegion: string;
+  nomRegion: string;
+  chronique?: SeoChronique | null;
+}
+
 // Mêmes règles de comptage que `content/geo.ts` : le singulier se déduit du
 // suffixe, et le nombre reste brut (le front n'y met pas de séparateur).
 const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR');
@@ -639,5 +651,47 @@ export function regionsIndexSeoBody(regions: SeoGeoRegion[]): SeoBodyModel {
       },
     ],
     links: [{ href: '/', label: 'Découvrir Hexamap' }],
+  };
+}
+
+/** `/communes/:code` : le nom, les données, la chronique optionnelle et les liens. */
+export function communeSeoBody(input: GeoCommuneSeoInput): SeoBodyModel {
+  const formattedPopulation = NUMBER_FORMAT.format(input.population).replace(/\u202f|\u00a0/g, ' ');
+  const population =
+    input.population > 0
+      ? `${formattedPopulation} ${input.population === 1 ? 'habitant' : 'habitants'}`
+      : 'non renseignée';
+
+  const sections: SeoBodySection[] = [
+    {
+      title: 'Données',
+      items: [
+        `Population : ${population}`,
+        `Département : ${input.nomDepartement} (${input.codeDepartement})`,
+        `Région : ${input.nomRegion} (${input.codeRegion})`,
+        `Rareté : ${RARITY_LABELS[input.rarete]}`,
+        `Code INSEE : ${input.code}`,
+      ],
+    },
+  ];
+  if (input.chronique) sections.push(chroniqueSection(input.chronique));
+
+  const links: SeoBodyLink[] = [
+    {
+      href: `/departements/${input.codeDepartement}`,
+      label: `Le département ${input.nomDepartement}`,
+    },
+    { href: `/regions/${input.codeRegion}`, label: `La région ${input.nomRegion}` },
+    { href: '/dictionnaire', label: 'Le dictionnaire des lieux' },
+    { href: '/atlas', label: 'L’Atlas' },
+    { href: '/', label: 'Découvrir Hexamap' },
+  ];
+  if (input.chronique) links.push(chroniqueLink(input.chronique));
+
+  return {
+    h1: input.nom,
+    chapeau: `${population} · département ${input.nomDepartement} (${input.codeDepartement}) · région ${input.nomRegion}`,
+    sections,
+    links,
   };
 }

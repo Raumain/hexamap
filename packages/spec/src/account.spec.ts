@@ -782,16 +782,38 @@ describe('Comptes §2.9 — la lecture des réglages de vitrine', () => {
         bio: string | null;
         profilePublic: boolean;
         title: string | null;
+        communeCoeur: { codeInsee: string; nom: string } | null;
+        pins: Array<{
+          position: number;
+          userCardId: string;
+          category: string;
+          refCode: string;
+          rarity: string;
+          nom: string;
+        }>;
+        frame: string | null;
       };
     };
     expect(Object.keys(body)).toEqual(['profile']);
-    // `title` a rejoint la vitrine avec les Easter eggs (lot 4a) : un compte
-    // neuf n'en a pas choisi, la lecture rend `null` comme pour la bio.
-    expect(Object.keys(body.profile).sort()).toEqual(['bio', 'profilePublic', 'pseudo', 'title']);
+    // `title` a rejoint la vitrine avec les Easter eggs (lot 4a), la commune
+    // de cœur puis les épingles et le cadre : un compte neuf n'en a pas choisi,
+    // la lecture rend `null` et un tableau vide comme pour la bio.
+    expect(Object.keys(body.profile).sort()).toEqual([
+      'bio',
+      'communeCoeur',
+      'frame',
+      'pins',
+      'profilePublic',
+      'pseudo',
+      'title',
+    ]);
     expect(body.profile.pseudo).toBe(account.pseudo);
     expect(body.profile.bio).toBeNull();
     expect(body.profile.profilePublic).toBe(true);
     expect(body.profile.title).toBeNull();
+    expect(body.profile.communeCoeur).toBeNull();
+    expect(body.profile.pins).toEqual([]);
+    expect(body.profile.frame).toBeNull();
 
     const rows = await db
       .selectFrom('user_profiles')

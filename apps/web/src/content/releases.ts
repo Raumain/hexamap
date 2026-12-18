@@ -26,11 +26,44 @@ export interface ReleaseNote {
   cta?: ReleaseNoteCta;
 }
 
-export const CURRENT_RELEASE_ID = '2026-12-15-p1';
+export const CURRENT_RELEASE_ID = '2026-12-16-p2';
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
+    date: '2026-12-16',
+    title: 'Le cabinet s’installe partout et s’agrandit',
+    intro:
+      'Une commune de cœur, une vitrine à votre image, des cadres à gagner et des pages dédiées aux communes : votre collection prend de l’ampleur.',
+    items: [
+      {
+        title: 'Installez Hexamap depuis votre navigateur',
+        body: 'Sur mobile comme sur ordinateur, une bannière discrète propose d’ajouter Hexamap à votre écran d’accueil. Sur iPhone, une courte feuille explique les gestes de Safari ; « Plus tard » laisse le cabinet tranquille pendant quatorze jours.',
+      },
+      {
+        title: 'Votre commune de cœur sur votre vitrine',
+        body: 'Choisissez une commune de cœur depuis Mon compte. Elle apparaît sur votre vitrine lorsque celle-ci est publique.',
+      },
+      {
+        title: 'Une vitrine épinglée et des cadres gagnables',
+        body: 'Épinglez jusqu’à cinq cartes en tête de votre vitrine et choisissez votre cadre : Cuivre, Argent ou Or se débloquent par le nombre de cartes différentes possédées, sans jamais s’acheter.',
+      },
+      {
+        title: 'Les pages communes et des métadonnées enrichies',
+        body: 'Les cinq cents communes les plus peuplées ont désormais leur page publique : chiffres clés, chronique du lieu et liens vers leur département et leur région. Chaque page porte son propre titre, sa description et ses métadonnées enrichies.',
+      },
+      {
+        title: 'Les nouveautés se lisent depuis Mon compte',
+        body: 'Une section « Nouveautés » réunit les notes de version : la dernière s’ouvre une fois à votre connexion, et les précédentes restent consultables à tout moment.',
+      },
+    ],
+    cta: {
+      label: 'Personnaliser ma vitrine',
+      href: '/compte',
+    },
+  },
+  {
+    id: '2026-12-15-p1',
     date: '2026-12-15',
     title: 'Le cabinet s’agrandit et se raconte',
     intro:

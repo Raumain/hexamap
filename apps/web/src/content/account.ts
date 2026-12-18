@@ -10,6 +10,20 @@ import { SESSION } from './session';
 /** Bornes d’affichage : le serveur reste seul juge des deux règles. */
 export const ACCOUNT_BIO_MAX_LENGTH = 280;
 export const ACCOUNT_PASSWORD_MIN_LENGTH = PASSWORD_MIN_LENGTH;
+export const PIN_MAX = 5;
+
+const CARD_NUMBER_FORMAT = new Intl.NumberFormat('fr-FR');
+
+/** Le nombre de cartes distinctes qui débloque un cadre, écrit en français. */
+function frameThresholdLabel(threshold: number): string {
+  return `${CARD_NUMBER_FORMAT.format(threshold)} cartes différentes`;
+}
+
+/** Le compteur de cartes distinctes possédées, accordé au singulier. */
+function distinctCardsLabel(count: number): string {
+  const formatted = CARD_NUMBER_FORMAT.format(count);
+  return count === 1 ? '1 carte différente' : `${formatted} cartes différentes`;
+}
 
 export const ACCOUNT_ROOM = {
   eyebrow: 'Le registre du titulaire',
@@ -27,6 +41,7 @@ export const ACCOUNT_ROOM = {
     unchanged: 'C’est déjà votre pseudo.',
     submit: 'Changer de pseudo',
     success: 'Votre pseudo est à jour.',
+    viewProfile: 'Voir mon profil public',
   },
   email: {
     title: 'Courriel',
@@ -53,7 +68,7 @@ export const ACCOUNT_ROOM = {
   profile: {
     title: 'Bio et visibilité',
     description:
-      'La vitrine montre votre pseudo, votre ancienneté, vos cartes et vos médailles. Jamais votre adresse, jamais votre solde.',
+      'La vitrine montre votre pseudo, votre ancienneté et vos cartes. Jamais votre adresse, jamais votre solde.',
     loading: 'Chargement de votre vitrine…',
     loadError: 'Impossible de lire votre vitrine.',
     bioLabel: 'Biographie',
@@ -65,6 +80,59 @@ export const ACCOUNT_ROOM = {
     submit: 'Enregistrer la vitrine',
     success: 'Votre vitrine est à jour.',
   },
+  frame: {
+    title: 'Cadre de profil',
+    description:
+      'Choisissez le cadre affiché autour de votre vitrine. Chaque cadre se débloque par le nombre de cartes différentes que vous possédez ; aucun ne s’achète.',
+    loading: 'Chargement de votre cadre…',
+    loadingCards: 'Chargement de votre collection…',
+    cardsError: 'Impossible de lire votre collection.',
+    current: (label: string | null) => (label ? `Cadre actif : ${label}` : 'Aucun cadre actif.'),
+    distinctHint: (count: number) => `Vous possédez ${distinctCardsLabel(count)}.`,
+    chooseLabel: 'Choisir un cadre',
+    none: 'Aucun cadre',
+    noneHint: 'Retirer le cadre de votre vitrine.',
+    threshold: frameThresholdLabel,
+    unlocked: 'Débloqué',
+    locked: 'Verrouillé',
+    saving: 'Enregistrement du cadre…',
+    success: (label: string) => `Cadre choisi : ${label}.`,
+    removed: 'Cadre retiré.',
+  },
+  pins: {
+    title: 'Cartes épinglées',
+    description:
+      'Épinglez jusqu’à cinq cartes de votre collection pour les mettre en avant sur votre vitrine publique. L’ordre de la liste est celui de la vitrine.',
+    loading: 'Chargement de vos cartes épinglées…',
+    loadingCards: 'Chargement de votre collection…',
+    cardsError: 'Impossible de lire votre collection.',
+    retry: 'Réessayer',
+    limit: (count: number) => `${count} / ${PIN_MAX} cartes épinglées`,
+    empty: 'Aucune carte épinglée pour le moment.',
+    listLabel: 'Cartes épinglées, dans l’ordre de la vitrine',
+    position: (position: number) => `Position ${position}`,
+    moveUpAria: (nom: string) => `Monter ${nom}`,
+    moveDownAria: (nom: string) => `Descendre ${nom}`,
+    remove: 'Retirer',
+    removeAria: (nom: string) => `Retirer ${nom} des cartes épinglées`,
+    candidatesTitle: 'Cartes disponibles',
+    candidatesListLabel: 'Cartes de votre collection disponibles à l’épinglage',
+    noCards: 'Votre collection est vide : aucune carte à épingler.',
+    allPinned: 'Toutes les cartes de votre collection sont déjà épinglées.',
+    filteredEmptyTitle: 'Aucune carte ne correspond à ces filtres.',
+    filteredEmptyDescription:
+      'Modifiez ou réinitialisez les filtres pour retrouver vos cartes à épingler.',
+    resetFilters: 'Réinitialiser les filtres',
+    results: (count: number) =>
+      count === 1 ? '1 carte disponible' : `${count} cartes disponibles`,
+    add: 'Épingler',
+    addAria: (nom: string) => `Épingler ${nom}`,
+    maxReached: 'Cinq cartes épinglées au maximum. Retirez-en une pour en ajouter une autre.',
+    saving: 'Mise à jour des cartes épinglées…',
+    saved: 'Cartes épinglées mises à jour.',
+    removed: 'Carte retirée des épingles.',
+    orderSaved: 'Ordre des cartes épinglées mis à jour.',
+  },
   badges: {
     title: 'Badges de concours',
     description: 'Les podiums du Palmarès, groupés par métal.',
@@ -73,12 +141,11 @@ export const ACCOUNT_ROOM = {
     empty: 'Aucun badge de concours. Le Palmarès récompense chaque semaine et chaque jour.',
   },
   preferences: {
-    title: 'Préférences d’affichage',
-    description:
-      'Ces réglages restent dans votre navigateur : ils ne sont jamais envoyés au serveur ni attachés à votre compte.',
-    soundLabel: 'Retour sonore des révélations',
+    title: 'Son des révélations',
+    description: 'Le son des révélations se règle sur cet appareil.',
+    soundLabel: 'Jouer un son lors des révélations',
     soundHint:
-      'Un ton court, synthétisé, accompagne chaque carte ou Pépite révélée. Désactivé par défaut ; aucun son n’est joué avant votre geste.',
+      'Un court son accompagne l’ouverture d’un ticket ou d’une Pépite. Désactivé par défaut.',
   },
   export: {
     title: 'Vos données',
@@ -119,6 +186,11 @@ const ACCOUNT_ERROR_MESSAGES: Record<string, string> = {
   ACCOUNT_DELETION_DISABLED:
     'La fermeture de compte est momentanément indisponible. Rien n’a été supprimé.',
   ACCOUNT_PURGE_INCOMPLETE: 'La suppression a laissé des données derrière elle. Signalez-le.',
+  PIN_NOT_OWNED: 'Cette carte ne vous appartient pas.',
+  PIN_LIMIT_REACHED: 'Cinq cartes épinglées au maximum.',
+  PIN_DUPLICATE: 'Une même carte ne peut être épinglée qu’une fois.',
+  FRAME_INVALID: 'Ce cadre n’existe pas.',
+  FRAME_NOT_UNLOCKED: 'Ce cadre n’est pas encore débloqué.',
   UNAUTHORIZED: SESSION.expired,
 };
 

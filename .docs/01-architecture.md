@@ -240,7 +240,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Une seule relation par paire**, quel que soit le sens de la demande : index unique sur `(least(a, b), greatest(a, b))`. Sans lui, deux demandes croisées créent deux amitiés.
 - **Seules les amitiés `ACCEPTED` comptent** pour les médailles sociales. Un élevage de comptes factices coûte donc une acceptation par compte et par jour, plafonnée par `FRIEND_REQUEST_DAILY_CAP`.
 - **Le blocage est unilatéral et silencieux** : il supprime toute relation pendante ou acceptée dans les deux sens et masque la vitrine aux deux comptes. Il ne notifie jamais la personne bloquée.
-- **La vitrine est publique par défaut, révocable.** `/players/:id` montre le pseudo, l'ancienneté, le nombre de cartes, la complétude par catégorie, le meilleur tableau, les médailles, les annonces ouvertes et le nombre d'amis. Elle ne montre **jamais** l'adresse électronique, le solde, la session, l'état `locked`, `grid` ni `treasure_index` — même liste que l'invariant de non-exposition du §2.6.
+- **La vitrine est publique par défaut, révocable.** `/players/:id` montre le pseudo, l'ancienneté, le nombre de cartes, la complétude par catégorie, le meilleur tableau, les badges de concours, les annonces ouvertes et le nombre d'amis. Elle ne montre **jamais** l'adresse électronique, le solde, la session, l'état `locked`, `grid` ni `treasure_index` — même liste que l'invariant de non-exposition du §2.6.
 - **Une vitrine privée répond `404`, pas `403`** : un 403 confirmerait l'existence du compte, exactement ce que la vitrine privée cherche à éviter. Même raisonnement que `CARD_NOT_VISIBLE`.
 - **Le `sitemap.xml` ne promeut que les vitrines qui ont à montrer.** Une vitrine n'est annoncée que si elle possède au moins une carte ou une bio écrite (après `btrim`) ; une vitrine vide reste **atteignable et indexable**, elle n'est simplement pas annoncée — des milliers de pages creuses au même titre dilueraient le budget de crawl.
 - **Le troc se propose depuis les amis, jamais depuis la vitrine.** Une amitié `ACCEPTED` ouvre la collection **troquable** de l'autre (`GET /api/v1/trades/friends/:id/cards`) : la liste exclut les cartes `locked` et celles engagées dans une offre `PENDING`, dans les deux sens, et `/players/:id` ne la rend jamais. Un non-ami reçoit `403 FRIEND_REQUIRED`, sa propre collection `400 FRIEND_SELF`. **La collection n'est plus tronquée à cinquante cartes** : la route rend toute la collection libre, dans l'ordre `score desc, acquired_at desc, id asc`, et le seul plafond restant est un garde-fou de **5 000** cartes (le même que `GET /cards`). La réponse porte `total`, le vrai compte de cartes libres d'avant ce plafond, pour que le dialogue puisse dire honnêtement qu'il n'affiche que les 5 000 premières. L'exclusion `PENDING` est un anti-join SQL appliqué **avant** toute troncature : une carte engagée au score bas est cachée même si elle sort du premier page, ce que l'ancien `LIMIT` placé avant le filtre laissait fuir. **Le sélecteur est calculé dans le navigateur**, sur les deux listes du dialogue (les cartes de l'ami comme les siennes) : recherche par nom ou code public, filtres par catégorie et par rareté, cinq tris (score croissant/décroissant, rareté croissante/décroissante, nom A→Z), réutilisant la normalisation et les règles de code du Cadastre (`collection-search.ts`). Aucun de ces paramètres ne part vers l'API : les noms sont déjà résolus dans la charge utile, et un `q` serveur joindrait les quatre tables de référentiel pour rien.
@@ -441,6 +441,18 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 
 ---
 
+### 2.16 Commune de cœur
+
+- **Commune de cœur.** Chaque joueur peut choisir une commune de cœur dans `ref_communes`
+  (`user_profiles.commune_coeur_code`, `null` pour la retirer). Elle apparaît sur sa vitrine
+  publique `/players/:id` uniquement si `profile_public` est vrai, après la garde existante qui
+  répond le même 404 pour un compte inconnu, une vitrine privée ou un blocage.
+- **Historique du retrait.** Le carnet de voyage (table `travel_entries`, routes
+  `/api/v1/passport`) a été retiré par la migration `0047_retrait_carnet_albums` ; la commune de
+  cœur et son code d'erreur stable `PASSPORT_COMMUNE_NOT_FOUND` (404) sont conservés.
+- **Autorité serveur.** La commune est validée côté serveur contre le référentiel ; un code
+  inconnu répond 404 `PASSPORT_COMMUNE_NOT_FOUND` sans rien écrire.
+
 ## 3. Stack technique
 
 | Couche | Technologie |
@@ -540,6 +552,31 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   503 si une clé `DUPLICATE_MELT_*` manque. Les invités sont refusés par la garde
   `403 GUEST_REGISTRATION_REQUIRED` existante ; compteurs, plafond et charge bonus sont
   décidés côté serveur.
+- **Commune de cœur (`PUT /profile/commune-coeur`).** `PUT /profile/commune-coeur` reçoit `{
+  codeInsee: string | null }` et rend `{ communeCoeur: { codeInsee, nom } | null }`. Codes :
+  `PASSPORT_COMMUNE_NOT_FOUND` 404 (code conservé pour la stabilité de l'API), `422 VALIDATION`
+  pour un corps hors schéma. Les invités sont refusés par le middleware avec `403
+  GUEST_REGISTRATION_REQUIRED`. `GET /profile` et `PATCH /profile` incluent
+  `profile.communeCoeur` ; `GET /players/:id` ajoute `player.communeCoeur` après la garde de
+  vitrine publique/privée/bloquée. `GET /ref/communes?q=…` reste inchangée. Le carnet de voyage
+  (`/api/v1/passport`) a été retiré par la migration `0047_retrait_carnet_albums`.
+- **Épingles et cadres (`PUT /profile/pins`, `PUT /profile/frame`).** Routes montées dans
+  `buildProtectedRoutes` avec schémas TypeBox fermés : `PUT /profile/pins` (`{ userCardIds }`,
+  5 max, possession requise, ordre conservé) rend `{ pins: [{ position, userCardId, category,
+  refCode, rarity, nom, score, blasonUrl, blasonCredit }] }` : `PinnedCard` est enrichi du score
+  et du blason résolu (`resolveCardAssets`/`blasonOf`, sans requête externe) et exposé par le
+  schéma fermé `pinnedCardSchema` ; `PUT /profile/frame` (`{ frame: string | null }`) rend
+  `{ frame }` et débloque `CUIVRE` (100 cartes distinctes), `ARGENT` (1 000) ou `OR` (5 000),
+  sans achat. Codes : `PIN_NOT_OWNED`/`PIN_LIMIT_REACHED`/`PIN_DUPLICATE` 409, `FRAME_INVALID` 422,
+  `FRAME_NOT_UNLOCKED` 403. `GET`/`PATCH /profile` et `GET /players/:id` exposent `pins` (même
+  `PinnedCard` enrichi) et `frame` (ce dernier après la garde de vitrine publique/privée/bloquée),
+  sans fuite sur une vitrine privée. Migration `0046_albums_vitrine` ; les albums `/api/v1/albums`
+  ont été retirés par `0047_retrait_carnet_albums`.
+- **Rejet localisé des clés inconnues (P2).** Aucun `normalize: false` global n'est posé sur
+  Elysia : chaque route P2 `/profile` (`commune-coeur`, `pins`, `frame`) refuse dans un
+  `transform` local tout corps portant une clé hors schéma (`422 VALIDATION`, « Corps
+  invalide. »). Le schéma de réponse de `GET /account/export` inclut `kind` (colonne
+  `user_cards.kind`) pour rester aligné sur le service d'export.
 - **Le dictionnaire du référentiel n'est qu'un outil de développement.** `routes/dictionary.ts` expose trois lectures paginées sous le groupe protégé : `GET /api/v1/dictionary/search`, `GET /api/v1/dictionary/:category/:refCode` et `GET /api/v1/dictionary/:category/:refCode/links`. Elles ne servent que la page `/dictionnaire`, dont le `beforeLoad` jette `notFound()` hors de Vite : aucune surface publique. Une entité absente répond `404 { code: 'ENTITY_NOT_FOUND' }` ; les listes restent bornées (25 par défaut, 50 au plus) et le total est compté côté serveur. Les liens acceptent un filtre `q` (nom, code INSEE ou code postal selon la catégorie), appliqué au total comme à la page.
 
 ### 4.3 Base de données — Kysely
@@ -623,6 +660,43 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   filtre aussi `MONUMENT` (`COLLECTION_CATEGORIES` dans `lib/collection-search.ts`) alors que
   `CATEGORY` partagé reste les quatre catégories de jeu, donc Tableau, Atelier, thème, marché et
   enchères n'offrent jamais de monument.
+- **La commune de cœur (P2) vit sur `/compte` et la vitrine.** Route `/compte` : section
+  « Commune de cœur » (`CommuneCoeurSection`), libellés dans
+  `content/commune-coeur.ts`, Eden + TanStack Query dans `lib/commune-coeur.ts` (recherche
+  `GET /api/v1/ref/communes?q=…&limit=20`, choix, retrait ; `PUT /profile/commune-coeur` via
+  `lib/account.ts`). `/players/$playerId` affiche `communeCoeur` s'il existe sans changer la
+  vitrine existante. Le carnet `/passeport` et sa navigation ont été retirés.
+- **Les épingles et les cadres de profil (P2 phase 3) vivent sur `/compte` et la vitrine.**
+  `/compte` porte les sections « Cadre de profil » (radios `profile-frame`, seuils visibles,
+  `profile-frame-swatch`, retrait « Aucun cadre ») et « Cartes épinglées » : épingles et
+  candidates rendues en `Card` compactes (`article.exhibit`) en grille responsive, ordre de 1 à
+  5, Monter/Descendre, retrait et « Épingler » à 44 px, plafond explicite (candidates désactivées
+  à cinq). La section « Bio et visibilité » suit immédiatement « Identité » (avant « Courriel »
+  et « Mot de passe »). La section « Identité » porte un lien `Link` « Voir mon profil public »
+  (`outlineButtonClass`, 44 px) vers `/players/<user.id>` de l'utilisateur connecté, sa propre
+  vitrine restant lisible même vitrine privée (`isSelf`). Les albums `/albums` ont été retirés
+  de `nav-items.ts` et d'`app-shell.tsx`. Les filtres de
+  collection sont un composant partagé
+  (`apps/web/src/components/collection/collection-filters.tsx`) utilisé par `/collection` et
+  `/compte` : recherche débouncée, catégories `aria-pressed`, raretés `role="checkbox"` et
+  réinitialisation ; `PinsEditor` réutilise `filterCollectionCards`/`normalizeSearchText` de
+  `lib/collection-search.ts` et affiche un compteur de résultats explicite. `/players/$playerId`
+  rend les épingles juste sous l'en-tête, avant les compteurs et le meilleur tableau,
+  dans une section « Cartes épinglées » distincte : `Card` compactes (`article.exhibit`) en
+  grille responsive (2 colonnes mobile, 5 en `md`), `ul` nommé dans l'ordre des positions,
+  section absente sans épingle. La liste `ol > li` du meilleur tableau garde exactement quatre
+  emplacements. L'en-tête est une carte d'identité (`fieldset[data-profile-card]`, classe
+  `.profile-card`, libellé accessible « Carte d'identité ») qui porte `.profile-frame[data-frame]`,
+  un monogramme décoratif `aria-hidden`, le `<h1>` unique et un `<dl>` de statistiques (Cartes
+  possédées, Badges d'or, et Commune de cœur en pleine largeur si choisie) ; la biographie
+  éventuelle vit dans cette carte (`p.profile-card-bio`), à droite du monogramme sous `sm` et
+  sous l'identité à partir de `sm`, sans section vélin séparée ; le nom du cadre
+  n'est plus écrit dans la carte, le cadre restant visuel via `.profile-frame[data-frame]`,
+  hors `article.exhibit` et hors `ol > li`. La section Médailles
+  n'est plus rendue sur la vitrine : les champs API `achievements`/`badges`, l'export de compte
+  et l'endpoint `/api/v1/achievements` restent inchangés, mais seuls les « Badges de concours »
+  (métal + période en français) s'affichent ; la description SEO de la vitrine ne cite plus les
+  médailles.
 - **Les autres salles P1 suivent la même structure.** `/defis` (`content/defis.ts`,
   `lib/defis.ts`) porte les onglets accessibles « Défi du jour » et « Mes défis » (duels reçus,
   envoyés, défi en deux temps avec aperçu signé), garde de session et redirection des invités ;
@@ -687,7 +761,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   son. Le ton synthétisé par rareté est joué sur l'unique `AudioContext` de
   `lib/scratch-audio.ts` et le retour `lib/reveal-feedback.ts` n'est déclenché qu'après le geste
   de révélation ; la préférence est désactivée par défaut, locale, et réglable par la case
-  « Retour sonore des révélations » de `/compte`. En découverte sans compte, aucun son n'est joué.
+  « Jouer un son lors des révélations » de `/compte`. En découverte sans compte, aucun son n'est joué.
   Détail : `DESIGN_SYSTEM.md` §10.2.
 - **Le contrat est verrouillé par `packages/spec/src/ui.spec.ts`** : `scratchStampSpacing`, `scratchStampAlpha`, `scratchDebrisCount`, `scratchAudioTone`, `SCRATCH_MIN_ALPHA`, `SCRATCH_SLOW_SPEED`, `SCRATCH_FAST_SPEED` et `SCRATCH_COVERAGE_STRIDE` y sont assertés ; `SCRATCH_REVEAL_THRESHOLD` (0,65) y est asserté, et `scratchBrushRadius` reste inchangé.
 - **Les invariants précédents tiennent** : une seule `requestAnimationFrame` en vol, aucun état React dans le composant, ni `filter`, ni `backdrop-filter`, ni `mix-blend-mode` autour du canvas, le chemin de redimensionnement non destructif, et la mutation serveur comme seule révélation.
@@ -984,6 +1058,19 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   `components/layout/pwa-update-prompt.tsx` l'invitation française (« Recharger » / « Plus
   tard »), montée par `app-shell.tsx`. Ce composant peut utiliser `useState` : il ne pilote pas
   le canvas de grattage (§4.6).
+- **Le prompt d'installation est régi par des règles pures.** `packages/shared/src/install.ts`
+  porte `INSTALL_DISMISS_KEY = 'hexamap.install-dismissed-until'`,
+  `INSTALL_DISMISS_MS = 14 * 24 * 60 * 60 * 1000`, `isIosDevice`,
+  `shouldShowInstallPrompt({ supported, standalone, ios, dismissedUntil, now })` et
+  `installDismissedUntil(now)`. `apps/web/src/lib/install.ts` s'enregistre dès son import :
+  il retient `beforeinstallprompt` en mémoire (jamais sérialisé), écoute `appinstalled` et
+  `matchMedia('(display-mode: standalone)')`, et expose `isInstallAvailable()`,
+  `promptInstall(): Promise<'accepted'|'dismissed'|'unavailable'>`, `dismissInstall(now)` et
+  `shouldShowInstall()`. `install-prompt.tsx` monte la bannière `role="region"` (« Installer
+  Hexamap ») et la feuille iOS (`OverlayPortal`, patron `more-sheet.tsx`) aux deux emplacements
+  de `PwaUpdatePrompt` dans `app-shell.tsx` ; elle est masquée sur `/tickets/:id` pour ne
+  jamais recouvrir le Canvas. Le manifeste, le worker et `index.html` restent inchangés.
+  Preuves : `packages/spec/src/install.spec.ts` et `packages/e2e/tests/install.spec.ts`.
 - `biome.json` exclut `apps/web/dev-dist`, `**/sw.js` et `**/workbox-*.js` : le code Workbox
   généré n'est pas du code source. `.gitignore` exclut `apps/web/dev-dist`.
 - **La preuve est `packages/e2e/tests/pwa.spec.ts`, toujours 7 cas**, joués par le seul projet
@@ -1054,20 +1141,23 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
 
 ### 4.12 Pages géographiques — le contenu de longue traîne
 
-- **119 pages, pas 34 900.** `/regions` (index), `/regions/:code` (18) et
-  `/departements/:code` (101). Une page par commune serait exactement le *thin content* que
-  le sitemap des vitrines a été corrigé pour éviter : 34 900 pages au même titre diluent le
-  budget de crawl. Le grain retenu est celui qui porte un fait unique — le classement des
-  communes d'un département par rareté.
-- **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code` et
-  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et lisent le
-  référentiel (`ref_regions`, `ref_departements`, `ref_communes`) ainsi que deux agrégats
-  anonymes de `user_cards` — cartes `COMMUNE` uniquement, `count(distinct user_id)` et
-  `count(distinct ref_code)` groupés par département puis par région. Aucune donnée
-  personnelle n'est exposée : jamais de `user_id`, de grille, de `treasure_index` ni de case
-  verrouillée. Les deux maps globales sont calculées en deux requêtes groupées et gardées en
-  mémoire **dix minutes** ; un échec de l'agrégat journalise un avertissement et rend
-  `stats: null` sans jamais répondre `500`, la page reste servie. Les totaux du référentiel
+- **619 pages, pas 34 900.** `/regions` (index), `/regions/:code` (18),
+  `/departements/:code` (101) et les **500 communes les plus peuplées** (`/communes/:code`,
+  borne `SEO_COMMUNE_LIMIT`). Une page par commune resterait le *thin content* que le sitemap
+  des vitrines a été corrigé pour éviter ; les 500 plus peuplées sont la seule longue traîne
+  admise, classées par population décroissante puis code INSEE. Le code est validé par la
+  forme (`\d{5}` ou `2[AB]\d{3}`, Corse comprise) ; une commune inconnue ou hors échantillon
+  suit le repli 404 des pages géographiques existantes, jamais un `500`.
+- **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code`,
+  `/geo/departements/:code` et `/geo/communes/:code` sont **publics**, montés dans
+  `buildPublicRoutes`, et lisent le référentiel (`ref_regions`, `ref_departements`,
+  `ref_communes`, `ref_chroniques`) ainsi que deux agrégats anonymes de `user_cards` — cartes
+  `COMMUNE` uniquement, `count(distinct user_id)` et `count(distinct ref_code)` groupés par
+  département puis par région. Aucune donnée personnelle n'est exposée : jamais de `user_id`,
+  de grille, de `treasure_index` ni de case verrouillée. Les deux maps globales sont calculées
+  en deux requêtes groupées et gardées en mémoire **dix minutes** ; un échec de l'agrégat
+  journalise un avertissement et rend `stats: null` sans jamais répondre `500`, la page reste
+  servie. La commune inconnue répond `404 COMMUNE_NOT_FOUND`. Les totaux du référentiel
   viennent d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du
   domaine (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend. La phrase de découverte
   (`geoStatsSentence`) est partagée entre le corps prérendu et l'UI (parité vérifiée par
@@ -1075,19 +1165,24 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   communesDiscovered } | null`.
 - **Le titre servi vient de la base, une fois.** `buildSeoHead` est synchrone : `static.ts`
   résout d'abord `geoSeoPage(pathname)` (`services/geo-seo.ts`), qui garde en mémoire un
-  index de 119 noms et de leurs compteurs pendant **dix minutes**, puis le passe par
-  `options.page`. Le repli reste la table partagée ; une base indisponible donne un titre
-  générique, jamais un `500`.
-- **Côté navigateur, `seoForPath` rend `null`** pour `/regions/*` et `/departements/*` : la
-  page écrit son titre une fois la donnée chargée, comme la vitrine. Le `<head>` servi porte
-  déjà le même titre, donc un robot qui n'exécute pas le JavaScript le lit quand même.
+  index des régions, départements et communes éligibles avec leurs compteurs pendant **dix
+  minutes**, puis le passe par `options.page`. Une commune reçoit
+  `${nom} — ${département} — Hexamap` et une description population/département/région ;
+  `buildSeoHead` en dérive OG (`og:title`, `og:description`, `og:url` propres, `og:image`
+  statique `DEFAULT_OG_IMAGE_PATH`) et une canonique absolue. Le repli reste la table
+  partagée ; une base indisponible donne un titre générique, jamais un `500`.
+- **Côté navigateur, `seoForPath` rend `null`** pour `/regions/*`, `/departements/*` et
+  `/communes/*` : la page écrit son titre et sa description une fois la donnée chargée, avec
+  exactement le format du serveur (`content/seo.ts`), comme la vitrine. Le `<head>` servi
+  porte déjà le même titre, donc un robot qui n'exécute pas le JavaScript le lit quand même.
 - **`robots.txt` laisse `/api/` explorable.** Googlebot doit pouvoir lire les réponses JSON
   (pages géographiques, session) pour rendre le SPA ; ces réponses portent `X-Robots-Tag:
   noindex` et ne sont donc jamais indexées comme pages. Seul `/blasons/` reste en `Disallow`.
-- **Le sitemap porte les 119 URLs sans `lastmod`.** `ref_*` n'a aucune colonne d'horodatage :
-  on n'invente pas une fraîcheur. Le code de région est validé par la forme
-  (`^[0-9]{2}$`), celui du département accepte `2A` et `2B` — la Corse refusée aurait été un
-  trou de contenu.
+- **Le sitemap porte les 619 URLs sans `lastmod`.** `ref_*` n'a aucune colonne
+  d'horodatage : on n'invente pas une fraîcheur. La borne de 50 000 URL et la dégradation
+  gracieuse (avertissement `console.warn`, sitemap réduit) restent en place ; aucune salle
+  privée n'y entre. Le code de région est validé par la forme (`^[0-9]{2}$`), celui du
+  département accepte `2A` et `2B`, celui de la commune `5` chiffres ou `2A/2B` + `3`.
 - **Le corps est composé par le serveur, jamais rendu par React.** Il n'y a pas de SSR React
   ni de prérendu à la compilation, et il n'y en aura pas : une seconde chaîne de rendu
   (bundle web sous Node, hydratation, service worker à réconcilier) est écartée. Composer

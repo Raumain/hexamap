@@ -3,6 +3,7 @@ import { Elysia } from 'elysia';
 import { db } from '../db';
 import { env } from '../env';
 import { listGeoIndex } from '../services/geo';
+import { listCommuneSeoPages } from '../services/geo-seo';
 import { loadArchiveWeeks } from '../services/palmares-archive';
 
 /**
@@ -28,6 +29,9 @@ import { loadArchiveWeeks } from '../services/palmares-archive';
  * il faudra un index de sitemaps — hors périmètre de cette phase.
  */
 const PUBLIC_SHOWCASES_LIMIT = 5000;
+
+/** Limite du protocole sitemap : 50 000 URL par fichier. */
+const SITEMAP_MAX_URLS = 50_000;
 
 const CACHE_CONTROL = 'public, max-age=3600';
 
@@ -215,7 +219,22 @@ export const seoRoutes = (origin: string = env.PUBLIC_ORIGIN) =>
         console.warn('[seo] sitemap sans les pages géographiques', error);
       }
 
+      // Le SEO longue traîne : les communes éligibles (top `SEO_COMMUNE_LIMIT`,
+      // borne portée par `geo-seo.ts`). Un échec de lecture laisse le reste du
+      // plan intact, comme pour les vitrines ou les archives.
+      let communes: SitemapEntry[] = [];
+      try {
+        const rows = await listCommuneSeoPages();
+        communes = rows.map((row) => ({ loc: `${origin}/communes/${row.code}`, lastmod: null }));
+      } catch (error) {
+        console.warn('[seo] sitemap sans les pages communes', error);
+      }
+
       set.headers['Content-Type'] = 'application/xml; charset=utf-8';
       set.headers['Cache-Control'] = CACHE_CONTROL;
-      return renderSitemap([...fixed, ...geo, ...archives, ...showcases]);
+      const entries = [...fixed, ...geo, ...communes, ...archives, ...showcases].slice(
+        0,
+        SITEMAP_MAX_URLS,
+      );
+      return renderSitemap(entries);
     });

@@ -1,16 +1,26 @@
-import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
+import {
+  isFrameUnlocked,
+  type PinnedCard,
+  PROFILE_FRAMES,
+  type ProfileFrameKey,
+  PSEUDO_MAX_LENGTH,
+  pseudoErrorMessage,
+  validatePseudo,
+} from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
-import { type ReactNode, useId, useState } from 'react';
+import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
+import { type ReactNode, useCallback, useId, useMemo, useState } from 'react';
 import { AccountSection, RevealSoundToggle } from '../components/account/account-section';
 import { ReferralSection } from '../components/account/referral-section';
 import { ReleaseNotesSection } from '../components/account/release-notes-section';
 import { SecretsSection } from '../components/account/secrets-section';
 import { Button } from '../components/button';
+import { CollectionFiltersPanel } from '../components/collection/collection-filters';
 import { FormError } from '../components/form-error';
 import { PushOptin } from '../components/push/push-optin';
 import { TextField } from '../components/text-field';
 import { outlineButtonClass } from '../components/ui/button-classes';
+import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { PlayerName } from '../components/ui/player-name';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
@@ -18,10 +28,13 @@ import {
   ACCOUNT_BIO_MAX_LENGTH,
   ACCOUNT_PASSWORD_MIN_LENGTH,
   ACCOUNT_ROOM,
+  PIN_MAX,
 } from '../content/account';
+import { COMMUNE_COEUR } from '../content/commune-coeur';
 import { BADGE_METAL_ORDER, badgeKindLabel, badgeMetalLabel } from '../content/player-profile';
 import { PUSH_ROOM } from '../content/push';
 import {
+  type AccountProfile,
   accountCapabilitiesQueryOptions,
   accountErrorMessageOf,
   accountProfileQueryKey,
@@ -30,9 +43,23 @@ import {
   deleteAccount,
   requestEmailChange,
   saveAccountProfile,
+  setAccountCommuneCoeur,
+  setAccountFrame,
+  setAccountPins,
   updatePseudo,
 } from '../lib/account';
 import type { SessionUser } from '../lib/auth';
+import { type CollectionCard, collectionQueryOptions } from '../lib/collection';
+import {
+  type CollectionFilters,
+  EMPTY_COLLECTION_FILTERS,
+  filterCollectionCards,
+} from '../lib/collection-search';
+import {
+  type CommuneCoeur,
+  communeCoeurErrorMessage,
+  communeCoeurSearchQueryOptions,
+} from '../lib/commune-coeur';
 import { playerProfileErrorMessage, playerProfileQueryOptions } from '../lib/player-profile';
 import { useInvalidateSession, useSessionState } from '../lib/session';
 
@@ -94,10 +121,17 @@ function AccountRoom({ user }: { user: SessionUser }) {
       </header>
 
       <div className="mt-8 space-y-6">
-        <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
+        <IdentitySection
+          currentPseudo={pseudo}
+          title={profileQuery.data?.title ?? null}
+          userId={user.id}
+        />
+        <ProfileSection />
         <EmailSection user={user} />
         <PasswordSection />
-        <ProfileSection />
+        <FrameSection />
+        <PinsSection />
+        <CommuneCoeurSection />
         <AccountSection
           title={ACCOUNT_ROOM.preferences.title}
           description={ACCOUNT_ROOM.preferences.description}
@@ -155,9 +189,11 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
 function IdentitySection({
   currentPseudo,
   title,
+  userId,
 }: {
   currentPseudo: string;
   title: string | null;
+  userId: string;
 }) {
   const [value, setValue] = useState(currentPseudo);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -188,6 +224,12 @@ function IdentitySection({
         label={ACCOUNT_ROOM.identity.currentLabel}
         value={<PlayerName pseudo={currentPseudo} title={title} />}
       />
+
+      {/* La vitrine attend l'identifiant utilisateur, jamais le pseudo ; le
+          lecteur lui-même y accède même si sa vitrine est privée. */}
+      <Link to="/players/$playerId" params={{ playerId: userId }} className={outlineButtonClass}>
+        {ACCOUNT_ROOM.identity.viewProfile}
+      </Link>
 
       <form
         noValidate
@@ -461,6 +503,159 @@ function BadgesSection({ userId }: { userId: string }) {
   );
 }
 
+/** Sélecteur de commune de cœur : recherche référentielle, choix immédiat, retrait. */
+function CommuneCoeurSection() {
+  const query = useQuery(accountProfileQueryOptions());
+
+  return (
+    <AccountSection
+      title={COMMUNE_COEUR.sectionTitle}
+      description={COMMUNE_COEUR.sectionDescription}
+    >
+      {query.isPending ? (
+        <p className="text-sm text-vellum/70">{COMMUNE_COEUR.loading}</p>
+      ) : query.isError ? (
+        <div className="space-y-4">
+          <FormError message={accountErrorMessageOf(query.error)} />
+          <button type="button" className={outlineButtonClass} onClick={() => void query.refetch()}>
+            {ACCOUNT_ROOM.retry}
+          </button>
+        </div>
+      ) : (
+        <CommuneCoeurEditor current={query.data.communeCoeur} />
+      )}
+    </AccountSection>
+  );
+}
+
+function CommuneCoeurEditor({ current }: { current: CommuneCoeur | null }) {
+  const queryClient = useQueryClient();
+  const [searchText, setSearchText] = useState('');
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const searchId = useId();
+  const searchQuery = useQuery(communeCoeurSearchQueryOptions(searchText));
+
+  const mutation = useMutation({
+    mutationFn: (codeInsee: string | null) => setAccountCommuneCoeur(codeInsee),
+    onSuccess: (commune) => {
+      void queryClient.invalidateQueries({ queryKey: accountProfileQueryKey });
+      setSearchText('');
+      setNotice({
+        tone: 'success',
+        message: commune ? COMMUNE_COEUR.success(commune.nom) : COMMUNE_COEUR.removed,
+      });
+    },
+    onError: (error) => {
+      setNotice({ tone: 'error', message: communeCoeurErrorMessage(error) });
+    },
+  });
+
+  const choose = (codeInsee: string) => {
+    setNotice(null);
+    mutation.mutate(codeInsee);
+  };
+
+  return (
+    <div className="space-y-4">
+      <CurrentValue
+        label={COMMUNE_COEUR.currentLabel}
+        value={current ? current.nom : COMMUNE_COEUR.none}
+      />
+
+      <div>
+        <label
+          htmlFor={searchId}
+          className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65"
+        >
+          {COMMUNE_COEUR.searchLabel}
+        </label>
+        <input
+          id={searchId}
+          type="search"
+          value={searchText}
+          placeholder={COMMUNE_COEUR.searchPlaceholder}
+          autoComplete="off"
+          onChange={(event) => setSearchText(event.target.value)}
+          className="mt-1.5 h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-[15px] text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
+        />
+        <p className="mt-1.5 font-mono text-[10px] text-vellum/55">{COMMUNE_COEUR.searchHint}</p>
+
+        {searchText.trim().length >= 2 ? (
+          <div className="mt-2">
+            <CommuneCoeurSearchResults
+              pending={searchQuery.isPending}
+              errored={searchQuery.isError}
+              error={searchQuery.error}
+              items={searchQuery.data ?? []}
+              busy={mutation.isPending}
+              onChoose={choose}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {current ? (
+        <button
+          type="button"
+          className={outlineButtonClass}
+          disabled={mutation.isPending}
+          onClick={() => {
+            setNotice(null);
+            mutation.mutate(null);
+          }}
+        >
+          {COMMUNE_COEUR.remove}
+        </button>
+      ) : null}
+
+      <NoticeLine notice={notice} />
+    </div>
+  );
+}
+
+function CommuneCoeurSearchResults({
+  pending,
+  errored,
+  error,
+  items,
+  busy,
+  onChoose,
+}: {
+  pending: boolean;
+  errored: boolean;
+  error: unknown;
+  items: readonly { readonly codeInsee: string; readonly nom: string }[];
+  busy: boolean;
+  onChoose: (codeInsee: string) => void;
+}) {
+  if (pending) return <p className="text-sm text-vellum/60">{COMMUNE_COEUR.searching}</p>;
+  if (errored) return <FormError message={communeCoeurErrorMessage(error)} />;
+  if (items.length === 0) {
+    return <p className="text-sm text-vellum/60">{COMMUNE_COEUR.searchEmpty}</p>;
+  }
+
+  return (
+    <ul className="max-h-60 space-y-1 overflow-y-auto rounded-[2px] border border-veil bg-cabinet-sunk p-1">
+      {items.map((item) => (
+        <li key={item.codeInsee}>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={COMMUNE_COEUR.choose(item.nom)}
+            onClick={() => onChoose(item.codeInsee)}
+            className="press flex min-h-11 w-full items-center justify-between gap-2 rounded-[2px] px-2 text-left text-[14px] text-vellum hover:bg-cabinet-raised focus-visible:outline-2 focus-visible:outline-brass disabled:opacity-50"
+          >
+            <span className="min-w-0 break-words">{item.nom}</span>
+            <span aria-hidden="true" className="shrink-0 font-mono text-[10px] text-vellum/50">
+              {item.codeInsee}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
   const queryClient = useQueryClient();
   const [value, setValue] = useState(bio ?? '');
@@ -538,6 +733,579 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
         {ACCOUNT_ROOM.profile.submit}
       </Button>
     </form>
+  );
+}
+
+function frameLabelOf(key: ProfileFrameKey | null): string | null {
+  if (key === null) return null;
+  return PROFILE_FRAMES.find((frame) => frame.key === key)?.label ?? key;
+}
+
+/** Le cadre de profil : trois paliers gagnables, seuils visibles, retrait possible. */
+function FrameSection() {
+  const query = useQuery(accountProfileQueryOptions());
+  const cardsQuery = useQuery(collectionQueryOptions);
+
+  return (
+    <AccountSection title={ACCOUNT_ROOM.frame.title} description={ACCOUNT_ROOM.frame.description}>
+      {query.isPending ? (
+        <p className="text-sm text-vellum/70">{ACCOUNT_ROOM.frame.loading}</p>
+      ) : query.isError ? (
+        <div className="space-y-4">
+          <FormError message={accountErrorMessageOf(query.error)} />
+          <button type="button" className={outlineButtonClass} onClick={() => void query.refetch()}>
+            {ACCOUNT_ROOM.retry}
+          </button>
+        </div>
+      ) : (
+        <FrameEditor
+          current={query.data.frame}
+          cards={cardsQuery.data?.items}
+          cardsPending={cardsQuery.isPending}
+          cardsError={cardsQuery.isError}
+          cardsErrorValue={cardsQuery.error}
+          onRetryCards={() => void cardsQuery.refetch()}
+        />
+      )}
+    </AccountSection>
+  );
+}
+
+function FrameEditor({
+  current,
+  cards,
+  cardsPending,
+  cardsError,
+  cardsErrorValue,
+  onRetryCards,
+}: {
+  current: ProfileFrameKey | null;
+  cards: readonly CollectionCard[] | undefined;
+  cardsPending: boolean;
+  cardsError: boolean;
+  cardsErrorValue: unknown;
+  onRetryCards: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const distinctCount = useMemo(() => {
+    if (cards === undefined) return 0;
+    const keys = new Set<string>();
+    for (const card of cards) {
+      keys.add(`${card.category}:${card.refCode}:${card.rarity}`);
+    }
+    return keys.size;
+  }, [cards]);
+
+  const mutation = useMutation({
+    mutationFn: (frame: ProfileFrameKey | null) => setAccountFrame(frame),
+    onSuccess: (frame) => {
+      queryClient.setQueryData<AccountProfile>(accountProfileQueryKey, (old) =>
+        old ? { ...old, frame } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: accountProfileQueryKey });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      setNotice({
+        tone: 'success',
+        message: frame
+          ? ACCOUNT_ROOM.frame.success(frameLabelOf(frame) ?? frame)
+          : ACCOUNT_ROOM.frame.removed,
+      });
+    },
+    onError: (error) => setNotice({ tone: 'error', message: accountErrorMessageOf(error) }),
+  });
+
+  const cardsUnavailable = cardsPending || cardsError;
+  const choose = (value: ProfileFrameKey | null) => {
+    setNotice(null);
+    mutation.mutate(value);
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        {ACCOUNT_ROOM.frame.current(frameLabelOf(current))}
+      </p>
+
+      {cardsPending ? (
+        <p className="text-sm text-vellum/70">{ACCOUNT_ROOM.frame.loadingCards}</p>
+      ) : cardsError ? (
+        <div className="space-y-3">
+          <FormError message={ACCOUNT_ROOM.frame.cardsError} />
+          <p className="text-sm text-vellum/70">{accountErrorMessageOf(cardsErrorValue)}</p>
+          <button type="button" className={outlineButtonClass} onClick={onRetryCards}>
+            {ACCOUNT_ROOM.retry}
+          </button>
+        </div>
+      ) : (
+        <p className="text-sm leading-relaxed text-vellum/65">
+          {ACCOUNT_ROOM.frame.distinctHint(distinctCount)}
+        </p>
+      )}
+
+      <fieldset className="space-y-2">
+        <legend className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+          {ACCOUNT_ROOM.frame.chooseLabel}
+        </legend>
+        <FrameOption
+          frameKey={null}
+          label={ACCOUNT_ROOM.frame.none}
+          threshold={null}
+          checked={current === null}
+          unlocked
+          disabled={mutation.isPending}
+          onSelect={() => choose(null)}
+        />
+        {PROFILE_FRAMES.map((frame) => (
+          <FrameOption
+            key={frame.key}
+            frameKey={frame.key}
+            label={frame.label}
+            threshold={frame.threshold}
+            checked={current === frame.key}
+            unlocked={isFrameUnlocked(frame.key, distinctCount)}
+            disabled={
+              mutation.isPending || cardsUnavailable || !isFrameUnlocked(frame.key, distinctCount)
+            }
+            onSelect={() => choose(frame.key)}
+          />
+        ))}
+      </fieldset>
+
+      <p
+        role="status"
+        aria-live="polite"
+        className="min-h-[16px] font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55"
+      >
+        {mutation.isPending ? ACCOUNT_ROOM.frame.saving : ''}
+      </p>
+      <NoticeLine notice={notice} />
+    </div>
+  );
+}
+
+function FrameOption({
+  frameKey,
+  label,
+  threshold,
+  checked,
+  unlocked,
+  disabled,
+  onSelect,
+}: {
+  frameKey: ProfileFrameKey | null;
+  label: string;
+  threshold: number | null;
+  checked: boolean;
+  unlocked: boolean;
+  disabled: boolean;
+  onSelect: () => void;
+}) {
+  const inputId = useId();
+  const descriptionId = useId();
+  const isFrame = frameKey !== null && threshold !== null;
+
+  return (
+    <label
+      htmlFor={inputId}
+      className={`flex min-h-11 items-start gap-3 rounded-[2px] border p-3 transition-colors duration-150 ${
+        checked ? 'border-brass/70 bg-brass/5' : 'border-veil/70'
+      } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+    >
+      <input
+        id={inputId}
+        type="radio"
+        name="profile-frame"
+        value={frameKey ?? 'NONE'}
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={descriptionId}
+        onChange={onSelect}
+        className="mt-1 h-4 w-4 shrink-0 accent-brass"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          {frameKey !== null ? (
+            <span aria-hidden="true" className="profile-frame-swatch" data-frame={frameKey} />
+          ) : null}
+          <span className="font-display text-[15px] text-vellum">{label}</span>
+          {isFrame ? (
+            <span
+              className={`font-mono text-[9px] uppercase tracking-[0.14em] ${
+                unlocked ? 'text-verdigris' : 'text-vellum/55'
+              }`}
+            >
+              {unlocked ? ACCOUNT_ROOM.frame.unlocked : ACCOUNT_ROOM.frame.locked}
+            </span>
+          ) : null}
+        </span>
+        <span id={descriptionId} className="mt-1 block text-xs leading-relaxed text-vellum/60">
+          {isFrame && threshold !== null
+            ? ACCOUNT_ROOM.frame.threshold(threshold)
+            : ACCOUNT_ROOM.frame.noneHint}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Les cartes épinglées : sélection ordonnée parmi les cartes possédées. */
+function PinsSection() {
+  const query = useQuery(accountProfileQueryOptions());
+
+  return (
+    <AccountSection title={ACCOUNT_ROOM.pins.title} description={ACCOUNT_ROOM.pins.description}>
+      {query.isPending ? (
+        <p className="text-sm text-vellum/70">{ACCOUNT_ROOM.pins.loading}</p>
+      ) : query.isError ? (
+        <div className="space-y-4">
+          <FormError message={accountErrorMessageOf(query.error)} />
+          <button type="button" className={outlineButtonClass} onClick={() => void query.refetch()}>
+            {ACCOUNT_ROOM.retry}
+          </button>
+        </div>
+      ) : (
+        <PinsEditor currentPins={query.data.pins} />
+      )}
+    </AccountSection>
+  );
+}
+
+function PinsEditor({ currentPins }: { currentPins: readonly PinnedCard[] }) {
+  const cardsQuery = useQuery(collectionQueryOptions);
+  const queryClient = useQueryClient();
+  const [filters, setFilters] = useState<CollectionFilters>(EMPTY_COLLECTION_FILTERS);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const changeFilters = useCallback((next: CollectionFilters) => setFilters(next), []);
+
+  const mutation = useMutation({
+    mutationFn: (input: { ids: string[]; successMessage: string }) => {
+      return setAccountPins(input.ids).then((pins) => ({
+        pins,
+        successMessage: input.successMessage,
+      }));
+    },
+    onSuccess: ({ pins, successMessage }) => {
+      queryClient.setQueryData<AccountProfile>(accountProfileQueryKey, (old) =>
+        old ? { ...old, pins } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: accountProfileQueryKey });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      setNotice({ tone: 'success', message: successMessage });
+    },
+    onError: (error) => setNotice({ tone: 'error', message: accountErrorMessageOf(error) }),
+  });
+
+  const available = useMemo(() => {
+    const cards = cardsQuery.data?.items ?? [];
+    const pinned = new Set(currentPins.map((pin) => pin.userCardId));
+    const candidates = cards.filter((card) => !pinned.has(card.id));
+    const matches = filterCollectionCards(candidates, filters);
+    return {
+      total: matches.length,
+      items: matches,
+      availableCount: candidates.length,
+      cardsCount: cards.length,
+    };
+  }, [cardsQuery.data, currentPins, filters]);
+
+  const save = (ids: string[], successMessage: string) => {
+    setNotice(null);
+    mutation.mutate({ ids, successMessage });
+  };
+
+  const move = (index: number, offset: number) => {
+    const nextIndex = index + offset;
+    const current = currentPins[index];
+    const target = currentPins[nextIndex];
+    if (current === undefined || target === undefined) return;
+    const ids = currentPins.map((pin) => pin.userCardId);
+    ids[index] = target.userCardId;
+    ids[nextIndex] = current.userCardId;
+    save(ids, ACCOUNT_ROOM.pins.orderSaved);
+  };
+
+  const removePin = (pin: PinnedCard) => {
+    save(
+      currentPins
+        .filter((candidate) => candidate.userCardId !== pin.userCardId)
+        .map((c) => c.userCardId),
+      ACCOUNT_ROOM.pins.removed,
+    );
+  };
+
+  const addPin = (cardId: string) => {
+    save([...currentPins.map((pin) => pin.userCardId), cardId], ACCOUNT_ROOM.pins.saved);
+  };
+
+  const pinnedFull = currentPins.length >= PIN_MAX;
+
+  return (
+    <div className="space-y-5">
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        {ACCOUNT_ROOM.pins.limit(currentPins.length)}
+      </p>
+
+      {currentPins.length === 0 ? (
+        <p className="rounded-sheet border border-dashed border-veil bg-cabinet-sunk p-4 text-sm leading-relaxed text-vellum/70">
+          {ACCOUNT_ROOM.pins.empty}
+        </p>
+      ) : (
+        <PinnedList
+          pins={currentPins}
+          busy={mutation.isPending}
+          onMove={move}
+          onRemove={removePin}
+        />
+      )}
+
+      <PinCandidateSection
+        cardsCount={available.cardsCount}
+        availableCount={available.availableCount}
+        total={available.total}
+        items={available.items}
+        pending={cardsQuery.isPending}
+        failed={cardsQuery.isError}
+        errorValue={cardsQuery.error}
+        onRetry={() => void cardsQuery.refetch()}
+        filters={filters}
+        onFiltersChange={changeFilters}
+        busy={mutation.isPending}
+        pinnedFull={pinnedFull}
+        onAdd={addPin}
+      />
+
+      <p
+        role="status"
+        aria-live="polite"
+        className="min-h-[16px] font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55"
+      >
+        {mutation.isPending ? ACCOUNT_ROOM.pins.saving : ''}
+      </p>
+      <NoticeLine notice={notice} />
+    </div>
+  );
+}
+
+function PinnedList({
+  pins,
+  busy,
+  onMove,
+  onRemove,
+}: {
+  pins: readonly PinnedCard[];
+  busy: boolean;
+  onMove: (index: number, offset: number) => void;
+  onRemove: (pin: PinnedCard) => void;
+}) {
+  return (
+    <ol aria-label={ACCOUNT_ROOM.pins.listLabel} className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      {pins.map((pin, index) => (
+        <li key={pin.userCardId} className="min-w-0 space-y-2">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            {ACCOUNT_ROOM.pins.position(pin.position)}
+          </p>
+          <Card
+            type={pin.category}
+            rarity={pin.rarity}
+            name={pin.nom}
+            score={pin.score}
+            refCode={pin.refCode}
+            blasonUrl={pin.blasonUrl}
+            blasonCredit={pin.blasonCredit}
+            variant="compact"
+            className="w-full"
+          />
+          <div className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              className={`${outlineButtonClass} min-w-11 px-2`}
+              aria-label={ACCOUNT_ROOM.pins.moveUpAria(pin.nom)}
+              disabled={busy || index === 0}
+              onClick={() => onMove(index, -1)}
+            >
+              <span aria-hidden="true">↑</span>
+            </button>
+            <button
+              type="button"
+              className={`${outlineButtonClass} min-w-11 px-2`}
+              aria-label={ACCOUNT_ROOM.pins.moveDownAria(pin.nom)}
+              disabled={busy || index === pins.length - 1}
+              onClick={() => onMove(index, 1)}
+            >
+              <span aria-hidden="true">↓</span>
+            </button>
+            <button
+              type="button"
+              className={`${outlineButtonClass} px-2`}
+              aria-label={ACCOUNT_ROOM.pins.removeAria(pin.nom)}
+              disabled={busy}
+              onClick={() => onRemove(pin)}
+            >
+              {ACCOUNT_ROOM.pins.remove}
+            </button>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PinCandidateSection({
+  cardsCount,
+  availableCount,
+  total,
+  items,
+  pending,
+  failed,
+  errorValue,
+  onRetry,
+  filters,
+  onFiltersChange,
+  busy,
+  pinnedFull,
+  onAdd,
+}: {
+  cardsCount: number;
+  availableCount: number;
+  total: number;
+  items: readonly CollectionCard[];
+  pending: boolean;
+  failed: boolean;
+  errorValue: unknown;
+  onRetry: () => void;
+  filters: CollectionFilters;
+  onFiltersChange: (next: CollectionFilters) => void;
+  busy: boolean;
+  pinnedFull: boolean;
+  onAdd: (cardId: string) => void;
+}) {
+  if (pending) {
+    return <p className="text-sm text-vellum/70">{ACCOUNT_ROOM.pins.loadingCards}</p>;
+  }
+
+  if (failed) {
+    return (
+      <div className="space-y-3">
+        <FormError message={ACCOUNT_ROOM.pins.cardsError} />
+        <p className="text-sm text-vellum/70">{accountErrorMessageOf(errorValue)}</p>
+        <button type="button" className={outlineButtonClass} onClick={onRetry}>
+          {ACCOUNT_ROOM.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (cardsCount === 0) {
+    return <p className="text-sm text-vellum/65">{ACCOUNT_ROOM.pins.noCards}</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+        {ACCOUNT_ROOM.pins.candidatesTitle}
+      </h3>
+      <CollectionFiltersPanel
+        filters={filters}
+        onChange={(next) => onFiltersChange(next)}
+        searchId="account-pins-filter-search"
+      />
+      <PinCandidateOutcome
+        availableCount={availableCount}
+        total={total}
+        items={items}
+        busy={busy}
+        pinnedFull={pinnedFull}
+        onAdd={onAdd}
+        onResetFilters={() => onFiltersChange(EMPTY_COLLECTION_FILTERS)}
+      />
+    </div>
+  );
+}
+
+function PinCandidateOutcome({
+  availableCount,
+  total,
+  items,
+  busy,
+  pinnedFull,
+  onAdd,
+  onResetFilters,
+}: {
+  availableCount: number;
+  total: number;
+  items: readonly CollectionCard[];
+  busy: boolean;
+  pinnedFull: boolean;
+  onAdd: (cardId: string) => void;
+  onResetFilters: () => void;
+}) {
+  if (availableCount === 0) {
+    return <p className="text-sm text-vellum/65">{ACCOUNT_ROOM.pins.allPinned}</p>;
+  }
+
+  if (total === 0) {
+    return (
+      <div className="border-y border-veil px-4 py-10 text-center">
+        <p className="font-display text-lg italic text-vellum/60">
+          {ACCOUNT_ROOM.pins.filteredEmptyTitle}
+        </p>
+        <p className="mt-2 font-display text-base italic text-vellum/60">
+          {ACCOUNT_ROOM.pins.filteredEmptyDescription}
+        </p>
+        <button type="button" onClick={onResetFilters} className={`mt-5 ${outlineButtonClass}`}>
+          {ACCOUNT_ROOM.pins.resetFilters}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {pinnedFull ? (
+        <p className="rounded-[2px] border border-brass/40 bg-cabinet-sunk/60 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-brass">
+          {ACCOUNT_ROOM.pins.maxReached}
+        </p>
+      ) : null}
+      <p
+        aria-live="polite"
+        className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55"
+      >
+        {ACCOUNT_ROOM.pins.results(total)}
+      </p>
+      <ul
+        aria-label={ACCOUNT_ROOM.pins.candidatesListLabel}
+        className="grid max-h-[32rem] grid-cols-2 gap-3 overflow-y-auto rounded-sheet border border-veil bg-cabinet-sunk p-3 md:max-h-[36rem] md:grid-cols-5"
+      >
+        {items.map((card) => (
+          <li key={card.id} className="flex min-w-0 flex-col gap-2">
+            <Card
+              type={card.category}
+              rarity={card.rarity}
+              name={card.nom}
+              score={card.score}
+              refCode={card.refCode}
+              blasonUrl={card.blasonUrl}
+              blasonCredit={card.blasonCredit}
+              locked={card.locked}
+              variant="compact"
+              source={card.source}
+              badge={card.badge}
+              className="w-full"
+            />
+            <button
+              type="button"
+              className={`${outlineButtonClass} w-full px-2`}
+              aria-label={ACCOUNT_ROOM.pins.addAria(card.nom)}
+              disabled={busy || pinnedFull}
+              onClick={() => onAdd(card.id)}
+            >
+              {ACCOUNT_ROOM.pins.add}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

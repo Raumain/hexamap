@@ -329,14 +329,58 @@ describe('Pages géographiques §C — un département et ses voisins', () => {
   });
 });
 
+describe('Pages géographiques §C — une commune publique', () => {
+  it('rend une commune sans session : département, région et barème', async () => {
+    const response = await request('/api/v1/geo/communes/98102');
+    expect(response.status).toBe(200);
+
+    const body = (await response.json()) as {
+      code: string;
+      nom: string;
+      population: number;
+      rarity: string;
+      score: number;
+      codeDepartement: string;
+      nomDepartement: string;
+      codeRegion: string;
+      nomRegion: string;
+      chronique: unknown;
+    };
+
+    expect(body.code).toBe('98102');
+    expect(body.nom).toBe('Grande Commune');
+    expect(body.population).toBe(300_000);
+    expect(body.rarity).toBe('MYTHIQUE');
+    expect(body.score).toBe(3_500);
+    expect(body.codeDepartement).toBe(DEPARTEMENT);
+    expect(body.nomDepartement).toBe('Département Spec Géo');
+    expect(body.codeRegion).toBe(REGION);
+    expect(body.nomRegion).toBe('Région Spec Géo');
+    expect(body.chronique).toBeNull();
+  });
+
+  it('une commune inconnue répond 404 COMMUNE_NOT_FOUND', async () => {
+    const response = await request('/api/v1/geo/communes/99999');
+    expect(response.status).toBe(404);
+    const body = (await response.json()) as { code: string };
+    expect(body.code).toBe('COMMUNE_NOT_FOUND');
+  });
+
+  it('un code de commune mal formé est refusé par le schéma', async () => {
+    const response = await request('/api/v1/geo/communes/abc');
+    expect(response.status).toBe(422);
+  });
+});
+
 describe('Pages géographiques §C — le sitemap annonce les pages', () => {
-  it('liste la région et son département', async () => {
+  it('liste la région, son département et ses communes', async () => {
     const response = await request('/sitemap.xml');
     expect(response.status).toBe(200);
     const body = await response.text();
 
     expect(body).toContain(`/regions/${REGION}</loc>`);
     expect(body).toContain(`/departements/${DEPARTEMENT}</loc>`);
+    expect(body).toContain('/communes/98101</loc>');
     // Pas de `lastmod` inventé sur une page géographique.
     expect(body).not.toMatch(new RegExp(`/regions/${REGION}</loc><lastmod>`));
   });

@@ -44,6 +44,9 @@ import * as duplicateMelt from '../migrations/0041_duplicate_melt';
 import * as monuments from '../migrations/0042_monuments';
 import * as p1SchemaCatchup from '../migrations/0043_p1_schema_catchup';
 import * as monumentsCollection from '../migrations/0044_monuments_collection';
+import * as passport from '../migrations/0045_passport';
+import * as albumsVitrine from '../migrations/0046_albums_vitrine';
+import * as retraitCarnetAlbums from '../migrations/0047_retrait_carnet_albums';
 import type { Database } from './schema';
 
 /**
@@ -97,6 +100,9 @@ const migrations: Record<string, Migration> = {
   '0042_monuments': monuments,
   '0043_p1_schema_catchup': p1SchemaCatchup,
   '0044_monuments_collection': monumentsCollection,
+  '0045_passport': passport,
+  '0046_albums_vitrine': albumsVitrine,
+  '0047_retrait_carnet_albums': retraitCarnetAlbums,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

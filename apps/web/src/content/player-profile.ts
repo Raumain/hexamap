@@ -8,13 +8,12 @@ export const PLAYER_PROFILE = {
   loading: 'Chargement de la vitrine…',
   loadingSession: SESSION.loading,
   retry: 'Réessayer',
+  identityCardLabel: 'Carte d’identité',
   memberSinceLabel: 'Membre depuis',
   cardsLabel: 'Planches',
   completenessTitle: 'Complétude',
   bestTableauTitle: 'Meilleur tableau',
   bestTableauEmpty: 'Aucun tableau composé.',
-  medalsTitle: 'Médailles',
-  medalsEmpty: 'Aucune médaille obtenue.',
   badgesTitle: 'Badges de concours',
   badgesEmpty: 'Aucun badge de concours.',
   listingsLabel: 'Annonces ouvertes',
@@ -28,6 +27,10 @@ export const PLAYER_PROFILE = {
   pts: 'pts',
   bestTableauCardsLabel: 'Les quatre planches',
   bestTableauSlotEmpty: 'Emplacement vide',
+  cardsOwnedLabel: 'Cartes possédées',
+  goldBadgesLabel: 'Badges d’or',
+  pinnedCardsTitle: 'Cartes épinglées',
+  pinnedCardsAriaLabel: 'Cartes épinglées sur la vitrine',
 } as const;
 
 export function bestTableauLinksLabel(links: number): string {
@@ -41,6 +44,11 @@ export const BADGE_METAL_ORDER: readonly PalmaresBadgeKey[] = ['OR', 'ARGENT', '
 /** Le nom du métal, écrit : un badge ne se lit jamais à la couleur seule. */
 export function badgeMetalLabel(key: PalmaresBadgeKey): string {
   return PALMARES_BADGE_LABELS[key];
+}
+
+/** Nombre de badges de concours du plus haut métal : même clé que `BADGE_METAL_ORDER`. */
+export function goldBadgeCount(badges: readonly { key: PalmaresBadgeKey }[]): number {
+  return badges.filter((badge) => badge.key === 'OR').length;
 }
 
 export function badgeKindLabel(kind: PalmaresPeriodKind): string {

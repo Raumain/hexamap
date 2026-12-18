@@ -6,6 +6,7 @@ import { useSessionState } from '../../lib/session';
 import { ReleaseNotesGate } from '../release-notes/release-notes-gate';
 import { BottomTabBar } from './bottom-tab-bar';
 import { HexSeal } from './hex-seal';
+import { InstallPrompt } from './install-prompt';
 import { isRulesPath, RULES_NAV, salonForPath } from './nav-items';
 import { NotificationBell } from './notification-bell';
 import { PwaUpdatePrompt } from './pwa-update-prompt';
@@ -115,6 +116,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <>
         {children}
+        <InstallPrompt pathname={pathname} />
         <PwaUpdatePrompt />
       </>
     );
@@ -161,6 +163,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <BottomTabBar />
       <ReleaseNotesGate />
+      <InstallPrompt pathname={pathname} />
       <PwaUpdatePrompt />
     </div>
   );

@@ -36,6 +36,19 @@ interface PlayerBody {
   displayName: string;
   memberSince: string;
   bio: string | null;
+  communeCoeur: { codeInsee: string; nom: string } | null;
+  pins: Array<{
+    position: number;
+    userCardId: string;
+    category: string;
+    refCode: string;
+    rarity: string;
+    nom: string;
+    score: number;
+    blasonUrl: string | null;
+    blasonCredit: string | null;
+  }>;
+  frame: string | null;
   cardsOwned: number;
   completeness: CompletenessRow[];
   bestTableau: {
@@ -261,6 +274,9 @@ describe('Profil §2.9 — la vitrine publique', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { player: PlayerBody };
     expect(body.player.id).toBe(owner.userId);
+    expect(body.player.communeCoeur).toBeNull();
+    expect(body.player.pins).toEqual([]);
+    expect(body.player.frame).toBeNull();
 
     const keys = collectKeys(body);
     for (const forbidden of FORBIDDEN_KEYS) {
@@ -290,6 +306,103 @@ describe('Profil §2.9 — la vitrine publique', () => {
 
     const self = await authFetch(`/api/v1/players/${owner.userId}`, {}, owner.cookie);
     expect(self.status).toBe(200);
+  });
+
+  it('Profil §2.9 — les épingles exposent score et blason sur /profile et la vitrine', async () => {
+    const owner = await signUp();
+    const viewer = await signUp();
+
+    const regionCard = await insertCard(owner.userId, 'REGION', `${prefix}-R1`, 'RARE', 750);
+    const communeCard = await insertCard(owner.userId, 'COMMUNE', `${prefix}-C1`, 'EPIQUE', 1100);
+    const rueCard = await insertCard(owner.userId, 'RUE', odonymeId, 'RARE', 800);
+
+    const put = await authFetch(
+      '/api/v1/profile/pins',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ userCardIds: [regionCard, communeCard, rueCard] }),
+      },
+      owner.cookie,
+    );
+    expect(put.status).toBe(200);
+    const pins = ((await put.json()) as { pins: PlayerBody['pins'] }).pins;
+    expect(pins).toEqual([
+      {
+        position: 1,
+        userCardId: regionCard,
+        category: 'REGION',
+        refCode: `${prefix}-R1`,
+        rarity: 'RARE',
+        nom: 'Région Spécimen',
+        score: 750,
+        blasonUrl: '/blasons/regions/x.svg',
+        blasonCredit: 'CC0 · Spec · Wikimedia Commons',
+      },
+      {
+        position: 2,
+        userCardId: communeCard,
+        category: 'COMMUNE',
+        refCode: `${prefix}-C1`,
+        rarity: 'EPIQUE',
+        nom: 'Commune Spécimen',
+        score: 1100,
+        // Sans blason, `blasonOf` replie sur le contour géographique.
+        blasonUrl: '/blasons/contours/communes/x.svg',
+        blasonCredit: null,
+      },
+      {
+        position: 3,
+        userCardId: rueCard,
+        category: 'RUE',
+        refCode: odonymeId,
+        rarity: 'RARE',
+        nom: 'Rue Spécimen',
+        score: 800,
+        blasonUrl: null,
+        blasonCredit: null,
+      },
+    ]);
+    expect(Object.keys(pins[0] as (typeof pins)[number]).sort()).toEqual([
+      'blasonCredit',
+      'blasonUrl',
+      'category',
+      'nom',
+      'position',
+      'rarity',
+      'refCode',
+      'score',
+      'userCardId',
+    ]);
+
+    const profileRes = await authFetch('/api/v1/profile', {}, owner.cookie);
+    expect(profileRes.status).toBe(200);
+    const profileBody = (await profileRes.json()) as { profile: { pins: PlayerBody['pins'] } };
+    expect(profileBody.profile.pins).toEqual(pins);
+
+    const publicRes = await authFetch(`/api/v1/players/${owner.userId}`, {}, viewer.cookie);
+    expect(publicRes.status).toBe(200);
+    const publicBody = (await publicRes.json()) as { player: PlayerBody };
+    expect(publicBody.player.pins).toEqual(pins);
+
+    const hide = await authFetch(
+      '/api/v1/profile',
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ profilePublic: false }),
+      },
+      owner.cookie,
+    );
+    expect(hide.status).toBe(200);
+    const hidden = await authFetch(`/api/v1/players/${owner.userId}`, {}, viewer.cookie);
+    expect(hidden.status).toBe(404);
+    const hiddenText = await hidden.text();
+    expect(JSON.parse(hiddenText)).toEqual({
+      code: 'PLAYER_NOT_FOUND',
+      message: "Ce joueur n'a pas de vitrine publique.",
+    });
+    expect(hiddenText).not.toContain('pins');
   });
 
   it('Profil §2.9 — la complétude par catégorie est exacte', async () => {

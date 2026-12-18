@@ -1,9 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { COMMUNE_COEUR } from '../../../apps/web/src/content/commune-coeur';
+import { PLAYER_PROFILE } from '../../../apps/web/src/content/player-profile';
 import {
   clearVitrineTableaux,
   ensureVitrineTableaux,
+  VITRINE_ACHIEVEMENT_KEY,
+  VITRINE_BADGE_DISPLAY_LABEL,
   type VitrineFixture,
 } from '../fixtures/vitrine-fixture';
+import { readAccountFixture } from './fixtures/auth';
 
 // La Vitrine publique rendait un score, jamais ses planches : `bestTableau`
 // n'exposait qu'un total, et les quatre cartes qui le composent étaient jetées
@@ -80,6 +85,110 @@ test('vitrine — les quatre planches du meilleur tableau sont visibles', async 
   await expect(page.getByText('Emplacement vide')).toHaveCount(0);
 });
 
+test('vitrine — l’en-tête est une carte d’identité soignée et accessible', async ({ page }) => {
+  await page.goto(`/players/${fixture.primaryUserId}`);
+
+  const identityCard = page.getByRole('group', { name: PLAYER_PROFILE.identityCardLabel });
+  await expect(identityCard, 'La carte d’identité doit être nommée par son rôle.').toBeVisible();
+  await expect(page.locator('[data-profile-card]')).toHaveCount(1);
+  await expect(identityCard).toHaveClass(/profile-card/);
+
+  // Le pseudo vit dans un seul h1, dans la carte.
+  await expect(identityCard.locator('h1')).toHaveCount(1);
+  await expect(identityCard.getByRole('heading', { level: 1 })).toHaveText(
+    readAccountFixture().pseudo,
+  );
+
+  // Monogramme décoratif : présent mais invisible aux technologies d'assistance.
+  const crest = identityCard.locator('.profile-card-crest');
+  await expect(crest).toHaveAttribute('aria-hidden', 'true');
+  await expect(crest).toHaveText(readAccountFixture().pseudo.charAt(0).toUpperCase());
+
+  await expect(identityCard).toContainText(PLAYER_PROFILE.memberSinceLabel);
+  await expect(identityCard.locator('.brass-rule')).toHaveCount(1);
+
+  // La biographie, quand le joueur en porte une, vit dans la carte d'identité :
+  // aucune copie n'existe hors de la carte.
+  const bioInCard = identityCard.locator('.profile-card-bio');
+  await expect(page.locator('.profile-card-bio')).toHaveCount(await bioInCard.count());
+  expect(await bioInCard.count()).toBeLessThanOrEqual(1);
+  if ((await bioInCard.count()) === 1) {
+    await expect(bioInCard).toBeVisible();
+  }
+
+  // La carte ne nomme plus le cadre : le `<dl>` porte des statistiques utiles,
+  // et le cadre éventuel reste purement visuel via `.profile-frame[data-frame]`.
+  await expect(identityCard.getByText('Cadre', { exact: true })).toHaveCount(0);
+  await expect(identityCard.getByText('Cuivre', { exact: true })).toHaveCount(0);
+
+  // Les statistiques sont celles du serveur : cartes possédées et badges d'or.
+  const stats = identityCard.locator('dl');
+  const cardsTile = stats.locator('div').filter({ hasText: PLAYER_PROFILE.cardsOwnedLabel });
+  const goldTile = stats.locator('div').filter({ hasText: PLAYER_PROFILE.goldBadgesLabel });
+  await expect(cardsTile.locator('dt')).toHaveText(PLAYER_PROFILE.cardsOwnedLabel);
+  await expect(cardsTile.locator('dd')).toHaveText(
+    new Intl.NumberFormat('fr-FR').format(fixture.primaryCardsOwned),
+  );
+  await expect(goldTile.locator('dt')).toHaveText(PLAYER_PROFILE.goldBadgesLabel);
+  await expect(goldTile.locator('dd')).toHaveText(
+    new Intl.NumberFormat('fr-FR').format(fixture.primaryGoldBadges),
+  );
+  // Le compte de la fixture n'a pas de commune de cœur : la tuile reste absente.
+  await expect(identityCard.getByText(COMMUNE_COEUR.vitrineLabel, { exact: true })).toHaveCount(0);
+
+  // La carte n'est ni une planche exposée ni un emplacement de tableau.
+  const insideForbidden = await identityCard.evaluate(
+    (element) => element.closest('article.exhibit') !== null || element.closest('ol') !== null,
+  );
+  expect(insideForbidden, 'La carte d’identité reste hors article.exhibit et hors ol.').toBe(false);
+
+  // Le reste de la vitrine n'est pas déplacé : le meilleur tableau garde ses quatre positions.
+  await expect(bestTableauSection(page).locator('ol > li')).toHaveCount(4);
+  await expect(page.getByRole('heading', { name: 'Médailles', exact: true })).toHaveCount(0);
+});
+
+test('vitrine — la section Médailles a disparu, les badges de concours restent', async ({
+  page,
+}) => {
+  await page.goto(`/players/${fixture.primaryUserId}`);
+
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+
+  // La liste de clés techniques (`achievements`) n'a plus de feuille ni de titre
+  // vide : le compte pourtant porteur d'une médaille semée ne montre rien d'elle.
+  await expect(
+    page.getByRole('heading', { name: 'Médailles', exact: true }),
+    'La feuille « Médailles » ne doit plus être montée.',
+  ).toHaveCount(0);
+  await expect(page.getByText('Aucune médaille obtenue.')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(VITRINE_ACHIEVEMENT_KEY);
+
+  // La description SEO ne promet plus de médailles.
+  const description = page.locator('meta[name="description"]');
+  await expect(description).toHaveAttribute('content', /cartes et tableaux/);
+  await expect(description).not.toHaveAttribute('content', /médailles/i);
+
+  // Les badges de concours gardent leur feuille et leurs libellés français.
+  const badges = page
+    .locator('section', {
+      has: page.getByRole('heading', { name: 'Badges de concours', exact: true }),
+    })
+    .last();
+  await expect(badges, 'La feuille « Badges de concours » doit rester montée.').toBeVisible();
+  await expect(badges.locator('[data-metal]').first()).toHaveAttribute(
+    'aria-label',
+    `Or — ${VITRINE_BADGE_DISPLAY_LABEL}`,
+  );
+  await expect(
+    badges.getByText(`Or · ${VITRINE_BADGE_DISPLAY_LABEL}`, { exact: true }),
+  ).toBeVisible();
+
+  // Le meilleur tableau garde ses quatre emplacements.
+  const section = bestTableauSection(page);
+  await expect(section).toBeVisible();
+  await expect(section.locator('ol > li')).toHaveCount(4);
+});
+
 test('vitrine — un tableau troué montre un emplacement vide', async ({ page }) => {
   await page.goto(`/players/${fixture.secondUserId}`);
 
@@ -110,6 +219,18 @@ test('vitrine — un tableau troué montre un emplacement vide', async ({ page }
 
   // Le repli sur l'état vide serait un mensonge : le joueur a bien un tableau.
   await expect(page.getByText('Aucun tableau composé.')).toHaveCount(0);
+
+  // Sans médaille ni badge semés sur ce compte, aucun titre « Médailles » vide
+  // n'apparaît et la feuille des badges garde son état vide honnête.
+  await expect(page.getByRole('heading', { name: 'Médailles', exact: true })).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(VITRINE_ACHIEVEMENT_KEY);
+  const badges = page
+    .locator('section', {
+      has: page.getByRole('heading', { name: 'Badges de concours', exact: true }),
+    })
+    .last();
+  await expect(badges).toBeVisible();
+  await expect(badges.getByText('Aucun badge de concours.', { exact: true })).toBeVisible();
 });
 
 test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', async ({ page }) => {
@@ -151,4 +272,124 @@ test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', 
     body: await page.screenshot(),
     contentType: 'image/png',
   });
+});
+
+test('vitrine — la carte d’identité s’empile et aligne ses blocs à 320 et 390 px', async ({
+  page,
+}) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/players/${fixture.primaryUserId}`);
+
+    const identityCard = page.getByRole('group', { name: PLAYER_PROFILE.identityCardLabel });
+    await expect(identityCard).toBeVisible();
+
+    const crest = identityCard.locator('.profile-card-crest');
+    const heading = identityCard.getByRole('heading', { level: 1 });
+    const memberSince = identityCard.locator('p').first();
+    const stats = identityCard.locator('dl');
+    const rule = identityCard.locator('.brass-rule');
+    await expect(heading).toBeVisible();
+    await expect(memberSince).toContainText(PLAYER_PROFILE.memberSinceLabel);
+    await expect(stats).toBeVisible();
+
+    const crestBox = await crest.boundingBox();
+    const headingBox = await heading.boundingBox();
+    const memberSinceBox = await memberSince.boundingBox();
+    const statsBox = await stats.boundingBox();
+    const ruleBox = await rule.boundingBox();
+    expect(crestBox, 'Monogramme mesurable').not.toBeNull();
+    expect(headingBox, 'Nom mesurable').not.toBeNull();
+    expect(memberSinceBox, 'Ancienneté mesurable').not.toBeNull();
+    expect(statsBox, 'Statistiques mesurables').not.toBeNull();
+    expect(ruleBox, 'Liseré mesurable').not.toBeNull();
+    if (!crestBox || !headingBox || !memberSinceBox || !statsBox || !ruleBox) return;
+
+    // Empilé : le bloc d'identité commence sous le monogramme, sans colonne vide
+    // à sa droite sur toute la hauteur de la carte.
+    expect(
+      crestBox.y + crestBox.height,
+      `À ${width} px, le contenu doit commencer sous le monogramme.`,
+    ).toBeLessThanOrEqual(headingBox.y + 1);
+
+    // Même axe gauche pour le nom, « Membre depuis » et les statistiques.
+    expect(
+      Math.abs(headingBox.x - memberSinceBox.x),
+      `À ${width} px, « Membre depuis » partage le bord gauche du nom.`,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(statsBox.x - headingBox.x),
+      `À ${width} px, les statistiques partagent le bord gauche du nom.`,
+    ).toBeLessThanOrEqual(1);
+
+    // Le liseré compense de 9 px le débordement de son fleuron gauche : son bord
+    // visible (bord de la boîte moins le fleuron) tombe sur l'axe du nom.
+    const fleuronLeft = await rule.evaluate(
+      (element) => getComputedStyle(element, '::before').left,
+    );
+    expect(fleuronLeft).toBe('-9px');
+    expect(
+      Math.abs(ruleBox.x - 9 - headingBox.x),
+      `À ${width} px, le fleuron gauche du liseré s'aligne sur le nom.`,
+    ).toBeLessThanOrEqual(1);
+
+    // Quand le joueur porte une bio, elle occupe l'espace à droite du monogramme
+    // et le bloc identité reste dessous.
+    const bio = identityCard.locator('.profile-card-bio');
+    if ((await bio.count()) > 0) {
+      const bioBox = await bio.boundingBox();
+      expect(bioBox, `Bio mesurable à ${width} px`).not.toBeNull();
+      if (bioBox) {
+        expect(
+          bioBox.x,
+          `À ${width} px, la bio commence à droite du monogramme.`,
+        ).toBeGreaterThanOrEqual(crestBox.x + crestBox.width - 1);
+        expect(
+          bioBox.y + bioBox.height,
+          `À ${width} px, la bio passe avant le bloc identité.`,
+        ).toBeLessThanOrEqual(headingBox.y + 1);
+      }
+    }
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(
+      overflow.scrollWidth,
+      `À ${width} px, aucun débordement horizontal.`,
+    ).toBeLessThanOrEqual(overflow.innerWidth);
+  }
+
+  // Desktop : la composition repasse en ligne, monogramme à gauche du nom.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/players/${fixture.primaryUserId}`);
+  const identityCard = page.getByRole('group', { name: PLAYER_PROFILE.identityCardLabel });
+  await expect(identityCard).toBeVisible();
+  const crestBox = await identityCard.locator('.profile-card-crest').boundingBox();
+  const headingBox = await identityCard.getByRole('heading', { level: 1 }).boundingBox();
+  expect(crestBox, 'Monogramme mesurable en desktop').not.toBeNull();
+  expect(headingBox, 'Nom mesurable en desktop').not.toBeNull();
+  if (!crestBox || !headingBox) return;
+  expect(
+    crestBox.x + crestBox.width,
+    'En desktop, le nom reste à droite du monogramme.',
+  ).toBeLessThanOrEqual(headingBox.x + 1);
+
+  // En desktop, une bio éventuelle se glisse sous l'identité, sur l'axe gauche
+  // du nom, dans la colonne de droite.
+  const desktopBio = identityCard.locator('.profile-card-bio');
+  if ((await desktopBio.count()) > 0) {
+    const bioBox = await desktopBio.boundingBox();
+    expect(bioBox, 'Bio mesurable en desktop').not.toBeNull();
+    if (bioBox) {
+      expect(
+        Math.abs(bioBox.x - headingBox.x),
+        'En desktop, la bio partage l’axe gauche du nom.',
+      ).toBeLessThanOrEqual(1);
+      expect(bioBox.y, 'En desktop, la bio passe sous le nom.').toBeGreaterThanOrEqual(
+        headingBox.y,
+      );
+    }
+  }
 });
