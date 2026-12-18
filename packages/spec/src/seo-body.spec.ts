@@ -11,12 +11,19 @@ import {
 } from '@hexamap/api/lib/seo-body';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
+  departementSeoBody,
+  GEO_STATS_TITLE,
+  geoStatsSentence,
   RARITY,
   RARITY_LABELS,
   RARITY_WEIGHTS,
+  regionSeoBody,
   renderSeoBody,
   staticSeoBody,
 } from '@hexamap/shared';
+import { DECOUVERTE } from '../../../apps/web/src/content/decouverte';
+import { GEO } from '../../../apps/web/src/content/geo';
+import { REGLES } from '../../../apps/web/src/content/regles';
 
 // Même montage que `static.spec.ts` : l'application est construite une fois
 // pour toute la suite, sur les fixtures `web-dist` d'un build Vite minimal.
@@ -56,12 +63,77 @@ describe('SEO — corps de page composé par le serveur', () => {
   });
 
   it('sert un corps et un seul <h1> sur chaque page publique de la phase 1', async () => {
-    for (const path of ['/', '/rarete', '/mentions-legales', '/confidentialite', '/register']) {
+    for (const path of [
+      '/',
+      '/decouverte',
+      '/regles',
+      '/rarete',
+      '/mentions-legales',
+      '/confidentialite',
+      '/register',
+    ]) {
       const body = await (await request(path)).text();
 
       expect(body, path).toContain('<main data-seo-body>');
       expect(h1Count(body), path).toBe(1);
     }
+  });
+
+  it('reprend sur /regles les textes visibles de content/regles.ts', () => {
+    const model = staticSeoBody('/regles');
+    if (model === null) throw new Error('/regles doit porter un corps prérendu');
+
+    expect(model.h1).toBe(REGLES.title);
+    expect(model.chapeau).toBe(REGLES.subtitle);
+    expect(
+      model.sections.map((section) => ({
+        title: section.title,
+        paragraphs: section.paragraphs ?? [],
+        items: section.items ?? [],
+      })),
+    ).toEqual(
+      REGLES.sections.map((section) => ({
+        title: section.title,
+        paragraphs: [...section.paragraphs],
+        items: 'items' in section ? [...section.items] : [],
+      })),
+    );
+
+    const rendered = renderSeoBody(model);
+    expect(rendered).toContain(REGLES.title);
+    expect(rendered).toContain('16 cases');
+    expect(rendered).toContain('|L1 - L2| + |C1 - C2|');
+    expect(rendered).toContain('×5,0');
+    expect(rendered).toContain('L’Atelier : la fonte des doublons');
+    expect(rendered).toContain('quelle que soit sa catégorie');
+    expect(rendered).toContain('On ne fond que jusqu’à Légendaire');
+    expect(rendered).toContain('round(20 × log₁₀(max(P, 10)))');
+    expect(rendered).not.toContain('médailles, Palmarès');
+  });
+
+  it('reprend sur /decouverte les textes visibles de content/decouverte.ts', () => {
+    // `entryHighlights` est rendu sur `/decouverte` (`DiscoveryHighlights`) :
+    // le corps servi décrit exactement ce que la page affiche.
+    const model = staticSeoBody('/decouverte');
+    if (model === null) throw new Error('/decouverte doit porter un corps prérendu');
+
+    expect(model.h1).toBe(DECOUVERTE.title);
+    expect(model.chapeau).toBe(DECOUVERTE.intro);
+    expect(
+      model.sections.map((section) => ({
+        title: section.title,
+        paragraphs: section.paragraphs ?? [],
+      })),
+    ).toEqual(
+      DECOUVERTE.entryHighlights.map((highlight) => ({
+        title: highlight.title,
+        paragraphs: [highlight.body],
+      })),
+    );
+
+    const rendered = renderSeoBody(model);
+    expect(rendered).toContain(DECOUVERTE.title);
+    expect(rendered).toContain('Deux tickets d’essai à gratter');
   });
 
   it('laisse le <head> intact : titre, description et canonique', async () => {
@@ -138,6 +210,10 @@ describe('SEO — corps de page composé par le serveur', () => {
     expect(rendered).not.toContain('ISO');
     expect(rendered).toContain('1 h du matin');
     expect(rendered).toContain('par mois calendaire');
+    // Les charges bonus ne viennent pas des médailles (qui ne versent que des
+    // écus) : la phrase de `/` et celle du guide nomment les vraies sources.
+    expect(rendered).toContain('cadeau d’accueil');
+    expect(rendered).not.toContain('médailles, palmarès');
   });
 
   // Source : `packages/shared/src/rarity.ts` (`RARITY_WEIGHTS`). Les six poids
@@ -537,5 +613,131 @@ describe('SEO — pages géographiques (phase 2)', () => {
     const body = await (await request('/departements/75')).text();
 
     expect(Buffer.byteLength(body, 'utf8')).toBeLessThan(60 * 1024);
+  });
+});
+
+describe('SEO — statistiques de découverte des pages géographiques', () => {
+  it('partage le titre et la phrase entre le corps prérendu et le web', () => {
+    expect(GEO.statsTitle).toBe(GEO_STATS_TITLE);
+    expect(geoStatsSentence({ players: 123, communesDiscovered: 45 }, 300, 'departement')).toBe(
+      'Déjà 123 joueurs ont découvert 45 des 300 communes de ce département.',
+    );
+    expect(geoStatsSentence({ players: 1, communesDiscovered: 1 }, 1, 'departement')).toBe(
+      'Déjà 1 joueur a découvert l’unique commune de ce département.',
+    );
+    expect(geoStatsSentence({ players: 0, communesDiscovered: 0 }, 2, 'region')).toBe(
+      'Aucun joueur n’a encore découvert de commune de cette région.',
+    );
+    expect(geoStatsSentence({ players: 1, communesDiscovered: 2 }, 5, 'region')).toBe(
+      'Déjà 1 joueur a découvert 2 des 5 communes de cette région.',
+    );
+  });
+
+  it('formate les milliers en fr-FR et accorde le singulier', () => {
+    const format = new Intl.NumberFormat('fr-FR');
+    const rendered = renderSeoBody(
+      regionSeoBody({
+        code: '84',
+        nom: 'Auvergne-Rhône-Alpes',
+        departments: [],
+        communes: 5_000,
+        topCommunes: [],
+        stats: { players: 1_234, communesDiscovered: 1_234 },
+      }),
+    );
+
+    expect(rendered).toContain(
+      `Déjà ${format.format(1_234)} joueurs ont découvert ${format.format(1_234)} des ${format.format(5_000)} communes de cette région.`,
+    );
+    expect(geoStatsSentence({ players: 1, communesDiscovered: 2 }, 5, 'departement')).toBe(
+      'Déjà 1 joueur a découvert 2 des 5 communes de ce département.',
+    );
+  });
+
+  it('ajoute la phrase stats aux corps région et département', () => {
+    const region = renderSeoBody(
+      regionSeoBody({
+        code: '84',
+        nom: 'Auvergne-Rhône-Alpes',
+        departments: [{ code: '69', nom: 'Rhône', communes: 2 }],
+        communes: 2,
+        topCommunes: [],
+        stats: { players: 123, communesDiscovered: 2 },
+      }),
+    );
+    const departement = renderSeoBody(
+      departementSeoBody({
+        code: '69',
+        nom: 'Rhône',
+        communes: 2,
+        region: { code: '84', nom: 'Auvergne-Rhône-Alpes' },
+        topCommunes: [],
+        neighbours: [],
+        stats: { players: 1, communesDiscovered: 1 },
+      }),
+    );
+
+    expect(region).toContain(GEO_STATS_TITLE);
+    expect(region).toContain('Déjà 123 joueurs ont découvert 2 des 2 communes de cette région.');
+    expect(departement).toContain(GEO_STATS_TITLE);
+    expect(departement).toContain('Déjà 1 joueur a découvert 1 des 2 communes de ce département.');
+    expect(h1Count(region)).toBe(1);
+    expect(h1Count(departement)).toBe(1);
+  });
+
+  it('n’ajoute aucune phrase quand stats est null ou absent', () => {
+    for (const stats of [null, undefined]) {
+      const region = renderSeoBody(
+        regionSeoBody({
+          code: '84',
+          nom: 'Auvergne-Rhône-Alpes',
+          departments: [],
+          communes: 0,
+          topCommunes: [],
+          stats,
+        }),
+      );
+      const departement = renderSeoBody(
+        departementSeoBody({
+          code: '69',
+          nom: 'Rhône',
+          communes: 0,
+          region: { code: '84', nom: 'Auvergne-Rhône-Alpes' },
+          topCommunes: [],
+          neighbours: [],
+          stats,
+        }),
+      );
+
+      expect(region).not.toContain(GEO_STATS_TITLE);
+      expect(departement).not.toContain(GEO_STATS_TITLE);
+    }
+  });
+
+  it('transmet les stats du service au corps servi', async () => {
+    resetSeoBodyCache();
+    const restore = setGeoSeoSource({
+      loadDepartment: async (code) => ({
+        code,
+        nom: 'Paris',
+        population: 2_100_000,
+        region: { code: '11', nom: 'Île-de-France' },
+        byRarity: [{ rarity: 'MYTHIQUE', count: 1 }],
+        topCommunes: [
+          { code: '75056', nom: 'Paris', population: 2_102_650, rarity: 'MYTHIQUE', score: 4_100 },
+        ],
+        neighbours: [],
+        stats: { players: 42, communesDiscovered: 1 },
+      }),
+    });
+
+    try {
+      const body = await (await request('/departements/75')).text();
+      expect(body).toContain(GEO_STATS_TITLE);
+      expect(body).toContain('Déjà 42 joueurs ont découvert l’unique commune de ce département.');
+    } finally {
+      restore();
+      resetSeoBodyCache();
+    }
   });
 });

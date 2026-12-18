@@ -63,11 +63,11 @@ export const HOME_PAGE = {
     },
     {
       title: 'Les Panneaux',
-      body: 'Station-Service rend deux coups de grattoir. Belvédère révèle gratuitement une case voisine. Rénovation élève d’un palier la prochaine carte concernée — une Commune ou une Rue — et lui ajoute le gain de score de ce palier.',
+      body: 'Station-Service rend deux coups de grattoir. Belvédère révèle gratuitement une case voisine. Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, jusqu’à Mythique au plus ; une Commune ou une Rue gagne le différentiel du barème d’édition.',
     },
     {
       title: 'Le carnet de charges',
-      body: 'Six charges en réserve au départ, et six au plafond : une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — médailles, palmarès, parrainage — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
+      body: 'Six charges en réserve au départ, et six au plafond : une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — Palmarès, parrainage, cadeau d’accueil et série de jours — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
     },
   ],
 
@@ -100,7 +100,7 @@ export const HOME_PAGE = {
     },
   ],
   categoriesNote:
-    'Seules les Communes et les Rues se rénovent : chaque panneau Rénovation monte la carte d’un palier de rareté, sans plafond, et lui accorde la différence d’édition en points. Une région ou un département ne se rénove pas.',
+    'Le panneau Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, sans dépasser Mythique : une Commune ou une Rue gagne le différentiel du barème d’édition, une Région ou un Département prend directement l’édition supérieure.',
 
   atlasEyebrow: 'Salle VIII · Le Grand Levé',
   atlasTitle: 'La France se dessine depuis vos cartes',
@@ -192,6 +192,7 @@ export const HOME_PAGE = {
   metalsTitle: 'Six métaux, six raretés',
   metalsBody: 'Ces six poids se partagent le tirage.',
   metalsLink: 'Le barème complet des raretés',
+  rulesLink: 'Les règles du jeu',
 
   footerTagline: 'La France en cartes',
   footerSources:

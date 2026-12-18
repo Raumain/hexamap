@@ -643,15 +643,16 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   révélation/son) rendue par `ReglesDesSalles` dans `routes/index.tsx`, après `Cabinet` et avant
   `Metals`. Chaque carte relie sa salle et résume ses règles exécutables (seuils importés de
   `@hexamap/shared`, dont les trois paliers hebdomadaires `CIRCLE_WEEKLY_TIERS` des Cercles).
-  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.hash = 'regles'` ; le rail
-  (`sidebar.tsx`), la feuille « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`)
-  passent ce `hash` à leur `<Link>` et visent donc `/#regles`, tandis que `isRulesPath(pathname)`
-  reste l'égalité sur `/`. Dans les salles (`/defis`, `/cercles`, `/patrimoine`, `/quetes`,
-  `/souhaits`, `/atelier`, `/market`), `components/ui/room-rules.tsx` exporte `RoomHeader` : le
+  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.to = '/regles'` et vise le
+  guide public `routes/regles.tsx` (`content/regles.ts`) ; le rail (`sidebar.tsx`), la feuille
+  « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`) pointent vers `/regles`, et
+  `isRulesPath(pathname)` reste l'égalité sur `/regles`. Dans les salles (`/defis`, `/cercles`,
+  `/patrimoine`, `/quetes`, `/souhaits`, `/atelier`, `/market`),
+  `components/ui/room-rules.tsx` exporte `RoomHeader` : le
   `<h1>` de la salle et un bouton « ? » (cible 44 × 44 px, `aria-label="Règles : <titre>"`,
   `aria-expanded`, `aria-controls`) partagent une rangée, et le bouton ouvre dans le flux un
   panneau `<section>` alimenté par `ROOM_RULES` (fermeture au clic et à Échap, focus rendu au
-  bouton, lien vers `/#regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
+  bouton, lien vers `/regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
   pour ne pas perturber les comptages E2E (5 `h3` des quêtes, 24 entrées de la grille du
   Patrimoine, filtres de `listitem`). `/patrimoine` n'affiche plus de section de légendes sous
   la grille ; ses explications simples vivent dans le panneau « ? », et le badge « Édition 2026 »
@@ -1059,11 +1060,19 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   budget de crawl. Le grain retenu est celui qui porte un fait unique — le classement des
   communes d'un département par rareté.
 - **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code` et
-  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et ne lisent
-  que `ref_regions`, `ref_departements` et `ref_communes` : aucune table de joueur, donc
-  aucune question de confidentialité et une réponse cachable une heure. Les totaux viennent
-  d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du domaine
-  (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend.
+  `/geo/departements/:code` sont **publics**, montés dans `buildPublicRoutes`, et lisent le
+  référentiel (`ref_regions`, `ref_departements`, `ref_communes`) ainsi que deux agrégats
+  anonymes de `user_cards` — cartes `COMMUNE` uniquement, `count(distinct user_id)` et
+  `count(distinct ref_code)` groupés par département puis par région. Aucune donnée
+  personnelle n'est exposée : jamais de `user_id`, de grille, de `treasure_index` ni de case
+  verrouillée. Les deux maps globales sont calculées en deux requêtes groupées et gardées en
+  mémoire **dix minutes** ; un échec de l'agrégat journalise un avertissement et rend
+  `stats: null` sans jamais répondre `500`, la page reste servie. Les totaux du référentiel
+  viennent d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du
+  domaine (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend. La phrase de découverte
+  (`geoStatsSentence`) est partagée entre le corps prérendu et l'UI (parité vérifiée par
+  spec), et les réponses régions/départements portent `stats: { players,
+  communesDiscovered } | null`.
 - **Le titre servi vient de la base, une fois.** `buildSeoHead` est synchrone : `static.ts`
   résout d'abord `geoSeoPage(pathname)` (`services/geo-seo.ts`), qui garde en mémoire un
   index de 119 noms et de leurs compteurs pendant **dix minutes**, puis le passe par

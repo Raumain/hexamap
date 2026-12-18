@@ -31,6 +31,7 @@ import { Route as QuetesRouteImport } from './routes/quetes'
 import { Route as RareteRouteImport } from './routes/rarete'
 import { Route as RegionsRouteImport } from './routes/regions'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as ReglesRouteImport } from './routes/regles'
 import { Route as ReleveRouteImport } from './routes/releve'
 import { Route as SouhaitsRouteImport } from './routes/souhaits'
 import { Route as TableauRouteImport } from './routes/tableau'
@@ -159,6 +160,11 @@ const RegisterRoute = RegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReglesRoute = ReglesRouteImport.update({
+  id: '/regles',
+  path: '/regles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReleveRoute = ReleveRouteImport.update({
   id: '/releve',
   path: '/releve',
@@ -269,6 +275,7 @@ export interface FileRoutesByFullPath {
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
+  '/regles': typeof ReglesRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -310,6 +317,7 @@ export interface FileRoutesByTo {
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
+  '/regles': typeof ReglesRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -352,6 +360,7 @@ export interface FileRoutesById {
   '/rarete': typeof RareteRoute
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
+  '/regles': typeof ReglesRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -395,6 +404,7 @@ export interface FileRouteTypes {
     | '/rarete'
     | '/regions'
     | '/register'
+    | '/regles'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -436,6 +446,7 @@ export interface FileRouteTypes {
     | '/rarete'
     | '/regions'
     | '/register'
+    | '/regles'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -477,6 +488,7 @@ export interface FileRouteTypes {
     | '/rarete'
     | '/regions'
     | '/register'
+    | '/regles'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -519,6 +531,7 @@ export interface RootRouteChildren {
   RareteRoute: typeof RareteRoute
   RegionsRoute: typeof RegionsRoute
   RegisterRoute: typeof RegisterRoute
+  ReglesRoute: typeof ReglesRoute
   ReleveRoute: typeof ReleveRoute
   SouhaitsRoute: typeof SouhaitsRoute
   TableauRoute: typeof TableauRoute
@@ -694,6 +707,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/regles': {
+      id: '/regles'
+      path: '/regles'
+      fullPath: '/regles'
+      preLoaderRoute: typeof ReglesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/releve': {
       id: '/releve'
       path: '/releve'
@@ -839,6 +859,7 @@ const rootRouteChildren: RootRouteChildren = {
   RareteRoute: RareteRoute,
   RegionsRoute: RegionsRoute,
   RegisterRoute: RegisterRoute,
+  ReglesRoute: ReglesRoute,
   ReleveRoute: ReleveRoute,
   SouhaitsRoute: SouhaitsRoute,
   TableauRoute: TableauRoute,

@@ -304,6 +304,12 @@ function RaretePage() {
             {RARETE.footer.discovery}
           </Link>
           <Link
+            to="/regles"
+            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+          >
+            {RARETE.footer.rules}
+          </Link>
+          <Link
             to="/register"
             className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
           >

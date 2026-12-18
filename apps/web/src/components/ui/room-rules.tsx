@@ -98,8 +98,7 @@ export function RoomHeader({
           </div>
 
           <Link
-            to="/"
-            hash="regles"
+            to="/regles"
             className="mt-3 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
           >
             {ROOM_RULES_UI.homeLink}

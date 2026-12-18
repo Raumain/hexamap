@@ -1236,14 +1236,14 @@ joueur débutant : français simple, sans jargon technique ni mention « Éditio
   fermeture au clic, à Échap, focus rendu au bouton. Le contenu est une suite de `<p>` (aucun
   `h1`/`h2`, aucun `<li>`, donc aucune collision avec les comptages `h3` de `/quetes`, les
   `listitem` filtrés ou les 24 entrées de la grille des monuments) et un lien `min-h-11` vers
-  `/#regles`. Les points sont en `text-[13.5px] text-vellum/70`, `min-w-0 break-words`, sans
-  couleur littérale.
+  `/regles` (le guide public `content/regles.ts`). Les points sont en
+  `text-[13.5px] text-vellum/70`, `min-w-0 break-words`, sans couleur littérale.
 - **Intégration.** `RoomHeader` remplace l'en-tête et l'ancien bloc replié sous l'en-tête de
   `/defis`, `/cercles`, `/patrimoine`, `/quetes`, `/souhaits`, `/atelier` et `/market` (Le
   Comptoir). `/atelier` conserve sa section « La règle » (`ATELIER_RULE`) sous l'en-tête ;
   `/patrimoine` n'affiche plus la grosse section de légendes sous la grille, ses explications
   simples vivant dans le panneau « ? ». Le repère de navigation « Les règles du jeu » vise
-  `/#regles` depuis le rail desktop, la feuille « Plus » mobile et l'en-tête mobile.
+  `/regles` depuis le rail desktop, la feuille « Plus » mobile et l'en-tête mobile.
 
 ---
 
