@@ -115,6 +115,22 @@ function RegisteredPanel() {
   );
 }
 
+function DiscoveryHighlights() {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-3">
+      {DECOUVERTE.entryHighlights.map((highlight) => (
+        <li
+          key={highlight.title}
+          className="rounded-sheet border border-veil bg-cabinet-raised p-4"
+        >
+          <p className="font-display text-base font-semibold text-vellum">{highlight.title}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-vellum/65">{highlight.body}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function AnonymousLanding({
   startError,
   pending,
@@ -132,6 +148,7 @@ function AnonymousLanding({
       </h1>
       <div className="brass-rule w-24" />
       <p className="text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
+      <DiscoveryHighlights />
       <FormError message={startError} />
       {pending || !startError ? (
         <LoadingLine label={DECOUVERTE.starting} />
@@ -496,7 +513,15 @@ function CardsList({
   if (error) {
     return <FormError message={DECOUVERTE.cardsError} />;
   }
-  if (cards.length === 0) {
+  const gameCards = cards.filter(
+    (
+      card,
+    ): card is CollectionCard & {
+      rarity: NonNullable<CollectionCard['rarity']>;
+      score: number;
+    } => card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null,
+  );
+  if (gameCards.length === 0) {
     return (
       <p className="font-mono text-[11px] leading-relaxed text-vellum/55">
         {DECOUVERTE.emptyCards}
@@ -505,7 +530,7 @@ function CardsList({
   }
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
-      {cards.map((card) => (
+      {gameCards.map((card) => (
         <li key={card.id} className="flex flex-col gap-2">
           <Card
             type={card.category}
@@ -621,6 +646,8 @@ function GuestDiscoveryView({
           )}
         </p>
       </header>
+
+      <DiscoveryHighlights />
 
       <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
         <TicketSection

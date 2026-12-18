@@ -162,7 +162,7 @@ async function groupRows(
   refCode: string,
   rarity: Rarity,
 ): Promise<Array<{ id: string; score: number; source: string; kind: string }>> {
-  return db
+  const rows = await db
     .selectFrom('user_cards')
     .select(['id', 'score', 'source', 'kind'])
     .where('user_id', '=', userId)
@@ -172,6 +172,7 @@ async function groupRows(
     .orderBy('acquired_at')
     .orderBy('id')
     .execute();
+  return rows.map((row) => ({ ...row, score: row.score ?? 0 }));
 }
 
 async function listCard(cardId: string, sellerId: string): Promise<void> {

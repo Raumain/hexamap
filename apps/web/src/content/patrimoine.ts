@@ -1,8 +1,6 @@
 import { FALLBACK_MESSAGE } from './messages';
 import { SESSION } from './session';
 
-const numberFormatter = new Intl.NumberFormat('fr-FR');
-
 /**
  * Libellés français de la salle Le Patrimoine et de la planche Monument
  * (DESIGN_SYSTEM.md §8.22). Aucun texte n'est écrit en dur dans la route.
@@ -41,15 +39,27 @@ export const PATRIMOINE = {
   detailBackdropClose: 'Fermer la fiche du monument',
   ownedBadge: 'Possédé',
   missingBadge: 'À découvrir',
-  rarityLabel: 'Rareté',
-  scoreLabel: 'Score',
-  scoreUnit: 'pts',
   descriptionLabel: 'Description',
   departmentLabel: 'Département',
   regionLabel: 'Région',
   creditLabel: 'Crédit',
-  scoreLabelValue: (score: number) => `${numberFormatter.format(score)} pts`,
   drawingAria: 'Ouverture du carnet en cours',
+  reveal: {
+    suspenseTitle: 'Un carnet du Patrimoine s’ouvre…',
+    suspenseLine: 'Quel monument va se révéler ?',
+    skip: 'Passer l’animation',
+    revealedTitle: 'Nouveau monument obtenu',
+    announced: (name: string) => `Nouveau monument obtenu : ${name}.`,
+    continue: 'Continuer',
+  },
+  mode: {
+    groupLabel: 'Affichage',
+    night: 'Nuit',
+    day: 'Jour',
+    toDay: 'Passer en mode jour',
+    toNight: 'Passer en mode nuit',
+    lockedHint: 'Le mode jour se débloque avec ce monument.',
+  },
 } as const;
 
 export const PATRIMOINE_ERRORS = {

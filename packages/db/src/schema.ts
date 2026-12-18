@@ -80,8 +80,8 @@ export interface UserCardTable {
   user_id: string;
   category: CardCategory;
   ref_code: string;
-  rarity: Rarity;
-  score: number;
+  rarity: Rarity | null;
+  score: number | null;
   acquired_at: Generated<Date>;
   source: Generated<CardSource>;
   locked: Generated<boolean>;
@@ -581,8 +581,6 @@ export interface RefMonumentTable {
   code_departement: string;
   code_region: string;
   description: string;
-  rarete: Rarity;
-  score_base: number;
   edition: string | null;
   image_url: string | null;
   image_credit: string | null;

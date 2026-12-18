@@ -11,6 +11,7 @@ import {
   type TableauGeography,
   tableauSignature,
 } from '@hexamap/shared';
+import { requireGameCardFields } from '../lib/card-fields';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
 import type { Executor } from './draw';
 
@@ -179,12 +180,13 @@ async function loadPlayerCards(
   if (cardIds.length === 0) {
     return [];
   }
-  return exec
+  const rows = await exec
     .selectFrom('user_cards')
     .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
     .where('id', 'in', cardIds)
     .where('user_id', '=', userId)
     .execute();
+  return rows.map(requireGameCardFields);
 }
 
 async function loadRegionRefs(exec: Executor, codes: string[]): Promise<{ code: string }[]> {

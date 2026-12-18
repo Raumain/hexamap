@@ -122,6 +122,7 @@ async function geoModel(pathname: string): Promise<SeoBodyModel | null> {
       })),
       topCommunes: detail.topCommunes,
       chronique: await source.loadChronique('REGION', detail.code),
+      stats: detail.stats,
     });
   }
 
@@ -138,6 +139,7 @@ async function geoModel(pathname: string): Promise<SeoBodyModel | null> {
       topCommunes: detail.topCommunes,
       neighbours: detail.neighbours,
       chronique: await source.loadChronique('DEPARTEMENT', detail.code),
+      stats: detail.stats,
     });
   }
 

@@ -7,7 +7,7 @@ import { ReleaseNotesGate } from '../release-notes/release-notes-gate';
 import { BottomTabBar } from './bottom-tab-bar';
 import { HexSeal } from './hex-seal';
 import { InstallPrompt } from './install-prompt';
-import { RULES_NAV, salonForPath } from './nav-items';
+import { isRulesPath, RULES_NAV, salonForPath } from './nav-items';
 import { NotificationBell } from './notification-bell';
 import { PwaUpdatePrompt } from './pwa-update-prompt';
 import { Sidebar } from './sidebar';
@@ -54,11 +54,13 @@ function MobileHeader() {
         <div className="flex shrink-0 items-center gap-1">
           <Link
             to={RULES_NAV.to}
-            hash={RULES_NAV.hash}
             viewTransition
             aria-label={RULES_NAV.label}
             title={RULES_NAV.label}
-            className="press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] text-vellum/70 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+            aria-current={isRulesPath(pathname) ? 'page' : undefined}
+            className={`press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
+              isRulesPath(pathname) ? 'text-brass' : 'text-vellum/70'
+            }`}
           >
             <svg
               aria-hidden="true"

@@ -238,14 +238,17 @@ async function insertCards(
   await db
     .insertInto('user_cards')
     .values(
-      entries.map((entry) => ({
-        user_id: userId,
-        category: entry.category ?? 'COMMUNE',
-        ref_code: entry.refCode,
-        rarity: entry.rarity ?? 'RARE',
-        score: 750,
-        acquired_at: entry.acquiredAt ?? FIXED_NOW,
-      })),
+      entries.map((entry) => {
+        const category = entry.category ?? 'COMMUNE';
+        return {
+          user_id: userId,
+          category,
+          ref_code: entry.refCode,
+          rarity: category === 'MONUMENT' ? null : (entry.rarity ?? 'RARE'),
+          score: category === 'MONUMENT' ? null : 750,
+          acquired_at: entry.acquiredAt ?? FIXED_NOW,
+        };
+      }),
     )
     .execute();
 }
@@ -946,7 +949,6 @@ describe('Cercles — API', () => {
       {
         refCode: monumentCode,
         category: 'MONUMENT',
-        rarity: 'MYTHIQUE',
       },
     ]);
     weekly = await readWeekly(p4.owner);

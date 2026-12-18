@@ -15,6 +15,7 @@ import {
   utcDay,
 } from '@hexamap/shared';
 import { db } from '../db';
+import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
@@ -232,8 +233,8 @@ async function loadCardRows(exec: Executor, ids: string[]): Promise<Map<string, 
       id: row.id,
       category: row.category,
       ref_code: row.ref_code,
-      rarity: row.rarity,
-      score: row.score,
+      rarity: requireRarity(row.rarity),
+      score: requireScore(row.score),
     });
   }
   return cards;

@@ -142,6 +142,7 @@ export async function seedAtelierTableau(
       .select('score')
       .where('id', '=', cardId)
       .executeTakeFirstOrThrow();
+    if (card.score === null) throw new Error('[e2e] Carte de jeu sans score pour le tableau.');
 
     const inserted = await db
       .insertInto('tableaux')

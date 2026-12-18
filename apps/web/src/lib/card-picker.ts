@@ -12,10 +12,10 @@ import {
 export interface PickableCardLike {
   id: string;
   category: DisplayCategory;
-  rarity: Rarity;
+  rarity: Rarity | null;
   refCode: string;
   nom: string;
-  score: number;
+  score: number | null;
 }
 
 export interface PickerFilters {
@@ -44,7 +44,8 @@ export function normalizePickerText(value: string): string {
 
 export function matchesPickerFilters(card: PickableCardLike, filters: PickerFilters): boolean {
   // Un monument n'entre dans aucun sélecteur de jeu (marché, troc, Atelier).
-  if (isMonument(card.category)) return false;
+  // Une carte de jeu sans rareté ou sans score n'y entre pas davantage.
+  if (isMonument(card.category) || card.rarity === null || card.score === null) return false;
 
   if (filters.categories.length > 0 && !filters.categories.includes(card.category)) {
     return false;
@@ -73,5 +74,6 @@ export function filterPickableCards<T extends PickableCardLike>(
 
 /** Le libellé d'une ligne : « Nom — Peu commune — 1 200 pts ». */
 export function pickableCardLabel(card: PickableCardLike): string {
+  if (card.rarity === null || card.score === null) return card.nom;
   return `${card.nom} — ${RARITY_LABELS[card.rarity]} — ${scoreFormatter.format(card.score)} pts`;
 }

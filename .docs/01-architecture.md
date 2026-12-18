@@ -403,11 +403,12 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 
 - **Catalogue.** `ref_monuments` porte 24 monuments sourceés et crédités (`.docs/02-database.md`
   §4.27), couvrant les 18 régions (métropole et cinq DROM). Chaque entrée expose `code`, `nom`,
-  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `rarete`,
-  `scoreBase` (barème des éditions), `edition`, `imageUrl`, `imageCredit`, `availableFrom`,
-  `availableTo` et `owned`. La catégorie `MONUMENT` est une catégorie d'affichage et de collection
-  (`DisplayCategory`), jamais une catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`,
-  `COMMUNE`, `RUE`.
+  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `edition`,
+  `imageUrl`, `imageCredit`, `availableFrom`, `availableTo` et `owned`. Les monuments sont une
+  **collection pure** : ni rareté, ni score (`ref_monuments` ne porte pas `rarete`/`score_base`,
+  et une carte `MONUMENT` de `user_cards` a `rarity = NULL` et `score = NULL`). La catégorie
+  `MONUMENT` est une catégorie d'affichage et de collection (`DisplayCategory`), jamais une
+  catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`.
 - **Fragments de patrimoine.** Deux sources, uniques par joueur, par journée civile
   `Europe/Paris` et par source (`user_patrimoine_grants`) : `QUESTS` quand toutes les quêtes
   quotidiennes du jour sont réclamées (bonus `ALL_QUESTS`), `CHALLENGE` quand le défi du jour du
@@ -419,8 +420,8 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   injecté côté service) parmi les monuments de la fenêtre active non déjà possédés ; les bornes
   `available_from` / `available_to` sont incluses, `null` signifie toujours actif. La carte est
   insérée directement dans `user_cards` avec `category = 'MONUMENT'`, `ref_code = code`,
-  `rarity = rarete`, `score = score_base`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason,
-  aucun tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
+  `rarity = NULL`, `score = NULL`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason, aucun
+  tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
   exactement le coût.
 - **Refus propres.** Fragments insuffisants : `409 MONUMENTS_NOT_ENOUGH_FRAGMENTS` ; aucun
   monument actif non possédé : `409 MONUMENTS_COMPLETE` ; Patrimoine désactivé :
@@ -447,7 +448,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   publique `/players/:id` uniquement si `profile_public` est vrai, après la garde existante qui
   répond le même 404 pour un compte inconnu, une vitrine privée ou un blocage.
 - **Historique du retrait.** Le carnet de voyage (table `travel_entries`, routes
-  `/api/v1/passport`) a été retiré par la migration `0046_retrait_carnet_albums` ; la commune de
+  `/api/v1/passport`) a été retiré par la migration `0047_retrait_carnet_albums` ; la commune de
   cœur et son code d'erreur stable `PASSPORT_COMMUNE_NOT_FOUND` (404) sont conservés.
 - **Autorité serveur.** La commune est validée côté serveur contre le référentiel ; un code
   inconnu répond 404 `PASSPORT_COMMUNE_NOT_FOUND` sans rien écrire.
@@ -536,7 +537,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Monuments du Patrimoine (`/api/v1/monuments`).** Routes montées dans `buildProtectedRoutes`
   (groupe collection) avec schémas TypeBox fermés : `GET /` rend `{ enabled, fragments, drawCost,
   monuments: [{ code, nom, codeDepartement, codeRegion, departementNom, regionNom, description,
-  rarete, scoreBase, edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
+  edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
   catalogue restant projeté même quand `MONUMENTS_ENABLED = false` ; `POST /draw` rend `{ monument,
   cardId, fragments }`. Codes : `MONUMENTS_DISABLED` 503, `MONUMENTS_NOT_ENOUGH_FRAGMENTS` 409,
   `MONUMENTS_COMPLETE` 409, `GAME_CONFIG_MISSING` 503 si une clé `MONUMENTS_*` manque. Les invités
@@ -558,7 +559,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   GUEST_REGISTRATION_REQUIRED`. `GET /profile` et `PATCH /profile` incluent
   `profile.communeCoeur` ; `GET /players/:id` ajoute `player.communeCoeur` après la garde de
   vitrine publique/privée/bloquée. `GET /ref/communes?q=…` reste inchangée. Le carnet de voyage
-  (`/api/v1/passport`) a été retiré par la migration `0046_retrait_carnet_albums`.
+  (`/api/v1/passport`) a été retiré par la migration `0047_retrait_carnet_albums`.
 - **Épingles et cadres (`PUT /profile/pins`, `PUT /profile/frame`).** Routes montées dans
   `buildProtectedRoutes` avec schémas TypeBox fermés : `PUT /profile/pins` (`{ userCardIds }`,
   5 max, possession requise, ordre conservé) rend `{ pins: [{ position, userCardId, category,
@@ -569,8 +570,8 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   sans achat. Codes : `PIN_NOT_OWNED`/`PIN_LIMIT_REACHED`/`PIN_DUPLICATE` 409, `FRAME_INVALID` 422,
   `FRAME_NOT_UNLOCKED` 403. `GET`/`PATCH /profile` et `GET /players/:id` exposent `pins` (même
   `PinnedCard` enrichi) et `frame` (ce dernier après la garde de vitrine publique/privée/bloquée),
-  sans fuite sur une vitrine privée. Migration `0045_albums_vitrine` ; les albums `/api/v1/albums`
-  ont été retirés par `0046_retrait_carnet_albums`.
+  sans fuite sur une vitrine privée. Migration `0046_albums_vitrine` ; les albums `/api/v1/albums`
+  ont été retirés par `0047_retrait_carnet_albums`.
 - **Rejet localisé des clés inconnues (P2).** Aucun `normalize: false` global n'est posé sur
   Elysia : chaque route P2 `/profile` (`commune-coeur`, `pins`, `frame`) refuse dans un
   `transform` local tout corps portant une clé hors schéma (`422 VALIDATION`, « Corps
@@ -716,15 +717,16 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   révélation/son) rendue par `ReglesDesSalles` dans `routes/index.tsx`, après `Cabinet` et avant
   `Metals`. Chaque carte relie sa salle et résume ses règles exécutables (seuils importés de
   `@hexamap/shared`, dont les trois paliers hebdomadaires `CIRCLE_WEEKLY_TIERS` des Cercles).
-  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.hash = 'regles'` ; le rail
-  (`sidebar.tsx`), la feuille « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`)
-  passent ce `hash` à leur `<Link>` et visent donc `/#regles`, tandis que `isRulesPath(pathname)`
-  reste l'égalité sur `/`. Dans les salles (`/defis`, `/cercles`, `/patrimoine`, `/quetes`,
-  `/souhaits`, `/atelier`, `/market`), `components/ui/room-rules.tsx` exporte `RoomHeader` : le
+  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.to = '/regles'` et vise le
+  guide public `routes/regles.tsx` (`content/regles.ts`) ; le rail (`sidebar.tsx`), la feuille
+  « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`) pointent vers `/regles`, et
+  `isRulesPath(pathname)` reste l'égalité sur `/regles`. Dans les salles (`/defis`, `/cercles`,
+  `/patrimoine`, `/quetes`, `/souhaits`, `/atelier`, `/market`),
+  `components/ui/room-rules.tsx` exporte `RoomHeader` : le
   `<h1>` de la salle et un bouton « ? » (cible 44 × 44 px, `aria-label="Règles : <titre>"`,
   `aria-expanded`, `aria-controls`) partagent une rangée, et le bouton ouvre dans le flux un
   panneau `<section>` alimenté par `ROOM_RULES` (fermeture au clic et à Échap, focus rendu au
-  bouton, lien vers `/#regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
+  bouton, lien vers `/regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
   pour ne pas perturber les comptages E2E (5 `h3` des quêtes, 24 entrées de la grille du
   Patrimoine, filtres de `listitem`). `/patrimoine` n'affiche plus de section de légendes sous
   la grille ; ses explications simples vivent dans le panneau « ? », et le badge « Édition 2026 »
@@ -1148,11 +1150,19 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   suit le repli 404 des pages géographiques existantes, jamais un `500`.
 - **Le serveur seul compose la page.** `GET /api/v1/geo/regions`, `/geo/regions/:code`,
   `/geo/departements/:code` et `/geo/communes/:code` sont **publics**, montés dans
-  `buildPublicRoutes`, et ne lisent que `ref_regions`, `ref_departements`, `ref_communes` et
-  `ref_chroniques` : aucune table de joueur, donc aucune question de confidentialité et une
-  réponse cachable une heure. La commune inconnue répond `404 COMMUNE_NOT_FOUND`. Les totaux
+  `buildPublicRoutes`, et lisent le référentiel (`ref_regions`, `ref_departements`,
+  `ref_communes`, `ref_chroniques`) ainsi que deux agrégats anonymes de `user_cards` — cartes
+  `COMMUNE` uniquement, `count(distinct user_id)` et `count(distinct ref_code)` groupés par
+  département puis par région. Aucune donnée personnelle n'est exposée : jamais de `user_id`,
+  de grille, de `treasure_index` ni de case verrouillée. Les deux maps globales sont calculées
+  en deux requêtes groupées et gardées en mémoire **dix minutes** ; un échec de l'agrégat
+  journalise un avertissement et rend `stats: null` sans jamais répondre `500`, la page reste
+  servie. La commune inconnue répond `404 COMMUNE_NOT_FOUND`. Les totaux du référentiel
   viennent d'un `group by`, jamais d'un `count` par ligne. L'ordre des paliers est celui du
-  domaine (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend.
+  domaine (`COMMUNE` → `MYTHIQUE`), jamais celui que la base rend. La phrase de découverte
+  (`geoStatsSentence`) est partagée entre le corps prérendu et l'UI (parité vérifiée par
+  spec), et les réponses régions/départements portent `stats: { players,
+  communesDiscovered } | null`.
 - **Le titre servi vient de la base, une fois.** `buildSeoHead` est synchrone : `static.ts`
   résout d'abord `geoSeoPage(pathname)` (`services/geo-seo.ts`), qui garde en mémoire un
   index des régions, départements et communes éligibles avec leurs compteurs pendant **dix

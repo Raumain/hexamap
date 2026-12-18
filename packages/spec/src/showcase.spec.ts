@@ -33,9 +33,9 @@ interface PinBody {
   userCardId: string;
   category: string;
   refCode: string;
-  rarity: string;
+  rarity: string | null;
   nom: string;
-  score: number;
+  score: number | null;
   blasonUrl: string | null;
   blasonCredit: string | null;
 }
@@ -131,7 +131,11 @@ async function insertCard(
 ): Promise<string> {
   const row = await db
     .insertInto('user_cards')
-    .values({ user_id: userId, category, ref_code: refCode, rarity, score })
+    .values(
+      category === 'MONUMENT'
+        ? { user_id: userId, category, ref_code: refCode, rarity: null, score: null }
+        : { user_id: userId, category, ref_code: refCode, rarity, score },
+    )
     .returning('id')
     .executeTakeFirstOrThrow();
   return row.id;
@@ -187,8 +191,6 @@ async function insertFixtures(): Promise<void> {
       code_departement: DEPARTEMENT,
       code_region: REGION,
       description: 'Monument de spécimen de la vitrine.',
-      rarete: 'RARE',
-      score_base: 750,
     })
     .execute();
 }
@@ -290,9 +292,9 @@ describe('Vitrine épinglée — API', () => {
         userCardId: cardM,
         category: 'MONUMENT',
         refCode: MONUMENT,
-        rarity: 'RARE',
+        rarity: null,
         nom: 'Monument Vitrine',
-        score: 750,
+        score: null,
         blasonUrl: null,
         blasonCredit: null,
       },

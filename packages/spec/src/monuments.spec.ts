@@ -24,22 +24,21 @@ import {
   isMonumentAvailable,
   isPalmaresThemeSlot,
   isTableauCategory,
-  MONUMENT_RARITIES,
-  MONUMENT_SCORE,
   MONUMENTS_DRAW_FRAGMENTS_DEFAULT,
   type MonumentAvailability,
   PATRIMOINE_FRAGMENT_SOURCES,
   palmaresThemeSlotOf,
-  RARITY,
   type Rarity,
   slotMatchesCategory,
   TABLEAU_SLOTS,
 } from '@hexamap/shared';
 import * as migration0042 from '../../db/migrations/0042_monuments';
+import * as migration0044 from '../../db/migrations/0044_monuments_collection';
 import { MONUMENTS_SEED } from '../../db/src/seed/monuments';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 const migrationUp = migration0042.up as unknown as (exec: typeof db) => Promise<void>;
+const migration0044Up = migration0044.up as unknown as (exec: typeof db) => Promise<void>;
 
 const baseUrl = 'http://localhost:3000';
 const origin = 'http://localhost:5174';
@@ -62,8 +61,6 @@ interface MonumentBody {
   departementNom: string | null;
   regionNom: string | null;
   description: string;
-  rarete: string;
-  scoreBase: number;
   edition: string | null;
   imageUrl: string | null;
   imageCredit: string | null;
@@ -103,20 +100,13 @@ async function insertUser(suffix: string): Promise<string> {
   return id;
 }
 
-async function insertMonumentCard(
-  userId: string,
-  refCode: string,
-  rarity: Rarity = 'MYTHIQUE',
-  score: number = EDITION_SCORE[rarity],
-): Promise<string> {
+async function insertMonumentCard(userId: string, refCode: string): Promise<string> {
   const row = await db
     .insertInto('user_cards')
     .values({
       user_id: userId,
       category: 'MONUMENT',
       ref_code: refCode,
-      rarity,
-      score,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -295,9 +285,7 @@ describe('P1.5 — contrat partagé des monuments', () => {
     expect(isMonument(undefined)).toBe(false);
   });
 
-  it('MONUMENT_RARITIES couvre les six paliers et MONUMENT_SCORE suit le barème', () => {
-    expect([...MONUMENT_RARITIES]).toEqual([...RARITY]);
-    expect(MONUMENT_SCORE).toEqual(EDITION_SCORE);
+  it('expose le coût d’ouverture et les sources de fragments, sans barème de monument', () => {
     expect(MONUMENTS_DRAW_FRAGMENTS_DEFAULT).toBe(5);
     expect([...PATRIMOINE_FRAGMENT_SOURCES]).toEqual(['QUESTS', 'CHALLENGE']);
   });
@@ -392,12 +380,11 @@ describe('P1.5 — semis des 24 monuments', () => {
     }
   });
 
-  it('respecte le barème des scores, les raretés et les codes officiels', () => {
+  it('respecte les codes officiels et ne porte ni rareté ni score', () => {
     const departmentCode = /^(0[1-9]|[1-8][0-9]|9[0-5]|2A|2B|97[1-6])$/;
     for (const row of MONUMENTS_SEED) {
-      expect(MONUMENT_RARITIES).toContain(row.rarete);
-      expect(row.score_base).toBe(MONUMENT_SCORE[row.rarete]);
-      expect(row.score_base).toBeGreaterThan(0);
+      expect('rarete' in row).toBe(false);
+      expect('score_base' in row).toBe(false);
       expect(FRENCH_REGION_CODES as readonly string[]).toContain(row.code_region);
       expect(row.code_departement).toMatch(departmentCode);
       expect(row.image_url).toBeNull();
@@ -410,6 +397,14 @@ describe('P1.5 — migration 0042, intégrité et contraintes', () => {
   it('est rejouable deux fois et sème les tables, le référentiel et la configuration', async () => {
     await migrationUp(db);
     await migrationUp(db);
+    await migration0044Up(db);
+    await migration0044Up(db);
+
+    const columns = await sql<{ column_name: string }>`
+      select column_name from information_schema.columns
+      where table_name = 'ref_monuments' and column_name in ('rarete', 'score_base')
+    `.execute(db);
+    expect(columns.rows).toEqual([]);
 
     const monuments = await db.selectFrom('ref_monuments').select(['code']).execute();
     expect(monuments).toHaveLength(24);
@@ -444,6 +439,59 @@ describe('P1.5 — migration 0042, intégrité et contraintes', () => {
       code = (error as { code?: string }).code;
     }
     expect(code).toBe('23514');
+  });
+
+  it('refuse un MONUMENT avec rareté ou score et une carte de jeu sans eux', async () => {
+    const userId = await insertUser('contraintes');
+
+    const rejects = async (query: Promise<unknown>): Promise<string | undefined> => {
+      try {
+        await query;
+      } catch (error) {
+        return (error as { code?: string }).code;
+      }
+      return undefined;
+    };
+
+    const rarityOnMonument = await rejects(
+      sql`
+        insert into user_cards (user_id, category, ref_code, rarity, score)
+        values (${userId}, 'MONUMENT', 'tour-eiffel', 'RARE', 750)
+      `.execute(db),
+    );
+    expect(rarityOnMonument).toBe('23514');
+
+    const scoreOnlyMonument = await rejects(
+      sql`
+        insert into user_cards (user_id, category, ref_code, rarity, score)
+        values (${userId}, 'MONUMENT', 'tour-eiffel', null, 750)
+      `.execute(db),
+    );
+    expect(scoreOnlyMonument).toBe('23514');
+
+    const rarityOnlyMonument = await rejects(
+      sql`
+        insert into user_cards (user_id, category, ref_code, rarity, score)
+        values (${userId}, 'MONUMENT', 'tour-eiffel', 'RARE', null)
+      `.execute(db),
+    );
+    expect(rarityOnlyMonument).toBe('23514');
+
+    const jeuWithoutRarity = await rejects(
+      sql`
+        insert into user_cards (user_id, category, ref_code, rarity, score)
+        values (${userId}, 'REGION', '11', null, 200)
+      `.execute(db),
+    );
+    expect(jeuWithoutRarity).toBe('23514');
+
+    const jeuWithoutScore = await rejects(
+      sql`
+        insert into user_cards (user_id, category, ref_code, rarity, score)
+        values (${userId}, 'REGION', '11', 'RARE', null)
+      `.execute(db),
+    );
+    expect(jeuWithoutScore).toBe('23514');
   });
 
   it('signale une carte MONUMENT orpheline et accepte une citation valide', async () => {
@@ -518,8 +566,8 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
       expect(typeof monument.codeDepartement).toBe('string');
       expect(typeof monument.codeRegion).toBe('string');
       expect(typeof monument.description).toBe('string');
-      expect(RARITY).toContain(monument.rarete as never);
-      expect(monument.scoreBase).toBeGreaterThan(0);
+      expect(monument).not.toHaveProperty('rarete');
+      expect(monument).not.toHaveProperty('scoreBase');
       expect(monument).toHaveProperty('edition');
       expect(monument).toHaveProperty('availableFrom');
       expect(monument).toHaveProperty('availableTo');
@@ -628,8 +676,8 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
       .executeTakeFirstOrThrow();
     expect(card.category).toBe('MONUMENT');
     expect(card.ref_code).toBe(body.monument.code);
-    expect(card.rarity).toBe(body.monument.rarete as Rarity);
-    expect(card.score).toBe(body.monument.scoreBase);
+    expect(card.rarity).toBeNull();
+    expect(card.score).toBeNull();
     expect(card.kind).toBe('BASE');
     expect(card.source).toBe('BASE');
 
@@ -693,8 +741,6 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
           user_id: player.userId,
           category: 'MONUMENT' as const,
           ref_code: monument.code,
-          rarity: monument.rarete,
-          score: monument.score_base,
           kind: 'BASE' as const,
           source: 'BASE' as const,
         })),
@@ -747,7 +793,7 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
         .where('code', '=', code)
         .execute();
 
-      await insertMonumentCard(owner.userId, code, 'INHABITUELLE', EDITION_SCORE.INHABITUELLE);
+      await insertMonumentCard(owner.userId, code);
       const stateRes = await authFetch('/api/v1/monuments', {}, owner.cookie);
       const state = (await stateRes.json()) as MonumentsStateBody;
       const entry = state.monuments.find((monument) => monument.code === code);
@@ -766,8 +812,6 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
             user_id: drawer.userId,
             category: 'MONUMENT' as const,
             ref_code: monument.code,
-            rarity: monument.rarete,
-            score: monument.score_base,
             kind: 'BASE' as const,
             source: 'BASE' as const,
           })),
@@ -847,7 +891,7 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     expect(((await craftRes.json()) as { code: string }).code).toBe('MONUMENT_NOT_CRAFTABLE');
 
     for (let index = 0; index < 10; index += 1) {
-      await insertMonumentCard(meltPlayer.userId, 'citadelle-besancon', 'RARE', 750);
+      await insertMonumentCard(meltPlayer.userId, 'citadelle-besancon');
     }
     const meltRes = await authFetch(
       '/api/v1/atelier/melt',
@@ -924,7 +968,7 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
 
   it('fiche et collection d’un monument possédé', async () => {
     const player = await signUp('detail');
-    const cardId = await insertMonumentCard(player.userId, 'pont-du-gard', 'MYTHIQUE', 3500);
+    const cardId = await insertMonumentCard(player.userId, 'pont-du-gard');
 
     const detailRes = await authFetch(`/api/v1/cards/${cardId}`, {}, player.cookie);
     expect(detailRes.status).toBe(200);
@@ -933,8 +977,8 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
         category: string;
         refCode: string;
         nom: string;
-        rarity: string;
-        score: number;
+        rarity: string | null;
+        score: number | null;
         detail: {
           codeDepartement: string | null;
           codeRegion: string | null;
@@ -946,8 +990,8 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     expect(detailBody.card.category).toBe('MONUMENT');
     expect(detailBody.card.refCode).toBe('pont-du-gard');
     expect(detailBody.card.nom).toBe('Pont du Gard');
-    expect(detailBody.card.rarity).toBe('MYTHIQUE');
-    expect(detailBody.card.score).toBe(3500);
+    expect(detailBody.card.rarity).toBeNull();
+    expect(detailBody.card.score).toBeNull();
     expect(detailBody.card.detail.codeDepartement).toBe('30');
     expect(detailBody.card.detail.codeRegion).toBe('76');
     expect(detailBody.card.detail.description).toContain('Aqueduc romain');
@@ -960,7 +1004,15 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     );
     expect(collectionRes.status).toBe(200);
     const collection = (await collectionRes.json()) as {
-      items: Array<{ id: string; category: string; refCode: string; nom: string; source: string }>;
+      items: Array<{
+        id: string;
+        category: string;
+        refCode: string;
+        nom: string;
+        source: string;
+        rarity: string | null;
+        score: number | null;
+      }>;
       total: number;
     };
     expect(collection.total).toBe(1);
@@ -968,6 +1020,23 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     expect(collection.items[0]?.category).toBe('MONUMENT');
     expect(collection.items[0]?.refCode).toBe('pont-du-gard');
     expect(collection.items[0]?.nom).toBe('Pont du Gard');
+    expect(collection.items[0]?.rarity).toBeNull();
+    expect(collection.items[0]?.score).toBeNull();
+
+    const statsRes = await authFetch('/api/v1/collection/stats', {}, player.cookie);
+    expect(statsRes.status).toBe(200);
+    const stats = (await statsRes.json()) as {
+      total: number;
+      byRarity: Array<{ rarity: string; count: number }>;
+      byCategory: Array<{ category: string; count: number }>;
+    };
+    expect(stats.total).toBe(1);
+    expect(stats.byRarity.reduce((sum, row) => sum + row.count, 0)).toBe(0);
+    expect(stats.byCategory.reduce((sum, row) => sum + row.count, 0)).toBe(0);
+
+    const rarityFiltered = await authFetch('/api/v1/cards?rarity=RARE', {}, player.cookie);
+    expect(rarityFiltered.status).toBe(200);
+    expect(((await rarityFiltered.json()) as { total: number }).total).toBe(0);
   });
 
   it('invité et anonyme : 403 GUEST_REGISTRATION_REQUIRED, 401 UNAUTHORIZED', async () => {

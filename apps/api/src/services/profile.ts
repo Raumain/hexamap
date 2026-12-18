@@ -13,6 +13,7 @@ import {
   type TableauGeography,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { requireScore } from '../lib/card-fields';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { type CommuneCoeur, getCommuneCoeur } from './commune-coeur';
 import { blasonOf, type Executor } from './draw';
@@ -503,11 +504,13 @@ async function chargerCartesDesTableaux(
   const cards =
     cardIds.length === 0
       ? ([] as CardRow[])
-      : await exec
-          .selectFrom('user_cards')
-          .select(['id', 'category', 'ref_code', 'score'])
-          .where('id', 'in', cardIds)
-          .execute();
+      : (
+          await exec
+            .selectFrom('user_cards')
+            .select(['id', 'category', 'ref_code', 'score'])
+            .where('id', 'in', cardIds)
+            .execute()
+        ).map((card) => ({ ...card, score: requireScore(card.score) }));
   return new Map(cards.map((card) => [card.id, card] as const));
 }
 

@@ -1,5 +1,5 @@
 import type { Rarity } from '@hexamap/db';
-import { type GeoCommunePoolEntry, SEO_COMMUNE_LIMIT } from '@hexamap/shared';
+import { type GeoCommunePoolEntry, type GeoStats, SEO_COMMUNE_LIMIT } from '@hexamap/shared';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { type Chronique, loadChronique } from './chronique';
@@ -8,9 +8,12 @@ import type { Executor } from './draw';
 /**
  * Les pages géographiques : le référentiel public, enrichi par le barème.
  *
- * **Aucune table de joueur n'est lue.** Une page de région ne montre que des
- * lieux, jamais une collection : c'est ce qui la rend indexable sans poser une
- * question de confidentialité, et ce qui la rend cachable.
+ * **Aucune donnée personnelle n'est exposée.** `user_id` n'est lu que par
+ * l'agrégat `count(distinct user_id)` sur `user_cards` (cartes `COMMUNE`
+ * uniquement), aux côtés de `count(distinct ref_code)` : jamais un identifiant
+ * dans une réponse, jamais `grid`, `treasure_index` ni `locked`. Ces deux maps
+ * globales sont calculées en deux requêtes groupées, mises en cache dix
+ * minutes, et un échec se dégrade en `stats: null` sans jamais répondre `500`.
  *
  * Les totaux viennent de `group by`, jamais d'un `count` par ligne : une région
  * de 900 communes se lit en trois instructions, pas en neuf cents.
@@ -51,6 +54,7 @@ export interface GeoRegionDetail {
   byRarity: GeoRarityCount[];
   departments: GeoDepartmentSummary[];
   topCommunes: GeoCommune[];
+  stats: GeoStats | null;
 }
 
 export interface GeoDepartmentDetail {
@@ -61,6 +65,7 @@ export interface GeoDepartmentDetail {
   byRarity: GeoRarityCount[];
   topCommunes: GeoCommune[];
   neighbours: Array<{ code: string; nom: string }>;
+  stats: GeoStats | null;
 }
 
 /** Les six paliers, dans l'ordre du domaine : une réponse ne varie pas d'ordre. */
@@ -72,6 +77,123 @@ const RARITY_ORDER: readonly Rarity[] = [
   'LEGENDAIRE',
   'MYTHIQUE',
 ];
+
+/* ------------------------------------------------------------------------- *
+ * Les agrégats de découverte : deux maps globales, deux requêtes groupées.
+ * ------------------------------------------------------------------------- */
+
+const STATS_TTL_MS = 10 * 60 * 1000;
+const EMPTY_STATS: GeoStats = { players: 0, communesDiscovered: 0 };
+
+export interface GeoStatsMaps {
+  byDepartment: Map<string, GeoStats>;
+  byRegion: Map<string, GeoStats>;
+}
+
+interface CachedStats {
+  at: number;
+  maps: GeoStatsMaps;
+}
+
+let statsCache: CachedStats | null = null;
+let statsPending: Promise<GeoStatsMaps> | null = null;
+let statsGeneration = 0;
+
+async function aggregateBy(
+  column: 'code_departement' | 'code_region',
+): Promise<Map<string, GeoStats>> {
+  const rows = await db
+    .selectFrom('user_cards as uc')
+    .innerJoin('ref_communes as c', 'c.code_insee', 'uc.ref_code')
+    .where('uc.category', '=', 'COMMUNE')
+    .select(`c.${column} as code`)
+    .select((eb) => eb.fn.count<string>('uc.user_id').distinct().as('players'))
+    .select((eb) => eb.fn.count<string>('uc.ref_code').distinct().as('communesDiscovered'))
+    .groupBy(`c.${column}`)
+    .execute();
+
+  return new Map(
+    rows.map((row) => [
+      row.code,
+      {
+        players: Number(row.players),
+        communesDiscovered: Number(row.communesDiscovered),
+      },
+    ]),
+  );
+}
+
+async function loadStatsMaps(): Promise<GeoStatsMaps> {
+  const [byDepartment, byRegion] = await Promise.all([
+    aggregateBy('code_departement'),
+    aggregateBy('code_region'),
+  ]);
+  return { byDepartment, byRegion };
+}
+
+/**
+ * Les lectures d'agrégat, groupées pour qu'une panne puisse être simulée sans
+ * toucher au référentiel : la spec de dégradation remplace celle-ci et attend
+ * `stats: null`, jamais un `500`.
+ */
+const statsSource = { loadStatsMaps };
+
+/** Remplace temporairement la lecture des agrégats ; renvoie la restauration. Réservé aux specs. */
+export function setGeoStatsSource(overrides: Partial<typeof statsSource>): () => void {
+  const saved = { ...statsSource };
+  Object.assign(statsSource, overrides);
+  resetGeoStatsCache();
+  return () => {
+    Object.assign(statsSource, saved);
+    resetGeoStatsCache();
+  };
+}
+
+/** Vide le cache et la promesse en cours : au déploiement, et dans les specs qui sèment des cartes. */
+export function resetGeoStatsCache(): void {
+  statsGeneration += 1;
+  statsCache = null;
+  statsPending = null;
+}
+
+function loadStatsMapsCached(): Promise<GeoStatsMaps> {
+  const now = Date.now();
+  if (statsCache !== null && now - statsCache.at < STATS_TTL_MS) {
+    return Promise.resolve(statsCache.maps);
+  }
+  // Une seule paire de requêtes à froid : les appelants simultanés partagent la
+  // promesse en cours plutôt que de relancer l'agrégat (pas de thundering herd).
+  if (statsPending !== null) return statsPending;
+
+  const generation = statsGeneration;
+  const pending = statsSource.loadStatsMaps().then(
+    (maps) => {
+      if (statsGeneration === generation) {
+        statsCache = { at: Date.now(), maps };
+        statsPending = null;
+      }
+      return maps;
+    },
+    (error) => {
+      // Un échec n'est jamais mis en cache : la requête suivante réessaie.
+      if (statsGeneration === generation) statsPending = null;
+      throw error;
+    },
+  );
+  statsPending = pending;
+  return pending;
+}
+
+async function statsFor(scope: 'region' | 'departement', code: string): Promise<GeoStats | null> {
+  try {
+    const maps = await loadStatsMapsCached();
+    const value = scope === 'region' ? maps.byRegion.get(code) : maps.byDepartment.get(code);
+    return value ?? EMPTY_STATS;
+  } catch (error) {
+    console.warn('[geo] agrégat des cartes indisponible', error);
+    return null;
+  }
+}
 
 function sortRarities(rows: Array<{ rarete: Rarity; count: string }>): GeoRarityCount[] {
   const byRarity = new Map(rows.map((row) => [row.rarete, Number(row.count)]));
@@ -135,7 +257,7 @@ export async function loadRegion(code: string): Promise<GeoRegionDetail> {
     throw new HttpError(404, 'REGION_NOT_FOUND', "Cette région n'existe pas dans le référentiel.");
   }
 
-  const [departments, communeCounts, topCommunes] = await Promise.all([
+  const [departments, communeCounts, topCommunes, stats] = await Promise.all([
     db
       .selectFrom('ref_departements')
       .select(['code', 'nom', 'population'])
@@ -157,6 +279,7 @@ export async function loadRegion(code: string): Promise<GeoRegionDetail> {
       .orderBy('code_insee', 'asc')
       .limit(10)
       .execute(),
+    statsFor('region', code),
   ]);
 
   const byDepartment = new Map<string, Array<{ rarete: Rarity; count: string }>>();
@@ -183,6 +306,7 @@ export async function loadRegion(code: string): Promise<GeoRegionDetail> {
     byRarity: communeCounts.length === 0 ? [] : sortRarities(communeCounts),
     departments: departmentSummaries,
     topCommunes: topCommunes.map(toCommune),
+    stats,
   };
 }
 
@@ -201,7 +325,7 @@ export async function loadDepartment(code: string): Promise<GeoDepartmentDetail>
     );
   }
 
-  const [region, rarityRows, topCommunes, neighbours] = await Promise.all([
+  const [region, rarityRows, topCommunes, neighbours, stats] = await Promise.all([
     db
       .selectFrom('ref_regions')
       .select(['code', 'nom'])
@@ -229,6 +353,7 @@ export async function loadDepartment(code: string): Promise<GeoDepartmentDetail>
       .where('code', '!=', code)
       .orderBy('nom', 'asc')
       .execute(),
+    statsFor('departement', code),
   ]);
 
   if (region === undefined) {
@@ -243,6 +368,7 @@ export async function loadDepartment(code: string): Promise<GeoDepartmentDetail>
     byRarity: sortRarities(rarityRows),
     topCommunes: topCommunes.map(toCommune),
     neighbours,
+    stats,
   };
 }
 

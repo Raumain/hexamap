@@ -60,6 +60,12 @@ test('I-005 — la table des métadonnées ne fige aucune origine', () => {
   expect(publicPage?.robots).toContain('index');
   expect(publicPage?.canonical).toBe(`${TEST_ORIGIN}/rarete`);
 
+  for (const path of ['/regles', '/decouverte']) {
+    const page = seoForPath(path, TEST_ORIGIN);
+    expect(page?.robots, path).toContain('index');
+    expect(page?.canonical, path).toBe(`${TEST_ORIGIN}${path}`);
+  }
+
   // Une salle privée refuse l'indexation et ne désigne aucune originale.
   const privatePage = seoForPath('/collection', TEST_ORIGIN);
   expect(privatePage?.robots).toContain('noindex');
@@ -95,6 +101,8 @@ test('I-005 — le sitemap est servi par l’API de production, sur l’origine 
   const body = await sitemap.text();
   expect(body).toContain('<urlset');
   expect(body).toContain('<loc>https://hexamap.test/</loc>');
+  expect(body).toContain('<loc>https://hexamap.test/regles</loc>');
+  expect(body).toContain('<loc>https://hexamap.test/decouverte</loc>');
   expect(body).not.toContain('/api/');
   expect(body).not.toContain('http://localhost');
   expect(body).toContain('<loc>https://hexamap.test/communes/95101</loc>');

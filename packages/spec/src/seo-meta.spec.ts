@@ -34,6 +34,11 @@ describe('I-005 — la table SEO partagée', () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
 
+  it('aucune description indexable n’est dupliquée', () => {
+    const descriptions = indexable.map((page) => page.description);
+    expect(new Set(descriptions).size).toBe(descriptions.length);
+  });
+
   it('une vitrine rend un descripteur générique et indexable', () => {
     const page = seoPageForPath('/players/abc123');
     expect(page).not.toBeNull();
@@ -75,6 +80,8 @@ describe('I-005 — la table SEO partagée', () => {
     // Le sitemap suit l'ordre de la table : `/` d'abord, puis les pages
     // publiques déclarées.
     expect(paths[0]).toBe('/');
+    expect(paths).toContain('/decouverte');
+    expect(paths).toContain('/regles');
     expect(paths).toContain('/rarete');
     expect(paths).toContain('/mentions-legales');
     expect(paths).toContain('/confidentialite');

@@ -5,8 +5,9 @@
  * (même modèle que `seo-meta.ts`). Ses seuls imports viennent du package
  * partagé. L'API le consomme juste avant de servir `index.html`, et le banc de
  * spécifications le lit sans rien monter. Les textes reprennent ceux que le
- * front rend déjà (`content/home.ts`, `content/rarete.ts`, `content/legal.ts`) :
- * la spec de parité verrouille le `<h1>`, pas la prose.
+ * front rend déjà (`content/home.ts`, `content/rarete.ts`, `content/legal.ts`,
+ * `content/regles.ts`, `content/decouverte.ts`) : la spec de parité verrouille le
+ * `<h1>` et, pour `/regles` et `/decouverte`, les sections affichées.
  */
 
 import { RARITY, RARITY_LABELS, RARITY_WEIGHTS, type Rarity } from './rarity';
@@ -130,8 +131,8 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             title: 'Le Relevé Topographique',
             paragraphs: [
               'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement. Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
-              'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine Commune ou Rue et lui ajoute le gain de score de ce palier.',
-              'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — médailles, palmarès, parrainage — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
+              'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, jusqu’à Mythique au plus ; une Commune ou une Rue gagne le différentiel du barème d’édition.',
+              'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — Palmarès, parrainage, cadeau d’accueil et série de jours — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
             ],
           },
           {
@@ -141,7 +142,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
               'Les 101 départements, même échelle d’édition avec un bonus de population.',
               'Les 34 869 communes, rareté et score selon la population INSEE, d’environ 100 à 3 600 points.',
               'Les rues, à la rareté inversée selon le nombre de communes qui portent le nom, jusqu’à 3 000 points pour un odonyme unique.',
-              'Seules les Communes et les Rues se rénovent, sans plafond ; une région ou un département ne se rénove pas.',
+              'La rareté plafonne à Mythique ; le panneau Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie.',
             ],
           },
           {
@@ -184,6 +185,107 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           { href: '/rarete', label: 'Le barème complet des raretés' },
           { href: '/regions', label: 'Explorer les régions' },
           { href: '/register', label: 'Ouvrir le cabinet' },
+        ],
+      };
+    case '/decouverte':
+      return {
+        // Identique au `<h1>`, au chapeau et aux `entryHighlights` rendus sur
+        // `/decouverte` (`content/decouverte.ts`).
+        h1: 'Découverte sans compte',
+        chapeau:
+          'Deux tickets d’essai vous attendent, sans charge ni inscription. Chaque carte grattée vous est réservée : créez votre compte pour la retrouver dans votre cabinet.',
+        sections: [
+          {
+            title: 'Deux tickets offerts',
+            paragraphs: ['Deux tickets d’essai à gratter, sans consommer de charge.'],
+          },
+          {
+            title: 'Sans inscription au départ',
+            paragraphs: ['Ouvrez votre essai en un geste et découvrez de vraies cartes.'],
+          },
+          {
+            title: 'Cartes récupérables',
+            paragraphs: [
+              'Créez votre compte pour retrouver chaque carte obtenue dans votre cabinet.',
+            ],
+          },
+        ],
+        links: [
+          { href: '/register', label: 'Créer mon compte' },
+          { href: '/regles', label: 'Les règles du jeu' },
+          { href: '/', label: 'Retour à la vitrine' },
+        ],
+      };
+    case '/regles':
+      return {
+        // Identique aux textes de `content/regles.ts` (`REGLES`).
+        h1: 'Les règles du jeu',
+        chapeau:
+          'Le ticket, la Pépite, les tableaux, L’Atelier et la collection : l’essentiel d’Hexamap, étape par étape.',
+        sections: [
+          {
+            title: 'Le ticket à gratter',
+            paragraphs: [
+              'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4) sans case vide. Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
+              'Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales.',
+            ],
+            items: [
+              'Station-service : rend deux coups de grattoir.',
+              'Belvédère : révèle gratuitement une case voisine.',
+              'Rénovation : élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, jusqu’à Mythique au plus ; une Commune ou une Rue gagne le différentiel du barème d’édition.',
+            ],
+          },
+          {
+            title: 'La Pépite et la distance de pas',
+            paragraphs: [
+              'Chaque case révélée annonce la distance de pas qui la sépare de la Pépite : |L1 - L2| + |C1 - C2|, soit la différence de lignes plus la différence de colonnes sur la grille 4 × 4.',
+              'La distance tombe à zéro sur la case de la Pépite. Le serveur ne transmet jamais sa position ni le contenu des cases non révélées.',
+            ],
+          },
+          {
+            title: 'Le carnet de charges',
+            paragraphs: [
+              'Un ticket coûte une charge. Le carnet démarre avec six charges et plafonne à six ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond.',
+              'Les charges bonus — Palmarès, parrainage, cadeau d’accueil et série de jours — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
+            ],
+          },
+          {
+            title: 'Les tableaux et l’alignement',
+            paragraphs: [
+              'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez.',
+              'Le serveur vérifie trois liens géographiques : la région contient le département, le département contient la commune, la rue existe réellement dans la commune.',
+              'Chaque lien valide élève le multiplicateur : 0 lien ×1,0 ; 1 lien ×1,5 ; 2 liens ×2,5 ; 3 liens ×5,0. Le score du tableau, somme des quatre cartes multipliée, est figé à chaque écriture.',
+            ],
+          },
+          {
+            title: 'L’Atelier : la fonte des doublons',
+            paragraphs: [
+              'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fond que jusqu’à Légendaire : Légendaire et Mythique ne se fondent pas, et Mythique n’est jamais produit.',
+              'La fonte est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
+              'Seules les copies en vente ou engagées dans un troc sont écartées. Une copie posée dans un tableau est consommée et élevée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine déjà close étant réglée au préalable.',
+            ],
+          },
+          {
+            title: 'La collection et la rareté',
+            paragraphs: [
+              'Quatre catégories de cartes se collectionnent : Région, Département, Commune et Rue. Les six paliers de rareté, de Commune à Mythique, se partagent le tirage.',
+              'La rareté d’une commune est lue dans sa population municipale INSEE ; son score suit la formule 100 × log₁₀(max(P, 10))². La rareté d’une rue est inversée : elle dépend du nombre de communes qui portent ce nom, et son score suit 3 000 ÷ (1 + log₁₀(max(N, 1))).',
+              'Une région et un département n’ont pas de rareté propre : la carte reçoit le score d’édition du palier tiré, et un département y ajoute un bonus de population, round(20 × log₁₀(max(P, 10))). La rareté plafonne à Mythique ; le score, lui, n’a pas de plafond.',
+            ],
+          },
+          {
+            title: 'La découverte sans compte',
+            paragraphs: [
+              'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge.',
+              'Chaque carte grattée est conservée : créez un compte ou connectez-vous pour la retrouver dans votre cabinet.',
+            ],
+          },
+        ],
+        links: [
+          { href: '/rarete', label: 'Le barème des raretés' },
+          { href: '/decouverte', label: 'Découverte sans compte' },
+          { href: '/', label: 'Découvrir Hexamap' },
+          { href: '/register', label: 'Créer un compte' },
         ],
       };
     case '/rarete':
@@ -287,8 +389,8 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
  * Les textes reprennent ceux que le front rend déjà (`content/geo.ts` et les
  * pages `regions_.$code.tsx` / `departements_.$code.tsx`) : le corps servi doit
  * être le même que celui que React affichera une seconde plus tard, sinon le
- * lecteur voit deux versions. Aucune section n'est inventée : chronique,
- * départements, communes les plus cotées, voisins — rien d'autre.
+ * lecteur voit deux versions. Aucune section n'est inventée : statistiques de
+ * découverte, chronique, départements, communes les plus cotées, voisins.
  * ------------------------------------------------------------------------- */
 
 /** Une commune telle que le référentiel la donne : la rareté est encore une clé. */
@@ -324,6 +426,20 @@ export interface SeoChronique {
   licence: string;
 }
 
+/**
+ * Agrégats publics d'un territoire, calculés sur les seules cartes `COMMUNE` :
+ * aucun `user_id`, aucune grille, aucune case verrouillée.
+ */
+export interface GeoStats {
+  players: number;
+  communesDiscovered: number;
+}
+
+export type GeoStatsScope = 'region' | 'departement';
+
+/** Titre partagé entre le corps prérendu et le bloc React (parité vérifiée par spec). */
+export const GEO_STATS_TITLE = 'La découverte en chiffres';
+
 export interface GeoRegionInput {
   code: string;
   nom: string;
@@ -332,6 +448,7 @@ export interface GeoRegionInput {
   communes: number;
   topCommunes: GeoCommuneInput[];
   chronique?: SeoChronique | null;
+  stats?: GeoStats | null;
 }
 
 export interface GeoDepartementInput {
@@ -343,6 +460,7 @@ export interface GeoDepartementInput {
   topCommunes: GeoCommuneInput[];
   neighbours: SeoGeoRegion[];
   chronique?: SeoChronique | null;
+  stats?: GeoStats | null;
 }
 
 export interface GeoCommuneSeoInput {
@@ -367,6 +485,37 @@ function communesCount(count: number): string {
 
 function departementsCount(count: number): string {
   return count === 1 ? '1 département' : `${count} départements`;
+}
+
+/**
+ * La phrase courte et unique d'un territoire, partagée par le corps prérendu et
+ * l'UI. Déterministe : zéro joueur ou zéro commune découverte donne la même
+ * formulation neutre, jamais un chiffre négatif ni une phrase vide.
+ */
+export function geoStatsSentence(stats: GeoStats, communes: number, scope: GeoStatsScope): string {
+  const territory = scope === 'region' ? 'cette région' : 'ce département';
+  if (stats.players <= 0 || stats.communesDiscovered <= 0) {
+    return `Aucun joueur n’a encore découvert de commune de ${territory}.`;
+  }
+  const players = NUMBER_FORMAT.format(stats.players);
+  const discovered = NUMBER_FORMAT.format(stats.communesDiscovered);
+  const total = NUMBER_FORMAT.format(communes);
+  const playerWord = stats.players === 1 ? 'joueur' : 'joueurs';
+  const verb = stats.players === 1 ? 'a' : 'ont';
+  if (communes === 1 && stats.communesDiscovered === 1) {
+    return `Déjà ${players} ${playerWord} ${verb} découvert l’unique commune de ${territory}.`;
+  }
+  const communeWord = communes === 1 ? 'commune' : 'communes';
+  return `Déjà ${players} ${playerWord} ${verb} découvert ${discovered} des ${total} ${communeWord} de ${territory}.`;
+}
+
+function statsSection(
+  stats: GeoStats | null | undefined,
+  communes: number,
+  scope: GeoStatsScope,
+): SeoBodySection[] {
+  if (stats === null || stats === undefined) return [];
+  return [{ title: GEO_STATS_TITLE, paragraphs: [geoStatsSentence(stats, communes, scope)] }];
 }
 
 function toSeoCommune(commune: GeoCommuneInput): SeoGeoCommune {
@@ -424,6 +573,7 @@ function topCommunesSection(topCommunes: GeoCommuneInput[]): SeoBodySection[] {
 /** `/regions/:code` : le nom, les comptes, la chronique, les départements, le classement. */
 export function regionSeoBody(input: GeoRegionInput): SeoBodyModel {
   const sections: SeoBodySection[] = [];
+  sections.push(...statsSection(input.stats, input.communes, 'region'));
   if (input.chronique) sections.push(chroniqueSection(input.chronique));
 
   if (input.departments.length > 0) {
@@ -455,6 +605,7 @@ export function regionSeoBody(input: GeoRegionInput): SeoBodyModel {
 /** `/departements/:code` : le nom, les comptes, la chronique et ses repères, le classement, les voisins. */
 export function departementSeoBody(input: GeoDepartementInput): SeoBodyModel {
   const sections: SeoBodySection[] = [];
+  sections.push(...statsSection(input.stats, input.communes, 'departement'));
   if (input.chronique) sections.push(chroniqueSection(input.chronique));
 
   sections.push(...topCommunesSection(input.topCommunes));

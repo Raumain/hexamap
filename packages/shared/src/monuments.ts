@@ -1,20 +1,11 @@
-import { EDITION_SCORE, RARITY, type Rarity } from './rarity';
-
 /**
  * Monuments du Patrimoine et éditions limitées (`.docs/02-database.md` §4.27).
  *
- * Règles pures uniquement : raretés admises, barème, fenêtre de disponibilité,
- * sources de fragments et coût d'ouverture d'un carnet. Aucune dépendance à la
- * base, au réseau ou à l'horloge système (la date est toujours fournie).
+ * Règles pures uniquement : fenêtre de disponibilité, sources de fragments et
+ * coût d'ouverture d'un carnet. Les monuments sont une collection pure : ni
+ * rareté, ni score. Aucune dépendance à la base, au réseau ou à l'horloge
+ * système (la date est toujours fournie).
  */
-
-/** Les six paliers de rareté restent valides pour un monument. */
-export const MONUMENT_RARITIES = RARITY;
-
-export type MonumentRarity = Rarity;
-
-/** Barème des monuments : celui des éditions (200 → 3500). */
-export const MONUMENT_SCORE = EDITION_SCORE;
 
 /** Sources d'un fragment de patrimoine, uniques par jour et par source. */
 export const PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'CHALLENGE'] as const;
@@ -37,8 +28,6 @@ export interface MonumentRecord extends MonumentAvailability {
   code_departement: string;
   code_region: string;
   description: string;
-  rarete: Rarity;
-  score_base: number;
   edition: string | null;
   image_url: string | null;
   image_credit: string | null;

@@ -16,9 +16,9 @@ export interface PinnedCard {
   userCardId: string;
   category: ShowcaseCategory;
   refCode: string;
-  rarity: Rarity;
+  rarity: Rarity | null;
   nom: string;
-  score: number;
+  score: number | null;
   blasonUrl: string | null;
   blasonCredit: string | null;
 }

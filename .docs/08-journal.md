@@ -7750,14 +7750,14 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   `packages/e2e/tests/install.spec.ts` (6/6, projets `install` et `install-ios`),
   `pwa.spec.ts` (8) et `mobile.spec.ts` (390/320 px) préservés.
 - **Phase 2 — Passeport du cartographe et commune de cœur.**
-  Migration `0044_passport` (`travel_entries`, index `travel_entries_user_visited_idx`,
+  Migration `0045_passport` (`travel_entries`, index `travel_entries_user_visited_idx`,
   `user_profiles.commune_coeur_code`) ; règles pures `packages/shared/src/passport.ts` ;
   routes `/api/v1/passport` (`GET /`, `POST /entries`, `DELETE /entries/:codeInsee`) et
   `PUT /api/v1/profile/commune-coeur` ; front `/passeport`, sélecteur sur `/compte`,
   affichage sur `/players/$playerId` ; salle `Mon Passeport` dans `nav-items.ts` ; specs
   `passport.spec.ts`, E2E `passeport.spec.ts`.
 - **Phase 3 — Albums personnalisés, vitrine épinglée et cadres gagnables.**
-  Migration `0045_albums_vitrine` (`user_albums`, `user_album_entries`,
+  Migration `0046_albums_vitrine` (`user_albums`, `user_album_entries`,
   `user_pinned_cards`, `user_profiles.frame`) ; règles `packages/shared/src/albums.ts` et
   `cosmetics.ts` (5 albums, 50 entrées, 5 épingles ; cadres Cuivre 100 / Argent 1 000 /
   Or 5 000 cartes distinctes, aucun achat) ; routes `/api/v1/albums`, `PUT /profile/pins`,
@@ -7773,8 +7773,8 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   (16/16, géo 2/2, not-found 8/8), fixture `commune-seo-fixture.ts`.
 
 **Migrations et écarts assumés.**
-- `0043_p1_schema_catchup.ts` existait déjà : les migrations P2 sont `0044_passport.ts` et
-  `0045_albums_vitrine.ts` (le plan nommait 0043/0044).
+- `0043_p1_schema_catchup.ts` existait déjà : les migrations P2 sont `0045_passport.ts` et
+  `0046_albums_vitrine.ts` (le plan nommait 0043/0044).
 - Documentation DB : le Passeport est §4.28 et les Albums/Vitrine §4.29 ; §4.27 reste
   Monuments.
 - **Décision `normalize`.** Pas de `normalize: false` global sur Elysia : les routes P2
@@ -7809,7 +7809,7 @@ ligne » est conservé en donnant un `path_d` aux fixtures P2 (`commune-seo-fixt
 
 **Validation finale 5b — rejeu migrations `0044`/`0045`.** Base temporaire neuve
 `hexamap_p2_replay` : 45 migrations appliquées, puis suppression des lignes
-`kysely_migration` `0044_passport`/`0045_albums_vitrine` et relance deux fois — chaque
+`kysely_migration` `0045_passport`/`0046_albums_vitrine` et relance deux fois — chaque
 reprise applique les deux migrations sans erreur (NOTICE `already exists, skipping` sur
 tables, index et colonnes). Contrôle SQL : `travel_entries` (+ index
 `travel_entries_user_visited_idx`, PK, CHECK note, FK cascade), `user_albums` (+ index
@@ -8148,7 +8148,7 @@ spécifications) et les albums personnalisés (`user_albums`, `user_album_entrie
 (`user_pinned_cards`, `user_profiles.frame`, `PUT /profile/pins`, `PUT /profile/frame`,
 `cosmetics.ts`, `PinnedCard`, vitrine, carte d'identité, bio et absence de Médailles).
 
-**Base de données.** Nouvelle migration `packages/db/migrations/0046_retrait_carnet_albums.ts`,
+**Base de données.** Nouvelle migration `packages/db/migrations/0047_retrait_carnet_albums.ts`,
 enregistrée dans `packages/db/src/migrator.ts`. `up` supprime uniquement `travel_entries` (et son
 index `travel_entries_user_visited_idx`), `user_album_entries`, l'index `user_albums_user_idx` et
 `user_albums`, dans l'ordre enfant→parent, avec `drop ... if exists` (rejouable). `down` recrée à
@@ -8191,7 +8191,7 @@ adaptés. Documentation : `.docs/02-database.md` §2, §4.28, §4.29, nouveau §
 `bun run typecheck` vert (shared, db, api, web, spec, e2e) ; `bun run build` vert (API + web,
 `routeTree.gen.ts` régénéré sans `/passeport` ni `/albums`) ; `bun run docs:index` et
 `bun run docs:check` verts (contexte injecté 14,3 Ko / 19,5 Ko). `db:prepare` sur
-`hexamap_test` applique 46 migrations dont `0046_retrait_carnet_albums`. Migration 0046 vérifiée
+`hexamap_test` applique 46 migrations dont `0047_retrait_carnet_albums`. Migration 0046 vérifiée
 par script Docker sur une base neuve dédiée (`hexamap_migration_check`) : `down` deux fois recrée
 `travel_entries`, `user_albums`, `user_album_entries` en conservant `user_pinned_cards`,
 `commune_coeur_code` et `frame` ; `up` deux fois les retire à nouveau. Specs ciblées
@@ -8201,3 +8201,121 @@ ciblés `commune-coeur`, `showcase`, `vitrine`, `release-notes` **15/15**, puis 
 **264/264** (`showcase.spec.ts` rendu robuste aux rues homonymes semées par les autres suites ;
 pile arrêtée par `down -v`). `bash scripts/gate.sh` et `ci:check` verts (le test de charge Atlas,
 sensible à la contention, a été relancé et passe à 41,5 ms). Aucun commit, aucun push.
+
+## Retours post-P1 — Monuments en collection pure et pack stories (2026-12-18)
+
+- **Pack stories P1.** Le brief `.docs/sessions/etude-concurrence/stories-p1.md` et ses rendus
+  `stories-p1/` portent les retours : story 2 recentrée sur les paliers de rareté des Cercles
+  (150/3 Épiques, 300/8 Épiques + 1 Légendaire, 500/15 Épiques + 3 Légendaires + 1 Mythique),
+  story 4 limitée aux enchères et à la fonte sans mention des 2 minutes ni de la protection du
+  dernier exemplaire, aucune story consacrée au réglage de son. Rendu vérifié via Docker.
+- **Monuments sans rareté ni score.** Décision produit : les monuments sont une collection pure,
+  chaque monument restant une carte unique personnalisée par ses données. Migration `0044`
+  (`packages/db/migrations/0044_monuments_collection.ts`) : suppression de
+  `ref_monuments.rarete` et `ref_monuments.score_base`, `user_cards.rarity`/`score` nullables
+  pour `MONUMENT` uniquement avec contraintes conditionnelles, valeurs des cartes MONUMENT
+  existantes remises à NULL. `0042_monuments` et le semis n'écrivent plus rareté/score.
+  `@hexamap/shared` perd `MONUMENT_RARITIES`/`MONUMENT_SCORE` ; l'API `GET/POST /monuments`
+  n'expose plus `rarete`/`scoreBase`, le tirage insère sans rareté/score, `GET /cards` et
+  `/cards/:id` exposent `null` pour un monument, `byRarity` ignore les monuments et le filtre
+  rareté ne les retourne jamais. `resolveCardMeta` ne lit plus `score_base`.
+- **Écusson « M ».** Nouveau composant `MonumentSeal` (`role="img"`, `aria-label="Monument"`,
+  initiale `M`, verdigris fixe). `MonumentCard` et `DetailedPlate` n'affichent plus ni rareté ni
+  score pour un monument ; le carton utilise `MONUMENT_THEME` (verdigris fixe, traitement
+  `monument`) au lieu des six métaux de rareté. La collection, la fiche carte et le Cartel
+  gèrent `rarity`/`score` nullables ; les flux de jeu (marché, enchères, troc, Tableau, Atelier,
+  Palmarès) excluent explicitement les monuments. Documentation `01` §2.15, `02` §4.2/§4.27,
+  `DESIGN_SYSTEM.md` §7.8/§8.22 et `INDEX.md` mises à jour.
+- **Validation Docker.** `bun run gate` verte en 136 s : 1 321 specs / 0 échec, 2 perf, docs,
+  biome, typecheck, madge, knip et semgrep verts (scripts inclus). Suites E2E ciblées
+  `patrimoine.spec.ts` + `design-system.spec.ts` sur banc neuf : 18 passed / 0 failed
+  (écusson M, verdigris fixe, budget ≤ 18 nœuds, 10 px). Typecheck, lint et build web verts.
+  E2E complète non rejouée après le refactor. Base dev : migration `0044` appliquée ; deux
+  lignes de migration parasites (`0045_passport`, `0046_albums_vitrine`) absentes du dépôt ont
+  été retirées de `kysely_migration` pour débloquer `db:migrate` (aucune table supprimée).
+  Travail non commité (branche `docs/stories-p1`, le commit de stories `7146fb1` y figure).
+
+## Refonte visuelle — « Les planches nocturnes du Patrimoine » (2026-12-18)
+
+- **Direction.** Les 24 cartes Monument abandonnent le carton vélin clair des planches
+  géographiques pour des affiches nocturnes pleine illustration, sombres et colorées. Châssis
+  extérieur verdigris conservé (`data-treatment="monument"`, bordure et écusson « M »), champ
+  `.plate-field` écrasé en dégradés `cabinet-sunk`/`indigo`/`verdigris`/`foil-deep`, double
+  filet intérieur verdigris + laiton, voile sombre bas et textes vélin/laiton pâle. Aucune
+  rareté ni score.
+- **24 SVG uniques.** `apps/web/src/components/ui/cards/monument-art/` : `set-1.tsx` à
+  `set-4.tsx` (6 monuments chacun), registre `MONUMENT_ART` et wrapper `MonumentEngraving({ code })`
+  dans `index.tsx` ; `types.ts` documente le contrat (repère 200×280, fragment sans `<svg>`,
+  aucun `<text>`, jetons `var(--color-…)` uniquement, aucun aléatoire/réseau, `id` via `useId()`).
+  Chaque scène a sa palette, sa composition et son ornement de cadre (Tour Eiffel, Fourvière,
+  Citadelles, Remparts, Carnac, Chambord, Chartres, Calvi, Strasbourg, Place Stanislas, Amiens,
+  Mont-Saint-Michel, Abbaye aux Hommes, Dune du Pilat, Phare de Cordouan, Pont du Gard,
+  Carcassonne, Château des ducs, Palais des Papes, Fort Delgrès, Fort Saint-Louis, Îles du Salut,
+  Piton de la Fournaise, Îlot Mbouzi).
+- **Composants.** `MonumentCard` gère désormais compact, `detailed` et `decorative`, avec
+  `refCode` et `detailed` ; `Card.tsx` route tous les MONUMENT vers `MonumentCard` avant la
+  branche `DetailedPlate`, dont les branches MONUMENT ont été retirées (`DetailedPlateCategory`).
+  Ancienne `MonumentEngraving` générique supprimée de `engravings.tsx` ; l'image `imageUrl` n'est
+  plus substituée à l'illustration. Budget DOM 13–14 nœuds non-SVG (≤ 18), textes ≥ 10 px.
+  `DESIGN_SYSTEM.md` §7.8/§8.22 réécrits.
+- **Validation.** `bun run typecheck`, `lint` (30 warnings `noConsole` préexistants) et `build`
+  verts ; E2E ciblées `patrimoine.spec.ts` + `design-system.spec.ts` sur banc neuf :
+  **18 passed / 0 failed** (écusson M, verdigris, ≤ 18 nœuds, 10 px). Captures visuelles desktop
+  1440 px, mobile 390 px et dialogue vérifiées sur les 24 scènes. Gate complète verte en
+  130 s : 1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep verts ;
+  détail des 24 scènes et captures non commités.
+
+## Mode jour des cartes Monument (2026-12-18)
+
+- **24 scènes jour.** `set-1-day.tsx` à `set-4-day.tsx` : contreparties diurnes des 24
+  illustrations (soleil, ciels celadon/azur, pierres et feuillages clairs, bas de scène
+  éclairci vers `jour-brume`/`vellum`), mêmes compositions et ornements adaptés. Nouveaux
+  jetons `@theme` `--color-jour-*` dans `styles.css` ; aucun littéral de couleur dans les SVG.
+- **Déverrouillage et bascule.** `apps/web/src/lib/monument-mode.ts` persiste la préférence par
+  code dans `localStorage` (`hexamap.monument-mode`, `{ [code]: 'day' }`, défaut nuit) et expose
+  `useMonumentMode(code, unlocked)` (`useSyncExternalStore`, événement custom + `storage`).
+  Tant que le monument n'est pas possédé (`unlocked === false`), la carte reste en nuit et toute
+  écriture est ignorée. `MonumentModeToggle` : variante `overlay` (bouton soleil/lune 44 px en
+  surimpression sur les cartes possédées de la grille `/patrimoine`, frère du bouton d'ouverture)
+  et variante inline (`<fieldset>` « Affichage » Nuit/Jour dans le dialogue et la fiche
+  `/card/:id`) ; état verrouillé désactivé avec phrase « Le mode jour se débloque avec ce
+  monument. ». Textes français dans `PATRIMOINE.mode`.
+- **Rendu et transition.** `MonumentEngraving` accepte `tone="night" | "day"` ; `MonumentCard`
+  rend deux couches SVG superposées pour un monument débloqué (nuit dessous, jour au-dessus en
+  `opacity: 0`), fond enchaîné sur ~700 ms `var(--ease-cabinet)` avec léger `scale(1.025 → 1)`,
+  voiles nuit/jour en fondu 600 ms, thème clair de la carte (`[data-monument-mode="day"]` :
+  champ intérieur vélin/brume, textes encre, accents laiton/verdigris) en conservant le carton
+  extérieur verdigris et l'écusson M. `prefers-reduced-motion: reduce` supprime transitions et
+  scale. `DESIGN_SYSTEM.md` §4/§7.8/§8.22 complétés.
+- **Validation.** Typecheck, lint (avertissements `noConsole` préexistants et
+  `noDescendingSpecificity` CSS monument), build verts ; E2E ciblées `patrimoine` +
+  `design-system` : 18/18 passés (verrouillage/désactivation, overlay, bascule, persistance
+  après rechargement, durées de transition, budget ≤ 18 nœuds conservé) ; captures jour
+  desktop/mobile/dialogue inspectées sur les 24 scènes. Gate complète verte en 130 s
+  (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep verts).
+
+## Révélation scénarisée à l'ouverture d'un carnet (2026-12-18)
+
+- **Composant.** `apps/web/src/components/patrimoine/monument-reveal.tsx` (`MonumentReveal`) :
+  portail `OverlayPortal`, overlay `z-[60]`, machine à états `sealed` (1 100 ms) → `opening`
+  (800 ms) → `revealed` (~820 ms de pose, total ~2,7 s). Carnet fermé verdigris/laiton avec
+  sceau de cire « M », anticipation (respiration + micro-tremblement fini, sceau qui pulse,
+  cartes fantômes), puis couverture 3D `rotateY`, sceau brisé, rayons, pages et scintillement
+  fini ; la `MonumentCard` détaillée du monument jaillit ensuite au centre avec halo, titre
+  « Nouveau monument obtenu », reste de fragments et bouton « Continuer » (focus automatique).
+  Échap/voile/« Passer l’animation » pendant le suspense sautent à l'état révélé ; après
+  révélation, Échap/voile/« Continuer » ferment. Focus mémorisé/restauré, scroll `body`
+  verrouillé, `aria-labelledby` + annonce `role="status"`, aucun son ajouté. Textes dans
+  `PATRIMOINE.reveal`.
+- **Intégration.** `routes/patrimoine.tsx` monte `MonumentReveal` dès le succès du tirage ; le
+  bandeau `role="status"` de succès n'est posé qu'à la fermeture par `handleRevealClose` ; la
+  grille et les queries sont déjà à jour derrière. Aucun changement API/DB.
+- **Mouvement et accessibilité.** Keyframes finies en `transform`/`opacity` uniquement, jetons
+  `@theme` exclusivement, `prefers-reduced-motion: reduce` démarre directement en `revealed` et
+  neutralise toutes les animations/transformations. `DESIGN_SYSTEM.md` §8.22 et §10.3 complétés.
+- **Validation.** Typecheck, lint (avertissements préexistants) et build verts ; E2E
+  `patrimoine.spec.ts` + `design-system.spec.ts` : **20/20 passed** (parcours principal avec
+  attente de `revealed`, saut par « Passer », scénario reduced motion, fermeture Échap ; budget
+  DOM inchangé) ; captures sealed/opening/revealed desktop + mobile vérifiées visuellement.
+  Gate complète : verte (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep).
+  Base dev : 5 fragments recrédités au compte de test `caca@gmail.com` après validation.

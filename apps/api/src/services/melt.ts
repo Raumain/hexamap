@@ -12,6 +12,7 @@ import {
   selectMeltCards,
 } from '@hexamap/shared';
 import { Kysely, sql, type Transaction } from 'kysely';
+import { requireRarity } from '../lib/card-fields';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
@@ -241,7 +242,7 @@ async function lockFreeCardsOfRarity(
     id: row.id,
     category: row.category,
     refCode: row.ref_code,
-    rarity: row.rarity,
+    rarity: requireRarity(row.rarity),
     acquiredAt: row.acquired_at,
     ref_code: row.ref_code,
     acquired_at: row.acquired_at,

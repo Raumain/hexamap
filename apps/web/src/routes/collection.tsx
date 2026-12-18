@@ -1,9 +1,4 @@
-import {
-  CATEGORY,
-  type DisplayCategory,
-  type ExemplaireGroup,
-  groupExemplaires,
-} from '@hexamap/shared';
+import { CATEGORY, type DisplayCategory, groupExemplaires, type Rarity } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -32,6 +27,7 @@ import {
 } from '../components/collection/collection-filters';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
+import { MonumentSeal } from '../components/ui/monument-seal';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
@@ -77,6 +73,61 @@ const features = tableFeatures({
 });
 
 type CollectionRow = CollectionCard & { exemplaireCount: number };
+
+interface CollectionGroup {
+  key: string;
+  representative: CollectionCard;
+  count: number;
+  rank: number;
+}
+
+type GameCollectionCard = CollectionCard & { rarity: Rarity; score: number };
+
+function isGameCollectionCard(card: CollectionCard): card is GameCollectionCard {
+  return card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null;
+}
+
+/**
+ * Regroupe les exemplaires de la collection. Les cartes de jeu passent par le
+ * regroupement partagé ; un monument, collection pure sans rareté ni score, est
+ * regroupé par son code, sans jamais fabriquer de palier.
+ */
+function groupCollectionCards(cards: readonly CollectionCard[]): CollectionGroup[] {
+  const firstIndex = new Map<string, number>();
+  cards.forEach((card, index) => {
+    const key =
+      card.category === 'MONUMENT'
+        ? `MONUMENT:${card.refCode}`
+        : `${card.category}:${card.refCode}:${card.rarity ?? ''}`;
+    if (!firstIndex.has(key)) firstIndex.set(key, index);
+  });
+
+  const gameGroups: CollectionGroup[] = groupExemplaires(cards.filter(isGameCollectionCard)).map(
+    (group) => ({
+      key: group.key,
+      representative: group.representative,
+      count: group.count,
+      rank: group.rank,
+    }),
+  );
+
+  const monumentGroups = new Map<string, CollectionGroup>();
+  for (const card of cards) {
+    if (card.category !== 'MONUMENT') continue;
+    const key = `MONUMENT:${card.refCode}`;
+    const existing = monumentGroups.get(key);
+    if (!existing) {
+      monumentGroups.set(key, { key, representative: card, count: 1, rank: 0 });
+      continue;
+    }
+    existing.count += 1;
+    if (card.acquiredAt > existing.representative.acquiredAt) existing.representative = card;
+  }
+
+  return [...gameGroups, ...monumentGroups.values()]
+    .sort((left, right) => (firstIndex.get(left.key) ?? 0) - (firstIndex.get(right.key) ?? 0))
+    .map((group, rank) => ({ ...group, rank }));
+}
 
 /** Une carte géographique peut ouvrir l'Atlas ; rue et monument n'ont pas de repère. */
 function atlasSearchOfCard(card: CollectionCard) {
@@ -129,10 +180,15 @@ const columns = columnHelper.columns([
               {card.nom}
             </p>
             <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-              {categoryLabelOf(card.category)} · {scoreFormatter.format(card.score)} pts
+              {categoryLabelOf(card.category)}
+              {card.score === null ? '' : ` · ${scoreFormatter.format(card.score)} pts`}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <RarityBadge rarity={card.rarity} />
+              {card.rarity === null ? (
+                <MonumentSeal size={20} />
+              ) : (
+                <RarityBadge rarity={card.rarity} />
+              )}
               {card.category === 'COMMUNE' ? (
                 <span className="font-mono text-[10px] tabular-nums text-vellum/60">
                   {codePostalLabel(card.codePostal)}
@@ -172,15 +228,22 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor('rarity', {
     header: COLLECTION.columns.rarity,
-    cell: (info) => <RarityBadge rarity={info.getValue()} />,
+    cell: (info) => {
+      const rarity = info.getValue();
+      if (rarity === null) return <MonumentSeal size={20} />;
+      return <RarityBadge rarity={rarity as Rarity} />;
+    },
   }),
   columnHelper.accessor('score', {
     header: COLLECTION.columns.score,
-    cell: (info) => (
-      <span className="font-mono tabular-nums text-brass">
-        {scoreFormatter.format(info.getValue())}
-      </span>
-    ),
+    cell: (info) => {
+      const score = info.getValue();
+      return (
+        <span className="font-mono tabular-nums text-brass">
+          {score === null ? '—' : scoreFormatter.format(score)}
+        </span>
+      );
+    },
   }),
   columnHelper.accessor((row) => row.codePostal ?? '', {
     id: 'codePostal',
@@ -297,7 +360,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
   const items = collectionQuery.data?.items ?? EMPTY_ITEMS;
   const total = collectionQuery.data?.total ?? 0;
   const visible = useMemo(() => filterCollectionCards(items, filters), [items, filters]);
-  const groups = useMemo(() => groupExemplaires(visible), [visible]);
+  const groups = useMemo(() => groupCollectionCards(visible), [visible]);
 
   const commitFilters = useCallback<CollectionFiltersChange>(
     (next, options) => {
@@ -452,7 +515,7 @@ function CollectionCounters({ items }: { items: CollectionCard[] }) {
 }
 
 interface CollectionTableProps {
-  groups: ExemplaireGroup<CollectionCard>[];
+  groups: CollectionGroup[];
   total: number;
   isDesktop: boolean;
 }

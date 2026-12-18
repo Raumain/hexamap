@@ -1,6 +1,7 @@
 import type { AuctionStatus, CardCategory, Database, Rarity } from '@hexamap/db';
 import { nextMinimumBid, shouldExtendAuction, validateAuctionDuration } from '@hexamap/shared';
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { type AuctionsConfig, readAuctionsConfig } from './config';
 import { cardNomKey, type Executor, resolveCardNoms } from './draw';
@@ -205,8 +206,8 @@ async function loadAuctionViews(
       card: {
         category: row.cardCategory,
         refCode: row.cardRefCode,
-        rarity: row.cardRarity,
-        score: Number(row.cardScore),
+        rarity: requireRarity(row.cardRarity),
+        score: requireScore(row.cardScore),
         nom: noms.get(cardNomKey(row.cardCategory, row.cardRefCode)) ?? '',
       },
       seller: { id: row.sellerId, pseudo: row.sellerPseudo },
@@ -307,7 +308,14 @@ async function lockAuctionableCard(
       'Cette carte est déjà engagée dans une autre opération.',
     );
   }
-  return card;
+  if (card.category === 'MONUMENT') {
+    throw new HttpError(
+      409,
+      'MONUMENT_NOT_TRADEABLE',
+      'Un monument ne peut pas être mis aux enchères.',
+    );
+  }
+  return { ...card, rarity: requireRarity(card.rarity) };
 }
 
 async function assertNotLastCopy(
@@ -533,6 +541,10 @@ async function settleOne(
     return 'expired';
   }
 
+  // La création d'enchère refuse déjà `MONUMENT` : une carte vendue ici est
+  // toujours une carte de jeu, donc porte une rareté (invariant `0044`).
+  const rarity = requireRarity(card.rarity);
+
   const users = await trx
     .selectFrom('user')
     .select(['id', 'pseudo', 'currency'])
@@ -572,7 +584,7 @@ async function settleOne(
       price: finalPrice,
       buyerPseudo: winner.pseudo,
       ...(cardName ? { cardName } : {}),
-      rarity: card.rarity,
+      rarity: rarity,
     },
   });
   await emitNotification(trx, {
@@ -584,7 +596,7 @@ async function settleOne(
       price: finalPrice,
       sellerPseudo: seller.pseudo,
       ...(cardName ? { cardName } : {}),
-      rarity: card.rarity,
+      rarity: rarity,
     },
   });
 
@@ -593,10 +605,10 @@ async function settleOne(
     .set({ user_id: winnerId, locked: false, source: 'MARKET' })
     .where('id', '=', card.id)
     .execute();
-  await recordCardRarityQuest(trx, winnerId, card.rarity);
+  await recordCardRarityQuest(trx, winnerId, rarity);
 
   await evaluateCadastre(trx, winnerId);
-  await evaluateMecene(trx, sellerId, { rarity: card.rarity, price: finalPrice });
+  await evaluateMecene(trx, sellerId, { rarity: rarity, price: finalPrice });
 
   await trx
     .updateTable('market_auctions')

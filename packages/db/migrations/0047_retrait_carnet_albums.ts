@@ -9,7 +9,7 @@ import { type Kysely, sql } from 'kysely';
  * conservés. Seuls `travel_entries`, `user_album_entries` et `user_albums`
  * disparaissent, avec l'index `user_albums_user_idx` et l'index
  * `travel_entries_user_visited_idx`. Rejouable (`if exists`), `down` symétrique
- * et identique aux DDL de `0044_passport` et `0045_albums_vitrine`.
+ * et identique aux DDL de `0045_passport` et `0046_albums_vitrine`.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`drop index if exists travel_entries_user_visited_idx`.execute(db);

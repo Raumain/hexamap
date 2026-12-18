@@ -29,6 +29,7 @@ const pinRaritySchema = t.Union([
   t.Literal('EPIQUE'),
   t.Literal('LEGENDAIRE'),
   t.Literal('MYTHIQUE'),
+  t.Null(),
 ]);
 
 const pinnedCardSchema = t.Object(
@@ -39,7 +40,7 @@ const pinnedCardSchema = t.Object(
     refCode: t.String(),
     rarity: pinRaritySchema,
     nom: t.String(),
-    score: t.Integer(),
+    score: t.Union([t.Integer(), t.Null()]),
     blasonUrl: t.Union([t.String(), t.Null()]),
     blasonCredit: t.Union([t.String(), t.Null()]),
   },
