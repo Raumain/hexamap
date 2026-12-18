@@ -14,6 +14,7 @@ import {
 import { tableauSecrets } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { requireGameCardFields } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
@@ -159,6 +160,21 @@ const cardNotOwned = {
   message: 'Carte introuvable dans votre collection.',
 };
 
+/** Une carte chargée pour un emplacement : un monument est un refus métier, pas une erreur. */
+function requireSlotCard(row: {
+  id: string;
+  category: CardRow['category'];
+  ref_code: string;
+  rarity: CardRow['rarity'] | null;
+  score: CardRow['score'] | null;
+  locked: boolean;
+}): CardRow {
+  if (!isTableauCategory(row.category)) {
+    throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
+  }
+  return requireGameCardFields(row) as CardRow;
+}
+
 /** La catégorie d'une carte de slot : un monument n'a jamais sa place ici. */
 function slotCardCategory(card: CardRow): Category {
   if (!isTableauCategory(card.category)) {
@@ -227,12 +243,13 @@ async function loadOwnedCardRows(
   if (ids.length === 0) {
     return [];
   }
-  return exec
+  const rows = await exec
     .selectFrom('user_cards')
     .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
     .where('id', 'in', ids)
     .where('user_id', '=', userId)
     .execute();
+  return rows.map(requireSlotCard);
 }
 
 /** Index des cartes par identifiant. */
@@ -617,7 +634,7 @@ async function lockWritableCards(
   userId: string,
   cardIds: string[],
 ): Promise<CardRow[]> {
-  const owned = await exec
+  const rows = await exec
     .selectFrom('user_cards')
     .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
     .where('id', 'in', cardIds)
@@ -625,14 +642,14 @@ async function lockWritableCards(
     .where('locked', '=', false)
     .forUpdate()
     .execute();
-  if (owned.length !== 4) {
+  if (rows.length !== 4) {
     throw new HttpError(
       403,
       'CARD_NOT_OWNED',
       'Vous ne possédez pas toutes ces cartes ou elles sont verrouillées.',
     );
   }
-  return owned;
+  return rows.map(requireSlotCard);
 }
 
 /** Planches d'une écriture : les quatre emplacements sont garantis occupés. */

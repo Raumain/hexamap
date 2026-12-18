@@ -4,15 +4,6 @@ import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { drawMonument, getMonumentsState } from '../services/monuments';
 
-const raritySchema = t.Union([
-  t.Literal('COMMUNE'),
-  t.Literal('INHABITUELLE'),
-  t.Literal('RARE'),
-  t.Literal('EPIQUE'),
-  t.Literal('LEGENDAIRE'),
-  t.Literal('MYTHIQUE'),
-]);
-
 const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
   { additionalProperties: false },
@@ -27,8 +18,6 @@ const monumentSchema = t.Object(
     departementNom: t.Union([t.String(), t.Null()]),
     regionNom: t.Union([t.String(), t.Null()]),
     description: t.String(),
-    rarete: raritySchema,
-    scoreBase: t.Integer(),
     edition: t.Union([t.String(), t.Null()]),
     imageUrl: t.Union([t.String(), t.Null()]),
     imageCredit: t.Union([t.String(), t.Null()]),

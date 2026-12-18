@@ -11,6 +11,7 @@ import {
   weekLabelAt,
 } from '@hexamap/shared';
 import { Kysely, sql } from 'kysely';
+import { requireGameCardFields, requireRarity, requireScore } from '../lib/card-fields';
 import type { Executor } from './draw';
 import { PALMARES_SWEEP_LOCK_KEY } from './palmares-scheduler';
 import { settleDay } from './palmares-settlement';
@@ -178,6 +179,8 @@ async function loadCandidates(exec: Executor, cardIds?: string[]): Promise<Candi
           {
             ...row,
             category: row.category,
+            rarity: requireRarity(row.rarity),
+            score: requireScore(row.score),
           },
         ]
       : [],
@@ -524,11 +527,13 @@ async function recomputeCurrentWeekTableaux(
     }
   }
 
-  const cardRows = await exec
-    .selectFrom('user_cards')
-    .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
-    .where('id', 'in', [...referencedIds])
-    .execute();
+  const cardRows = (
+    await exec
+      .selectFrom('user_cards')
+      .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+      .where('id', 'in', [...referencedIds])
+      .execute()
+  ).map(requireGameCardFields);
   const cardsById = new Map<string, CardRow>(cardRows.map((card) => [card.id, card]));
 
   let recomputed = 0;

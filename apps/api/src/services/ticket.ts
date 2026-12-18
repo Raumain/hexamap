@@ -226,15 +226,20 @@ interface TicketCategoryRow {
   id: string;
   category: CardCategory;
   ref_code: string;
-  rarity: Rarity;
-  score: number;
+  rarity: Rarity | null;
+  score: number | null;
 }
 
 /** Garde d'une carte de ticket : `MONUMENT` n'est jamais une carte grattée. */
-function isTicketCategoryRow(
-  row: TicketCategoryRow,
-): row is Omit<TicketCategoryRow, 'category'> & { category: Category } {
-  return row.category !== 'MONUMENT';
+function isTicketCategoryRow(row: TicketCategoryRow): row is Omit<
+  TicketCategoryRow,
+  'category' | 'rarity' | 'score'
+> & {
+  category: Category;
+  rarity: Rarity;
+  score: number;
+} {
+  return row.category !== 'MONUMENT' && row.rarity !== null && row.score !== null;
 }
 
 /** Charge un ticket masqué : seules les cases déjà révélées sont exposées. */

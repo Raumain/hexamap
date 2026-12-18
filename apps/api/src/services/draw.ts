@@ -326,16 +326,18 @@ export async function resolveCardMeta(
     case 'MONUMENT': {
       const row = await exec
         .selectFrom('ref_monuments')
-        .select(['nom', 'score_base'])
+        .select(['nom'])
         .where('code', '=', refCode)
         .executeTakeFirst();
       if (!row) {
         throw referenceMissing();
       }
-      // Un monument n'a pas de blason ; son score est figé par la référence.
+      // Un monument n'est jamais tiré par un ticket ni octroyé par une case :
+      // ce cas est inatteignable. Le score neutre `0` n'est jamais écrit en
+      // base ; un monument est une collection pure, sans rareté ni score.
       return {
         nom: row.nom,
-        score: row.score_base,
+        score: 0,
         editionBonus: 0,
         kind: 'BASE',
         blasonUrl: null,

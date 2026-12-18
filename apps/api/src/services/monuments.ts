@@ -1,4 +1,4 @@
-import type { Database, Rarity } from '@hexamap/db';
+import type { Database } from '@hexamap/db';
 import {
   fragmentsAfterDraw,
   isMonumentAvailable,
@@ -28,8 +28,6 @@ export interface MonumentView {
   departementNom: string | null;
   regionNom: string | null;
   description: string;
-  rarete: Rarity;
-  scoreBase: number;
   edition: string | null;
   imageUrl: string | null;
   imageCredit: string | null;
@@ -57,8 +55,6 @@ export interface ActiveMonumentRow {
   code_departement: string;
   code_region: string;
   description: string;
-  rarete: Rarity;
-  score_base: number;
   edition: string | null;
   image_url: string | null;
   image_credit: string | null;
@@ -111,8 +107,6 @@ async function loadMonumentViews(exec: Executor, userId: string): Promise<Monume
         'd.nom as departementNom',
         'r.nom as regionNom',
         'm.description as description',
-        'm.rarete as rarete',
-        'm.score_base as scoreBase',
         'm.edition as edition',
         'm.image_url as imageUrl',
         'm.image_credit as imageCredit',
@@ -139,8 +133,6 @@ async function loadMonumentViews(exec: Executor, userId: string): Promise<Monume
     departementNom: row.departementNom ?? null,
     regionNom: row.regionNom ?? null,
     description: row.description,
-    rarete: row.rarete,
-    scoreBase: row.scoreBase,
     edition: row.edition,
     imageUrl: row.imageUrl,
     imageCredit: row.imageCredit,
@@ -163,8 +155,6 @@ async function loadMonumentView(exec: Executor, code: string): Promise<MonumentV
       'd.nom as departementNom',
       'r.nom as regionNom',
       'm.description as description',
-      'm.rarete as rarete',
-      'm.score_base as scoreBase',
       'm.edition as edition',
       'm.image_url as imageUrl',
       'm.image_credit as imageCredit',
@@ -182,8 +172,6 @@ async function loadMonumentView(exec: Executor, code: string): Promise<MonumentV
     departementNom: row.departementNom ?? null,
     regionNom: row.regionNom ?? null,
     description: row.description,
-    rarete: row.rarete,
-    scoreBase: row.scoreBase,
     edition: row.edition,
     imageUrl: row.imageUrl,
     imageCredit: row.imageCredit,
@@ -263,8 +251,6 @@ export async function loadActiveMonuments(
       'code_departement',
       'code_region',
       'description',
-      'rarete',
-      'score_base',
       'edition',
       'image_url',
       'image_credit',
@@ -325,8 +311,6 @@ async function drawMonumentInside(
       user_id: userId,
       category: 'MONUMENT',
       ref_code: chosen.code,
-      rarity: chosen.rarete,
-      score: chosen.score_base,
       kind: 'BASE',
       source: 'BASE',
     })

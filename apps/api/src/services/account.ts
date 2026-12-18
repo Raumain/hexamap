@@ -147,8 +147,8 @@ export interface AccountExport {
     id: string;
     category: string;
     refCode: string;
-    rarity: string;
-    score: number;
+    rarity: string | null;
+    score: number | null;
     acquiredAt: string;
     source: string;
     kind: string;

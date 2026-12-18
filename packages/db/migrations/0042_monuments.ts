@@ -21,10 +21,6 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       code_departement text not null,
       code_region text not null,
       description text not null,
-      rarete text not null check (
-        rarete in ('COMMUNE', 'INHABITUELLE', 'RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE')
-      ),
-      score_base integer not null check (score_base > 0),
       edition text,
       image_url text,
       image_credit text,
@@ -62,12 +58,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   for (const entry of MONUMENTS_SEED) {
     await sql`
       insert into ref_monuments (
-        code, nom, code_departement, code_region, description, rarete, score_base,
+        code, nom, code_departement, code_region, description,
         edition, image_url, image_credit, available_from, available_to
       ) values (
         ${entry.code}, ${entry.nom}, ${entry.code_departement}, ${entry.code_region},
-        ${entry.description}, ${entry.rarete}, ${entry.score_base}, ${entry.edition},
-        ${entry.image_url}, ${entry.image_credit}, ${entry.available_from}, ${entry.available_to}
+        ${entry.description}, ${entry.edition}, ${entry.image_url}, ${entry.image_credit},
+        ${entry.available_from}, ${entry.available_to}
       )
       on conflict (code) do nothing
     `.execute(db);

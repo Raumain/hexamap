@@ -403,11 +403,12 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 
 - **Catalogue.** `ref_monuments` porte 24 monuments sourceés et crédités (`.docs/02-database.md`
   §4.27), couvrant les 18 régions (métropole et cinq DROM). Chaque entrée expose `code`, `nom`,
-  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `rarete`,
-  `scoreBase` (barème des éditions), `edition`, `imageUrl`, `imageCredit`, `availableFrom`,
-  `availableTo` et `owned`. La catégorie `MONUMENT` est une catégorie d'affichage et de collection
-  (`DisplayCategory`), jamais une catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`,
-  `COMMUNE`, `RUE`.
+  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `edition`,
+  `imageUrl`, `imageCredit`, `availableFrom`, `availableTo` et `owned`. Les monuments sont une
+  **collection pure** : ni rareté, ni score (`ref_monuments` ne porte pas `rarete`/`score_base`,
+  et une carte `MONUMENT` de `user_cards` a `rarity = NULL` et `score = NULL`). La catégorie
+  `MONUMENT` est une catégorie d'affichage et de collection (`DisplayCategory`), jamais une
+  catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`.
 - **Fragments de patrimoine.** Deux sources, uniques par joueur, par journée civile
   `Europe/Paris` et par source (`user_patrimoine_grants`) : `QUESTS` quand toutes les quêtes
   quotidiennes du jour sont réclamées (bonus `ALL_QUESTS`), `CHALLENGE` quand le défi du jour du
@@ -419,8 +420,8 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   injecté côté service) parmi les monuments de la fenêtre active non déjà possédés ; les bornes
   `available_from` / `available_to` sont incluses, `null` signifie toujours actif. La carte est
   insérée directement dans `user_cards` avec `category = 'MONUMENT'`, `ref_code = code`,
-  `rarity = rarete`, `score = score_base`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason,
-  aucun tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
+  `rarity = NULL`, `score = NULL`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason, aucun
+  tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
   exactement le coût.
 - **Refus propres.** Fragments insuffisants : `409 MONUMENTS_NOT_ENOUGH_FRAGMENTS` ; aucun
   monument actif non possédé : `409 MONUMENTS_COMPLETE` ; Patrimoine désactivé :
@@ -524,7 +525,7 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **Monuments du Patrimoine (`/api/v1/monuments`).** Routes montées dans `buildProtectedRoutes`
   (groupe collection) avec schémas TypeBox fermés : `GET /` rend `{ enabled, fragments, drawCost,
   monuments: [{ code, nom, codeDepartement, codeRegion, departementNom, regionNom, description,
-  rarete, scoreBase, edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
+  edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
   catalogue restant projeté même quand `MONUMENTS_ENABLED = false` ; `POST /draw` rend `{ monument,
   cardId, fragments }`. Codes : `MONUMENTS_DISABLED` 503, `MONUMENTS_NOT_ENOUGH_FRAGMENTS` 409,
   `MONUMENTS_COMPLETE` 409, `GAME_CONFIG_MISSING` 503 si une clé `MONUMENTS_*` manque. Les invités
