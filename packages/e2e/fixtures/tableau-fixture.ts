@@ -2,10 +2,9 @@
  * Fixture de jeu du banc E2E : un combo **complet** pour le compte de
  * démonstration, plus sa contre-épreuve.
  *
- * `global-setup.ts` gratte jusqu'à huit tickets et ne possède donc pas
- * toujours une région ni un département (observé : `["COMMUNE","RUE"]`). Or le
- * tri par compatibilité du tiroir de La Planche exige qu'un emplacement voisin
- * soit choisi, et une géographie réellement chaînée : sans ce combo, le cas
+ * Le tri par compatibilité du tiroir de La Planche exige qu'un emplacement
+ * voisin soit choisi, et une géographie réellement chaînée. `global-setup.ts`
+ * appelle `ensureComboCards` pour garantir ce combo : sans lui, le cas
  * navigateur ne pourrait pas exister.
  *
  * Les quatre cartes du combo viennent du référentiel E2E

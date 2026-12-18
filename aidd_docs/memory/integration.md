@@ -1,16 +1,15 @@
-# Integration
+# Intégration
 
-Comment le système s'intègre aux services tiers. La carte de tous les outils autour du projet, dont celui-ci, vit dans la mémoire `ecosystem`.
+## Services externes
 
-## External services
+- Stripe : boutique d'écus ; `apps/api/src/services/stripe-payments.ts`, routes `apps/api/src/routes/shop.ts` ; webhook `POST /api/v1/shop/webhook` avec vérification de signature (`STRIPE_WEBHOOK_SECRET`, `constructEventAsync`) ; provider injectable (`paymentProvider`) remplacé par un faux en specs ; six variables `STRIPE_*` obligatoires en production ; sans clés la boutique est désactivée (`ShopDisabledError`).
+- Web Push : notifications « La Sonnette » via `web-push` et clés VAPID ; abonnements `/api/v1/push` ; envoi vers les endpoints des services de push du navigateur ; balayage périodique in-process (`apps/api/src/index.ts`), désactivé sans paire VAPID.
+- Mail : pas de transport réseau ; la vérification d'email écrit des fichiers JSON dans `MAIL_OUTBOX_DIR` (`apps/api/src/lib/mailer.ts`).
+- Open Data : import hors runtime via la CLI `@hexamap/import` (voir `data.md`).
 
-- **Stripe** — paiement de packs d'écus : `apps/api/src/services/stripe-payments.ts`, routes `apps/api/src/routes/shop.ts` (checkout et webhook). Entièrement optionnel par variables d'environnement ; la boutique est fermée côté produit et une clé absente ou vide la ferme (`503 SHOP_DISABLED`).
-- **Web Push / VAPID** — « La Sonnette », notifications navigateur : `apps/api/src/services/push.ts`, `push-sender.ts`, `apps/api/src/lib/vapid.ts`, `web-push` côté API et service worker côté web. Optionnel et sortant uniquement ; la paire VAPID vit dans l'environnement, jamais en base ni dans le dépôt.
-- **Umami** — mesure d'audience côté navigateur : `apps/web/src/lib/analytics.ts`, collecteur auto-hébergé sur `stats.hexamap.fr`. Installé uniquement sur le domaine public ; aucun cookie, aucun événement hors vocabulaire fermé (`signup`, `atlas_share`, `card_share`).
+## Conventions d'appel
 
-## Calling conventions
-
-- **Stripe** : toutes les variables (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, prix des packs) sont lues à l'appel ; vides ou absentes, la boutique est désactivée proprement. Le webhook lit le corps brut, vérifie `stripe-signature` avec `constructEventAsync` (compatible Bun) et répond `400` sur signature invalide. Seule une session encaissée (`payment_status = paid`) crédite ; une erreur prestataire est traduite en `502 SHOP_PROVIDER_ERROR` sans journaliser la clé.
-- **Web Push** : VAPID lu à l'appel ; paire absente ou incomplète, la sonnette s'éteint sans faire échouer le démarrage (les routes répondent un code nommé). L'endpoint est validé avant enregistrement (hôte public, HTTPS résolu) ; l'envoi est sortant, limité au retour d'une charge, sans appel entrant du fournisseur.
-- **Umami** : chargé seulement si l'hôte est le domaine public ; script absent, bloqué ou en erreur, `track()` est un no-op sans exception. La charge utile passe par une liste blanche, donc aucune donnée personnelle n'est transmise.
-- Aucun autre appel réseau au runtime : l'Open Data gouvernemental n'est consommé que par le pipeline d'import en batch.
+- Stripe : SDK serveur, webhook sur corps brut + signature, aucune clé commitée.
+- Push : clés VAPID uniquement en env (générées par `bun run --cwd apps/api vapid:generate`), validation d'endpoint (résolveur de host injectable).
+- Mail : outbox fichier en développement et en test.
+- Le graphe macro des outils et accès est dans `ecosystem.md`.

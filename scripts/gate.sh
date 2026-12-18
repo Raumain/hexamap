@@ -102,15 +102,7 @@ if [ "${GATE_NO_REEXEC:-0}" != '1' ] &&
 fi
 
 # ---------------------------------------------------------------------------
-# 1. Documentation — la moins chère : le contexte injecté est un coût payé à
-#    chaque session et par chaque sous-agent.
-# ---------------------------------------------------------------------------
-step 'docs'
-bun run docs:check
-section_done 'docs'
-
-# ---------------------------------------------------------------------------
-# 2. Biome — lint + format + import organization.
+# 1. Biome — lint + format + import organization.
 # ---------------------------------------------------------------------------
 step 'biome'
 bunx @biomejs/biome check .

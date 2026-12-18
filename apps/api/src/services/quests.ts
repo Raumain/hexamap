@@ -1,8 +1,9 @@
 import type { Rarity } from '@hexamap/db';
 import {
-  DAILY_QUEST_KEYS,
+  type Category,
   DAILY_QUESTS,
   type DailyQuestKey,
+  dailyQuestAvailable,
   dailyQuestDefinition,
   dailyQuestTarget,
   parisDayKey,
@@ -97,6 +98,21 @@ function nextMilestoneIn(current: number): number {
   return mod === 0 ? STREAK_MILESTONE_DAY : STREAK_MILESTONE_DAY - mod;
 }
 
+/** Catégories de cartes possédées par le joueur (hors monuments). */
+async function loadOwnedCategories(exec: Executor, userId: string): Promise<Set<Category>> {
+  const rows = await exec
+    .selectFrom('user_cards')
+    .select('category')
+    .where('user_id', '=', userId)
+    .distinct()
+    .execute();
+  const categories = new Set<Category>();
+  for (const row of rows) {
+    if (row.category !== 'MONUMENT') categories.add(row.category);
+  }
+  return categories;
+}
+
 /** État du jour : projeté depuis les lignes existantes, sans écriture. */
 export async function getDailyQuests(
   exec: Executor,
@@ -110,7 +126,7 @@ export async function getDailyQuests(
 
   const day = parisDayKey(now);
 
-  const [questRows, allBonus, streakRow] = await Promise.all([
+  const [questRows, allBonus, streakRow, ownedCategories] = await Promise.all([
     exec
       .selectFrom('user_daily_quests')
       .select(['quest_key', 'progress', 'claimed_at'])
@@ -133,11 +149,14 @@ export async function getDailyQuests(
       ])
       .where('user_id', '=', userId)
       .executeTakeFirst(),
+    loadOwnedCategories(exec, userId),
   ]);
 
   const byKey = new Map(questRows.map((row) => [row.quest_key, row] as const));
 
-  const quests: DailyQuestState[] = DAILY_QUESTS.map((definition) => {
+  const quests: DailyQuestState[] = DAILY_QUESTS.filter((definition) =>
+    dailyQuestAvailable(definition, ownedCategories),
+  ).map((definition) => {
     const row = byKey.get(definition.key);
     const target = dailyQuestTarget(definition.key, day);
     return {
@@ -271,15 +290,21 @@ export async function applyDailyBonuses(
   };
   if (!config.questsEnabled) return result;
 
-  const claimedRow = await exec
-    .selectFrom('user_daily_quests')
-    .select('quest_key')
-    .where('user_id', '=', userId)
-    .where('day', '=', day)
-    .where('claimed_at', 'is not', null)
-    .execute();
+  const [claimedRow, ownedCategories] = await Promise.all([
+    exec
+      .selectFrom('user_daily_quests')
+      .select('quest_key')
+      .where('user_id', '=', userId)
+      .where('day', '=', day)
+      .where('claimed_at', 'is not', null)
+      .execute(),
+    loadOwnedCategories(exec, userId),
+  ]);
   const claimedKeys = new Set(claimedRow.map((row) => row.quest_key));
-  const allClaimed = DAILY_QUEST_KEYS.every((key) => claimedKeys.has(key));
+  const availableKeys = DAILY_QUESTS.filter((definition) =>
+    dailyQuestAvailable(definition, ownedCategories),
+  ).map((definition) => definition.key);
+  const allClaimed = availableKeys.length > 0 && availableKeys.every((key) => claimedKeys.has(key));
 
   if (allClaimed) {
     const inserted = await exec
@@ -400,6 +425,9 @@ export async function claimDailyQuest(
 
   const config = await readDailyQuestsConfig(exec);
   if (!config.questsEnabled) throw questsDisabled();
+
+  const ownedCategories = await loadOwnedCategories(exec, userId);
+  if (!dailyQuestAvailable(definition, ownedCategories)) throw questUnknown();
 
   const day = parisDayKey(now);
   const target = dailyQuestTarget(definition.key, day);

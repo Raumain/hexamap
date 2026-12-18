@@ -1,49 +1,39 @@
-# Codebase Map
-
-La disposition macro : les grandes zones et ce que chacune porte. Une carte pour naviguer, pas l'arbre complet.
+# Carte du code
 
 ```mermaid
 flowchart TD
-    Root[hexamap] --> Apps[apps]
-    Root --> Packages[packages]
-    Root --> Scripts[scripts]
-    Root --> Docs[.docs]
-    Root --> Aidd[aidd_docs]
-    Apps --> API[apps/api]
-    Apps --> Web[apps/web]
-    Packages --> Shared[packages/shared]
-    Packages --> DB[packages/db]
-    Packages --> Spec[packages/spec]
-    Packages --> E2E[packages/e2e]
-    Scripts --> Import[scripts/import]
+    Repo["Hexamap"] --> Apps["apps/"]
+    Repo --> Packages["packages/"]
+    Repo --> Scripts["scripts/"]
+    Repo --> Audits["audits/"]
+    Repo --> Infra[".github/ · Docker · Compose"]
+    Apps --> API["apps/api"]
+    Apps --> Web["apps/web"]
+    Packages --> Shared["packages/shared"]
+    Packages --> DB["packages/db"]
+    Packages --> Spec["packages/spec"]
+    Packages --> E2E["packages/e2e"]
 ```
 
-## Areas
+## Zones
 
-- `apps/api`: API Elysia, routes, services métier, authentification Better Auth, accès base Kysely, service du SPA construit en production.
-- `apps/web`: SPA React, routes TanStack Router, composants, client Eden, image de marque et PWA ; les textes français réutilisables vivent dans `src/content/`.
-- `packages/shared`: formules pures, rareté, règles de jeu, constantes et contrats partagés entre API, web et specs.
-- `packages/db`: schéma Kysely, migrations versionnées, migrateur, codegen des types.
-- `packages/spec`: spécifications exécutables issues du GDD (unitaires, intégration PostgreSQL réelle, mesure de charge).
-- `packages/e2e`: parcours Playwright, configuration du banc dédié et fixtures.
-- `scripts`: gate qualité, garde-fou CI, index de documentation, import Open Data, sauvegardes et scripts d'exploitation.
-- `.docs`: contrat produit, technique et base de données ; le point d'entrée de lecture est `.docs/INDEX.md`.
-- `aidd_docs`: mémoire projet AIDD, guidelines, contribution et tâches de l'assistant.
+- `apps/api` : API Elysia, auth Better Auth, routes/services/lib/scripts, entrée `src/index.ts`, app `src/app.ts`.
+- `apps/web` : SPA React, routes TanStack file-based (`src/routes/*`), composants (`src/components/*`), service worker PWA (`src/sw.ts`), entrée `src/main.tsx`.
+- `packages/shared` : domaine pur partagé (règles, constantes, SEO, types), sans dépendance runtime.
+- `packages/db` : client Kysely, schéma, migrations, seeds, types générés.
+- `packages/spec` : specs Bun (domaine, API, DB, intégration) et `perf/`.
+- `packages/e2e` : specs et harnais Playwright (`playwright.config.ts`, `global-setup.ts`, `fixtures/`, `tests/`).
+- `scripts` : `gate.sh`, `ci-check.ts`, `bootstrap.sh`, sauvegardes (`backup*.sh`), campagnes `agents/`, `idees/`, `retours/`, workspace CLI `import/`.
+- `audits` : rapports d'audit datés et `ROADMAP.md`.
+- `.github/workflows/ci.yml` : CI unique ; `Dockerfile`, `compose.yml`, `docker-compose.{prod,dokploy,e2e}.yml` : piles et déploiement.
 
-## Entry points
+## Points d'entrée
 
-- API : `apps/api/src/index.ts` démarre le serveur et les ordonnanceurs ; `apps/api/src/app.ts` construit l'application Elysia.
-- Web : `apps/web/src/main.tsx` monte le routeur, TanStack Query, la mesure et le service worker.
-- Base : `packages/db/src/migrate.ts` applique les migrations ; `packages/db/src/prepare.ts` prépare la base de test.
-- Import Open Data : `scripts/import/index.ts`, lancé en batch.
-- Gate : `bun run gate` → `scripts/gate.sh` ; gate CI : `scripts/ci-check.ts`.
+- API : `apps/api/src/index.ts` (app `src/app.ts`, auth `src/auth.ts`).
+- Web : `apps/web/src/main.tsx`.
+- Migrations : `packages/db/src/migrate.ts`.
+- Import : `scripts/import/src/index.ts`.
 
-## Packages
+## Paquets
 
-- `@hexamap/shared`: domaine et logique pure partagée, sans accès réseau ni état serveur.
-- `@hexamap/db`: client Kysely, schéma typé, migrations et helpers de référence.
-- `@hexamap/api`: application Elysia, services et authentification.
-- `@hexamap/web`: SPA Vite/React et client Eden.
-- `@hexamap/spec`: suite de spécifications et tests de charge.
-- `@hexamap/e2e`: tests Playwright et fixtures du banc E2E.
-- `@hexamap/import`: pipeline d'import des référentiels Open Data.
+- `@hexamap/shared`, `@hexamap/db`, `@hexamap/api`, `@hexamap/web`, `@hexamap/import`, `@hexamap/spec`, `@hexamap/e2e` — tous privés.

@@ -3,8 +3,14 @@ import { app } from '@hexamap/api/app';
 import { HttpError } from '@hexamap/api/lib/http-error';
 import { claimDailyQuest, getDailyQuests, recordQuestEvent } from '@hexamap/api/services/quests';
 import { insertUserCard } from '@hexamap/api/services/ticket';
-import { createDb, runMigrations } from '@hexamap/db';
-import { DAILY_QUEST_KEYS, DAILY_QUESTS, dailyQuestTarget, parisDayKey } from '@hexamap/shared';
+import { createDb, runMigrations, sql } from '@hexamap/db';
+import {
+  DAILY_QUEST_KEYS,
+  DAILY_QUESTS,
+  type DailyQuestKey,
+  dailyQuestTarget,
+  parisDayKey,
+} from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -76,6 +82,17 @@ async function setConfig(key: string, value: unknown): Promise<void> {
     .set({ value, updated_at: new Date() })
     .where('key', '=', key)
     .execute();
+}
+
+/** Donne au joueur une carte REGION : condition d’accès à SAVE_ONE_TABLEAU. */
+async function seedRegionCard(userId: string): Promise<void> {
+  await insertUserCard(
+    db,
+    userId,
+    { category: 'REGION', ref_code: `${prefix}-REGION`, rarity: 'COMMUNE' },
+    200,
+    'BASE',
+  );
 }
 
 async function readCurrency(userId: string): Promise<number> {
@@ -151,9 +168,13 @@ async function scratchCell(ticketId: string, cookie: string, cellIndex: number):
   expect(res.status).toBe(200);
 }
 
-async function claimAllQuests(playerId: string, now: Date) {
+async function claimAllQuests(
+  playerId: string,
+  now: Date,
+  keys: readonly DailyQuestKey[] = DAILY_QUEST_KEYS,
+) {
   const claims = [];
-  for (const key of DAILY_QUEST_KEYS) {
+  for (const key of keys) {
     claims.push(await db.transaction().execute((trx) => claimDailyQuest(trx, playerId, key, now)));
   }
   return claims;
@@ -178,7 +199,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     expect(res.status).toBe(401);
   });
 
-  it('rend la journée de Paris avec cinq quêtes aux cibles bornées et une série à zéro', async () => {
+  it('rend la journée de Paris avec les quatre quêtes disponibles sans carte REGION', async () => {
     const player = await signUp('initial');
     const res = await authFetch('/api/v1/quests/daily', {}, player.cookie);
     expect(res.status).toBe(200);
@@ -189,7 +210,6 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
       'SCRATCH_TICKETS',
       'FIND_LEGENDAIRE',
       'FIND_EPIQUES',
-      'SAVE_ONE_TABLEAU',
       'CRAFT_CARDS',
     ]);
     for (const quest of body.quests) {
@@ -209,6 +229,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
 
   it('progresse, réclame, crédite le bonus complet et reste idempotent', async () => {
     const player = await signUp('claim');
+    await seedRegionCard(player.userId);
     const now = new Date('2026-12-14T23:30:00Z'); // 15 décembre à Paris
     const day = '2026-12-15';
     const targets = targetsFor(now);
@@ -230,6 +251,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     expect(view.enabled).toBe(true);
     if (!view.enabled) throw new Error('quêtes attendues activées');
     expect(view.day).toBe(day);
+    expect(view.quests.map((quest) => quest.key)).toEqual([...DAILY_QUEST_KEYS]);
     expect(view.quests.map((quest) => quest.progress)).toEqual(
       DAILY_QUEST_KEYS.map((key) => targets.get(key) ?? 1),
     );
@@ -287,6 +309,86 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     }
   });
 
+  it('calcule le bonus complet sur les quatre quêtes disponibles sans carte REGION', async () => {
+    const player = await signUp('noregion');
+    const now = new Date('2026-12-14T23:30:00Z');
+    const day = '2026-12-15';
+    const targets = targetsFor(now);
+    const availableKeys: DailyQuestKey[] = [
+      'SCRATCH_TICKETS',
+      'FIND_LEGENDAIRE',
+      'FIND_EPIQUES',
+      'CRAFT_CARDS',
+    ];
+
+    const initial = await getDailyQuests(db, player.userId, now);
+    expect(initial.enabled).toBe(true);
+    if (!initial.enabled) throw new Error('quêtes attendues activées');
+    expect(initial.quests.map((quest) => quest.key)).toEqual(availableKeys);
+
+    // Un événement sur une quête indisponible ne débloque pas le bonus à lui seul.
+    await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
+    const afterUnavailable = await getDailyQuests(db, player.userId, now);
+    if (!afterUnavailable.enabled) throw new Error('quêtes attendues activées');
+    expect(afterUnavailable.allBonusClaimed).toBe(false);
+    expect(await readCurrency(player.userId)).toBe(0);
+
+    await expectHttpError(
+      db
+        .transaction()
+        .execute((trx) => claimDailyQuest(trx, player.userId, 'SAVE_ONE_TABLEAU', now)),
+      405,
+      'QUEST_UNKNOWN',
+    );
+
+    for (const key of availableKeys) {
+      const target = targets.get(key) ?? 1;
+      await recordQuestEvent(db, player.userId, key, target, now);
+    }
+    const claims = await claimAllQuests(player.userId, now, availableKeys);
+    expect(claims).toHaveLength(4);
+    expect(claims.slice(0, -1).every((claim) => !claim.allBonusGranted)).toBe(true);
+    expect(claims.at(-1)?.allBonusGranted).toBe(true);
+    expect(claims.at(-1)?.allBonusEcus).toBe(10);
+
+    // 4 × 5 écus de quêtes + 10 écus de bonus complet.
+    expect(await readCurrency(player.userId)).toBe(30);
+
+    const fragment = await db
+      .selectFrom('user_patrimoine_grants')
+      .select(['source', sql<string>`day::text`.as('day')])
+      .where('user_id', '=', player.userId)
+      .where('source', '=', 'QUESTS')
+      .executeTakeFirst();
+    expect(fragment?.day).toBe(day);
+
+    const after = await getDailyQuests(db, player.userId, now);
+    if (!after.enabled) throw new Error('quêtes attendues activées');
+    expect(after.allBonusClaimed).toBe(true);
+  });
+
+  it('expose et rend réclamable SAVE_ONE_TABLEAU dès que le joueur possède une REGION', async () => {
+    const player = await signUp('region');
+    await seedRegionCard(player.userId);
+    const now = new Date();
+
+    const daily = await readDaily(player.cookie);
+    expect(daily.quests.map((quest) => quest.key)).toEqual([
+      'SCRATCH_TICKETS',
+      'FIND_LEGENDAIRE',
+      'FIND_EPIQUES',
+      'SAVE_ONE_TABLEAU',
+      'CRAFT_CARDS',
+    ]);
+
+    await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
+    const claim = await db
+      .transaction()
+      .execute((trx) => claimDailyQuest(trx, player.userId, 'SAVE_ONE_TABLEAU', now));
+    expect(claim.claimed).toBe(true);
+    expect(claim.rewardEcus).toBe(5);
+  });
+
   it('refuse une quête incomplète et une clé inconnue sans rien créditer', async () => {
     const player = await signUp('errors');
     const now = new Date('2026-12-14T23:30:00Z');
@@ -310,6 +412,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
 
   it('la route POST réclame via la session et met le GET à jour', async () => {
     const player = await signUp('route');
+    await seedRegionCard(player.userId);
     const now = new Date();
     await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
 
@@ -527,8 +630,16 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
   it('n’expose que la session authentifiée, jamais le joueur d’un autre', async () => {
     const alice = await signUp('alice');
     const bob = await signUp('bob');
+    await seedRegionCard(alice.userId);
+    await seedRegionCard(bob.userId);
     const now = new Date();
     await recordQuestEvent(db, alice.userId, 'SAVE_ONE_TABLEAU', 1, now);
+
+    const aliceView = await authFetch('/api/v1/quests/daily', {}, alice.cookie);
+    const aliceBody = (await aliceView.json()) as {
+      quests: Array<{ key: string; progress: number; claimed: boolean }>;
+    };
+    expect(aliceBody.quests.find((quest) => quest.key === 'SAVE_ONE_TABLEAU')?.progress).toBe(1);
 
     const bobView = await authFetch('/api/v1/quests/daily', {}, bob.cookie);
     const body = (await bobView.json()) as {

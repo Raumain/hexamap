@@ -4,9 +4,9 @@ import { QUETES_ROOM } from '../../../apps/web/src/content/quetes';
 import { E2E_PASSWORD } from './fixtures/auth';
 
 // Les Quêtes quotidiennes de bout en bout : la salle s'atteint depuis le rail et
-// la feuille mobile, affiche les cinq quêtes, la série et le bonus ; une quête
-// complétée préparée par l'API du banc se réclame sans recharger la page ; sans
-// session la salle renvoie au Seuil.
+// la feuille mobile, affiche les cinq quêtes disponibles, la série et le bonus ;
+// une quête complétée préparée par l'API du banc se réclame sans recharger la
+// page ; sans session la salle renvoie au Seuil.
 
 const REGISTRATION_TIMEOUT = 30_000;
 
@@ -16,6 +16,15 @@ interface FreshPlayer {
 }
 
 test('quêtes — la salle affiche les cinq quêtes, la série et le bonus', async ({ page }) => {
+  // Le compte semé par `global-setup` possède le combo E2E (`E2E-R1`…), donc une
+  // carte REGION : c'est la condition d'affichage de SAVE_ONE_TABLEAU, qui porte
+  // la salle à cinq quêtes. On vérifie explicitement ce préalable avant de
+  // compter les titres plutôt que de dépendre d'un tirage de ticket.
+  const regionsRes = await page.request.get('/api/v1/cards?category=REGION');
+  expect(regionsRes.ok()).toBe(true);
+  const regions = (await regionsRes.json()) as { total: number };
+  expect(regions.total).toBeGreaterThan(0);
+
   await page.goto('/releve');
   await expect(page.getByRole('heading', { name: 'Le relevé topographique' })).toBeVisible();
 

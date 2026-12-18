@@ -146,11 +146,11 @@ export const RULES_HOME = {
     {
       key: 'quetes',
       title: 'Les Quêtes',
-      body: 'Cinq missions vous attendent chaque jour, avec un bonus quand toutes sont réclamées et une récompense pour la régularité.',
+      body: 'Des missions vous attendent chaque jour, avec un bonus quand toutes sont réclamées et une récompense pour la régularité.',
       points: [
-        `Les cinq missions du jour : gratter des tickets, obtenir une légendaire, obtenir des épiques, enregistrer un tableau et fondre des cartes à L’Atelier.`,
+        `Les missions du jour : gratter des tickets, obtenir une légendaire, obtenir des épiques et fondre des cartes à L’Atelier ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région.`,
         `Chaque mission terminée rapporte des écus à réclamer.`,
-        `Quand les cinq missions sont réclamées, vous recevez un bonus en écus et un fragment de patrimoine.`,
+        `Quand toutes les missions disponibles sont réclamées, vous recevez un bonus en écus et un fragment de patrimoine.`,
         `Revenez chaque jour : ${STREAK_MILESTONE_DAY} jours consécutifs d’activité rapportent une charge bonus.`,
       ],
       to: '/quetes',
@@ -227,8 +227,8 @@ export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
   },
   quetes: {
     points: [
-      `Chaque jour, cinq missions à accomplir : gratter des tickets, obtenir une légendaire, obtenir des épiques, enregistrer un tableau et fondre des cartes à L’Atelier.`,
-      `Chaque mission terminée rapporte des écus à réclamer. Toutes les réclamer donne un bonus en écus et un fragment de patrimoine.`,
+      `Chaque jour, des missions à accomplir : gratter des tickets, obtenir une légendaire, obtenir des épiques et fondre des cartes à L’Atelier ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région.`,
+      `Chaque mission terminée rapporte des écus à réclamer. Toutes les missions disponibles réclamées donnent un bonus en écus et un fragment de patrimoine.`,
       `${STREAK_MILESTONE_DAY} jours consécutifs d’activité rapportent une charge bonus.`,
     ],
   },

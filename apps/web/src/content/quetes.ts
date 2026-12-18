@@ -63,7 +63,7 @@ export const QUETES_ROOM = {
   eyebrow: 'Le registre du jour',
   title: 'Les Quêtes',
   subtitle:
-    'Cinq missions quotidiennes à accomplir : chaque quête terminée verse sa récompense, et la série récompense la constance.',
+    'Vos missions quotidiennes à accomplir : chaque quête terminée verse sa récompense, et la série récompense la constance.',
   loadingSession: SESSION.loading,
   loading: 'Chargement des quêtes du jour…',
   retry: 'Réessayer',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   DAILY_QUEST_KEYS,
   DAILY_QUESTS,
+  dailyQuestAvailable,
   dailyQuestDefinition,
   dailyQuestTarget,
   isDailyQuestKey,
@@ -42,6 +43,21 @@ describe('P0.2 — le catalogue des quêtes quotidiennes', () => {
     expect(isDailyQuestKey('CRAFT_CARDS')).toBe(true);
     expect(isDailyQuestKey('NOPE')).toBe(false);
     expect(isDailyQuestKey(null)).toBe(false);
+  });
+
+  it('n’exige une carte REGION que pour Enregistrer un tableau', () => {
+    const saveTableau = dailyQuestDefinition('SAVE_ONE_TABLEAU');
+    if (!saveTableau) throw new Error('quête SAVE_ONE_TABLEAU attendue');
+    expect(saveTableau.requiresCategory).toBe('REGION');
+    expect(dailyQuestAvailable(saveTableau, new Set())).toBe(false);
+    expect(dailyQuestAvailable(saveTableau, new Set(['COMMUNE', 'RUE']))).toBe(false);
+    expect(dailyQuestAvailable(saveTableau, new Set(['REGION']))).toBe(true);
+
+    for (const quest of DAILY_QUESTS) {
+      if (quest.key === 'SAVE_ONE_TABLEAU') continue;
+      expect(quest.requiresCategory).toBeUndefined();
+      expect(dailyQuestAvailable(quest, new Set())).toBe(true);
+    }
   });
 });
 

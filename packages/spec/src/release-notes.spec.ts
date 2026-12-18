@@ -57,7 +57,9 @@ describe('notes de version — contenu', () => {
     expect(release.items.every((item) => item.title.length > 0 && item.body.length > 0)).toBe(true);
     expect(release.cta?.href).toBe('/defis');
     expect(RELEASES.some((entry) => entry.id === CURRENT_RELEASE_ID)).toBe(true);
-    expect(releaseById('2026-12-15-p0')?.title).toBe('Le cabinet récompense vos gestes');
+    const previous = releaseById('2026-12-15-p0');
+    expect(previous?.title).toBe('Le cabinet récompense vos gestes');
+    expect(previous?.items[1]?.title).toBe('Des quêtes quotidiennes et une série récompensée');
     expect(releaseById('inconnue')).toBeUndefined();
   });
 
