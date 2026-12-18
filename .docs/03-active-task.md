@@ -13,9 +13,16 @@ notification `DUEL_RECEIVED` au Guichet, crédit de 10 écus au vainqueur réel.
 Explorateurs 300 + 8 Épiques + 1 Légendaire → 20 écus ; Maîtres 500 + 15 Épiques + 3 Légendaires
 + 1 Mythique → 30 écus), réclamation unique par palier/membre/semaine. Règles : textes simples
 sans jargon, section `#regles` sur `/`, bouton « ? » de 44 px à droite du titre de chaque salle
-ouvrant un panneau repliable. Patrimoine : badge « Édition 2026 » retiré (données conservées).
-Validation Docker : gate verte (1 319 specs, 2 perf), `ci:check` vert, E2E complète 244/244
-(0 échec, 0 flaky), `docs:check` vert. Détail au journal.
+ouvrant un panneau repliable. Patrimoine : badge « Édition 2026 » retiré (données conservées) ;
+monuments en collection pure sans rareté ni score (migration `0044`, `user_cards.rarity/score`
+NULL pour `MONUMENT`, écusson « M », API sans `rarete`/`scoreBase`) et refonte en **planches
+nocturnes uniques** : 24 scènes SVG dessinées main, palettes et ornements propres, cartes
+compactes/détaillées hors Cartel géographique, et **versions jour déblocables par possession**
+(bascule Nuit/Jour persistée, fondu enchaîné, jetons `--color-jour-*`) et **ouverture de carnet
+scénarisée** (carnet scellé, éclat, carte révélée ~2,7 s, « Passer », reduced motion). Pack stories P1 corrigé
+(cercles à paliers de rareté, enchères sans prolongation 2 min, aucune story pour le son).
+Validation Docker : gate verte (1 321 specs, 2 perf), `docs:check` vert, E2E ciblées
+`patrimoine` + `design-system` 18/18 ; E2E complète non rejouée après le refactor. Détail au journal.
 
 ---
 
