@@ -20,7 +20,9 @@ nocturnes uniques** : 24 scènes SVG dessinées main, palettes et ornements prop
 compactes/détaillées hors Cartel géographique, et **versions jour déblocables par possession**
 (bascule Nuit/Jour persistée, fondu enchaîné, jetons `--color-jour-*`) et **ouverture de carnet
 scénarisée** (carnet scellé, éclat, carte révélée ~2,7 s, « Passer », reduced motion). Pack stories P1 corrigé
-(cercles à paliers de rareté, enchères sans prolongation 2 min, aucune story pour le son).
+(cercles à paliers de rareté, enchères sans prolongation 2 min, aucune story pour le son) ;
+story 3 passée en motion 16 s (`03-le-patrimoine.mp4`) + visuel final collecte
+(`03-le-patrimoine-collecte.png/.jpg`), anciens JPG/PNG supprimés.
 Validation Docker : gate verte (1 321 specs, 2 perf), `docs:check` vert, E2E ciblées
 `patrimoine` + `design-system` 18/18 ; E2E complète non rejouée après le refactor. Détail au journal.
 

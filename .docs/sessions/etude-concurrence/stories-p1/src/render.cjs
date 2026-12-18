@@ -21,7 +21,6 @@ const CHROME =
 const STORIES = [
   ['1', '01-defis-du-cadastre'],
   ['2', '02-cercles-de-cartographes'],
-  ['3', '03-le-patrimoine'],
   ['4', '04-encheres-et-fonte'],
   ['5', '05-revelations-animees'],
 ];

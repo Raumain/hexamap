@@ -7852,3 +7852,30 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
   DOM inchangé) ; captures sealed/opening/revealed desktop + mobile vérifiées visuellement.
   Gate complète : verte (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep).
   Base dev : 5 fragments recrédités au compte de test `caca@gmail.com` après validation.
+
+## Story 3 du Patrimoine en motion design (2026-12-18)
+
+- **Livrables.** `stories-p1/03-le-patrimoine.mp4` (16 s, 1080 × 1920, 30 i/s, H.264 High
+  yuv420p bt709 + AAC stéréo 48 kHz silencieux, 480 frames) et visuel final statique
+  `03-le-patrimoine-collecte.png` / `.jpg` (export t = 15,5 s) ; anciens
+  `03-le-patrimoine.jpg/.png` supprimés et story 3 retirée de `STORIES` dans `render.cjs`
+  (`stories.html` conservé comme archive).
+- **Scène.** `stories-p1/src/patrimoine-motion.html` (scène autonome 1080 × 1920, polices
+  locales, jetons exacts du jeu + `--color-jour-*`) : 0–4,4 s suspense du carnet (couverture
+  verdigris, sceau cire « M », cartes fantômes, respiration, tremblement croissant, barre de
+  lumière), 4,4–5,8 s ouverture (sceau brisé, flash, rayons, `rotateY -112°`, pages), 5,2–7 s
+  révélation de la carte Monument détaillée Château de Chambord nuit (SVG exact
+  `ChateauChambordArt`), 7–9,8 s bascule Nuit → Jour (pastille « Nuit / Jour », SVG exact
+  `ChateauChambordDayArt`,
+  fonds/filets/textes interpolés, balayage chaud, légende), 10,5–16 s visuel collecte figé
+  (fiche vélin, 3 étapes, plaque « Ouvrez un carnet », bande sticker vide). `window.DURATION =
+  16`, `window.seek(t)` déterministe, aucune animation/transition CSS, `window.__ready` après
+  `document.fonts.ready`.
+- **Rendu et audit.** `render-motion.cjs` (CDP Chromium, 480 JPEG q95 dans `.frames`, export
+  PNG/JPG q93 à t = 15,5 s) et `render-motion.sh` (Playwright + ffmpeg en Docker, `--network
+  none`, sans module npm) ; audit sur la frame finale (dimensions, débordement, polices, boîtes
+  x 64–1016 / y 280–1580, bande 1420–1560 vide, CTA bas 1400, figé de 10,6 à 15,5 s, aucune
+  erreur JS) réussi ; `ffprobe` : h264 High 1080 × 1920 yuv420p bt709, 30 i/s, 480 frames, AAC
+  48 kHz stéréo. Frames de contrôle t = 1,2 / 3,8 / 4,8 / 6,2 / 7,2 / 8,6 / 9,4 / 15,5
+  inspectées visuellement (carnet/cartes fantômes, ouverture, nuit, jour, visuel final).
+- **Docs.** `stories-p1/README.md` et note story 3 de `stories-p1.md` mises à jour. Non commité.

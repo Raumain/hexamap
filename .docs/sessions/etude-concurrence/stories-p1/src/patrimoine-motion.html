@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Hexamap — Le Patrimoine (motion 16 s)</title>
+<style>
+  @font-face { font-family:'Fraunces'; src:url('../../../../../apps/web/public/fonts/Fraunces-latin.woff2') format('woff2'); font-weight:100 900; font-style:normal; font-display:block; }
+  @font-face { font-family:'Instrument'; src:url('../../../../../apps/web/public/fonts/InstrumentSans-latin.woff2') format('woff2'); font-weight:400 700; font-style:normal; font-display:block; }
+  @font-face { font-family:'Mono'; src:url('../../../../../apps/web/public/fonts/JetBrainsMono-latin.woff2') format('woff2'); font-weight:100 900; font-style:normal; font-display:block; }
+
+  :root{
+    /* Jetons exacts du jeu (apps/web/src/styles.css) */
+    --color-cabinet:#0c1210;
+    --color-cabinet-raised:#131b17;
+    --color-cabinet-sunk:#070c0a;
+    --color-veil:#24312b;
+    --color-veil-strong:#3a4a42;
+    --color-vellum:#efe7d7;
+    --color-vellum-2:#e3d7bd;
+    --color-vellum-edge:#cbb995;
+    --color-ink:#1a1712;
+    --color-ink-soft:#4a4237;
+    --color-ink-faint:#6a5e4c;
+    --color-brass:#c6a15b;
+    --color-brass-deep:#8a6a2f;
+    --color-brass-pale:#e6d3a3;
+    --color-oxide:#8e3b2e;
+    --color-verdigris:#4e7c6a;
+    --color-indigo:#2b3a63;
+    --color-foil:#3a423d;
+    --color-foil-deep:#232926;
+    --color-foil-hi:#7b8a80;
+    --color-medal-or:#d9b23f;
+    --color-jour-ciel:#bfd8d2;
+    --color-jour-ciel-haut:#e7efe4;
+    --color-jour-horizon:#f4e4c4;
+    --color-jour-soleil:#f0c36d;
+    --color-jour-soleil-pale:#f8e7b6;
+    --color-jour-eau:#74aaa0;
+    --color-jour-eau-profonde:#3f7f76;
+    --color-jour-feuille:#7a9f76;
+    --color-jour-feuille-profonde:#3f6b52;
+    --color-jour-pierre:#f1e5cc;
+    --color-jour-pierre-ombre:#d7c3a0;
+    --color-jour-terre:#c47e56;
+    --color-jour-ombre:#42524a;
+    --color-jour-brume:#efe8d8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1080px;height:1920px;overflow:hidden;background:var(--color-cabinet);}
+  body{font-family:'Instrument',sans-serif;color:var(--color-vellum);-webkit-font-smoothing:antialiased;}
+  #scene{position:relative;width:1080px;height:1920px;overflow:hidden;
+    background:
+      radial-gradient(88% 42% at 50% -5%, rgba(198,161,91,.22) 0%, rgba(198,161,91,0) 62%),
+      radial-gradient(120% 70% at 18% 5%, rgba(96,128,104,.15) 0%, rgba(0,0,0,0) 55%),
+      radial-gradient(130% 75% at 85% 102%, rgba(198,161,91,.10) 0%, rgba(0,0,0,0) 60%),
+      linear-gradient(162deg,#141d18 0%,#0c1210 52%,#070b09 100%);
+  }
+
+  /* ── Atmosphère commune (identique à stories.html) ─────────────────────── */
+  .contours{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9;z-index:0}
+  .contours path{fill:none;stroke:rgba(198,161,91,.085);stroke-width:1.6}
+  .contours .c2{stroke:rgba(198,161,91,.05)}
+  .lightcone{position:absolute;left:90px;top:-60px;width:900px;height:1420px;pointer-events:none;opacity:.9;z-index:0;
+    background:radial-gradient(52% 44% at 50% 4%, rgba(230,211,163,.18) 0%, rgba(198,161,91,.07) 46%, rgba(198,161,91,0) 78%);
+    clip-path:polygon(34% 0,66% 0,96% 100%,4% 100%);filter:blur(2px)}
+  .dust{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+  .mote{position:absolute;border-radius:50%;background:rgba(230,211,163,.55);box-shadow:0 0 6px rgba(230,211,163,.45);}
+  .grain{position:absolute;inset:-25%;pointer-events:none;opacity:.13;mix-blend-mode:overlay;z-index:60;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='0.65'/></svg>");}
+  .vignette{position:absolute;inset:0;pointer-events:none;z-index:61;
+    background:radial-gradient(122% 78% at 50% 40%, rgba(0,0,0,0) 42%, rgba(0,0,0,.64) 100%);}
+  .floor-shadow{position:absolute;left:0;right:0;bottom:0;height:300px;pointer-events:none;z-index:62;
+    background:linear-gradient(to top, rgba(4,7,5,.82), rgba(4,7,5,0));}
+
+  /* ── Partie animée ─────────────────────────────────────────────────────── */
+  #motion{position:absolute;inset:0;z-index:20}
+  #intro{position:absolute;left:64px;right:64px;top:286px;text-align:center;z-index:40;opacity:0}
+  #intro .eyebrow{font-family:'Mono',monospace;text-transform:uppercase;letter-spacing:.27em;font-size:22px;
+    color:var(--color-brass);font-weight:500;padding-left:.27em;line-height:1.2}
+  #intro .title{font-family:'Fraunces',serif;font-weight:600;font-size:92px;letter-spacing:-.028em;line-height:.98;
+    color:var(--color-vellum);margin-top:22px;text-shadow:0 6px 30px rgba(0,0,0,.45)}
+  #intro .title em{font-style:italic;color:var(--color-brass-pale);font-weight:500}
+  #intro .subtitle{font-family:'Mono',monospace;text-transform:uppercase;letter-spacing:.24em;font-size:18px;
+    color:rgba(239,231,215,.72);margin-top:20px;line-height:1.2}
+
+  #suspense{position:absolute;left:64px;right:64px;top:1444px;height:70px;text-align:center;z-index:40}
+  #suspense .sline{position:absolute;left:0;right:0;top:0;white-space:nowrap;opacity:0}
+  #suspense .s-a{font-family:'Instrument',sans-serif;font-weight:450;font-size:42px;line-height:1.25;color:var(--color-vellum)}
+  #suspense .s-b{font-family:'Fraunces',serif;font-style:italic;font-weight:500;font-size:44px;line-height:1.25;color:var(--color-brass-pale)}
+
+  /* Carnet */
+  #book-scene{position:absolute;left:270px;top:700px;width:540px;height:620px;z-index:30;perspective:1400px}
+  #book-halo{position:absolute;left:50%;top:50%;width:1080px;height:1080px;margin:-540px 0 0 -540px;pointer-events:none;
+    background:radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--color-brass) 34%, transparent) 0%,
+      color-mix(in oklab, var(--color-brass-deep) 16%, transparent) 34%, transparent 64%);
+    opacity:0;transform:scale(.9);will-change:transform,opacity}
+  #book-rays{position:absolute;left:50%;top:50%;width:820px;height:820px;margin:-410px 0 0 -410px;border-radius:50%;
+    pointer-events:none;opacity:0;
+    background:repeating-conic-gradient(from 0deg,
+      color-mix(in oklab, var(--color-brass-pale) 42%, transparent) 0deg 5deg, transparent 5deg 30deg);
+    -webkit-mask-image:radial-gradient(circle, var(--color-vellum) 12%, transparent 68%);
+    mask-image:radial-gradient(circle, var(--color-vellum) 12%, transparent 68%);will-change:transform,opacity}
+  .book{position:absolute;left:55px;top:25px;width:430px;height:570px;transform-style:preserve-3d;z-index:2;transform-origin:50% 50%}
+  .ghost{position:absolute;inset:3% 4%;border-radius:2px;border:1px solid color-mix(in oklab, var(--color-vellum-edge) 55%, transparent);
+    background:linear-gradient(180deg, color-mix(in oklab, var(--color-vellum-2) 88%, transparent),
+      color-mix(in oklab, var(--color-vellum) 84%, transparent));
+    box-shadow:0 8px 18px color-mix(in oklab, var(--color-cabinet-sunk) 60%, transparent);opacity:0}
+  .ghost-a{z-index:0}
+  .ghost-b{z-index:1}
+  .ghost-c{z-index:2}
+  .pages{position:absolute;left:14px;right:8px;top:10px;bottom:10px;z-index:3;border-radius:2px;
+    border:1px solid color-mix(in oklab, var(--color-vellum-edge) 80%, transparent);
+    background:
+      repeating-linear-gradient(90deg, color-mix(in oklab, var(--color-vellum-edge) 50%, transparent) 0 1px, transparent 1px 5px),
+      linear-gradient(180deg, var(--color-vellum) 0%, var(--color-vellum-2) 100%);
+    box-shadow:0 10px 22px color-mix(in oklab, var(--color-cabinet-sunk) 70%, transparent);
+    transform-origin:left center}
+  .cover{position:absolute;inset:0;z-index:4;border-radius:3px;
+    border:1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    background:
+      radial-gradient(circle at 30% 20%, color-mix(in oklab, var(--color-verdigris) 82%, var(--color-foil)) 0%, transparent 55%),
+      linear-gradient(145deg,
+        color-mix(in oklab, var(--color-verdigris) 70%, var(--color-foil-deep)) 0%,
+        color-mix(in oklab, var(--color-foil) 85%, var(--color-verdigris)) 60%,
+        color-mix(in oklab, var(--color-foil-deep) 88%, var(--color-verdigris)) 100%);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass-pale) 50%, transparent),
+      inset 0 0 0 6px color-mix(in oklab, var(--color-verdigris) 40%, transparent),
+      0 14px 28px color-mix(in oklab, var(--color-cabinet-sunk) 85%, transparent);
+    transform-origin:left center;backface-visibility:hidden;transform-style:preserve-3d}
+  .cover-frame{position:absolute;inset:9px;border-radius:1px;pointer-events:none;
+    border:1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    box-shadow:inset 0 0 0 2px color-mix(in oklab, var(--color-foil-deep) 40%, transparent)}
+  .cover-compass{position:absolute;top:15%;left:50%;width:34%;aspect-ratio:1;transform:translateX(-50%);
+    border-radius:50%;border:1px solid color-mix(in oklab, var(--color-brass) 60%, transparent);opacity:.85;
+    background:
+      repeating-conic-gradient(from 0deg, color-mix(in oklab, var(--color-brass-pale) 70%, transparent) 0deg 4deg, transparent 4deg 45deg),
+      radial-gradient(circle, color-mix(in oklab, var(--color-brass) 28%, transparent) 0%, transparent 62%)}
+  .cover-title{position:absolute;top:41%;left:0;right:0;text-align:center}
+  .cover-kicker{font-family:'Mono',monospace;font-weight:600;font-size:19px;letter-spacing:.24em;padding-left:.24em;
+    color:var(--color-brass-pale);text-transform:uppercase;line-height:1.2}
+  .cover-rule{width:64px;height:1px;margin:10px auto 0;background:color-mix(in oklab, var(--color-brass) 70%, transparent)}
+  .cover-sub{font-family:'Mono',monospace;font-weight:500;font-size:12px;letter-spacing:.16em;padding-left:.16em;
+    color:rgba(239,231,215,.7);text-transform:uppercase;margin-top:9px;line-height:1.2}
+  .cover-brand{position:absolute;left:0;right:0;bottom:34px;text-align:center;font-family:'Mono',monospace;
+    font-weight:600;font-size:16px;letter-spacing:.3em;padding-left:.3em;color:color-mix(in oklab, var(--color-brass-pale) 82%, transparent)}
+  .seal-wrap{position:absolute;left:50%;top:55%;width:96px;height:96px;margin-left:-48px;z-index:2}
+  .seal{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;
+    border:2px solid color-mix(in oklab, var(--color-brass-pale) 70%, var(--color-oxide));
+    background:radial-gradient(circle at 35% 30%,
+      color-mix(in oklab, var(--color-oxide) 80%, var(--color-brass-pale)) 0%,
+      var(--color-oxide) 48%,
+      color-mix(in oklab, var(--color-oxide) 65%, var(--color-cabinet-sunk)) 100%);
+    box-shadow:
+      inset 0 0 0 5px color-mix(in oklab, var(--color-oxide) 70%, var(--color-cabinet-sunk)),
+      0 0 0 4px color-mix(in oklab, var(--color-brass) 55%, transparent),
+      0 4px 10px color-mix(in oklab, var(--color-cabinet-sunk) 70%, transparent);
+    font-family:'Fraunces',serif;font-weight:600;font-size:46px;line-height:1;color:var(--color-brass-pale);
+    text-shadow:0 1px 1px color-mix(in oklab, var(--color-oxide) 80%, var(--color-cabinet-sunk));
+    transform-origin:50% 50%}
+  .seal::before{content:"";position:absolute;inset:12%;border-radius:50%;
+    border:1px solid color-mix(in oklab, var(--color-brass-pale) 45%, transparent);pointer-events:none}
+  .seal-shard{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;z-index:5;
+    border:1px solid color-mix(in oklab, var(--color-brass-pale) 60%, transparent);
+    border-radius:50% 50% 0 50%;
+    background:linear-gradient(135deg, var(--color-oxide), color-mix(in oklab, var(--color-oxide) 70%, var(--color-cabinet-sunk)));
+    opacity:0}
+  .shard-l{clip-path:polygon(0 0,55% 0,45% 100%,0 100%)}
+  .shard-r{clip-path:polygon(45% 0,100% 0,100% 100%,55% 100%)}
+  .light-bar{position:absolute;left:11%;width:78%;height:4px;border-radius:99px;top:86%;opacity:0;z-index:6;pointer-events:none;
+    background:linear-gradient(90deg, transparent, var(--color-brass-pale) 18%, #fff3cf 50%, var(--color-brass-pale) 82%, transparent);
+    box-shadow:0 0 18px 4px color-mix(in oklab, var(--color-brass-pale) 60%, transparent),
+      0 0 42px 10px color-mix(in oklab, var(--color-brass) 30%, transparent)}
+
+  /* Flash d'ouverture */
+  #flash{position:absolute;inset:0;z-index:65;pointer-events:none;opacity:0;
+    background:radial-gradient(circle at 50% 52%, rgba(248,232,190,.95) 0%, rgba(230,211,163,.65) 22%,
+      rgba(198,161,91,.25) 42%, rgba(198,161,91,0) 68%)}
+
+  /* ── Carte Monument ────────────────────────────────────────────────────── */
+  #card-halo{position:absolute;left:-10px;top:268px;width:1100px;height:1200px;pointer-events:none;z-index:32;opacity:0;
+    background:radial-gradient(circle at 50% 45%,
+      color-mix(in oklab, var(--color-brass) 34%, transparent) 0%,
+      color-mix(in oklab, var(--color-brass-deep) 16%, transparent) 34%, transparent 64%);
+    transform-origin:50% 50%}
+  #reveal-eyebrow{position:absolute;left:64px;right:64px;top:330px;text-align:center;font-family:'Mono',monospace;
+    text-transform:uppercase;letter-spacing:.27em;font-size:22px;font-weight:500;color:var(--color-brass);
+    padding-left:.27em;line-height:1.2;z-index:42;opacity:0}
+  #card-stage{position:absolute;left:50%;top:420px;width:640px;height:896px;margin-left:-320px;z-index:35;
+    perspective:1600px;opacity:0}
+  #card{position:relative;width:640px;height:896px;transform-style:preserve-3d;transform-origin:50% 60%}
+  .monument-card{position:relative;width:640px;height:896px;padding:8px;border-radius:3px;
+    border:1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    background:
+      radial-gradient(120% 80% at 30% 12%, color-mix(in oklab, var(--color-verdigris) 82%, var(--color-foil)) 0%,
+        color-mix(in oklab, var(--color-verdigris) 64%, var(--color-foil-deep)) 58%,
+        color-mix(in oklab, var(--color-foil-deep) 80%, var(--color-verdigris)) 100%);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass-pale) 35%, transparent),
+      0 28px 60px -28px rgb(0 0 0 / .95), 0 2px 0 rgb(0 0 0 / .35)}
+  .plate-field{position:relative;width:100%;height:100%;overflow:hidden;border-radius:1px;background:var(--color-cabinet-sunk)}
+  .field-layer{position:absolute;inset:0}
+  .field-night{
+    background-color:var(--color-cabinet-sunk);
+    background-image:
+      radial-gradient(92% 62% at 50% 0%, color-mix(in oklab, var(--color-indigo) 62%, transparent), transparent 70%),
+      radial-gradient(80% 55% at 86% 96%, color-mix(in oklab, var(--color-verdigris) 34%, transparent), transparent 72%),
+      linear-gradient(180deg, var(--color-foil-deep) 0%, var(--color-cabinet-sunk) 100%);
+    background-size:100% 100%;background-position:0 0;background-repeat:no-repeat;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 62%, transparent),
+      inset 0 0 0 3px color-mix(in oklab, var(--color-cabinet-sunk) 78%, transparent),
+      inset 0 0 0 4px color-mix(in oklab, var(--color-brass) 42%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / .12),
+      inset 0 -1px 0 rgb(0 0 0 / .55)}
+  .field-day{
+    background-color:var(--color-jour-brume);
+    background-image:
+      radial-gradient(90% 60% at 50% 0%, color-mix(in oklab, var(--color-jour-ciel) 55%, transparent), transparent 72%),
+      radial-gradient(80% 55% at 86% 96%, color-mix(in oklab, var(--color-jour-horizon) 48%, transparent), transparent 72%),
+      linear-gradient(180deg, var(--color-jour-ciel-haut) 0%, var(--color-jour-brume) 58%, var(--color-vellum) 100%);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 72%, transparent),
+      inset 0 0 0 3px color-mix(in oklab, var(--color-vellum) 80%, transparent),
+      inset 0 0 0 4px color-mix(in oklab, var(--color-brass-deep) 46%, transparent),
+      inset 0 1px 0 color-mix(in oklab, var(--color-vellum) 85%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, var(--color-jour-pierre-ombre) 70%, transparent);
+    opacity:0}
+  .art-layer{position:absolute;inset:0;z-index:0}
+  .art-layer svg{display:block;width:100%;height:100%}
+  #art-day{opacity:0;transform-origin:center;transform:scale(1.025)}
+  .veil-night,.veil-day{position:absolute;inset:0;z-index:1;pointer-events:none}
+  .veil-night{
+    background:linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-cabinet-sunk) 96%, transparent) 0%,
+      color-mix(in oklab, var(--color-cabinet-sunk) 90%, transparent) 26%,
+      color-mix(in oklab, var(--color-cabinet-sunk) 62%, transparent) 46%,
+      transparent 70%)}
+  .veil-day{opacity:0;
+    background:linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-jour-brume) 96%, transparent) 0%,
+      color-mix(in oklab, var(--color-jour-brume) 88%, transparent) 26%,
+      color-mix(in oklab, var(--color-jour-brume) 58%, transparent) 46%,
+      transparent 70%)}
+  .orn{position:absolute;inset:4px;z-index:2;pointer-events:none;border:1px solid color-mix(in oklab, var(--color-brass) 52%, transparent);
+    border-radius:1px;box-shadow:inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 34%, transparent)}
+  .orn-day{opacity:0;border-color:color-mix(in oklab, var(--color-verdigris) 58%, transparent);
+    box-shadow:inset 0 0 0 1px color-mix(in oklab, var(--color-brass-deep) 38%, transparent)}
+  .sweep{position:absolute;top:-10%;bottom:-10%;left:0;width:80%;z-index:4;pointer-events:none;opacity:0;
+    background:linear-gradient(105deg, transparent 20%, rgba(248,231,182,.55) 48%, rgba(255,255,255,.28) 53%, transparent 80%);
+    mix-blend-mode:screen;transform:translateX(-130%)}
+  .plate-glow{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;
+    box-shadow:inset 0 0 80px 10px rgba(230,211,163,.38)}
+  .card-content{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;padding:6% 6.5% 5.5%}
+  .m-head{font-family:'Mono',monospace;font-weight:500;font-size:20px;text-transform:uppercase;letter-spacing:.14em;
+    line-height:1.2;color:var(--color-brass-pale)}
+  .m-body{margin-top:auto}
+  .m-name{font-family:'Fraunces',serif;font-weight:600;font-size:52px;line-height:1.05;letter-spacing:-.02em;
+    color:var(--color-vellum)}
+  .m-loc{font-family:'Mono',monospace;font-weight:500;font-size:20px;line-height:1.3;margin-top:2%;
+    color:var(--color-brass-pale)}
+  .m-desc{font-family:'Instrument',sans-serif;font-weight:450;font-size:23px;line-height:1.35;margin-top:2.5%;
+    color:color-mix(in oklab, var(--color-vellum) 82%, var(--color-veil))}
+  .m-foot{margin-top:3.5%;padding-top:3%;display:flex;align-items:flex-end;justify-content:flex-end;
+    border-top:1px solid color-mix(in oklab, var(--color-brass) 48%, transparent)}
+  .m-seal{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;
+    border-radius:47% 53% 51% 49% / 50% 46% 54% 50%;
+    font-family:'Fraunces',serif;font-weight:700;font-size:23px;line-height:1;color:#d7e8df;
+    background:radial-gradient(circle at 34% 27%, #6c9c88 0%, #4e7c6a 48%, #2c4d40 100%);
+    box-shadow:inset 0 1px 3px rgba(255,255,255,.22), inset 0 -2px 4px rgba(0,0,0,.45), 0 3px 6px rgba(0,0,0,.35)}
+
+  /* Pastille segmentée */
+  #pill{position:absolute;left:50%;top:1352px;width:400px;height:76px;margin-left:-200px;z-index:45;opacity:0;
+    border-radius:999px;background:rgba(7,12,10,.74);
+    border:1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 12px 26px -12px rgba(0,0,0,.85)}
+  #pill-cursor{position:absolute;left:5px;top:5px;width:194px;height:64px;border-radius:999px;z-index:1;
+    background:linear-gradient(135deg,#eddab0 0%,#c6a15b 42%,#96763a 72%,#d2b26d 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.32), 0 6px 14px -6px rgba(0,0,0,.75)}
+  #pill .seg{position:absolute;top:0;width:199px;height:74px;display:flex;align-items:center;justify-content:center;
+    gap:12px;font-family:'Instrument',sans-serif;font-weight:600;font-size:28px;line-height:1;z-index:2}
+  .seg-night{left:0;color:var(--color-ink)}
+  .seg-day{left:199px;color:var(--color-vellum)}
+  .seg svg{width:30px;height:30px;flex:none;display:block}
+  #legend{position:absolute;left:64px;right:64px;top:1446px;text-align:center;z-index:44;opacity:0;
+    font-family:'Instrument',sans-serif;font-weight:450;font-size:30px;line-height:1.25;
+    color:rgba(239,231,215,.85)}
+
+  /* ── Visuel final statique : le mode d'emploi de la collecte ───────────── */
+  #final{position:absolute;inset:0;z-index:22;opacity:0;pointer-events:none}
+  .eyebrow-final{position:absolute;left:64px;right:64px;top:286px;text-align:center;font-family:'Mono',monospace;
+    text-transform:uppercase;letter-spacing:.27em;font-size:22px;font-weight:500;color:var(--color-brass);
+    padding-left:.27em;line-height:1.2}
+  .title-final{position:absolute;left:64px;right:64px;top:330px;text-align:center;
+    font-family:'Fraunces',serif;font-weight:600;font-size:78px;letter-spacing:-.026em;line-height:1.02;
+    color:var(--color-vellum);text-shadow:0 6px 30px rgba(0,0,0,.45)}
+  .title-final em{font-style:italic;color:var(--color-brass-pale);font-weight:500}
+  .vellum{position:relative;color:var(--color-ink);border-radius:3px;
+    background-color:var(--color-vellum);
+    background-image:
+      repeating-linear-gradient(92deg, rgba(26,23,18,.028) 0 1px, transparent 1px 4px),
+      radial-gradient(130% 95% at 50% 0%, #f6efdf 0%, #ece3d0 58%, #e0d3b8 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 1px 0 rgba(255,255,255,.18),
+      0 34px 64px -26px rgba(0,0,0,.95), 0 8px 20px -9px rgba(0,0,0,.8)}
+  .vellum::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:3px;
+    box-shadow:inset 0 0 0 1px rgba(26,23,18,.08)}
+  .fiche{position:absolute;left:76px;top:540px;width:928px;height:720px;padding:44px 42px 26px}
+  .fiche .seal{position:absolute;left:34px;top:-26px;width:64px;height:64px;font-family:'Fraunces',serif;
+    font-weight:700;font-size:28px;line-height:1;color:#d7e8df;border:2px solid rgba(215,232,223,.32);
+    display:flex;align-items:center;justify-content:center;z-index:30;
+    background:radial-gradient(circle at 34% 27%, #6c9c88 0%, #4e7c6a 48%, #2c4d40 100%);
+    box-shadow:inset 0 1px 4px rgba(255,255,255,.24), inset 0 -3px 6px rgba(0,0,0,.42),
+      0 10px 20px rgba(0,0,0,.5), 0 0 0 2px rgba(239,231,215,.35);
+    border-radius:47% 53% 51% 49% / 50% 46% 54% 50%}
+  .fiche .seal::before{content:"";position:absolute;inset:12%;border-radius:50%;
+    border:1px solid rgba(215,232,223,.32);box-shadow:inset 0 0 0 3px rgba(26,52,42,.28)}
+  .fiche-topline{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    font-family:'Mono',monospace;text-transform:uppercase;letter-spacing:.14em;font-size:15px;line-height:1.2;
+    color:var(--color-ink-faint);padding-bottom:10px;border-bottom:1px solid rgba(26,23,18,.22)}
+  .fiche-topline .brand{color:var(--color-ink);font-weight:700;letter-spacing:.17em}
+  .steps{position:relative;margin-top:20px;height:600px}
+  .rail{position:absolute;left:25px;top:25px;height:390px;width:1px;pointer-events:none;
+    background:linear-gradient(180deg, rgba(138,106,47,.6), rgba(138,106,47,.35))}
+  .step{position:absolute;left:0;right:0;padding-left:78px}
+  .step-1{top:0}
+  .step-2{top:205px}
+  .step-3{top:390px}
+  .diamond{position:absolute;left:0;top:0;width:50px;height:50px;display:flex;align-items:center;justify-content:center;
+    transform:rotate(45deg);border-radius:3px;
+    background:linear-gradient(135deg,#efdca8,#c6a15b 52%,#8a6a2f);
+    border:1.6px solid rgba(58,42,14,.5);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.45), 0 4px 8px rgba(0,0,0,.28)}
+  .diamond span{transform:rotate(-45deg);font-family:'Mono',monospace;font-weight:700;font-size:16px;color:#211a0d;line-height:1}
+  .step-body{min-width:0}
+  .step-title{font-family:'Fraunces',serif;font-weight:600;font-size:38px;line-height:1.1;letter-spacing:-.02em;
+    color:var(--color-ink)}
+  .slips{display:flex;gap:14px;margin-top:14px}
+  .source-slip{flex:1;min-width:0;padding:12px 18px;border-radius:2px;border:1px solid rgba(26,23,18,.2);
+    background:linear-gradient(145deg,#f6efdf,#e6dac1);box-shadow:0 4px 9px rgba(0,0,0,.22)}
+  .source-slip .s-k{font-family:'Mono',monospace;font-size:14px;letter-spacing:.11em;text-transform:uppercase;
+    color:var(--color-ink-faint);line-height:1.25;white-space:nowrap}
+  .source-slip .s-v{font-family:'Instrument',sans-serif;font-size:26px;font-weight:600;color:var(--color-ink);
+    margin-top:4px;line-height:1.15;white-space:nowrap}
+  .source-slip .s-v b{color:var(--color-brass-deep);font-weight:700}
+  .step-note{margin-top:10px;font-family:'Mono',monospace;font-size:16px;line-height:1.3;letter-spacing:.04em;
+    color:var(--color-ink-faint)}
+  .frag-row{display:flex;align-items:center;gap:12px;margin-top:14px;height:46px}
+  .frag-slot{width:46px;height:46px;display:flex;align-items:center;justify-content:center;flex:none}
+  .frag{width:34px;height:34px;position:relative;transform:rotate(45deg);border-radius:3px;
+    border:1.8px solid rgba(138,106,47,.6);background:rgba(198,161,91,.10);
+    box-shadow:inset 0 0 0 3px rgba(239,231,215,.35)}
+  .frag.filled{background:linear-gradient(135deg,#efdca8,#c6a15b 52%,#8a6a2f);border-color:rgba(58,42,14,.55);
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.45), 0 3px 6px rgba(0,0,0,.25)}
+  .step-text{margin-top:12px;font-family:'Instrument',sans-serif;font-weight:450;font-size:27px;line-height:1.32;
+    color:var(--color-ink)}
+  .step-text.tight{margin-top:12px}
+  .chip{margin-top:14px;display:inline-flex;align-items:center;padding:10px 18px;border-radius:2px;
+    background:rgba(198,161,91,.16);border:1px solid rgba(138,106,47,.42);border-left:4px solid var(--color-brass);
+    font-family:'Instrument',sans-serif;font-weight:600;font-size:24px;line-height:1.3;color:var(--color-ink)}
+  .cta-plaque{position:absolute;left:50%;top:1308px;transform:translateX(-50%);height:92px;padding:0 56px;
+    border-radius:5px;z-index:45;display:flex;align-items:center;justify-content:center;white-space:nowrap;
+    font-family:'Instrument',sans-serif;font-weight:600;font-size:48px;letter-spacing:.004em;color:#211a0d;
+    text-shadow:0 1px 0 rgba(255,255,255,.42);
+    background:linear-gradient(135deg,#eddab0 0%,#c6a15b 42%,#96763a 72%,#d2b26d 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.32), 0 18px 30px -12px rgba(0,0,0,.85)}
+  .cta-plaque::before{content:"";position:absolute;inset:7px;border:1px solid rgba(58,42,14,.35);border-radius:3px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="scene">
+  <svg class="contours" viewBox="0 0 1080 1920" aria-hidden="true">
+    <path d="M-90 452C248 360 760 528 1170 396"/><path class="c2" d="M-90 540C300 458 806 620 1170 490"/>
+    <path d="M-90 874C264 788 792 954 1170 832"/><path class="c2" d="M-90 974C306 898 812 1068 1170 942"/>
+    <path d="M-90 1518C272 1434 784 1594 1170 1472"/><path class="c2" d="M-90 1602C312 1534 798 1686 1170 1566"/>
+  </svg>
+  <div class="lightcone"></div>
+  <div class="dust" id="dust"></div>
+
+  <div id="motion">
+    <div id="intro">
+      <div class="eyebrow">Le Patrimoine</div>
+      <h1 class="title">Le <em>Patrimoine</em></h1>
+      <div class="subtitle">Carnet de fragments</div>
+    </div>
+
+    <div id="book-scene">
+      <div id="book-halo"></div>
+      <div id="book-rays"></div>
+      <div class="book" id="book">
+        <div class="ghost ghost-a" id="ghost-a"></div>
+        <div class="ghost ghost-b" id="ghost-b"></div>
+        <div class="ghost ghost-c" id="ghost-c"></div>
+        <div class="pages" id="pages"></div>
+        <div class="cover" id="cover">
+          <div class="cover-frame"></div>
+          <div class="cover-compass"></div>
+          <div class="cover-title">
+            <div class="cover-kicker">Le Patrimoine</div>
+            <div class="cover-rule"></div>
+            <div class="cover-sub">Carnet de fragments</div>
+          </div>
+          <div class="seal-wrap">
+            <div class="seal" id="seal"><span>M</span></div>
+            <div class="seal-shard shard-l" id="shard-l"></div>
+            <div class="seal-shard shard-r" id="shard-r"></div>
+          </div>
+          <div class="light-bar" id="light-bar"></div>
+          <div class="cover-brand">Hexamap</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="suspense">
+      <div class="sline s-a" id="susp-a">Un carnet du Patrimoine s’ouvre…</div>
+      <div class="sline s-b" id="susp-b">Quel monument va se révéler ?</div>
+    </div>
+
+    <div id="flash"></div>
+
+    <div id="card-halo"></div>
+    <div id="reveal-eyebrow">Nouveau monument obtenu</div>
+    <div id="card-stage">
+      <div id="card">
+        <article class="monument-card">
+          <div class="plate-field" id="plate">
+            <div class="field-layer field-night"></div>
+            <div class="field-layer field-day" id="field-day"></div>
+
+            <!-- Couche nuit : ChateauChambordArt (set-1.tsx), verbatim -->
+            <div class="art-layer">
+              <svg viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ch-sky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="var(--color-indigo)" />
+                    <stop offset="0.42" stop-color="var(--color-foil-deep)" />
+                    <stop offset="0.78" stop-color="var(--color-cabinet-sunk)" />
+                    <stop offset="1" stop-color="var(--color-cabinet)" />
+                  </linearGradient>
+                  <radialGradient id="ch-glow" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0" stop-color="var(--color-medal-or)" stop-opacity="0.34" />
+                    <stop offset="1" stop-color="var(--color-medal-or)" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect width="200" height="280" fill="url(#ch-sky)" />
+                <circle cx="100" cy="132" r="72" fill="url(#ch-glow)" />
+
+                <!-- Lune et étoiles -->
+                <circle cx="162" cy="42" r="20" fill="var(--color-brass-pale)" opacity="0.1" />
+                <circle cx="162" cy="42" r="11" fill="var(--color-brass-pale)" opacity="0.92" />
+                <circle cx="167" cy="38" r="10" fill="var(--color-indigo)" opacity="0.92" />
+                <g fill="var(--color-brass-pale)">
+                  <circle cx="16" cy="24" r="1" opacity="0.7" />
+                  <circle cx="40" cy="40" r="0.8" opacity="0.5" />
+                  <circle cx="64" cy="20" r="1" opacity="0.65" />
+                  <circle cx="88" cy="46" r="0.8" opacity="0.5" />
+                  <circle cx="116" cy="24" r="0.9" opacity="0.6" />
+                  <circle cx="138" cy="58" r="0.8" opacity="0.45" />
+                  <circle cx="182" cy="68" r="0.9" opacity="0.55" />
+                  <circle cx="24" cy="72" r="0.9" opacity="0.55" />
+                  <circle cx="48" cy="88" r="0.7" opacity="0.4" />
+                  <circle cx="176" cy="104" r="0.8" opacity="0.45" />
+                  <circle cx="12" cy="104" r="0.8" opacity="0.4" />
+                  <circle cx="150" cy="92" r="0.7" opacity="0.4" />
+                </g>
+
+                <!-- Lisière du parc -->
+                <g fill="var(--color-cabinet-sunk)" stroke="var(--color-verdigris)" stroke-width="0.4" stroke-opacity="0.4">
+                  <path d="M0 194 V172 C 8 164 18 168 22 160 C 30 162 34 172 42 174 C 38 180 28 184 20 186 Z" />
+                  <path d="M200 194 V170 C 192 162 182 166 178 158 C 170 160 166 170 158 174 C 162 180 172 184 180 186 Z" />
+                </g>
+                <!-- Pelouse -->
+                <path d="M0 180 C 30 175 62 178 92 175 S 160 176 200 178 V280 H0 Z" fill="var(--color-foil-deep)" />
+                <path d="M0 184 C 40 178 80 182 120 178 S 180 180 200 176 V202 H0 Z" fill="var(--color-verdigris)" opacity="0.22" />
+
+                <!-- Château de Chambord -->
+                <!-- Ailes latérales -->
+                <rect x="42" y="146" width="32" height="28" fill="var(--color-vellum-2)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M40 146 L48 130 H74 V146 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <rect x="126" y="146" width="32" height="28" fill="var(--color-vellum-2)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M126 146 V130 H152 L160 146 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <!-- Lucarnes des ailes -->
+                <path d="M52 140 L55 133 L58 140 Z" fill="var(--color-vellum)" stroke="var(--color-brass-deep)" stroke-width="0.5" />
+                <path d="M142 140 L145 133 L148 140 Z" fill="var(--color-vellum)" stroke="var(--color-brass-deep)" stroke-width="0.5" />
+                <rect x="54" y="136" width="2" height="3" fill="var(--color-medal-or)" />
+                <rect x="144" y="136" width="2" height="3" fill="var(--color-medal-or)" />
+                <!-- Fenêtres des ailes -->
+                <g fill="var(--color-medal-or)" opacity="0.88">
+                  <rect x="47" y="155" width="4" height="8" rx="2" />
+                  <rect x="55" y="155" width="4" height="8" rx="2" />
+                  <rect x="63" y="155" width="4" height="8" rx="2" />
+                  <rect x="129" y="155" width="4" height="8" rx="2" />
+                  <rect x="137" y="155" width="4" height="8" rx="2" />
+                  <rect x="145" y="155" width="4" height="8" rx="2" />
+                </g>
+                <g fill="var(--color-foil-deep)" opacity="0.8">
+                  <rect x="51" y="166" width="3" height="5" rx="1" />
+                  <rect x="67" y="166" width="3" height="5" rx="1" />
+                  <rect x="133" y="166" width="3" height="5" rx="1" />
+                  <rect x="149" y="166" width="3" height="5" rx="1" />
+                </g>
+                <!-- Tourelles d'angle -->
+                <rect x="30" y="142" width="12" height="32" fill="var(--color-vellum)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M28 142 L36 114 L44 142 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="36" cy="112" r="1.5" fill="var(--color-medal-or)" />
+                <rect x="34" y="152" width="4" height="9" rx="2" fill="var(--color-medal-or)" />
+                <rect x="158" y="142" width="12" height="32" fill="var(--color-vellum)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M156 142 L164 114 L172 142 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="164" cy="112" r="1.5" fill="var(--color-medal-or)" />
+                <rect x="162" y="152" width="4" height="9" rx="2" fill="var(--color-medal-or)" />
+                <path d="M36 114 L32 142 M36 114 L40 142 M164 114 L160 142 M164 114 L168 142" stroke="var(--color-brass-deep)" stroke-width="0.4" opacity="0.5" />
+
+                <!-- Donjon central -->
+                <rect x="78" y="120" width="44" height="54" fill="var(--color-vellum)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <rect x="114" y="120" width="8" height="54" fill="var(--color-vellum-2)" opacity="0.8" />
+                <!-- Tourelles d'angle du donjon -->
+                <rect x="68" y="114" width="14" height="60" fill="var(--color-vellum-2)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M66 114 L75 82 L84 114 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="75" cy="80" r="1.5" fill="var(--color-brass-pale)" />
+                <rect x="118" y="114" width="14" height="60" fill="var(--color-vellum-2)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M116 114 L125 82 L134 114 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="125" cy="80" r="1.5" fill="var(--color-brass-pale)" />
+                <g fill="var(--color-medal-or)" opacity="0.85">
+                  <rect x="72" y="124" width="4" height="9" rx="2" />
+                  <rect x="72" y="142" width="4" height="9" rx="2" />
+                  <rect x="124" y="124" width="4" height="9" rx="2" />
+                  <rect x="124" y="142" width="4" height="9" rx="2" />
+                </g>
+                <path d="M75 82 L71 114 M75 82 L79 114 M125 82 L121 114 M125 82 L129 114" stroke="var(--color-brass-deep)" stroke-width="0.45" opacity="0.55" />
+
+                <!-- Lanternon central -->
+                <rect x="92" y="92" width="16" height="28" fill="var(--color-vellum)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <rect x="95" y="80" width="10" height="12" fill="var(--color-vellum-2)" stroke="var(--color-brass-deep)" stroke-width="0.7" />
+                <path d="M92 80 C 92 68 96 62 100 54 C 104 62 108 68 108 80 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M96 80 C 96 70 98 64 100 57 M104 80 C 104 70 102 64 100 57" fill="none" stroke="var(--color-brass-deep)" stroke-width="0.4" opacity="0.55" />
+                <path d="M100 54 V44" stroke="var(--color-brass-pale)" stroke-width="1" />
+                <path d="M100 39 L102.5 44 L107 43 L103.5 46 L104 50 H96 L96.5 46 L93 43 L97.5 44 Z" fill="var(--color-medal-or)" stroke="var(--color-brass-deep)" stroke-width="0.4" />
+                <g fill="var(--color-medal-or)" opacity="0.88">
+                  <rect x="95" y="97" width="3" height="8" rx="1.5" />
+                  <rect x="98.5" y="97" width="3" height="8" rx="1.5" />
+                  <rect x="102" y="97" width="3" height="8" rx="1.5" />
+                </g>
+
+                <!-- Cheminées Renaissance -->
+                <g fill="var(--color-vellum-2)" stroke="var(--color-brass-deep)" stroke-width="0.5">
+                  <rect x="50" y="118" width="4" height="14" />
+                  <rect x="64" y="118" width="4" height="14" />
+                  <rect x="84" y="106" width="4" height="14" />
+                  <rect x="112" y="106" width="4" height="14" />
+                  <rect x="142" y="118" width="4" height="14" />
+                  <rect x="156" y="118" width="4" height="14" />
+                </g>
+                <g fill="var(--color-brass)">
+                  <rect x="48.5" y="116" width="7" height="2.5" />
+                  <rect x="62.5" y="116" width="7" height="2.5" />
+                  <rect x="82.5" y="104" width="7" height="2.5" />
+                  <rect x="110.5" y="104" width="7" height="2.5" />
+                  <rect x="140.5" y="116" width="7" height="2.5" />
+                  <rect x="154.5" y="116" width="7" height="2.5" />
+                </g>
+
+                <!-- Fenêtres et pilastres du donjon -->
+                <g fill="var(--color-medal-or)" opacity="0.88">
+                  <rect x="82" y="126" width="4" height="9" rx="2" />
+                  <rect x="92" y="126" width="4" height="9" rx="2" />
+                  <rect x="102" y="126" width="4" height="9" rx="2" />
+                  <rect x="111" y="126" width="4" height="9" rx="2" />
+                  <rect x="82" y="141" width="4" height="9" rx="2" />
+                  <rect x="92" y="141" width="4" height="9" rx="2" />
+                  <rect x="102" y="141" width="4" height="9" rx="2" />
+                  <rect x="111" y="141" width="4" height="9" rx="2" />
+                  <rect x="82" y="156" width="4" height="9" rx="2" />
+                  <rect x="111" y="156" width="4" height="9" rx="2" />
+                </g>
+                <g fill="var(--color-brass-deep)" opacity="0.75">
+                  <rect x="92" y="156" width="4" height="9" rx="2" />
+                  <rect x="102" y="156" width="4" height="9" rx="2" />
+                  <rect x="96" y="166" width="8" height="8" rx="4" />
+                </g>
+                <g fill="none" stroke="var(--color-brass-deep)" stroke-width="0.5" opacity="0.7">
+                  <path d="M78 138 H122 M78 153 H122 M78 165 H122 M88 120 V174 M98 120 V174 M108 120 V174" />
+                </g>
+                <!-- Balustrade et degrés -->
+                <rect x="26" y="174" width="148" height="3" fill="var(--color-brass-deep)" />
+                <path d="M26 174 H174" stroke="var(--color-brass)" stroke-width="0.5" />
+                <path d="M90 177 H110 L114 182 H86 Z" fill="var(--color-vellum-edge)" opacity="0.7" />
+
+                <!-- Parterre à la française -->
+                <path d="M94 177 L106 177 L122 240 H78 Z" fill="var(--color-brass-deep)" opacity="0.25" />
+                <g fill="none" stroke="var(--color-verdigris)" stroke-width="0.8" opacity="0.35">
+                  <path d="M24 204 C 36 196 48 196 60 204 C 48 212 36 212 24 204 Z" />
+                  <path d="M140 204 C 152 196 164 196 176 204 C 164 212 152 212 140 204 Z" />
+                  <path d="M36 230 C 52 220 68 220 84 230 C 68 240 52 240 36 230 Z" />
+                  <path d="M116 230 C 132 220 148 220 164 230 C 148 240 132 240 116 230 Z" />
+                  <path d="M0 216 H26 M174 216 H200 M0 244 H36 M164 244 H200" />
+                </g>
+                <g fill="none" stroke="var(--color-brass)" stroke-width="0.5" opacity="0.28">
+                  <path d="M20 190 H180" />
+                  <path d="M60 214 C 70 210 80 210 90 214 M110 214 C 120 210 130 210 140 214" />
+                  <path d="M60 248 C 76 242 88 242 96 250 M104 250 C 112 242 124 242 140 248" />
+                </g>
+
+                <!-- Cerf dans la clairière -->
+                <ellipse cx="130" cy="186" rx="24" ry="8" fill="var(--color-verdigris)" opacity="0.22" />
+                <path d="M118 182 C 118 178 122 176 127 177 L131 175 L133 171 L136 170 L137 174 L134 177 L133 181 L133 187 L131 187 L131 182 L125 182 L124 187 L122 187 L122 181 Z" fill="var(--color-foil-deep)" />
+                <path d="M135 170 L133 166 L130 165 M135 170 L136 166 L139 164 M133 166 L134 163 M136 166 L138 163" fill="none" stroke="var(--color-foil-deep)" stroke-width="1" stroke-linecap="round" />
+
+                <!-- Ornement : arabesques Renaissance, fleur de lys et salamandre -->
+                <g fill="none" stroke="var(--color-brass-pale)" stroke-width="0.8" opacity="0.5" stroke-linecap="round">
+                  <path d="M9 56 C 15 40 14 24 27 17 C 36 13 43 18 39 24 C 36 29 29 27 31 21" />
+                  <path d="M14 42 C 22 40 27 44 24 50 C 21 55 14 53 15 47" />
+                  <path d="M27 17 C 20 12 12 14 9 20" />
+                  <path d="M9 36 C 12 36 14 33 13 30" />
+                </g>
+                <g transform="translate(200 0) scale(-1 1)" fill="none" stroke="var(--color-brass-pale)" stroke-width="0.8" opacity="0.5" stroke-linecap="round">
+                  <path d="M9 56 C 15 40 14 24 27 17 C 36 13 43 18 39 24 C 36 29 29 27 31 21" />
+                  <path d="M14 42 C 22 40 27 44 24 50 C 21 55 14 53 15 47" />
+                  <path d="M27 17 C 20 12 12 14 9 20" />
+                  <path d="M9 36 C 12 36 14 33 13 30" />
+                </g>
+                <path d="M100 8 C 103 13 102.5 17 100 20 C 97.5 17 97 13 100 8 Z M100 19 C 94 20 90 16 91 11 C 95 12 98 15 98 18 Z M100 19 C 106 20 110 16 109 11 C 105 12 102 15 102 18 Z M95 21 H105" fill="var(--color-brass-pale)" opacity="0.55" />
+                <g fill="none" stroke="var(--color-oxide)" stroke-width="1.1" stroke-linecap="round" opacity="0.5">
+                  <path d="M156 264 C 164 270 172 266 174 260 C 176 254 184 252 188 257 C 190 260 188 264 184 264" />
+                  <path d="M156 264 L150 260 M156 264 L151 268 M156 264 L153 271" />
+                  <path d="M173 262 L170 268 M180 258 L178 264 M184 260 L188 266" />
+                </g>
+                <circle cx="188" cy="257" r="1.4" fill="var(--color-oxide)" opacity="0.55" />
+                <g transform="translate(22 264) scale(0.6)" fill="var(--color-brass-pale)" opacity="0.3">
+                  <path d="M0 -12 C 4 -5 4 2 0 6 C -4 2 -4 -5 0 -12 Z M0 4 C -8 6 -13 1 -12 -6 C -6 -4 -2 0 -2 3 Z M0 4 C 8 6 13 1 12 -6 C 6 -4 2 0 2 3 Z M-7 8 H7" />
+                </g>
+                <rect x="7" y="7" width="186" height="266" fill="none" stroke="var(--color-brass)" stroke-width="0.5" opacity="0.35" />
+              </svg>
+            </div>
+
+            <!-- Couche jour : ChateauChambordDayArt (set-1-day.tsx), verbatim -->
+            <div class="art-layer" id="art-day">
+              <svg viewBox="0 0 200 280" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="ch-day-sky" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="var(--color-jour-ciel-haut)" />
+                    <stop offset="0.4" stop-color="var(--color-jour-ciel)" />
+                    <stop offset="0.62" stop-color="var(--color-jour-horizon)" />
+                    <stop offset="0.8" stop-color="var(--color-jour-brume)" />
+                    <stop offset="1" stop-color="var(--color-vellum)" />
+                  </linearGradient>
+                  <linearGradient id="ch-day-lawn" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="var(--color-jour-feuille)" />
+                    <stop offset="0.32" stop-color="var(--color-jour-feuille)" />
+                    <stop offset="0.68" stop-color="var(--color-jour-brume)" />
+                    <stop offset="1" stop-color="var(--color-vellum)" />
+                  </linearGradient>
+                  <radialGradient id="ch-day-glow" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0" stop-color="var(--color-jour-soleil)" stop-opacity="0.5" />
+                    <stop offset="1" stop-color="var(--color-jour-soleil)" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <rect width="200" height="280" fill="url(#ch-day-sky)" />
+                <circle cx="100" cy="132" r="72" fill="url(#ch-day-glow)" />
+
+                <!-- Soleil et nuages -->
+                <circle cx="162" cy="42" r="32" fill="url(#ch-day-glow)" />
+                <circle cx="162" cy="42" r="12" fill="var(--color-jour-soleil-pale)" />
+                <circle cx="162" cy="42" r="8.5" fill="var(--color-jour-soleil)" />
+                <g fill="var(--color-vellum)" opacity="0.64">
+                  <path d="M16 32 C 30 26 46 27 60 31 C 48 35 30 36 16 32 Z" />
+                  <path d="M74 46 C 86 41 100 42 114 46 C 102 50 86 50 74 46 Z" />
+                  <path d="M120 24 C 130 20 142 21 152 24 C 142 27 130 27 120 24 Z" />
+                </g>
+
+                <!-- Lisière du parc -->
+                <g fill="var(--color-jour-feuille)" stroke="var(--color-jour-feuille-profonde)" stroke-width="0.5">
+                  <path d="M0 194 V172 C 8 164 18 168 22 160 C 30 162 34 172 42 174 C 38 180 28 184 20 186 Z" />
+                  <path d="M200 194 V170 C 192 162 182 166 178 158 C 170 160 166 170 158 174 C 162 180 172 184 180 186 Z" />
+                </g>
+                <!-- Pelouse qui s'éclaircit vers le vélin -->
+                <path d="M0 180 C 30 175 62 178 92 175 S 160 176 200 178 V280 H0 Z" fill="url(#ch-day-lawn)" />
+                <path d="M0 184 C 40 178 80 182 120 178 S 180 180 200 176 V202 H0 Z" fill="var(--color-jour-soleil-pale)" opacity="0.35" />
+
+                <!-- Château de Chambord, pierre claire et toits verdigris -->
+                <!-- Ailes latérales -->
+                <rect x="42" y="146" width="32" height="28" fill="var(--color-jour-pierre-ombre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <path d="M40 146 L48 130 H74 V146 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <rect x="126" y="146" width="32" height="28" fill="var(--color-jour-pierre-ombre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <path d="M126 146 V130 H152 L160 146 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <!-- Lucarnes des ailes -->
+                <path d="M52 140 L55 133 L58 140 Z" fill="var(--color-jour-pierre)" stroke="var(--color-brass-deep)" stroke-width="0.5" />
+                <path d="M142 140 L145 133 L148 140 Z" fill="var(--color-jour-pierre)" stroke="var(--color-brass-deep)" stroke-width="0.5" />
+                <rect x="54" y="136" width="2" height="3" fill="var(--color-jour-eau-profonde)" />
+                <rect x="144" y="136" width="2" height="3" fill="var(--color-jour-eau-profonde)" />
+                <!-- Fenêtres des ailes -->
+                <g fill="var(--color-jour-eau-profonde)" opacity="0.75">
+                  <rect x="47" y="155" width="4" height="8" rx="2" />
+                  <rect x="55" y="155" width="4" height="8" rx="2" />
+                  <rect x="63" y="155" width="4" height="8" rx="2" />
+                  <rect x="129" y="155" width="4" height="8" rx="2" />
+                  <rect x="137" y="155" width="4" height="8" rx="2" />
+                  <rect x="145" y="155" width="4" height="8" rx="2" />
+                </g>
+                <g fill="var(--color-jour-ombre)" opacity="0.55">
+                  <rect x="51" y="166" width="3" height="5" rx="1" />
+                  <rect x="67" y="166" width="3" height="5" rx="1" />
+                  <rect x="133" y="166" width="3" height="5" rx="1" />
+                  <rect x="149" y="166" width="3" height="5" rx="1" />
+                </g>
+                <!-- Tourelles d'angle -->
+                <rect x="30" y="142" width="12" height="32" fill="var(--color-jour-pierre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <path d="M28 142 L36 114 L44 142 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="36" cy="112" r="1.5" fill="var(--color-brass-deep)" />
+                <rect x="34" y="152" width="4" height="9" rx="2" fill="var(--color-jour-eau-profonde)" />
+                <rect x="158" y="142" width="12" height="32" fill="var(--color-jour-pierre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <path d="M156 142 L164 114 L172 142 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="164" cy="112" r="1.5" fill="var(--color-brass-deep)" />
+                <rect x="162" y="152" width="4" height="9" rx="2" fill="var(--color-jour-eau-profonde)" />
+                <path d="M36 114 L32 142 M36 114 L40 142 M164 114 L160 142 M164 114 L168 142" stroke="var(--color-brass-deep)" stroke-width="0.4" opacity="0.5" />
+
+                <!-- Donjon central -->
+                <rect x="78" y="120" width="44" height="54" fill="var(--color-jour-pierre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <rect x="114" y="120" width="8" height="54" fill="var(--color-jour-pierre-ombre)" opacity="0.85" />
+                <!-- Tourelles d'angle du donjon -->
+                <rect x="68" y="114" width="14" height="60" fill="var(--color-jour-pierre-ombre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <path d="M66 114 L75 82 L84 114 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="75" cy="80" r="1.5" fill="var(--color-brass-deep)" />
+                <rect x="118" y="114" width="14" height="60" fill="var(--color-jour-pierre-ombre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <path d="M116 114 L125 82 L134 114 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <circle cx="125" cy="80" r="1.5" fill="var(--color-brass-deep)" />
+                <g fill="var(--color-jour-eau-profonde)" opacity="0.75">
+                  <rect x="72" y="124" width="4" height="9" rx="2" />
+                  <rect x="72" y="142" width="4" height="9" rx="2" />
+                  <rect x="124" y="124" width="4" height="9" rx="2" />
+                  <rect x="124" y="142" width="4" height="9" rx="2" />
+                </g>
+                <path d="M75 82 L71 114 M75 82 L79 114 M125 82 L121 114 M125 82 L129 114" stroke="var(--color-brass-deep)" stroke-width="0.45" opacity="0.55" />
+
+                <!-- Lanternon central -->
+                <rect x="92" y="92" width="16" height="28" fill="var(--color-jour-pierre)" stroke="var(--color-jour-ombre)" stroke-width="0.8" />
+                <rect x="95" y="80" width="10" height="12" fill="var(--color-jour-pierre-ombre)" stroke="var(--color-jour-ombre)" stroke-width="0.7" />
+                <path d="M92 80 C 92 68 96 62 100 54 C 104 62 108 68 108 80 Z" fill="var(--color-verdigris)" stroke="var(--color-brass-deep)" stroke-width="0.8" />
+                <path d="M96 80 C 96 70 98 64 100 57 M104 80 C 104 70 102 64 100 57" fill="none" stroke="var(--color-brass-deep)" stroke-width="0.4" opacity="0.55" />
+                <path d="M100 54 V44" stroke="var(--color-brass-deep)" stroke-width="1" />
+                <path d="M100 39 L102.5 44 L107 43 L103.5 46 L104 50 H96 L96.5 46 L93 43 L97.5 44 Z" fill="var(--color-brass)" stroke="var(--color-brass-deep)" stroke-width="0.4" />
+                <g fill="var(--color-jour-eau-profonde)" opacity="0.75">
+                  <rect x="95" y="97" width="3" height="8" rx="1.5" />
+                  <rect x="98.5" y="97" width="3" height="8" rx="1.5" />
+                  <rect x="102" y="97" width="3" height="8" rx="1.5" />
+                </g>
+
+                <!-- Cheminées Renaissance -->
+                <g fill="var(--color-jour-pierre-ombre)" stroke="var(--color-jour-ombre)" stroke-width="0.5">
+                  <rect x="50" y="118" width="4" height="14" />
+                  <rect x="64" y="118" width="4" height="14" />
+                  <rect x="84" y="106" width="4" height="14" />
+                  <rect x="112" y="106" width="4" height="14" />
+                  <rect x="142" y="118" width="4" height="14" />
+                  <rect x="156" y="118" width="4" height="14" />
+                </g>
+                <g fill="var(--color-brass)">
+                  <rect x="48.5" y="116" width="7" height="2.5" />
+                  <rect x="62.5" y="116" width="7" height="2.5" />
+                  <rect x="82.5" y="104" width="7" height="2.5" />
+                  <rect x="110.5" y="104" width="7" height="2.5" />
+                  <rect x="140.5" y="116" width="7" height="2.5" />
+                  <rect x="154.5" y="116" width="7" height="2.5" />
+                </g>
+
+                <!-- Fenêtres et pilastres du donjon -->
+                <g fill="var(--color-jour-eau-profonde)" opacity="0.75">
+                  <rect x="82" y="126" width="4" height="9" rx="2" />
+                  <rect x="92" y="126" width="4" height="9" rx="2" />
+                  <rect x="102" y="126" width="4" height="9" rx="2" />
+                  <rect x="111" y="126" width="4" height="9" rx="2" />
+                  <rect x="82" y="141" width="4" height="9" rx="2" />
+                  <rect x="92" y="141" width="4" height="9" rx="2" />
+                  <rect x="102" y="141" width="4" height="9" rx="2" />
+                  <rect x="111" y="141" width="4" height="9" rx="2" />
+                  <rect x="82" y="156" width="4" height="9" rx="2" />
+                  <rect x="111" y="156" width="4" height="9" rx="2" />
+                </g>
+                <g fill="var(--color-jour-ombre)" opacity="0.6">
+                  <rect x="92" y="156" width="4" height="9" rx="2" />
+                  <rect x="102" y="156" width="4" height="9" rx="2" />
+                  <rect x="96" y="166" width="8" height="8" rx="4" />
+                </g>
+                <g fill="none" stroke="var(--color-brass-deep)" stroke-width="0.5" opacity="0.65">
+                  <path d="M78 138 H122 M78 153 H122 M78 165 H122 M88 120 V174 M98 120 V174 M108 120 V174" />
+                </g>
+                <!-- Balustrade et degrés -->
+                <rect x="26" y="174" width="148" height="3" fill="var(--color-jour-pierre-ombre)" />
+                <path d="M26 174 H174" stroke="var(--color-brass-deep)" stroke-width="0.6" />
+                <path d="M90 177 H110 L114 182 H86 Z" fill="var(--color-jour-pierre-ombre)" opacity="0.8" />
+
+                <!-- Parterre à la française -->
+                <path d="M94 177 L106 177 L122 240 H78 Z" fill="var(--color-jour-pierre-ombre)" opacity="0.45" />
+                <g fill="none" stroke="var(--color-jour-feuille-profonde)" stroke-width="0.8" opacity="0.55">
+                  <path d="M24 204 C 36 196 48 196 60 204 C 48 212 36 212 24 204 Z" />
+                  <path d="M140 204 C 152 196 164 196 176 204 C 164 212 152 212 140 204 Z" />
+                  <path d="M36 230 C 52 220 68 220 84 230 C 68 240 52 240 36 230 Z" />
+                  <path d="M116 230 C 132 220 148 220 164 230 C 148 240 132 240 116 230 Z" />
+                  <path d="M0 216 H26 M174 216 H200 M0 244 H36 M164 244 H200" />
+                </g>
+                <g fill="none" stroke="var(--color-jour-terre)" stroke-width="0.5" opacity="0.5">
+                  <path d="M20 190 H180" />
+                  <path d="M60 214 C 70 210 80 210 90 214 M110 214 C 120 210 130 210 140 214" />
+                  <path d="M60 248 C 76 242 88 242 96 250 M104 250 C 112 242 124 242 140 248" />
+                </g>
+
+                <!-- Cerf dans la clairière -->
+                <ellipse cx="130" cy="186" rx="24" ry="8" fill="var(--color-jour-feuille-profonde)" opacity="0.22" />
+                <path d="M118 182 C 118 178 122 176 127 177 L131 175 L133 171 L136 170 L137 174 L134 177 L133 181 L133 187 L131 187 L131 182 L125 182 L124 187 L122 187 L122 181 Z" fill="var(--color-jour-terre)" />
+                <path d="M135 170 L133 166 L130 165 M135 170 L136 166 L139 164 M133 166 L134 163 M136 166 L138 163" fill="none" stroke="var(--color-jour-terre)" stroke-width="1" stroke-linecap="round" />
+
+                <!-- Ornement : arabesques Renaissance, fleur de lys et salamandre -->
+                <g fill="none" stroke="var(--color-brass-deep)" stroke-width="0.8" opacity="0.58" stroke-linecap="round">
+                  <path d="M9 56 C 15 40 14 24 27 17 C 36 13 43 18 39 24 C 36 29 29 27 31 21" />
+                  <path d="M14 42 C 22 40 27 44 24 50 C 21 55 14 53 15 47" />
+                  <path d="M27 17 C 20 12 12 14 9 20" />
+                  <path d="M9 36 C 12 36 14 33 13 30" />
+                </g>
+                <g transform="translate(200 0) scale(-1 1)" fill="none" stroke="var(--color-brass-deep)" stroke-width="0.8" opacity="0.58" stroke-linecap="round">
+                  <path d="M9 56 C 15 40 14 24 27 17 C 36 13 43 18 39 24 C 36 29 29 27 31 21" />
+                  <path d="M14 42 C 22 40 27 44 24 50 C 21 55 14 53 15 47" />
+                  <path d="M27 17 C 20 12 12 14 9 20" />
+                  <path d="M9 36 C 12 36 14 33 13 30" />
+                </g>
+                <path d="M100 8 C 103 13 102.5 17 100 20 C 97.5 17 97 13 100 8 Z M100 19 C 94 20 90 16 91 11 C 95 12 98 15 98 18 Z M100 19 C 106 20 110 16 109 11 C 105 12 102 15 102 18 Z M95 21 H105" fill="var(--color-brass-deep)" opacity="0.6" />
+                <g fill="none" stroke="var(--color-oxide)" stroke-width="1.1" stroke-linecap="round" opacity="0.7">
+                  <path d="M156 264 C 164 270 172 266 174 260 C 176 254 184 252 188 257 C 190 260 188 264 184 264" />
+                  <path d="M156 264 L150 260 M156 264 L151 268 M156 264 L153 271" />
+                  <path d="M173 262 L170 268 M180 258 L178 264 M184 260 L188 266" />
+                </g>
+                <circle cx="188" cy="257" r="1.4" fill="var(--color-oxide)" opacity="0.75" />
+                <g transform="translate(22 264) scale(0.6)" fill="var(--color-jour-terre)" opacity="0.55">
+                  <path d="M0 -12 C 4 -5 4 2 0 6 C -4 2 -4 -5 0 -12 Z M0 4 C -8 6 -13 1 -12 -6 C -6 -4 -2 0 -2 3 Z M0 4 C 8 6 13 1 12 -6 C 6 -4 2 0 2 3 Z M-7 8 H7" />
+                </g>
+                <rect x="7" y="7" width="186" height="266" fill="none" stroke="var(--color-brass-deep)" stroke-width="0.5" opacity="0.42" />
+              </svg>
+            </div>
+
+            <div class="veil-night" id="veil-night"></div>
+            <div class="veil-day" id="veil-day"></div>
+            <div class="orn orn-night" id="orn-night"></div>
+            <div class="orn orn-day" id="orn-day"></div>
+            <div class="sweep" id="sweep"></div>
+            <div class="plate-glow" id="plate-glow"></div>
+
+            <div class="card-content">
+              <header class="m-head" id="m-head">Monument</header>
+              <div class="m-body">
+                <h3 class="m-name" id="m-name">Château de Chambord</h3>
+                <p class="m-loc" id="m-loc">Loir-et-Cher · Centre-Val de Loire</p>
+                <p class="m-desc" id="m-desc">Domaine royal de la Renaissance à escalier à double révolution et parc clos de 5 400 ha.</p>
+              </div>
+              <footer class="m-foot" id="m-foot">
+                <span class="m-seal">M</span>
+              </footer>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div id="pill">
+      <div id="pill-cursor"></div>
+      <div class="seg seg-night" id="seg-night">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/></svg>
+        <span>Nuit</span>
+      </div>
+      <div class="seg seg-day" id="seg-day">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span>Jour</span>
+      </div>
+    </div>
+    <div id="legend">Le mode jour se débloque avec ce monument.</div>
+  </div>
+
+  <!-- Visuel final statique (t ≥ 10,6 s) -->
+  <div id="final" class="final-vis">
+    <div class="eyebrow-final">Le Patrimoine · Mode d’emploi</div>
+    <h1 class="title-final">Comment collecter<br />les <em>monuments</em></h1>
+    <div class="fiche vellum">
+      <div class="seal verdigris fiche-seal">H</div>
+      <div class="fiche-topline"><span class="brand">Le Patrimoine</span><span>Carnet de fragments</span></div>
+      <div class="steps">
+        <div class="rail"></div>
+
+        <div class="step step-1">
+          <div class="diamond"><span>01</span></div>
+          <div class="step-body">
+            <div class="step-title">Gagnez des fragments</div>
+            <div class="slips">
+              <div class="source-slip">
+                <div class="s-k">Quêtes du jour</div>
+                <div class="s-v"><b>+1</b> fragment</div>
+              </div>
+              <div class="source-slip">
+                <div class="s-k">Défi 3/3</div>
+                <div class="s-v"><b>+1</b> fragment</div>
+              </div>
+            </div>
+            <div class="step-note">Un fragment par source et par jour.</div>
+          </div>
+        </div>
+
+        <div class="step step-2">
+          <div class="diamond"><span>02</span></div>
+          <div class="step-body">
+            <div class="step-title">Réunissez-en cinq</div>
+            <div class="frag-row">
+              <span class="frag-slot"><span class="frag filled"></span></span>
+              <span class="frag-slot"><span class="frag filled"></span></span>
+              <span class="frag-slot"><span class="frag filled"></span></span>
+              <span class="frag-slot"><span class="frag filled"></span></span>
+              <span class="frag-slot"><span class="frag filled"></span></span>
+            </div>
+            <div class="step-text tight">5 fragments ouvrent un carnet.</div>
+          </div>
+        </div>
+
+        <div class="step step-3">
+          <div class="diamond"><span>03</span></div>
+          <div class="step-body">
+            <div class="step-title">Révélez un monument</div>
+            <div class="step-text">Un carnet désigne un monument actif que vous ne possédez pas encore. 24 monuments à collectionner.</div>
+            <div class="chip">Le mode jour se débloque avec chaque monument possédé.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cta-plaque">Ouvrez un carnet</div>
+  </div>
+
+  <div class="grain"></div>
+  <div class="vignette"></div>
+  <div class="floor-shadow"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const prog = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+
+  function cubicBezier(x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const sx = (u) => ((ax * u + bx) * u + cx) * u;
+    const sy = (u) => ((ay * u + by) * u + cy) * u;
+    return (x) => {
+      x = clamp(x, 0, 1);
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 26; i++) {
+        const mid = (lo + hi) / 2;
+        if (sx(mid) < x) lo = mid; else hi = mid;
+      }
+      return sy((lo + hi) / 2);
+    };
+  }
+  const easeCabinet = cubicBezier(0.22, 1, 0.36, 1);
+  const easeOut = cubicBezier(0, 0, 0.58, 1);
+  const easeInOut = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+
+  function mixColor(day, night, k) {
+    if (k <= 0.0001) return night;
+    if (k >= 0.9999) return day;
+    return `color-mix(in oklab, ${day} ${(k * 100).toFixed(2)}%, ${night})`;
+  }
+
+  const el = {
+    intro: $('intro'),
+    suspA: $('susp-a'),
+    suspB: $('susp-b'),
+    bookScene: $('book-scene'),
+    bookHalo: $('book-halo'),
+    bookRays: $('book-rays'),
+    book: $('book'),
+    ghosts: [$('ghost-a'), $('ghost-b'), $('ghost-c')],
+    pages: $('pages'),
+    cover: $('cover'),
+    seal: $('seal'),
+    shardL: $('shard-l'),
+    shardR: $('shard-r'),
+    lightBar: $('light-bar'),
+    flash: $('flash'),
+    cardHalo: $('card-halo'),
+    revealEyebrow: $('reveal-eyebrow'),
+    cardStage: $('card-stage'),
+    card: $('card'),
+    fieldDay: $('field-day'),
+    artDay: $('art-day'),
+    veilNight: $('veil-night'),
+    veilDay: $('veil-day'),
+    ornNight: $('orn-night'),
+    ornDay: $('orn-day'),
+    sweep: $('sweep'),
+    plateGlow: $('plate-glow'),
+    mHead: $('m-head'),
+    mName: $('m-name'),
+    mLoc: $('m-loc'),
+    mDesc: $('m-desc'),
+    mFoot: $('m-foot'),
+    pill: $('pill'),
+    pillCursor: $('pill-cursor'),
+    segNight: $('seg-night'),
+    segDay: $('seg-day'),
+    legend: $('legend'),
+    final: $('final'),
+    dust: $('dust'),
+  };
+
+  const GHOST_BASE_ROT = [-10, 7, -3];
+  const GHOST_END_ROT = [-24, 20, -7];
+  const GHOST_X = [-38, 34, 0];
+
+  // Poussière déterministe : figée à partir de t = 10,55.
+  const motes = [];
+  const rnd = (i, salt) => {
+    const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  for (let i = 0; i < 18; i++) {
+    const node = document.createElement('span');
+    node.className = 'mote';
+    const size = 2 + rnd(i, 1) * 2.2;
+    node.style.width = size.toFixed(2) + 'px';
+    node.style.height = size.toFixed(2) + 'px';
+    node.style.left = (rnd(i, 2) * 1080).toFixed(1) + 'px';
+    node.style.top = (rnd(i, 3) * 1920).toFixed(1) + 'px';
+    el.dust.appendChild(node);
+    motes.push({
+      node,
+      x: rnd(i, 2) * 1080,
+      y: rnd(i, 3) * 1920,
+      amp: 8 + rnd(i, 4) * 16,
+      speed: 0.25 + rnd(i, 5) * 0.35,
+      phase: rnd(i, 6) * Math.PI * 2,
+      baseOpacity: 0.12 + rnd(i, 7) * 0.2,
+    });
+  }
+
+  function seek(t) {
+    t = clamp(Number(t) || 0, 0, 16);
+
+    // ── Poussière (figée après 10,55 s) ──────────────────────────────────
+    const tt = Math.min(t, 10.55);
+    for (const m of motes) {
+      const dx = Math.sin(tt * m.speed + m.phase) * m.amp;
+      const dy = Math.cos(tt * m.speed * 0.8 + m.phase) * m.amp - tt * 4;
+      const op = m.baseOpacity * (0.65 + 0.35 * Math.sin(tt * 1.1 + m.phase));
+      m.node.style.transform = `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px)`;
+      m.node.style.opacity = Math.max(0, op).toFixed(3);
+    }
+
+    // ── En-tête d'intro (0 → 1,2 s, sortie 4,4 → 5,2) ────────────────────
+    const introOut = prog(t, 4.4, 5.2);
+    const introOutE = easeOut(introOut);
+    const ey = easeCabinet(prog(t, 0.0, 0.45));
+    const ti = easeCabinet(prog(t, 0.08, 0.62));
+    const su = easeCabinet(prog(t, 0.32, 0.85));
+    el.intro.style.opacity = (ey * (1 - introOutE)).toFixed(4);
+    el.intro.style.transform = `translateY(${(-14 * introOutE).toFixed(2)}px)`;
+    el.intro.children[0].style.opacity = (prog(t, 0.0, 0.42) * (1 - introOutE)).toFixed(4);
+    el.intro.children[0].style.transform = `translateY(${(12 * (1 - ey) - 10 * introOutE).toFixed(2)}px)`;
+    el.intro.children[1].style.opacity = (prog(t, 0.08, 0.62) * (1 - introOutE)).toFixed(4);
+    el.intro.children[1].style.transform = `translateY(${(18 * (1 - ti) - 10 * introOutE).toFixed(2)}px)`;
+    el.intro.children[2].style.opacity = (prog(t, 0.32, 0.85) * (1 - introOutE)).toFixed(4);
+    el.intro.children[2].style.transform = `translateY(${(10 * (1 - su) - 10 * introOutE).toFixed(2)}px)`;
+
+    // ── Textes suspense sous le carnet ───────────────────────────────────
+    {
+      const inA = easeCabinet(prog(t, 0.55, 1.05));
+      const outA = prog(t, 2.05, 2.45);
+      el.suspA.style.opacity = (inA * (1 - outA)).toFixed(4);
+      el.suspA.style.transform = `translateY(${(10 * (1 - inA) - 8 * outA).toFixed(2)}px)`;
+
+      const inB = easeCabinet(prog(t, 2.2, 2.65));
+      const outB = prog(t, 4.4, 5.0);
+      el.suspB.style.opacity = (inB * (1 - outB)).toFixed(4);
+      el.suspB.style.transform = `translateY(${(10 * (1 - inB) - 10 * outB).toFixed(2)}px)`;
+    }
+
+    // ── Halo et rayons du carnet ─────────────────────────────────────────
+    {
+      const hp = easeCabinet(prog(t, 0.4, 4.4));
+      let hOp = 0.45 * hp;
+      let hScale = 0.9 + 0.12 * hp;
+      if (t >= 4.4) {
+        const bp = prog(t, 4.4, 5.2);
+        if (bp < 0.45) {
+          const q = easeOut(bp / 0.45);
+          hOp = 0.45 + 0.55 * q;
+          hScale = 0.95 + (1.32 - 0.95) * q;
+        } else {
+          const q = easeCabinet((bp - 0.45) / 0.55);
+          hOp = 1 - 0.2 * q;
+          hScale = 1.32 + (1.4 - 1.32) * q;
+        }
+        const fade = prog(t, 5.2, 5.75);
+        hOp *= 1 - easeOut(fade);
+      }
+      el.bookHalo.style.opacity = clamp(hOp, 0, 1).toFixed(4);
+      el.bookHalo.style.transform = `scale(${hScale.toFixed(4)})`;
+
+      let rOp = 0.32 * easeInOut(prog(t, 2.2, 4.4));
+      let rScale = 0.55 + 0.3 * easeInOut(prog(t, 2.2, 4.4));
+      let rRot = -10 * easeInOut(prog(t, 2.2, 4.4));
+      if (t >= 4.4) {
+        const bp = prog(t, 4.4, 5.2);
+        const e = easeCabinet(bp);
+        if (bp < 0.45) rOp = 0.9 * easeCabinet(bp / 0.45);
+        else rOp = 0.9 + (0.35 - 0.9) * easeCabinet((bp - 0.45) / 0.55);
+        rScale = 0.4 + 0.95 * e;
+        rRot = -18 + 26 * e;
+        const fade = prog(t, 5.2, 5.75);
+        rOp *= 1 - easeOut(fade);
+      }
+      el.bookRays.style.opacity = clamp(rOp, 0, 1).toFixed(4);
+      el.bookRays.style.transform = `scale(${rScale.toFixed(4)}) rotate(${rRot.toFixed(2)}deg)`;
+    }
+
+    // ── Cartes fantômes (battement puis écartement) ──────────────────────
+    for (let i = 0; i < 3; i++) {
+      const g = el.ghosts[i];
+      const delay = i * 0.12;
+      const gi = easeCabinet(prog(t, 0.75 + delay, 1.35 + delay));
+      const ph = (((t - (0.75 + delay)) / 1.1) % 1 + 1) % 1;
+      const pulse = Math.sin(Math.PI * ph);
+      let gOp = gi * (0.55 + 0.42 * pulse);
+      let gScale = 0.96 + 0.05 * pulse;
+      let gRot = GHOST_BASE_ROT[i] + (pulse - 0.5) * 1.4;
+      let gx = 0, gy = 0;
+      if (t >= 4.4) {
+        const sp = easeCabinet(prog(t, 4.4, 5.08));
+        gOp = gi * 0.9 * (1 - sp);
+        gx = GHOST_X[i] * sp;
+        gy = -48 * sp;
+        gRot = GHOST_BASE_ROT[i] + (GHOST_END_ROT[i] - GHOST_BASE_ROT[i]) * sp;
+        gScale = 1 + 0.06 * sp;
+      }
+      g.style.opacity = clamp(gOp, 0, 1).toFixed(4);
+      g.style.transform = `translate(${gx.toFixed(2)}px, ${gy.toFixed(2)}px) rotate(${gRot.toFixed(2)}deg) scale(${gScale.toFixed(4)})`;
+    }
+
+    // ── Livre : entrée, respiration, tremblement, ouverture ──────────────
+    {
+      let tx = 0, ty = 0, rot = -4, sc = 1;
+      if (t < 4.4) {
+        const pe = easeCabinet(prog(t, 0.25, 1.3));
+        ty = 70 * (1 - pe);
+        rot = -7 + 3 * pe;
+        sc = 0.86 + 0.14 * pe;
+        if (t > 1.3) {
+          const ph = ((t - 1.3) / 2.4) * Math.PI * 2;
+          ty += Math.sin(ph) * 3;
+          sc += 0.012 * (0.5 - 0.5 * Math.cos(ph));
+          rot += Math.sin(ph) * 0.5;
+        }
+        const u = prog(t, 2.6, 4.4);
+        const amp = Math.pow(u, 1.8);
+        if (amp > 0) {
+          tx = Math.sin(t * 47) * 3.2 * amp;
+          ty += -5 * amp + Math.cos(t * 41) * 2.2 * amp;
+          rot += 2 * amp + Math.sin(t * 53) * 1.1 * amp;
+          sc += 0.04 * amp;
+        }
+      } else {
+        const pe = easeCabinet(prog(t, 4.4, 5.2));
+        const open = easeCabinet(prog(t, 5.2, 5.8));
+        ty = -5 - 5 * pe - 4 * open;
+        rot = -2 + 2 * pe;
+        sc = 1.04 + 0.12 * pe + 0.05 * open;
+      }
+      const bookIn = easeCabinet(prog(t, 0.25, 0.7));
+      const bookOut = easeOut(prog(t, 5.2, 5.8));
+      el.book.style.opacity = (bookIn * (1 - bookOut)).toFixed(4);
+      el.book.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${rot.toFixed(3)}deg) scale(${sc.toFixed(4)})`;
+    }
+
+    // Pages
+    {
+      const pp = prog(t, 4.4, 5.2);
+      const e = easeCabinet(pp);
+      el.pages.style.transform = `translateY(${(-6 * e).toFixed(2)}px) scale(${(1 + 0.08 * e).toFixed(4)})`;
+      el.pages.style.opacity = (1 - 0.15 * e).toFixed(4);
+    }
+
+    // Couverture (rotateY 0 → -112deg)
+    {
+      let ry = 0;
+      if (t >= 4.4) {
+        const p = prog(t, 4.4, 5.2);
+        if (p < 0.55) ry = -70 * easeCabinet(p / 0.55);
+        else ry = -70 + (-42) * easeCabinet((p - 0.55) / 0.45);
+      }
+      el.cover.style.transform = `rotateY(${ry.toFixed(3)}deg)`;
+    }
+
+    // Sceau : pulsation (2,6 → 4,4) puis bris (4,4 → 4,68)
+    {
+      let sScale = 1, sRot = 0, sOp = 1;
+      const u = prog(t, 2.6, 4.4);
+      if (u > 0 && t < 4.4) {
+        if (u < 0.5) {
+          const q = easeCabinet(u / 0.5);
+          sScale = 1 + 0.08 * q;
+          sRot = 2 * q;
+        } else if (u < 0.8) {
+          const q = easeCabinet((u - 0.5) / 0.3);
+          sScale = 1.08 + 0.08 * q;
+          sRot = 2 - 4 * q;
+        } else {
+          const q = easeCabinet((u - 0.8) / 0.2);
+          sScale = 1.16 + 0.06 * q;
+          sRot = -2 + 2 * q;
+        }
+      }
+      if (t >= 4.4) {
+        const bp = prog(t, 4.4, 4.68);
+        sOp = 1 - bp;
+        sScale = 1.22 + 0.28 * bp;
+        sRot = 0;
+      }
+      el.seal.style.opacity = clamp(sOp, 0, 1).toFixed(4);
+      el.seal.style.transform = `scale(${sScale.toFixed(4)}) rotate(${sRot.toFixed(2)}deg)`;
+
+      const sp = prog(t, 4.4, 5.02);
+      const se = easeCabinet(sp);
+      const shardOp = t > 4.4 ? 1 - sp : 0;
+      el.shardL.style.opacity = clamp(shardOp, 0, 1).toFixed(4);
+      el.shardL.style.transform = `translate(${(-34 * se).toFixed(2)}px, ${(16 * se).toFixed(2)}px) rotate(${(-50 * se).toFixed(2)}deg)`;
+      el.shardR.style.opacity = clamp(shardOp, 0, 1).toFixed(4);
+      el.shardR.style.transform = `translate(${(34 * se).toFixed(2)}px, ${(18 * se).toFixed(2)}px) rotate(${(54 * se).toFixed(2)}deg)`;
+    }
+
+    // Barre de lumière montante (2,6 → 4,4)
+    {
+      const p = easeCabinet(prog(t, 2.6, 4.4));
+      const top = 86 - 34 * p;
+      const op = easeCabinet(prog(t, 2.6, 4.2)) * (1 - easeOut(prog(t, 4.4, 4.6)));
+      el.lightBar.style.top = top.toFixed(2) + '%';
+      el.lightBar.style.opacity = clamp(op, 0, 1).toFixed(4);
+    }
+
+    // Flash d'ouverture
+    {
+      let op = 0;
+      if (t >= 4.4 && t <= 5.2) {
+        const p = prog(t, 4.4, 5.2);
+        if (p < 0.22) op = 0.9 * easeOut(p / 0.22);
+        else op = 0.9 * (1 - easeCabinet((p - 0.22) / 0.78));
+      }
+      el.flash.style.opacity = clamp(op, 0, 1).toFixed(4);
+    }
+
+    // ── Révélation : carte, halo, eyebrow ────────────────────────────────
+    {
+      const riseP = prog(t, 5.15, 6.35);
+      const re = easeCabinet(riseP);
+      const opIn = easeCabinet(prog(t, 5.15, 5.9));
+      const out = prog(t, 9.8, 10.45);
+      const outE = easeOut(out);
+      el.cardStage.style.opacity = (opIn * (1 - outE)).toFixed(4);
+      el.cardStage.style.transform = `translateY(${(-14 * outE).toFixed(2)}px) scale(${(1 - 0.015 * outE).toFixed(4)})`;
+      el.card.style.transform = `translateY(${(80 * (1 - re)).toFixed(2)}px) scale(${(0.82 + 0.18 * re).toFixed(4)}) rotateY(${(-18 * (1 - re)).toFixed(3)}deg)`;
+
+      const hin = easeCabinet(prog(t, 5.15, 6.1));
+      let hop = 0.75 * hin;
+      let hsc = 1.28 - 0.22 * hin;
+      hop *= 1 - outE;
+      hsc += 0.06 * outE;
+      el.cardHalo.style.opacity = clamp(hop, 0, 1).toFixed(4);
+      el.cardHalo.style.transform = `scale(${hsc.toFixed(4)})`;
+
+      const ein = easeCabinet(prog(t, 5.2, 5.75));
+      const eout = easeOut(prog(t, 9.8, 10.35));
+      el.revealEyebrow.style.opacity = (ein * (1 - eout)).toFixed(4);
+      el.revealEyebrow.style.transform = `translateY(${(10 * (1 - ein) - 8 * eout).toFixed(2)}px)`;
+    }
+
+    // ── Bascule Nuit → Jour ──────────────────────────────────────────────
+    {
+      const k = easeCabinet(prog(t, 7.35, 8.9));
+      el.fieldDay.style.opacity = k.toFixed(4);
+      el.artDay.style.opacity = k.toFixed(4);
+      el.artDay.style.transform = `scale(${(1.025 - 0.025 * k).toFixed(4)})`;
+      el.veilNight.style.opacity = (1 - k).toFixed(4);
+      el.veilDay.style.opacity = k.toFixed(4);
+      el.ornNight.style.opacity = (1 - k).toFixed(4);
+      el.ornDay.style.opacity = k.toFixed(4);
+
+      const headDay = 'color-mix(in oklab, var(--color-brass-deep) 72%, var(--color-ink))';
+      const nameDay = 'var(--color-ink)';
+      const locDay = 'color-mix(in oklab, var(--color-brass-deep) 74%, var(--color-ink))';
+      const descNight = 'color-mix(in oklab, var(--color-vellum) 82%, var(--color-veil))';
+      const descDay = 'var(--color-ink-soft)';
+      const footNight = 'color-mix(in oklab, var(--color-brass) 48%, transparent)';
+      const footDay = 'color-mix(in oklab, var(--color-verdigris) 55%, var(--color-brass))';
+
+      el.mHead.style.color = mixColor(headDay, 'var(--color-brass-pale)', k);
+      el.mName.style.color = mixColor(nameDay, 'var(--color-vellum)', k);
+      el.mName.style.textShadow = `0 1px 2px rgba(0,0,0,${(0.72 * (1 - k)).toFixed(3)}), 0 1px 0 color-mix(in oklab, var(--color-vellum) ${(70 * k).toFixed(1)}%, transparent)`;
+      el.mLoc.style.color = mixColor(locDay, 'var(--color-brass-pale)', k);
+      el.mDesc.style.color = mixColor(descDay, descNight, k);
+      el.mFoot.style.borderTopColor = mixColor(footDay, footNight, k);
+
+      // Balayage lumineux chaud + reflet laiton
+      const sp = prog(t, 7.5, 9.1);
+      if (sp > 0 && sp < 1) {
+        const se = easeInOut(sp);
+        el.sweep.style.opacity = (Math.sin(Math.PI * sp) * 0.85).toFixed(4);
+        el.sweep.style.transform = `translateX(${(-130 + 360 * se).toFixed(2)}%)`;
+      } else {
+        el.sweep.style.opacity = '0';
+      }
+      const gp = prog(t, 7.35, 9.25);
+      el.plateGlow.style.opacity = (0.6 * (0.5 - 0.5 * Math.cos(2 * Math.PI * gp))).toFixed(4);
+    }
+
+    // ── Pastille segmentée, curseur, libellés ────────────────────────────
+    {
+      const pin = easeCabinet(prog(t, 6.95, 7.25));
+      const poutE = easeOut(prog(t, 9.8, 10.4));
+      el.pill.style.opacity = (pin * (1 - poutE)).toFixed(4);
+      el.pill.style.transform = `translateY(${(10 * (1 - pin) - 12 * poutE).toFixed(2)}px)`;
+
+      const cp = easeCabinet(prog(t, 7.35, 7.9));
+      el.pillCursor.style.transform = `translateX(${(194 * cp).toFixed(3)}px)`;
+      el.segNight.style.color = mixColor('var(--color-vellum)', 'var(--color-ink)', cp);
+      el.segDay.style.color = mixColor('var(--color-ink)', 'var(--color-vellum)', cp);
+    }
+
+    // ── Légende ──────────────────────────────────────────────────────────
+    {
+      const lin = easeCabinet(prog(t, 7.8, 8.25));
+      const loutE = easeOut(prog(t, 9.8, 10.4));
+      el.legend.style.opacity = (lin * (1 - loutE)).toFixed(4);
+      el.legend.style.transform = `translateY(${(10 * (1 - lin) - 10 * loutE).toFixed(2)}px)`;
+    }
+
+    // ── Visuel final figé à partir de 10,55 s ────────────────────────────
+    {
+      const fin = prog(t, 10.4, 10.55);
+      el.final.style.opacity = easeOut(fin).toFixed(4);
+    }
+  }
+
+  window.DURATION = 16.0;
+  window.seek = seek;
+
+  async function boot() {
+    try {
+      await Promise.all([
+        document.fonts.load('600 92px Fraunces'),
+        document.fonts.load('500 44px Fraunces'),
+        document.fonts.load('450 42px Instrument'),
+        document.fonts.load('600 48px Instrument'),
+        document.fonts.load('500 22px Mono'),
+      ]);
+      await document.fonts.ready;
+    } catch (e) {
+      // Les polices locales sont chargées ; seek(0) reste appelé.
+    }
+    seek(0);
+    window.__ready = true;
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

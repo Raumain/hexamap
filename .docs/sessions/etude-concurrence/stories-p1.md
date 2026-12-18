@@ -76,6 +76,14 @@ corps à **48 px** et un titre à **88 px**.
 
 ### Story 3 — « Le Patrimoine » (fragments et monuments)
 
+> **Note (2026-12-18) — story 3 en motion design.** La story 3 livrée est désormais la vidéo
+> de 16 s `03-le-patrimoine.mp4` (1080 × 1920, 30 i/s, AAC) révélant la carte Monument du
+> Château de Chambord (nuit → jour), suivie de son visuel final statique
+> `03-le-patrimoine-collecte.png` / `.jpg` (mode d'emploi de la collecte) ; sources
+> `stories-p1/src/patrimoine-motion.html`, `render-motion.cjs` et `render-motion.sh`. Les
+> anciens `03-le-patrimoine.jpg` / `.png` sont supprimés ; le brief statique ci-dessous est
+> conservé comme archive (`stories.html`, story `s3`).
+
 | Champ | Détail |
 | :--- | :--- |
 | **Fichiers** | `stories-p1/03-le-patrimoine.jpg` et `03-le-patrimoine.png` |
