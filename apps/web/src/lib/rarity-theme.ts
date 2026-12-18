@@ -16,6 +16,31 @@ export interface RarityTheme {
 }
 
 /**
+ * Le carton fixe d'un monument du Patrimoine (DESIGN_SYSTEM.md §7.8).
+ * Un monument est une collection pure : ni rareté, ni palier. Le métal est le
+ * verdigris du cabinet, jeton `@theme`, jamais une teinte de la rampe de rareté.
+ */
+export interface MonumentTheme {
+  label: string;
+  metal: string;
+  initial: string;
+  borderWidth: number;
+  sealInk: 'ink' | 'vellum';
+  treatment: 'monument';
+}
+
+export const MONUMENT_THEME: MonumentTheme = {
+  label: 'Monument',
+  metal: 'var(--color-verdigris)',
+  initial: 'M',
+  borderWidth: 2,
+  sealInk: 'vellum',
+  treatment: 'monument',
+};
+
+export type PlateTreatment = RarityTheme['treatment'] | MonumentTheme['treatment'];
+
+/**
  * Ramp métallique du cabinet (DESIGN_SYSTEM.md §7.3).
  * Aucun libellé ni aucune valeur hexadécimale n'est réécrit ici : tout vient de
  * `packages/shared/src/rarity.ts`.

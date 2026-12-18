@@ -10,9 +10,10 @@ import { RueCard } from './cards/rue-card';
 
 export interface CardProps {
   type: DisplayCategory;
-  rarity: Rarity;
+  /** Nul pour un monument : une collection pure n'a ni rareté ni score. */
+  rarity?: Rarity | null;
   name: string;
-  score: number;
+  score?: number | null;
   refCode?: string | null;
   codeDepartement?: string | null;
   codeRegion?: string | null;
@@ -29,6 +30,8 @@ export interface CardProps {
   blasonCredit?: string | null;
   variant?: 'compact' | 'detailed';
   locked?: boolean;
+  /** Débloque la version jour d'un monument ; par défaut la possession la décide. */
+  dayUnlocked?: boolean;
   decorative?: boolean;
   className?: string;
   source?: CardSource;
@@ -56,11 +59,40 @@ function CardBase({
   blasonCredit = null,
   variant = 'compact',
   locked = false,
+  dayUnlocked,
   decorative = false,
   className,
   source,
   badge = null,
 }: CardProps) {
+  // Le Monument a sa propre planche nocturne, compacte comme détaillée : il ne
+  // passe jamais par le Cartel vélin (`DetailedPlate`). Le code exact du
+  // monument (`refCode`) choisit son illustration SVG.
+  if (type === 'MONUMENT') {
+    return (
+      <MonumentCard
+        name={name}
+        refCode={refCode}
+        codeDepartement={codeDepartement}
+        codeRegion={codeRegion}
+        description={description}
+        edition={edition}
+        owned={owned}
+        departementName={departementName}
+        regionName={regionName}
+        imageUrl={imageUrl}
+        credit={imageCredit}
+        locked={locked}
+        dayUnlocked={dayUnlocked}
+        decorative={decorative}
+        detailed={variant === 'detailed'}
+        className={className}
+        source={source}
+        badge={badge}
+      />
+    );
+  }
+
   // Le Cartel rend une composition distincte, jamais une planche agrandie.
   // Il porte le sceau du badge le plus prestigieux sur la planche ; la feuille
   // du Cartel liste, elle, tout le palmarès de la carte.
@@ -68,19 +100,15 @@ function CardBase({
     return (
       <DetailedPlate
         category={type}
-        rarity={rarity}
+        rarity={rarity ?? null}
         name={name}
-        score={score}
+        score={score ?? null}
         refCode={refCode}
-        codeDepartement={codeDepartement}
-        codeRegion={codeRegion}
         population={population}
         occurrenceCount={occurrenceCount}
         departementName={departementName}
         regionName={regionName}
         description={description}
-        edition={edition}
-        imageUrl={imageUrl}
         imageCredit={imageCredit}
         blasonUrl={blasonUrl}
         blasonCredit={blasonCredit}
@@ -92,28 +120,10 @@ function CardBase({
     );
   }
 
-  if (type === 'MONUMENT') {
-    return (
-      <MonumentCard
-        rarity={rarity}
-        name={name}
-        score={score}
-        codeDepartement={codeDepartement ?? refCode}
-        codeRegion={codeRegion}
-        description={description}
-        edition={edition}
-        owned={owned}
-        departementName={departementName}
-        regionName={regionName}
-        imageUrl={imageUrl}
-        credit={imageCredit}
-        locked={locked}
-        decorative={decorative}
-        className={className}
-        source={source}
-        badge={badge}
-      />
-    );
+  // Les quatre catégories de jeu portent toujours une rareté et un score.
+  // Une ligne corrompue n'affiche pas une planche jouable avec des valeurs inventées.
+  if (rarity === null || rarity === undefined || score === null || score === undefined) {
+    return null;
   }
 
   const plateType: Exclude<DisplayCategory, 'MONUMENT'> = type;

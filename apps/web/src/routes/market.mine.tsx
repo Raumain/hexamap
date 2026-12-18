@@ -569,7 +569,7 @@ function EligibleCardPicker({ eligible, cardId, onSelect }: EligibleCardPickerPr
               <span className="min-w-0 break-words font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/55">
                 {categoryLabelOf(card.category)} · {card.refCode}
               </span>
-              <RarityBadge rarity={card.rarity} />
+              {card.rarity === null ? null : <RarityBadge rarity={card.rarity} />}
             </button>
           );
         })}

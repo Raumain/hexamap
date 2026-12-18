@@ -28,7 +28,7 @@ export type CollectionSearchWire = {
 
 export interface CollectionCardLike {
   category: DisplayCategory | string;
-  rarity: Rarity | string;
+  rarity: Rarity | string | null;
   refCode: string;
   nom: string;
 }

@@ -54,6 +54,21 @@
   --color-medal-or: #d9b23f;
   --color-medal-argent: #c3ccd2;
   --color-medal-bronze: #a06a3c;
+  /* Palette jour des planches Monument (bascule nuit → jour). */
+  --color-jour-ciel: #bfd8d2;
+  --color-jour-ciel-haut: #e7efe4;
+  --color-jour-horizon: #f4e4c4;
+  --color-jour-soleil: #f0c36d;
+  --color-jour-soleil-pale: #f8e7b6;
+  --color-jour-eau: #74aaa0;
+  --color-jour-eau-profonde: #3f7f76;
+  --color-jour-feuille: #7a9f76;
+  --color-jour-feuille-profonde: #3f6b52;
+  --color-jour-pierre: #f1e5cc;
+  --color-jour-pierre-ombre: #d7c3a0;
+  --color-jour-terre: #c47e56;
+  --color-jour-ombre: #42524a;
+  --color-jour-brume: #efe8d8;
 
   /* ── Typographie ──────────────────────────────────────────────────────── */
   --font-display: "Fraunces", "Iowan Old Style", Palatino, Georgia, serif;
@@ -531,6 +546,28 @@
      son propre contexte d'empilement (`isolation`), donc le pseudo passe
      au-dessus du vélin mais sous l'initiale, sans toucher au texte. La teinte
      dérive du métal, passé en variable inline par le composant. */
+  /* L'écusson « M » d'un monument du Patrimoine : un écu de verdigris fixe,
+     sans palier. Même contrat que le sceau de rareté — anneau net et ombre
+     portée en pseudo-élément, donc aucun nœud DOM de plus. */
+  .monument-seal {
+    isolation: isolate;
+    border-radius: 999px 999px 999px 999px / 999px 999px 58% 58%;
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.3),
+      inset 0 1px 1px rgb(255 255 255 / 0.35),
+      0 1px 2px rgb(0 0 0 / 0.55);
+  }
+
+  .monument-seal::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1.5px
+      color-mix(in oklab, var(--seal-metal, var(--color-verdigris)) 78%, transparent);
+  }
+
   .rarity-seal {
     isolation: isolate;
     box-shadow:
@@ -776,6 +813,237 @@
 
   .plate-field header > span {
     color: color-mix(in oklab, var(--plate-metal, var(--color-brass)) 32%, var(--color-ink));
+  }
+
+  /* ── Les planches nocturnes du Patrimoine (Monument) ─────────────────────
+     Un monument n'est pas un carton vélin : c'est une affiche nocturne pleine
+     page. Le champ sombre remplace le papier, l'illustration SVG propre au
+     monument occupe tout le cadre, et un voile dégradé garantit le contraste
+     du texte clair en bas. Le carton extérieur reste le verdigris fixe posé
+     par `cardShellProps({ monument: true })` ; les quatre catégories
+     géographiques gardent strictement leur vélin et leurs traitements. */
+  [data-treatment="monument"] > .plate-field {
+    --plate-corner: color-mix(in oklab, var(--color-brass) 60%, transparent);
+    background-color: var(--color-cabinet-sunk);
+    background-image:
+      radial-gradient(
+        92% 62% at 50% 0%,
+        color-mix(in oklab, var(--color-indigo) 62%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        80% 55% at 86% 96%,
+        color-mix(in oklab, var(--color-verdigris) 34%, transparent),
+        transparent 72%
+      ),
+      linear-gradient(180deg, var(--color-foil-deep) 0%, var(--color-cabinet-sunk) 100%);
+    background-size: 100% 100%;
+    background-position: 0 0;
+    background-repeat: no-repeat;
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 62%, transparent),
+      inset 0 0 0 3px color-mix(in oklab, var(--color-cabinet-sunk) 78%, transparent),
+      inset 0 0 0 4px color-mix(in oklab, var(--color-brass) 42%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      inset 0 -1px 0 rgb(0 0 0 / 0.55);
+    color: var(--color-vellum);
+    transition:
+      background-color 600ms var(--ease-cabinet),
+      box-shadow 600ms var(--ease-cabinet),
+      color 600ms var(--ease-cabinet);
+  }
+
+  /* Le voile bas : l'illustration reste pleine page, le texte reste lisible. */
+  .monument-plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 600ms var(--ease-cabinet);
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-cabinet-sunk) 96%, transparent) 0%,
+      color-mix(in oklab, var(--color-cabinet-sunk) 90%, transparent) 26%,
+      color-mix(in oklab, var(--color-cabinet-sunk) 62%, transparent) 46%,
+      transparent 70%
+    );
+  }
+
+  /* Le filet ornemental intérieur, laiton sur verdigris, en pseudo-élément. */
+  .monument-plate::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    z-index: 2;
+    pointer-events: none;
+    border: 1px solid color-mix(in oklab, var(--color-brass) 52%, transparent);
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 34%, transparent);
+    transition:
+      border-color 600ms var(--ease-cabinet),
+      box-shadow 600ms var(--ease-cabinet);
+  }
+
+  /* Le voile diurne : un second scrim qui prend le relais du voile de nuit en
+     fondu enchaîné. Il n'est monté que pour un monument débloqué ; en nuit son
+     opacité est nulle et le rendu nocturne reste exactement le même. */
+  .monument-veil-day {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 600ms var(--ease-cabinet);
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-jour-brume) 96%, transparent) 0%,
+      color-mix(in oklab, var(--color-jour-brume) 88%, transparent) 26%,
+      color-mix(in oklab, var(--color-jour-brume) 58%, transparent) 46%,
+      transparent 70%
+    );
+  }
+
+  .exhibit[aria-hidden="true"] > .monument-plate .monument-veil-day {
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-jour-brume) 72%, transparent) 0%,
+      transparent 28%
+    );
+  }
+
+  /* Les deux couches SVG d'une planche Monument : la nuit reste dessous, le
+     jour la recouvre et apparaît en fondu avec un léger resserrement. */
+  .monument-art--day {
+    opacity: 0;
+    transform: scale(1.025);
+    transform-origin: center;
+    transition:
+      opacity 700ms var(--ease-cabinet),
+      transform 700ms var(--ease-cabinet);
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-art--day {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Le thème de jour : le carton extérieur reste le verdigris de collection ;
+     le champ devient clair (vélin, brume, ciel), les filets laiton/verdigris,
+     les textes en encre foncée. */
+  [data-treatment="monument"][data-monument-mode="day"] > .plate-field {
+    --plate-corner: color-mix(in oklab, var(--color-brass-deep) 70%, transparent);
+    background-color: var(--color-jour-brume);
+    background-image:
+      radial-gradient(
+        90% 60% at 50% 0%,
+        color-mix(in oklab, var(--color-jour-ciel) 55%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        80% 55% at 86% 96%,
+        color-mix(in oklab, var(--color-jour-horizon) 48%, transparent),
+        transparent 72%
+      ),
+      linear-gradient(
+        180deg,
+        var(--color-jour-ciel-haut) 0%,
+        var(--color-jour-brume) 58%,
+        var(--color-vellum) 100%
+      );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 72%, transparent),
+      inset 0 0 0 3px color-mix(in oklab, var(--color-vellum) 80%, transparent),
+      inset 0 0 0 4px color-mix(in oklab, var(--color-brass-deep) 46%, transparent),
+      inset 0 1px 0 color-mix(in oklab, var(--color-vellum) 85%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, var(--color-jour-pierre-ombre) 70%, transparent);
+    color: var(--color-ink);
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-plate::after {
+    opacity: 0;
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-veil-day {
+    opacity: 1;
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-plate::before {
+    border-color: color-mix(in oklab, var(--color-verdigris) 58%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-brass-deep) 38%, transparent);
+  }
+
+  /* Une planche décorative (aperçu, révélation) montre l'illustration nue. */
+  .exhibit[aria-hidden="true"] > .monument-plate::after {
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-cabinet-sunk) 72%, transparent) 0%,
+      transparent 28%
+    );
+  }
+
+  [data-treatment="monument"] .plate-field header > span {
+    color: var(--color-brass-pale);
+    transition: color 600ms var(--ease-cabinet);
+  }
+
+  [data-treatment="monument"] .plate-field h3 {
+    color: var(--color-vellum);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.72);
+    transition:
+      color 600ms var(--ease-cabinet),
+      text-shadow 600ms var(--ease-cabinet);
+  }
+
+  [data-treatment="monument"][data-owned="false"] .plate-field h3 {
+    color: color-mix(in oklab, var(--color-vellum) 72%, var(--color-veil));
+  }
+
+  [data-treatment="monument"] .plate-field footer {
+    border-top-color: color-mix(in oklab, var(--color-brass) 48%, transparent);
+    transition: border-top-color 600ms var(--ease-cabinet);
+  }
+
+  .monument-location {
+    color: var(--color-brass-pale);
+    transition: color 600ms var(--ease-cabinet);
+  }
+
+  .monument-description {
+    color: color-mix(in oklab, var(--color-vellum) 82%, var(--color-veil));
+    transition: color 600ms var(--ease-cabinet);
+  }
+
+  .monument-credit {
+    color: color-mix(in oklab, var(--color-brass-pale) 78%, var(--color-veil));
+    transition: color 600ms var(--ease-cabinet);
+  }
+
+  /* Textes de la planche en mode jour : encre foncée sur champ clair. */
+  [data-treatment="monument"][data-monument-mode="day"] .plate-field header > span {
+    color: color-mix(in oklab, var(--color-brass-deep) 72%, var(--color-ink));
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .plate-field h3 {
+    color: var(--color-ink);
+    text-shadow: 0 1px 0 color-mix(in oklab, var(--color-vellum) 70%, transparent);
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .plate-field footer {
+    border-top-color: color-mix(in oklab, var(--color-verdigris) 55%, var(--color-brass));
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-location {
+    color: color-mix(in oklab, var(--color-brass-deep) 74%, var(--color-ink));
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-description {
+    color: var(--color-ink-soft);
+  }
+
+  [data-treatment="monument"][data-monument-mode="day"] .monument-credit {
+    color: var(--color-ink-faint);
   }
 
   /* La silhouette du vélin, propre au palier. Les unités `cqi` rapportent la
@@ -1143,6 +1411,330 @@
       padding-inline: max(2.5rem, env(safe-area-inset-left)) max(2.5rem, env(safe-area-inset-right));
     }
   }
+
+  /* ── La révélation d'un carnet du Patrimoine (DESIGN_SYSTEM.md §10.3) ──── */
+  .monument-reveal-halo {
+    position: fixed;
+    inset: -15%;
+    pointer-events: none;
+    background: radial-gradient(
+      circle at 50% 45%,
+      color-mix(in oklab, var(--color-brass) 34%, transparent) 0%,
+      color-mix(in oklab, var(--color-brass-deep) 16%, transparent) 34%,
+      transparent 64%
+    );
+    opacity: 0.35;
+    transform: scale(1);
+  }
+
+  [data-reveal-phase="sealed"] .monument-reveal-halo {
+    animation: monument-halo-anticipate 1100ms ease-in-out both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-halo {
+    animation: monument-halo-burst 800ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="revealed"] .monument-reveal-halo {
+    animation: monument-halo-in 900ms var(--ease-cabinet) both;
+  }
+
+  .monument-reveal-panel {
+    min-width: 0;
+  }
+
+  .monument-reveal-stage {
+    position: relative;
+    width: clamp(150px, 46vw, 184px);
+    aspect-ratio: 0.76;
+    perspective: 900px;
+  }
+
+  .monument-reveal-rays {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 0;
+    width: 360px;
+    height: 360px;
+    margin: -180px 0 0 -180px;
+    border-radius: 50%;
+    background: repeating-conic-gradient(
+      from 0deg,
+      color-mix(in oklab, var(--color-brass-pale) 42%, transparent) 0deg 5deg,
+      transparent 5deg 30deg
+    );
+    -webkit-mask-image: radial-gradient(circle, var(--color-vellum) 12%, transparent 68%);
+    mask-image: radial-gradient(circle, var(--color-vellum) 12%, transparent 68%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .monument-reveal-book {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  .monument-reveal-ghost-card {
+    position: absolute;
+    inset: 7% 12%;
+    z-index: 0;
+    border: 1px solid color-mix(in oklab, var(--color-vellum-edge) 55%, transparent);
+    border-radius: 2px;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--color-vellum-2) 88%, transparent),
+      color-mix(in oklab, var(--color-vellum) 84%, transparent)
+    );
+    box-shadow: 0 8px 18px color-mix(in oklab, var(--color-cabinet-sunk) 60%, transparent);
+    opacity: 0;
+    transform: rotate(var(--ghost-rotate, 0deg));
+  }
+
+  .monument-reveal-ghost-card--a {
+    --ghost-rotate: -10deg;
+    --ghost-rotate-end: -24deg;
+    --ghost-x: -38px;
+    z-index: 0;
+  }
+
+  .monument-reveal-ghost-card--b {
+    --ghost-rotate: 7deg;
+    --ghost-rotate-end: 20deg;
+    --ghost-x: 34px;
+    z-index: 1;
+  }
+
+  .monument-reveal-ghost-card--c {
+    --ghost-rotate: -3deg;
+    --ghost-rotate-end: -7deg;
+    --ghost-x: 0px;
+    z-index: 2;
+  }
+
+  .monument-reveal-pages {
+    position: absolute;
+    inset: 3% 4% 3% 7%;
+    z-index: 3;
+    border: 1px solid color-mix(in oklab, var(--color-vellum-edge) 80%, transparent);
+    border-radius: 2px;
+    background:
+      repeating-linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--color-vellum-edge) 50%, transparent) 0 1px,
+        transparent 1px 5px
+      ),
+      linear-gradient(180deg, var(--color-vellum) 0%, var(--color-vellum-2) 100%);
+    box-shadow: 0 10px 22px color-mix(in oklab, var(--color-cabinet-sunk) 70%, transparent);
+    transform-origin: left center;
+  }
+
+  .monument-reveal-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    border: 1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    border-radius: 3px;
+    background:
+      radial-gradient(
+        circle at 30% 20%,
+        color-mix(in oklab, var(--color-verdigris) 82%, var(--color-foil)) 0%,
+        transparent 55%
+      ),
+      linear-gradient(
+        145deg,
+        color-mix(in oklab, var(--color-verdigris) 70%, var(--color-foil-deep)) 0%,
+        color-mix(in oklab, var(--color-foil) 85%, var(--color-verdigris)) 60%,
+        color-mix(in oklab, var(--color-foil-deep) 88%, var(--color-verdigris)) 100%
+      );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-brass-pale) 50%, transparent),
+      inset 0 0 0 6px color-mix(in oklab, var(--color-verdigris) 40%, transparent),
+      0 14px 28px color-mix(in oklab, var(--color-cabinet-sunk) 85%, transparent);
+    transform-origin: left center;
+    backface-visibility: hidden;
+    transform-style: preserve-3d;
+  }
+
+  .monument-reveal-cover::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 1px solid color-mix(in oklab, var(--color-brass) 55%, transparent);
+    border-radius: 1px;
+    box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--color-foil-deep) 40%, transparent);
+    pointer-events: none;
+  }
+
+  .monument-reveal-compass {
+    position: absolute;
+    top: 16%;
+    left: 50%;
+    width: 34%;
+    aspect-ratio: 1;
+    transform: translateX(-50%);
+    border: 1px solid color-mix(in oklab, var(--color-brass) 60%, transparent);
+    border-radius: 50%;
+    background:
+      repeating-conic-gradient(
+        from 0deg,
+        color-mix(in oklab, var(--color-brass-pale) 70%, transparent) 0deg 4deg,
+        transparent 4deg 45deg
+      ),
+      radial-gradient(
+        circle,
+        color-mix(in oklab, var(--color-brass) 28%, transparent) 0%,
+        transparent 62%
+      );
+    opacity: 0.85;
+  }
+
+  .monument-reveal-seal {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-top: 16%;
+    border: 2px solid color-mix(in oklab, var(--color-brass-pale) 70%, var(--color-oxide));
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 35% 30%,
+      color-mix(in oklab, var(--color-oxide) 80%, var(--color-brass-pale)) 0%,
+      var(--color-oxide) 48%,
+      color-mix(in oklab, var(--color-oxide) 65%, var(--color-cabinet-sunk)) 100%
+    );
+    box-shadow:
+      inset 0 0 0 3px color-mix(in oklab, var(--color-oxide) 70%, var(--color-cabinet-sunk)),
+      0 4px 10px color-mix(in oklab, var(--color-cabinet-sunk) 70%, transparent);
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--color-brass-pale);
+    text-shadow: 0 1px 1px color-mix(in oklab, var(--color-oxide) 80%, var(--color-cabinet-sunk));
+  }
+
+  .monument-reveal-seal-shard {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 5;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border: 1px solid color-mix(in oklab, var(--color-brass-pale) 60%, transparent);
+    border-radius: 50% 50% 0 50%;
+    background: linear-gradient(
+      135deg,
+      var(--color-oxide),
+      color-mix(in oklab, var(--color-oxide) 70%, var(--color-cabinet-sunk))
+    );
+    opacity: 0;
+  }
+
+  .monument-reveal-seal-shard--l {
+    clip-path: polygon(0 0, 55% 0, 45% 100%, 0 100%);
+  }
+
+  .monument-reveal-seal-shard--r {
+    clip-path: polygon(45% 0, 100% 0, 100% 100%, 55% 100%);
+  }
+
+  .monument-reveal-sparkle {
+    position: absolute;
+    left: 50%;
+    top: 45%;
+    z-index: 7;
+    width: 5px;
+    height: 5px;
+    margin: -2.5px;
+    border-radius: 50%;
+    background: var(--color-brass-pale);
+    box-shadow: 0 0 8px color-mix(in oklab, var(--color-brass-pale) 80%, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  [data-reveal-phase="sealed"] .monument-reveal-book {
+    animation: monument-book-anticipate 1100ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="sealed"] .monument-reveal-seal {
+    animation: monument-seal-pulse 1100ms ease-in-out both;
+  }
+
+  [data-reveal-phase="sealed"] .monument-reveal-ghost-card {
+    animation: monument-ghost-beat 1100ms ease-in-out both;
+  }
+
+  [data-reveal-phase="sealed"] .monument-reveal-ghost-card--b {
+    animation-delay: 120ms;
+  }
+
+  [data-reveal-phase="sealed"] .monument-reveal-ghost-card--c {
+    animation-delay: 240ms;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-book {
+    animation: monument-book-open 800ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-pages {
+    animation: monument-pages-open 800ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-cover {
+    animation: monument-cover-open 800ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-seal {
+    animation: monument-seal-break 280ms ease-out both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-seal-shard--l {
+    animation: monument-shard-left 620ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-seal-shard--r {
+    animation: monument-shard-right 620ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-ghost-card {
+    animation: monument-ghost-scatter 680ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-rays {
+    animation: monument-rays-burst 800ms var(--ease-cabinet) both;
+  }
+
+  [data-reveal-phase="opening"] .monument-reveal-sparkle {
+    animation: monument-sparkle 640ms ease-out var(--sparkle-delay, 80ms) both;
+  }
+
+  .monument-reveal-card-wrap {
+    perspective: 900px;
+  }
+
+  .monument-reveal-card-frame {
+    padding: 6px;
+    border: 1px solid color-mix(in oklab, var(--color-brass) 50%, transparent);
+    border-radius: 3px;
+    background: color-mix(in oklab, var(--color-cabinet-raised) 92%, transparent);
+    box-shadow: var(--shadow-lifted);
+  }
+
+  .monument-reveal-card {
+    transform-style: preserve-3d;
+  }
+
+  [data-reveal-phase="revealed"] .monument-reveal-card {
+    animation: monument-card-rise 820ms var(--ease-cabinet) both;
+  }
 }
 
 @keyframes enter-salon {
@@ -1251,6 +1843,226 @@
   }
 }
 
+/* ── La révélation d'un carnet du Patrimoine (DESIGN_SYSTEM.md §10.3) ────── */
+
+@keyframes monument-halo-anticipate {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.92);
+  }
+  60% {
+    opacity: 0.55;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes monument-halo-burst {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.32);
+  }
+  100% {
+    opacity: 0.8;
+    transform: scale(1.4);
+  }
+}
+
+@keyframes monument-halo-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.28);
+  }
+  100% {
+    opacity: 0.75;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes monument-book-anticipate {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) rotate(-5deg) scale(0.9);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) rotate(-4deg) scale(1);
+  }
+  55% {
+    transform: translateY(-3px) rotate(-3deg) scale(1.015);
+  }
+  78% {
+    transform: translate(0, -4px) rotate(-2deg) scale(1.025);
+  }
+  84% {
+    transform: translate(-2px, -4px) rotate(-2.8deg) scale(1.03);
+  }
+  90% {
+    transform: translate(2px, -4px) rotate(-1.4deg) scale(1.03);
+  }
+  96% {
+    transform: translate(-1px, -4px) rotate(-2.2deg) scale(1.035);
+  }
+  100% {
+    transform: translate(0, -5px) rotate(-2deg) scale(1.04);
+  }
+}
+
+@keyframes monument-seal-pulse {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.08) rotate(2deg);
+  }
+  80% {
+    transform: scale(1.16) rotate(-2deg);
+  }
+  100% {
+    transform: scale(1.22) rotate(0deg);
+  }
+}
+
+@keyframes monument-ghost-beat {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) rotate(var(--ghost-rotate, 0deg)) scale(0.88);
+  }
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--ghost-rotate, 0deg)) scale(1);
+  }
+}
+
+@keyframes monument-book-open {
+  0% {
+    transform: translate(0, -5px) rotate(-2deg) scale(1.04);
+  }
+  100% {
+    transform: translate(0, -10px) rotate(0deg) scale(1.16);
+  }
+}
+
+@keyframes monument-pages-open {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translateY(-6px) scale(1.08);
+  }
+}
+
+@keyframes monument-cover-open {
+  0% {
+    transform: rotateY(0deg);
+  }
+  55% {
+    transform: rotateY(-70deg);
+  }
+  100% {
+    transform: rotateY(-112deg);
+  }
+}
+
+@keyframes monument-seal-break {
+  0% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes monument-shard-left {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-26px, 16px) rotate(-50deg);
+  }
+}
+
+@keyframes monument-shard-right {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(26px, 18px) rotate(54deg);
+  }
+}
+
+@keyframes monument-ghost-scatter {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(var(--ghost-rotate, 0deg)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--ghost-x, 0px), -48px) rotate(var(--ghost-rotate-end, 0deg))
+      scale(1.06);
+  }
+}
+
+@keyframes monument-rays-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-18deg);
+  }
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.35;
+    transform: scale(1.35) rotate(8deg);
+  }
+}
+
+@keyframes monument-sparkle {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sparkle-x, 0px), var(--sparkle-y, 0px)) scale(1);
+  }
+}
+
+@keyframes monument-card-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(54px) scale(0.82) rotateY(-18deg);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateY(0deg);
+  }
+}
+
 /* ── Traversée des salles ─────────────────────────────────────────────────── */
 
 @keyframes salon-out {
@@ -1332,5 +2144,48 @@
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none;
+  }
+  /* Bascule Nuit/Jour instantanée : ni fondu, ni resserrement, ni transition. */
+  .monument-art--day,
+  [data-treatment="monument"] > .plate-field,
+  [data-treatment="monument"] .plate-field header > span,
+  [data-treatment="monument"] .plate-field h3,
+  [data-treatment="monument"] .plate-field footer,
+  .monument-location,
+  .monument-description,
+  .monument-credit,
+  .monument-plate::before,
+  .monument-plate::after,
+  .monument-veil-day {
+    transition: none;
+  }
+  .monument-art--day,
+  [data-treatment="monument"][data-monument-mode="day"] .monument-art--day {
+    transform: none;
+  }
+  /* La révélation du carnet saute à l'état révélé côté composant ; la feuille
+     neutralise aussi tout reste d'animation. */
+  .monument-reveal-halo,
+  .monument-reveal-book,
+  .monument-reveal-pages,
+  .monument-reveal-cover,
+  .monument-reveal-seal,
+  .monument-reveal-seal-shard,
+  .monument-reveal-ghost-card,
+  .monument-reveal-rays,
+  .monument-reveal-sparkle,
+  .monument-reveal-card {
+    animation: none;
+  }
+  .monument-reveal-book,
+  .monument-reveal-pages,
+  .monument-reveal-cover,
+  .monument-reveal-seal,
+  .monument-reveal-seal-shard,
+  .monument-reveal-ghost-card,
+  .monument-reveal-rays,
+  .monument-reveal-sparkle,
+  .monument-reveal-card {
+    transform: none;
   }
 }
