@@ -21,12 +21,17 @@ interface Chronique {
   licence: string;
 }
 
-/** Une carte RUE n'a pas de chronique : la clé polymorphe ne couvre que trois niveaux. */
+/**
+ * Une carte RUE n'a pas de chronique : la clé polymorphe ne couvre que trois
+ * niveaux. Un monument n'en porte pas non plus : sa description vit dans
+ * `ref_monuments`.
+ */
 const CHRONIQUE_REF_TYPE: Record<CardCategory, ChroniqueRefType | null> = {
   REGION: 'REGION',
   DEPARTEMENT: 'DEPARTEMENT',
   COMMUNE: 'COMMUNE',
   RUE: null,
+  MONUMENT: null,
 };
 
 /** La chronique d'un lieu, ou `null` s'il n'en a pas (ou si sa catégorie n'en porte pas). */

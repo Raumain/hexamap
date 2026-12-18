@@ -2,7 +2,7 @@ import { CATEGORY, type Category, RARITY, RARITY_LABELS, type Rarity } from '@he
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useMemo, useRef, useState } from 'react';
 import { cardsCountLabel, MARKET_MINE } from '../content/market';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
 import {
   EMPTY_PICKER_FILTERS,
   filterPickableCards,
@@ -213,14 +213,16 @@ export function CardPicker({ cards, value, onChange }: CardPickerProps) {
                       {card.nom}
                     </span>
                     <span className="mt-0.5 block truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
-                      {CATEGORY_LABELS[card.category]} · {card.refCode}
+                      {categoryLabelOf(card.category)} · {card.refCode}
                     </span>
-                    <span className="mt-1 block">
-                      <RarityBadge rarity={card.rarity} />
-                    </span>
+                    {card.rarity === null ? null : (
+                      <span className="mt-1 block">
+                        <RarityBadge rarity={card.rarity} />
+                      </span>
+                    )}
                   </span>
                   <span className="shrink-0 font-mono text-[11px] tabular-nums text-brass">
-                    {scoreFormatter.format(card.score)}
+                    {card.score === null ? '—' : scoreFormatter.format(card.score)}
                   </span>
                 </button>
               );

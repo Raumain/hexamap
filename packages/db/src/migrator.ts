@@ -37,6 +37,13 @@ import * as wishlist from '../migrations/0034_wishlist';
 import * as completionRewards from '../migrations/0035_completion_rewards';
 import * as referralMilestones from '../migrations/0036_referral_milestones';
 import * as guestDiscovery from '../migrations/0037_guest_discovery';
+import * as geoChallenges from '../migrations/0038_geo_challenges';
+import * as circles from '../migrations/0039_circles';
+import * as marketAuctions from '../migrations/0040_market_auctions';
+import * as duplicateMelt from '../migrations/0041_duplicate_melt';
+import * as monuments from '../migrations/0042_monuments';
+import * as p1SchemaCatchup from '../migrations/0043_p1_schema_catchup';
+import * as monumentsCollection from '../migrations/0044_monuments_collection';
 import type { Database } from './schema';
 
 /**
@@ -83,6 +90,13 @@ const migrations: Record<string, Migration> = {
   '0035_completion_rewards': completionRewards,
   '0036_referral_milestones': referralMilestones,
   '0037_guest_discovery': guestDiscovery,
+  '0038_geo_challenges': geoChallenges,
+  '0039_circles': circles,
+  '0040_market_auctions': marketAuctions,
+  '0041_duplicate_melt': duplicateMelt,
+  '0042_monuments': monuments,
+  '0043_p1_schema_catchup': p1SchemaCatchup,
+  '0044_monuments_collection': monumentsCollection,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

@@ -1,7 +1,8 @@
 import type { Rarity } from '@hexamap/db';
-import type { GeoStats } from '@hexamap/shared';
+import type { GeoCommunePoolEntry, GeoStats } from '@hexamap/shared';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
+import type { Executor } from './draw';
 
 /**
  * Les pages géographiques : le référentiel public, enrichi par le barème.
@@ -384,6 +385,36 @@ function toCommune(row: {
     rarity: row.rarete,
     score: row.score_base,
   };
+}
+
+/**
+ * Le pool des Défis du Cadastre : toutes les communes peuplées, avec le nom de
+ * leur département. Tri stable par `code_insee`, aucune fonction aléatoire SQL :
+ * le tirage reste dans `createQuestionSet`.
+ */
+export async function loadChallengeCommunes(exec: Executor): Promise<GeoCommunePoolEntry[]> {
+  const rows = await exec
+    .selectFrom('ref_communes')
+    .innerJoin('ref_departements', 'ref_departements.code', 'ref_communes.code_departement')
+    .select((eb) => [
+      eb.ref('ref_communes.code_insee').as('code_insee'),
+      eb.ref('ref_communes.nom').as('nom'),
+      eb.ref('ref_communes.code_departement').as('code_departement'),
+      eb.ref('ref_communes.code_region').as('code_region'),
+      eb.ref('ref_communes.population').as('population'),
+      eb.ref('ref_departements.nom').as('code_departement_nom'),
+    ])
+    .where('ref_communes.population', '>', 0)
+    .orderBy('ref_communes.code_insee', 'asc')
+    .execute();
+
+  return rows.map((row) => ({
+    codeInsee: row.code_insee,
+    nom: row.nom,
+    codeDepartement: row.code_departement,
+    codeDepartementNom: row.code_departement_nom,
+    population: row.population,
+  }));
 }
 
 /** Les codes des pages géographiques, pour le sitemap : deux colonnes, aucune jointure. */

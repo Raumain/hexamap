@@ -1,4 +1,4 @@
-import { type Category, RARITY, type Rarity } from '@hexamap/shared';
+import { type Category, type DisplayCategory, RARITY, type Rarity } from '@hexamap/shared';
 import { type CollectionCardLike, filterCollectionCards } from './collection-search';
 
 /**
@@ -42,8 +42,16 @@ export const EMPTY_TRADE_PICKER: TradePickerState = {
   sort: DEFAULT_TRADE_SORT,
 };
 
-export interface TradePickerCard extends CollectionCardLike {
+/**
+ * Une carte de jeu proposable au troc : le flux exclut les monuments, donc la
+ * rareté et le score sont toujours renseignés après le filtre de l'appelant.
+ */
+export interface TradePickerCard {
   id: string;
+  category: DisplayCategory;
+  rarity: Rarity;
+  refCode: string;
+  nom: string;
   score: number;
 }
 

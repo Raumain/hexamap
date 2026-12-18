@@ -7583,3 +7583,299 @@ dédié sous le Cartel. Aucun appel externe ne part du runtime.
 - **Validation** : gate verte en 112 s (1 184 specs / 0 échec, 2 perf), E2E ciblé 6/6 verts.
   Ajustements non commités (en attente de demande explicite).
 
+## P1 — Social et collection : défis, cercles, enchères, fonte, monuments et révélation (2026-12-15)
+
+- **Périmètre livré (phases 1 à 7, branche `feat/p1-social-collection`, non commitée)** : cinq
+  migrations `0038`–`0042` (défis/duels, cercles, enchères, fonte des doublons, monuments),
+  modules partagés `geo-challenges`, `circles`, `auction`, `melt`, `monuments`,
+  `display-category`, `reveal` ; services `geo-challenges`, `circles`, `auctions` +
+  `auction-scheduler`, `melt`, `monuments` ; routes `/api/v1/challenges`, `/circles`,
+  `/market/auctions`, `/atelier/melt`, `/monuments` ; écrans `/defis`, `/cercles`,
+  `/patrimoine`, onglet « Enchères » du Comptoir et « Mes enchères » sur `/market/mine`,
+  section « Fondre les doublons » de `/atelier`, préférence sonore et animation de révélation ;
+  clés `game_config` `GEO_*`, `CIRCLES_*`, `AUCTION*`, `DUPLICATE_MELT_*`, `MONUMENTS_*` ;
+  specs domaine/API par phase et E2E `defis`, `cercles`, `auctions`, `melt`, `patrimoine`,
+  `reveal`.
+- **Décisions et écarts assumés** : quatrième édition 2026 = `basilique-fourviere` (le tableau
+  produit n'en listait que trois) ; scores de monuments = `EDITION_SCORE` (donc `EPIQUE` 1 250,
+  pas 2 000 du tableau) ; fragment `QUESTS` crédité quand toutes les quêtes quotidiennes P0 sont
+  réclamées ; `GET /challenges/duel-preview` signé HMAC-SHA256 pour le flux de création de duel ;
+  `source = 'BASE'` autorisée pour les cartes de monument ; la migration `0042` porte aussi
+  l'élargissement des `CHECK` `user_cards.category` (`MONUMENT`) et `user_cards.source`
+  (`BASE`) ; numérotation documentaire §4.23 à §4.27 (le plan nommait §4.22 à §4.26, déjà
+  prise par P0.5 et la fonte).
+- **Documentation** : `.docs/01-architecture.md` §2.12–§2.15, §4.2 (route fonte ajoutée), §4.5
+  (salles P1 et onglet Enchères), §4.6 et §4.9 (mise en scène/son de la révélation) ;
+  `.docs/02-database.md` §2, §4.1 et §4.22–§4.27 vérifiés cohérents avec les migrations, les
+  index/clés `game_config` et `schema.ts` ; `.docs/11-atelier.md` §5.2, §8.1, §9 et §10 ;
+  `DESIGN_SYSTEM.md` §7.8, §8.18–§8.22 et §10.2 ; `.docs/INDEX.md` régénéré. Notes de version
+  in-app : entrée `2026-12-15-p1` dans `apps/web/src/content/releases.ts`, `CURRENT_RELEASE_ID`
+  basculé sur P1, cinq points (défis/duels, cercles, enchères et fonte, patrimoine, révélation
+  sonore optionnelle), CTA `/defis` ; spec `packages/spec/src/release-notes.spec.ts` alignée
+  sans affaiblissement (P0 conservée comme version précédente).
+- **Preuves de migration** : chaque migration P1 a son test de rejeu `up` deux fois —
+  `0038` dans `geo-challenges-api.spec.ts`, `0039` ajouté dans `circles.spec.ts`, `0040` dans
+  `auctions.spec.ts`, `0041` dans `melt.spec.ts` (avec `down` symétrique), `0042` dans
+  `monuments.spec.ts` (tables, 24 monuments, configuration). Le test de rejeu `0039` et la spec
+  `circles` passent (29 pass sur `circles.spec.ts` + `release-notes.spec.ts`) ; le banc E2E
+  reconstruit a appliqué les migrations `0038`–`0042` sur un volume PostgreSQL neuf et semé avec
+  succès (base de développement non touchée, stack arrêtée par `down -v`). Aucun nouvel appel
+  externe runtime ni secret en dur dans les nouveaux fichiers (`rg` ciblé sur `fetch`/`axios`/
+  `XMLHttpRequest`/URL et motifs de clés).
+- **Validation Docker ciblée** : `docs:check` vert (contexte injecté 18,1 Ko / 19,5 Ko) ;
+  `bun run typecheck` vert ; `bun run lint` sans erreur (30 avertissements `noConsole`
+  préexistants ou de journalisation) ; `release-notes.spec.ts` + `circles.spec.ts` 29 pass ;
+  E2E ciblé `packages/e2e/tests/release-notes.spec.ts` 5/5 vert après reconstruction de l'image
+  API du banc.
+- **Clôture (gate, CI, E2E, navigateur)** : `bun run gate` verte en 70 s sur base de test
+  réinitialisée (42 migrations appliquées depuis zéro, docs, biome, typecheck, madge, knip,
+  semgrep, 1 311 specs / 0 échec, 2 perf) ; `docker compose --profile tools run --rm dev
+  bun run ci:check` vert (6/6 étapes, 1 311 specs / 0 échec, 2 perf, p95 Atlas 17,6 ms).
+  Suite E2E complète dans Docker sur base neuve : **240 passed, 0 failed, 0 flaky, 0 skipped**
+  en 10,1 min (`chromium` 174, `pwa` 8, `Pixel 7` 29, `iPhone 13` 29). Trois ajustements E2E
+  sans affaiblissement d'assertion : `seo.spec.ts` vérifie l'entrée `/decouverte` de l'accueil
+  P0.5 avant `/register` ; `registerFreshPlayerThroughUi` (`fixtures/auth.ts`) re-soumet
+  l'inscription après le `X-Retry-After` d'un 429 Better Auth (3/10 s par IP) dans `welcome` et
+  `release-notes` ; `mobile.spec.ts` « double-appui marché » sème sa propre annonce par projet
+  tactile et restaure son état (cause de l'ancienne instabilité). Vérification navigateur
+  desktop 1280×800 + mobile 390×844 via Playwright dans le conteneur `playwright` : 14/14
+  écrans conformes (titre visible, zéro erreur console/page/HTTP, aucun débordement
+  horizontal, actions principales présentes) pour `/defis`, `/cercles`, `/patrimoine`,
+  `/market` (onglet Enchères), `/market/mine`, `/atelier` (fonte), `/releve` + révélation +
+  partage (téléchargement PNG et notice « Image téléchargée. ») ; captures dans
+  `/tmp/opencode/p1-verification/` et `report.json`. Pile E2E et artefacts temporaires nettoyés
+  (`down -v`), base de développement intacte. La branche reste locale, sans commit ni push.
+
+## P1 — Retours utilisateur : détail des duels, aperçu en cache, notifications et règles des salles (2026-12-15)
+
+- **Détail des duels et correction.** `GET /api/v1/challenges/duels/:id` rend au créateur sa
+  correction dès l'envoi et à l'adversaire les seules questions tant que le duel est `PENDING`,
+  puis la correction complète des deux camps une fois `COMPLETED`, `DECLINED` ou `EXPIRED` ;
+  `components/defi-review.tsx` affiche score, réponses de chaque participant et bonnes réponses,
+  sans jamais exposer `correctOptionId` dans les options publiques.
+- **Aperçu de duel en cache.** `lib/defis.ts` donne à `duelPreviewQueryOptions` un
+  `staleTime: Infinity`, un `gcTime` de 30 minutes et `retry: false` : l'aperçu signé par le
+  serveur survit au changement d'onglet et au refocus de la fenêtre sans nouveau tirage ; la
+  mutation de création invalide la clé `['challenges', 'duels', 'preview', opponentId]`.
+- **Notifications.** La création d'un duel émet `DUEL_RECEIVED` pour l'adversaire ; Le Guichet
+  l'affiche « <pseudo> vous a défié sur Les Défis. » avec un lien vers `/defis` (déjà couvert
+  par `defis.spec.ts`). `WISHLIST_MATCH` reste émis à la mise en vente d'une carte souhaitée.
+- **Règles des salles.** Nouveau `apps/web/src/content/rules.ts` (`RULES_HOME` pour la section
+  `#regles` de `/` : huit cartes Défis, Cercles, Enchères, fonte des doublons, Patrimoine,
+  Quêtes, Souhaits, révélation/son ; `ROOM_RULES` pour les blocs d'aide en salle) et
+  `components/ui/room-rules.tsx` (`<details>`/`<summary>` natif, cible 44 px, clavier, lien
+  `/#regles`, points en `<p>` sans titre ni `<li>`). Section `ReglesDesSalles` placée entre
+  `Cabinet` et `Metals` sur `/` ; `RULES_NAV.hash = 'regles'` transmis au rail, à la feuille
+  « Plus » et à l'en-tête mobile (`isRulesPath` reste l'égalité sur `/`). Blocs intégrés à
+  `/defis`, `/cercles`, `/patrimoine`, `/quetes`, `/souhaits`, `/atelier` et `/market` ;
+  légendes du Patrimoine complétées par l'origine éditoriale (24 monuments, 18 régions, non
+  exhaustive) et « Collection et limites » (aucun bonus économique/compétitif, exclusions).
+  Documentation `01` §4.5/§4.9, `DESIGN_SYSTEM.md` §8.23, `03` et `INDEX.md` régénéré.
+- **Écarts et points restants.** Les seuils des textes de règles sont importés de
+  `@hexamap/shared` ; le coût d'ouverture d'un carnet est cité depuis
+  `MONUMENTS_DRAW_FRAGMENTS_DEFAULT` (5) alors que la valeur active reste `game_config`
+  (`MONUMENTS_DRAW_FRAGMENTS`) — un réglage différent ferait diverger la légende. Constat de
+  lecture du service, corrigé ensuite : `playDuel` ne créditait `GEO_DUEL_WIN_ECUS` qu'à
+  l'adversaire gagnant (`opponentScore > challenger_score`) et laissait le créateur sans crédit
+  lorsqu'il avait le meilleur score, alors que la règle publiée dit « 10 écus au gagnant ».
+  Désormais le gagnant réel est crédité (adversaire si `outcome = 'WIN'`, créateur si
+  `outcome = 'LOSS'`) via le même ledger idempotent `GEO_DUEL_WIN:<duelId>`, l'égalité ne verse
+  rien, et `rewardEcus` reste le gain propre de l'adversaire appelant (couvert par
+  `geo-challenges-api.spec.ts`).
+- **Validation Docker.** `bun run --cwd apps/web generate` et `typecheck` verts ;
+  `packages/e2e` typecheck vert ; `bun run lint` vert (30 avertissements `noConsole`
+  préexistants) ; `docs:index` puis `docs:check` verts (contexte injecté 19,2 Ko / 19,5 Ko).
+  Banc E2E reconstruit sur volume neuf (`up -d --build db api proxy`) : suite ciblée
+  `regles`, `defis`, `cercles`, `patrimoine`, `quetes`, `wishlist`, `atelier`, `melt`,
+  `auctions`, `mobile`, `seo`, `design-system`, `welcome` = **114 passed / 0 failed** en 8,2 min
+  (dont `regles.spec.ts` 4/4). Pile E2E arrêtée et nettoyée (`down -v`), conteneurs de dev non
+  touchés.
+- **Validation finale après retours.** `bun run gate` verte en 173 s (1 317 specs / 0 échec,
+  2 perf, docs/biome/typecheck/madge/knip/semgrep verts) ; `ci:check` vert (6/6 étapes,
+  1 317 specs, p95 Atlas 41,9 ms) ; suite E2E complète sur pile neuve : **244 passed, 0 failed,
+  0 flaky, 0 skipped** en 7,0 min (`chromium` 178, `pwa` 8, `Pixel 7` 29, `iPhone 13` 29).
+  Le flaky apparu sur `mobile.spec.ts` (« une case révélée affiche nom, rareté et score ») venait
+  de la mesure `getBoundingClientRect()` pendant l'animation `reveal-plate` ; le test attend
+  désormais la fin des animations avant de mesurer la grille 4 × 4, sans affaiblir l'assertion.
+  Pile E2E nettoyée (`down -v`) et artefacts temporaires supprimés. Branche locale, sans commit
+  ni push.
+
+## P1 — Retours utilisateur 2 : paliers de cercle, règles simples, icône « ? », badge retiré (2026-12-15)
+
+- **Cercles en paliers.** `CIRCLE_WEEKLY_TIERS` remplace l'objectif unique de 50 références :
+  - `ECLAIREUR` (Éclaireurs) : 150 cartes différentes + 3 Épiques → 10 écus par membre ;
+  - `EXPLORATEUR` (Explorateurs) : 300 cartes différentes + 8 Épiques + 1 Légendaire → 20 écus ;
+  - `MAITRE` (Maîtres cartographes) : 500 cartes différentes + 15 Épiques + 3 Légendaires +
+    1 Mythique → 30 écus.
+  Les compteurs de rareté (doublons inclus, `MONUMENT` exclu) et les cartes différentes
+  (`(category, ref_code)` distincts, `MONUMENT` exclu) sont calculés depuis le lundi 00:00
+  Paris. `circle_weekly_claims` porte une colonne `tier` et une PK
+  `(circle_id, week_start, user_id, tier)` (migration `0039` idempotente), ledger
+  `CIRCLE_WEEKLY:<circle_id>:<week>:<tier>`. `POST /circles/weekly/claim` accepte
+  `{ tierId? }` (sans `tierId`, premier palier atteint non réclamé ; 422 `CIRCLE_TIER_UNKNOWN`).
+  Les champs legacy `target`/`claimable`/`claimed`/`rewardEcus` restent exposés ; le frontend
+  affiche « cartes différentes », les compteurs de rareté et les 3 paliers avec leurs
+  réclamations indépendantes. Docs `02` §4.24, `01` §2.13/§4.2, `DESIGN_SYSTEM.md` §8.19.
+- **Règles simples et bouton « ? ».** `content/rules.ts` réécrit en français simple sans
+  jargon technique (ni serveur/CSS/P1/seed/base de données/référentiel/migration) ni « édition
+  2026 » ; `RULES_HOME` (section `#regles` de `/`) et `ROOM_RULES` (7 salles) décrivent comment
+  jouer et ce que ça rapporte. `RoomHeader` (`components/ui/room-rules.tsx`) place un bouton
+  « ? » de 44 px à droite du `<h1>` de chaque salle (`/defis`, `/cercles`, `/patrimoine`,
+  `/quetes`, `/souhaits`, `/atelier`, `/market`), ouvrant/fermant un panneau repliable dans le
+  flux (clic, clavier, Échap, focus rendu) ; les gros blocs de règles sous les en-têtes sont
+  supprimés. Les légendes Patrimoine et textes de version ont été simplifiés.
+- **Patrimoine sans badge d'édition.** Le badge/mention « Édition 2026 » est retiré de
+  `MonumentCard`, de la planche détaillée, de la fiche, de `/patrimoine` et des règles ; les
+  cartes et la donnée `edition` (API/DB/semis) restent intactes. Tests E2E mis à jour pour
+  vérifier l'absence du badge.
+- **Validation finale.** `bun run gate` verte (1 319 specs / 0 échec, 2 perf) ; `ci:check`
+  vert (6/6 étapes, 1 319 specs, p95 Atlas 11,6 ms) ; suite E2E complète sur pile neuve :
+  **244 passed, 0 failed, 0 flaky, 0 skipped** en 6,3 min (`chromium` 178, `pwa` 8, `Pixel 7` 29,
+  `iPhone 13` 29) ; `docs:check` vert ; pile E2E nettoyée (`down -v`). Branche locale, sans
+  commit ni push.
+
+
+## Retours post-P1 — Monuments en collection pure et pack stories (2026-12-18)
+
+- **Pack stories P1.** Le brief `.docs/sessions/etude-concurrence/stories-p1.md` et ses rendus
+  `stories-p1/` portent les retours : story 2 recentrée sur les paliers de rareté des Cercles
+  (150/3 Épiques, 300/8 Épiques + 1 Légendaire, 500/15 Épiques + 3 Légendaires + 1 Mythique),
+  story 4 limitée aux enchères et à la fonte sans mention des 2 minutes ni de la protection du
+  dernier exemplaire, aucune story consacrée au réglage de son. Rendu vérifié via Docker.
+- **Monuments sans rareté ni score.** Décision produit : les monuments sont une collection pure,
+  chaque monument restant une carte unique personnalisée par ses données. Migration `0044`
+  (`packages/db/migrations/0044_monuments_collection.ts`) : suppression de
+  `ref_monuments.rarete` et `ref_monuments.score_base`, `user_cards.rarity`/`score` nullables
+  pour `MONUMENT` uniquement avec contraintes conditionnelles, valeurs des cartes MONUMENT
+  existantes remises à NULL. `0042_monuments` et le semis n'écrivent plus rareté/score.
+  `@hexamap/shared` perd `MONUMENT_RARITIES`/`MONUMENT_SCORE` ; l'API `GET/POST /monuments`
+  n'expose plus `rarete`/`scoreBase`, le tirage insère sans rareté/score, `GET /cards` et
+  `/cards/:id` exposent `null` pour un monument, `byRarity` ignore les monuments et le filtre
+  rareté ne les retourne jamais. `resolveCardMeta` ne lit plus `score_base`.
+- **Écusson « M ».** Nouveau composant `MonumentSeal` (`role="img"`, `aria-label="Monument"`,
+  initiale `M`, verdigris fixe). `MonumentCard` et `DetailedPlate` n'affichent plus ni rareté ni
+  score pour un monument ; le carton utilise `MONUMENT_THEME` (verdigris fixe, traitement
+  `monument`) au lieu des six métaux de rareté. La collection, la fiche carte et le Cartel
+  gèrent `rarity`/`score` nullables ; les flux de jeu (marché, enchères, troc, Tableau, Atelier,
+  Palmarès) excluent explicitement les monuments. Documentation `01` §2.15, `02` §4.2/§4.27,
+  `DESIGN_SYSTEM.md` §7.8/§8.22 et `INDEX.md` mises à jour.
+- **Validation Docker.** `bun run gate` verte en 136 s : 1 321 specs / 0 échec, 2 perf, docs,
+  biome, typecheck, madge, knip et semgrep verts (scripts inclus). Suites E2E ciblées
+  `patrimoine.spec.ts` + `design-system.spec.ts` sur banc neuf : 18 passed / 0 failed
+  (écusson M, verdigris fixe, budget ≤ 18 nœuds, 10 px). Typecheck, lint et build web verts.
+  E2E complète non rejouée après le refactor. Base dev : migration `0044` appliquée ; deux
+  lignes de migration parasites (`0044_passport`, `0045_albums_vitrine`) absentes du dépôt ont
+  été retirées de `kysely_migration` pour débloquer `db:migrate` (aucune table supprimée).
+  Travail non commité (branche `docs/stories-p1`, le commit de stories `7146fb1` y figure).
+
+## Refonte visuelle — « Les planches nocturnes du Patrimoine » (2026-12-18)
+
+- **Direction.** Les 24 cartes Monument abandonnent le carton vélin clair des planches
+  géographiques pour des affiches nocturnes pleine illustration, sombres et colorées. Châssis
+  extérieur verdigris conservé (`data-treatment="monument"`, bordure et écusson « M »), champ
+  `.plate-field` écrasé en dégradés `cabinet-sunk`/`indigo`/`verdigris`/`foil-deep`, double
+  filet intérieur verdigris + laiton, voile sombre bas et textes vélin/laiton pâle. Aucune
+  rareté ni score.
+- **24 SVG uniques.** `apps/web/src/components/ui/cards/monument-art/` : `set-1.tsx` à
+  `set-4.tsx` (6 monuments chacun), registre `MONUMENT_ART` et wrapper `MonumentEngraving({ code })`
+  dans `index.tsx` ; `types.ts` documente le contrat (repère 200×280, fragment sans `<svg>`,
+  aucun `<text>`, jetons `var(--color-…)` uniquement, aucun aléatoire/réseau, `id` via `useId()`).
+  Chaque scène a sa palette, sa composition et son ornement de cadre (Tour Eiffel, Fourvière,
+  Citadelles, Remparts, Carnac, Chambord, Chartres, Calvi, Strasbourg, Place Stanislas, Amiens,
+  Mont-Saint-Michel, Abbaye aux Hommes, Dune du Pilat, Phare de Cordouan, Pont du Gard,
+  Carcassonne, Château des ducs, Palais des Papes, Fort Delgrès, Fort Saint-Louis, Îles du Salut,
+  Piton de la Fournaise, Îlot Mbouzi).
+- **Composants.** `MonumentCard` gère désormais compact, `detailed` et `decorative`, avec
+  `refCode` et `detailed` ; `Card.tsx` route tous les MONUMENT vers `MonumentCard` avant la
+  branche `DetailedPlate`, dont les branches MONUMENT ont été retirées (`DetailedPlateCategory`).
+  Ancienne `MonumentEngraving` générique supprimée de `engravings.tsx` ; l'image `imageUrl` n'est
+  plus substituée à l'illustration. Budget DOM 13–14 nœuds non-SVG (≤ 18), textes ≥ 10 px.
+  `DESIGN_SYSTEM.md` §7.8/§8.22 réécrits.
+- **Validation.** `bun run typecheck`, `lint` (30 warnings `noConsole` préexistants) et `build`
+  verts ; E2E ciblées `patrimoine.spec.ts` + `design-system.spec.ts` sur banc neuf :
+  **18 passed / 0 failed** (écusson M, verdigris, ≤ 18 nœuds, 10 px). Captures visuelles desktop
+  1440 px, mobile 390 px et dialogue vérifiées sur les 24 scènes. Gate complète verte en
+  130 s : 1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep verts ;
+  détail des 24 scènes et captures non commités.
+
+## Mode jour des cartes Monument (2026-12-18)
+
+- **24 scènes jour.** `set-1-day.tsx` à `set-4-day.tsx` : contreparties diurnes des 24
+  illustrations (soleil, ciels celadon/azur, pierres et feuillages clairs, bas de scène
+  éclairci vers `jour-brume`/`vellum`), mêmes compositions et ornements adaptés. Nouveaux
+  jetons `@theme` `--color-jour-*` dans `styles.css` ; aucun littéral de couleur dans les SVG.
+- **Déverrouillage et bascule.** `apps/web/src/lib/monument-mode.ts` persiste la préférence par
+  code dans `localStorage` (`hexamap.monument-mode`, `{ [code]: 'day' }`, défaut nuit) et expose
+  `useMonumentMode(code, unlocked)` (`useSyncExternalStore`, événement custom + `storage`).
+  Tant que le monument n'est pas possédé (`unlocked === false`), la carte reste en nuit et toute
+  écriture est ignorée. `MonumentModeToggle` : variante `overlay` (bouton soleil/lune 44 px en
+  surimpression sur les cartes possédées de la grille `/patrimoine`, frère du bouton d'ouverture)
+  et variante inline (`<fieldset>` « Affichage » Nuit/Jour dans le dialogue et la fiche
+  `/card/:id`) ; état verrouillé désactivé avec phrase « Le mode jour se débloque avec ce
+  monument. ». Textes français dans `PATRIMOINE.mode`.
+- **Rendu et transition.** `MonumentEngraving` accepte `tone="night" | "day"` ; `MonumentCard`
+  rend deux couches SVG superposées pour un monument débloqué (nuit dessous, jour au-dessus en
+  `opacity: 0`), fond enchaîné sur ~700 ms `var(--ease-cabinet)` avec léger `scale(1.025 → 1)`,
+  voiles nuit/jour en fondu 600 ms, thème clair de la carte (`[data-monument-mode="day"]` :
+  champ intérieur vélin/brume, textes encre, accents laiton/verdigris) en conservant le carton
+  extérieur verdigris et l'écusson M. `prefers-reduced-motion: reduce` supprime transitions et
+  scale. `DESIGN_SYSTEM.md` §4/§7.8/§8.22 complétés.
+- **Validation.** Typecheck, lint (avertissements `noConsole` préexistants et
+  `noDescendingSpecificity` CSS monument), build verts ; E2E ciblées `patrimoine` +
+  `design-system` : 18/18 passés (verrouillage/désactivation, overlay, bascule, persistance
+  après rechargement, durées de transition, budget ≤ 18 nœuds conservé) ; captures jour
+  desktop/mobile/dialogue inspectées sur les 24 scènes. Gate complète verte en 130 s
+  (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep verts).
+
+## Révélation scénarisée à l'ouverture d'un carnet (2026-12-18)
+
+- **Composant.** `apps/web/src/components/patrimoine/monument-reveal.tsx` (`MonumentReveal`) :
+  portail `OverlayPortal`, overlay `z-[60]`, machine à états `sealed` (1 100 ms) → `opening`
+  (800 ms) → `revealed` (~820 ms de pose, total ~2,7 s). Carnet fermé verdigris/laiton avec
+  sceau de cire « M », anticipation (respiration + micro-tremblement fini, sceau qui pulse,
+  cartes fantômes), puis couverture 3D `rotateY`, sceau brisé, rayons, pages et scintillement
+  fini ; la `MonumentCard` détaillée du monument jaillit ensuite au centre avec halo, titre
+  « Nouveau monument obtenu », reste de fragments et bouton « Continuer » (focus automatique).
+  Échap/voile/« Passer l’animation » pendant le suspense sautent à l'état révélé ; après
+  révélation, Échap/voile/« Continuer » ferment. Focus mémorisé/restauré, scroll `body`
+  verrouillé, `aria-labelledby` + annonce `role="status"`, aucun son ajouté. Textes dans
+  `PATRIMOINE.reveal`.
+- **Intégration.** `routes/patrimoine.tsx` monte `MonumentReveal` dès le succès du tirage ; le
+  bandeau `role="status"` de succès n'est posé qu'à la fermeture par `handleRevealClose` ; la
+  grille et les queries sont déjà à jour derrière. Aucun changement API/DB.
+- **Mouvement et accessibilité.** Keyframes finies en `transform`/`opacity` uniquement, jetons
+  `@theme` exclusivement, `prefers-reduced-motion: reduce` démarre directement en `revealed` et
+  neutralise toutes les animations/transformations. `DESIGN_SYSTEM.md` §8.22 et §10.3 complétés.
+- **Validation.** Typecheck, lint (avertissements préexistants) et build verts ; E2E
+  `patrimoine.spec.ts` + `design-system.spec.ts` : **20/20 passed** (parcours principal avec
+  attente de `revealed`, saut par « Passer », scénario reduced motion, fermeture Échap ; budget
+  DOM inchangé) ; captures sealed/opening/revealed desktop + mobile vérifiées visuellement.
+  Gate complète : verte (1 321 specs / 0 échec, 2 perf, docs/biome/typecheck/madge/knip/semgrep).
+  Base dev : 5 fragments recrédités au compte de test `caca@gmail.com` après validation.
+
+## Story 3 du Patrimoine en motion design (2026-12-18)
+
+- **Livrables.** `stories-p1/03-le-patrimoine.mp4` (16 s, 1080 × 1920, 30 i/s, H.264 High
+  yuv420p bt709 + AAC stéréo 48 kHz silencieux, 480 frames) et visuel final statique
+  `03-le-patrimoine-collecte.png` / `.jpg` (export t = 15,5 s) ; anciens
+  `03-le-patrimoine.jpg/.png` supprimés et story 3 retirée de `STORIES` dans `render.cjs`
+  (`stories.html` conservé comme archive).
+- **Scène.** `stories-p1/src/patrimoine-motion.html` (scène autonome 1080 × 1920, polices
+  locales, jetons exacts du jeu + `--color-jour-*`) : 0–4,4 s suspense du carnet (couverture
+  verdigris, sceau cire « M », cartes fantômes, respiration, tremblement croissant, barre de
+  lumière), 4,4–5,8 s ouverture (sceau brisé, flash, rayons, `rotateY -112°`, pages), 5,2–7 s
+  révélation de la carte Monument détaillée Château de Chambord nuit (SVG exact
+  `ChateauChambordArt`), 7–9,8 s bascule Nuit → Jour (pastille « Nuit / Jour », SVG exact
+  `ChateauChambordDayArt`,
+  fonds/filets/textes interpolés, balayage chaud, légende), 10,5–16 s visuel collecte figé
+  (fiche vélin, 3 étapes, plaque « Ouvrez un carnet », bande sticker vide). `window.DURATION =
+  16`, `window.seek(t)` déterministe, aucune animation/transition CSS, `window.__ready` après
+  `document.fonts.ready`.
+- **Rendu et audit.** `render-motion.cjs` (CDP Chromium, 480 JPEG q95 dans `.frames`, export
+  PNG/JPG q93 à t = 15,5 s) et `render-motion.sh` (Playwright + ffmpeg en Docker, `--network
+  none`, sans module npm) ; audit sur la frame finale (dimensions, débordement, polices, boîtes
+  x 64–1016 / y 280–1580, bande 1420–1560 vide, CTA bas 1400, figé de 10,6 à 15,5 s, aucune
+  erreur JS) réussi ; `ffprobe` : h264 High 1080 × 1920 yuv420p bt709, 30 i/s, 480 frames, AAC
+  48 kHz stéréo. Frames de contrôle t = 1,2 / 3,8 / 4,8 / 6,2 / 7,2 / 8,6 / 9,4 / 15,5
+  inspectées visuellement (carnet/cartes fantômes, ouverture, nuit, jour, visuel final).
+- **Docs.** `stories-p1/README.md` et note story 3 de `stories-p1.md` mises à jour. Non commité.

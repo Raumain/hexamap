@@ -3,9 +3,11 @@
 > **Contrat de données.**
 > Aucune table ni colonne ne doit être utilisée si elle n'est pas définie ici.
 > Si un besoin nécessite une nouvelle table/colonne : mettre à jour ce document **avant** d'écrire la migration.
-> Dernière mise à jour : 2026-12-15 (migration P0.5 `0037` : découverte sans compte,
-> `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés
-> `GUEST_DISCOVERY_*` ; migrations P0 `0032` à `0036` ; types Kysely dans `schema.ts`).
+> Dernière mise à jour : 2026-12-18 (migration `0044_monuments_collection` : monuments en
+> collection pure — `ref_monuments` sans `rarete`/`score_base`, `user_cards.rarity`/`score`
+> nullables pour `MONUMENT` ; migration P1.5a `0042_monuments` : `ref_monuments`,
+> `user_patrimoine`, `user_patrimoine_grants`, clés `MONUMENTS_*` ; migrations P1 `0038` à
+> `0041` ; types Kysely dans `schema.ts`).
 
 ---
 
@@ -62,6 +64,12 @@
 | `completion_rewards` | **Migrée** (2026-12-14) | `packages/db/migrations/0035_completion_rewards.ts` |
 | `referral_milestones` | **Migrée** (2026-12-14) | `packages/db/migrations/0036_referral_milestones.ts` |
 | Colonne `"user".isAnonymous`, `guest_discovery_state`, `guest_discovery_claims`, clés `GUEST_DISCOVERY_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0037_guest_discovery.ts` |
+| `geo_challenge_attempts`, `geo_duels`, clés `GEO_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0038_geo_challenges.ts` |
+| `circles`, `circle_members`, `circle_weekly_claims`, clés `CIRCLES_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0039_circles.ts` |
+| `market_auctions`, `market_bids`, clés `AUCTION_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0040_market_auctions.ts` |
+| `duplicate_melt_events`, clés `DUPLICATE_MELT_*` | **Migrée** (2026-12-15) | `packages/db/migrations/0041_duplicate_melt.ts` |
+| `ref_monuments`, `user_patrimoine`, `user_patrimoine_grants`, clés `MONUMENTS_*`, CHECK `user_cards.category` élargi à `MONUMENT`, trigger `ref_monuments_truncate_guard`, `orphan_user_cards()` étendu | **Migrée** (2026-12-15) | `packages/db/migrations/0042_monuments.ts` |
+| Monuments en collection pure : `ref_monuments` sans `rarete`/`score_base`, `user_cards.rarity`/`score` nullables pour `MONUMENT` et contraintes conditionnelles | **Migrée** (2026-12-18) | `packages/db/migrations/0044_monuments_collection.ts` |
 
 **Contrat** : le DDL de ce document est figé et fait foi, mais aucune migration ne l'a encore
 appliqué. Une table au statut **Contrat** ne doit pas être interrogée en runtime, même si son
@@ -216,6 +224,25 @@ un défaut silencieux dans le code) :
 | `GUEST_DISCOVERY_ENABLED` | boolean | `true` | Interrupteur de la découverte sans compte |
 | `GUEST_DISCOVERY_TICKETS` | number | `2` | Quota de tickets d'essai par compte invité |
 | `GUEST_DISCOVERY_TICKET_TTL_HOURS` | number | `24` | Durée de vie d'un ticket invité (heures) |
+| `GEO_CHALLENGES_ENABLED` | boolean | `true` | Interrupteur des défis du Cadastre et des duels |
+| `GEO_CHALLENGE_REWARD_PARTIAL_ECUS` | number | `5` | Écus du défi quotidien pour 2 bonnes réponses sur 3 |
+| `GEO_CHALLENGE_REWARD_FULL_ECUS` | number | `10` | Écus du défi quotidien pour 3 bonnes réponses sur 3 |
+| `GEO_DUEL_WIN_ECUS` | number | `10` | Écus versés au gagnant d'un duel (créateur ou adversaire) |
+| `GEO_DUEL_DAILY_LIMIT` | number | `3` | Défis ouverts créés au plus par joueur et par jour (Europe/Paris) |
+| `GEO_DUEL_TTL_HOURS` | number | `72` | Durée de vie d'un duel avant expiration (heures) |
+| `CIRCLES_ENABLED` | boolean | `true` | Interrupteur des cercles de cartographes |
+| `CIRCLE_WEEKLY_TARGET` | number | `50` | Références distinctes hebdomadaires visées par un cercle |
+| `CIRCLE_WEEKLY_REWARD_ECUS` | number | `10` | Écus réclamables par membre et par semaine à la cible |
+| `AUCTIONS_ENABLED` | boolean | `true` | Interrupteur des enchères encadrées |
+| `AUCTION_MAX_ACTIVE_PER_SELLER` | number | `3` | Enchères actives simultanées au plus par vendeur |
+| `AUCTION_MIN_DURATION_HOURS` | number | `1` | Durée minimale d'une enchère (heures) |
+| `AUCTION_MAX_DURATION_HOURS` | number | `48` | Durée maximale d'une enchère (heures) |
+| `AUCTION_ANTISNIPE_SECONDS` | number | `120` | Fenêtre de prolongation anti-snipe (secondes) |
+| `DUPLICATE_MELT_ENABLED` | boolean | `true` | Interrupteur de la fonte des doublons |
+| `DUPLICATE_MELT_DAILY_CAP` | number | `2` | Fontes autorisées au plus par joueur et par jour (Europe/Paris) |
+| `DUPLICATE_MELT_SIZE` | number | `10` | Exemplaires éligibles consommés par fonte |
+| `MONUMENTS_ENABLED` | boolean | `true` | Interrupteur du Patrimoine et des ouvertures de carnet |
+| `MONUMENTS_DRAW_FRAGMENTS` | number | `5` | Fragments de patrimoine consommés par ouverture de carnet |
 
 Les onze clés `PALMARES_*` sont **exigées au démarrage**, comme les sept précédentes : aucune n'a
 de défaut silencieux dans le code. Leurs montants vivent ici et non dans `packages/shared` — le
@@ -233,6 +260,11 @@ Les seize clés P0 suivantes (`DAILY_*`, `WELCOME_GIFT_*`, `WISHLIST_*`, `COMPLE
 `REFERRAL_MILESTONE_*`) sont semées par les migrations `0032` à `0036` et lues de la même façon
 stricte, sans défaut silencieux dans le code ; leur détail figure aux §4.17 à §4.21. Les trois
 clés `GUEST_DISCOVERY_*` sont semées par `0037` et lues par `readGuestDiscoveryConfig` (§4.22).
+Les six clés `GEO_*` sont semées par `0038` et lues par `readGeoChallengesConfig` (§4.23).
+Les trois clés `CIRCLES_*` sont semées par `0039` et lues par `readCirclesConfig` (§4.24).
+Les cinq clés `AUCTION*` sont semées par `0040` et lues par `readAuctionsConfig` (§4.25).
+Les trois clés `DUPLICATE_MELT_*` sont semées par `0041` et lues par `readDuplicateMeltConfig` (§4.26).
+Les deux clés `MONUMENTS_*` sont semées par `0042` et lues par `readMonumentsConfig` (§4.27).
 
 `ACHIEVEMENT_PAYOUTS_ENABLED` existe pour un seul scénario : une faille de farming découverte
 en production. Le passer à `false` doit arrêter les primes **sans** retirer les médailles déjà
@@ -244,12 +276,12 @@ obtenues ni toucher au grand-livre.
 create table user_cards (
   id uuid primary key default gen_random_uuid(),
   user_id text not null references "user" ("id") on delete cascade,
-  category text not null check (category in ('REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE')),
-  ref_code text not null,
-  rarity text not null check (
-    rarity in ('COMMUNE', 'INHABITUELLE', 'RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE')
+  category text not null check (
+    category in ('REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE', 'MONUMENT')
   ),
-  score integer not null check (score >= 0),
+  ref_code text not null,
+  rarity text,
+  score integer,
   acquired_at timestamptz not null default now(),
   source text not null default 'TICKET'
     check (source in ('TICKET', 'MARKET', 'REWARD', 'CRAFT')),
@@ -262,7 +294,9 @@ create index user_cards_owner_idx on user_cards (user_id, category);
 create index user_cards_ref_idx on user_cards (category, ref_code);
 ```
 
-`ref_code` contient : le code région, le code département, le code INSEE de la commune, ou l'identifiant `ref_odonymes.id` sérialisé en texte.
+`ref_code` contient : le code région, le code département, le code INSEE de la commune, l'identifiant `ref_odonymes.id` sérialisé en texte, ou le `code` de `ref_monuments` pour une carte `MONUMENT` (§4.27). La contrainte `CHECK user_cards_category_check` est élargie à `MONUMENT` par `0042_monuments` (remplacement idempotent : `drop constraint if exists` puis `add constraint`). `CATEGORY` partagé reste les quatre catégories de jeu : `MONUMENT` n'est ni tiré par un ticket, ni admis au Tableau, au Palmarès, à l'Atelier, au marché, au troc ou aux enchères (`packages/shared/src/display-category.ts`).
+
+`rarity` et `score` sont **nullables uniquement pour un monument** depuis `0044_monuments_collection` : les contraintes `user_cards_rarity_check` et `user_cards_score_check` imposent `MONUMENT ⇒ rarity IS NULL AND score IS NULL`, et pour les quatre catégories de jeu `rarity IN ('COMMUNE', 'INHABITUELLE', 'RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE')`, `score IS NOT NULL AND score >= 0`. Les cartes de jeu gardent donc exactement leur contrat historique ; un monument est une collection pure, sans rareté ni score.
 
 `score` est figé à l'insertion. Pour une COMMUNE ou une RUE **rénovée** (panneau RENOVATION, rareté élevée d'un palier), il vaut `score_base + différentiel du barème d'édition` — `renovationBonus` de `packages/shared/src/scoring.ts`, sans plafond (`.docs/01-architecture.md` §2.4). Pour une REGION ou un DEPARTEMENT, il vaut `EDITION_SCORE[palier]` (plus le bonus de population d'un département) : leur édition porte déjà le score, la rénovation n'ajoute donc aucun différentiel.
 
@@ -423,6 +457,9 @@ create index currency_ledger_user_idx on currency_ledger (user_id, created_at de
 | `PALMARES_THEME:<YYYY-Www>` | prime hebdomadaire du thème du Palmarès, une par joueur et par semaine | positif |
 | `REFERRAL:<referred_user_id>` | prime de parrainage (phase 47), une seule fois par filleul qualifié | positif |
 | `SECRET` | prime d'un succès secret (tâche Easter eggs), valeur neutre qui ne nomme jamais la clé | positif |
+| `AUCTION_BID:<auction_id>:<bid_id>` | mise débitée à l'enchérisseur, retenue jusqu'à la relance ou le règlement | négatif |
+| `AUCTION_REFUND:<auction_id>:<bid_id>` | remboursement de la mise précédente à son auteur | positif |
+| `AUCTION_SALE:<auction_id>` | prix final versé au vendeur d'une enchère réglée | positif |
 
 `provider_ref` est, **pour les deux motifs**, l'identifiant de session Checkout Stripe
 (`session.id`) : le remboursement porte donc la même référence que le crédit, ce qui rend la
@@ -593,8 +630,8 @@ create index if not exists notifications_user_idx
 ```
 
 `kind` n'a **aucune contrainte `CHECK`** : la liste fermée est **validée dans le code**, pas en
-base, pour que la phase 40 émette `TRADE_*` sans migration. Dix valeurs existent, déclarées par
-`NOTIFICATION_KINDS` de `packages/shared/src/notifications.ts` :
+base, pour que la phase 40 émette `TRADE_*` sans migration. Dix-sept valeurs existent, déclarées
+par `NOTIFICATION_KINDS` de `packages/shared/src/notifications.ts` :
 
 | `kind` | Émis par | Référence de `dedupe_key` |
 | :--- | :--- | :--- |
@@ -608,6 +645,9 @@ base, pour que la phase 40 émette `TRADE_*` sans migration. Dix valeurs existen
 | `TRADE_DECLINED` | phase 40 | à définir par le troc |
 | `TRADE_EXPIRED` | phase 40 | à définir par le troc |
 | `REFERRAL_REWARDED` | phase 47 (`services/referral.ts`, qualification du filleul) | `referred_id` |
+| `AUCTION_WON` | phase 3 P1 (`services/auctions.ts`, règlement) | `auction:<id>:<user_id>` |
+| `AUCTION_SOLD` | phase 3 P1 (`services/auctions.ts`, règlement) | `auction:<id>:<user_id>` |
+| `DUEL_RECEIVED` | phase 1 P1 (`services/geo-challenges.ts`, `createDuel`) | `duel_id` |
 
 Les quatre `TRADE_*` sont **déclarés et rendus** par la phase 39, mais **émis** par la phase 40 :
 la salle les reconnaît dès aujourd'hui sans qu'une émission puisse exister avant que le troc ne
@@ -638,7 +678,9 @@ public, pseudo public, prix, libellé de médaille. Il ne porte **jamais** `grid
 Il identifie de quoi rebondir (lien vers `/players/:id` quand il porte un `playerId`). Un achat
 enrichit `MARKET_SOLD` et `MARKET_BOUGHT` de `cardName` (nom d'affichage résolu — absent plutôt que
 `null` quand le référentiel ne le résout pas) et de `rarity` ; `MARKET_SOLD` porte `buyerPseudo`,
-`MARKET_BOUGHT` porte `sellerPseudo`.
+`MARKET_BOUGHT` porte `sellerPseudo`. `DUEL_RECEIVED` (famille `SOCIAL`) porte
+`{ duelId, pseudo, playerId }` : le défi reçu se rattache ainsi à son duel et au joueur qui l'a
+lancé, sans révéler ses réponses.
 
 **Rétention.** 90 jours (`NOTIFICATION_RETENTION_MS` dans `packages/shared`). Le balayage se fait
 **à la lecture de la salle** (`GET /api/v1/notifications`), borné à l'utilisateur qui lit :
@@ -1457,6 +1499,457 @@ Clés `game_config` (lues par `readGuestDiscoveryConfig`, sans défaut silencieu
 
 ---
 
+### 4.23 Défis du Cadastre et duels asynchrones (migration `0038`)
+
+> **Statut : Migrée (2026-12-15).** `0038_geo_challenges` applique ce DDL et sème les six clés
+> `GEO_*`. Son `up` est rejouable (`create table if not exists`, `create index if not exists`,
+> `on conflict (key) do nothing`). `0043_p1_schema_catchup` (`up` idempotent, `down` sans effet)
+> répare les bases où `0038` avait été enregistrée avant l'ajout de `challenger_answers` et
+> `opponent_answers` : elle rejoue le même `alter table … add column if not exists`.
+
+```sql
+create table if not exists geo_challenge_attempts (
+  user_id text not null references "user" ("id") on delete cascade,
+  challenge_date date not null,
+  score smallint not null check (score between 0 and 3),
+  reward_ecus integer not null default 0,
+  completed_at timestamptz not null default now(),
+  primary key (user_id, challenge_date)
+);
+
+create table if not exists geo_duels (
+  id bigserial primary key,
+  challenger_id text not null references "user" ("id") on delete cascade,
+  opponent_id text not null references "user" ("id") on delete cascade,
+  seed text not null,
+  status text not null check (status in ('PENDING', 'COMPLETED', 'DECLINED', 'EXPIRED')),
+  challenger_score smallint not null check (challenger_score between 0 and 3),
+  opponent_score smallint null check (opponent_score between 0 and 3),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  responded_at timestamptz null,
+  completed_at timestamptz null,
+  challenger_answers jsonb not null default '[]'::jsonb,
+  opponent_answers jsonb null,
+  constraint geo_duels_distinct_users check (challenger_id <> opponent_id)
+);
+
+alter table if exists geo_duels
+  add column if not exists challenger_answers jsonb not null default '[]'::jsonb,
+  add column if not exists opponent_answers jsonb null;
+
+create index if not exists geo_duels_opponent_idx
+  on geo_duels (opponent_id, status);
+
+create index if not exists geo_duels_challenger_idx
+  on geo_duels (challenger_id, created_at);
+```
+
+Clés `game_config` (lues par `readGeoChallengesConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `GEO_CHALLENGES_ENABLED` | boolean | `true` | Interrupteur des défis et des duels |
+| `GEO_CHALLENGE_REWARD_PARTIAL_ECUS` | number | `5` | Écus du défi quotidien pour 2/3 |
+| `GEO_CHALLENGE_REWARD_FULL_ECUS` | number | `10` | Écus du défi quotidien pour 3/3 |
+| `GEO_DUEL_WIN_ECUS` | number | `10` | Écus du vainqueur d'un duel |
+| `GEO_DUEL_DAILY_LIMIT` | number | `3` | Défis ouverts créés au plus par jour (Europe/Paris) |
+| `GEO_DUEL_TTL_HOURS` | number | `72` | Durée de vie d'un duel (heures) |
+
+- **Défi du jour.** Les trois questions (`DEPARTEMENT`, `POPULATION`, `COMPARE`) sont tirées
+  de façon déterministe par `createQuestionSet(seed, pool)` depuis `ref_communes` (communes de
+  population positive) ; le seed du jour est la date civile `AAAA-MM-JJ` à Europe/Paris. La
+  réponse publique ne porte jamais la bonne option. Un seul essai par joueur et par jour grâce à
+  la clé primaire `(user_id, challenge_date)` et au verrou `"user" FOR UPDATE`. Barème : 0 écu
+  pour 0 ou 1 bonne réponse, `GEO_CHALLENGE_REWARD_PARTIAL_ECUS` pour 2/3,
+  `GEO_CHALLENGE_REWARD_FULL_ECUS` pour 3/3. Crédit `currency_ledger.reason =
+  'GEO_CHALLENGE:<AAAA-MM-JJ>'`, idempotent. Rejeu : `409 CHALLENGE_ALREADY_PLAYED` ; réponses
+  invalides : `422 CHALLENGE_INVALID_ANSWER`.
+- **Duels asynchrones.** `createDuel` exige une amitié `ACCEPTED` non bloquée
+  (`403 FRIEND_REQUIRED`), refuse soi-même (`409 DUEL_SELF`) et plafonne à
+  `GEO_DUEL_DAILY_LIMIT` défis `PENDING` créés le même jour à Europe/Paris
+  (`409 DUEL_DAILY_LIMIT`). Le seed est un UUID stocké ; les deux joueurs reçoivent les mêmes
+  questions. `POST /duels/:id/play` est réservé à l'adversaire (`403 DUEL_NOT_OPPONENT`) d'un
+  duel `PENDING` ; le duel passe `COMPLETED` une seule fois (`409 DUEL_ALREADY_PLAYED`). Le
+  vainqueur réel — l'adversaire si `outcome = 'WIN'`, le créateur si `outcome = 'LOSS'` — reçoit
+  `GEO_DUEL_WIN_ECUS` avec `currency_ledger.reason = 'GEO_DUEL_WIN:<id>'`, crédit idempotent
+  (une seule ligne par duel) ; l'égalité ne verse rien. La réponse de l'adversaire appelant
+  garde `rewardEcus` = son gain propre : `0` s'il perd ou fait égalité, `GEO_DUEL_WIN_ECUS` s'il
+  gagne. `POST /duels/:id/decline` passe `DECLINED` (adversaire seulement).
+  `expireDueDuels` bascule les duels `PENDING` échus en `EXPIRED` en tête des opérations ;
+  toute tentative sur un duel expiré ou refusé répond `409 DUEL_EXPIRED`. Un tiers qui lit un
+  duel reçoit `403 DUEL_NOT_PARTICIPANT` ; `GET /duels/:id` n'expose les questions qu'à
+  l'adversaire d'un duel encore `PENDING`. Duel inconnu : `404 DUEL_NOT_FOUND`.
+- **Réponses et correction.** `challenger_answers` et `opponent_answers` stockent les réponses
+  validées, normalisées en `[{ questionId, optionId }, …]` dans l'ordre des questions ;
+  `opponent_answers` reste `NULL` tant que l'adversaire n'a pas joué. La lecture relit ces
+  colonnes jsonb avec validation tolérante (`[]`/`null` si format inattendu). Le détail
+  `review = { questions, correctAnswers, challengerAnswers, opponentAnswers }` accompagne
+  `POST /duels` (201 `{ duel, review }`), `POST /duels/:id/play` et `GET /duels/:id`. Le créateur
+  voit toujours sa correction (il a déjà répondu) ; l'adversaire ne reçoit `review: null` que tant
+  que le duel est `PENDING` et obtient la correction complète une fois `COMPLETED`, `DECLINED` ou
+  `EXPIRED`. `questions` de la réponse reste réservé à l'adversaire d'un duel `PENDING` ;
+  `correctAnswers` n'est jamais exposé avant que le lecteur ait répondu. La création émet pour
+  l'adversaire une notification `DUEL_RECEIVED` (`dedupe_key = 'DUEL_RECEIVED:<duel_id>'`,
+  `payload = { duelId, pseudo, playerId }`), idempotente par l'index unique de `notifications` et
+  jamais émise pour un invité.
+- **Désactivation.** `GET /daily` rend `{ enabled: false, day, questions: [], played: false,
+  result: null }`, `GET /duels` rend `{ enabled: false, duels: [] }`, et tous les `POST`
+  répondent `503 GEO_CHALLENGES_DISABLED` sans aucune écriture.
+
+---
+
+### 4.24 Cercles de cartographes (migration `0039`)
+
+> **Statut : Migrée (2026-12-15).** `0039_circles` applique ce DDL et sème les trois clés
+> `CIRCLES_*`. Son `up` est rejouable (`create table if not exists`, ajout conditionnel de
+> `tier`, remplacement conditionnel de la clé primaire, `on conflict (key) do nothing`) et son
+> `down` symétrique ; les bases où l'ancienne version de `0039` était déjà appliquée reçoivent
+> la colonne `tier`, la contrainte `circle_weekly_claims_tier_check` et la clé primaire composite
+> par `0043_p1_schema_catchup` (`up` idempotent, `down` sans effet), qui rejoue les mêmes blocs.
+
+```sql
+create table if not exists circles (
+  id bigserial primary key,
+  name text not null check (char_length(name) between 3 and 30),
+  emblem text not null check (char_length(emblem) between 1 and 8),
+  invite_code text not null unique,
+  owner_id text not null references "user" ("id") on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists circle_members (
+  circle_id bigint not null references circles (id) on delete cascade,
+  user_id text not null unique references "user" ("id") on delete cascade,
+  role text not null check (role in ('OWNER', 'MEMBER')),
+  joined_at timestamptz not null default now(),
+  primary key (circle_id, user_id)
+);
+
+create table if not exists circle_weekly_claims (
+  circle_id bigint not null references circles (id) on delete cascade,
+  week_start date not null,
+  user_id text not null references "user" ("id") on delete cascade,
+  tier text not null default 'ECLAIREUR' check (tier in ('ECLAIREUR', 'EXPLORATEUR', 'MAITRE')),
+  claimed_at timestamptz not null default now(),
+  primary key (circle_id, week_start, user_id, tier)
+);
+```
+
+Clés `game_config` (lues par `readCirclesConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `CIRCLES_ENABLED` | boolean | `true` | Interrupteur des cercles |
+| `CIRCLE_WEEKLY_TARGET` | number | `50` | Clé legacy informative, ne pilote plus les paliers |
+| `CIRCLE_WEEKLY_REWARD_ECUS` | number | `10` | Clé legacy informative, ne pilote plus les récompenses |
+
+Les seuils et récompenses vivent dans `CIRCLE_WEEKLY_TIERS` (`packages/shared/src/circles.ts`) :
+palier `ECLAIREUR` (Éclaireurs) 150 cartes différentes, 3 Épiques, 0 Légendaire, 0 Mythique,
+10 écus ; `EXPLORATEUR` (Explorateurs) 300 cartes différentes, 8 Épiques, 1 Légendaire, 0
+Mythique, 20 écus ; `MAITRE` (Maîtres cartographes) 500 cartes différentes, 15 Épiques, 3
+Légendaires, 1 Mythique, 30 écus. `CIRCLE_WEEKLY_TARGET = 500` et
+`CIRCLE_WEEKLY_REWARD_ECUS = 10` restent exportés pour compatibilité (dernier palier, premier
+palier).
+
+- **Capacité et appartenance.** Un joueur n'appartient qu'à un seul cercle (`circle_members.user_id`
+  unique) ; la capacité est bornée à `CIRCLE_MAX_MEMBERS = 10` (constante partagée) et vérifiée
+  sous verrou `FOR UPDATE` du cercle (`409 CIRCLE_FULL`). Code d'invitation de 6 caractères sur
+  l'alphabet non ambigu `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, unique, généré avec réessai en cas de
+  collision. Le onzième membre est refusé ; un joueur déjà membre reçoit `409
+  CIRCLE_ALREADY_MEMBER` ; un code inconnu `404 CIRCLE_CODE_NOT_FOUND`.
+- **Nom et emblème.** `validateCircleName` normalise les espaces (3 à 30 caractères, `422
+  CIRCLE_INVALID_NAME`), `validateCircleEmblem` borne les graphèmes (1 à 8, `422
+  CIRCLE_INVALID_EMBLEM`).
+- **Progression hebdomadaire.** La semaine commence le **lundi 00:00 Europe/Paris**
+  (`weekStartParis`) et se termine le lundi suivant exclu. La borne `timestamptz` est calculée par
+  PostgreSQL (`(${week_start}::date::timestamp at time zone 'Europe/Paris')`), donc juste aux
+  changements d'heure. `distinctCards` compte les cartes **différentes** `(category, ref_code)`
+  des `user_cards` de tous les membres acquises `>=` cette borne (`acquired_at`), **hors
+  `MONUMENT`**. `rarityCounts` (`{ epiques, legendaires, mythiques }`) compte chaque exemplaire
+  acquis dans la semaine pour la rareté exacte `EPIQUE`, `LEGENDAIRE` ou `MYTHIQUE`, doublons
+  inclus, hors `MONUMENT`. Un palier est atteint quand tous ses seuils de cartes différentes et de
+  rareté sont satisfaits.
+- **Départ et transfert.** Le propriétaire qui quitte un cercle non vide transmet la propriété au
+  membre restant le plus ancien `(joined_at, user_id)` (rôle `OWNER` et `circles.owner_id`) ; un
+  cercle vide est supprimé en cascade. `404 CIRCLE_NOT_FOUND` sans appartenance.
+- **Réclamation.** `POST /weekly/claim` accepte un corps optionnel
+  `{ tierId?: 'ECLAIREUR' | 'EXPLORATEUR' | 'MAITRE', weekStart?: string }`. Sans `tierId`, il
+  réclame le premier palier atteint non réclamé ; un `tierId` inconnu répond `422
+  CIRCLE_TIER_UNKNOWN`, un palier non atteint `409 CIRCLE_GOAL_NOT_REACHED`, un palier déjà
+  réclamé `409 CIRCLE_REWARD_ALREADY_CLAIMED`. Chaque palier est unique par membre, semaine et
+  palier dans `circle_weekly_claims` (clé primaire `(circle_id, week_start, user_id, tier)`) et
+  crédite sa récompense au grand-livre avec
+  `currency_ledger.reason = 'CIRCLE_WEEKLY:<circle_id>:<week_start>:<tierId>'`. La réponse porte
+  `{ claimed: true, tierId, rewardEcus, balance }`. Une semaine autre que la semaine courante
+  (`weekStart` fourni) répond `409 CIRCLE_WEEK_NOT_ACTIVE`. `GET /me` expose dans `weekly`
+  `{ weekStart, distinctCards, rarityCounts, tiers: [{ id, label, distinctCards, epiques,
+  legendaires, mythiques, rewardEcus, reached, claimed, claimable }], target, claimable, claimed,
+  rewardEcus }` (`target` = 500, `claimable` = au moins un palier réclamable, `claimed` = tous les
+  paliers réclamés, `rewardEcus` = total des paliers, 60).
+- **Classement.** `GET /leaderboard` classe tous les cercles par cartes différentes
+  décroissantes, puis nombre de membres décroissant, puis identifiant croissant. Le rang 1..N est
+  global (calculé sur tous les cercles, pas seulement la page) ; pagination `limit` 1..50 et
+  `offset >= 0`. La réponse rend `{ enabled, circle, leaderboard }` où `circle` est le résumé
+  classé du cercle du lecteur (ou `null`) et `leaderboard` les entrées
+  `{ rank, id, name, emblem, members, distinctCards, rarityCounts, tiersReached, target }`.
+- **Désactivation.** `GET /me` rend `{ enabled: false, circle: null, leaderboardRank: null,
+  maxMembers: 10 }` ; `GET /leaderboard` rend `{ enabled: false, circle: null, leaderboard: [] }` ;
+  `POST /`, `/join`, `/leave`, `/weekly/claim` répondent `503 CIRCLES_DISABLED` sans écriture.
+- **Suppression de compte.** `DELETE /api/v1/account` transfère ou supprime les cercles possédés
+  avant la suppression Better Auth (même règle du plus ancien membre, sinon suppression du cercle),
+  sans orphelin. Une suppression SQL directe de `"user"` efface le cercle possédé par la cascade
+  `circles.owner_id`, puis membres et réclamations. Les invités sont refusés par la garde
+  `403 GUEST_REGISTRATION_REQUIRED` existante.
+
+### 4.25 Enchères encadrées (migration `0040`)
+
+> **Statut : Migrée (2026-12-15).** `0040_market_auctions` applique ce DDL et sème les cinq clés
+> `AUCTION*`. Son `up` est rejouable (`create table if not exists`, `create index if not exists`,
+> `on conflict (key) do nothing`) et son `down` symétrique.
+
+```sql
+create table if not exists market_auctions (
+  id bigserial primary key,
+  seller_id text not null references "user" ("id") on delete cascade,
+  user_card_id uuid not null references user_cards (id) on delete cascade,
+  start_price integer not null check (start_price >= 1),
+  min_increment integer not null check (min_increment >= 1),
+  current_price integer null,
+  current_bidder_id text null references "user" ("id") on delete set null,
+  current_bid_id bigint null,
+  status text not null check (status in ('OPEN', 'SOLD', 'CANCELLED', 'EXPIRED')),
+  ends_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  winner_id text null references "user" ("id") on delete set null,
+  final_price integer null,
+  settled_at timestamptz null
+);
+
+create table if not exists market_bids (
+  id bigserial primary key,
+  auction_id bigint not null references market_auctions (id) on delete cascade,
+  bidder_id text not null references "user" ("id") on delete cascade,
+  amount integer not null check (amount >= 1),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists market_bids_auction_idx on market_bids (auction_id, created_at);
+create index if not exists market_auctions_open_idx on market_auctions (status, ends_at);
+```
+
+Clés `game_config` (lues par `readAuctionsConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `AUCTIONS_ENABLED` | boolean | `true` | Interrupteur des enchères |
+| `AUCTION_MAX_ACTIVE_PER_SELLER` | number | `3` | Enchères actives simultanées au plus par vendeur |
+| `AUCTION_MIN_DURATION_HOURS` | number | `1` | Durée minimale (heures) |
+| `AUCTION_MAX_DURATION_HOURS` | number | `48` | Durée maximale (heures) |
+| `AUCTION_ANTISNIPE_SECONDS` | number | `120` | Prolongation anti-snipe (secondes) |
+
+- **Règles pures.** `packages/shared/src/auction.ts` porte `nextMinimumBid(startPrice,
+  currentPrice, minIncrement)` (première mise = `startPrice`, suivante = `currentPrice +
+  minIncrement`), `validateAuctionDuration(hours, config)` (entier dans les bornes),
+  `shouldExtendAuction(endsAt, now, antiSnipeSeconds)` (vrai si `0 < endsAt - now <=
+  antiSnipeSeconds`) et `auctionStatusLabel`.
+- **Protection du dernier exemplaire.** À la création, le vendeur doit posséder au moins deux
+  `user_cards` de la même référence `(category, ref_code)` — toutes raretés confondues ; sinon
+  `409 AUCTION_LAST_COPY_PROTECTED`. Une carte verrouillée répond `409 CARD_LOCKED`, une carte
+  déjà engagée (annonce ouverte, troc `PENDING`, tableau, autre enchère ouverte) répond `409
+  CARD_ALREADY_ENGAGED`. La création pose `user_cards.locked = true`, ce qui la protège du marché
+  à prix fixe, du troc et de l'Atelier sans modifier ces services. Le plafond d'enchères `OPEN`
+  par vendeur est `AUCTION_MAX_ACTIVE_PER_SELLER` (`409 AUCTION_LIMIT_REACHED`) ; une durée hors
+  bornes répond `422 AUCTION_INVALID_DURATION`.
+- **Séquestre des mises.** Chaque mise est débitée immédiatement (`currency_ledger.reason =
+  'AUCTION_BID:<auction_id>:<bid_id>'`, delta négatif) et la mise précédente est remboursée dans
+  la même transaction (`AUCTION_REFUND:<auction_id>:<prev_bid_id>`, delta positif). Un solde
+  insuffisant répond `409 INSUFFICIENT_FUNDS` sans aucune écriture. Les enchères et les
+  portefeuilles sont verrouillés (`FOR UPDATE`, utilisateurs par `ORDER BY id`) pour interdire
+  tout solde négatif et tout double traitement concurrent.
+- **Anti-snipe.** Une mise reçue alors qu'il reste au plus `AUCTION_ANTISNIPE_SECONDS` avant
+  `ends_at` repousse `ends_at` de exactement `AUCTION_ANTISNIPE_SECONDS` (jamais `now + 120`). Une
+  mise placée plus tôt ne modifie pas `ends_at`.
+- **Mise et annulation.** Mise sur soi-même : `409 AUCTION_SELF_BID` ; montant inférieur au minimum :
+  `409 AUCTION_BID_TOO_LOW` ; enchère fermée ou échue : `409 AUCTION_NOT_OPEN`. L'annulation
+  n'appartient qu'au vendeur (`403 NOT_AUCTION_OWNER`), seulement tant qu'aucune mise n'existe
+  (`409 AUCTION_HAS_BIDS`) ; elle passe `CANCELLED` et déverrouille la carte.
+- **Règlement idempotent.** `settleDueAuctions(exec, now)` traite les enchères `OPEN` dont
+  `ends_at <= now` sous `FOR UPDATE SKIP LOCKED`. Avec gagnant : `SOLD`, `winner_id`,
+  `final_price`, `settled_at`, carte transférée (`user_id = winner_id`, `locked = false`,
+  `source = 'MARKET'`), vendeur crédité (`AUCTION_SALE:<auction_id>`), notifications
+  `AUCTION_SOLD` au vendeur et `AUCTION_WON` au gagnant (`ref = 'auction:<id>:<user_id>'`),
+  `evaluateCadastre(trx, winnerId)` et `evaluateMecene(trx, sellerId, { rarity, price })`. Sans
+  mise : `EXPIRED`, carte déverrouillée, aucun mouvement. Un second passage ne change ni le
+  statut, ni les soldes, ni les notifications. Le planificateur périodique
+  `auction-scheduler.ts` tourne sous sa propre clé consultative (`2_147_483_045`), démarré et
+  arrêté par `index.ts` uniquement.
+- **Lecture et formes.** `GET /api/v1/market/auctions` rend `{ enabled, auctions: [...] }` avec
+  filtres facultatifs `rarity`, `category`, `limit`, `offset`, triées par `ends_at` croissant.
+  Chaque enchère porte `{ id, card: { category, refCode, rarity, score, nom }, seller: { id,
+  pseudo }, startPrice, minIncrement, currentPrice, currentBidderPseudo, bidCount, status,
+  endsAt, myBid, isSeller, isWinning }`. `myBid` est le montant de la **dernière mise du lecteur**
+  sur cette enchère (ou `null`) ; `isWinning` vaut `status === 'OPEN'` et
+  `current_bidder_id === lecteur`. `GET /mine` rend `{ enabled, selling, bidding, balance }`
+  (`selling` = enchères créées, tous statuts ; `bidding` = enchères où le lecteur a misé, avec
+  `myBid`). `GET /:id` rend `{ auction, bids }` avec les 20 dernières mises
+  `{ id, bidderPseudo, amount, createdAt, isViewer }`. Le règlement est déclenché paresseusement
+  en tête des lectures et écritures.
+- **Désactivation.** `GET /` rend `{ enabled: false, auctions: [] }` ; `GET /mine` rend
+  `{ enabled: false, selling: [], bidding: [], balance: 0 }` ; `GET /:id` et tous les `POST` /
+  `DELETE` répondent `503 AUCTIONS_DISABLED` sans aucune écriture. Les invités sont refusés par
+  la garde `403 GUEST_REGISTRATION_REQUIRED` existante.
+
+### 4.26 Fonte des doublons (migration `0041`)
+
+> **Statut : Migrée (2026-12-15).** `0041_duplicate_melt` applique ce DDL et sème les trois clés
+> `DUPLICATE_MELT_*`. Son `up` est rejouable (`create table if not exists`,
+> `create index if not exists`, `on conflict (key) do nothing`) et son `down` symétrique.
+
+```sql
+create table if not exists duplicate_melt_events (
+  id bigserial primary key,
+  user_id text not null references "user" (id) on delete cascade,
+  rarity text not null,
+  cards_consumed smallint not null check (cards_consumed between 1 and 50),
+  charges_granted smallint not null check (charges_granted >= 1),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists duplicate_melt_events_user_created_idx
+  on duplicate_melt_events (user_id, created_at);
+```
+
+Clés `game_config` (lues par `readDuplicateMeltConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `DUPLICATE_MELT_ENABLED` | boolean | `true` | Interrupteur de la fonte des doublons |
+| `DUPLICATE_MELT_DAILY_CAP` | number | `2` | Fontes autorisées au plus par joueur et par jour (Europe/Paris) |
+| `DUPLICATE_MELT_SIZE` | number | `10` | Exemplaires éligibles consommés par fonte |
+
+- **Règles pures.** `packages/shared/src/melt.ts` porte `MELT_SIZE = 10`,
+  `MELT_DAILY_CAP_DEFAULT = 2`, `MELT_RARITIES` (les six `RARITY`, dans l'ordre),
+  `isMeltRarity(value)`, `meltGroupKey`, `eligibleCounts(copiesByGroup)` et
+  `selectMeltCards(cards, size)`. Un groupe est `(category, ref_code, rarity)` ; éligibles =
+  somme des `max(0, copies - 1)` sur les exemplaires **libres** de chaque groupe.
+- **Exemplaires libres.** Sont exclus : `user_cards.locked`, une annonce `market_listings`
+  `OPEN`, un troc `trade_offers` `PENDING` (offert ou demandé), une enchère `market_auctions`
+  `OPEN`, un emplacement de `tableaux` sur les quatre colonnes, et la catégorie `MONUMENT`
+  (filtre préventif). Le premier exemplaire libre de chaque groupe, au sens de l'ordre
+  `(acquired_at, id)`, est protégé : il n'est jamais compté ni supprimé. Les exemplaires
+  éligibles sont triés globalement par `(acquired_at, id)` et les `DUPLICATE_MELT_SIZE` plus
+  anciens sont consommés.
+- **Fonte transactionnelle.** `meltDuplicates` verrouille `"user"` (`FOR UPDATE`), lit la
+  configuration stricte, refuse si désactivée (`503 DUPLICATE_MELT_DISABLED`), valide la rareté
+  (`422 MELT_INVALID_RARITY`), compte les événements du joueur dans la journée civile
+  `Europe/Paris` courante (`parisDayKey` + bornes `timestamptz` calculées par PostgreSQL) et
+  refuse au plafond (`409 MELT_DAILY_CAP`). Il verrouille ensuite les exemplaires libres de la
+  rareté (`SELECT … FOR UPDATE`), sélectionne les exemplaires à consommer, refuse s'il en manque
+  (`409 MELT_NOT_ENOUGH` avec `{ eligible, required }`), supprime les ids retenus
+  (`deleteFrom('user_cards')`), insère `duplicate_melt_events` (`cards_consumed = size`,
+  `charges_granted = 1`, `created_at = now`) et crédite une charge bonus via
+  `creditBonusCharges` (upsert de `user_scratch_charges` si la ligne manque). Il rend
+  `{ melted, rarity, chargesGranted, remainingEligible, remainingToday }`.
+- **Lecture et désactivation.** `GET /api/v1/atelier/melt` rend
+  `{ enabled, dailyCap, usedToday, remainingToday, rarities }` ; `rarities` liste les six
+  `RARITY` dans l'ordre, chacune `{ rarity, eligible, required, canMelt }` avec
+  `required = DUPLICATE_MELT_SIZE` et `canMelt = eligible >= required && remainingToday > 0`.
+  Si `DUPLICATE_MELT_ENABLED` est faux, `GET` rend
+  `{ enabled: false, dailyCap, usedToday: 0, remainingToday: 0, rarities: [] }` et `POST`
+  répond `503 DUPLICATE_MELT_DISABLED` sans écriture. Les invités sont refusés par la garde
+  `403 GUEST_REGISTRATION_REQUIRED` existante.
+
+### 4.27 Monuments / Patrimoine (migrations `0042` et `0044`)
+
+> **Statut : Migrée (2026-12-15, contrat collection pure depuis `0044` le 2026-12-18).**
+> `0042_monuments` applique ce DDL, élargit le `CHECK` de `user_cards.category` à `MONUMENT`,
+> étend `orphan_user_cards()` et protège `ref_monuments` d'un `TRUNCATE` cité. Son `up` est
+> rejouable (`create table if not exists`, `on conflict … do nothing`, `drop constraint if exists` /
+> `drop trigger if exists` avant recréation) et son `down` symétrique. `0044_monuments_collection`
+> retire `rarete` et `score_base` de `ref_monuments`, rend `user_cards.rarity`/`score` nullables
+> pour les seuls `MONUMENT` et remplace les contraintes de domaine par des contraintes
+> conditionnelles (voir §4.2). Numérotation : le plan nommait cette fiche §4.26, déjà pris par la
+> fonte des doublons (`0041`).
+
+```sql
+create table if not exists ref_monuments (
+  code text primary key,
+  nom text not null,
+  code_departement text not null,
+  code_region text not null,
+  description text not null,
+  edition text,
+  image_url text,
+  image_credit text,
+  available_from timestamptz,
+  available_to timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists user_patrimoine (
+  user_id text primary key references "user" ("id") on delete cascade,
+  fragments integer not null default 0 check (fragments >= 0),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists user_patrimoine_grants (
+  user_id text not null references "user" ("id") on delete cascade,
+  day date not null,
+  source text not null check (source in ('QUESTS', 'CHALLENGE')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, day, source)
+);
+```
+
+`0042_monuments` remplace aussi le `CHECK` `user_cards_source_check` (posé par `0018`) pour y
+ajouter la source `'BASE'` (`'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT' | 'BASE'`) : une carte de
+monument issue de l'ouverture d'un carnet porte `kind = 'BASE'` et `source = 'BASE'`. Le `down`
+restaure les quatre sources historiques.
+
+Clés `game_config` (lues par `readMonumentsConfig`, sans défaut silencieux) :
+
+| Clé | Type | Valeur | Rôle |
+| :--- | :--- | ---: | :--- |
+| `MONUMENTS_ENABLED` | boolean | `true` | Interrupteur du Patrimoine et des ouvertures de carnet |
+| `MONUMENTS_DRAW_FRAGMENTS` | number | `5` | Fragments de patrimoine consommés par ouverture de carnet |
+
+- **Semis.** `packages/db/src/seed/monuments.ts` porte exactement 24 monuments couvrant les 18
+  régions (métropole et cinq DROM), sans rareté ni score, `image_url` et `image_credit` nuls.
+  Quatre monuments portent `edition = 'Édition 2026'` avec `available_from = '2026-01-01T00:00:00Z'`
+  et `available_to = '2027-01-01T00:00:00Z'` : `tour-eiffel`, `basilique-fourviere` (quatrième
+  édition ajoutée pour tenir le critère des quatre éditions), `mont-saint-michel`, `pont-du-gard`.
+  La migration les insère avec `on conflict (code) do nothing`.
+- **Règles pures.** `packages/shared/src/monuments.ts` porte `isMonumentAvailable(monument, now)`
+  (bornes incluses, `null` = toujours actif), `PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'CHALLENGE']`,
+  `MONUMENTS_DRAW_FRAGMENTS_DEFAULT = 5` et `fragmentsAfterDraw(fragments, drawCost)`. Il ne porte
+  plus ni rareté ni barème de monument. Le type d'affichage `DisplayCategory = Category | 'MONUMENT'`
+  et le garde `isMonument` vivent dans `packages/shared/src/display-category.ts` ; `CATEGORY` reste
+  les quatre catégories de jeu.
+- **Intégrité (`0042`).** `orphan_user_cards()` reçoit la branche
+  `uc.category = 'MONUMENT'` comparée à `ref_monuments.code` (les quatre branches historiques,
+  comparateur numérique de rue compris, sont conservées mot pour mot). Le trigger
+  `ref_monuments_truncate_guard` réutilise `ref_truncate_guard('MONUMENT')` : un `TRUNCATE` de
+  `ref_monuments` cité par une carte lève `23503`. Aucune contrainte `CHECK` de catégorie d'une
+  autre table n'est relâchée : `ref_chroniques` garde ses trois types, le Tableau, le marché, le
+  troc, les enchères, l'Atelier et les souhaits restent sur les quatre catégories de jeu et
+  refusent `MONUMENT` par leur code métier.
+- **Service et routes livrés en 5a-2.** `apps/api/src/services/monuments.ts` porte
+  `getMonumentsState` (catalogue complet projeté même désactivé, fragments, coût), `grantPatrimoineFragment`
+  (insert idempotent `user_patrimoine_grants` puis incrément de `user_patrimoine`, branché sur les
+  quêtes complètes `QUESTS` et sur le défi du jour 3/3 `CHALLENGE`), `loadActiveMonuments` et
+  `drawMonument` (transaction, `FOR UPDATE`, fenêtre active, tirage uniforme, carte `MONUMENT`
+  `rarity = NULL`, `score = NULL`, `kind = 'BASE'`, `source = 'BASE'`). `apps/api/src/routes/monuments.ts`
+  expose `GET /monuments` et `POST /monuments/draw` sous le groupe protégé, sans `rarete` ni
+  `scoreBase` dans les schémas.
+- **Comportement refusé.** `drawCard` refuse `MONUMENT`
+  (`422 MONUMENT_NOT_DRAWABLE`), `POST /tableaux` le refuse par slot (`400 INVALID_CARD_SET`),
+  `POST /atelier/craft` (`409 MONUMENT_NOT_CRAFTABLE`), `POST /market/listings`,
+  `POST /trades`, `POST /market/auctions` (`409 MONUMENT_NOT_TRADEABLE`) ; la fonte exclut déjà
+  `MONUMENT` par filtre préventif.
+
+---
+
 ## 5. Schéma des référentiels (import Open Data)
 
 ```sql
@@ -1630,6 +2123,9 @@ $$;
   validation du code de région vit donc à la frontière que BUG-003 propose lui-même :
   `scripts/import` refuse un code hors des dix-huit codes officiels **avant** la première
   écriture (`REFERENCE_CODE_INVALID`), via `isFrenchRegionCode` de `packages/shared`.
+- **Extension `0042_monuments`.** La même fonction `orphan_user_cards()` est remplacée par
+  `0042` pour couvrir `ref_monuments.code` côté catégorie `MONUMENT`, et `ref_monuments` reçoit le
+  trigger `ref_monuments_truncate_guard` ; `0014` n'est pas modifiée (migration livrée immuable).
 - **Réimport non destructeur.** `bun run --cwd scripts/import start --merge` remplace le
   `TRUNCATE` par un upsert (`on conflict … do update set`) suivi de
   `pruneUnreferencedReferenceRows` (`packages/db/src/reference-integrity.ts`), qui supprime une

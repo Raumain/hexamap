@@ -2,6 +2,7 @@ import type { CardCategory, Database, Rarity, TradeStatus } from '@hexamap/db';
 import { assertTradeStatus, isOpenTrade, tradeExpiresAt } from '@hexamap/shared';
 import type { Transaction } from 'kysely';
 import { db } from '../db';
+import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import {
   type CardAssets,
@@ -55,13 +56,13 @@ interface TradeRow {
   offeredId: string;
   offeredCategory: CardCategory;
   offeredRefCode: string;
-  offeredRarity: Rarity;
-  offeredScore: number;
+  offeredRarity: Rarity | null;
+  offeredScore: number | null;
   requestedId: string;
   requestedCategory: CardCategory;
   requestedRefCode: string;
-  requestedRarity: Rarity;
-  requestedScore: number;
+  requestedRarity: Rarity | null;
+  requestedScore: number | null;
 }
 
 const OFFER_SELECT = [
@@ -154,8 +155,8 @@ async function toOffers(exec: Executor, rows: TradeRow[]): Promise<TradeOfferVie
         row.offeredId,
         row.offeredCategory,
         row.offeredRefCode,
-        row.offeredRarity,
-        row.offeredScore,
+        requireRarity(row.offeredRarity),
+        requireScore(row.offeredScore),
         noms,
         assets,
       ),
@@ -163,8 +164,8 @@ async function toOffers(exec: Executor, rows: TradeRow[]): Promise<TradeOfferVie
         row.requestedId,
         row.requestedCategory,
         row.requestedRefCode,
-        row.requestedRarity,
-        row.requestedScore,
+        requireRarity(row.requestedRarity),
+        requireScore(row.requestedScore),
         noms,
         assets,
       ),
@@ -308,7 +309,15 @@ export async function loadFriendTradeCards(
   const assets = await resolveCardAssets(exec, entries);
 
   const cards = rows.map((row) =>
-    toCard(row.id, row.category, row.ref_code, row.rarity, row.score, noms, assets),
+    toCard(
+      row.id,
+      row.category,
+      row.ref_code,
+      requireRarity(row.rarity),
+      requireScore(row.score),
+      noms,
+      assets,
+    ),
   );
   return { cards, total };
 }
@@ -390,6 +399,13 @@ export interface ProposeTradeInput {
   requestedCardId: string;
 }
 
+/** Un monument n'entre jamais dans un troc (§4.27). */
+function assertTradeableNotMonument(cards: ReadonlyArray<{ category: string }>): void {
+  if (cards.some((card) => card.category === 'MONUMENT')) {
+    throw new HttpError(409, 'MONUMENT_NOT_TRADEABLE', 'Un monument ne peut pas être échangé.');
+  }
+}
+
 /** Propose une carte contre une autre, sous verrou des deux cartes. */
 export async function proposeTrade(
   userId: string,
@@ -420,6 +436,7 @@ export async function proposeTrade(
       if (!offered || !requested) {
         throw new HttpError(404, 'CARD_NOT_FOUND', 'Carte introuvable.');
       }
+      assertTradeableNotMonument([offered, requested]);
       if (offered.user_id !== userId) {
         throw new HttpError(403, 'CARD_NOT_OWNED', 'Cette carte ne vous appartient pas.');
       }
@@ -605,8 +622,8 @@ export async function acceptTrade(userId: string, offerId: string): Promise<Trad
       .where('id', '=', requested.id)
       .execute();
 
-    await recordCardRarityQuest(trx, offer.receiver_id, offered.rarity);
-    await recordCardRarityQuest(trx, offer.proposer_id, requested.rarity);
+    await recordCardRarityQuest(trx, offer.receiver_id, requireRarity(offered.rarity));
+    await recordCardRarityQuest(trx, offer.proposer_id, requireRarity(requested.rarity));
 
     // Chaque partie acquiert une carte : les deux Cadastres se réévaluent.
     await evaluateCadastre(trx, offer.receiver_id);

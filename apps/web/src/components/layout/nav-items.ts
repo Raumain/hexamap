@@ -10,6 +10,9 @@ type SalonPath =
   | '/friends'
   | '/guichet'
   | '/quetes'
+  | '/defis'
+  | '/cercles'
+  | '/patrimoine'
   | '/souhaits'
   | '/market'
   | '/market/mine'
@@ -76,6 +79,26 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     label: 'Les Quêtes',
     short: 'Quêtes',
     glyph: 'M5 4h14v16H5zM8.5 9l1.5 1.5L13 8M15 9h1M8.5 15l1.5 1.5L13 14M15 15h1',
+  },
+  {
+    to: '/defis',
+    label: 'Les Défis',
+    short: 'Défis',
+    glyph:
+      'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
+  },
+  {
+    to: '/cercles',
+    label: 'Les Cercles',
+    short: 'Cercles',
+    glyph:
+      'M8.5 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6M15.5 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6M3 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5M12.5 15.4c1-.3 2-.4 3-.4 3 0 5.5 2 5.5 5',
+  },
+  {
+    to: '/patrimoine',
+    label: 'Le Patrimoine',
+    short: 'Patrimoine',
+    glyph: 'M4 21h16M6 21V10l6-5 6 5v11M9 21v-6h6v6M4 10h16',
   },
   {
     to: '/souhaits',
@@ -171,6 +194,9 @@ const SALON_TITLES: Record<string, string> = {
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
   '/quetes': 'Les Quêtes',
+  '/defis': 'Les Défis',
+  '/cercles': 'Les Cercles',
+  '/patrimoine': 'Le Patrimoine',
   '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',
   '/market/mine': 'Mes Offres',
@@ -179,7 +205,6 @@ const SALON_TITLES: Record<string, string> = {
   '/palmares': 'Le Palmarès',
   '/boutique': 'La Boutique',
   '/boutique/succes': 'La Boutique',
-  '/regles': 'Les règles du jeu',
   '/rarete': 'Les Raretés',
   '/mentions-legales': 'Mentions légales',
   '/confidentialite': 'Confidentialité',
@@ -211,7 +236,7 @@ export function isAccountPath(pathname: string): boolean {
   return pathname === ACCOUNT_NAV.to;
 }
 
-/** `/regles` est la page des règles : elle n'est pas une salle, mais un repère permanent. */
+/** `/` est la page des règles : elle n'est pas une salle, mais un repère permanent. */
 export function isRulesPath(pathname: string): boolean {
   return pathname === RULES_NAV.to;
 }

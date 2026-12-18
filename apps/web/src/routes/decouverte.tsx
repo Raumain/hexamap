@@ -513,7 +513,15 @@ function CardsList({
   if (error) {
     return <FormError message={DECOUVERTE.cardsError} />;
   }
-  if (cards.length === 0) {
+  const gameCards = cards.filter(
+    (
+      card,
+    ): card is CollectionCard & {
+      rarity: NonNullable<CollectionCard['rarity']>;
+      score: number;
+    } => card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null,
+  );
+  if (gameCards.length === 0) {
     return (
       <p className="font-mono text-[11px] leading-relaxed text-vellum/55">
         {DECOUVERTE.emptyCards}
@@ -522,7 +530,7 @@ function CardsList({
   }
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
-      {cards.map((card) => (
+      {gameCards.map((card) => (
         <li key={card.id} className="flex flex-col gap-2">
           <Card
             type={card.category}

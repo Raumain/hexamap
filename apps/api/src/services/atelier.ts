@@ -7,12 +7,14 @@ import {
   currentWeekLabel,
   EDITION_SCORE,
   evaluateTableau,
+  isCraftableCategory,
   nextCraftRarity,
   RARITY,
   weekLabelAt,
 } from '@hexamap/shared';
 import type { Transaction } from 'kysely';
 import { db } from '../db';
+import { requireGameCardFields, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
 import { settleWeek } from './palmares-settlement';
@@ -258,6 +260,7 @@ export async function listCraftGroups(userId: string): Promise<CraftGroupsView> 
               or tb.commune_card_id = uc.id or tb.rue_card_id = uc.id) as tabled
       from user_cards uc
       where uc.user_id = ${userId}
+        and uc.category <> 'MONUMENT'
     )
     select category, ref_code, rarity,
       (count(*))::int as total,
@@ -406,7 +409,7 @@ async function lockCraftCopies(trx: Exec, userId: string, input: CraftInput): Pr
       `Il faut ${CRAFT_THRESHOLD} exemplaires identiques pour fondre une carte.`,
     );
   }
-  return copies;
+  return copies.map((copy) => ({ ...copy, score: requireScore(copy.score) }));
 }
 
 /**
@@ -496,12 +499,14 @@ async function loadTouchedCards(
   const cardRows: CardRow[] =
     touchedCardIds.length === 0
       ? []
-      : await trx
-          .selectFrom('user_cards')
-          .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
-          .where('id', 'in', touchedCardIds)
-          .where('user_id', '=', userId)
-          .execute();
+      : (
+          await trx
+            .selectFrom('user_cards')
+            .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+            .where('id', 'in', touchedCardIds)
+            .where('user_id', '=', userId)
+            .execute()
+        ).map(requireGameCardFields);
   return new Map(cardRows.map((row) => [row.id, row]));
 }
 
@@ -650,6 +655,14 @@ async function transferCrowns(
  * produire.
  */
 export async function craftCards(userId: string, input: CraftInput): Promise<CraftResult> {
+  if (!isCraftableCategory(input.category)) {
+    throw new HttpError(
+      409,
+      'MONUMENT_NOT_CRAFTABLE',
+      'Un monument ne peut pas être fondu à L’Atelier.',
+    );
+  }
+
   const target = nextCraftRarity(input.rarity);
   if (target === null) {
     throw new HttpError(
@@ -673,22 +686,24 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
     const touched = await lockTouchedTableaux(trx, userId, consumedIds);
     const cardsById = await loadTouchedCards(trx, userId, touched);
 
-    const created = await trx
-      .insertInto('user_cards')
-      .values({
-        user_id: userId,
-        category: input.category,
-        ref_code: input.refCode,
-        rarity: target,
-        score: craftedScore(
-          target,
-          consumed.map((copy) => copy.score),
-        ),
-        source: 'CRAFT',
-        kind: 'CRAFT',
-      })
-      .returningAll()
-      .executeTakeFirstOrThrow();
+    const created = requireGameCardFields(
+      await trx
+        .insertInto('user_cards')
+        .values({
+          user_id: userId,
+          category: input.category,
+          ref_code: input.refCode,
+          rarity: target,
+          score: craftedScore(
+            target,
+            consumed.map((copy) => copy.score),
+          ),
+          source: 'CRAFT',
+          kind: 'CRAFT',
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+    );
 
     await recordQuestEvent(trx, userId, 'CRAFT_CARDS');
     await recordCardRarityQuest(trx, userId, created.rarity);

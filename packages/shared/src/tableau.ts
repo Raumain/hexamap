@@ -1,3 +1,4 @@
+import type { DisplayCategory } from './display-category';
 import type { Category } from './rarity';
 import { alignmentMultiplier, type TableauScores, tableauScore } from './scoring';
 
@@ -26,9 +27,19 @@ export const TABLEAU_LINK_LABELS: Record<TableauLinkKey, string> = {
   'commune-rue': 'La rue existe dans la commune',
 };
 
-/** Un slot n'accepte que la catégorie de carte homonyme (GDD §3.C). */
-export function slotMatchesCategory(slot: TableauSlot, category: Category): boolean {
+/**
+ * Un slot n'accepte que la catégorie de carte homonyme (GDD §3.C).
+ *
+ * `MONUMENT` n'est jamais une catégorie de Tableau : la comparaison stricte le
+ * refuse pour les quatre emplacements.
+ */
+export function slotMatchesCategory(slot: TableauSlot, category: DisplayCategory): boolean {
   return slot === category;
+}
+
+/** Vrai si la catégorie peut figurer dans un Tableau (les quatre catégories de jeu). */
+export function isTableauCategory(category: DisplayCategory): category is Category {
+  return category !== 'MONUMENT';
 }
 
 /** Les deux emplacements que relie chaque lien géographique. */

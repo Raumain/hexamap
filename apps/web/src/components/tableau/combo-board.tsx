@@ -84,7 +84,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
         aria-haspopup="dialog"
         className="block w-full rounded-[2px] text-left focus-visible:outline-none"
       >
-        {card ? (
+        {card && card.rarity !== null && card.score !== null ? (
           <Card
             type={card.category}
             rarity={card.rarity}

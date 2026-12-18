@@ -7,6 +7,7 @@ import { RaritySeal } from '../components/ui/rarity-seal';
 import { DECOUVERTE } from '../content/decouverte';
 import { HOME_PAGE } from '../content/home';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
+import { RULES_HOME } from '../content/rules';
 import { useSessionState } from '../lib/session';
 
 export const Route = createFileRoute('/')({
@@ -431,6 +432,58 @@ function Cabinet() {
   );
 }
 
+function ReglesDesSalles() {
+  return (
+    <section
+      id="regles"
+      aria-labelledby="regles-title"
+      className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20"
+    >
+      <p className="salon-eyebrow">{RULES_HOME.eyebrow}</p>
+      <h2
+        id="regles-title"
+        className="mt-3 font-display text-3xl font-semibold text-vellum md:text-4xl"
+      >
+        {RULES_HOME.title}
+      </h2>
+      <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/65">
+        {RULES_HOME.subtitle}
+      </p>
+
+      <ul className="mt-8 grid gap-4 md:grid-cols-2">
+        {RULES_HOME.cards.map((card) => (
+          <li
+            key={card.key}
+            className="flex min-w-0 flex-col rounded-sheet border border-veil bg-cabinet-raised p-5"
+          >
+            <h3 className="font-display text-lg font-semibold text-vellum">{card.title}</h3>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-vellum/65">{card.body}</p>
+            <ul className="mt-3 space-y-2">
+              {card.points.map((point) => (
+                <li
+                  key={point}
+                  className="flex min-w-0 items-baseline gap-2.5 text-[13px] leading-relaxed text-vellum/70"
+                >
+                  <span aria-hidden="true" className="shrink-0 font-mono text-brass">
+                    ✓
+                  </span>
+                  <span className="min-w-0 break-words">{point}</span>
+                </li>
+              ))}
+            </ul>
+            <Link
+              to={card.to}
+              className="mt-4 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+            >
+              {card.linkLabel}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Metals() {
   return (
     <section className="gutter-safe mx-auto w-full max-w-6xl border-t border-veil/60 py-16 md:py-20">
@@ -532,6 +585,7 @@ function HomePage() {
         <Palmares />
         <Atelier />
         <Cabinet />
+        <ReglesDesSalles />
         <Metals />
       </main>
       <HomeFooter />

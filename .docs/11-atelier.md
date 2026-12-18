@@ -166,6 +166,24 @@ afficher la carte élevée — le versement, lui, est figé.
 reste `on delete set null`, et la vente ou le troc d'une carte posée dans un tableau n'est pas
 traité par cette révision (le score figé survit à la sortie de la carte, défaut connu).
 
+### 5.2 La fonte des doublons (P1.4)
+
+Une seconde fonte, distincte de la fusion 3 → 1 : **dix exemplaires libres d'une même rareté**
+donnent **une charge bonus** (`user_scratch_charges.bonus_charges`), sans carte produite et sans
+médaille ni écu. Le contingent éligible d'une rareté est la somme des `max(0, copies - 1)` par
+groupe `(category, ref_code, rarity)` : le **premier exemplaire libre** (le plus ancien
+`(acquired_at, id)`) de chaque groupe est protégé, même lorsqu'il n'y en a qu'un.
+
+Les exclusions sont plus larges que pour la fusion 3 → 1 : sont écartées les copies verrouillées
+(`locked`), en annonce `OPEN`, dans un troc `PENDING`, dans une enchère ouverte
+(`market_auctions.status = 'OPEN'`), posées dans un tableau (les quatre colonnes de `tableaux`) et
+la catégorie `MONUMENT`. Une fonte consomme les dix exemplaires éligibles les plus anciens, tous
+groupes confondus pour la rareté choisie, par `deleteFrom('user_cards')` après verrouillage
+`FOR UPDATE` ; elle journalise une ligne dans `duplicate_melt_events` et crédite une charge dans la
+même transaction. Le plafond est de **deux fontes par jour civil `Europe/Paris`**, lu sur ce
+journal ; une fonte refusée n'écrit rien. Codes stables : `MELT_NOT_ENOUGH` (409),
+`MELT_DAILY_CAP` (409), `MELT_INVALID_RARITY` (422), `DUPLICATE_MELT_DISABLED` (503).
+
 ## 6. L'API
 
 Une salle a besoin que le serveur tienne le registre : le client ne peut ni grouper une collection
@@ -287,6 +305,16 @@ d'usage.
 `aria-label="Fondue à l’Atelier"` sur la pastille, jamais sur l'article (qui porte déjà `title`
 pour le crédit du blason). La vérité sémantique reste le champ `source` de l'API.
 
+### 8.1 Les événements de la fonte des doublons
+
+La fonte des doublons ne produit **aucune carte** : elle ne porte donc ni `source = 'CRAFT'` ni
+sceau. Sa trace est la table `duplicate_melt_events` (`user_id`, `rarity`, `cards_consumed`,
+`charges_granted`, `created_at`, index `(user_id, created_at)`), qui sert à la fois de journal
+d'audit et de compteur du plafond quotidien dans la journée civile `Europe/Paris`. L'onglet
+« Fondre les doublons » de `/atelier` lit `GET /api/v1/atelier/melt` (état, compteurs par rareté,
+capacité du jour) et écrit par `POST /api/v1/atelier/melt` `{ rarity }` ; aucun autre écran ni
+aucune planche n'affiche la fonte.
+
 ## 9. Économie et risques acceptés
 
 1. **L'Atelier est la seule opération du jeu qui crée de la valeur.** Partout ailleurs (marché,
@@ -311,6 +339,15 @@ pour le crédit du blason). La vérité sémantique reste le champ `source` de l
    est figé avant la réécriture. Le prix est assumé — la liste historique d'une semaine déjà
    close peut montrer la carte élevée, jamais un versement différent. Une fonte reste une action
    rare et coûteuse (trois copies), ce qui borne la surface.
+6. **La fonte des doublons paie en charge bonus, jamais en carte ni en écus.** Dix exemplaires
+   éligibles d'une même rareté donnent `+1 charge` dans le seau où les charges bonus sont
+   consommées avant le seau normal, plafonné à **deux fontes par jour civil `Europe/Paris`**.
+   Le premier exemplaire libre de chaque groupe `(category, ref_code, rarity)` reste protégé, et
+   les copies verrouillées, en vente, en troc, aux enchères ou posées dans un tableau sont
+   ignorées — une fonte de doublons ne touche donc jamais au Palmarès ni à un engagement.
+   Aucune médaille (le catalogue reste verrouillé sur `PACK_6000`) et aucun écu ne sont versés.
+   La boucle d'arbitrage du §9.1 s'applique déjà : le gain est ici une charge, dont la valeur est
+   bornée par le coût de dix copies et par le cap quotidien ; à surveiller, pas à bloquer.
 
 ## 10. Ce qui n'est pas retenu
 
@@ -323,6 +360,10 @@ pour le crédit du blason). La vérité sémantique reste le champ `source` de l
 | Fonte différée (minuterie) | aucun ordonnanceur dans le runtime hors poussée |
 | Table d'audit `craft_events` | `source = 'CRAFT'` et `acquired_at` expliquent déjà la provenance |
 | Compteur de doublons sur Le Cadastre | seconde implémentation de la règle de groupe, ou requête de plus |
+| Tirage aléatoire, carte produite ou écus en sortie de la fonte des doublons | la charge bonus est un consommable borné (cap deux par jour) ; une carte ou de la monnaie rouvrirait la boucle d'arbitrage du §9.1 sans plafond naturel |
+| Consommer un exemplaire unique ou une copie engagée | le premier exemplaire libre de chaque groupe est protégé, et verrouillée/vente/troc/enchère/tableau sont exclus par la requête et ses index partiels |
+| Fonte sans journal ou compteur en mémoire | `duplicate_melt_events` porte à la fois l'audit et le plafond quotidien `Europe/Paris`, sérialisé par le verrou `"user"` |
+| Monuments admis à L'Atelier (fonte ou production) | un monument du Patrimoine n'est pas une catégorie de jeu : `POST /atelier/craft` répond `409 MONUMENT_NOT_CRAFTABLE` et la fonte filtre `category <> 'MONUMENT'` ; aucun monument n'est consommé ni produit |
 
 ## 11. Ce qui reste à surveiller
 

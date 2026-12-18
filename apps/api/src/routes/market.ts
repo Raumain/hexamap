@@ -1,6 +1,7 @@
 import type { CardCategory, MarketStatus, Rarity } from '@hexamap/db';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
@@ -24,6 +25,7 @@ const categorySchema = t.Union([
   t.Literal('DEPARTEMENT'),
   t.Literal('COMMUNE'),
   t.Literal('RUE'),
+  t.Literal('MONUMENT'),
 ]);
 
 const raritySchema = t.Union([
@@ -97,8 +99,8 @@ interface ListingRow {
   cardId: string;
   cardCategory: CardCategory;
   cardRefCode: string;
-  cardRarity: Rarity;
-  cardScore: number;
+  cardRarity: Rarity | null;
+  cardScore: number | null;
 }
 
 const LISTING_SELECT = [
@@ -145,8 +147,8 @@ function toListing(
       nom,
       blasonUrl: asset?.blasonUrl ?? null,
       blasonCredit: asset?.blasonCredit ?? null,
-      rarity: row.cardRarity,
-      score: row.cardScore,
+      rarity: requireRarity(row.cardRarity),
+      score: requireScore(row.cardScore),
       badge,
     },
   };
@@ -320,7 +322,7 @@ async function lockSoldCard(trx: Executor, listing: { user_card_id: string; sell
     throw new HttpError(409, 'CARD_OWNERSHIP_MISMATCH', "La carte n'appartient plus au vendeur.");
   }
 
-  return card;
+  return { ...card, rarity: requireRarity(card.rarity), score: requireScore(card.score) };
 }
 
 export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market' })
@@ -416,6 +418,14 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             throw new HttpError(404, 'CARD_NOT_FOUND', 'Carte introuvable.');
           }
 
+          if (card.category === 'MONUMENT') {
+            throw new HttpError(
+              409,
+              'MONUMENT_NOT_TRADEABLE',
+              'Un monument ne peut pas être mis en vente.',
+            );
+          }
+
           if (card.locked) {
             throw new HttpError(
               409,
@@ -467,7 +477,7 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             refCode: card.ref_code,
             price: body.price,
             cardName: noms.get(cardNomKey(card.category, card.ref_code)) ?? undefined,
-            rarity: card.rarity,
+            rarity: requireRarity(card.rarity),
           });
 
           return inserted.id;

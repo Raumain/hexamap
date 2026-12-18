@@ -467,10 +467,15 @@ async function resolveAttachPlan(db: Db, ident: string, now: Date): Promise<Atta
     .where('locked', '=', false)
     .execute();
 
+  type ScoredGameCard = (typeof cards)[number] & { rarity: Rarity; score: number };
+  const isScoredGameCard = (card: (typeof cards)[number]): card is ScoredGameCard =>
+    card.rarity !== null && card.score !== null;
+
   const best = (category: Category) =>
     cards
       .filter((card) => card.category === category)
-      .reduce<(typeof cards)[number] | null>(
+      .filter(isScoredGameCard)
+      .reduce<ScoredGameCard | null>(
         (top, card) => (top === null || card.score > top.score ? card : top),
         null,
       );

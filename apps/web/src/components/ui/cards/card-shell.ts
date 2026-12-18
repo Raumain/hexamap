@@ -1,13 +1,19 @@
 import type { PalmaresBadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/shared';
 import type { CSSProperties } from 'react';
-import { RARITY_THEME, type RarityTheme } from '../../../lib/rarity-theme';
+import {
+  MONUMENT_THEME,
+  type MonumentTheme,
+  type PlateTreatment,
+  RARITY_THEME,
+  type RarityTheme,
+} from '../../../lib/rarity-theme';
 
 /**
  * Source d'une carte, telle que la rend l'API (`user_cards.source`).
  * Type local : `@hexamap/shared` ne porte pas `CardSource`, et le web n'importe pas
  * `@hexamap/db`. Il ne sert qu'à poser `data-source` et à choisir la marque de fonte.
  */
-export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT';
+export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT' | 'BASE';
 
 /**
  * Le badge de concours d'une planche, tel que l'API le rend sur chaque carte.
@@ -23,8 +29,7 @@ export interface CardBadgeProp {
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
 
-export interface CardShellOptions {
-  rarity: Rarity;
+interface CardShellBaseOptions {
   locked?: boolean;
   decorative?: boolean;
   /** `plate` désigne la planche de musée : sa hauteur vient de son contenu, jamais d'un ratio. */
@@ -33,41 +38,46 @@ export interface CardShellOptions {
   source?: CardSource;
 }
 
+export type CardShellOptions =
+  | (CardShellBaseOptions & { rarity: Rarity; monument?: false })
+  | (CardShellBaseOptions & { rarity?: null; monument: true });
+
 export interface CardShellProps {
   className: string;
   style: CSSProperties & Record<'--plate-metal', string>;
   'aria-hidden'?: true;
   'data-source'?: CardSource;
   /**
-   * Traitement du métal (`etain` … `electrum`). Il pilote en CSS la silhouette
-   * du vélin, l'anneau frappé et la gravure de coin — sans un nœud de plus.
+   * Traitement du métal (`etain` … `electrum`, ou `monument` fixe). Il pilote en
+   * CSS la silhouette du vélin, l'anneau frappé et la gravure de coin — sans un
+   * nœud de plus.
    */
-  'data-treatment': RarityTheme['treatment'];
+  'data-treatment': PlateTreatment;
 }
 
 /**
- * Le carton de montage commun aux quatre planches (DESIGN_SYSTEM.md §7.1).
+ * Le carton de montage commun aux quatre planches et au monument
+ * (DESIGN_SYSTEM.md §7.1, §7.8).
  * La rareté est portée par l'épaisseur et la couleur du filet, jamais par un fond.
+ * Un monument reçoit un carton fixe en verdigris, sans palier.
  */
-export function cardShellProps({
-  rarity,
-  locked = false,
-  decorative = false,
-  ratio = 'card',
-  className = '',
-  source,
-}: CardShellOptions): CardShellProps {
-  const theme = RARITY_THEME[rarity];
+export function cardShellProps(options: CardShellOptions): CardShellProps {
+  const { locked = false, decorative = false, ratio = 'card', className = '', source } = options;
+  const theme: RarityTheme | MonumentTheme =
+    options.monument === true ? MONUMENT_THEME : RARITY_THEME[options.rarity];
 
   // Lueur par traitement : un halo de métal statique (aucun filtre) qui monte
   // d'un cran à chaque palier. La rareté se lit d'un coup d'œil, même à 56 px.
-  const haloByTreatment: Record<RarityTheme['treatment'], string> = {
+  // Le monument garde une lueur fixe, sans concourir avec la rampe de rareté.
+  const haloByTreatment: Record<PlateTreatment, string> = {
     etain: `0 0 0 1px ${theme.metal}22`,
     cuivre: `0 0 0 1px ${theme.metal}3a, 0 0 14px -8px ${theme.metal}66`,
     argent: `0 0 0 1px ${theme.metal}48, 0 0 16px -8px ${theme.metal}70`,
     email: `0 0 0 1px ${theme.metal}55, 0 0 20px -8px ${theme.metal}78`,
     or: `0 0 0 2px ${theme.metal}60, 0 0 24px -8px ${theme.metal}88`,
     electrum: `0 0 0 2px ${theme.metal}70, 0 0 28px -6px ${theme.metal}a6`,
+    monument:
+      '0 0 0 1px color-mix(in srgb, var(--color-verdigris) 28%, transparent), 0 0 14px -8px color-mix(in srgb, var(--color-verdigris) 55%, transparent)',
   };
   const halo = haloByTreatment[theme.treatment];
 

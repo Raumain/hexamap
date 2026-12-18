@@ -1,7 +1,20 @@
-import { CATEGORY, type Category, RARITY, type Rarity } from '@hexamap/shared';
+import {
+  CATEGORY,
+  type DisplayCategory,
+  MONUMENT_CATEGORY,
+  RARITY,
+  type Rarity,
+} from '@hexamap/shared';
+
+/**
+ * Le Cadastre filtre aussi les monuments du Patrimoine sans les introduire
+ * dans `CATEGORY` : les sélecteurs de Tableau, d'Atelier, de thème, de marché
+ * et d'enchères restent sur les quatre catégories de jeu.
+ */
+export const COLLECTION_CATEGORIES: readonly DisplayCategory[] = [...CATEGORY, MONUMENT_CATEGORY];
 
 export interface CollectionFilters {
-  categorie: Category[];
+  categorie: DisplayCategory[];
   rarete: Rarity[];
   q: string;
 }
@@ -14,8 +27,8 @@ export type CollectionSearchWire = {
 };
 
 export interface CollectionCardLike {
-  category: Category | string;
-  rarity: Rarity | string;
+  category: DisplayCategory | string;
+  rarity: Rarity | string | null;
   refCode: string;
   nom: string;
 }
@@ -58,7 +71,7 @@ export function normalizeSearchText(value: string): string {
 
 export function parseCollectionSearch(search: Record<string, unknown>): CollectionFilters {
   return {
-    categorie: domainValues(search.categorie, CATEGORY),
+    categorie: domainValues(search.categorie, COLLECTION_CATEGORIES),
     rarete: domainValues(search.rarete, RARITY),
     q: firstString(search.q)?.trim() ?? '',
   };
@@ -94,7 +107,10 @@ export function collectionCardMatches(
   card: CollectionCardLike,
   filters: CollectionFilters,
 ): boolean {
-  if (filters.categorie.length > 0 && !filters.categorie.includes(card.category as Category)) {
+  if (
+    filters.categorie.length > 0 &&
+    !filters.categorie.includes(card.category as DisplayCategory)
+  ) {
     return false;
   }
 

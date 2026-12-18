@@ -1,10 +1,10 @@
 import {
   CATEGORY,
-  type Category,
-  type ExemplaireGroup,
+  type DisplayCategory,
   groupExemplaires,
   RARITY,
   RARITY_LABELS,
+  type Rarity,
 } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -30,6 +30,7 @@ import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
+import { MonumentSeal } from '../components/ui/monument-seal';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
@@ -41,7 +42,7 @@ import {
   collectionTotalLabel,
   exemplairesCountLabel,
 } from '../content/collection';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
 import {
   type CollectionCard,
@@ -49,6 +50,7 @@ import {
   collectionQueryOptions,
 } from '../lib/collection';
 import {
+  COLLECTION_CATEGORIES,
   type CollectionFilters,
   type CollectionSearchWire,
   EMPTY_COLLECTION_FILTERS,
@@ -76,6 +78,67 @@ const features = tableFeatures({
 });
 
 type CollectionRow = CollectionCard & { exemplaireCount: number };
+
+interface CollectionGroup {
+  key: string;
+  representative: CollectionCard;
+  count: number;
+  rank: number;
+}
+
+type GameCollectionCard = CollectionCard & { rarity: Rarity; score: number };
+
+function isGameCollectionCard(card: CollectionCard): card is GameCollectionCard {
+  return card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null;
+}
+
+/**
+ * Regroupe les exemplaires de la collection. Les cartes de jeu passent par le
+ * regroupement partagé ; un monument, collection pure sans rareté ni score, est
+ * regroupé par son code, sans jamais fabriquer de palier.
+ */
+function groupCollectionCards(cards: readonly CollectionCard[]): CollectionGroup[] {
+  const firstIndex = new Map<string, number>();
+  cards.forEach((card, index) => {
+    const key =
+      card.category === 'MONUMENT'
+        ? `MONUMENT:${card.refCode}`
+        : `${card.category}:${card.refCode}:${card.rarity ?? ''}`;
+    if (!firstIndex.has(key)) firstIndex.set(key, index);
+  });
+
+  const gameGroups: CollectionGroup[] = groupExemplaires(cards.filter(isGameCollectionCard)).map(
+    (group) => ({
+      key: group.key,
+      representative: group.representative,
+      count: group.count,
+      rank: group.rank,
+    }),
+  );
+
+  const monumentGroups = new Map<string, CollectionGroup>();
+  for (const card of cards) {
+    if (card.category !== 'MONUMENT') continue;
+    const key = `MONUMENT:${card.refCode}`;
+    const existing = monumentGroups.get(key);
+    if (!existing) {
+      monumentGroups.set(key, { key, representative: card, count: 1, rank: 0 });
+      continue;
+    }
+    existing.count += 1;
+    if (card.acquiredAt > existing.representative.acquiredAt) existing.representative = card;
+  }
+
+  return [...gameGroups, ...monumentGroups.values()]
+    .sort((left, right) => (firstIndex.get(left.key) ?? 0) - (firstIndex.get(right.key) ?? 0))
+    .map((group, rank) => ({ ...group, rank }));
+}
+
+/** Une carte géographique peut ouvrir l'Atlas ; rue et monument n'ont pas de repère. */
+function atlasSearchOfCard(card: CollectionCard) {
+  if (card.category === 'RUE' || card.category === 'MONUMENT') return null;
+  return atlasSearchForCard({ category: card.category, refCode: card.refCode });
+}
 
 const columnHelper = createColumnHelper<typeof features, CollectionRow>();
 
@@ -107,10 +170,10 @@ const columns = columnHelper.columns([
                 className="w-[120px] shrink-0 md:w-[140px]"
               />
             </CardLink>
-            {card.category === 'RUE' ? null : (
+            {atlasSearchOfCard(card) === null ? null : (
               <Link
                 to="/atlas"
-                search={atlasSearchForCard(card)}
+                search={atlasSearchOfCard(card) ?? {}}
                 className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale md:block"
               >
                 {COLLECTION.atlasLink}
@@ -122,10 +185,15 @@ const columns = columnHelper.columns([
               {card.nom}
             </p>
             <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-              {CATEGORY_LABELS[card.category]} · {scoreFormatter.format(card.score)} pts
+              {categoryLabelOf(card.category)}
+              {card.score === null ? '' : ` · ${scoreFormatter.format(card.score)} pts`}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <RarityBadge rarity={card.rarity} />
+              {card.rarity === null ? (
+                <MonumentSeal size={20} />
+              ) : (
+                <RarityBadge rarity={card.rarity} />
+              )}
               {card.category === 'COMMUNE' ? (
                 <span className="font-mono text-[10px] tabular-nums text-vellum/60">
                   {codePostalLabel(card.codePostal)}
@@ -142,10 +210,10 @@ const columns = columnHelper.columns([
                   <LockedGlyph />
                 </span>
               ) : null}
-              {card.category === 'RUE' ? null : (
+              {atlasSearchOfCard(card) === null ? null : (
                 <Link
                   to="/atlas"
-                  search={atlasSearchForCard(card)}
+                  search={atlasSearchOfCard(card) ?? {}}
                   className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
                 >
                   {COLLECTION.atlasLink}
@@ -160,20 +228,27 @@ const columns = columnHelper.columns([
   columnHelper.accessor('category', {
     header: COLLECTION.columns.category,
     cell: (info) => (
-      <span className="text-[15px] text-vellum/75">{CATEGORY_LABELS[info.getValue()]}</span>
+      <span className="text-[15px] text-vellum/75">{categoryLabelOf(info.getValue())}</span>
     ),
   }),
   columnHelper.accessor('rarity', {
     header: COLLECTION.columns.rarity,
-    cell: (info) => <RarityBadge rarity={info.getValue()} />,
+    cell: (info) => {
+      const rarity = info.getValue();
+      if (rarity === null) return <MonumentSeal size={20} />;
+      return <RarityBadge rarity={rarity as Rarity} />;
+    },
   }),
   columnHelper.accessor('score', {
     header: COLLECTION.columns.score,
-    cell: (info) => (
-      <span className="font-mono tabular-nums text-brass">
-        {scoreFormatter.format(info.getValue())}
-      </span>
-    ),
+    cell: (info) => {
+      const score = info.getValue();
+      return (
+        <span className="font-mono tabular-nums text-brass">
+          {score === null ? '—' : scoreFormatter.format(score)}
+        </span>
+      );
+    },
   }),
   columnHelper.accessor((row) => row.codePostal ?? '', {
     id: 'codePostal',
@@ -313,7 +388,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
   const items = collectionQuery.data?.items ?? EMPTY_ITEMS;
   const total = collectionQuery.data?.total ?? 0;
   const visible = useMemo(() => filterCollectionCards(items, filters), [items, filters]);
-  const groups = useMemo(() => groupExemplaires(visible), [visible]);
+  const groups = useMemo(() => groupCollectionCards(visible), [visible]);
 
   const commitFilters = useCallback<CommitFilters>(
     (next, options) => {
@@ -490,7 +565,7 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
               >
                 {COLLECTION.allValues}
               </button>
-              {CATEGORY.map((categorie) => {
+              {COLLECTION_CATEGORIES.map((categorie) => {
                 const active = filters.categorie.includes(categorie);
                 return (
                   <button
@@ -499,13 +574,16 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
                     aria-pressed={active}
                     onClick={() =>
                       onCommit(
-                        { ...filters, categorie: toggled(filters.categorie, categorie, CATEGORY) },
+                        {
+                          ...filters,
+                          categorie: toggled(filters.categorie, categorie, COLLECTION_CATEGORIES),
+                        },
                         { replace: false },
                       )
                     }
                     className={`${chipClass} ${chipStateClass(active)}`}
                   >
-                    {CATEGORY_LABELS[categorie]}
+                    {categoryLabelOf(categorie)}
                   </button>
                 );
               })}
@@ -572,7 +650,7 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
 
 function CollectionCounters({ items }: { items: CollectionCard[] }) {
   const counts = useMemo(() => {
-    const byCategory = new Map<Category, number>();
+    const byCategory = new Map<DisplayCategory, number>();
     for (const item of items) {
       byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
     }
@@ -599,7 +677,7 @@ function CollectionCounters({ items }: { items: CollectionCard[] }) {
 }
 
 interface CollectionTableProps {
-  groups: ExemplaireGroup<CollectionCard>[];
+  groups: CollectionGroup[];
   total: number;
   isDesktop: boolean;
 }

@@ -1,10 +1,15 @@
-import type { Category, Rarity } from '@hexamap/shared';
-import { queryOptions } from '@tanstack/react-query';
+import type { DisplayCategory, Rarity } from '@hexamap/shared';
+import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { meltErrorText } from '../content/atelier';
 import { FALLBACK_MESSAGE } from '../content/messages';
 import { api } from './api';
-import { isApiErrorValue } from './tickets';
+import { chargesQueryKey } from './charges';
+import { collectionQueryKey } from './collection';
+import { sessionQueryKey } from './session';
+import { collectionStatsQueryKey, isApiErrorValue } from './tickets';
 
 export const atelierQueryKey = ['atelier', 'groups'] as const;
+const meltQueryKey = ['atelier', 'melt'] as const;
 
 const UNREACHABLE_MESSAGE = 'Le cabinet n’a pas répondu. Réessayez.';
 
@@ -54,7 +59,7 @@ export const atelierQueryOptions = queryOptions({
 });
 
 export interface CraftInput {
-  readonly category: Category;
+  readonly category: DisplayCategory;
   readonly refCode: string;
   readonly rarity: Rarity;
 }
@@ -76,4 +81,59 @@ export function atelierErrorMessage(error: unknown): string {
   if (error instanceof AtelierApiError) return error.message;
   if (error instanceof Error) return UNREACHABLE_MESSAGE;
   return FALLBACK_MESSAGE;
+}
+
+async function fetchMelt() {
+  const { data, error } = await api.api.v1.atelier.melt.get();
+  if (error) throwAtelierError(error);
+  if (data && typeof data === 'object' && 'enabled' in data && 'rarities' in data) {
+    return data;
+  }
+  throwAtelierError(data);
+}
+
+type MeltStateResult = NonNullable<Awaited<ReturnType<typeof fetchMelt>>>;
+export type MeltState = MeltStateResult;
+export type MeltRarityState = MeltState['rarities'][number];
+
+export const meltQueryOptions = queryOptions({
+  queryKey: meltQueryKey,
+  queryFn: fetchMelt,
+  staleTime: 10_000,
+  retry: false,
+});
+
+interface MeltInput {
+  readonly rarity: Rarity;
+}
+
+async function meltDuplicates(input: MeltInput) {
+  const { data, error } = await api.api.v1.atelier.melt.post(input);
+  if (error) throwAtelierError(error);
+  if (data && typeof data === 'object' && 'melted' in data && 'remainingEligible' in data) {
+    return data;
+  }
+  throwAtelierError(data);
+}
+
+/** Traduit les codes stables de la fonte en libellés français de `content/atelier`. */
+export function meltErrorMessage(error: unknown): string {
+  if (error instanceof AtelierApiError) return meltErrorText(error.code, error.message);
+  if (error instanceof Error) return UNREACHABLE_MESSAGE;
+  return FALLBACK_MESSAGE;
+}
+
+export function useMeltDuplicatesMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: meltDuplicates,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: meltQueryKey });
+      void queryClient.invalidateQueries({ queryKey: atelierQueryKey });
+      void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
+      void queryClient.invalidateQueries({ queryKey: collectionStatsQueryKey });
+      void queryClient.invalidateQueries({ queryKey: chargesQueryKey });
+      void queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+    },
+  });
 }

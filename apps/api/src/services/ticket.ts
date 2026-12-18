@@ -18,7 +18,8 @@ import { type Rng, shuffle } from './rng';
 import { evaluateCadastre } from './secrets';
 
 export interface TicketCardRef {
-  category: CardCategory;
+  /** Un ticket ne tire jamais de `MONUMENT`. */
+  category: Category;
   ref_code: string;
   rarity: Rarity;
 }
@@ -34,7 +35,7 @@ export type TicketCell =
 export type CellKind = TicketCell['kind'];
 
 export interface MaskedCard {
-  category: CardCategory;
+  category: Category;
   refCode: string;
   rarity: Rarity;
   score: number;
@@ -221,6 +222,26 @@ export function maskTicket(
   };
 }
 
+interface TicketCategoryRow {
+  id: string;
+  category: CardCategory;
+  ref_code: string;
+  rarity: Rarity | null;
+  score: number | null;
+}
+
+/** Garde d'une carte de ticket : `MONUMENT` n'est jamais une carte grattée. */
+function isTicketCategoryRow(row: TicketCategoryRow): row is Omit<
+  TicketCategoryRow,
+  'category' | 'rarity' | 'score'
+> & {
+  category: Category;
+  rarity: Rarity;
+  score: number;
+} {
+  return row.category !== 'MONUMENT' && row.rarity !== null && row.score !== null;
+}
+
 /** Charge un ticket masqué : seules les cases déjà révélées sont exposées. */
 export async function loadMaskedTicket(
   exec: Executor,
@@ -257,14 +278,16 @@ export async function loadMaskedTicket(
   const cardIds = reveals.map((r) => r.card_user_id).filter((id): id is string => id !== null);
   const cardsById = new Map<
     string,
-    { category: CardCategory; ref_code: string; rarity: Rarity; score: number }
+    { category: Category; ref_code: string; rarity: Rarity; score: number }
   >();
   if (cardIds.length > 0) {
-    const cardRows = await exec
-      .selectFrom('user_cards')
-      .select(['id', 'category', 'ref_code', 'rarity', 'score'])
-      .where('id', 'in', cardIds)
-      .execute();
+    const cardRows = (
+      await exec
+        .selectFrom('user_cards')
+        .select(['id', 'category', 'ref_code', 'rarity', 'score'])
+        .where('id', 'in', cardIds)
+        .execute()
+    ).filter(isTicketCategoryRow);
     for (const c of cardRows) {
       cardsById.set(c.id, {
         category: c.category,

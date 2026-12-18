@@ -1,6 +1,7 @@
 import type { BadgeKey, CardCategory, PalmaresPeriodKind } from '@hexamap/db';
 import {
   badgePeriodLabel,
+  type Category,
   type CommuneOdonymeRef,
   evaluateTableau,
   RARITY_LABELS,
@@ -9,6 +10,7 @@ import {
   type TableauGeography,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { requireScore } from '../lib/card-fields';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { blasonOf, type Executor } from './draw';
 import { secretTitle } from './secrets';
@@ -17,13 +19,14 @@ import { secretTitle } from './secrets';
 export type FriendState = 'SELF' | 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'FRIENDS' | null;
 
 export interface ProfileCompleteness {
-  category: CardCategory;
+  /** Les quatre catégories géographiques de la vitrine ; un monument n'entre pas dans la complétude. */
+  category: Category;
   owned: number;
   total: number;
 }
 
 export interface PlayerBestTableauSlot {
-  category: CardCategory;
+  category: Category;
   refCode: string;
   rarity: Rarity;
   score: number;
@@ -95,7 +98,12 @@ const EDITION_TOTALS: Record<'REGION' | 'DEPARTEMENT', number> = {
   DEPARTEMENT: 101,
 };
 
-const CARD_CATEGORIES: CardCategory[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
+/**
+ * La complétude de vitrine reste géographique : les quatre catégories de jeu.
+ * Les monuments sont comptés dans `cardsOwned` (toutes cartes confondues) mais
+ * n'ont ni total de référence ni case dans la vitrine.
+ */
+const CARD_CATEGORIES: Category[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
 
 /** L'ordre des planches de la vitrine : la position **est** la catégorie. */
 const TABLEAU_SLOT_CATEGORIES = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'] as const;
@@ -479,11 +487,13 @@ async function chargerCartesDesTableaux(
   const cards =
     cardIds.length === 0
       ? ([] as CardRow[])
-      : await exec
-          .selectFrom('user_cards')
-          .select(['id', 'category', 'ref_code', 'score'])
-          .where('id', 'in', cardIds)
-          .execute();
+      : (
+          await exec
+            .selectFrom('user_cards')
+            .select(['id', 'category', 'ref_code', 'score'])
+            .where('id', 'in', cardIds)
+            .execute()
+        ).map((card) => ({ ...card, score: requireScore(card.score) }));
   return new Map(cards.map((card) => [card.id, card] as const));
 }
 

@@ -26,11 +26,44 @@ export interface ReleaseNote {
   cta?: ReleaseNoteCta;
 }
 
-export const CURRENT_RELEASE_ID = '2026-12-15-p0';
+export const CURRENT_RELEASE_ID = '2026-12-15-p1';
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
+    date: '2026-12-15',
+    title: 'Le cabinet s’agrandit et se raconte',
+    intro:
+      'Défis, cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
+    items: [
+      {
+        title: 'Les Défis du Cadastre et les duels entre amis',
+        body: 'Chaque jour, trois questions sur les communes de France rapportent des écus. Défiez un ami en duel asynchrone : vous répondez d’abord, il joue les mêmes questions à son rythme.',
+      },
+      {
+        title: 'Les Cercles de cartographes',
+        body: 'Créez un cercle ou rejoignez jusqu’à dix cartographes avec un code. Les cartes distinctes trouvées ensemble font avancer un objectif hebdomadaire et une récompense à réclamer.',
+      },
+      {
+        title: 'Enchères et fonte des doublons',
+        body: 'Mettez une carte aux enchères : votre dernier exemplaire reste protégé et une mise de dernière minute prolonge la fin de l’enchère. À L’Atelier, dix doubles d’une même rareté se fondent en une charge bonus.',
+      },
+      {
+        title: 'Le Patrimoine',
+        body: 'Les quêtes du jour et le défi réussi 3/3 offrent des fragments : ouvrez un carnet pour découvrir 24 monuments et complétez votre collection personnelle du Patrimoine.',
+      },
+      {
+        title: 'Des révélations animées et un retour sonore optionnel',
+        body: 'Chaque carte révélée entre en scène selon sa rareté. Un son discret, éteint par défaut, peut accompagner les révélations : activez-le depuis Mon compte.',
+      },
+    ],
+    cta: {
+      label: 'Relever le défi du jour',
+      href: '/defis',
+    },
+  },
+  {
+    id: '2026-12-15-p0',
     date: '2026-12-15',
     title: 'Le cabinet récompense vos gestes',
     intro:

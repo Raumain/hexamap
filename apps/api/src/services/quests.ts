@@ -15,6 +15,7 @@ import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
 import { readDailyQuestsConfig } from './config';
 import type { Executor } from './draw';
+import { grantPatrimoineFragment } from './monuments';
 import { emitNotification } from './notifications';
 import { awardReferralMilestone } from './referral';
 
@@ -302,6 +303,15 @@ export async function applyDailyBonuses(
       });
       result.allBonusGranted = true;
       result.allBonusEcus = config.allBonusEcus;
+    }
+
+    // Fragment de patrimoine du jour pour les quêtes complètes. L'insertion de
+    // `user_patrimoine_grants` porte l'idempotence : un rejeu ne crédite rien.
+    // Un échec de ce crédit annexe ne doit jamais faire échouer la récompense.
+    try {
+      await grantPatrimoineFragment(exec, userId, 'QUESTS', now);
+    } catch {
+      // no-op volontaire
     }
   }
 

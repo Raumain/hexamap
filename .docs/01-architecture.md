@@ -292,6 +292,153 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   ne portent que le pseudo ou la carte, les compteurs et le lien — jamais le courriel, le solde ou
   un identifiant de carte.
 
+### 2.12 Les Défis du Cadastre — défi du jour et duels asynchrones
+
+- **Trois questions déterministes par tirage.** `createQuestionSet(seed, pool)` tire une
+  question `DEPARTEMENT` (4 départements), une `POPULATION` (4 valeurs) et une `COMPARE`
+  (2 communes, 2 options) depuis le pool `ref_communes` trié par code INSEE. Le seed du défi
+  du jour est la date civile `YYYY-MM-DD` à Europe/Paris ; celui d'un duel est un UUID tiré par
+  le serveur. La forme publique `GeoQuestionPublic` ne contient jamais `correctOptionId` ; le
+  serveur seul vérifie les réponses (`validateAnswers`).
+- **Une tentative par joueur et par jour.** `POST /challenges/daily` verrouille la ligne
+  `"user"` (`FOR UPDATE`) et insère dans `geo_challenge_attempts` (clé primaire
+  `(user_id, challenge_date)`). Le barème `game_config` paie 0 écu (0–1 bonne réponse), 5 écus
+  (2) et 10 écus (3), crédités une seule fois via `currency_ledger` raison
+  `GEO_CHALLENGE:<jour>`. Un second essai répond `409 CHALLENGE_ALREADY_PLAYED` ; une réponse
+  inconnue ou incomplète `422 CHALLENGE_INVALID_ANSWER`.
+- **Un duel n'oppose que deux amis acceptés et non bloqués.** `POST /challenges/duels` exige
+  une ligne `friendships` `ACCEPTED` (patron symétrique de `pairCondition`/`blockCondition`),
+  refuse soi-même (`409 DUEL_SELF`), un non-ami (`403 FRIEND_REQUIRED`) et un quatrième défi
+  ouvert le même jour (`409 DUEL_DAILY_LIMIT`, `GEO_DUEL_DAILY_LIMIT`). Le duel expire après
+  `GEO_DUEL_TTL_HOURS` (72 h) ; les échéances sont balayées en tête de chaque lecture et
+  écriture (`expireDueDuels`). Seul l'adversaire lit les questions d'un duel `PENDING`
+  (`GET /duels/:id` rend `questions: []` au créateur et hors `PENDING`), le joue
+  (`POST /duels/:id/play`) ou le refuse (`POST /duels/:id/decline`). Le gagnant réel (adversaire
+  si `outcome = 'WIN'`, créateur si `outcome = 'LOSS'`) reçoit `GEO_DUEL_WIN_ECUS` (10 écus) via
+  `currency_ledger` raison `GEO_DUEL_WIN:<duelId>`, une seule fois par duel ; une égalité termine
+  `COMPLETED` sans crédit. `rewardEcus` dans la réponse est le gain propre de l'adversaire
+  appelant : `0` s'il perd ou fait égalité, `GEO_DUEL_WIN_ECUS` s'il gagne.
+- **Le créateur répond à ses trois questions avant de créer le duel.** `GET
+  /api/v1/challenges/duel-preview?opponentId=…` rend les trois questions publiques et un jeton
+  signé HMAC-SHA256 (`BETTER_AUTH_SECRET`, 15 min) qui porte le `seed` tiré par le serveur,
+  le couple créateur/adversaire et l'échéance. `POST /duels` accepte ce jeton optionnel
+  (`previewToken`) et recalcule le score du créateur sur ce jeu exact ; sans jeton, un seed
+  neuf est tiré (compatibilité des appels directs). Le client ne choisit donc jamais le seed
+  et ne peut pas altérer le jeu. Un jeton altéré, expiré ou destiné à un autre couple répond
+  `422 CHALLENGE_INVALID_PREVIEW`.
+- **Désactivation propre.** `GEO_CHALLENGES_ENABLED = false` fait répondre `enabled: false`
+  aux lectures (`questions: []`, `result: null`, `duels: []`) et `503
+  GEO_CHALLENGES_DISABLED` à toutes les écritures, sans rien modifier en base. Les comptes
+  invités reçoivent `403 GUEST_REGISTRATION_REQUIRED` par le middleware `authPlugin`.
+
+### 2.13 Les Cercles de cartographes — progression collective et récompense hebdomadaire
+
+- **Un seul cercle par joueur, dix membres au plus.** Un cercle porte un nom (3 à 30 caractères,
+  espaces normalisés) et un emblème (1 à 8 graphèmes). Son code d'invitation fait 6 caractères sur
+  l'alphabet non ambigu `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`. La création et l'adhésion verrouillent
+  `"user"` puis le cercle (`FOR UPDATE`) ; un joueur déjà membre reçoit `409 CIRCLE_ALREADY_MEMBER`,
+  un onzième membre `409 CIRCLE_FULL`, un code inconnu `404 CIRCLE_CODE_NOT_FOUND`. Le départ du
+  propriétaire transmet la propriété au membre restant le plus ancien `(joined_at, user_id)`, ou
+  supprime le cercle vide.
+- **Progression hebdomadaire collective et paliers.** La semaine commence le lundi 00:00
+  Europe/Paris (`weekStartParis`). La progression compte les cartes **différentes**
+  `(category, ref_code)` des `user_cards` de tous les membres acquises depuis cette borne, hors
+  `MONUMENT`, et le nombre d'exemplaires acquis dans la semaine par rareté exacte (`EPIQUE`,
+  `LEGENDAIRE`, `MYTHIQUE`, doublons inclus, hors `MONUMENT`). Trois paliers
+  (`CIRCLE_WEEKLY_TIERS`) : `ECLAIREUR` (Éclaireurs) 150 cartes différentes + 3 Épiques → 10
+  écus ; `EXPLORATEUR` (Explorateurs) 300 cartes différentes + 8 Épiques + 1 Légendaire → 20
+  écus ; `MAITRE` (Maîtres cartographes) 500 cartes différentes + 15 Épiques + 3 Légendaires + 1
+  Mythique → 30 écus par membre. Chaque membre peut réclamer chaque palier atteint une seule fois
+  par semaine ; le crédit passe par `currency_ledger` raison
+  `CIRCLE_WEEKLY:<circle_id>:<week_start>:<tierId>` et une ligne unique par palier dans
+  `circle_weekly_claims`. Sans `tierId`, la réclamation vise le premier palier atteint non
+  réclamé. Palier inconnu : `422 CIRCLE_TIER_UNKNOWN` ; palier non atteint : `409
+  CIRCLE_GOAL_NOT_REACHED` ; palier déjà réclamé : `409 CIRCLE_REWARD_ALREADY_CLAIMED` ; autre
+  semaine : `409 CIRCLE_WEEK_NOT_ACTIVE`.
+- **Classement hebdomadaire.** Les cercles sont ordonnés par cartes différentes décroissantes,
+  puis nombre de membres décroissant, puis identifiant croissant ; le rang est global et la page
+  borne `limit` à 50 et `offset` à 0. La réponse porte aussi le résumé classé du cercle du lecteur,
+  avec `rarityCounts` et `tiersReached` par entrée.
+- **Désactivation propre.** `CIRCLES_ENABLED = false` fait répondre `enabled: false` aux lectures
+  et `503 CIRCLES_DISABLED` à toutes les écritures, sans rien modifier en base. Les invités sont
+  refusés par la garde `403 GUEST_REGISTRATION_REQUIRED`.
+
+### 2.14 Enchères encadrées — séquestre, anti-snipe et protection du dernier exemplaire
+
+- **Création encadrée.** Un vendeur met une carte aux enchères avec `startPrice ≥ 1`,
+  `minIncrement ≥ 1` et une durée entière bornée par `AUCTION_MIN_DURATION_HOURS` /
+  `AUCTION_MAX_DURATION_HOURS` (1 à 48 h par défaut, sinon `422 AUCTION_INVALID_DURATION`). La
+  carte doit être non verrouillée et ne participer à aucune autre opération (`409 CARD_LOCKED` ou
+  `409 CARD_ALREADY_ENGAGED`). Le vendeur doit posséder au moins deux `user_cards` de la même
+  référence `(category, ref_code)` : sinon `409 AUCTION_LAST_COPY_PROTECTED`. Au plus
+  `AUCTION_MAX_ACTIVE_PER_SELLER` enchères `OPEN` par vendeur (`409 AUCTION_LIMIT_REACHED`). La
+  création pose `user_cards.locked = true`, ce qui suffit à refuser la carte au marché à prix fixe,
+  au troc et à L'Atelier. La carte reste verrouillée jusqu'au règlement ou à l'annulation.
+- **Séquestre des mises.** La première mise vaut `startPrice`, les suivantes `currentPrice +
+  minIncrement` (`409 AUCTION_BID_TOO_LOW` en dessous). Chaque mise est débitée immédiatement
+  (`currency_ledger` `AUCTION_BID:<auction_id>:<bid_id>`) et la mise précédente remboursée dans la
+  même transaction (`AUCTION_REFUND:<auction_id>:<prev_bid_id>`). Un solde insuffisant répond
+  `409 INSUFFICIENT_FUNDS` sans écriture ; le vendeur ne peut pas miser sur sa propre enchère
+  (`409 AUCTION_SELF_BID`). Enchère fermée ou échue : `409 AUCTION_NOT_OPEN`. Les portefeuilles
+  sont verrouillés (`FOR UPDATE`, utilisateurs par `ORDER BY id`) pour interdire tout solde négatif
+  ou double traitement.
+- **Anti-snipe.** Une mise reçue alors qu'il reste au plus `AUCTION_ANTISNIPE_SECONDS` (120 s par
+  défaut) avant `ends_at` repousse `ends_at` de exactement cette durée ; plus tôt, l'échéance ne
+  bouge pas.
+- **Annulation.** Le vendeur seul peut annuler (`403 NOT_AUCTION_OWNER`), uniquement avant toute
+  mise (`409 AUCTION_HAS_BIDS`) : statut `CANCELLED` et carte déverrouillée.
+- **Règlement paresseux et planificateur.** `settleDueAuctions` traite les enchères `OPEN` dont
+  `ends_at <= now` sous `FOR UPDATE SKIP LOCKED`, une transaction par enchère, et il est appelé en
+  tête de chaque lecture/écriture ainsi que périodiquement par `auction-scheduler.ts` (clé
+  consultative `2_147_483_045`). Avec gagnant : statut `SOLD`, `winner_id`, `final_price`,
+  `settled_at`, carte transférée à l'acheteur (`locked = false`, `source = 'MARKET'`), vendeur
+  crédité (`AUCTION_SALE:<auction_id>`), notifications `AUCTION_SOLD`/`AUCTION_WON`, puis
+  `evaluateCadastre`/`evaluateMecene`. Sans mise : statut `EXPIRED` et carte déverrouillée. Un
+  second passage est idempotent.
+- **Désactivation.** `AUCTIONS_ENABLED = false` fait répondre `{ enabled: false, auctions: [] }` à
+  `GET /` et `{ enabled: false, selling: [], bidding: [], balance: 0 }` à `GET /mine` ;
+  `GET /:id` et toutes les écritures répondent `503 AUCTIONS_DISABLED`.
+
+### 2.15 Monuments du Patrimoine — fragments, éditions limitées et exclusions
+
+- **Catalogue.** `ref_monuments` porte 24 monuments sourceés et crédités (`.docs/02-database.md`
+  §4.27), couvrant les 18 régions (métropole et cinq DROM). Chaque entrée expose `code`, `nom`,
+  `codeDepartement`, `codeRegion`, `departementNom`, `regionNom`, `description`, `edition`,
+  `imageUrl`, `imageCredit`, `availableFrom`, `availableTo` et `owned`. Les monuments sont une
+  **collection pure** : ni rareté, ni score (`ref_monuments` ne porte pas `rarete`/`score_base`,
+  et une carte `MONUMENT` de `user_cards` a `rarity = NULL` et `score = NULL`). La catégorie
+  `MONUMENT` est une catégorie d'affichage et de collection (`DisplayCategory`), jamais une
+  catégorie de jeu : `CATEGORY` reste `REGION`, `DEPARTEMENT`, `COMMUNE`, `RUE`.
+- **Fragments de patrimoine.** Deux sources, uniques par joueur, par journée civile
+  `Europe/Paris` et par source (`user_patrimoine_grants`) : `QUESTS` quand toutes les quêtes
+  quotidiennes du jour sont réclamées (bonus `ALL_QUESTS`), `CHALLENGE` quand le défi du jour du
+  Cadastre est réussi 3/3. La contrainte primaire `(user_id, day, source)` porte l'idempotence :
+  rejouer un déclencheur ne crédite aucun second fragment. Un fragment crédité incrémente
+  `user_patrimoine.fragments` ; `MONUMENTS_ENABLED = false` rend le crédit sans effet.
+- **Ouverture de carnet.** `POST /monuments/draw` coûte `MONUMENTS_DRAW_FRAGMENTS` fragments (5 par
+  défaut), sous transaction et verrou `user_patrimoine FOR UPDATE`. Le tirage est uniforme (RNG
+  injecté côté service) parmi les monuments de la fenêtre active non déjà possédés ; les bornes
+  `available_from` / `available_to` sont incluses, `null` signifie toujours actif. La carte est
+  insérée directement dans `user_cards` avec `category = 'MONUMENT'`, `ref_code = code`,
+  `rarity = NULL`, `score = NULL`, `kind = 'BASE'`, `source = 'BASE'` : aucun blason, aucun
+  tirage standard, aucun événement de quête ni de rareté. Les fragments sont décrémentés de
+  exactement le coût.
+- **Refus propres.** Fragments insuffisants : `409 MONUMENTS_NOT_ENOUGH_FRAGMENTS` ; aucun
+  monument actif non possédé : `409 MONUMENTS_COMPLETE` ; Patrimoine désactivé :
+  `503 MONUMENTS_DISABLED`. Dans les deux refus de tirage, aucun fragment n'est perdu.
+  `GET /monuments` désactivé renvoie quand même la projection du catalogue avec `enabled: false`,
+  les fragments et le coût, sans autoriser de tirage.
+- **Éditions limitées.** Quatre monuments portent `edition = 'Édition 2026'` sur la fenêtre
+  `2026-01-01` → `2027-01-01`. Un monument hors fenêtre reste visible dans le catalogue et dans la
+  collection s'il est possédé, mais n'est jamais proposé au tirage. La donnée `edition` reste
+  portée par l'API et la base ; l'interface joueur n'affiche ni badge ni mention « Édition 2026 ».
+- **Exclusions.** `MONUMENT` n'est jamais produit par `weightedCategory` ni par un ticket
+  (`drawCard` répond `422 MONUMENT_NOT_DRAWABLE`). Le marché à prix fixe, les enchères et le troc
+  répondent `409 MONUMENT_NOT_TRADEABLE`, L'Atelier `409 MONUMENT_NOT_CRAFTABLE`, la fonte des
+  doublons exclut les monuments par requête (aucun exemplaire consommé) et le Tableau répond
+  `400 INVALID_CARD_SET` ; Palmarès et thèmes ignorent la catégorie. Aucune de ces tentatives ne
+  débite ni ne mute la carte.
+
 ---
 
 ## 3. Stack technique
@@ -336,6 +483,63 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - Les transactions critiques (grattage, achat) utilisent une transaction Kysely et un verrou `FOR UPDATE`.
 - **Les routes P0 d'activation et de rétention** vivent sous le groupe protégé `/api/v1`, avec session obligatoire, schémas TypeBox fermés et messages français : `GET /quests/daily`, `POST /quests/daily/:key/claim` (codes `QUEST_UNKNOWN` 405, `QUEST_NOT_COMPLETE`/`QUEST_ALREADY_CLAIMED` 409, `DAILY_QUESTS_DISABLED` 503) ; `GET /welcome`, `POST /welcome/claim` (`WELCOME_GIFT_DISABLED` 503) ; `GET /wishlist`, `POST /wishlist`, `DELETE /wishlist/:category/:refCode`, `GET /wishlist/matches` (`WISHLIST_INVALID_CATEGORY` 422, `WISHLIST_REFERENCE_NOT_FOUND` 404, `WISHLIST_LIMIT_REACHED` 409) ; `GET /completion/rewards`, `POST /completion/rewards/claim` (`COMPLETION_REWARDS_DISABLED` 503) ; `GET /referral/milestones` (sans modifier `GET /referral`). Toutes les progressions, réclamations, soldes et notifications sont décidés côté serveur ; le client ne fait qu'afficher l'état reçu et invalider ses requêtes après une mutation.
 - **Découverte sans compte (P0.5).** `GET /api/v1/guest/state` rend l'état invité et pose le cookie HttpOnly signé `hexamap_guest_claim` (72 h) ; `GET /api/v1/guest/ticket` rend `{ ticket: MaskedTicket | null }` en 200 pour l'invité (évite le 404 de `/tickets/current` sur l'écran de découverte) ; `POST /api/v1/guest/claim` réclame les cartes d'un invité pour le compte enregistré connecté (codes `GUEST_SESSION_NOT_FOUND` 404, `GUEST_ALREADY_CLAIMED` 409, `GUEST_NOT_REGISTERED` 403). `POST /api/v1/tickets` route un invité vers le quota `GUEST_TICKET_LIMIT_REACHED` 409 et le TTL, sans charge. Le middleware `middleware/auth.ts` refuse toute autre route protégée à un invité avec `403 GUEST_REGISTRATION_REQUIRED` (« Créez un compte pour accéder à cette salle. »), sauf `/api/v1/tickets/*`, `/api/v1/guest/*`, `GET /api/v1/cards` et les routes Better Auth.
+- **Défis du Cadastre (`/api/v1/challenges`).** Routes montées dans `buildProtectedRoutes` avec
+  schémas TypeBox fermés : `GET /daily` (`{ enabled, day, questions, played, result }`),
+  `POST /daily` (`{ answers: [{ questionId, optionId }] }` → `{ score, correctCount, rewardEcus,
+  correctAnswers }`), `GET /duels`, `GET /duel-preview?opponentId=…` (`{ questions, token }`),
+  `GET /duels/:id` (`{ duel, questions }`), `POST /duels` (`{ opponentId, answers,
+  previewToken? }` → 201 `{ duel }`), `POST /duels/:id/play` (`{ answers }` → `{ duel, outcome,
+  rewardEcus }`), `POST /duels/:id/decline` (`{ duel }`). Codes : `CHALLENGE_ALREADY_PLAYED` 409,
+  `CHALLENGE_INVALID_ANSWER`/`CHALLENGE_INVALID_PREVIEW` 422, `DUEL_SELF`/`DUEL_DAILY_LIMIT`/
+  `DUEL_ALREADY_PLAYED`/`DUEL_EXPIRED` 409, `FRIEND_REQUIRED`/`DUEL_NOT_PARTICIPANT`/
+  `DUEL_NOT_OPPONENT` 403, `DUEL_NOT_FOUND`/`USER_NOT_FOUND` 404, `GEO_CHALLENGES_DISABLED`
+  503. Aucune bonne réponse ni aucun seed choisi par le client ne traverse le contrat ; la
+  réponse du défi du jour ne transmet que les choix du joueur.
+- **Cercles de cartographes (`/api/v1/circles`).** Routes montées dans `buildProtectedRoutes`
+  avec schémas TypeBox fermés : `GET /me` (`{ enabled, circle: { id, name, emblem, inviteCode,
+  ownerId, members, weekly }, leaderboardRank, maxMembers }` où `weekly` porte `weekStart,
+  distinctCards, rarityCounts: { epiques, legendaires, mythiques }, target, claimable, claimed,
+  rewardEcus, tiers: [{ id, label, distinctCards, epiques, legendaires, mythiques, rewardEcus,
+  reached, claimed, claimable }]`), `POST /` (`{ name, emblem }` → 201 `{ circle }`), `POST /join`
+  (`{ inviteCode }` → `{ circle }`), `POST /leave` (`{ left: true }`), `GET
+  /leaderboard?limit=1..50&offset=0..` (`{ enabled, circle, leaderboard }`, entrées avec
+  `distinctCards`, `rarityCounts`, `tiersReached`, `target`), `POST /weekly/claim` (corps
+  optionnel `{ tierId?, weekStart? }` → `{ claimed, tierId, rewardEcus, balance }`). Codes :
+  `CIRCLES_DISABLED` 503, `CIRCLE_ALREADY_MEMBER`/`CIRCLE_FULL`/`CIRCLE_GOAL_NOT_REACHED`/
+  `CIRCLE_REWARD_ALREADY_CLAIMED`/`CIRCLE_WEEK_NOT_ACTIVE` 409,
+  `CIRCLE_INVALID_NAME`/`CIRCLE_INVALID_EMBLEM`/`CIRCLE_TIER_UNKNOWN` 422,
+  `CIRCLE_NOT_FOUND`/`CIRCLE_CODE_NOT_FOUND` 404. Les membres, la progression, le rang, la
+  réclamation et les récompenses sont décidés côté serveur.
+- **Enchères encadrées (`/api/v1/market/auctions`).** Routes montées dans `buildProtectedRoutes`
+  avec schémas TypeBox fermés : `GET /?category&rarity&limit&offset` (`{ enabled, auctions:
+  [{ id, card: { category, refCode, rarity, score, nom }, seller: { id, pseudo }, startPrice,
+  minIncrement, currentPrice, currentBidderPseudo, bidCount, status, endsAt, myBid, isSeller,
+  isWinning }] }`), `GET /mine` (`{ enabled, selling, bidding, balance }`), `POST /` (`{ userCardId,
+  startPrice, minIncrement, durationHours }` → 201 `{ auction }`), `GET /:id` (`{ auction, bids }`,
+  20 dernières mises), `POST /:id/bids` (`{ amount }` → `{ auction, balance }`), `DELETE /:id`
+  (`{ cancelled: true }`). Codes : `AUCTION_NOT_FOUND` 404, `AUCTION_NOT_OPEN`/`AUCTION_SELF_BID`/
+  `AUCTION_BID_TOO_LOW`/`INSUFFICIENT_FUNDS`/`AUCTION_LAST_COPY_PROTECTED`/`AUCTION_LIMIT_REACHED`/
+  `AUCTION_HAS_BIDS` 409, `NOT_AUCTION_OWNER` 403, `AUCTION_INVALID_DURATION` 422,
+  `AUCTIONS_DISABLED` 503. Le règlement paresseux est déclenché en tête de chaque handler en plus du
+  planificateur ; les soldes, prix, prolongations et transferts restent décidés côté serveur.
+- **Monuments du Patrimoine (`/api/v1/monuments`).** Routes montées dans `buildProtectedRoutes`
+  (groupe collection) avec schémas TypeBox fermés : `GET /` rend `{ enabled, fragments, drawCost,
+  monuments: [{ code, nom, codeDepartement, codeRegion, departementNom, regionNom, description,
+  edition, imageUrl, imageCredit, availableFrom, availableTo, owned }] }`, le
+  catalogue restant projeté même quand `MONUMENTS_ENABLED = false` ; `POST /draw` rend `{ monument,
+  cardId, fragments }`. Codes : `MONUMENTS_DISABLED` 503, `MONUMENTS_NOT_ENOUGH_FRAGMENTS` 409,
+  `MONUMENTS_COMPLETE` 409, `GAME_CONFIG_MISSING` 503 si une clé `MONUMENTS_*` manque. Les invités
+  sont refusés par le middleware avec `403 GUEST_REGISTRATION_REQUIRED`. Fragments, tirages et
+  cartes sont décidés côté serveur.
+- **Fonte des doublons (`/api/v1/atelier/melt`).** Routes montées dans `buildProtectedRoutes`
+  avec schémas TypeBox fermés : `GET /` rend `{ enabled, dailyCap, usedToday, remainingToday,
+  rarities }` (une entrée `{ rarity, eligible, required, canMelt }` par palier dans l'ordre de
+  `RARITY`) ; `POST /` reçoit `{ rarity }` et rend `{ melted, rarity, chargesGranted,
+  remainingEligible, remainingToday }`. Codes : `MELT_INVALID_RARITY` 422,
+  `MELT_DAILY_CAP`/`MELT_NOT_ENOUGH` 409, `DUPLICATE_MELT_DISABLED` 503, `GAME_CONFIG_MISSING`
+  503 si une clé `DUPLICATE_MELT_*` manque. Les invités sont refusés par la garde
+  `403 GUEST_REGISTRATION_REQUIRED` existante ; compteurs, plafond et charge bonus sont
+  décidés côté serveur.
 - **Le dictionnaire du référentiel n'est qu'un outil de développement.** `routes/dictionary.ts` expose trois lectures paginées sous le groupe protégé : `GET /api/v1/dictionary/search`, `GET /api/v1/dictionary/:category/:refCode` et `GET /api/v1/dictionary/:category/:refCode/links`. Elles ne servent que la page `/dictionnaire`, dont le `beforeLoad` jette `notFound()` hors de Vite : aucune surface publique. Une entité absente répond `404 { code: 'ENTITY_NOT_FOUND' }` ; les listes restent bornées (25 par défaut, 50 au plus) et le total est compté côté serveur. Les liens acceptent un filtre `q` (nom, code INSEE ou code postal selon la catégorie), appliqué au total comme à la page.
 
 ### 4.3 Base de données — Kysely
@@ -409,6 +613,50 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
   n'émet rien. L'attribution passe par une convention d'URL
   (`?utm_source=tiktok&utm_medium=bio&utm_campaign=<id-de-vidéo>`, une campagne par vidéo) ;
   `?ref=` reste réservé au parrainage, les deux ne se mélangent pas.
+- **Le Patrimoine (P1.5) a sa salle `/patrimoine`.** Route `apps/web/src/routes/patrimoine.tsx`
+  (garde de session inline, libellés `content/patrimoine.ts`, Eden + TanStack Query dans
+  `lib/patrimoine.ts` sur `GET /api/v1/monuments` et `POST /api/v1/monuments/draw`) montrant le
+  compteur de fragments, l'ouverture de carnet conditionnée, la grille des 24 monuments en
+  planche Monument (possédés en couleur, non possédés en silhouette, sans badge ni mention
+  d'édition) et une fiche modale accessible. La salle est déclarée dans `nav-items.ts` (`SalonPath`,
+  `SECONDARY_NAV`, `SALON_TITLES`) et `isClassicCabinetPath` d'`app-shell.tsx`. Le Cadastre
+  filtre aussi `MONUMENT` (`COLLECTION_CATEGORIES` dans `lib/collection-search.ts`) alors que
+  `CATEGORY` partagé reste les quatre catégories de jeu, donc Tableau, Atelier, thème, marché et
+  enchères n'offrent jamais de monument.
+- **Les autres salles P1 suivent la même structure.** `/defis` (`content/defis.ts`,
+  `lib/defis.ts`) porte les onglets accessibles « Défi du jour » et « Mes défis » (duels reçus,
+  envoyés, défi en deux temps avec aperçu signé), garde de session et redirection des invités ;
+  `/cercles` (`content/cercles.ts`, `lib/cercles.ts`) porte « Mon cercle » et « Classement »
+  (création, adhésion par code, progression, réclamation, départ, classement paginé). Les deux
+  salles sont déclarées dans `nav-items.ts` et `isClassicCabinetPath`. Le Comptoir
+  (`routes/market.index.tsx`, `content/market.ts`, `lib/auctions.ts`,
+  `components/market/auction-card.tsx`) gagne l'onglet « Enchères » à côté des annonces et
+  `/market/mine` les sections « Mes enchères » et « Mettre une carte aux enchères ».
+  `/atelier` (`content/atelier.ts`, `lib/atelier.ts`) ajoute la section « Fondre les doublons »
+  sous la fusion 3 → 1. Chaque écran montre ses états chargement, erreur avec « Réessayer »,
+  vide ou désactivé, et n'affiche aucun libellé en dur hors de `content/`.
+- **Les règles des salles vivent dans `content/rules.ts` et se lisent à deux niveaux.** Les
+  textes sont simples et destinés à un joueur débutant, sans jargon technique ni mention
+  « Édition 2026 ». La vitrine `/` porte une section
+  `<section id="regles" aria-labelledby="regles-title">` (titre `h2` « Les règles des salles »,
+  cartes `h3` pour Défis, Cercles, Enchères, fonte des doublons, Patrimoine, Quêtes, Souhaits et
+  révélation/son) rendue par `ReglesDesSalles` dans `routes/index.tsx`, après `Cabinet` et avant
+  `Metals`. Chaque carte relie sa salle et résume ses règles exécutables (seuils importés de
+  `@hexamap/shared`, dont les trois paliers hebdomadaires `CIRCLE_WEEKLY_TIERS` des Cercles).
+  Le repère « Les règles du jeu » de `nav-items.ts` porte `RULES_NAV.to = '/regles'` et vise le
+  guide public `routes/regles.tsx` (`content/regles.ts`) ; le rail (`sidebar.tsx`), la feuille
+  « Plus » (`more-sheet.tsx`) et l'en-tête mobile (`app-shell.tsx`) pointent vers `/regles`, et
+  `isRulesPath(pathname)` reste l'égalité sur `/regles`. Dans les salles (`/defis`, `/cercles`,
+  `/patrimoine`, `/quetes`, `/souhaits`, `/atelier`, `/market`),
+  `components/ui/room-rules.tsx` exporte `RoomHeader` : le
+  `<h1>` de la salle et un bouton « ? » (cible 44 × 44 px, `aria-label="Règles : <titre>"`,
+  `aria-expanded`, `aria-controls`) partagent une rangée, et le bouton ouvre dans le flux un
+  panneau `<section>` alimenté par `ROOM_RULES` (fermeture au clic et à Échap, focus rendu au
+  bouton, lien vers `/regles`). Le panneau ne contient que des `<p>`, sans `h1`/`h2` ni `<li>`,
+  pour ne pas perturber les comptages E2E (5 `h3` des quêtes, 24 entrées de la grille du
+  Patrimoine, filtres de `listitem`). `/patrimoine` n'affiche plus de section de légendes sous
+  la grille ; ses explications simples vivent dans le panneau « ? », et le badge « Édition 2026 »
+  est retiré de l'interface joueur (la donnée `edition` reste côté API/DB).
 
 ### 4.6 Règle stricte du Canvas
 
@@ -432,6 +680,15 @@ La monnaie du jeu s'appelle l'**écu** (pluriel : écus). C'est un **nom d'affic
 - **La couverture se mesure un pixel sur deux** (`SCRATCH_COVERAGE_STRIDE = 2`) : la décision est inchangée (`alpha < 128`, seuil de 0,65), mais le balayage coûte quatre fois moins cher.
 - **Les gravats et le son sont des ornements révocables.** Les éclats vivent sur un second canvas `pointer-events-none`, entièrement ignoré sous `prefers-reduced-motion`. Le son est synthétisé depuis une boucle de bruit blanc passée dans un filtre passe-bande dont la fréquence centrale suit `scratchAudioTone(speed)` : aucun fichier audio, aucun réseau, et chaque point d'entrée de `lib/scratch-audio.ts` est gardé — un contexte refusé reste muet au lieu de faire échouer le geste. Le son est **éteint par défaut** ; la bascule vit dans l'en-tête du ticket, l'état React ne servant qu'à cette commande grossière. Le choix est **mémorisé localement** (`localStorage`, clé `hexamap.scratch.sound`, via `apps/web/src/lib/preferences.ts`) : il n'est jamais envoyé au serveur et ne fait partie d'aucune réponse mise en cache — le service worker ne voit que des requêtes HTTP, et une préférence n'en est pas une.
 - **La révélation se dissout.** La feuille s'efface en 220 ms avant que la case soit remplacée, sans transition sous mouvement réduit ; le serveur reste le seul juge de ce qui a été trouvé.
+- **La révélation est mise en scène, sans autoplay.** `packages/shared/src/reveal.ts` porte les
+  durées et classes `.reveal-plate-*` par rareté (`revealAnimationClass`), la clé locale
+  `hexamap.reveal-sound` et `shouldPlayRevealSound(preference, reducedMotion)`. Les cellules
+  révélées et la modale portent la classe ; `prefers-reduced-motion` neutralise l'animation et le
+  son. Le ton synthétisé par rareté est joué sur l'unique `AudioContext` de
+  `lib/scratch-audio.ts` et le retour `lib/reveal-feedback.ts` n'est déclenché qu'après le geste
+  de révélation ; la préférence est désactivée par défaut, locale, et réglable par la case
+  « Retour sonore des révélations » de `/compte`. En découverte sans compte, aucun son n'est joué.
+  Détail : `DESIGN_SYSTEM.md` §10.2.
 - **Le contrat est verrouillé par `packages/spec/src/ui.spec.ts`** : `scratchStampSpacing`, `scratchStampAlpha`, `scratchDebrisCount`, `scratchAudioTone`, `SCRATCH_MIN_ALPHA`, `SCRATCH_SLOW_SPEED`, `SCRATCH_FAST_SPEED` et `SCRATCH_COVERAGE_STRIDE` y sont assertés ; `SCRATCH_REVEAL_THRESHOLD` (0,65) y est asserté, et `scratchBrushRadius` reste inchangé.
 - **Les invariants précédents tiennent** : une seule `requestAnimationFrame` en vol, aucun état React dans le composant, ni `filter`, ni `backdrop-filter`, ni `mix-blend-mode` autour du canvas, le chemin de redimensionnement non destructif, et la mutation serveur comme seule révélation.
 
@@ -506,12 +763,14 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
 - **Deux marques, deux rôles.** `apps/web/src/components/ui/rarity-seal.tsx` est l'unique sceau
   de rareté ; `apps/web/src/components/ui/rarity-badge.tsx` reste le libellé inline. Aucun
   composant ne redessine un sceau ni n'écrit un libellé de rareté à la main.
-- **Quatre planches, un seul point d'entrée.** `apps/web/src/components/ui/Card.tsx` délègue
-  par `type` aux quatre planches de `apps/web/src/components/ui/cards/` — `region-card.tsx`,
-  `departement-card.tsx`, `commune-card.tsx`, `rue-card.tsx` — sur le châssis commun
-  `cards/card-shell.ts`. `apps/web/src/lib/commune-vignette.ts` génère la silhouette de village
-  de façon **déterministe depuis le code INSEE** : aucun aléatoire au rendu, aucun état React.
-  Deux communes différentes ne produisent jamais la même vue.
+- **Cinq planches, un seul point d'entrée.** `apps/web/src/components/ui/Card.tsx` délègue
+  par `type` aux planches de `apps/web/src/components/ui/cards/` — `region-card.tsx`,
+  `departement-card.tsx`, `commune-card.tsx`, `rue-card.tsx` et `monument-card.tsx` pour
+  `MONUMENT` — sur le châssis commun `cards/card-shell.ts`. `apps/web/src/lib/commune-vignette.ts`
+  génère la silhouette de village de façon **déterministe depuis le code INSEE** : aucun
+  aléatoire au rendu, aucun état React. Deux communes différentes ne produisent jamais la même
+  vue. La planche Monument garde le budget ≤ 18 nœuds non-SVG, un plancher typographique de
+  10 px, et `lib/category-theme.ts` porte son entrée `CATEGORY_META.MONUMENT`.
 - **Deux compositions, un seul vocabulaire.** Les listes rendent la planche fluide de
   `Card.tsx` — quatre gabarits, budget de ≤ 18 nœuds non-SVG (≤ 19 pour une planche qui
   porte un badge de concours), `variant="compact"` par défaut.
@@ -641,6 +900,21 @@ cartographie »). Cette section fixe les règles qui engagent le code, pas seule
   `'startViewTransition' in document`, et c'est elle, non plus une règle `@supports`, qui
   éteint `.enter-salon` : `main` ne conserve donc aucun `transform` après l'entrée en salle,
   et le repli sans support rejoue l'entrée ordinaire.
+- **La mise en scène de la révélation est un contrat partagé, pas une règle d'écran.** Les
+  classes `.reveal-plate-*`, leurs durées et la préférence sonore `hexamap.reveal-sound` vivent
+  dans `packages/shared/src/reveal.ts` et sont appliquées par `revealed-cell.tsx`,
+  `revealed-cell-modal.tsx` et `scratch-cell.tsx` ; `styles.css` ne contient que les keyframes
+  `reveal-plate` en `transform`/`opacity` et leur neutralisation sous mouvement réduit. Le son
+  reste optionnel et éteint par défaut (`DESIGN_SYSTEM.md` §10.2).
+- **La section des règles et les blocs d'aide réutilisent les jetons sans en inventer.** La
+  section `#regles` de `/` suit le vocabulaire des sections éditoriales de la vitrine
+  (`salon-eyebrow`, `font-display`, `rounded-sheet border border-veil bg-cabinet-raised`, grille
+  `md:grid-cols-2`, cibles de lien `min-h-11`). Le composant `components/ui/room-rules.tsx`
+  porte un `<details>` avec `summary` `min-h-11` (44 px), marqueur natif masqué et chevron
+  tournant par `group-open:rotate-45`, texte en `text-vellum/70` et lien `min-h-11`. Aucune
+  couleur littérale, aucun `filter` ; à 390 px et 320 px le contenu long se replie par
+  `min-w-0` et `break-words`, sans débordement horizontal. La section et les blocs sont
+  verrouillés par `packages/e2e/tests/regles.spec.ts`.
 
 ### 4.10 Installation — manifeste, icônes, service worker
 

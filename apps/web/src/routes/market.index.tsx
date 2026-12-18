@@ -2,18 +2,32 @@ import type { Category, Rarity } from '@hexamap/shared';
 import { CATEGORY, RARITY, RARITY_LABELS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
-import { useCallback, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
+import { AuctionCard } from '../components/market/auction-card';
 import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
 import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
 import { PlayerName } from '../components/ui/player-name';
 import { RarityBadge } from '../components/ui/rarity-badge';
+import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
-import { CURRENCY, listingsCountLabel, MARKET } from '../content/market';
-import { CATEGORY_LABELS } from '../content/tickets';
+import {
+  AUCTIONS,
+  auctionsCountLabel,
+  CURRENCY,
+  listingsCountLabel,
+  MARKET,
+} from '../content/market';
+import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
 import { WISHLIST_ROOM } from '../content/wishlist';
 import { accountProfileQueryKey } from '../lib/account';
+import {
+  type AuctionFilters,
+  auctionErrorMessage,
+  auctionsListQueryOptions,
+  usePlaceBidMutation,
+} from '../lib/auctions';
 import { collectionQueryKey } from '../lib/collection';
 import type { MarketFilters, MarketListing } from '../lib/market';
 import {
@@ -61,13 +75,12 @@ function MarketPage() {
 
   return (
     <section>
-      <header>
-        <p className="salon-eyebrow">SALLE IV · LE COMPTOIR</p>
-        <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {MARKET.title}
-        </h1>
-        <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 text-[15px] leading-relaxed text-vellum/70">{MARKET.subtitle}</p>
+      <RoomHeader
+        room="market"
+        eyebrow="SALLE IV · LE COMPTOIR"
+        title={MARKET.title}
+        subtitle={MARKET.subtitle}
+      >
         <Link
           to="/market/mine"
           className="mt-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
@@ -75,7 +88,7 @@ function MarketPage() {
           {MARKET.manageMine}
           <span aria-hidden="true">→</span>
         </Link>
-      </header>
+      </RoomHeader>
       <div className="mt-8">
         <MarketBody userId={session.user.id} />
       </div>
@@ -83,7 +96,233 @@ function MarketPage() {
   );
 }
 
+const MARKET_TABS = ['listings', 'auctions'] as const;
+type MarketTab = (typeof MARKET_TABS)[number];
+
+const tabBaseClass =
+  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+
+function tabStateClass(active: boolean): string {
+  return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
+}
+
+function nextTabFor(key: string, current: MarketTab): MarketTab | null {
+  switch (key) {
+    case 'ArrowRight':
+    case 'ArrowLeft':
+      return current === 'listings' ? 'auctions' : 'listings';
+    case 'Home':
+      return 'listings';
+    case 'End':
+      return 'auctions';
+    default:
+      return null;
+  }
+}
+
 function MarketBody({ userId }: { userId: string }) {
+  const [tab, setTab] = useState<MarketTab>('listings');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
+    const next = nextTabFor(event.key, tab);
+    if (!next) return;
+    event.preventDefault();
+    setTab(next);
+    const index = MARKET_TABS.indexOf(next);
+    tabRefs.current[index]?.focus();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div
+        role="tablist"
+        aria-label={AUCTIONS.tabsLabel}
+        className="flex flex-wrap gap-2 border-b border-veil pb-3"
+      >
+        {MARKET_TABS.map((entry, index) => {
+          const active = tab === entry;
+          const label = entry === 'listings' ? AUCTIONS.tabListings : AUCTIONS.tabAuctions;
+          return (
+            <button
+              key={entry}
+              ref={(node) => {
+                tabRefs.current[index] = node;
+              }}
+              id={`market-tab-${entry}`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              aria-controls={`market-panel-${entry}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setTab(entry)}
+              onKeyDown={onTabKeyDown}
+              className={`${tabBaseClass} ${tabStateClass(active)}`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'listings' ? (
+        <div role="tabpanel" id="market-panel-listings" aria-labelledby="market-tab-listings">
+          <ListingsPanel userId={userId} />
+        </div>
+      ) : (
+        <div role="tabpanel" id="market-panel-auctions" aria-labelledby="market-tab-auctions">
+          <AuctionsPanel />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuctionsPanel() {
+  const [category, setCategory] = useState<Category | ''>('');
+  const [rarity, setRarity] = useState<Rarity | ''>('');
+  const [offset, setOffset] = useState(0);
+  const limit = 20;
+
+  const filters: AuctionFilters = {
+    category: category === '' ? undefined : category,
+    rarity: rarity === '' ? undefined : rarity,
+    limit,
+    offset,
+  };
+
+  const auctionsQuery = useQuery(auctionsListQueryOptions(filters));
+  const bidMutation = usePlaceBidMutation();
+
+  if (auctionsQuery.isPending) {
+    return <p className="text-sm text-vellum/70">{AUCTIONS.loading}</p>;
+  }
+
+  if (auctionsQuery.isError) {
+    return (
+      <div className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-6">
+        <div role="alert" className="text-sm text-danger">
+          {auctionErrorMessage(auctionsQuery.error)}
+        </div>
+        <button
+          type="button"
+          onClick={() => void auctionsQuery.refetch()}
+          className={outlineButtonClass}
+        >
+          {AUCTIONS.retry}
+        </button>
+      </div>
+    );
+  }
+
+  if (!auctionsQuery.data.enabled) {
+    return (
+      <div className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-6 text-center">
+        <p className="font-display text-lg italic text-vellum/70">{AUCTIONS.disabledTitle}</p>
+        <p className="text-sm text-vellum/60">{AUCTIONS.disabledDescription}</p>
+      </div>
+    );
+  }
+
+  const auctions = auctionsQuery.data.auctions;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-y border-veil py-3">
+        <div className="flex flex-wrap items-end gap-4">
+          <FilterSelect
+            id="auction-category"
+            label={`${AUCTIONS.tabAuctions} · ${MARKET.categoryLabel}`}
+            value={category}
+            onChange={(value) => {
+              setCategory(CATEGORY.find((item) => item === value) ?? '');
+              setOffset(0);
+            }}
+            options={CATEGORY.map((item) => ({ value: item, label: CATEGORY_LABELS[item] }))}
+          />
+          <FilterSelect
+            id="auction-rarity"
+            label={MARKET.rarityLabel}
+            value={rarity}
+            onChange={(value) => {
+              setRarity(RARITY.find((item) => item === value) ?? '');
+              setOffset(0);
+            }}
+            options={RARITY.map((item) => ({ value: item, label: RARITY_LABELS[item] }))}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="font-mono text-[11px] text-vellum/60">
+            {auctionsCountLabel(auctions.length, auctions.length >= limit)}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={offset === 0}
+              onClick={() => setOffset((current) => Math.max(0, current - limit))}
+              className={outlineButtonClass}
+            >
+              {MARKET.previous}
+            </button>
+            <button
+              type="button"
+              disabled={auctions.length < limit}
+              onClick={() => setOffset((current) => current + limit)}
+              className={outlineButtonClass}
+            >
+              {MARKET.next}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {auctions.length === 0 ? (
+        <div className="border-y border-veil px-4 py-16 text-center">
+          <p className="font-display text-lg italic text-vellum/60">{AUCTIONS.emptyTitle}</p>
+          <p className="mt-2 font-display text-base italic text-vellum/60">
+            {AUCTIONS.emptyDescription}
+          </p>
+          <Link
+            to="/market/mine"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+          >
+            {AUCTIONS.manageMine}
+          </Link>
+        </div>
+      ) : (
+        <ul className="grid grid-cols-1 gap-5 lg:grid-cols-2 2xl:grid-cols-3">
+          {auctions.map((auction) => (
+            <AuctionCard
+              key={auction.id}
+              auction={auction}
+              bidPending={bidMutation.isPending && bidMutation.variables?.id === auction.id}
+              bidError={
+                bidMutation.error && bidMutation.variables?.id === auction.id
+                  ? bidMutation.error
+                  : null
+              }
+              onBid={(amount) => {
+                bidMutation.reset();
+                bidMutation.mutate({ id: auction.id, amount });
+              }}
+            />
+          ))}
+        </ul>
+      )}
+
+      <Link
+        to="/market/mine"
+        className="inline-flex min-h-11 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+      >
+        {AUCTIONS.manageMine}
+        <span aria-hidden="true">→</span>
+      </Link>
+    </div>
+  );
+}
+
+function ListingsPanel({ userId }: { userId: string }) {
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<Category | ''>('');
   const [rarity, setRarity] = useState<Rarity | ''>('');
@@ -341,7 +580,7 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg leading-tight text-vellum">{listing.card.nom}</h2>
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
-            {CATEGORY_LABELS[listing.card.category]} · {listing.card.refCode}
+            {categoryLabelOf(listing.card.category)} · {listing.card.refCode}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <RarityBadge rarity={listing.card.rarity} />

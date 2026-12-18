@@ -1,5 +1,6 @@
-import type { CardCategory, Rarity } from '@hexamap/db';
+import type { Rarity } from '@hexamap/db';
 import {
+  type Category,
   type IsoWeek,
   isoWeekLabel,
   isoWeekOf,
@@ -14,6 +15,7 @@ import {
   utcDay,
 } from '@hexamap/shared';
 import { db } from '../db';
+import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
@@ -26,7 +28,7 @@ import { eligibilityOf } from './tableaux';
 export interface PalmaresCard {
   /** `null` quand la carte a été fondue : il n'y a alors plus de fiche à lier. */
   cardId: string | null;
-  category: CardCategory;
+  category: Category;
   refCode: string;
   nom: string;
   rarity: Rarity;
@@ -88,7 +90,7 @@ interface WeekRow {
 
 export interface WeekCardRow {
   id: string;
-  category: CardCategory;
+  category: Category;
   ref_code: string;
   rarity: Rarity;
   score: number;
@@ -120,7 +122,7 @@ export interface WeekCollection {
  */
 export interface DayCardRow {
   id: string | null;
-  category: CardCategory;
+  category: Category;
   ref_code: string;
   rarity: Rarity;
   score: number;
@@ -222,7 +224,20 @@ async function loadCardRows(exec: Executor, ids: string[]): Promise<Map<string, 
     .select(['id', 'category', 'ref_code', 'rarity', 'score'])
     .where('id', 'in', ids)
     .execute();
-  return new Map(rows.map((row) => [row.id, row as WeekCardRow]));
+  const cards = new Map<string, WeekCardRow>();
+  for (const row of rows) {
+    // Un Tableau ne contient jamais de monument : la garde refuse aussi une
+    // ligne corrompue plutôt que de la faire entrer dans un classement.
+    if (!isCardCategory(row.category)) continue;
+    cards.set(row.id, {
+      id: row.id,
+      category: row.category,
+      ref_code: row.ref_code,
+      rarity: requireRarity(row.rarity),
+      score: requireScore(row.score),
+    });
+  }
+  return cards;
 }
 
 /** Les identifiants des cartes posées dans les tableaux, sans doublon. */
@@ -419,8 +434,12 @@ export async function collectWeekEntries(
   return { label, range, entries, total: seen.size };
 }
 
-/** Les deux énumérations fermées, écrites par `user_cards` et relues depuis l'instantané. */
-function isCardCategory(value: string): value is CardCategory {
+/**
+ * Les deux énumérations fermées, écrites par `user_cards` et relues depuis
+ * l'instantané. Le Palmarès reste sur les quatre catégories de jeu : `MONUMENT`
+ * n'entre dans aucun Tableau ni classement.
+ */
+function isCardCategory(value: string): value is Category {
   return value === 'REGION' || value === 'DEPARTEMENT' || value === 'COMMUNE' || value === 'RUE';
 }
 

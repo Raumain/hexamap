@@ -1,4 +1,4 @@
-import type { Category, Rarity } from '@hexamap/shared';
+import type { DisplayCategory, Rarity } from '@hexamap/shared';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useRef } from 'react';
 import { pickableCardLabel } from '../../lib/card-picker';
@@ -14,7 +14,7 @@ interface ChoiceCard {
   id: string;
   nom: string;
   score: number;
-  category: Category;
+  category: DisplayCategory;
   rarity: Rarity;
   refCode: string;
   blasonUrl?: string | null;

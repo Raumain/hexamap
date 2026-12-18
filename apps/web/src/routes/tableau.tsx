@@ -1,4 +1,4 @@
-import type { TableauAlignment, TableauSlot } from '@hexamap/shared';
+import type { Rarity, TableauAlignment, TableauSlot } from '@hexamap/shared';
 import { slotMatchesCategory, TABLEAU_SLOT_LABELS, TABLEAU_SLOTS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
@@ -26,7 +26,7 @@ import {
   TABLEAU,
   TABLEAUX_LIST,
 } from '../content/tableau';
-import { CATEGORY_LABELS } from '../content/tickets';
+import { categoryLabelOf } from '../content/tickets';
 import { accountProfileQueryKey } from '../lib/account';
 import { CATEGORY_META, type CategoryMeta } from '../lib/category-theme';
 import {
@@ -594,10 +594,10 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
         <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/60">
-          {CATEGORY_LABELS[card.category]} · {card.refCode}
+          {categoryLabelOf(card.category)} · {card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <RaritySeal rarity={card.rarity} size={18} />
+          {card.rarity === null ? null : <RaritySeal rarity={card.rarity} size={18} />}
           <button
             type="button"
             onClick={onOpen}
@@ -704,9 +704,10 @@ function CardDrawer({
 
   const eligible = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return items.filter((card) => {
+    return items.filter((card): card is CollectionCard & { rarity: Rarity; score: number } => {
       if (!slotMatchesCategory(slot, card.category)) return false;
       if (card.locked) return false;
+      if (card.category === 'MONUMENT' || card.rarity === null || card.score === null) return false;
       if (query === '') return true;
       return card.nom.toLowerCase().includes(query) || card.refCode.toLowerCase().includes(query);
     });
@@ -822,7 +823,7 @@ function CardDrawer({
                     <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
                     <div className="mt-0.5 flex items-center gap-2">
                       <p className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
-                        {CATEGORY_LABELS[card.category]} · {card.refCode}
+                        {categoryLabelOf(card.category)} · {card.refCode}
                       </p>
                       {row.count > 1 ? (
                         <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass">

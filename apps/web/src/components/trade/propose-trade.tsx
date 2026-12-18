@@ -1,3 +1,4 @@
+import type { DisplayCategory, Rarity } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ComponentProps, useEffect, useId, useMemo, useState } from 'react';
 import { TROC } from '../../content/trade';
@@ -30,6 +31,18 @@ interface ChosenCard {
 interface ProposeTradeProps {
   requestedCardId: string;
   requestedCardName: string;
+}
+
+/** Le troc est un flux de jeu : il exclut les monuments et les lignes incomplètes. */
+function tradeableCards<
+  T extends { category: string; rarity: Rarity | string | null; score: number | null },
+>(cards: readonly T[]): Array<T & { category: DisplayCategory; rarity: Rarity; score: number }> {
+  const result: Array<T & { category: DisplayCategory; rarity: Rarity; score: number }> = [];
+  for (const card of cards) {
+    if (card.category === 'MONUMENT' || card.rarity === null || card.score === null) continue;
+    result.push(card as T & { category: DisplayCategory; rarity: Rarity; score: number });
+  }
+  return result;
 }
 
 /**
@@ -418,7 +431,10 @@ export function ProposeTradeDialog({
     onError: (failure) => setError(tradeErrorMessage(failure)),
   });
 
-  const friendCardsAll = useMemo(() => friendCards.data?.cards ?? [], [friendCards.data]);
+  const friendCardsAll = useMemo(
+    () => tradeableCards(friendCards.data?.cards ?? []),
+    [friendCards.data],
+  );
   const friendTotal = friendCards.data?.total ?? 0;
   const visibleFriendCards = useMemo(
     () => sortTradeCards(filterTradeCards(friendCardsAll, friendPicker), friendPicker.sort),
@@ -426,7 +442,7 @@ export function ProposeTradeDialog({
   );
 
   const ownCardsAll = useMemo(
-    () => (collection.data?.items ?? []).filter((card) => !card.locked),
+    () => tradeableCards((collection.data?.items ?? []).filter((card) => !card.locked)),
     [collection.data],
   );
   const visibleOwnCards = useMemo(
