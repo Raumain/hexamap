@@ -1,37 +1,50 @@
 import {
   COMPLETION_REWARD_KINDS,
+  COMPLETION_REWARD_TIERS,
   type CompletionRewardClaimed,
   type CompletionRewardEligible,
   type CompletionRewardKind,
   type CompletionRewardsClaimResult,
   type CompletionRewardsView,
+  type CompletionRewardTier,
   completionLedgerReason,
+  completionRewardCode,
+  completionRewardCodeParts,
   completionRewardNotificationRef,
+  completionTierReached,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
 import { HttpError } from '../lib/http-error';
-import { readCompletionRewardsConfig } from './config';
+import { type CompletionRewardsConfig, readCompletionRewardsConfig } from './config';
 import type { Executor } from './draw';
 import { emitNotification } from './notifications';
 
-interface CompleteEntity {
+interface EntityStats {
   kind: CompletionRewardKind;
   code: string;
   nom: string;
+  totalCommunes: number;
+  ownedCommunes: number;
+}
+
+interface EntityRow {
+  code: string;
+  nom: string;
+  total: number;
+  owned: number;
 }
 
 /**
- * Départements et régions entièrement couverts par les cartes `COMMUNE`
- * distinctes du joueur. Un département n'est complet que si son référentiel
- * porte au moins une commune ; une région suit la même règle sur ses communes
- * (le calcul de `services/atlas.ts` : `communesOwned = communesTotal`).
+ * Départements et régions du référentiel porteurs d'au moins une commune, avec
+ * le nombre de communes `COMMUNE` distinctes possédées par le joueur. Un
+ * département ou une région sans commune référencée n'atteint aucun palier.
  */
-async function findCompleteEntities(exec: Executor, userId: string): Promise<CompleteEntity[]> {
+async function findEntityStats(exec: Executor, userId: string): Promise<EntityStats[]> {
   const result = await exec
     .selectNoFrom([
       sql<{
-        departements: Array<{ code: string; nom: string }>;
-        regions: Array<{ code: string; nom: string }>;
+        departements: EntityRow[];
+        regions: EntityRow[];
       }>`(
         with owned as (
           select distinct ref_code as code_insee
@@ -62,26 +75,54 @@ async function findCompleteEntities(exec: Executor, userId: string): Promise<Com
         )
         select json_build_object(
           'departements', coalesce((
-            select json_agg(json_build_object('code', code, 'nom', nom) order by code)
+            select json_agg(
+              json_build_object(
+                'code', code,
+                'nom', nom,
+                'total', total_communes,
+                'owned', owned_communes
+              )
+              order by code
+            )
             from departement_stats
-            where total_communes > 0 and owned_communes = total_communes
+            where total_communes > 0
           ), '[]'::json),
           'regions', coalesce((
-            select json_agg(json_build_object('code', code, 'nom', nom) order by code)
+            select json_agg(
+              json_build_object(
+                'code', code,
+                'nom', nom,
+                'total', total_communes,
+                'owned', owned_communes
+              )
+              order by code
+            )
             from region_stats
-            where total_communes > 0 and owned_communes = total_communes
+            where total_communes > 0
           ), '[]'::json)
         )
       )`.as('payload'),
     ])
     .executeTakeFirstOrThrow();
 
-  const entities: CompleteEntity[] = [];
+  const entities: EntityStats[] = [];
   for (const row of result.payload.departements) {
-    entities.push({ kind: 'DEPARTEMENT', code: row.code, nom: row.nom });
+    entities.push({
+      kind: 'DEPARTEMENT',
+      code: row.code,
+      nom: row.nom,
+      totalCommunes: row.total,
+      ownedCommunes: row.owned,
+    });
   }
   for (const row of result.payload.regions) {
-    entities.push({ kind: 'REGION', code: row.code, nom: row.nom });
+    entities.push({
+      kind: 'REGION',
+      code: row.code,
+      nom: row.nom,
+      totalCommunes: row.total,
+      ownedCommunes: row.owned,
+    });
   }
   return entities;
 }
@@ -91,12 +132,25 @@ async function readClaimed(exec: Executor, userId: string): Promise<CompletionRe
     .selectFrom('completion_rewards')
     .select(['kind', 'code', 'reward_ecus', 'claimed_at'])
     .where('user_id', '=', userId)
-    .orderBy('kind', 'asc')
-    .orderBy('code', 'asc')
     .execute();
 
-  const deptCodes = rows.filter((row) => row.kind === 'DEPARTEMENT').map((row) => row.code);
-  const regionCodes = rows.filter((row) => row.kind === 'REGION').map((row) => row.code);
+  const parsed = rows.map((row) => {
+    const parts = completionRewardCodeParts(row.code);
+    // Une ligne historique sans suffixe de palier représente l'ancien 100 %.
+    const tier: CompletionRewardTier = parts.tier ?? 100;
+    return { row, entityCode: parts.entityCode, tier };
+  });
+
+  const deptCodes = [
+    ...new Set(
+      parsed.filter((entry) => entry.row.kind === 'DEPARTEMENT').map((entry) => entry.entityCode),
+    ),
+  ];
+  const regionCodes = [
+    ...new Set(
+      parsed.filter((entry) => entry.row.kind === 'REGION').map((entry) => entry.entityCode),
+    ),
+  ];
 
   const [depts, regions] = await Promise.all([
     deptCodes.length === 0
@@ -117,25 +171,85 @@ async function readClaimed(exec: Executor, userId: string): Promise<CompletionRe
   const nomDept = new Map(depts.map((row) => [row.code, row.nom] as const));
   const nomRegion = new Map(regions.map((row) => [row.code, row.nom] as const));
 
-  return rows.map((row) => ({
+  const claimed: CompletionRewardClaimed[] = parsed.map(({ row, entityCode, tier }) => ({
     kind: row.kind,
     code: row.code,
     nom:
       row.kind === 'DEPARTEMENT'
-        ? (nomDept.get(row.code) ?? row.code)
-        : (nomRegion.get(row.code) ?? row.code),
+        ? (nomDept.get(entityCode) ?? entityCode)
+        : (nomRegion.get(entityCode) ?? entityCode),
+    tier,
     rewardEcus: row.reward_ecus,
     claimedAt: row.claimed_at.toISOString(),
   }));
+
+  const order = new Map(COMPLETION_REWARD_KINDS.map((kind, index) => [kind, index] as const));
+  return claimed.sort(
+    (a, b) =>
+      (order.get(a.kind) ?? 0) - (order.get(b.kind) ?? 0) ||
+      completionRewardCodeParts(a.code).entityCode.localeCompare(
+        completionRewardCodeParts(b.code).entityCode,
+      ) ||
+      a.tier - b.tier,
+  );
+}
+
+/**
+ * Compatibilité avec l'ancienne réclamation (P0.5) : une ligne historique
+ * `completion_rewards` dont le `code` est le code brut de l'entité, sans suffixe
+ * `:tier`, représente l'ancien 100 % déjà payé (50 ou 250 écus). Choix retenu :
+ * tous les paliers de cette entité sont considérés comme déjà réclamés, on ne
+ * re-crédite jamais cette entité, et les autres entités ne sont pas bloquées.
+ * Les lignes historiques ne sont pas réécrites en base.
+ */
+function indexClaimedRows(rows: readonly { kind: CompletionRewardKind; code: string }[]): {
+  claimedKeys: Set<string>;
+  legacyEntities: Set<string>;
+} {
+  const claimedKeys = new Set<string>();
+  const legacyEntities = new Set<string>();
+  for (const row of rows) {
+    claimedKeys.add(`${row.kind}:${row.code}`);
+    const parts = completionRewardCodeParts(row.code);
+    if (parts.tier === null) {
+      legacyEntities.add(`${row.kind}:${parts.entityCode}`);
+    }
+  }
+  return { claimedKeys, legacyEntities };
+}
+
+function eligibleTiersForEntity(
+  entity: EntityStats,
+  config: CompletionRewardsConfig,
+  claimedKeys: ReadonlySet<string>,
+  legacyEntities: ReadonlySet<string>,
+): CompletionRewardEligible[] {
+  if (legacyEntities.has(`${entity.kind}:${entity.code}`)) return [];
+  const amounts =
+    entity.kind === 'DEPARTEMENT' ? config.departmentEcusByTier : config.regionEcusByTier;
+  const rewards: CompletionRewardEligible[] = [];
+
+  for (const tier of COMPLETION_REWARD_TIERS) {
+    if (!completionTierReached(entity.ownedCommunes, entity.totalCommunes, tier)) continue;
+    const code = completionRewardCode(entity.code, tier);
+    if (claimedKeys.has(`${entity.kind}:${code}`)) continue;
+    rewards.push({
+      kind: entity.kind,
+      code,
+      nom: entity.nom,
+      tier,
+      rewardEcus: amounts[tier],
+    });
+  }
+  return rewards;
 }
 
 async function eligibleRewards(
   exec: Executor,
   userId: string,
-  departmentEcus: number,
-  regionEcus: number,
+  config: CompletionRewardsConfig,
 ): Promise<CompletionRewardEligible[]> {
-  const entities = await findCompleteEntities(exec, userId);
+  const entities = await findEntityStats(exec, userId);
   if (entities.length === 0) return [];
 
   const claimed = await exec
@@ -143,24 +257,24 @@ async function eligibleRewards(
     .select(['kind', 'code'])
     .where('user_id', '=', userId)
     .execute();
-  const claimedKeys = new Set(claimed.map((row) => `${row.kind}:${row.code}`));
+  const { claimedKeys, legacyEntities } = indexClaimedRows(claimed);
 
-  const eligible = entities
-    .filter((entity) => !claimedKeys.has(`${entity.kind}:${entity.code}`))
-    .map((entity) => ({
-      kind: entity.kind,
-      code: entity.code,
-      nom: entity.nom,
-      rewardEcus: entity.kind === 'DEPARTEMENT' ? departmentEcus : regionEcus,
-    }));
+  const eligible = entities.flatMap((entity) =>
+    eligibleTiersForEntity(entity, config, claimedKeys, legacyEntities),
+  );
 
   const order = new Map(COMPLETION_REWARD_KINDS.map((kind, index) => [kind, index] as const));
   return eligible.sort(
-    (a, b) => (order.get(a.kind) ?? 0) - (order.get(b.kind) ?? 0) || a.code.localeCompare(b.code),
+    (a, b) =>
+      (order.get(a.kind) ?? 0) - (order.get(b.kind) ?? 0) ||
+      completionRewardCodeParts(a.code).entityCode.localeCompare(
+        completionRewardCodeParts(b.code).entityCode,
+      ) ||
+      a.tier - b.tier,
   );
 }
 
-/** État des récompenses de complétion : éligibles non réclamées et historique. */
+/** État des récompenses de complétion : paliers éligibles non réclamés et historique. */
 export async function getCompletionRewards(
   exec: Executor,
   userId: string,
@@ -171,7 +285,7 @@ export async function getCompletionRewards(
   }
 
   const [eligible, claimed] = await Promise.all([
-    eligibleRewards(exec, userId, config.departmentEcus, config.regionEcus),
+    eligibleRewards(exec, userId, config),
     readClaimed(exec, userId),
   ]);
 
@@ -179,8 +293,8 @@ export async function getCompletionRewards(
 }
 
 /**
- * Réclame toutes les récompenses éligibles en une transaction. La ligne
- * utilisateur est verrouillée, chaque insertion `completion_rewards` sous clé
+ * Réclame tous les paliers éligibles en une transaction. La ligne utilisateur
+ * est verrouillée, chaque insertion `completion_rewards` sous clé
  * `(user_id, kind, code)` porte l'idempotence, et le grand-livre, le solde et la
  * notification suivent chaque ligne réellement insérée.
  */
@@ -208,7 +322,7 @@ export async function claimCompletionRewards(
     throw new HttpError(404, 'USER_NOT_FOUND', 'Compte introuvable.');
   }
 
-  const eligible = await eligibleRewards(exec, userId, config.departmentEcus, config.regionEcus);
+  const eligible = await eligibleRewards(exec, userId, config);
   const claimed: CompletionRewardEligible[] = [];
   let totalEcus = 0;
 
@@ -252,6 +366,7 @@ export async function claimCompletionRewards(
         code: reward.code,
         nom: reward.nom,
         ecus: reward.rewardEcus,
+        palier: reward.tier,
       },
     });
 

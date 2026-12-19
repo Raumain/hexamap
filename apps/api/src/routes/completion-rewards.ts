@@ -13,11 +13,20 @@ const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const kindSchema = t.Union([t.Literal('DEPARTEMENT'), t.Literal('REGION')]);
 
+const tierSchema = t.Union([
+  t.Literal(10),
+  t.Literal(25),
+  t.Literal(50),
+  t.Literal(75),
+  t.Literal(100),
+]);
+
 const eligibleSchema = t.Object(
   {
     kind: kindSchema,
     code: t.String(),
     nom: t.String(),
+    tier: tierSchema,
     rewardEcus: t.Integer(),
   },
   { additionalProperties: false },
@@ -28,6 +37,7 @@ const claimedSchema = t.Object(
     kind: kindSchema,
     code: t.String(),
     nom: t.String(),
+    tier: tierSchema,
     rewardEcus: t.Integer(),
     claimedAt: t.String(),
   },

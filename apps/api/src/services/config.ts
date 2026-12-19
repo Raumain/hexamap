@@ -1,3 +1,4 @@
+import type { CompletionRewardTier } from '@hexamap/shared';
 import { HttpError } from '../lib/http-error';
 import type { Executor } from './draw';
 
@@ -248,20 +249,28 @@ export async function readWishlistConfig(exec: Executor): Promise<WishlistConfig
   };
 }
 
-/** Récompenses de complétion département/région (`.docs/02-database.md` §4.20). */
+/** Récompenses de complétion département/région par paliers (`.docs/02-database.md` §4.20). */
 export interface CompletionRewardsConfig {
   enabled: boolean;
-  departmentEcus: number;
-  regionEcus: number;
+  departmentEcusByTier: Record<CompletionRewardTier, number>;
+  regionEcusByTier: Record<CompletionRewardTier, number>;
 }
 
 const COMPLETION_KEYS = [
   'COMPLETION_REWARDS_ENABLED',
-  'COMPLETION_DEPARTMENT_ECUS',
-  'COMPLETION_REGION_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_10_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_25_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_50_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_75_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_100_ECUS',
+  'COMPLETION_REGION_TIER_10_ECUS',
+  'COMPLETION_REGION_TIER_25_ECUS',
+  'COMPLETION_REGION_TIER_50_ECUS',
+  'COMPLETION_REGION_TIER_75_ECUS',
+  'COMPLETION_REGION_TIER_100_ECUS',
 ];
 
-/** Lit l'interrupteur et les montants de complétion. Aucune valeur par défaut. */
+/** Lit l'interrupteur et les montants de complétion par palier. Aucune valeur par défaut. */
 export async function readCompletionRewardsConfig(
   exec: Executor,
 ): Promise<CompletionRewardsConfig> {
@@ -274,8 +283,20 @@ export async function readCompletionRewardsConfig(
 
   return {
     enabled: requireBoolean(values.get('COMPLETION_REWARDS_ENABLED')),
-    departmentEcus: requireNumber(values.get('COMPLETION_DEPARTMENT_ECUS')),
-    regionEcus: requireNumber(values.get('COMPLETION_REGION_ECUS')),
+    departmentEcusByTier: {
+      10: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_10_ECUS')),
+      25: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_25_ECUS')),
+      50: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_50_ECUS')),
+      75: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_75_ECUS')),
+      100: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_100_ECUS')),
+    },
+    regionEcusByTier: {
+      10: requireNumber(values.get('COMPLETION_REGION_TIER_10_ECUS')),
+      25: requireNumber(values.get('COMPLETION_REGION_TIER_25_ECUS')),
+      50: requireNumber(values.get('COMPLETION_REGION_TIER_50_ECUS')),
+      75: requireNumber(values.get('COMPLETION_REGION_TIER_75_ECUS')),
+      100: requireNumber(values.get('COMPLETION_REGION_TIER_100_ECUS')),
+    },
   };
 }
 
