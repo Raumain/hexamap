@@ -305,20 +305,27 @@ async function resolveShareRoutePlan(pathname: string): Promise<SpaRoutePlan | n
  * une archive non réglée sont désormais de vrais 404 (avec la coquille HTML en
  * `noindex` pour que le navigateur affiche la page introuvable).
  */
-const PLAYER_SHOWCASE_PATH = /^\/players\/[^/]+$/;
+// Forme d'un identifiant de joueur : Better Auth génère 32 caractères
+// alphanumériques et les fixtures de specs utilisent des ids à tirets
+// (`<prefix>-showcase`), tous couverts par `[A-Za-z0-9_-]` sur 8 à 64
+// caractères. Un segment plus court ou porteur d'un autre caractère
+// (`/players/abc`) est une URL malformée, pas une vitrine.
+const PLAYER_SHOWCASE_PATH = /^\/players\/[A-Za-z0-9_-]{8,64}$/;
 
 async function resolveSpaRoutePlan(pathname: string): Promise<SpaRoutePlan> {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
-    // C28 : seule la route déclarée `/players/:id` (un segment non vide) a le
-    // comportement de vitrine. Une vitrine publique est prérendue en 200 ; une
-    // vitrine privée ou inconnue reste volontairement en 200 `noindex` sans
-    // corps ni canonique pour ne pas révéler l'existence du compte.
+    // C28 : seule la route déclarée `/players/:id` dont l'identifiant a une
+    // forme valide a le comportement de vitrine. Une vitrine publique est
+    // prérendue en 200 ; une vitrine privée ou inconnue reste volontairement en
+    // 200 `noindex` sans corps ni canonique pour ne pas révéler l'existence du
+    // compte.
     if (PLAYER_SHOWCASE_PATH.test(pathname)) {
       return { status: 200 };
     }
     // C29 : `/players` exact (sans identifiant), la barre finale, le segment
-    // vide ou un chemin à plusieurs segments ne sont pas des routes déclarées :
-    // 404 strict avec la coquille SPA `noindex`, sans canonique.
+    // vide, un chemin à plusieurs segments ou un identifiant malformé ne sont
+    // pas des routes déclarées : 404 strict avec la coquille SPA `noindex`,
+    // sans canonique.
     return { status: 404, page: null, body: null };
   }
 

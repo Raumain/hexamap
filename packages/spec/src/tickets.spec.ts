@@ -6,6 +6,7 @@ import {
   drawCard,
   type Executor,
   locateBucketOffset,
+  TicketDrawBatch,
 } from '@hexamap/api/services/draw';
 import { createRng, RNG_VERSION } from '@hexamap/api/services/rng';
 import { generateTicket, type TicketCell } from '@hexamap/api/services/ticket';
@@ -1733,6 +1734,88 @@ describe('C33 — tirage par lots et concurrence', () => {
     expect(() => locateBucketOffset(buckets, 1.5)).toThrow();
     expect(() => locateBucketOffset([], 0)).toThrow();
     expect(() => locateBucketOffset([{ bucket: 0, count: 0 }], 0)).toThrow();
+  });
+
+  it('une seed hmac-sha256-drbg-v1 reste identique à l’ancien ordre global code_insee|id', async () => {
+    const communeCodes = ['A', 'B', 'C'].map((suffix) => `${prefix}-RARE-${suffix}`);
+    const odonymeIds: string[] = [];
+    // Seeds v1 dont la première valeur DRBG cible exactement l’offset 0, 1 puis 2
+    // dans un palier de 3 lignes.
+    const seedForOffset = (offset: number): string => {
+      for (let i = 0; i < 10_000; i++) {
+        const candidate = `c0de${i.toString(16).padStart(28, '0')}`;
+        if (Math.floor(createRng(candidate)() * 3) === offset) {
+          return candidate;
+        }
+      }
+      throw new Error(`aucune seed pour l’offset ${offset}`);
+    };
+    const seeds = [0, 1, 2].map(seedForOffset);
+
+    try {
+      await db.transaction().execute(async (trx) => {
+        // Isole le palier RARE avec des buckets strictement inverses de l’ordre
+        // global : un parcours bucket-major choisirait C, B, A au lieu de A, B, C
+        // (et les rues dans l’ordre inverse des ids).
+        await trx.deleteFrom('ref_communes').where('rarete', '=', 'RARE').execute();
+        await trx.deleteFrom('ref_odonymes').where('rarete', '=', 'RARE').execute();
+        await trx
+          .insertInto('ref_communes')
+          .values(
+            communeCodes.map((codeInsee, index) => ({
+              code_insee: codeInsee,
+              nom: `${prefix} Commune RARE ${index}`,
+              code_departement: `${prefix}-D1`,
+              code_region: `${prefix}-R1`,
+              population: 100,
+              rarete: 'RARE' as const,
+              score_base: 100,
+              draw_bucket: 30 - index * 10,
+            })),
+          )
+          .execute();
+        const insertedOdonymes = await trx
+          .insertInto('ref_odonymes')
+          .values(
+            [0, 1, 2].map((index) => ({
+              nom_normalise: `${prefix}-rue-rue-extra-${index}`,
+              nom_affichage: `${prefix} Rue extra ${index}`,
+              nb_communes: 1,
+              rarete: 'RARE' as const,
+              score_base: 100,
+              draw_bucket: 900 - index * 400,
+            })),
+          )
+          .returning('id')
+          .execute();
+        odonymeIds.push(...insertedOdonymes.map((row) => row.id));
+
+        for (const [index, seed] of seeds.entries()) {
+          const expectedCommune = communeCodes[index];
+          const expectedOdonyme = odonymeIds[index];
+          if (!expectedCommune || !expectedOdonyme) throw new Error('fixture RARE incomplète');
+
+          // COMMUNE : l’ancien tirage parcourt code_insee croissant (A, B, C).
+          const legacyCommune = await drawCard(trx, 'COMMUNE', 'RARE', createRng(seed));
+          const communeBatch = new TicketDrawBatch(trx);
+          const communeReservation = await communeBatch.reserve('COMMUNE', 'RARE', createRng(seed));
+          const communeDrawn = await communeBatch.resolve(communeReservation);
+          expect(communeDrawn.card).toEqual(legacyCommune.card);
+          expect(communeDrawn.card.ref_code).toBe(expectedCommune);
+
+          // RUE : l’ancien tirage parcourt id croissant (ordre d’insertion).
+          const legacyRue = await drawCard(trx, 'RUE', 'RARE', createRng(seed));
+          const rueBatch = new TicketDrawBatch(trx);
+          const rueReservation = await rueBatch.reserve('RUE', 'RARE', createRng(seed));
+          const rueDrawn = await rueBatch.resolve(rueReservation);
+          expect(rueDrawn.card).toEqual(legacyRue.card);
+          expect(rueDrawn.card.ref_code).toBe(expectedOdonyme);
+        }
+        throw new Error('__rollback__');
+      });
+    } catch (e) {
+      if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+    }
   });
 
   it('le chemin par lots se replie sur un palier voisin sans carte orpheline', async () => {

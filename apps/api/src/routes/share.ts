@@ -77,6 +77,9 @@ const notFound = {
 export const shareRoutes = new Elysia({ name: 'routes.share' }).get(
   '/share/cards/:cardId',
   async ({ params, set }) => {
+    // Le pseudo du propriétaire dépend de `profile_public` : une réponse
+    // partagée en cache HTTP pourrait le figer après passage en vitrine privée.
+    set.headers['Cache-Control'] = 'private, no-cache';
     const card = await loadSharedCard(db, params.cardId);
     if (card === null) {
       set.status = 404;

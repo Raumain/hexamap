@@ -7,6 +7,7 @@ import { db } from './db';
 import { env } from './env';
 import { accountDeletionEnabled } from './lib/account-switch';
 import { mailTransportConfigured, sendPasswordResetMail, sendVerificationMail } from './lib/mailer';
+import { invalidatePlayerSeoCache } from './lib/seo-body';
 import { recordSessionActivity } from './services/secrets';
 
 // Accès dev depuis le LAN : le web est servi sur 5174 et joint via l'IP de la
@@ -217,6 +218,16 @@ export const auth = betterAuth({
           }
 
           return { data: { ...user, pseudo } };
+        },
+      },
+      delete: {
+        // Toute suppression de compte passe par l'adaptateur Better Auth, que ce
+        // soit la route métier `DELETE /api/v1/account` ou le chemin direct
+        // `POST /api/auth/delete-user`. Brancher l'invalidation ici couvre les
+        // deux : sans elle, les caches de vitrine et de page partagée (TTL 10
+        // min) continueraient de servir le profil supprimé.
+        after: async () => {
+          invalidatePlayerSeoCache();
         },
       },
     },

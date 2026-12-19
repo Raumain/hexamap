@@ -274,13 +274,14 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
       }
 
       try {
-        const deleted = await deleteAccount(
+        // L'invalidation des caches vitrine/partage est assurée par le hook
+        // `databaseHooks.user.delete.after` de Better Auth, commun à cette route
+        // et à `POST /api/auth/delete-user`.
+        return await deleteAccount(
           user.id,
           { password: body.password, confirmation: body.confirmation },
           request.headers,
         );
-        invalidatePlayerSeoCache();
-        return deleted;
       } catch (error) {
         set.status = failureStatus(error);
         return failure(error);

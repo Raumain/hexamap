@@ -1,0 +1,272 @@
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { app } from '@hexamap/api/app';
+import { persistTicket, prepareTicket } from '@hexamap/api/services/ticket';
+import { createDb, runMigrations } from '@hexamap/db';
+import { CATEGORY, RARITY, type Rarity } from '@hexamap/shared';
+
+const databaseUrl = process.env.DATABASE_URL ?? '';
+const db = createDb(databaseUrl);
+
+const baseUrl = 'http://localhost:3000';
+const origin = 'http://localhost:5174';
+
+const prefix = crypto.randomUUID().slice(0, 8);
+const seeded = {
+  regionCodes: [] as string[],
+  deptCodes: [] as string[],
+  communeCodes: [] as string[],
+  odonymeIds: [] as string[],
+};
+const createdUserIds: string[] = [];
+
+function extractSessionCookie(response: Response): string {
+  return response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(';')[0])
+    .join('; ');
+}
+
+async function signUp(): Promise<{ cookie: string; userId: string }> {
+  const email = `spec-kit-${prefix}-${crypto.randomUUID()}@hexamap.test`;
+  const res = await app.handle(
+    new Request(`${baseUrl}/api/auth/sign-up/email`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: JSON.stringify({
+        email,
+        password: 'motdepasse-123',
+        name: 'Spec',
+        pseudo: `${prefix}-spec-${crypto.randomUUID().slice(0, 6)}`,
+      }),
+    }),
+  );
+  expect(res.status).toBeGreaterThanOrEqual(200);
+  expect(res.status).toBeLessThan(300);
+  const body = (await res.json()) as { user: { id: string } };
+  const cookie = extractSessionCookie(res);
+  createdUserIds.push(body.user.id);
+  return { cookie, userId: body.user.id };
+}
+
+/** Jeu de référence minimal cohérent, préfixé, suffisant pour tous les tirages. */
+async function seedReference(): Promise<void> {
+  const region1 = `${prefix}-R1`;
+  const region2 = `${prefix}-R2`;
+  const dept1 = `${prefix}-D1`;
+  const dept2 = `${prefix}-D2`;
+  seeded.regionCodes = [region1, region2];
+  seeded.deptCodes = [dept1, dept2];
+
+  await db
+    .insertInto('ref_regions')
+    .values([
+      { code: region1, nom: `Région ${prefix} A` },
+      { code: region2, nom: `Région ${prefix} B` },
+    ])
+    .execute();
+
+  await db
+    .insertInto('ref_departements')
+    .values([
+      { code: dept1, nom: `Département ${prefix} A`, code_region: region1, population: 1_000_000 },
+      { code: dept2, nom: `Département ${prefix} B`, code_region: region2, population: 500_000 },
+    ])
+    .execute();
+
+  const communes = RARITY.flatMap((rarete, ri) =>
+    [0, 1].map((d) => {
+      const codeInsee = `${prefix}-C-${rarete}-${d}`;
+      return {
+        code_insee: codeInsee,
+        nom: `${prefix} Commune ${rarete} ${d}`,
+        code_departement: d === 0 ? dept1 : dept2,
+        code_region: d === 0 ? region1 : region2,
+        population: 1_000_000 - ri * 100_000 - d * 50_000,
+        rarete,
+        score_base: 100 + ri * 50,
+        draw_bucket: 1 + ri * 2 + d,
+        blason_url: null,
+        contour_url: null,
+        blason_credit: null,
+      };
+    }),
+  );
+  seeded.communeCodes = communes.map((c) => c.code_insee);
+  await db.insertInto('ref_communes').values(communes).execute();
+
+  const odonymes = RARITY.flatMap((rarete, ri) =>
+    [0, 1].map((d) => ({
+      nom_normalise: `${prefix}-rue-${rarete}-${d}`.toLowerCase(),
+      nom_affichage: `${prefix} Rue ${rarete} ${d}`,
+      nb_communes: 1,
+      rarete,
+      score_base: 100 + ri * 50,
+      draw_bucket: 101 + ri * 2 + d,
+    })),
+  );
+  const odonymeRows = await db
+    .insertInto('ref_odonymes')
+    .values(odonymes)
+    .returning(['id', 'rarete'])
+    .execute();
+  seeded.odonymeIds = odonymeRows.map((o) => o.id);
+
+  const odonymesByRarity = new Map<Rarity, string[]>();
+  for (const o of odonymeRows) {
+    const list = odonymesByRarity.get(o.rarete) ?? [];
+    list.push(o.id);
+    odonymesByRarity.set(o.rarete, list);
+  }
+
+  const twinOdonymes = [
+    ...(odonymesByRarity.get('INHABITUELLE') ?? []),
+    ...(odonymesByRarity.get('RARE') ?? []),
+  ];
+  const treasureOdonymes = [
+    ...(odonymesByRarity.get('RARE') ?? []),
+    ...(odonymesByRarity.get('EPIQUE') ?? []),
+    ...(odonymesByRarity.get('LEGENDAIRE') ?? []),
+    ...(odonymesByRarity.get('MYTHIQUE') ?? []),
+  ];
+
+  const treasureCommunes = communes.filter((c) =>
+    (['RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE'] as Rarity[]).includes(c.rarete),
+  );
+  const twinCommunes = communes.filter((c) => c.rarete === 'INHABITUELLE' || c.rarete === 'RARE');
+
+  const links = new Map<string, { code_insee: string; odonyme_id: string }>();
+  for (const c of treasureCommunes) {
+    for (const oid of twinOdonymes) {
+      links.set(`${c.code_insee}|${oid}`, { code_insee: c.code_insee, odonyme_id: oid });
+    }
+  }
+  for (const c of twinCommunes) {
+    for (const oid of treasureOdonymes) {
+      links.set(`${c.code_insee}|${oid}`, { code_insee: c.code_insee, odonyme_id: oid });
+    }
+  }
+  if (links.size > 0) {
+    await db
+      .insertInto('commune_odonymes')
+      .values([...links.values()])
+      .execute();
+  }
+}
+
+async function countReveals(ticketId: string): Promise<number> {
+  const row = await db
+    .selectFrom('ticket_reveals')
+    .select(db.fn.countAll().as('total'))
+    .where('ticket_id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  return Number(row.total);
+}
+
+async function ownedCategories(userId: string): Promise<string[]> {
+  const rows = await db
+    .selectFrom('user_cards')
+    .select('category')
+    .where('user_id', '=', userId)
+    .execute();
+  return rows.map((row) => row.category).sort();
+}
+
+beforeAll(async () => {
+  await runMigrations(db);
+  await seedReference();
+});
+
+afterAll(async () => {
+  if (seeded.odonymeIds.length > 0) {
+    await db.deleteFrom('commune_odonymes').where('odonyme_id', 'in', seeded.odonymeIds).execute();
+    await db.deleteFrom('ref_odonymes').where('id', 'in', seeded.odonymeIds).execute();
+  }
+  if (seeded.communeCodes.length > 0) {
+    await db.deleteFrom('ref_communes').where('code_insee', 'in', seeded.communeCodes).execute();
+  }
+  if (seeded.deptCodes.length > 0) {
+    await db.deleteFrom('ref_departements').where('code', 'in', seeded.deptCodes).execute();
+  }
+  if (seeded.regionCodes.length > 0) {
+    await db.deleteFrom('ref_regions').where('code', 'in', seeded.regionCodes).execute();
+  }
+  if (createdUserIds.length > 0) {
+    await db.deleteFrom('user').where('id', 'in', createdUserIds).execute();
+  }
+  await db.destroy();
+});
+
+describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
+  const seed = 'c3300000000000000000000000000002';
+
+  it('un véritable premier ticket conserve le kit 4 catégories', async () => {
+    const { userId } = await signUp();
+    const prepared = await prepareTicket(db, userId, { seed });
+    expect(prepared.isFirstTicket).toBe(true);
+    expect(prepared.reveals).toHaveLength(4);
+
+    const { ticketId } = await db
+      .transaction()
+      .execute((trx) => persistTicket(trx, userId, prepared));
+
+    expect(await countReveals(ticketId)).toBe(4);
+    expect(await ownedCategories(userId)).toEqual([...CATEGORY].sort());
+  });
+
+  it('un premier ticket devenu non ACTIVE entre préparation et persistance ne donne pas le kit', async () => {
+    const { userId } = await signUp();
+    // Les deux créations concurrentes préparent le kit avant qu'aucune n'ait inséré.
+    const prepared = await prepareTicket(db, userId, { seed });
+    expect(prepared.isFirstTicket).toBe(true);
+    expect(prepared.reveals).toHaveLength(4);
+
+    // Le premier ticket concurrent a été créé puis clos avant la persistance du second.
+    await db
+      .insertInto('tickets')
+      .values({
+        id: crypto.randomUUID(),
+        user_id: userId,
+        status: 'EXHAUSTED',
+        grid: [],
+        treasure_index: 0,
+        scrapes_remaining: 0,
+        renovation_pending: false,
+      })
+      .execute();
+
+    const { ticketId } = await db
+      .transaction()
+      .execute((trx) => persistTicket(trx, userId, prepared));
+
+    // Recalcul sous verrou : seule la pré-révélation normale est accordée.
+    expect(await countReveals(ticketId)).toBe(1);
+    expect(await ownedCategories(userId)).toHaveLength(1);
+  });
+
+  it('deux préparations concurrentes : une seule obtient le kit 4 catégories', async () => {
+    const { userId } = await signUp();
+    const [first, second] = await Promise.all([
+      prepareTicket(db, userId, { seed }),
+      prepareTicket(db, userId, { seed }),
+    ]);
+    expect(first.isFirstTicket).toBe(true);
+    expect(second.isFirstTicket).toBe(true);
+
+    // La première persistance obtient le kit, puis le ticket est clos avant la seconde.
+    const persistedFirst = await db
+      .transaction()
+      .execute((trx) => persistTicket(trx, userId, first));
+    expect(await countReveals(persistedFirst.ticketId)).toBe(4);
+    await db
+      .updateTable('tickets')
+      .set({ status: 'EXHAUSTED', scrapes_remaining: 0 })
+      .where('id', '=', persistedFirst.ticketId)
+      .execute();
+
+    const persistedSecond = await db
+      .transaction()
+      .execute((trx) => persistTicket(trx, userId, second));
+    expect(await countReveals(persistedSecond.ticketId)).toBe(1);
+    expect(await ownedCategories(userId)).toHaveLength(5);
+  });
+});

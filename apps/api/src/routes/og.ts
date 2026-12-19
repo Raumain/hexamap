@@ -18,6 +18,11 @@ const GEO_CACHE_CONTROL = 'public, max-age=86400, immutable';
  * partage par les proxys, `no-cache` force la revalidation (ETag/304) avant réutilisation.
  */
 const DYNAMIC_CACHE_CONTROL = 'private, no-cache';
+/**
+ * Un 404 peut devenir un 200 (vitrine repassée publique, carte apparue) :
+ * interdire tout stockage évite qu'un proxy ou navigateur le serve ensuite.
+ */
+const NOT_FOUND_CACHE_CONTROL = 'private, no-store';
 
 const notFound = {
   code: 'OG_IMAGE_NOT_FOUND',
@@ -82,7 +87,10 @@ function imageResponse(
 function notFoundResponse(request: Request, production: boolean): Response {
   return Response.json(notFound, {
     status: 404,
-    headers: security(production, request),
+    headers: {
+      ...security(production, request),
+      'Cache-Control': NOT_FOUND_CACHE_CONTROL,
+    },
   });
 }
 

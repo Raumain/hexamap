@@ -1075,7 +1075,14 @@ describe('SEO — vitrines joueurs (phase C28)', () => {
   });
 
   it('sert /players et un chemin invalide en 404 strict, et laisse les autres au partage', async () => {
-    for (const path of ['/players', '/players/', '/players/a/', '/players/a/b']) {
+    for (const path of [
+      '/players',
+      '/players/',
+      '/players/a/',
+      '/players/a/b',
+      '/players/abc',
+      `/players/${'a'.repeat(65)}`,
+    ]) {
       const response = await request(path);
       expect(response.status, path).toBe(404);
       const body = await readBody(response);

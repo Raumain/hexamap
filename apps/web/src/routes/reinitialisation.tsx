@@ -1,6 +1,6 @@
 import { PASSWORD_MIN_LENGTH } from '@hexamap/shared';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { HexSeal } from '../components/layout/hex-seal';
@@ -43,6 +43,20 @@ function isInvalidTokenError(error: ResetErrorInfo): boolean {
   );
 }
 
+type ResetOutcome = 'done' | 'invalidToken' | 'error';
+
+function resolveResetOutcome(error: ResetErrorInfo | null | undefined): ResetOutcome {
+  if (!error) return 'done';
+  if (isInvalidTokenError(error)) return 'invalidToken';
+  return 'error';
+}
+
+function validateResetInput(newPassword: string, confirmation: string): string | null {
+  if (newPassword.length < PASSWORD_MIN_LENGTH) return PASSWORD_RESET.reset.tooShort;
+  if (confirmation !== newPassword) return PASSWORD_RESET.reset.mismatch;
+  return null;
+}
+
 function ResetPasswordPage() {
   const { token, error } = Route.useSearch();
   const [newPassword, setNewPassword] = useState('');
@@ -51,6 +65,14 @@ function ResetPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [tokenRejected, setTokenRejected] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const tooShort = newPassword.length > 0 && newPassword.length < PASSWORD_MIN_LENGTH;
   const mismatch = confirmation.length > 0 && confirmation !== newPassword;
@@ -58,30 +80,41 @@ function ResetPasswordPage() {
     newPassword.length >= PASSWORD_MIN_LENGTH && confirmation === newPassword && !submitting;
   const linkInvalid = !token || error !== undefined || tokenRejected;
 
+  function applyOutcome(outcome: ResetOutcome): void {
+    if (outcome === 'done') {
+      setDone(true);
+      return;
+    }
+    if (outcome === 'invalidToken') {
+      setTokenRejected(true);
+      return;
+    }
+    setFormError(PASSWORD_RESET.reset.genericError);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (!token) return;
     setFormError(null);
-    if (newPassword.length < PASSWORD_MIN_LENGTH) {
-      setFormError(PASSWORD_RESET.reset.tooShort);
-      return;
-    }
-    if (confirmation !== newPassword) {
-      setFormError(PASSWORD_RESET.reset.mismatch);
+    const invalidInput = validateResetInput(newPassword, confirmation);
+    if (invalidInput) {
+      setFormError(invalidInput);
       return;
     }
     setSubmitting(true);
-    const { error: resetError } = await resetPassword({ newPassword, token });
-    setSubmitting(false);
-    if (resetError) {
-      if (isInvalidTokenError(resetError)) {
-        setTokenRejected(true);
-        return;
+    try {
+      const { error: resetError } = await resetPassword({ newPassword, token });
+      if (!mountedRef.current) return;
+      applyOutcome(resolveResetOutcome(resetError));
+    } catch {
+      if (mountedRef.current) {
+        setFormError(PASSWORD_RESET.reset.genericError);
       }
-      setFormError(PASSWORD_RESET.reset.genericError);
-      return;
+    } finally {
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
     }
-    setDone(true);
   }
 
   return (

@@ -693,7 +693,15 @@ export interface PreparedReveal {
 export interface PreparedTicket {
   shuffled: TicketCell[];
   treasureIndex: number;
+  /** Pré-révélations retenues à la préparation (kit 4 catégories ou pré-révélation normale). */
   reveals: PreparedReveal[];
+  /**
+   * Pré-révélation normale de secours, utilisée à la persistance si le compte
+   * s'avère avoir déjà un ticket (course entre préparation et transaction).
+   */
+  fallbackReveals: PreparedReveal[];
+  /** Vrai si la préparation a tiré le kit du premier ticket ; revérifié sous verrou. */
+  isFirstTicket: boolean;
   seed: string | null;
   rngVersion: typeof RNG_VERSION | null;
   expiresAt: Date | null;
@@ -811,33 +819,41 @@ export async function prepareTicket(
     throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
   }
 
-  const preRevealIndices = isFirstTicket
-    ? shuffled.flatMap((cell, index) => (kitCells.has(cell) ? [index] : []))
-    : [shuffled.findIndex((c) => c.kind === 'CARD')];
+  const buildReveals = (cellIndices: number[]): PreparedReveal[] => {
+    const built: PreparedReveal[] = [];
+    for (const cellIndex of cellIndices) {
+      const cell = shuffled[cellIndex];
+      if (cell?.kind !== 'CARD') {
+        throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
+      }
+      const meta = cardMetaByCell.get(cell);
+      if (!meta) {
+        throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
+      }
+      built.push({
+        cellIndex,
+        card: cell.card,
+        score: meta.score,
+        kind: meta.kind,
+        distance: pasDistance(cellIndex, treasureIndex),
+      });
+    }
+    return built;
+  };
 
-  const reveals: PreparedReveal[] = [];
-  for (const cellIndex of preRevealIndices) {
-    const cell = shuffled[cellIndex];
-    if (cell?.kind !== 'CARD') {
-      throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
-    }
-    const meta = cardMetaByCell.get(cell);
-    if (!meta) {
-      throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
-    }
-    reveals.push({
-      cellIndex,
-      card: cell.card,
-      score: meta.score,
-      kind: meta.kind,
-      distance: pasDistance(cellIndex, treasureIndex),
-    });
-  }
+  // La pré-révélation normale est toujours calculée : `persistTicket` y retombe
+  // sous verrou si ce compte a déjà créé un ticket entre-temps.
+  const fallbackReveals = buildReveals([shuffled.findIndex((c) => c.kind === 'CARD')]);
+  const reveals = isFirstTicket
+    ? buildReveals(shuffled.flatMap((cell, index) => (kitCells.has(cell) ? [index] : [])))
+    : fallbackReveals;
 
   return {
     shuffled,
     treasureIndex,
     reveals,
+    fallbackReveals,
+    isFirstTicket,
     seed,
     rngVersion,
     expiresAt: options.expiresAt ?? null,
@@ -857,6 +873,23 @@ export async function persistTicket(
 ): Promise<{ ticketId: string }> {
   const ticketId = crypto.randomUUID();
 
+  // Le statut « premier ticket » est revérifié sous la transaction (donc sous
+  // le verrou de charge de la route) : une création concurrente ou un premier
+  // ticket devenu inactif entre la préparation et l'insertion ne doit pas
+  // offrir le kit ni ses quatre pré-révélations. On retombe alors sur la seule
+  // pré-révélation normale, déjà calculée hors verrou.
+  let reveals = prepared.reveals;
+  if (prepared.isFirstTicket) {
+    const existing = await exec
+      .selectFrom('tickets')
+      .select('id')
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    if (existing !== undefined) {
+      reveals = prepared.fallbackReveals;
+    }
+  }
+
   await exec
     .insertInto('tickets')
     .values({
@@ -873,7 +906,7 @@ export async function persistTicket(
     })
     .execute();
 
-  for (const reveal of prepared.reveals) {
+  for (const reveal of reveals) {
     const cardId = await insertUserCard(exec, userId, reveal.card, reveal.score, reveal.kind, {
       skipRewards: prepared.isGuest,
     });

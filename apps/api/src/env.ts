@@ -6,9 +6,9 @@ import { z } from 'zod';
 // après le démarrage : le mailer ne doit donc jamais lire un instantané figé.
 const mailEnvFields = {
   // `MAIL_OUTBOX_DIR` écrit chaque message dans un fichier JSON sans réseau :
-  // réservé au développement et aux tests. En production, renseigner
-  // `RESEND_API_KEY` et `MAIL_FROM` (les deux doivent être non vides) pour un
-  // envoi réel via Resend.
+  // réservé au développement et aux tests, et ignoré quand
+  // `NODE_ENV=production`. En production, renseigner `RESEND_API_KEY` et
+  // `MAIL_FROM` (les deux doivent être non vides) pour un envoi réel via Resend.
   MAIL_OUTBOX_DIR: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().optional(),

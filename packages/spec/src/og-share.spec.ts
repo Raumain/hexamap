@@ -442,10 +442,20 @@ describe('C31 — images Open Graph et pages partagées', () => {
     expect(payload.card.ownerPseudo).toBeNull();
   });
 
-  it('invalide la page partagée en cache dès que la vitrine devient privée', async () => {
+  it('invalide la page partagée et les images OG en cache dès que la vitrine devient privée', async () => {
     const path = `/partage/carte/${publicCardId}`;
     const before = await (await request(path)).text();
     expect(before).toContain(PUBLIC_PSEUDO);
+
+    const playerOgBefore = await request(`/api/v1/og/joueurs/${PUBLIC_ID}`);
+    expect(playerOgBefore.status).toBe(200);
+    expectJpeg(jpegBytes(await playerOgBefore.arrayBuffer()), 'vitrine publique');
+
+    const cardOgBefore = await request(`/api/v1/og/cartes/${publicCardId}`);
+    expect(cardOgBefore.status).toBe(200);
+    const cardOgEtagBefore = cardOgBefore.headers.get('etag') ?? '';
+    const cardOgBytesBefore = jpegBytes(await cardOgBefore.arrayBuffer());
+    expectJpeg(cardOgBytesBefore, 'carte publique');
 
     await db
       .updateTable('user_profiles')
@@ -457,6 +467,21 @@ describe('C31 — images Open Graph et pages partagées', () => {
       const after = await (await request(path)).text();
       expect(after).not.toContain(PUBLIC_PSEUDO);
       expect(after).toContain('joueur Hexamap');
+
+      const playerPageBody = await (await request(`/players/${PUBLIC_ID}`)).text();
+      expect(playerPageBody).not.toContain(PUBLIC_PSEUDO);
+      expect(playerPageBody).not.toContain('<meta name="robots" content="index, follow">');
+
+      const playerOgAfter = await request(`/api/v1/og/joueurs/${PUBLIC_ID}`);
+      expect(playerOgAfter.status).toBe(404);
+
+      const cardOgAfter = await request(`/api/v1/og/cartes/${publicCardId}`);
+      expect(cardOgAfter.status).toBe(200);
+      const cardOgEtagAfter = cardOgAfter.headers.get('etag') ?? '';
+      const cardOgBytesAfter = jpegBytes(await cardOgAfter.arrayBuffer());
+      expectJpeg(cardOgBytesAfter, 'carte devenue privée');
+      expect(cardOgEtagAfter).not.toBe(cardOgEtagBefore);
+      expect(Buffer.from(cardOgBytesAfter).equals(Buffer.from(cardOgBytesBefore))).toBe(false);
     } finally {
       await db
         .updateTable('user_profiles')
@@ -465,6 +490,11 @@ describe('C31 — images Open Graph et pages partagées', () => {
         .execute();
       invalidatePlayerSeoCache();
     }
+
+    // La vitrine redevenue publique ne doit pas être masquée par le cache négatif.
+    const playerOgRestored = await request(`/api/v1/og/joueurs/${PUBLIC_ID}`);
+    expect(playerOgRestored.status).toBe(200);
+    expectJpeg(jpegBytes(await playerOgRestored.arrayBuffer()), 'vitrine redevenue publique');
   });
 
   it('répond 404 en noindex sans canonique ni corps pour une carte absente ou invalide', async () => {

@@ -419,15 +419,41 @@ const sceneCache = new Map<string, SceneCacheEntry>();
 const sceneInFlight = new Map<string, Promise<ResolvedOgScene | null>>();
 let hitCount = 0;
 let missCount = 0;
+let cacheGeneration = 0;
 
 /** Vide le cache d'images, la résolution d'entité et remet les compteurs à zéro. */
 export function resetOgImageCache(): void {
+  cacheGeneration += 1;
   cache.clear();
   inFlight.clear();
   sceneCache.clear();
   sceneInFlight.clear();
   hitCount = 0;
   missCount = 0;
+}
+
+/**
+ * Invalide les caches des entités dynamiques : scènes résolues (positives et
+ * négatives) et images rendues des vitrines et cartes partagées. Les images
+ * géographiques, indépendantes de la vitrine, restent en cache. L'incrément de
+ * génération empêche une résolution en vol de réécrire une entrée périmée.
+ */
+function isDynamicEntityKey(key: string): boolean {
+  return key.startsWith('player:') || key.startsWith('card:');
+}
+
+function deleteDynamicEntityKeys<V>(map: Map<string, V>): void {
+  for (const key of [...map.keys()]) {
+    if (isDynamicEntityKey(key)) map.delete(key);
+  }
+}
+
+export function invalidateOgEntityCaches(): void {
+  cacheGeneration += 1;
+  deleteDynamicEntityKeys(sceneCache);
+  deleteDynamicEntityKeys(sceneInFlight);
+  deleteDynamicEntityKeys(cache);
+  deleteDynamicEntityKeys(inFlight);
 }
 
 export function ogImageCacheStats(): OgImageCacheStats {
@@ -484,14 +510,15 @@ export function getOgImage(
   }
   missCount += 1;
   const ttlMs = kind === 'geo' ? GEO_TTL_MS : DYNAMIC_TTL_MS;
+  const generation = cacheGeneration;
   const promise = Promise.resolve()
     .then(render)
     .then((data) => {
-      storeCachedOgImage(key, data, ttlMs);
+      if (generation === cacheGeneration) storeCachedOgImage(key, data, ttlMs);
       return data;
     })
     .finally(() => {
-      inFlight.delete(key);
+      if (inFlight.get(key) === promise) inFlight.delete(key);
     });
   inFlight.set(key, promise);
   return promise;
@@ -532,13 +559,16 @@ function resolveOgScene(
   if (cached !== undefined) return Promise.resolve(cached);
   const pending = sceneInFlight.get(key);
   if (pending !== undefined) return pending;
+  const generation = cacheGeneration;
   const promise = load()
     .then((resolved) => {
-      storeCachedScene(key, resolved, resolved === null ? SCENE_NEGATIVE_TTL_MS : SCENE_TTL_MS);
+      if (generation === cacheGeneration) {
+        storeCachedScene(key, resolved, resolved === null ? SCENE_NEGATIVE_TTL_MS : SCENE_TTL_MS);
+      }
       return resolved;
     })
     .finally(() => {
-      sceneInFlight.delete(key);
+      if (sceneInFlight.get(key) === promise) sceneInFlight.delete(key);
     });
   sceneInFlight.set(key, promise);
   return promise;
@@ -572,7 +602,7 @@ async function loadDepartementRow(code: string) {
   return row ?? null;
 }
 
-export async function getRegionOgImage(code: string, blasonsDir: string): Promise<Buffer | null> {
+async function resolveRegionScene(code: string): Promise<ResolvedOgScene | null> {
   const row = await loadRegionRow(code);
   if (row === null) return null;
   const blasonUrl = row.blason_url ?? row.contour_url ?? null;
@@ -587,14 +617,11 @@ export async function getRegionOgImage(code: string, blasonsDir: string): Promis
     blasonUrl,
     emblemLetter: firstLetter(row.nom),
   };
-  const key = `region:${row.code}:${row.nom}:${blasonUrl ?? ''}`;
-  return getOgImage('geo', key, () => renderOgScene(scene, blasonsDir));
+  const imageKey = `region:${row.code}:${row.nom}:${blasonUrl ?? ''}`;
+  return { imageKey, scene };
 }
 
-export async function getDepartementOgImage(
-  code: string,
-  blasonsDir: string,
-): Promise<Buffer | null> {
+async function resolveDepartementScene(code: string): Promise<ResolvedOgScene | null> {
   const row = await loadDepartementRow(code);
   if (row === null) return null;
   const blasonUrl = row.blason_url ?? row.contour_url ?? null;
@@ -606,8 +633,29 @@ export async function getDepartementOgImage(
     blasonUrl,
     emblemLetter: firstLetter(row.nom),
   };
-  const key = `departement:${row.code}:${row.nom}:${blasonUrl ?? ''}`;
-  return getOgImage('geo', key, () => renderOgScene(scene, blasonsDir));
+  const imageKey = `departement:${row.code}:${row.nom}:${blasonUrl ?? ''}`;
+  return { imageKey, scene };
+}
+
+export async function getRegionOgImage(code: string, blasonsDir: string): Promise<Buffer | null> {
+  if (!REGION_CODE.test(code)) return null;
+  const resolved = await resolveOgScene(`geo:region:${code}`, () => resolveRegionScene(code));
+  if (resolved === null) return null;
+  const { imageKey, scene } = resolved;
+  return getOgImage('geo', imageKey, () => renderOgScene(scene, blasonsDir));
+}
+
+export async function getDepartementOgImage(
+  code: string,
+  blasonsDir: string,
+): Promise<Buffer | null> {
+  if (!DEPARTEMENT_CODE.test(code)) return null;
+  const resolved = await resolveOgScene(`geo:departement:${code}`, () =>
+    resolveDepartementScene(code),
+  );
+  if (resolved === null) return null;
+  const { imageKey, scene } = resolved;
+  return getOgImage('geo', imageKey, () => renderOgScene(scene, blasonsDir));
 }
 
 async function resolveCardScene(cardId: string): Promise<ResolvedOgScene | null> {

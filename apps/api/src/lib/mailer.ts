@@ -6,9 +6,11 @@ import { readMailEnv } from '../env';
  * Transport de courriel du dépôt.
  *
  * Trois cas, dans cet ordre :
- * - `MAIL_OUTBOX_DIR` est défini et non vide : le message est écrit tel quel
- *   dans ce répertoire (un fichier JSON par message, permissions 600), sans
- *   aucun appel réseau. C'est le transport des tests et du banc local.
+ * - hors production, `MAIL_OUTBOX_DIR` est défini et non vide : le message est
+ *   écrit tel quel dans ce répertoire (un fichier JSON par message, permissions
+ *   600), sans aucun appel réseau. C'est le transport des tests et du banc
+ *   local. En production (`NODE_ENV=production`), la variable est ignorée : les
+ *   liens et jetons ne doivent jamais être écrits sur disque par inadvertance.
  * - sinon, `RESEND_API_KEY` et `MAIL_FROM` sont tous deux définis et non vides :
  *   le message part vers l'API Resend.
  * - sinon, aucun transport n'est configuré et l'envoi échoue proprement.
@@ -56,7 +58,14 @@ interface MailSettings {
  */
 function mailSettings(): MailSettings {
   const { MAIL_OUTBOX_DIR, RESEND_API_KEY, MAIL_FROM } = readMailEnv();
-  const dir = MAIL_OUTBOX_DIR?.trim();
+  // L'outbox écrit des fichiers JSON (liens et jetons en clair) sans réseau :
+  // réservé au développement et aux tests. En production, `MAIL_OUTBOX_DIR` est
+  // ignorée pour qu'elle ne prime jamais sur Resend et qu'aucun courriel ne
+  // soit écrit sur disque ; sans Resend, le transport reste non configuré et
+  // les routes en amont répondent 503. `NODE_ENV` est relu à l'appel, comme les
+  // autres variables, et non figé au démarrage.
+  const rawDir = process.env.NODE_ENV === 'production' ? undefined : MAIL_OUTBOX_DIR;
+  const dir = rawDir?.trim();
   const outboxDir = dir !== undefined && dir.length > 0 ? dir : null;
 
   const apiKey = RESEND_API_KEY?.trim();
@@ -122,7 +131,7 @@ async function deliver(mail: MailContent, logLabel: string): Promise<void> {
   if (dir === null && resend === null) {
     throw new Error(
       'Aucun transport de courriel configuré : renseignez MAIL_OUTBOX_DIR ' +
-        '(dev/tests) ou RESEND_API_KEY et MAIL_FROM.',
+        '(dev/tests, ignoré en production) ou RESEND_API_KEY et MAIL_FROM.',
     );
   }
 

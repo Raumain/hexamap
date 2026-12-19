@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { HexSeal } from '../components/layout/hex-seal';
@@ -32,20 +32,35 @@ function forgotErrorMessage(error: AuthErrorInfo): string {
 function ForgotPasswordPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const form = useForm({
     defaultValues: { email: '' },
     onSubmit: async ({ value }) => {
       setFormError(null);
-      const { error } = await requestPasswordReset({
-        email: value.email.trim(),
-        redirectTo: `${window.location.origin}/reinitialisation`,
-      });
-      if (error) {
-        setFormError(forgotErrorMessage(error));
-        return;
+      try {
+        const { error } = await requestPasswordReset({
+          email: value.email.trim(),
+          redirectTo: `${window.location.origin}/reinitialisation`,
+        });
+        if (!mountedRef.current) return;
+        if (error) {
+          setFormError(forgotErrorMessage(error));
+          return;
+        }
+        setSent(true);
+      } catch {
+        if (mountedRef.current) {
+          setFormError(PASSWORD_RESET.forgot.genericError);
+        }
       }
-      setSent(true);
     },
   });
 

@@ -25,6 +25,7 @@ import { db } from '../db';
 import { loadChronique } from '../services/chronique';
 import { listRegions, loadDepartment, loadRegion } from '../services/geo';
 import { resetGeoSeoCache } from '../services/geo-seo';
+import { invalidateOgEntityCaches } from '../services/og-image';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
 import { loadPlayerProfile } from '../services/profile';
 import { loadSharedCard, validateShareCardId } from '../services/share-card';
@@ -118,6 +119,7 @@ export function resetSeoBodyCache(): void {
 export function invalidatePlayerSeoCache(): void {
   playerCache.clear();
   shareCardCache.clear();
+  invalidateOgEntityCaches();
 }
 
 function readCache(pathname: string): string | undefined {

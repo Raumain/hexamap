@@ -51,6 +51,11 @@ export interface BucketCount {
  * entrée désordonnée ou vide reste sans effet) ; le parcours bucket-major est
  * une bijection des offsets, donc la distribution marginale reste uniforme sur
  * toutes les lignes du palier.
+ *
+ * Utilitaire conservé et couvert par les specs, mais le tirage par lots ne
+ * s'en sert plus : pour rejouer à l'identique les seeds `hmac-sha256-drbg-v1`,
+ * il doit conserver l'ordre global historique `code_insee|id` (voir
+ * `TicketDrawBatch`).
  */
 export function locateBucketOffset(
   buckets: readonly BucketCount[],
@@ -100,7 +105,8 @@ interface FetchedReferenceRow {
 /**
  * Réservation d'un tirage dans un `TicketDrawBatch`. `card` est renseignée
  * immédiatement pour REGION/DEPARTEMENT (pool en mémoire) et à la résolution
- * pour COMMUNE/RUE (récupération groupée par lot).
+ * pour COMMUNE/RUE (récupération groupée par lot). `offset` est l'offset
+ * global dans le palier de rareté, dans l'ordre historique `code_insee|id`.
  */
 export class DrawReservation {
   card: DrawnCard | null = null;
@@ -109,8 +115,7 @@ export class DrawReservation {
     readonly category: CardCategory,
     readonly rarity: Rarity,
     readonly slot: number,
-    readonly bucket: number | null,
-    readonly localOffset: number | null,
+    readonly offset: number | null,
   ) {}
 }
 
@@ -133,15 +138,26 @@ function fetchedDrawnCard(category: 'COMMUNE' | 'RUE', row: FetchedReferenceRow)
 
 /**
  * Tirage d'un ticket par lots : précharge paresseusement les petits pools
- * (régions, départements) et les compteurs `(rarete, draw_bucket)`, consomme
- * le RNG dans l'ordre exact de `drawCard` sans requête par carte, puis
- * récupère les lignes COMMUNE/RUE en une requête `UNION ALL` par table.
+ * (régions, départements) et les compteurs par rareté, consomme le RNG dans
+ * l'ordre exact de `drawCard` sans requête par carte, puis récupère les lignes
+ * COMMUNE/RUE en une requête `UNION ALL` par table.
+ *
+ * Compatibilité de rejeu (`RNG_VERSION = 'hmac-sha256-drbg-v1'`) : l'ancien
+ * tirage COMMUNE/RUE parcourait un palier dans l'ordre global `code_insee` (ou
+ * `id` pour les rues), pas bucket par bucket. Un parcours bucket-major change
+ * la carte associée à un même offset RNG et casserait le rejeu des seeds v1
+ * déjà persistées. On conserve donc strictement l'ordre global historique :
+ * les compteurs servent uniquement au total du palier, et la sous-requête
+ * groupée sélectionne `where rarete = tier order by code_insee|id offset N`.
+ * Le nombre de requêtes SQL reste borné (un comptage par table + un `UNION ALL`
+ * par table), et l'index `(rarete, draw_bucket, code_insee|id)` de la migration
+ * 0048 garde son préfixe `rarete` utile au comptage.
  */
 export class TicketDrawBatch {
   private regions: RegionPoolRow[] | null = null;
   private departements: DepartementPoolRow[] | null = null;
-  private communeCounts: Map<Rarity, BucketCount[]> | null = null;
-  private odonymeCounts: Map<Rarity, BucketCount[]> | null = null;
+  private communeCounts: Map<Rarity, number> | null = null;
+  private odonymeCounts: Map<Rarity, number> | null = null;
   private readonly pending: DrawReservation[] = [];
   private nextSlot = 0;
 
@@ -169,42 +185,34 @@ export class TicketDrawBatch {
     return this.departements;
   }
 
-  private async loadCommuneCounts(): Promise<Map<Rarity, BucketCount[]>> {
+  private async loadCommuneCounts(): Promise<Map<Rarity, number>> {
     if (this.communeCounts === null) {
       const rows = await this.exec
         .selectFrom('ref_communes')
-        .select(['rarete', 'draw_bucket'])
+        .select('rarete')
         .select(this.exec.fn.countAll().as('total'))
-        .groupBy(['rarete', 'draw_bucket'])
-        .orderBy('rarete')
-        .orderBy('draw_bucket')
+        .groupBy('rarete')
         .execute();
-      const counts = new Map<Rarity, BucketCount[]>();
+      const counts = new Map<Rarity, number>();
       for (const row of rows) {
-        const list = counts.get(row.rarete) ?? [];
-        list.push({ bucket: row.draw_bucket, count: Number(row.total) });
-        counts.set(row.rarete, list);
+        counts.set(row.rarete, Number(row.total));
       }
       this.communeCounts = counts;
     }
     return this.communeCounts;
   }
 
-  private async loadOdonymeCounts(): Promise<Map<Rarity, BucketCount[]>> {
+  private async loadOdonymeCounts(): Promise<Map<Rarity, number>> {
     if (this.odonymeCounts === null) {
       const rows = await this.exec
         .selectFrom('ref_odonymes')
-        .select(['rarete', 'draw_bucket'])
+        .select('rarete')
         .select(this.exec.fn.countAll().as('total'))
-        .groupBy(['rarete', 'draw_bucket'])
-        .orderBy('rarete')
-        .orderBy('draw_bucket')
+        .groupBy('rarete')
         .execute();
-      const counts = new Map<Rarity, BucketCount[]>();
+      const counts = new Map<Rarity, number>();
       for (const row of rows) {
-        const list = counts.get(row.rarete) ?? [];
-        list.push({ bucket: row.draw_bucket, count: Number(row.total) });
-        counts.set(row.rarete, list);
+        counts.set(row.rarete, Number(row.total));
       }
       this.odonymeCounts = counts;
     }
@@ -221,7 +229,7 @@ export class TicketDrawBatch {
     if (!row) {
       throw referenceMissing();
     }
-    const reservation = new DrawReservation('REGION', rarity, -1, null, null);
+    const reservation = new DrawReservation('REGION', rarity, -1, null);
     reservation.card = {
       card: { category: 'REGION', ref_code: row.code, rarity },
       nom: row.nom,
@@ -242,7 +250,7 @@ export class TicketDrawBatch {
       throw referenceMissing();
     }
     const bonus = departementPopulationBonus(row.population);
-    const reservation = new DrawReservation('DEPARTEMENT', rarity, -1, null, null);
+    const reservation = new DrawReservation('DEPARTEMENT', rarity, -1, null);
     reservation.card = {
       card: { category: 'DEPARTEMENT', ref_code: row.code, rarity },
       nom: row.nom,
@@ -260,20 +268,12 @@ export class TicketDrawBatch {
     const counts =
       category === 'COMMUNE' ? await this.loadCommuneCounts() : await this.loadOdonymeCounts();
     for (const tier of fallbackRarities(rarity)) {
-      const buckets = counts.get(tier) ?? [];
-      const total = buckets.reduce((sum, entry) => sum + entry.count, 0);
+      const total = counts.get(tier) ?? 0;
       if (total === 0) {
         continue;
       }
       const offset = Math.min(Math.floor(rng() * total), total - 1);
-      const located = locateBucketOffset(buckets, offset);
-      const reservation = new DrawReservation(
-        category,
-        tier,
-        this.nextSlot++,
-        located.bucket,
-        located.offset,
-      );
+      const reservation = new DrawReservation(category, tier, this.nextSlot++, offset);
       this.pending.push(reservation);
       return reservation;
     }
@@ -308,24 +308,26 @@ export class TicketDrawBatch {
     reservation: DrawReservation,
     category: 'COMMUNE' | 'RUE',
   ): RawBuilder<FetchedReferenceRow> | null {
-    const bucket = reservation.bucket;
-    const localOffset = reservation.localOffset;
-    if (bucket === null || localOffset === null) return null;
+    const offset = reservation.offset;
+    if (offset === null) return null;
+    // Ordre global historique (et non bucket-major) : une seed v1 doit rejouer
+    // exactement la même ligne pour le même offset. Ne pas filtrer sur
+    // `draw_bucket` ici, sous peine de casser le rejeu des tickets existants.
     if (category === 'COMMUNE') {
       return sql<FetchedReferenceRow>`
         (select ${reservation.slot}::int as slot, code_insee as ref_code, nom, score_base, rarete
          from ref_communes
-         where rarete = ${reservation.rarity} and draw_bucket = ${bucket}
+         where rarete = ${reservation.rarity}
          order by code_insee
-         offset ${localOffset}::int limit 1)`;
+         offset ${offset}::int limit 1)`;
     }
     return sql<FetchedReferenceRow>`
       (select ${reservation.slot}::int as slot, id::text as ref_code, nom_affichage as nom,
               score_base, rarete
        from ref_odonymes
-       where rarete = ${reservation.rarity} and draw_bucket = ${bucket}
+       where rarete = ${reservation.rarity}
        order by id
-       offset ${localOffset}::int limit 1)`;
+       offset ${offset}::int limit 1)`;
   }
 
   private async fetchReferenceRows(
