@@ -624,14 +624,14 @@
 ### Vague A — avant de repartager le lien
 - [ ] **A1** — Renseigner les mentions légales (`nd` → coordonnées réelles)
 - [ ] **A2** — Trancher analytics ↔ confidentialité
-- [ ] **A3** — Garantir une carte RÉGION et le kit 4 catégories à l'inscription ; rendre « Enregistrer un tableau » conditionnel
-- [ ] **A4** — Expliquer la déduction par distances sur l'écran du ticket + bilan de la Pépite manquée
+- [x] **A3** — Garantir une carte RÉGION et le kit 4 catégories à l'inscription ; rendre « Enregistrer un tableau » conditionnel
+- [x] **A4** — Expliquer la déduction par distances sur l'écran du ticket + bilan de la Pépite manquée
 - [ ] **A5** — Quête quotidienne « légendaire » → « RARE ou mieux » ou découpler le bonus 5/5
-- [ ] **A6** — Corriger les copies qui mentent (communes/rues, Pépite, fusion/fonte, 34 869, probabilités, heure Palmarès)
-- [ ] **A7** — Champs de saisie ≥ 16 px sous 768 px
+- [x] **A6** — Corriger les copies qui mentent (communes/rues, Pépite, fusion/fonte, 34 869, probabilités, heure Palmarès)
+- [x] **A7** — Champs de saisie ≥ 16 px sous 768 px
 - [x] **A8** — Valider les ids d'enchères numériques (bigint)
 - [ ] **A9** — Cohérence boutique : Stripe optionnel en compose si `SHOP_ENABLED=false`
-- [ ] **A10** — Ajouter les 6 salles manquantes à `SEO_PAGES`
+- [x] **A10** — Ajouter les 6 salles manquantes à `SEO_PAGES`
 
 ### Vague B — règles, argent, récupération du joueur
 - [ ] **B11** — Verrouiller l'intégrité tableaux ↔ marché/troc (+ tests ciblés)
