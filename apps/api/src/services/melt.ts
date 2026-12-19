@@ -314,8 +314,10 @@ async function meltInside(
 
 /**
  * Fonte `config.size` exemplaires éligibles d'une rareté en une charge bonus.
- * Ouvre sa propre transaction sur l'instance Kysely ; peut aussi rejoindre une
- * transaction déjà ouverte. Aucune écriture si la fonte est refusée.
+ * Ouvre sa propre transaction sur l'instance Kysely et vide le cache SEO après
+ * le commit ; peut aussi rejoindre une transaction déjà ouverte, auquel cas
+ * c'est à l'appelant de vider le cache SEO après le commit. Aucune écriture si
+ * la fonte est refusée.
  */
 export async function meltDuplicates(
   exec: Executor,
@@ -330,9 +332,8 @@ export async function meltDuplicates(
     invalidatePlayerSeoCache();
     return result;
   }
-  const result = await meltInside(exec, userId, rarity, now);
-  // Transaction appelante : vider dès maintenant reste sûr (une annulation ne
-  // coûte qu'un cache froid) et évite une page fantôme si elle commit.
-  invalidatePlayerSeoCache();
-  return result;
+  // Transaction appelante : l'invalidation est déléguée à l'appelant, qui doit
+  // appeler `invalidatePlayerSeoCache()` après le commit. Vider ici exposerait
+  // une page pré-commit qu'une résolution concurrente recacherait 10 min.
+  return meltInside(exec, userId, rarity, now);
 }

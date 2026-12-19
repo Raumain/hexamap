@@ -112,4 +112,56 @@ describe('Partage de carte — invalidation après transfert de propriétaire', 
     expect(after ?? '').toContain(bob.pseudo);
     expect(after ?? '').not.toContain(alice.pseudo);
   });
+
+  it('une réclamation d’invité vide le cache de la page partagée après le commit', async () => {
+    const guestRes = await app.handle(
+      new Request(`${baseUrl}/api/auth/sign-in/anonymous`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: '{}',
+      }),
+    );
+    expect(guestRes.status).toBeGreaterThanOrEqual(200);
+    expect(guestRes.status).toBeLessThan(300);
+    const guestBody = (await guestRes.json()) as { user: { id: string } };
+    createdUserIds.push(guestBody.user.id);
+    const guestCookie = extractSessionCookie(guestRes);
+    const guestCardId = await createRegionCard(guestBody.user.id);
+
+    const stateRes = await app.handle(
+      new Request(`${baseUrl}/api/v1/guest/state`, {
+        headers: { origin, cookie: guestCookie },
+      }),
+    );
+    expect(stateRes.status).toBe(200);
+    const claimCookie = stateRes.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(';')[0] ?? '')
+      .find((cookie) => cookie.startsWith('hexamap_guest_claim='));
+    if (!claimCookie) throw new Error('cookie de réclamation invité absent');
+
+    const target = await signUp('target');
+
+    invalidatePlayerSeoCache();
+    const path = `/partage/carte/${guestCardId}`;
+    const before = await resolveSeoBody(path);
+    expect(before ?? '').not.toContain(target.pseudo);
+
+    const claim = await app.handle(
+      new Request(`${baseUrl}/api/v1/guest/claim`, {
+        method: 'POST',
+        headers: { origin, cookie: `${target.cookie}; ${claimCookie}` },
+      }),
+    );
+    expect(claim.status).toBe(200);
+    expect(await claim.json()).toEqual({
+      claimed: true,
+      alreadyClaimed: false,
+      cardsTransferred: 1,
+    });
+
+    // Cache vidé par la route après le commit : la page nomme le nouveau propriétaire.
+    const after = await resolveSeoBody(path);
+    expect(after ?? '').toContain(target.pseudo);
+  });
 });

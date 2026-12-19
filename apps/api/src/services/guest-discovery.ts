@@ -331,11 +331,9 @@ export async function claimGuest(
     .where('isAnonymous', '=', true)
     .execute();
 
-  // Les cartes réclamées ont changé de propriétaire : leurs pages partagées en
-  // cache nommaient l'invité. La transaction appartient à l'appelant ; vider ici
-  // reste sûr (un rollback ne coûte qu'un cache froid, jamais une page périmée).
-  invalidatePlayerSeoCache();
-
+  // Les cartes réclamées ont changé de propriétaire : l'appelant doit vider le
+  // cache SEO après le commit de sa transaction, jamais avant (sinon une
+  // résolution concurrente relirait l'ancien propriétaire et le recacherait).
   return { claimed: true, alreadyClaimed: false, cardsTransferred };
 }
 
@@ -359,7 +357,9 @@ export async function cleanupInactiveGuests(
     returning u.id
   `.execute(exec);
   // La cascade emporte les cartes des invités supprimés : leurs pages partagées
-  // ne doivent plus être servies depuis le cache.
+  // ne doivent plus être servies depuis le cache. L'invalidation est post-commit
+  // tant qu'on passe `db` (autocommit) ; avec une transaction ouverte, ce serait
+  // à l'appelant de vider le cache après validation.
   if (result.rows.length > 0) invalidatePlayerSeoCache();
   return result.rows.length;
 }
