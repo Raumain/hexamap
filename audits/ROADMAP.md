@@ -173,7 +173,7 @@
 - **Dépendances** : aucune (précède C26)
 - **Impact** : protège l'appartenance des collections, l'intégrité des scores et la confiance dans le marché/les classements.
 - **Risque / régression possible** : données existantes déjà incohérentes à auditer en prod (requête proposée dans l'audit technique §6) ; impact sur la liquidité du marché ; décider le comportement exact (refus vs libération).
-- **Décision requise ?** OUI — interdire vente/troc d'une carte de tableau (409) ou libérer l'emplacement à la vente ?
+- **Décision requise ?** OUI — interdire vente/troc d'une carte de tableau (409) ou libérer l'emplacement à la vente ? -> On autorise mais on avertit avant que la carte est utilisé dans un tableau
 - **Impact joueur existant** : OUI — règle de possession/vente des cartes modifiée.
 
 #### B12 — Réarmer la case et réautoriser le clavier après échec de grattage
@@ -198,7 +198,7 @@
 - **Dépendances** : aucune
 - **Impact** : réduit le temps avant le premier geste et supprime la création de compte silencieuse ; raccourcit le retour des joueurs existants.
 - **Risque / régression possible** : les tests e2e/spec peuvent supposer l'auto-start ; le texte est prérendu et annonce deux tickets ; la vitrine longue fait l'objet d'une contradiction d'audit (§5).
-- **Décision requise ?** OUI — confirmer le passage en essai explicite (vs auto-start actuel) et le sort de la vitrine longue.
+- **Décision requise ?** OUI — confirmer le passage en essai explicite (vs auto-start actuel) et le sort de la vitrine longue. -> Oui confirmer le passage et remonter la grille
 - **Copie publiée/prérendue** : OUI — `content/decouverte.ts` et le corps prérendu `/decouverte` (`packages/shared/src/seo-body.ts:190-218`) sont servis aux robots.
 
 #### B14 — Focus trap + focus initial + verrou de scroll dans `Sheet`
@@ -236,7 +236,7 @@
 - **Dépendances** : aucune (à coordonner avec A6 sur les noms fusion/fonte)
 - **Impact** : rend une salle entière utile au lieu d'un musée ; redonne un usage aux doublons.
 - **Risque / régression possible** : économie des charges et des cartes modifiée ; migration des événements de fonte ; abus si ratio trop généreux ; tests d'atelier/melt.
-- **Décision requise ?** OUI — nouveaux seuils de fonte/fusion et plafond journalier ?
+- **Décision requise ?** OUI — nouveaux seuils de fonte/fusion et plafond journalier ? -> la salle n'est pas morte en prod, les joueurs s'en servent pour fusionner leur carte, propose moi un équilibrage 
 - **Impact joueur existant** : OUI — règles de fusion et de fonte modifiées.
 
 #### B17 — Exutoire aux écus ou retirer la monnaie trompeuse
@@ -249,7 +249,7 @@
 - **Dépendances** : A9 (décision boutique fermée/ouverte)
 - **Impact** : reconnecte la récompense monétaire à un usage concret et supprime une promesse vide.
 - **Risque / régression possible** : équilibre économique (création de valeur, inflation), migration des soldes existants, tests de médailles/quetes.
-- **Décision requise ?** OUI — puits PvE à créer ou retirer la monnaie des récompenses ? (si Boutique rouverte, ce puits peut être la Boutique)
+- **Décision requise ?** OUI — puits PvE à créer ou retirer la monnaie des récompenses ? (si Boutique rouverte, ce puits peut être la Boutique) -> La boutique servait à acheter des écus donc je ne vois pas le rapport. Les joueurs dépenses leurs écus en achetant des cartes à d'autres joueurs et en gagne grâce aux quetes, médailles, ventes. On laisse comme ça
 - **Impact joueur existant** : OUI — économie/récompenses modifiées.
 
 #### B18 — Complétion par paliers (1/5/10/25 communes)
@@ -262,7 +262,7 @@
 - **Dépendances** : A3 (logique de quête/onboarding liée) ; A6 pour la copie
 - **Impact** : donne une vraie courbe de progression géographique au lieu d'un objectif mort.
 - **Risque / régression possible** : récompenses déjà versées (idempotence), équilibre des écus (lié à B17), migration des paliers, snapshots Atlas.
-- **Décision requise ?** OUI — quels paliers/seuils et quels montants, et que faire de la complétion totale ?
+- **Décision requise ?** OUI — quels paliers/seuils et quels montants, et que faire de la complétion totale ? -> fait des palliers de pourcentage de complétion
 - **Impact joueur existant** : OUI — barème de récompenses de complétion modifié.
 
 #### B19 — CI : `bun run build` + diff `routeTree.gen.ts` + smoke e2e
@@ -275,7 +275,7 @@
 - **Dépendances** : aucune (B15 utilisera ce build pour vérifier le chunk)
 - **Impact** : empêche les régressions de bundling/routage/E2E et garantit que le dist testé correspond aux sources.
 - **Risque / régression possible** : temps de CI et coût Docker/Playwright ; flakiness e2e ; secrets/DB de test ; ne pas rendre la gate inutilisable localement.
-- **Décision requise ?** OUI — accepte-t-on le coût CI d'un smoke Playwright (et quelle profondeur de stack) ?
+- **Décision requise ?** OUI — accepte-t-on le coût CI d'un smoke Playwright (et quelle profondeur de stack) ? -> non rajoute pas les tests playwright
 - **Copie publiée/prérendue** : NON (infrastructure).
 
 #### B20 — RNG cryptographique + seed persisté + RNG injecté dans Belvédère
