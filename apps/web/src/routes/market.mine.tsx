@@ -1,3 +1,4 @@
+import { requiresTableauWarning } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type FormEvent, useMemo, useState } from 'react';
@@ -7,6 +8,11 @@ import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
 import { RarityBadge } from '../components/ui/rarity-badge';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import {
+  TableauWarningDialog,
+  TableauWarningNote,
+  tableauWarningCards,
+} from '../components/ui/tableau-warning-dialog';
 import {
   AUCTIONS,
   AUCTIONS_MINE,
@@ -187,6 +193,7 @@ interface SellFormBodyProps {
   priceError: string | null;
   formValid: boolean;
   parsedPrice: number;
+  chosenInTableau: boolean;
   isPending: boolean;
   error: unknown;
   onCardChange: (cardId: string) => void;
@@ -201,6 +208,7 @@ function SellFormBody({
   priceError,
   formValid,
   parsedPrice,
+  chosenInTableau,
   isPending,
   error,
   onCardChange,
@@ -213,6 +221,8 @@ function SellFormBody({
 
       <div className="space-y-4">
         <CardPicker cards={unlocked} value={cardId} onChange={onCardChange} />
+
+        <TableauWarningNote show={chosenInTableau} message={MARKET_MINE.tableauWarningInline} />
 
         <SellPriceField price={price} priceError={priceError} onPriceChange={onPriceChange} />
 
@@ -241,6 +251,7 @@ function SellForm() {
   const collectionQuery = useQuery(collectionQueryOptions);
   const [cardId, setCardId] = useState('');
   const [price, setPrice] = useState('');
+  const [warningOpen, setWarningOpen] = useState(false);
 
   // Les cartes verrouillées sont déjà en vente : le tiroir ne les propose pas.
   const collectionItems = collectionQuery.data?.items;
@@ -263,6 +274,7 @@ function SellForm() {
   const createMutation = useMutation({
     mutationFn: createListing,
     onSuccess: () => {
+      setWarningOpen(false);
       setCardId('');
       setPrice('');
       void queryClient.invalidateQueries({ queryKey: myListingsQueryKey });
@@ -271,6 +283,27 @@ function SellForm() {
       void queryClient.invalidateQueries({ queryKey: collectionStatsQueryKey });
     },
   });
+
+  function submitListing(montant: number): void {
+    if (!chosenCard) return;
+    if (requiresTableauWarning([chosenCard])) {
+      createMutation.reset();
+      setWarningOpen(true);
+      return;
+    }
+    createMutation.mutate({ userCardId: chosenCard.id, price: montant });
+  }
+
+  function confirmListing(): void {
+    if (!chosenCard) return;
+    createMutation.mutate({ userCardId: chosenCard.id, price: parsedPrice });
+  }
+
+  function onWarningOpenChange(nextOpen: boolean): void {
+    if (nextOpen || createMutation.isPending) return;
+    setWarningOpen(false);
+    createMutation.reset();
+  }
 
   if (collectionQuery.isPending) {
     return <SellFormLoading />;
@@ -289,20 +322,39 @@ function SellForm() {
     return <SellFormEmptyState />;
   }
 
+  const warningCards = chosenCard ? tableauWarningCards([chosenCard]) : [];
+
   return (
-    <SellFormBody
-      unlocked={unlocked}
-      cardId={cardId}
-      price={price}
-      priceError={priceError}
-      formValid={formValid}
-      parsedPrice={parsedPrice}
-      isPending={createMutation.isPending}
-      error={createMutation.error}
-      onCardChange={setCardId}
-      onPriceChange={setPrice}
-      onSubmit={(montant) => createMutation.mutate({ userCardId: cardId, price: montant })}
-    />
+    <>
+      <SellFormBody
+        unlocked={unlocked}
+        cardId={cardId}
+        price={price}
+        priceError={priceError}
+        formValid={formValid}
+        parsedPrice={parsedPrice}
+        chosenInTableau={chosenCard?.usedInTableaux === true}
+        isPending={createMutation.isPending}
+        error={createMutation.error}
+        onCardChange={setCardId}
+        onPriceChange={setPrice}
+        onSubmit={submitListing}
+      />
+      <TableauWarningDialog
+        open={warningOpen}
+        title={MARKET_MINE.tableauWarningTitle}
+        description={MARKET_MINE.tableauWarningDescription}
+        cards={warningCards}
+        cardsLabel={MARKET_MINE.tableauWarningCardsLabel}
+        confirmLabel={MARKET_MINE.tableauWarningConfirm}
+        pendingLabel={MARKET_MINE.tableauWarningPending}
+        cancelLabel={MARKET_MINE.tableauWarningCancel}
+        pending={createMutation.isPending}
+        error={createMutation.error ? marketErrorMessage(createMutation.error) : null}
+        onConfirm={confirmListing}
+        onOpenChange={onWarningOpenChange}
+      />
+    </>
   );
 }
 

@@ -58,6 +58,15 @@ export const CARD_DETAIL = {
   marketSubmit: "Mettre à l'offre",
   marketPending: 'Mise à l’offre…',
   marketSuccess: 'Votre planche est à l’offre.',
+  marketTableauWarningTitle: 'Carte utilisée dans un tableau',
+  marketTableauWarningDescription:
+    'Cette carte est utilisée dans un tableau. En la mettant à l’offre, elle sera retirée du tableau et son score recalculé.',
+  marketTableauWarningInline:
+    'Cette carte est utilisée dans un tableau : la mettre à l’offre la retirera du tableau et recalculera son score.',
+  marketTableauWarningCardsLabel: 'Carte concernée',
+  marketTableauWarningConfirm: "Mettre à l'offre",
+  marketTableauWarningPending: 'Mise à l’offre…',
+  marketTableauWarningCancel: 'Annuler',
   listedTitle: 'En vente',
   listedManage: 'Gérer mes ventes',
   lockedTitle: 'Planche verrouillée',

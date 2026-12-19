@@ -81,6 +81,15 @@ export const MARKET_MINE = {
   listingsTitle: 'Mes annonces',
   scoreLabel: 'Score',
   priceInvalid: 'Entrez un prix entier entre 1 et 1 000 000.',
+  tableauWarningTitle: 'Carte utilisée dans un tableau',
+  tableauWarningDescription:
+    'Cette carte est utilisée dans un tableau. En la mettant en vente, elle sera retirée du tableau et son score recalculé.',
+  tableauWarningInline:
+    'Cette carte est utilisée dans un tableau : la mettre en vente la retirera du tableau et recalculera son score.',
+  tableauWarningCardsLabel: 'Carte concernée',
+  tableauWarningConfirm: 'Mettre en vente',
+  tableauWarningPending: 'Mise en vente…',
+  tableauWarningCancel: 'Annuler',
 } as const;
 
 export function cardsCountLabel(count: number): string {

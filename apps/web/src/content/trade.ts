@@ -65,4 +65,29 @@ export const TROC = {
     CANCELLED: 'Annulée',
     EXPIRED: 'Expirée',
   } satisfies Record<TradeStatus, string>,
+  tableauWarning: {
+    title: 'Carte utilisée dans un tableau',
+    cardsLabel: (count: number) => (count > 1 ? 'Cartes concernées' : 'Carte concernée'),
+    proposeSingle:
+      'Cette carte est utilisée dans un tableau. En confirmant la proposition, elle sera retirée du tableau et son score recalculé.',
+    proposeMultiple:
+      'Ces cartes sont utilisées dans des tableaux. En confirmant la proposition, elles en seront retirées et leurs scores recalculés.',
+    acceptSingle:
+      'Cette carte est utilisée dans un tableau. En acceptant l’échange, elle sera retirée du tableau et son score recalculé.',
+    acceptMultiple:
+      'Ces cartes sont utilisées dans des tableaux. En acceptant l’échange, elles en seront retirées et leurs scores recalculés.',
+    proposeInline: (count: number) =>
+      count > 1
+        ? 'Ces cartes sont utilisées dans des tableaux : confirmer la proposition les en retirera et recalculera leurs scores.'
+        : 'Cette carte est utilisée dans un tableau : confirmer la proposition l’en retirera et recalculera son score.',
+    offerInline: (count: number) =>
+      count > 1
+        ? 'Ces cartes sont utilisées dans des tableaux : l’échange les en retirera et recalculera leurs scores.'
+        : 'Cette carte est utilisée dans un tableau : l’échange l’en retirera et recalculera son score.',
+    proposeConfirm: 'Envoyer la proposition',
+    proposePending: 'Envoi…',
+    acceptConfirm: 'Accepter l’échange',
+    acceptPending: 'Acceptation…',
+    cancel: 'Annuler',
+  },
 };
