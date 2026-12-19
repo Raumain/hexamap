@@ -119,7 +119,7 @@ export const HOME_PAGE = {
   synergyEyebrow: 'Salle III · La Planche',
   synergyTitle: 'Quatre cartes, un seul territoire',
   synergyBody:
-    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez. Chaque lien géographique réel est vérifié, puis multiplie le total.',
+    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez, sans limite de tableaux ni de soumissions. Chaque lien géographique réel est vérifié, puis multiplie le total.',
   synergyLinks: [
     'La région contient le département',
     'Le département contient la commune',
@@ -155,7 +155,7 @@ export const HOME_PAGE = {
     },
   ],
   palmaresRules: [
-    'Dans les deux classements hebdomadaires, une composition couronnée la semaine S reste inéligible la semaine suivante et revient en lice en S+2.',
+    'Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S et S+1 ; elle redevient éligible la troisième semaine, en S+2.',
     'La couronne est personnelle : elle suit le joueur, pas la carte.',
     'Les podiums des semaines passées sont archivés et consultables.',
   ],
