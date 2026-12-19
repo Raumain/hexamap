@@ -779,7 +779,7 @@ test('atlas — l’objectif ouvre le département et mène au Relevé', async (
   await page.setViewportSize({ width: 1280, height: 1600 });
   await page.goto('/atlas');
 
-  const panel = page.getByRole('region', { name: /Prochain objectif|Point de départ/ });
+  const panel = page.getByRole('region', { name: /Prochain palier|Point de départ/ });
   await expect(panel).toBeVisible();
 
   const openMissing = panel.getByRole('button', { name: 'Voir les communes manquantes' });
@@ -797,9 +797,7 @@ test('atlas — l’objectif ouvre le département et mène au Relevé', async (
   // alors l'objectif légitime, plus proche de la complétude que `E2E-D1`.
   const sentence = (await panel.locator('p').first().textContent()) ?? '';
   const target =
-    sentence.match(/dans (.+?) \(\d+ \/ \d+\)\./)?.[1] ??
-    sentence.match(/le plus petit département, (.+?) \(\d+ communes?\)/)?.[1] ??
-    '';
+    sentence.match(/Prochain palier : \d+ % de (.+?) — \d+ \/ \d+ communes?\./)?.[1] ?? '';
   expect(target, 'Le panneau doit nommer le département visé').not.toBe('');
 
   await openMissing.click();

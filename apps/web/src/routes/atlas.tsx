@@ -17,6 +17,7 @@ import {
   coveragePercent,
   departementSummary,
   nationalSummary,
+  nextObjective,
   regionSummary,
 } from '../content/atlas';
 import {
@@ -1463,49 +1464,10 @@ function completeCount(
   ).length;
 }
 
-/** L'objectif retenu et sa nature : `started` dit si le joueur possède déjà au
- *  moins une commune du département, donc si l'objectif est une progression ou
- *  un simple point de départ. */
-interface AtlasObjective {
-  departement: AtlasSummaryDepartement;
-  started: boolean;
-}
-
-/** Le département incomplet à viser, ou `null` quand tous les départements
- *  chargés sont complets. Un département où le joueur a déjà commencé
- *  (`communesOwned > 0`) passe devant : viser un département vide ne mène à
- *  aucune carte manquante identifiable. S'il n'a commencé nulle part, le plus
- *  petit département sert de point de départ. À égalité, le premier rencontré
- *  gagne. Aucune requête : la réponse est déjà dans `summary.departements`. */
-function nextObjective(departements: readonly AtlasSummaryDepartement[]): AtlasObjective | null {
-  let started: AtlasObjective | null = null;
-  let missingBest = Number.POSITIVE_INFINITY;
-  let fallback: AtlasObjective | null = null;
-  let totalBest = Number.POSITIVE_INFINITY;
-
-  for (const departement of departements) {
-    if (departement.communesTotal <= 0) continue;
-    const missing = departement.communesTotal - departement.communesOwned;
-    if (missing <= 0) continue;
-
-    if (departement.communesOwned > 0) {
-      if (missing >= missingBest) continue;
-      missingBest = missing;
-      started = { departement, started: true };
-      continue;
-    }
-
-    if (departement.communesTotal >= totalBest) continue;
-    totalBest = departement.communesTotal;
-    fallback = { departement, started: false };
-  }
-
-  return started ?? fallback;
-}
-
-/** Le panneau d'objectifs : le prochain département à compléter, les deux
- *  compteurs de complétude, l'ouverture de ce département dans L'Atlas et le
- *  chemin vers la seule source de cartes neuves, Le Relevé. */
+/** Le panneau d'objectifs : le prochain palier de complétion à atteindre, le
+ *  palier déjà atteint, les deux compteurs de complétude, l'ouverture du
+ *  département visé dans L'Atlas et le chemin vers la seule source de cartes
+ *  neuves, Le Relevé. */
 function ObjectivePanel({
   summary,
   onOpenDepartement,
@@ -1514,7 +1476,6 @@ function ObjectivePanel({
   onOpenDepartement: (departement: OpenDepartement) => void;
 }) {
   const target = nextObjective(summary.departements);
-  const departement = target?.departement ?? null;
   return (
     <section
       aria-labelledby="atlas-objectif-titre"
@@ -1524,24 +1485,26 @@ function ObjectivePanel({
         {target?.started === false ? ATLAS_OBJECTIVE.startTitle : ATLAS_OBJECTIVE.title}
       </h3>
       <p className="mt-2 text-sm leading-relaxed text-vellum/70">
-        {departement === null || target === null
+        {target === null
           ? ATLAS_OBJECTIVE.complete
           : target.started
-            ? ATLAS_OBJECTIVE.missing(
-                departement.nom,
-                departement.communesOwned,
-                departement.communesTotal,
+            ? ATLAS_OBJECTIVE.nextTier(
+                target.nextTier,
+                target.departement.nom,
+                target.departement.communesOwned,
+                target.departement.communesTotal,
               )
-            : ATLAS_OBJECTIVE.start(departement.nom, departement.communesTotal)}
+            : ATLAS_OBJECTIVE.start(target.departement.nom, target.departement.communesTotal)}
       </p>
-      {departement === null ? null : (
+      {target === null ? null : (
         <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
           <span className="tabular-nums">
-            {coveragePercent(departement.communesOwned, departement.communesTotal)}
+            {coveragePercent(target.departement.communesOwned, target.departement.communesTotal)}
           </span>
+          <span>{ATLAS_OBJECTIVE.reachedTier(target.reachedTier)}</span>
           <button
             type="button"
-            onClick={() => onOpenDepartement(departement)}
+            onClick={() => onOpenDepartement(target.departement)}
             className={linkClass}
           >
             {ATLAS_OBJECTIVE.openMissing}

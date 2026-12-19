@@ -11,6 +11,7 @@ import {
   pathPointCount,
   projectLonLat,
 } from '@hexamap/import/src/atlas-projection';
+import { ATLAS_OBJECTIVE, nextObjective } from '../../../apps/web/src/content/atlas';
 
 /**
  * Atlas §33 — la projection partagée.
@@ -112,6 +113,93 @@ function bboxOf(pathD: string): { minX: number; maxX: number; minY: number; maxY
     maxY: Math.max(...ys),
   };
 }
+
+describe('B18 — le panneau d’objectif par paliers (règles pures)', () => {
+  interface TestDepartement {
+    nom: string;
+    communesOwned: number;
+    communesTotal: number;
+  }
+
+  it('compte neuf : point de départ sur le plus petit département, palier 10 %', () => {
+    const departements: TestDepartement[] = [
+      { nom: 'Vide', communesOwned: 0, communesTotal: 0 },
+      { nom: 'Grand', communesOwned: 0, communesTotal: 10 },
+      { nom: 'Petit', communesOwned: 0, communesTotal: 4 },
+    ];
+    const objective = nextObjective(departements);
+    expect(objective).not.toBeNull();
+    expect(objective?.departement.nom).toBe('Petit');
+    expect(objective?.started).toBe(false);
+    expect(objective?.reachedTier).toBeNull();
+    expect(objective?.nextTier).toBe(10);
+    expect(ATLAS_OBJECTIVE.startTitle).toBe('Point de départ');
+    expect(ATLAS_OBJECTIVE.start('Petit', 4)).toBe(
+      'Vous n’avez encore aucune commune. Prochain palier : 10 % de Petit — 0 / 4 communes.',
+    );
+    expect(ATLAS_OBJECTIVE.start('Seul', 1)).toContain('0 / 1 commune.');
+  });
+
+  it('progression : nomme le prochain palier exact et le palier atteint', () => {
+    const departements: TestDepartement[] = [
+      { nom: 'Gironde', communesOwned: 0, communesTotal: 10 },
+      { nom: 'Haute-Garonne', communesOwned: 1, communesTotal: 10 },
+    ];
+    const objective = nextObjective(departements);
+    expect(objective?.departement.nom).toBe('Haute-Garonne');
+    expect(objective?.started).toBe(true);
+    expect(objective?.reachedTier).toBe(10);
+    expect(objective?.nextTier).toBe(25);
+    expect(ATLAS_OBJECTIVE.nextTier(objective?.nextTier ?? 10, 'Haute-Garonne', 1, 10)).toBe(
+      'Prochain palier : 25 % de Haute-Garonne — 1 / 10 communes.',
+    );
+    expect(ATLAS_OBJECTIVE.reachedTier(objective?.reachedTier ?? null)).toBe(
+      'Palier atteint : 10 %.',
+    );
+    expect(ATLAS_OBJECTIVE.reachedTier(null)).toBe('Aucun palier atteint.');
+  });
+
+  it('choisit le département commencé le plus proche du prochain palier, pas un département vide', () => {
+    const departements: TestDepartement[] = [
+      { nom: 'Vide', communesOwned: 0, communesTotal: 2 },
+      { nom: 'Loin', communesOwned: 5, communesTotal: 10 },
+      { nom: 'Proche', communesOwned: 3, communesTotal: 10 },
+    ];
+    // « Proche » : 5 - 3 = 2 communes jusqu'au palier 50 % ; « Loin » : 8 - 5 = 3.
+    const objective = nextObjective(departements);
+    expect(objective?.departement.nom).toBe('Proche');
+    expect(objective?.reachedTier).toBe(25);
+    expect(objective?.nextTier).toBe(50);
+
+    // Même si un département vide est plus petit, un département commencé passe devant.
+    const startedOnly = nextObjective([
+      { nom: 'Vide', communesOwned: 0, communesTotal: 2 },
+      { nom: 'Commencé', communesOwned: 1, communesTotal: 100 },
+    ]);
+    expect(startedOnly?.departement.nom).toBe('Commencé');
+    expect(startedOnly?.nextTier).toBe(10);
+    expect(startedOnly?.reachedTier).toBeNull();
+  });
+
+  it('à égalité, le premier département rencontré gagne', () => {
+    const objective = nextObjective([
+      { nom: 'Premier', communesOwned: 3, communesTotal: 10 },
+      { nom: 'Second', communesOwned: 3, communesTotal: 10 },
+    ]);
+    expect(objective?.departement.nom).toBe('Premier');
+  });
+
+  it('tous les départements complets : aucun objectif et message complet lisible', () => {
+    expect(
+      nextObjective([
+        { nom: 'Complet', communesOwned: 10, communesTotal: 10 },
+        { nom: 'Vide', communesOwned: 0, communesTotal: 0 },
+      ]),
+    ).toBeNull();
+    expect(ATLAS_OBJECTIVE.complete).toContain('palier 100 %');
+    expect(ATLAS_OBJECTIVE.complete).toContain('France est couverte');
+  });
+});
 
 describe('Atlas §33 — la projection partagée', () => {
   it('métropole dans le viewBox', () => {

@@ -9,7 +9,7 @@
  */
 
 /** Éléments qui peuvent recevoir le focus au clavier dans un conteneur. */
-export const FOCUSABLE_SELECTOR = [
+const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled])',
