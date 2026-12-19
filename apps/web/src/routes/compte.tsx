@@ -79,6 +79,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
   const capabilities = useQuery(accountCapabilitiesQueryOptions());
   const profileQuery = useQuery(accountProfileQueryOptions());
   const deletionOpen = capabilities.data?.deletion === true;
+  const emailVerificationEnabled = capabilities.data?.emailVerification === true;
 
   return (
     <section>
@@ -95,7 +96,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
 
       <div className="mt-8 space-y-6">
         <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
-        <EmailSection user={user} />
+        <EmailSection user={user} emailVerificationEnabled={emailVerificationEnabled} />
         <PasswordSection />
         <ProfileSection />
         <AccountSection
@@ -222,7 +223,13 @@ function IdentitySection({
   );
 }
 
-function EmailSection({ user }: { user: SessionUser }) {
+function EmailSection({
+  user,
+  emailVerificationEnabled,
+}: {
+  user: SessionUser;
+  emailVerificationEnabled: boolean;
+}) {
   const [value, setValue] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const invalidateSession = useInvalidateSession();
@@ -248,33 +255,37 @@ function EmailSection({ user }: { user: SessionUser }) {
     <AccountSection title={ACCOUNT_ROOM.email.title} description={ACCOUNT_ROOM.email.description}>
       <CurrentValue label={ACCOUNT_ROOM.email.currentLabel} value={user.email} />
 
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setNotice(null);
-          if (!canSubmit) return;
-          mutation.mutate(trimmed);
-        }}
-        className="space-y-4"
-      >
-        <TextField
-          tone="dark"
-          type="email"
-          label={ACCOUNT_ROOM.email.label}
-          placeholder={ACCOUNT_ROOM.email.placeholder}
-          autoComplete="email"
-          value={value}
-          error={liveError}
-          onChange={(event) => setValue(event.target.value)}
-        />
+      {emailVerificationEnabled ? (
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setNotice(null);
+            if (!canSubmit) return;
+            mutation.mutate(trimmed);
+          }}
+          className="space-y-4"
+        >
+          <TextField
+            tone="dark"
+            type="email"
+            label={ACCOUNT_ROOM.email.label}
+            placeholder={ACCOUNT_ROOM.email.placeholder}
+            autoComplete="email"
+            value={value}
+            error={liveError}
+            onChange={(event) => setValue(event.target.value)}
+          />
 
-        <NoticeLine notice={notice} />
+          <NoticeLine notice={notice} />
 
-        <Button type="submit" size="sm" isPending={mutation.isPending} disabled={!canSubmit}>
-          {ACCOUNT_ROOM.email.submit}
-        </Button>
-      </form>
+          <Button type="submit" size="sm" isPending={mutation.isPending} disabled={!canSubmit}>
+            {ACCOUNT_ROOM.email.submit}
+          </Button>
+        </form>
+      ) : (
+        <p className="text-sm leading-relaxed text-vellum/60">{ACCOUNT_ROOM.email.unavailable}</p>
+      )}
     </AccountSection>
   );
 }

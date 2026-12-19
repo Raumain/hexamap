@@ -25,6 +25,7 @@ import { Route as GuichetRouteImport } from './routes/guichet'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as MotDePasseOublieRouteImport } from './routes/mot-de-passe-oublie'
 import { Route as PalmaresRouteImport } from './routes/palmares'
 import { Route as PatrimoineRouteImport } from './routes/patrimoine'
 import { Route as QuetesRouteImport } from './routes/quetes'
@@ -32,6 +33,7 @@ import { Route as RareteRouteImport } from './routes/rarete'
 import { Route as RegionsRouteImport } from './routes/regions'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReglesRouteImport } from './routes/regles'
+import { Route as ReinitialisationRouteImport } from './routes/reinitialisation'
 import { Route as ReleveRouteImport } from './routes/releve'
 import { Route as SouhaitsRouteImport } from './routes/souhaits'
 import { Route as TableauRouteImport } from './routes/tableau'
@@ -130,6 +132,11 @@ const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
   path: '/mentions-legales',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MotDePasseOublieRoute = MotDePasseOublieRouteImport.update({
+  id: '/mot-de-passe-oublie',
+  path: '/mot-de-passe-oublie',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PalmaresRoute = PalmaresRouteImport.update({
   id: '/palmares',
   path: '/palmares',
@@ -163,6 +170,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ReglesRoute = ReglesRouteImport.update({
   id: '/regles',
   path: '/regles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReinitialisationRoute = ReinitialisationRouteImport.update({
+  id: '/reinitialisation',
+  path: '/reinitialisation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReleveRoute = ReleveRouteImport.update({
@@ -269,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/palmares': typeof PalmaresRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
@@ -276,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/regles': typeof ReglesRoute
+  '/reinitialisation': typeof ReinitialisationRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -311,6 +325,7 @@ export interface FileRoutesByTo {
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/palmares': typeof PalmaresRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
@@ -318,6 +333,7 @@ export interface FileRoutesByTo {
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/regles': typeof ReglesRoute
+  '/reinitialisation': typeof ReinitialisationRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -354,6 +370,7 @@ export interface FileRoutesById {
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/palmares': typeof PalmaresRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
@@ -361,6 +378,7 @@ export interface FileRoutesById {
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/regles': typeof ReglesRoute
+  '/reinitialisation': typeof ReinitialisationRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -398,6 +416,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/login'
     | '/mentions-legales'
+    | '/mot-de-passe-oublie'
     | '/palmares'
     | '/patrimoine'
     | '/quetes'
@@ -405,6 +424,7 @@ export interface FileRouteTypes {
     | '/regions'
     | '/register'
     | '/regles'
+    | '/reinitialisation'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -440,6 +460,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/login'
     | '/mentions-legales'
+    | '/mot-de-passe-oublie'
     | '/palmares'
     | '/patrimoine'
     | '/quetes'
@@ -447,6 +468,7 @@ export interface FileRouteTypes {
     | '/regions'
     | '/register'
     | '/regles'
+    | '/reinitialisation'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -482,6 +504,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/login'
     | '/mentions-legales'
+    | '/mot-de-passe-oublie'
     | '/palmares'
     | '/patrimoine'
     | '/quetes'
@@ -489,6 +512,7 @@ export interface FileRouteTypes {
     | '/regions'
     | '/register'
     | '/regles'
+    | '/reinitialisation'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -525,6 +549,7 @@ export interface RootRouteChildren {
   HomeRoute: typeof HomeRoute
   LoginRoute: typeof LoginRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
+  MotDePasseOublieRoute: typeof MotDePasseOublieRoute
   PalmaresRoute: typeof PalmaresRoute
   PatrimoineRoute: typeof PatrimoineRoute
   QuetesRoute: typeof QuetesRoute
@@ -532,6 +557,7 @@ export interface RootRouteChildren {
   RegionsRoute: typeof RegionsRoute
   RegisterRoute: typeof RegisterRoute
   ReglesRoute: typeof ReglesRoute
+  ReinitialisationRoute: typeof ReinitialisationRoute
   ReleveRoute: typeof ReleveRoute
   SouhaitsRoute: typeof SouhaitsRoute
   TableauRoute: typeof TableauRoute
@@ -665,6 +691,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MentionsLegalesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mot-de-passe-oublie': {
+      id: '/mot-de-passe-oublie'
+      path: '/mot-de-passe-oublie'
+      fullPath: '/mot-de-passe-oublie'
+      preLoaderRoute: typeof MotDePasseOublieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/palmares': {
       id: '/palmares'
       path: '/palmares'
@@ -712,6 +745,13 @@ declare module '@tanstack/react-router' {
       path: '/regles'
       fullPath: '/regles'
       preLoaderRoute: typeof ReglesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reinitialisation': {
+      id: '/reinitialisation'
+      path: '/reinitialisation'
+      fullPath: '/reinitialisation'
+      preLoaderRoute: typeof ReinitialisationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/releve': {
@@ -853,6 +893,7 @@ const rootRouteChildren: RootRouteChildren = {
   HomeRoute: HomeRoute,
   LoginRoute: LoginRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
+  MotDePasseOublieRoute: MotDePasseOublieRoute,
   PalmaresRoute: PalmaresRoute,
   PatrimoineRoute: PatrimoineRoute,
   QuetesRoute: QuetesRoute,
@@ -860,6 +901,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegionsRoute: RegionsRoute,
   RegisterRoute: RegisterRoute,
   ReglesRoute: ReglesRoute,
+  ReinitialisationRoute: ReinitialisationRoute,
   ReleveRoute: ReleveRoute,
   SouhaitsRoute: SouhaitsRoute,
   TableauRoute: TableauRoute,

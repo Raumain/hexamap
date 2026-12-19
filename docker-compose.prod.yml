@@ -103,6 +103,12 @@ services:
       # est renseignée, c'est l'adresse ou le CIDR **de la bordure** (séparés par
       # des virgules), et la bordure doit transmettre `X-Forwarded-For`.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Courriel (vérification d'adresse et mot de passe oublié) : facultatif à
+      # dessein, une pile sans Resend répond 503 sur ces parcours. Renseigner les
+      # deux variables pour activer l'envoi réel ; jamais de clé dans le dépôt.
+      # `MAIL_OUTBOX_DIR` est réservé au développement et aux tests.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       BLASONS_DIR: /data/blasons
       IMPORT_STATUS_DIR: /data/import-status
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
