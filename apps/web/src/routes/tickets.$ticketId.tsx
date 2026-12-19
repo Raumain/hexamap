@@ -25,6 +25,7 @@ import { atlasSearchForCard } from '../lib/atlas';
 import { readStoredFlag, SOUND_PREFERENCE_KEY, writeStoredFlag } from '../lib/preferences';
 import { playRevealFeedback } from '../lib/reveal-feedback';
 import { setScratchAudioEnabled } from '../lib/scratch-audio';
+import { type CellResetSignals, incrementCellResetSignal } from '../lib/scratch-cell-state';
 import { useSessionState } from '../lib/session';
 import {
   collectionStatsQueryKey,
@@ -57,6 +58,7 @@ function TicketPage() {
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<TicketCell | null>(null);
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
+  const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const closeCell = useCallback(() => setOpenCell(null), []);
   const [sound, setSound] = useState(() => readStoredFlag(SOUND_PREFERENCE_KEY, false));
   const celebrationOpen = celebration !== null;
@@ -98,6 +100,7 @@ function TicketPage() {
     },
     onError: (_error, variables) => {
       firedCells.current.delete(variables.cellIndex);
+      setResetSignals((previous) => incrementCellResetSignal(previous, variables.cellIndex));
     },
   });
 
@@ -203,6 +206,7 @@ function TicketPage() {
             son={sound}
             enAttente={mutation.isPending}
             indexEnAttente={mutation.variables?.cellIndex}
+            resetSignals={resetSignals}
             onReveal={handleReveal}
             onOpen={setOpenCell}
           />
@@ -524,6 +528,7 @@ function GrilleGratte({
   son,
   enAttente,
   indexEnAttente,
+  resetSignals,
   onReveal,
   onOpen,
 }: {
@@ -534,6 +539,7 @@ function GrilleGratte({
   son: boolean;
   enAttente: boolean;
   indexEnAttente: number | undefined;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -553,6 +559,7 @@ function GrilleGratte({
           son={son}
           enAttente={enAttente}
           indexEnAttente={indexEnAttente}
+          resetSignal={resetSignals[cell.index] ?? 0}
           onReveal={onReveal}
           onOpen={onOpen}
         />
@@ -568,6 +575,7 @@ function CelluleGrille({
   son,
   enAttente,
   indexEnAttente,
+  resetSignal,
   onReveal,
   onOpen,
 }: {
@@ -577,6 +585,7 @@ function CelluleGrille({
   son: boolean;
   enAttente: boolean;
   indexEnAttente: number | undefined;
+  resetSignal: number;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -589,6 +598,7 @@ function CelluleGrille({
         index={cell.index}
         sound={son}
         pending={enAttente && indexEnAttente === cell.index}
+        resetSignal={resetSignal}
         onReveal={onReveal}
       />
     );
