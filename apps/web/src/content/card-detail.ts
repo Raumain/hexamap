@@ -41,6 +41,9 @@ export const CARD_DETAIL = {
   departementLabel: 'Département',
   regionLabel: 'Région',
   occurrencesLabel: 'Communes homonymes',
+  rueCommunesTitle: 'Communes de la rue',
+  rueCommuneAtlasLink: 'Atlas',
+  rueCommuneCadastreLink: 'Cadastre',
   coordinatesLabel: 'Coordonnées',
   reservesTitle: 'Réserves',
   reserveMarket: 'Cote du marché',
@@ -118,6 +121,11 @@ export function stateLabel(locked: boolean, listed: boolean): string {
   if (listed) return 'En vente';
   if (locked) return 'Verrouillée';
   return 'Au cadastre';
+}
+
+/** Mention d'échantillon d'une rue : affichée seulement quand toutes les communes ne tiennent pas. */
+export function rueCommunesSample(shown: number, total: number): string {
+  return `Échantillon de ${shown} sur ${total} communes.`;
 }
 
 /**

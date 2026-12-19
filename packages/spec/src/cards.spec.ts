@@ -24,8 +24,42 @@ const seeded = {
   departementNom: `Département ${prefix}`,
   communeNom: `Commune ${prefix}`,
   rueNom: `Rue ${prefix}`,
+  sampleOdonymeId: '',
 };
+
+const sampleRegionCode = `${prefix}-76`;
+const sampleRegionNom = `Région échantillon ${prefix}`;
+const sampleDepartementCode = `${prefix}-31`;
+const sampleDepartementNom = `Département échantillon ${prefix}`;
+
+/**
+ * Huit communes réparties sur deux départements, insérées dans un ordre qui
+ * n'est pas celui des codes INSEE : la borne de six et le tri doivent être
+ * vérifiés sur ce qui sort de la requête, pas sur l'ordre d'insertion.
+ */
+const sampleCommunes = [
+  { code: `${prefix}-69501`, dept: seeded.departementCode, region: seeded.regionCode },
+  { code: `${prefix}-31403`, dept: sampleDepartementCode, region: sampleRegionCode },
+  { code: `${prefix}-69202`, dept: seeded.departementCode, region: seeded.regionCode },
+  { code: `${prefix}-31101`, dept: sampleDepartementCode, region: sampleRegionCode },
+  { code: `${prefix}-69803`, dept: seeded.departementCode, region: seeded.regionCode },
+  { code: `${prefix}-31504`, dept: sampleDepartementCode, region: sampleRegionCode },
+  { code: `${prefix}-31302`, dept: sampleDepartementCode, region: sampleRegionCode },
+  { code: `${prefix}-69604`, dept: seeded.departementCode, region: seeded.regionCode },
+].map((commune) => ({
+  ...commune,
+  nom: `Commune ${commune.code} ${prefix}`,
+}));
 const createdUserIds: string[] = [];
+
+interface RueCommuneBody {
+  codeInsee: string;
+  nom: string;
+  codeDepartement: string;
+  nomDepartement: string;
+  codeRegion: string;
+  nomRegion: string;
+}
 
 interface CardDetailBody {
   population: number | null;
@@ -36,6 +70,7 @@ interface CardDetailBody {
   nomDepartement: string | null;
   codeRegion: string | null;
   nomRegion: string | null;
+  communes: RueCommuneBody[] | null;
 }
 
 interface CardBody {
@@ -160,6 +195,57 @@ async function seedReference(): Promise<void> {
     .insertInto('commune_odonymes')
     .values({ code_insee: seeded.communeCode, odonyme_id: seeded.odonymeId })
     .execute();
+
+  await db
+    .insertInto('ref_regions')
+    .values({ code: sampleRegionCode, nom: sampleRegionNom })
+    .execute();
+  await db
+    .insertInto('ref_departements')
+    .values({
+      code: sampleDepartementCode,
+      nom: sampleDepartementNom,
+      code_region: sampleRegionCode,
+      population: 500,
+    })
+    .execute();
+  await db
+    .insertInto('ref_communes')
+    .values(
+      sampleCommunes.map((commune) => ({
+        code_insee: commune.code,
+        nom: commune.nom,
+        code_departement: commune.dept,
+        code_region: commune.region,
+        population: 500,
+        rarete: 'COMMUNE' as const,
+        score_base: 100,
+      })),
+    )
+    .execute();
+
+  const sampleOdonyme = await db
+    .insertInto('ref_odonymes')
+    .values({
+      nom_normalise: `${prefix}-rue-echantillon`.toLowerCase(),
+      nom_affichage: `Rue échantillon ${prefix}`,
+      nb_communes: sampleCommunes.length,
+      rarete: 'COMMUNE',
+      score_base: 100,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  seeded.sampleOdonymeId = String(sampleOdonyme.id);
+
+  await db
+    .insertInto('commune_odonymes')
+    .values(
+      sampleCommunes.map((commune) => ({
+        code_insee: commune.code,
+        odonyme_id: seeded.sampleOdonymeId,
+      })),
+    )
+    .execute();
 }
 
 function refCodeFor(category: Category): string {
@@ -180,13 +266,14 @@ async function insertCard(
   category: Category,
   score: number,
   rarity: 'COMMUNE' | 'INHABITUELLE' | 'RARE' | 'EPIQUE' | 'LEGENDAIRE' | 'MYTHIQUE' = 'COMMUNE',
+  refCode: string = refCodeFor(category),
 ): Promise<string> {
   const row = await db
     .insertInto('user_cards')
     .values({
       user_id: userId,
       category,
-      ref_code: refCodeFor(category),
+      ref_code: refCode,
       rarity,
       score,
       locked: false,
@@ -232,6 +319,23 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (seeded.sampleOdonymeId !== '') {
+    await db
+      .deleteFrom('commune_odonymes')
+      .where('odonyme_id', '=', seeded.sampleOdonymeId)
+      .execute();
+    await db.deleteFrom('ref_odonymes').where('id', '=', seeded.sampleOdonymeId).execute();
+  }
+  await db
+    .deleteFrom('ref_communes')
+    .where(
+      'code_insee',
+      'in',
+      sampleCommunes.map((commune) => commune.code),
+    )
+    .execute();
+  await db.deleteFrom('ref_departements').where('code', '=', sampleDepartementCode).execute();
+  await db.deleteFrom('ref_regions').where('code', '=', sampleRegionCode).execute();
   if (seeded.odonymeId !== '') {
     await db.deleteFrom('commune_odonymes').where('odonyme_id', '=', seeded.odonymeId).execute();
     await db.deleteFrom('ref_odonymes').where('id', '=', seeded.odonymeId).execute();
@@ -287,9 +391,10 @@ describe('Phase 15 — fiche de carte (GDD §2.1 / Archi §4.2)', () => {
     expect(card.detail.latitude).toBe(seeded.communeLatitude);
     expect(card.detail.longitude).toBe(seeded.communeLongitude);
     expect(card.detail.nbCommunes).toBeNull();
+    expect(card.detail.communes).toBeNull();
   });
 
-  it('GDD §2.7 — la fiche d’une rue expose le nombre de communes et aucun parent', async () => {
+  it('GDD §2.7 — la fiche d’une rue expose le nombre de communes, un échantillon et aucun parent', async () => {
     const { cookie, userId } = await signUp();
     const cardId = await insertCard(userId, 'RUE', 3_000);
 
@@ -307,6 +412,60 @@ describe('Phase 15 — fiche de carte (GDD §2.1 / Archi §4.2)', () => {
     expect(card.detail.nomDepartement).toBeNull();
     expect(card.detail.codeRegion).toBeNull();
     expect(card.detail.nomRegion).toBeNull();
+    expect(card.detail.communes).toEqual([
+      {
+        codeInsee: seeded.communeCode,
+        nom: seeded.communeNom,
+        codeDepartement: seeded.departementCode,
+        nomDepartement: seeded.departementNom,
+        codeRegion: seeded.regionCode,
+        nomRegion: seeded.regionNom,
+      },
+    ]);
+  });
+
+  it('GDD §2.7 — une rue lie au plus six communes, triées par code INSEE, sans tronquer nbCommunes', async () => {
+    const { cookie, userId } = await signUp();
+    const cardId = await insertCard(userId, 'RUE', 3_000, 'COMMUNE', seeded.sampleOdonymeId);
+
+    const res = await authFetch(`/api/v1/cards/${cardId}`, {}, cookie);
+    expect(res.status).toBe(200);
+    const { card } = (await res.json()) as { card: CardBody };
+
+    expect(card.detail.nbCommunes).toBe(sampleCommunes.length);
+    const communes = card.detail.communes;
+    expect(communes).not.toBeNull();
+    expect(communes?.length).toBe(6);
+
+    const expectedCodes = sampleCommunes
+      .map((commune) => commune.code)
+      .sort()
+      .slice(0, 6);
+    expect(communes?.map((commune) => commune.codeInsee)).toEqual(expectedCodes);
+
+    const byCode = new Map(sampleCommunes.map((commune) => [commune.code, commune]));
+    for (const commune of communes ?? []) {
+      const expected = byCode.get(commune.codeInsee);
+      if (expected === undefined) {
+        throw new Error(`Commune inattendue dans l'échantillon : ${commune.codeInsee}`);
+      }
+      const departementNom =
+        expected.dept === sampleDepartementCode ? sampleDepartementNom : seeded.departementNom;
+      const regionNom = expected.region === sampleRegionCode ? sampleRegionNom : seeded.regionNom;
+      expect(commune).toEqual({
+        codeInsee: expected.code,
+        nom: expected.nom,
+        codeDepartement: expected.dept,
+        nomDepartement: departementNom,
+        codeRegion: expected.region,
+        nomRegion: regionNom,
+      });
+    }
+
+    // L'échantillon couvre bien les deux départements et régions liés.
+    expect(new Set(communes?.map((commune) => commune.codeDepartement))).toEqual(
+      new Set([sampleDepartementCode, seeded.departementCode]),
+    );
   });
 
   it('GDD §2.1 — la fiche d’une région n’a aucun détail', async () => {
@@ -327,6 +486,7 @@ describe('Phase 15 — fiche de carte (GDD §2.1 / Archi §4.2)', () => {
       nomDepartement: null,
       codeRegion: null,
       nomRegion: null,
+      communes: null,
     });
   });
 
