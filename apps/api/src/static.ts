@@ -10,6 +10,7 @@ import {
   negotiateEncoding,
 } from './lib/compression';
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
+import { applySecurityHeaders, securityHeaders } from './lib/security-headers';
 import { injectSeoBody, resolveSeoBody } from './lib/seo-body';
 import { injectSeoHead } from './lib/seo-html';
 import { geoSeoPage } from './services/geo-seo';
@@ -41,13 +42,6 @@ const CONTENT_TYPES: Record<string, string> = {
 const notFound = {
   code: 'ROUTE_NOT_FOUND',
   message: 'Ressource introuvable.',
-};
-
-// En-têtes auparavant posés par nginx : conservés ici, le reverse proxy étant
-// supprimé de la production.
-const SECURITY_HEADERS: Record<string, string> = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
 // Un client HTTP normalise `%2e%2e` avant d'envoyer la requête : une tentative
@@ -157,6 +151,8 @@ type ExplicitAssetArgs = {
   headers: RequestHeaders;
   method: string;
   currentVary: unknown;
+  request: Request;
+  production: boolean;
 };
 
 type AssetResult =
@@ -180,13 +176,17 @@ function serveFoundAsset(
   // ne désignerait qu'une seule d'entre elles.
   const etag = `W/"${file.size}-${file.lastModified}"`;
   const vary = appendVary(varyString(args.currentVary), 'accept-encoding');
+  // Un asset HTML explicite doit porter les hashes de ses scripts inline ;
+  // les autres types se contentent de la CSP de base.
+  const html = contentType === HTML_TYPE ? readFileSync(args.absolute, 'utf8') : undefined;
+  const security = securityHeaders(args.request, { html, production: args.production });
 
   if (args.headers['if-none-match'] === etag) {
     return {
       kind: 'response',
       response: new Response(null, {
         status: 304,
-        headers: { ...SECURITY_HEADERS, ETag: etag, Vary: vary },
+        headers: { ...security, ETag: etag, Vary: vary },
       }),
     };
   }
@@ -222,7 +222,7 @@ function serveFoundAsset(
     response: new Response(body, {
       status: 200,
       headers: {
-        ...SECURITY_HEADERS,
+        ...security,
         'Content-Type': contentType,
         'Cache-Control': cacheControlFor(args.relative),
         ETag: etag,
@@ -263,6 +263,8 @@ type SpaFallbackArgs = {
   headers: RequestHeaders;
   method: string;
   currentVary: unknown;
+  request: Request;
+  production: boolean;
 };
 
 /*
@@ -294,6 +296,9 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   // Le corps des pages publiques se compose ici, comme l'en-tête. React monte
   // par `createRoot` et l'efface : c'est un prérendu, pas une hydratation.
   const html = injectSeoBody(headHtml, await resolveSeoBody(pathname));
+  // La CSP hachée correspond exactement au HTML final, avant 304, HEAD ou
+  // compression : le corps servi et ses hashes ne divergent jamais.
+  const security = securityHeaders(args.request, { html, production: args.production });
   const htmlBytes = new TextEncoder().encode(html);
   // Empreinte du document final, calculée après l'injection : c'est elle qui
   // distingue deux rendus d'une même page quand une chronique ou un compteur
@@ -310,7 +315,7 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   if (args.headers['if-none-match'] === indexEtag) {
     return new Response(null, {
       status: 304,
-      headers: { ...SECURITY_HEADERS, ETag: indexEtag, Vary: indexVary },
+      headers: { ...security, ETag: indexEtag, Vary: indexVary },
     });
   }
 
@@ -344,7 +349,7 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
     return new Response(body, {
       status: 200,
       headers: {
-        ...SECURITY_HEADERS,
+        ...security,
         'Content-Type': HTML_TYPE,
         'Cache-Control': cacheControlFor('index.html'),
         ETag: indexEtag,
@@ -356,7 +361,7 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   }
 
   const identityHeaders: Record<string, string> = {
-    ...SECURITY_HEADERS,
+    ...security,
     'Content-Type': HTML_TYPE,
     'Cache-Control': cacheControlFor('index.html'),
     ETag: indexEtag,
@@ -385,6 +390,7 @@ type WebRouteArgs = {
   currentVary: unknown;
   request: Request;
   authHandler?: FetchHandler;
+  production: boolean;
 };
 
 // Un `missing` d'asset n'est pas une décision : c'est le repli SPA qui tranche.
@@ -420,6 +426,8 @@ async function assetThenSpa(
     headers: args.headers,
     method: args.method,
     currentVary: args.currentVary,
+    request: args.request,
+    production: args.production,
   });
   const outcome = asWebOutcome(asset);
   if (outcome !== null) {
@@ -433,6 +441,8 @@ async function assetThenSpa(
     headers: args.headers,
     method: args.method,
     currentVary: args.currentVary,
+    request: args.request,
+    production: args.production,
   });
   if (spa === null) {
     return { kind: 'notFound' };
@@ -472,9 +482,15 @@ async function routeWeb(args: WebRouteArgs): Promise<WebOutcome> {
   return assetThenSpa(args, absolute, extension);
 }
 
-export const webRoutes = (root: string, authHandler?: FetchHandler) =>
+export const webRoutes = (
+  root: string,
+  authHandler?: FetchHandler,
+  production = env.NODE_ENV === 'production',
+) =>
   new Elysia({ name: 'routes.web' }).get('/*', async ({ params, set, headers, request }) => {
     const relative = params['*'] ?? '';
+    // Posés dès l'entrée : couvre aussi le 404 JSON et les flux d'assets.
+    applySecurityHeaders(set.headers, request, { production });
     const outcome = await routeWeb({
       root,
       relative,
@@ -484,6 +500,7 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
       currentVary: set.headers.Vary,
       request,
       authHandler,
+      production,
     });
 
     if (outcome.kind === 'notFound') {
@@ -495,6 +512,8 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
       return outcome.response;
     }
 
+    // Un flux HTML explicite doit porter les hashes de ses scripts inline.
+    const html = outcome.contentType === HTML_TYPE ? await outcome.file.text() : undefined;
     Object.assign(set.headers, {
       'Content-Type': outcome.contentType,
       'Cache-Control': cacheControlFor(relative),
@@ -503,7 +522,7 @@ export const webRoutes = (root: string, authHandler?: FetchHandler) =>
       'Content-Length': String(outcome.file.size),
       ETag: outcome.etag,
       Vary: outcome.vary,
-      ...SECURITY_HEADERS,
     });
+    applySecurityHeaders(set.headers, request, { html, production });
     return outcome.file;
   });
