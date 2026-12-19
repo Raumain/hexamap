@@ -52,16 +52,16 @@ const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const dateFormatter = new Intl.DateTimeFormat('fr-FR');
 
 const fieldClass =
-  'h-10 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 const outlineButtonClass =
-  'inline-flex min-h-9 items-center justify-center rounded-[2px] border border-brass/50 px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-3 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
 const primaryButtonClass =
-  'inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
 
 const STATUS_CHIP_STYLES: Record<MarketListing['status'], string> = {
-  OPEN: 'border-verdigris/50 text-verdigris',
+  OPEN: 'border-verdigris/50 text-verdigris-text',
   SOLD: 'border-brass/50 text-brass',
   CANCELLED: 'border-veil text-vellum/55',
 };
@@ -119,7 +119,7 @@ function SellPriceField({ price, priceError, onPriceChange }: SellPriceFieldProp
     <div className="space-y-1.5">
       <label
         htmlFor="sell-price"
-        className="block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
+        className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60"
       >
         {MARKET_MINE.priceLabel}
       </label>
@@ -173,7 +173,7 @@ function SellFormEmptyState() {
         {MARKET_MINE.noUnlockedCards}{' '}
         <Link
           to="/collection"
-          className="text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex min-h-11 items-center text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {MARKET_MINE.seeCollection}
         </Link>
@@ -464,13 +464,13 @@ function MyListingCard({ listing, cancelPending, onCancel }: MyListingCardProps)
 
           <div className="min-w-0 flex-1">
             <h3 className="font-display text-lg leading-tight text-vellum">{listing.card.nom}</h3>
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {categoryLabelOf(listing.card.category)} · {listing.card.refCode}
             </p>
             <div className="mt-2">
               <RarityBadge rarity={listing.card.rarity} />
             </div>
-            <p className="mt-2 font-mono text-[10px] tabular-nums text-vellum/60">
+            <p className="mt-2 font-mono text-[11px] tabular-nums text-vellum/60">
               {MARKET_MINE.scoreLabel} · {scoreFormatter.format(listing.card.score)}
             </p>
           </div>
@@ -484,10 +484,10 @@ function MyListingCard({ listing, cancelPending, onCancel }: MyListingCardProps)
           <span className="font-display text-2xl tabular-nums text-brass">
             {scoreFormatter.format(listing.price)}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {CURRENCY.unit}
           </span>
-          <span className="font-mono text-[10px] tabular-nums text-vellum/55">
+          <span className="font-mono text-[11px] tabular-nums text-vellum/55">
             {dateFormatter.format(new Date(listing.createdAt))}
           </span>
         </div>
@@ -511,7 +511,7 @@ function MyListingCard({ listing, cancelPending, onCancel }: MyListingCardProps)
 function StatusChip({ status }: { status: MarketListing['status'] }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
+      className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
     >
       {LISTING_STATUS_LABELS[status]}
     </span>
@@ -554,7 +554,7 @@ function AuctionNumberField({
     <div className="space-y-1.5">
       <label
         htmlFor={id}
-        className="block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
+        className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60"
       >
         {label}
       </label>
@@ -592,11 +592,11 @@ function EligibleCardPicker({ eligible, cardId, onSelect }: EligibleCardPickerPr
   const chosen = eligible.find((card) => card.id === cardId) ?? null;
   return (
     <fieldset className="space-y-2">
-      <legend className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60">
+      <legend className="font-mono text-xs uppercase tracking-[0.18em] text-vellum/60">
         {AUCTIONS_MINE.eligibleLegend}
       </legend>
       <p className="text-sm leading-relaxed text-vellum/70">{AUCTIONS_MINE.eligibleHint}</p>
-      <p className="font-mono text-[10px] text-vellum/60">
+      <p className="font-mono text-[11px] text-vellum/60">
         {AUCTIONS_MINE.eligibleCountLabel(eligible.length)}
       </p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -618,7 +618,7 @@ function EligibleCardPicker({ eligible, cardId, onSelect }: EligibleCardPickerPr
               <span className="min-w-0 break-words font-display text-base leading-tight">
                 {card.nom || card.refCode}
               </span>
-              <span className="min-w-0 break-words font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/55">
+              <span className="min-w-0 break-words font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/55">
                 {categoryLabelOf(card.category)} · {card.refCode}
               </span>
               {card.rarity === null ? null : <RarityBadge rarity={card.rarity} />}
@@ -875,7 +875,7 @@ function AuctionMineItem({ auction, cancelPending = false, onCancel }: AuctionMi
           <h4 className="min-w-0 break-words font-display text-lg leading-tight text-vellum">
             {auction.card.nom || auction.card.refCode}
           </h4>
-          <p className="mt-1 break-words font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <p className="mt-1 break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {categoryLabelOf(auction.card.category)} · {auction.card.refCode}
           </p>
           <div className="mt-2">
@@ -887,23 +887,23 @@ function AuctionMineItem({ auction, cancelPending = false, onCancel }: AuctionMi
 
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-veil pt-3">
         <div className="min-w-0">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {priceRole}
           </p>
           <p className="flex items-baseline gap-1.5">
             <span className="font-display text-2xl tabular-nums text-brass">
               {scoreFormatter.format(price)}
             </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {CURRENCY.unit}
             </span>
           </p>
-          <p className="mt-1 font-mono text-[10px] tabular-nums text-vellum/60">
+          <p className="mt-1 font-mono text-[11px] tabular-nums text-vellum/60">
             {auctionBidCountLabel(auction.bidCount)} · {AUCTIONS_MINE.endLabel}{' '}
             {dateFormatter.format(new Date(auction.endsAt))}
           </p>
           {auction.myBid !== null ? (
-            <p className="mt-1 font-mono text-[10px] tabular-nums text-brass">
+            <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">
               {AUCTIONS.yourBidLabel} · {priceLabel(auction.myBid)}
             </p>
           ) : null}
@@ -969,7 +969,7 @@ function MyAuctions() {
         <h2 className="font-display text-2xl font-semibold text-vellum">
           {AUCTIONS_MINE.sectionTitle}
         </h2>
-        <p className="font-mono text-[10px] tabular-nums text-vellum/60">
+        <p className="font-mono text-[11px] tabular-nums text-vellum/60">
           {AUCTIONS_MINE.balanceLabel} · {priceLabel(data.balance)}
         </p>
       </div>

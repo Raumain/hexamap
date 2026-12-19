@@ -174,7 +174,7 @@ const columns = columnHelper.columns([
               <Link
                 to="/atlas"
                 search={atlasSearchOfCard(card) ?? {}}
-                className="hidden font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale md:block"
+                className="hidden min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale md:inline-flex"
               >
                 {COLLECTION.atlasLink}
               </Link>
@@ -184,7 +184,7 @@ const columns = columnHelper.columns([
             <p className="font-display text-[15px] font-semibold leading-tight text-vellum line-clamp-2">
               {card.nom}
             </p>
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {categoryLabelOf(card.category)}
               {card.score === null ? '' : ` · ${scoreFormatter.format(card.score)} pts`}
             </p>
@@ -195,14 +195,14 @@ const columns = columnHelper.columns([
                 <RarityBadge rarity={card.rarity} />
               )}
               {card.category === 'COMMUNE' ? (
-                <span className="font-mono text-[10px] tabular-nums text-vellum/60">
+                <span className="font-mono text-[11px] tabular-nums text-vellum/60">
                   {codePostalLabel(card.codePostal)}
                 </span>
               ) : null}
-              <span className="font-mono text-[10px] tabular-nums text-brass">
+              <span className="font-mono text-[11px] tabular-nums text-brass">
                 {exemplairesCountLabel(card.exemplaireCount)}
               </span>
-              <span className="font-mono text-[10px] tabular-nums text-vellum/55">
+              <span className="font-mono text-[11px] tabular-nums text-vellum/55">
                 {dateFormatter.format(new Date(card.acquiredAt))}
               </span>
               {card.locked ? (
@@ -214,7 +214,7 @@ const columns = columnHelper.columns([
                 <Link
                   to="/atlas"
                   search={atlasSearchOfCard(card) ?? {}}
-                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass underline decoration-brass/40 underline-offset-2 transition-colors duration-150 hover:text-brass-pale"
                 >
                   {COLLECTION.atlasLink}
                 </Link>
@@ -299,20 +299,20 @@ const gridTemplate =
   'grid grid-cols-1 items-center gap-6 px-5 py-3 md:grid-cols-[140px_minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.7fr)_minmax(0,1.05fr)_minmax(0,0.9fr)_minmax(0,0.35fr)] md:gap-4 md:py-2';
 
 const inputClass =
-  'h-10 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 const outlineButtonClass =
-  'inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
-const legendClass = 'font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60';
+const legendClass = 'font-mono text-xs uppercase tracking-[0.18em] text-vellum/60';
 
 const fieldsetClass = 'm-0 border-0 p-0';
 
 const chipClass =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150';
 
 const atelierLinkClass =
-  'inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
+  'inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
 const EMPTY_ITEMS: CollectionCard[] = [];
 
 type CommitFilters = (next: CollectionFilters, options: { replace: boolean }) => void;
@@ -477,7 +477,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
           </p>
           <Link
             to="/releve"
-            className="mt-6 inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {COLLECTION.goHome}
           </Link>
@@ -550,7 +550,7 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
   return (
     <div className="space-y-3">
       <details open={isDesktop} className="rounded-sheet border border-veil bg-cabinet-raised">
-        <summary className="cursor-pointer px-4 py-3 font-mono text-[10px] uppercase tracking-[0.18em] text-brass md:px-5">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center px-4 py-3 font-mono text-xs uppercase tracking-[0.18em] text-brass md:px-5">
           {COLLECTION_FILTERS.summary}
         </summary>
         <div className="space-y-5 px-4 pb-4 md:px-5 md:pb-5">
@@ -664,7 +664,7 @@ function CollectionCounters({ items }: { items: CollectionCard[] }) {
     <div className="grid grid-cols-4 divide-x divide-veil border-y border-veil">
       {counts.map(({ category, count }) => (
         <div key={category} className="px-3 py-3 md:px-4 md:py-4">
-          <p className="truncate font-mono text-[8px] uppercase tracking-[0.12em] text-vellum/60 md:text-[9px] md:tracking-[0.18em]">
+          <p className="truncate font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/60 md:text-[11px] md:tracking-[0.18em]">
             {CATEGORY_LABELS[category]}
           </p>
           <p className="mt-1 font-display text-2xl tabular-nums text-brass md:text-3xl">
@@ -753,7 +753,7 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
       <div className="mt-3 md:hidden">
         <label
           htmlFor="collection-sort"
-          className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60"
+          className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60"
         >
           {COLLECTION_SORT.label}
         </label>
@@ -773,7 +773,7 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
 
       <div ref={listRef} className="mt-3 rounded-sheet border border-veil bg-cabinet-sunk">
         <table aria-label={COLLECTION.scrollAriaLabel} className="w-full">
-          <thead className="hidden border-b border-veil-strong bg-cabinet-sunk font-mono text-[9px] uppercase tracking-[0.16em] text-vellum/70 md:block">
+          <thead className="hidden border-b border-veil-strong bg-cabinet-sunk font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70 md:block">
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className={gridTemplate}>
                 {headerGroup.headers.map((header) => (
@@ -823,7 +823,7 @@ function CollectionHeaderCell({ table, header }: CollectionHeaderCellProps) {
         <button
           type="button"
           onClick={header.column.getToggleSortingHandler()}
-          className="inline-flex items-center gap-1 pb-1 text-left transition-colors duration-150 hover:text-brass"
+          className="inline-flex min-h-11 items-center gap-1 pb-1 text-left text-xs transition-colors duration-150 hover:text-brass"
         >
           <table.FlexRender header={header} />
           <span aria-hidden="true" className="text-brass">

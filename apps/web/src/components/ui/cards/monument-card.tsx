@@ -34,7 +34,7 @@ export interface MonumentCardProps {
 function MonumentHeader() {
   return (
     <header className="relative z-[3] flex items-start justify-between gap-[3%]">
-      <span className="font-mono text-[clamp(10px,2.8cqi,11px)] uppercase tracking-[0.14em] text-brass-pale">
+      <span className="font-mono text-[clamp(11px,2.8cqi,11px)] uppercase tracking-[0.14em] text-brass-pale">
         {CATEGORY_META.MONUMENT.label}
       </span>
     </header>
@@ -58,8 +58,8 @@ function MonumentBody({
     ? 'line-clamp-4 text-[clamp(18px,8cqi,26px)]'
     : 'line-clamp-2 text-[clamp(12px,7.2cqi,20px)]';
   const descriptionClass = detailed
-    ? 'line-clamp-4 text-[clamp(10px,3.2cqi,12px)]'
-    : 'line-clamp-2 text-[clamp(10px,2.8cqi,11px)]';
+    ? 'line-clamp-4 text-[clamp(11px,3.2cqi,12px)]'
+    : 'line-clamp-2 text-[clamp(11px,2.8cqi,11px)]';
 
   return (
     <div className="relative z-[3] mt-auto">
@@ -71,7 +71,7 @@ function MonumentBody({
         {name}
       </h3>
       {location ? (
-        <p className="monument-location mt-[2%] line-clamp-1 font-mono text-[clamp(10px,2.8cqi,11px)] leading-snug break-words">
+        <p className="monument-location mt-[2%] line-clamp-1 font-mono text-[clamp(11px,2.8cqi,11px)] leading-snug break-words">
           {location}
         </p>
       ) : null}
@@ -98,7 +98,7 @@ function MonumentFooter({
   return (
     <footer className="relative z-[3] mt-[3.5%] flex items-end justify-between gap-1.5 border-t border-brass/40 pt-[3%]">
       {credit && !hidden ? (
-        <span className="monument-credit plate-optional min-w-0 truncate font-mono text-[clamp(10px,2.4cqi,11px)]">
+        <span className="monument-credit plate-optional min-w-0 truncate font-mono text-[clamp(11px,2.4cqi,11px)]">
           {credit}
         </span>
       ) : null}

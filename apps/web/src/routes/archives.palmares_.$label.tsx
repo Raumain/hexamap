@@ -71,7 +71,7 @@ function ArchivePage() {
           {palmaresArchiveTitle(label) ?? palmaresArchiveWeekLabel(label)}
         </h1>
         {archive.data ? (
-          <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+          <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
             {PALMARES_ARCHIVES.settledPrefix} {palmaresSettledLabel(archive.data.settledAt)}
           </p>
         ) : null}
@@ -79,7 +79,7 @@ function ArchivePage() {
       </header>
 
       {archive.isPending ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {PALMARES_ARCHIVES.loadingArchive}
         </p>
       ) : archive.isError ? (
@@ -110,7 +110,7 @@ function ArchivePage() {
 
       <Link
         to="/archives/palmares"
-        className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
       >
         {PALMARES_ARCHIVES.back}
       </Link>
@@ -143,7 +143,7 @@ function ArchiveRow({ winner, label }: { winner: ArchiveWinner; label: string })
 
       {winner.cards.length > 0 ? (
         <div className="mt-3 border-t border-veil-strong/50 pt-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
             {PALMARES_ARCHIVES.cardsLabel}
           </p>
           <div className="mt-2 flex flex-wrap gap-3">

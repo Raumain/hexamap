@@ -46,13 +46,13 @@ import { isWished, wishlistQueryOptions } from '../lib/wishlist';
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
 const selectClass =
-  'h-10 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 const outlineButtonClass =
-  'inline-flex min-h-9 items-center justify-center rounded-[2px] border border-brass/50 px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-3 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
 const buyButtonClass =
-  'inline-flex min-h-10 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
 
 export const Route = createFileRoute('/market/')({
   component: MarketPage,
@@ -83,7 +83,7 @@ function MarketPage() {
       >
         <Link
           to="/market/mine"
-          className="mt-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="mt-5 inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {MARKET.manageMine}
           <span aria-hidden="true">→</span>
@@ -100,7 +100,7 @@ const MARKET_TABS = ['listings', 'auctions'] as const;
 type MarketTab = (typeof MARKET_TABS)[number];
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -285,7 +285,7 @@ function AuctionsPanel() {
           </p>
           <Link
             to="/market/mine"
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {AUCTIONS.manageMine}
           </Link>
@@ -313,7 +313,7 @@ function AuctionsPanel() {
 
       <Link
         to="/market/mine"
-        className="inline-flex min-h-11 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
       >
         {AUCTIONS.manageMine}
         <span aria-hidden="true">→</span>
@@ -402,7 +402,7 @@ function ListingsPanel({ userId }: { userId: string }) {
         </p>
         <Link
           to="/market/mine"
-          className="mt-6 inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
         >
           {MARKET.manageMine}
         </Link>
@@ -523,10 +523,7 @@ interface FilterSelectProps {
 function FilterSelect({ id, label, value, onChange, options }: FilterSelectProps) {
   return (
     <div className="flex items-center gap-2">
-      <label
-        htmlFor={id}
-        className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
-      >
+      <label htmlFor={id} className="font-mono text-xs uppercase tracking-[0.18em] text-vellum/60">
         {label}
       </label>
       <select
@@ -579,21 +576,21 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
 
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg leading-tight text-vellum">{listing.card.nom}</h2>
-          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {categoryLabelOf(listing.card.category)} · {listing.card.refCode}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <RarityBadge rarity={listing.card.rarity} />
             {wished ? (
-              <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass">
+              <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
                 {WISHLIST_ROOM.marketBadge}
               </span>
             ) : null}
           </div>
-          <p className="mt-2 font-mono text-[10px] tabular-nums text-vellum/60">
+          <p className="mt-2 font-mono text-[11px] tabular-nums text-vellum/60">
             {MARKET.scoreLabel} · {scoreFormatter.format(listing.card.score)}
           </p>
-          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[10px] text-vellum/60">
+          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[11px] text-vellum/60">
             <span>{MARKET.sellerLabel} ·</span>
             <PlayerName
               pseudo={listing.seller.pseudo ?? MARKET.sellerAnonymous}
@@ -608,19 +605,19 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
           <span className="font-display text-2xl tabular-nums text-brass">
             {scoreFormatter.format(listing.price)}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {CURRENCY.unit}
           </span>
         </p>
 
         {isOwn ? (
           <div className="flex flex-col items-end gap-1 text-right">
-            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {MARKET.ownListing}
             </span>
             <Link
               to="/market/mine"
-              className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
+              className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
             >
               {MARKET.manageMine}
             </Link>

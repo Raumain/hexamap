@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { NOT_FOUND } from '../../content/not-found';
 
 const actionClass =
-  'mt-8 inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-[11px] uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
+  'mt-8 inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
 
 /**
  * Une salle qui n'existe pas, dans le vocabulaire du cabinet.

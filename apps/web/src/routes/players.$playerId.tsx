@@ -72,7 +72,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
 
   if (profileQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {PLAYER_PROFILE.loading}
       </p>
     );
@@ -106,7 +106,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           <button
             type="button"
             onClick={() => router.history.back()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             <span aria-hidden="true">←</span> {PLAYER_PROFILE.back}
           </button>
@@ -119,7 +119,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           {player.title ? <ProfileTitle title={player.title} /> : null}
         </div>
         <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
+        <p className="mt-4 font-mono text-[11px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
           {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}
         </p>
       </header>
@@ -165,7 +165,7 @@ function Sheet({ title, children }: { title: string; children: ReactNode }) {
 function Counter({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-sheet border border-veil bg-cabinet-raised p-4 md:p-5">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">{label}</p>
       <p className="mt-2 font-display text-3xl tabular-nums text-vellum">
         {scoreFormatter.format(value)}
       </p>
@@ -185,19 +185,19 @@ function CountersSheet({ player }: { player: PlayerProfile }) {
 function CompletenessSheet({ player }: { player: PlayerProfile }) {
   return (
     <Sheet title={PLAYER_PROFILE.completenessTitle}>
-      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+      <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
         {PLAYER_PROFILE.cardsLabel} · {scoreFormatter.format(player.cardsOwned)}
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {player.completeness.map((entry) => (
           <div key={entry.category} className="rounded-[2px] border border-veil-strong/60 p-3">
-            <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {CATEGORY_LABELS[entry.category]}
             </p>
             <p className="mt-1 font-display text-lg tabular-nums text-vellum">
               {scoreFormatter.format(entry.owned)}
-              <span className="text-vellum/45"> / {scoreFormatter.format(entry.total)}</span>
+              <span className="text-vellum/65"> / {scoreFormatter.format(entry.total)}</span>
             </p>
           </div>
         ))}
@@ -221,19 +221,19 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
               <span className="font-display text-3xl tabular-nums text-brass">
                 {scoreFormatter.format(best.score)}
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                 {PLAYER_PROFILE.pts}
               </span>
               <span className="font-mono text-[12px] tabular-nums text-vellum/70">
                 ×{multiplierFormatter.format(best.multiplier)}
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                 {bestTableauLinksLabel(best.links)}
               </span>
             </p>
           </div>
 
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {PLAYER_PROFILE.bestTableauCardsLabel}
           </p>
 
@@ -244,10 +244,10 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
                 <li key={category}>
                   {slot === null ? (
                     <div className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed border-veil-strong/70 bg-cabinet-sunk/30 p-3 text-center">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                         {CATEGORY_LABELS[category]}
                       </span>
-                      <span className="font-display text-[11px] italic leading-snug text-vellum/45">
+                      <span className="font-display text-[11px] italic leading-snug text-vellum/65">
                         {PLAYER_PROFILE.bestTableauSlotEmpty}
                       </span>
                     </div>
@@ -312,7 +312,7 @@ function BadgesSheet({ player }: { player: PlayerProfile }) {
 
             return (
               <div key={metal} className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
                   {badgeMetalLabel(metal)} · {badges.length}
                 </p>
                 <ul className="space-y-2">

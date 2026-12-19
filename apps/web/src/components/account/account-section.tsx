@@ -32,7 +32,7 @@ export function AccountSection({
     >
       <h2
         id={headingId}
-        className={`font-display text-xl font-semibold ${danger ? 'text-oxide' : 'text-vellum'}`}
+        className={`font-display text-xl font-semibold ${danger ? 'text-oxide-text' : 'text-vellum'}`}
       >
         {title}
       </h2>
@@ -52,7 +52,7 @@ export function SoundPreferenceToggle() {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="min-w-0">
-        <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+        <span className="block font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/65">
           {ACCOUNT_ROOM.preferences.soundLabel}
         </span>
         <span className="mt-1 block text-sm leading-relaxed text-vellum/60">

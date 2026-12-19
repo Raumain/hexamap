@@ -990,7 +990,7 @@ export function ScratchCell({
           aria-hidden="true"
           className={`${REVEAL_ANIMATION_BASE_CLASS} absolute inset-0 z-10 flex items-center justify-center bg-cabinet/70`}
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
+          <span className="font-mono text-xs uppercase tracking-[0.2em] text-brass">
             Révélation…
           </span>
         </div>

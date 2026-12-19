@@ -62,7 +62,7 @@ export function SecretRevealModal({ secrets, onClose }: SecretRevealModalProps) 
             <p className="font-display text-lg text-vellum">{secret.label}</p>
             <p className="mt-1 text-sm leading-relaxed text-vellum/70">{secret.description}</p>
             <p className="mt-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                 {SECRETS_ROOM.reveal.payoutPrefix}
               </span>{' '}
               <span className="font-mono text-[12px] tabular-nums text-brass">
@@ -71,7 +71,7 @@ export function SecretRevealModal({ secrets, onClose }: SecretRevealModalProps) 
             </p>
             {secret.title ? (
               <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                   {SECRETS_ROOM.titleLabel} ·
                 </span>
                 <span className="font-display text-[15px] italic text-brass">{secret.title}</span>
@@ -85,7 +85,7 @@ export function SecretRevealModal({ secrets, onClose }: SecretRevealModalProps) 
         ref={closeRef}
         type="button"
         onClick={onClose}
-        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-[2px] border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-[2px] border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
       >
         {SECRETS_ROOM.reveal.close}
       </button>

@@ -24,7 +24,7 @@ export function NotificationBell({ className }: { className?: string }) {
       to="/guichet"
       aria-label={unread > 0 ? GUICHIET.bell.labelUnread(unread) : GUICHIET.bell.label}
       className={[
-        'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none',
+        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none',
         className,
       ]
         .filter(Boolean)
@@ -46,7 +46,7 @@ export function NotificationBell({ className }: { className?: string }) {
       {unread > 0 ? (
         <span
           aria-hidden="true"
-          className="absolute -right-0.5 -top-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-brass px-1 font-mono text-[10px] font-medium tabular-nums leading-none text-cabinet"
+          className="absolute -right-0.5 -top-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-brass px-1 font-mono text-[11px] font-medium tabular-nums leading-none text-cabinet"
         >
           {shown}
         </span>

@@ -112,8 +112,10 @@ function _cellLabel(index: number): string {
   return `Case ${index + 1} à gratter`;
 }
 
-export function revealedCellLabel(index: number, name: string): string {
-  return `Agrandir la case ${index + 1} — ${name}`;
+export function revealedCellLabel(index: number, name: string, edition?: string | null): string {
+  return edition
+    ? `Agrandir la case ${index + 1} — ${name}, ${edition}`
+    : `Agrandir la case ${index + 1} — ${name}`;
 }
 
 export function lockedCellLabel(index: number): string {
