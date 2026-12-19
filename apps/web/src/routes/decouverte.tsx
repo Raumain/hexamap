@@ -42,14 +42,14 @@ export const Route = createFileRoute('/decouverte')({
 });
 
 const primaryLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 text-center font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function DecouverteShell({ children, registered }: { children: ReactNode; registered: boolean }) {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <div className="gutter-safe mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2.5">
             <HexSeal size={26} className="text-brass" />
             <span className="truncate font-display text-lg font-semibold leading-none text-vellum">
               {DECOUVERTE.headerBrand}
@@ -64,7 +64,7 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
               <>
                 <Link
                   to="/login"
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass"
                 >
                   {DECOUVERTE.loginLink}
                 </Link>
@@ -83,7 +83,7 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
 
       <footer className="border-t border-veil">
         <div className="gutter-safe mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 py-8">
-          <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
             {DECOUVERTE.footer}
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
@@ -96,7 +96,7 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
                   <Link
                     key={link.to}
                     to={link.to}
-                    className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                    className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
                   >
                     {link.label}
                   </Link>
@@ -105,7 +105,7 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
             ) : null}
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+              className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             >
               {DECOUVERTE.backHome}
             </Link>
@@ -252,10 +252,10 @@ function TicketBoard({
     <div className="rounded-sheet border border-veil bg-cabinet-raised p-4 shadow-lifted md:p-6">
       <div className="vellum rounded-sheet p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-faint">
             Grille topographique
           </p>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
             {STATUS_LABELS[ticket.status]}
           </span>
         </div>
@@ -277,7 +277,7 @@ function TicketBoard({
             />
           ))}
         </fieldset>
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
           {scrapesLabel(ticket.scrapesRemaining)}
         </p>
       </div>
@@ -587,7 +587,7 @@ function CardsList({
             blasonCredit={card.blasonCredit}
             className="w-full"
           />
-          <p className="font-mono text-[10px] leading-relaxed text-vellum/65">{card.nom}</p>
+          <p className="font-mono text-[11px] leading-relaxed text-vellum/65">{card.nom}</p>
         </li>
       ))}
     </ul>
@@ -691,7 +691,7 @@ function GuestDiscoveryView({
         <div className="brass-rule w-24" />
         <p className="max-w-2xl text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
             {DECOUVERTE.ticketsLeft(
               state.ticketsRemaining,
               state.ticketsRemaining + state.ticketsCreated,

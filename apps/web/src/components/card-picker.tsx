@@ -27,13 +27,13 @@ const ROW_ESTIMATE = 86;
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
 const fieldClass =
-  'h-10 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
-const labelClass = 'block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60';
+const labelClass = 'block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60';
 
 function chipClass(active: boolean): string {
   const base =
-    'inline-flex min-h-8 items-center rounded-[2px] border px-2.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+    'inline-flex min-h-11 items-center rounded-[2px] border px-2.5 font-mono text-xs uppercase tracking-[0.12em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
   return active
     ? `${base} border-brass bg-brass/15 text-brass-pale`
     : `${base} border-veil text-vellum/65 hover:border-brass/40 hover:text-vellum`;
@@ -160,7 +160,7 @@ export function CardPicker({ cards, value, onChange }: CardPickerProps) {
 
       <p
         aria-live="polite"
-        className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55"
+        className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55"
       >
         {cardsCountLabel(filtered.length)}
       </p>
@@ -212,7 +212,7 @@ export function CardPicker({ cards, value, onChange }: CardPickerProps) {
                     <span className="block truncate font-display text-[15px] leading-tight text-vellum">
                       {card.nom}
                     </span>
-                    <span className="mt-0.5 block truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
+                    <span className="mt-0.5 block truncate font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/60">
                       {categoryLabelOf(card.category)} · {card.refCode}
                     </span>
                     {card.rarity === null ? null : (

@@ -323,7 +323,7 @@ function BordereauNonCourant({ ticketId }: { ticketId: string }) {
       <Link
         to="/tickets/$ticketId"
         params={{ ticketId }}
-        className="inline-flex items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+        className="inline-flex items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
       >
         {TICKET.goToCurrent}
       </Link>
@@ -361,14 +361,14 @@ function PanneauSolde({
         </Button>
         <Link
           to="/collection"
-          className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
         >
           {COLLECTION.title}
         </Link>
         <Link
           to="/atlas"
           search={{}}
-          className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
         >
           {TICKET.atlasLink}
         </Link>
@@ -380,7 +380,7 @@ function PanneauSolde({
 function IndicateurCoups({ remaining, label }: { remaining: number; label: string }) {
   return (
     <div className="mx-auto flex w-full max-w-2xl items-center justify-end gap-3">
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
       <span aria-hidden="true" className="flex items-center gap-2">
         {[0, 1, 2, 3].map((pin) => (
           <span
@@ -407,7 +407,7 @@ function EnteteGrille({
 }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-faint">
         Grille topographique
       </p>
       <div className="flex items-center gap-2">
@@ -567,7 +567,7 @@ function CelluleGrille({
 function NoteRenovation({ enCours }: { enCours: boolean }) {
   if (!enCours) return null;
   return (
-    <p className="mt-4 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass/80">
+    <p className="mt-4 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-brass/80">
       {TICKET.renovationPending}
     </p>
   );
@@ -576,18 +576,18 @@ function NoteRenovation({ enCours }: { enCours: boolean }) {
 function LiensPepite({ card, masque }: { card: CartePepite; masque: boolean }) {
   if (!card || masque) return null;
   return (
-    <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
+    <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs uppercase tracking-[0.2em] text-brass">
       <span>{TICKET.treasureFound}</span>
       <Link
         to="/collection"
-        className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+        className="inline-flex min-h-11 items-center underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
       >
         {TICKET.treasureFoundLink}
       </Link>
       <Link
         to="/atlas"
         search={atlasSearchForCard(card)}
-        className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+        className="inline-flex min-h-11 items-center underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
       >
         {TICKET.atlasLink}
       </Link>
@@ -644,7 +644,7 @@ function CelebrationPepite({
       veilClassName="bg-cabinet/85"
       panelClassName="w-full max-w-sm text-center"
       header={() => (
-        <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-brass">
           {TICKET.treasureEyebrow}
         </p>
       )}
@@ -663,7 +663,7 @@ function CelebrationPepite({
         <Link
           to="/collection"
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TICKET.treasureModalLink}
         </Link>
@@ -671,14 +671,14 @@ function CelebrationPepite({
           to="/atlas"
           search={atlasSearchForCard(card)}
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
         >
           {TICKET.atlasLink}
         </Link>
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
         >
           {TICKET.closeModal}
         </button>
@@ -714,7 +714,7 @@ function StatusBadge({ status }: { status: Ticket['status'] }) {
   return (
     <span
       className={[
-        'shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.2em]',
+        'shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.2em]',
         active
           ? 'border-brass/50 bg-brass/10 text-brass-deep'
           : 'border-ink/20 bg-ink/5 text-ink-faint',

@@ -150,8 +150,8 @@ export function TradeOffersPanel() {
 
         <p
           aria-live="polite"
-          className={`mt-3 min-h-[18px] font-mono text-[10px] uppercase tracking-[0.14em] ${
-            notice?.tone === 'error' ? 'text-oxide' : 'text-brass'
+          className={`mt-3 min-h-[18px] font-mono text-[11px] uppercase tracking-[0.14em] ${
+            notice?.tone === 'error' ? 'text-oxide-text' : 'text-brass'
           }`}
         >
           {notice?.message ?? ''}
@@ -208,11 +208,11 @@ interface OfferListProps {
 function OfferList({ box, title, offers, busy, onAccept, onDecline, onWithdraw }: OfferListProps) {
   return (
     <div>
-      <h3 className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/55">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
         {`${title} · ${offers.length}`}
       </h3>
       {offers.length === 0 ? (
-        <p className="mt-2 text-sm leading-relaxed text-vellum/50">{TROC.empty}</p>
+        <p className="mt-2 text-sm leading-relaxed text-vellum/65">{TROC.empty}</p>
       ) : (
         <ul className="mt-3 space-y-3">
           {offers.map((offer) => (
@@ -250,13 +250,13 @@ function OfferRow({ box, offer, busy, onAccept, onDecline, onWithdraw }: OfferRo
     <li className="rounded-[2px] border border-veil bg-cabinet-sunk p-3">
       <div className="flex flex-wrap items-start gap-4">
         <figure className="m-0">
-          <figcaption className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <figcaption className="mb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {TROC.offerLabel[box]}
           </figcaption>
           <OfferPlate card={offer.offeredCard} />
         </figure>
         <figure className="m-0">
-          <figcaption className="mb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <figcaption className="mb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {TROC.requestLabel[box]}
           </figcaption>
           <OfferPlate card={offer.requestedCard} />
@@ -268,7 +268,7 @@ function OfferRow({ box, offer, busy, onAccept, onDecline, onWithdraw }: OfferRo
           message={TROC.tableauWarning.offerInline(tableauCards.length)}
         />
       </div>
-      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
         <PlayerNameInText
           render={(name) => (box === 'received' ? TROC.from : TROC.to)(name)}
           pseudo={counterpart.pseudo ?? 'un joueur'}

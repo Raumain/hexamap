@@ -22,7 +22,7 @@ import { useSessionState } from '../lib/session';
 const PAGE_SIZE = 25;
 
 const CARD = 'rounded-sheet border border-veil bg-cabinet-raised px-4 py-5';
-const CELL_HEAD = 'pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50';
+const CELL_HEAD = 'pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65';
 const CELL = 'border-t border-veil/50 py-2 align-middle';
 const CELL_END = `${CELL} text-right font-mono text-[12px] tabular-nums text-brass-pale`;
 const CELL_TEXT = `${CELL} text-right font-mono text-[12px] text-vellum/70`;
@@ -81,7 +81,7 @@ function DictionnairePage() {
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/70">
           {DICTIONNAIRE.subtitle}
         </p>
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
           {DICTIONNAIRE.devNotice}
         </p>
       </header>
@@ -150,7 +150,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
                   search: { category, q: search.q, offset: 0 },
                 })
               }
-              className={`rounded-[2px] border px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${
+              className={`inline-flex min-h-11 items-center justify-center rounded-[2px] border px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
                 active
                   ? 'border-brass bg-brass/10 text-brass'
                   : 'border-veil text-vellum/65 hover:border-brass/50 hover:text-vellum'
@@ -165,7 +165,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
       <div>
         <label
           htmlFor="dictionnaire-recherche"
-          className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+          className="font-mono text-xs uppercase tracking-[0.16em] text-brass"
         >
           {DICTIONNAIRE.searchLabel}
         </label>
@@ -176,12 +176,12 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
           placeholder={DICTIONNAIRE.searchPlaceholder[search.category]}
           aria-label={DICTIONNAIRE.searchAriaLabel}
           onChange={(event) => setPending(event.target.value)}
-          className="mt-2 w-full rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/40 focus:border-brass focus:outline-none"
+          className="mt-2 w-full rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none"
         />
       </div>
 
       {results.isPending ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {DICTIONNAIRE.loading}
         </p>
       ) : results.isError ? (
@@ -194,7 +194,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
           <button
             type="button"
             onClick={() => void results.refetch()}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
           >
             {DICTIONNAIRE.retry}
           </button>
@@ -237,7 +237,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
             aria-label={DICTIONNAIRE.pagination.ariaLabel}
             className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-veil/50 pt-3"
           >
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {entitiesLabel(total)} · {pageLabel(search.offset, PAGE_SIZE, total)}
             </p>
             <div className="flex items-center gap-2">
@@ -254,7 +254,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
                     },
                   })
                 }
-                className="rounded-[2px] border border-veil px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.previous}
               </button>
@@ -271,7 +271,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
                     },
                   })
                 }
-                className="rounded-[2px] border border-veil px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.next}
               </button>
@@ -304,13 +304,13 @@ function EntityRow({ entity }: { entity: DictionaryEntity }) {
         >
           {entity.nom}
         </Link>
-        <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/45">
+        <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
           {DICTIONNAIRE.categorySingular[entity.category]} · {entity.refCode}
         </p>
       </td>
       <td className={CELL}>
         {entity.rarete === null ? (
-          <span className="font-mono text-[12px] text-vellum/45">
+          <span className="font-mono text-[12px] text-vellum/65">
             {DICTIONNAIRE.rarity.noFusion}
           </span>
         ) : (

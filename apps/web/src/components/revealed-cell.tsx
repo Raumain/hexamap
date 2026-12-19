@@ -27,15 +27,21 @@ function isPanelKind(kind: TicketCell['kind']): kind is PanelKind {
 }
 
 const BADGE_CLASSES =
-  'rounded-[2px] bg-cabinet px-1 font-mono text-[10px] leading-none tabular-nums text-brass';
+  'rounded-[2px] bg-cabinet px-1 font-mono text-[11px] leading-none tabular-nums text-brass';
 
-const TWIN_CLASSES = 'font-mono text-[10px] uppercase tracking-[0.1em] text-brass-deep';
+const TWIN_CLASSES = 'font-mono text-[11px] uppercase tracking-[0.1em] text-brass-deep';
 
 /**
  * Bandeau de 16 px : la marque de la case à gauche, la distance à droite, hors
  * de la gravure. Une région et un département nomment leur édition : le sceau de
  * la planche dit déjà le palier, le bandeau dit d'où il vient.
  */
+function editionOf(card: TicketCell['card'] | null | undefined): string | null {
+  return card && (card.category === 'REGION' || card.category === 'DEPARTEMENT')
+    ? editionLabel(card.rarity)
+    : null;
+}
+
 function CellStrip({
   kind,
   card,
@@ -45,10 +51,7 @@ function CellStrip({
   card?: TicketCell['card'] | null;
   distance?: number | null;
 }) {
-  const edition =
-    card && (card.category === 'REGION' || card.category === 'DEPARTEMENT')
-      ? editionLabel(card.rarity)
-      : null;
+  const edition = editionOf(card);
   // Le bandeau fait 16 px de haut et 56 px de large sur une case de 66 px : le
   // badge de distance en occupe 30, il reste 26 px, soit trois caractères pleins.
   // « Jumelé » y est déjà tronqué aujourd'hui ; le bandeau porte donc
@@ -58,7 +61,11 @@ function CellStrip({
 
   return (
     <div className="flex h-4 shrink-0 items-center justify-between gap-1">
-      <span className={`${TWIN_CLASSES} min-w-0 truncate`} title={edition ?? mark ?? undefined}>
+      <span
+        aria-hidden="true"
+        className={`${TWIN_CLASSES} min-w-0 truncate`}
+        title={edition ?? mark ?? undefined}
+      >
         {mark ?? ''}
       </span>
       {typeof distance === 'number' ? (
@@ -76,6 +83,7 @@ export function RevealedCell({ cell, onOpen }: RevealedCellProps) {
   const reducedMotion = useRevealReducedMotion();
   const isTreasure = kind === 'TREASURE';
   const name = card?.nom || nom || 'Carte';
+  const edition = isCardKind(kind) ? editionOf(card) : null;
   // Une case révélée sans contenu rendu n'a rien à agrandir : sans cette garde,
   // elle ouvrirait un dialogue au titre générique et au corps vide.
   const canOpen = (isCardKind(kind) && card !== null) || isPanelKind(kind);
@@ -116,7 +124,7 @@ export function RevealedCell({ cell, onOpen }: RevealedCellProps) {
             <p className="text-[11px] font-semibold leading-tight text-ink">
               {PANEL_CONTENT[kind].label}
             </p>
-            <p className="line-clamp-3 text-[10px] leading-tight text-ink-soft">
+            <p className="line-clamp-3 text-[11px] leading-tight text-ink-soft">
               {PANEL_CONTENT[kind].description}
             </p>
           </div>
@@ -129,7 +137,7 @@ export function RevealedCell({ cell, onOpen }: RevealedCellProps) {
           onClick={() => onOpen(cell)}
           className="absolute inset-0 z-10 rounded-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
         >
-          <span className="sr-only">{revealedCellLabel(cell.index, name)}</span>
+          <span className="sr-only">{revealedCellLabel(cell.index, name, edition)}</span>
         </button>
       ) : null}
     </div>

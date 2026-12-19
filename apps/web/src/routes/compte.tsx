@@ -127,7 +127,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
 function CurrentValue({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">{label}</p>
       <p className="mt-1 break-words text-[15px] text-vellum">{value}</p>
     </div>
   );
@@ -145,7 +145,7 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris"
+      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>
@@ -429,7 +429,7 @@ function BadgesSection({ userId }: { userId: string }) {
 
             return (
               <div key={metal} className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
                   {badgeMetalLabel(metal)} · {badges.length}
                 </p>
                 <ul className="space-y-2">
@@ -446,7 +446,7 @@ function BadgesSection({ userId }: { userId: string }) {
                       <span className="min-w-0 flex-1 truncate text-[14px] text-vellum">
                         {badgeMetalLabel(badge.key)} · {badge.label}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                      <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                         {badgeKindLabel(badge.periodKind)}
                       </span>
                     </li>
@@ -494,7 +494,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
       <div>
         <label
           htmlFor={bioFieldId}
-          className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65"
+          className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/65"
         >
           {ACCOUNT_ROOM.profile.bioLabel}
         </label>
@@ -507,7 +507,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           onChange={(event) => setValue(event.target.value)}
           className="mt-1.5 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
         />
-        <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-[10px] tabular-nums text-vellum/55">
+        <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-[11px] tabular-nums text-vellum/55">
           <span>{ACCOUNT_ROOM.profile.bioHint}</span>
           <span>
             {value.length} / {ACCOUNT_BIO_MAX_LENGTH}
@@ -523,7 +523,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           className="mt-1 h-4 w-4 shrink-0 text-base accent-brass"
         />
         <span className="min-w-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+          <span className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/65">
             {ACCOUNT_ROOM.profile.publicLabel}
           </span>
           <span className="mt-1 block text-sm leading-relaxed text-vellum/60">
@@ -582,7 +582,7 @@ function DangerSection({ pseudo }: { pseudo: string }) {
     >
       <p
         role="note"
-        className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide"
+        className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
       >
         {ACCOUNT_ROOM.danger.warning}
       </p>

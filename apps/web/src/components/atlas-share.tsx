@@ -259,7 +259,7 @@ function OngletsDuPartage({ panelId, kind, onSelect, onKeyDown }: OngletsDuParta
             tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(candidate)}
             className={[
-              'inline-flex min-h-11 items-center justify-center rounded-[2px] border px-4 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150',
+              'inline-flex min-h-11 items-center justify-center rounded-[2px] border px-4 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150',
               selected
                 ? 'border-brass bg-brass/10 text-brass'
                 : 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass',
@@ -379,7 +379,7 @@ function ShareCompletenessList({ share }: { share: AtlasShare }) {
 
   return (
     <section>
-      <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {ATLAS_SHARE.completenessTitle}
       </h3>
       {regions.length === 0 ? (

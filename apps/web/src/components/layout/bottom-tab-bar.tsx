@@ -63,7 +63,7 @@ export function BottomTabBar() {
                 <span className="absolute inset-x-3 top-0 h-[2px] rounded-full bg-brass" />
               ) : null}
               <TabGlyph path={item.glyph} />
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em]">{item.short}</span>
+              <span className="font-mono text-xs uppercase tracking-[0.1em]">{item.short}</span>
             </Link>
           );
         })}
@@ -84,7 +84,7 @@ export function BottomTabBar() {
               <span className="absolute inset-x-3 top-0 h-[2px] rounded-full bg-brass" />
             ) : null}
             <TabGlyph path="M6 12h.01M12 12h.01M18 12h.01" strokeWidth={2.2} />
-            <span className="font-mono text-[9px] uppercase tracking-[0.1em]">
+            <span className="font-mono text-xs uppercase tracking-[0.1em]">
               {MORE_SHEET.control}
             </span>
           </button>

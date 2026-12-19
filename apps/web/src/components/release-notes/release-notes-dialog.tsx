@@ -123,7 +123,7 @@ export function ReleaseNotesDialog({ release, onClose }: ReleaseNotesDialogProps
             <p className="salon-eyebrow break-words">{RELEASE_NOTES_UI.eyebrow}</p>
             <time
               dateTime={release.date}
-              className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass/85"
+              className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass/85"
             >
               {formatReleaseDate(release.date)}
             </time>

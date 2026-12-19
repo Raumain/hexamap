@@ -14,7 +14,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: 'bg-brass text-cabinet shadow-brass hover:bg-brass-pale',
   secondary: 'border border-brass/45 text-brass hover:bg-brass/10',
   ghost: 'text-vellum/65 hover:text-vellum',
-  danger: 'border border-oxide/60 text-oxide hover:bg-oxide/10',
+  danger: 'border border-oxide/60 text-oxide-text hover:bg-oxide/10',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -23,7 +23,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const BASE_CLASS =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-[2px] font-mono text-[11px] uppercase tracking-[0.14em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-[2px] font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40';
 
 export function Button({
   variant = 'primary',

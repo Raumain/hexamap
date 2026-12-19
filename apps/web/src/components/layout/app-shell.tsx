@@ -44,7 +44,7 @@ function MobileHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:hidden">
       <div className="flex h-14 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-        <Link to="/releve" className="flex min-w-0 items-center gap-2.5 text-brass">
+        <Link to="/releve" className="flex min-h-11 min-w-0 items-center gap-2.5 text-brass">
           <HexSeal size={22} />
           <span className="truncate font-display text-[17px] font-semibold leading-none text-vellum">
             {salonForPath(pathname)}
@@ -85,7 +85,7 @@ function MobileHeader() {
           ) : (
             <Link
               to="/login"
-              className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
             >
               Entrer
             </Link>
@@ -146,14 +146,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Link
                   key={link.to}
                   to={link.to}
-                  className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60 transition-colors duration-150 hover:text-brass"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.18em] text-vellum/60 transition-colors duration-150 hover:text-brass"
                 >
                   {link.label}
                 </Link>
               ))}
             </nav>
           ) : null}
-          <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/50">
+          <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/65">
             Hexamap · Cabinet de cartographie · {year}
           </p>
         </footer>

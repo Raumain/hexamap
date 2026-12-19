@@ -34,11 +34,11 @@ export function ReleaseNotesSection() {
           <div className="flex flex-wrap items-center gap-2">
             <time
               dateTime={latest.date}
-              className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+              className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55"
             >
               {formatReleaseDate(latest.date)}
             </time>
-            <span className="rounded-[2px] border border-brass/40 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass">
+            <span className="rounded-[2px] border border-brass/40 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
               {RELEASE_NOTES_UI.account.latestBadge}
             </span>
           </div>
@@ -55,7 +55,7 @@ export function ReleaseNotesSection() {
 
         {previous.length > 0 ? (
           <div className="space-y-2">
-            <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+            <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
               {RELEASE_NOTES_UI.account.previousTitle}
             </h3>
             <ul className="space-y-2">
@@ -65,7 +65,7 @@ export function ReleaseNotesSection() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2"
                 >
                   <span className="min-w-0">
-                    <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                    <span className="block font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                       {formatReleaseDate(release.date)}
                     </span>
                     <span className="block break-words text-[14px] text-vellum">

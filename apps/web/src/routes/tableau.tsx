@@ -102,7 +102,7 @@ function TableauPage() {
       </header>
 
       {session.status === 'loading' ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {TABLEAU.loadingSession}
         </p>
       ) : session.status === 'unavailable' ? (
@@ -145,7 +145,7 @@ function TableauBody({ editingId }: { editingId?: string }) {
 
   if (collectionQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {TABLEAU.loading}
       </p>
     );
@@ -165,7 +165,7 @@ function TableauBody({ editingId }: { editingId?: string }) {
   if (editingId !== undefined) {
     if (tableauxQuery.isPending) {
       return (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {TABLEAUX_LIST.loading}
         </p>
       );
@@ -256,7 +256,7 @@ function saveErrorMessage(mutation: { isError: boolean; error: unknown }): strin
 function TableauRecalculatingNotice({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
-    <p role="status" className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+    <p role="status" className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
       {TABLEAU.recalculating}
     </p>
   );
@@ -406,7 +406,7 @@ function TableauBuilder({
 function TableauEditorHeader() {
   return (
     <header className="rounded-sheet border border-brass/30 bg-cabinet-raised p-4 md:p-6">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass/80">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass/80">
         {TABLEAU.editingEyebrow}
       </p>
       <h2 className="mt-2 font-display text-2xl text-vellum">{TABLEAU.editingTitle}</h2>
@@ -503,7 +503,7 @@ function TableauSaveSection({
         onClick={onSave}
         disabled={!complete || isPending}
         aria-busy={isPending || undefined}
-        className="inline-flex w-full items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2.5 font-mono text-xs uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? 'Enregistrement…' : existing ? TABLEAU.update : TABLEAU.save}
       </button>
@@ -522,12 +522,12 @@ function SlotSeal({ link }: { link: TableauAlignment['breakdown'][number] | unde
           <span
             aria-hidden="true"
             className={`font-mono text-[11px] leading-none ${
-              link.valid ? 'text-verdigris' : 'text-oxide'
+              link.valid ? 'text-verdigris-text' : 'text-oxide-text'
             }`}
           >
             {link.valid ? '✓' : '✗'}
           </span>
-          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/60">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
             {link.label}
           </span>
         </div>
@@ -554,12 +554,12 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
         aria-haspopup="dialog"
         className="flex w-full items-center gap-4 rounded-[2px] border border-dashed border-veil-strong/70 bg-cabinet-sunk/40 p-3 text-left transition-colors duration-150 hover:border-brass/40"
       >
-        <span className="flex h-12 w-9 shrink-0 items-center justify-center rounded-[2px] border border-veil text-brass/70">
+        <span className="flex h-12 w-9 shrink-0 items-center justify-center rounded-[2px] border border-veil text-brass/85">
           <CategoryGlyph glyph={meta.glyph} className="h-5 w-5" />
         </span>
         <span className="min-w-0">
           <span className="block font-display text-[15px] text-vellum/65">Emplacement libre</span>
-          <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+          <span className="mt-0.5 block font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
             {TABLEAU_SLOT_LABELS[slot]}
           </span>
         </span>
@@ -593,7 +593,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
 
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
-        <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/60">
+        <p className="mt-0.5 truncate font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/60">
           {categoryLabelOf(card.category)} · {card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -601,7 +601,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
           <button
             type="button"
             onClick={onOpen}
-            className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-brass"
           >
             {TABLEAU.slotModify}
           </button>
@@ -609,7 +609,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
             type="button"
             onClick={onRemove}
             aria-label={removeCardAria(card.nom)}
-            className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide-text"
           >
             Retirer
           </button>
@@ -630,13 +630,13 @@ interface CalculationPlateProps {
 function CalculationPlate({ base, multiplier, total, complete }: CalculationPlateProps) {
   return (
     <section aria-live="polite" className="vellum rounded-sheet p-6">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass-deep">
         {TABLEAU.scoreTitle}
       </p>
 
       <div className="mt-5 space-y-4">
         <div className="flex items-baseline justify-between gap-4 border-b border-ink/12 pb-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
             Score de base
           </span>
           <span className="font-mono text-lg tabular-nums text-ink-soft">
@@ -645,7 +645,7 @@ function CalculationPlate({ base, multiplier, total, complete }: CalculationPlat
         </div>
 
         <div className="flex items-center justify-between gap-4 border-b border-ink/12 pb-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
             Alignement
           </span>
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-oxide font-display text-[15px] tabular-nums text-vellum">
@@ -655,7 +655,7 @@ function CalculationPlate({ base, multiplier, total, complete }: CalculationPlat
 
         {complete && total !== null ? (
           <div className="flex items-baseline justify-between gap-4">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
               {TABLEAU.totalLine}
             </span>
             <span className="font-display text-5xl leading-none tabular-nums text-ink">
@@ -758,7 +758,7 @@ function CardDrawer({
             type="button"
             onClick={close}
             aria-label={TABLEAU.drawerClose}
-            className="rounded-[2px] border border-veil px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+            className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-2 py-1 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
           >
             {TABLEAU.drawerClose}
           </button>
@@ -773,10 +773,10 @@ function CardDrawer({
           onChange={(event) => setSearch(event.target.value)}
           tone="dark"
         />
-        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+        <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {resultsLabel(rows.length)}
         </p>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
+        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/80">
           {considered
             ? compatibleCount === 0
               ? TABLEAU.compatibilityNone
@@ -822,18 +822,18 @@ function CardDrawer({
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
                     <div className="mt-0.5 flex items-center gap-2">
-                      <p className="min-w-0 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/60">
+                      <p className="min-w-0 truncate font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/60">
                         {categoryLabelOf(card.category)} · {card.refCode}
                       </p>
                       {row.count > 1 ? (
-                        <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass">
+                        <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
                           {exemplairesMark(row.count)}
                         </span>
                       ) : null}
                       {row.compatible ? (
                         <span
                           title={reason}
-                          className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[10px] uppercase tracking-[0.12em] text-brass"
+                          className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.12em] text-brass"
                         >
                           {TABLEAU.compatible}
                         </span>
@@ -864,7 +864,7 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
 
       {!tableau.eligibility.eligible && tableau.eligibility.retryFromPeriod ? (
         <div className="mx-auto mt-5 max-w-md rounded-[2px] border border-oxide/40 bg-oxide/10 p-4 text-left">
-          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-oxide">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-oxide-text">
             {TABLEAU.lockedTitle}
           </p>
           <p className="mt-1 text-sm text-ink-soft">
@@ -875,7 +875,7 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
 
       <dl className="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-4">
         <div className="rounded-[2px] border border-ink/12 p-4">
-          <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-faint">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
             {TABLEAU.totalLine}
           </dt>
           <dd className="mt-1 font-display text-3xl leading-none tabular-nums text-ink">
@@ -883,7 +883,7 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
           </dd>
         </div>
         <div className="rounded-[2px] border border-ink/12 p-4">
-          <dt className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-faint">
+          <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
             {TABLEAU.multiplierLine}
           </dt>
           <dd className="mt-1 font-display text-3xl leading-none tabular-nums text-ink">
@@ -896,13 +896,13 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale"
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAU.createAnother}
         </button>
         <Link
           to="/tableaux"
-          className="inline-flex items-center justify-center rounded-[2px] border border-ink/25 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft transition-colors duration-150 hover:border-ink/50 hover:text-ink"
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-ink/25 px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-ink-soft transition-colors duration-150 hover:border-ink/50 hover:text-ink"
         >
           {TABLEAUX_LIST.viewList}
         </Link>
@@ -933,7 +933,7 @@ function GhostButton({ onClick, children }: { onClick: () => void; children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center justify-center rounded-[2px] border border-veil px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+      className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-veil px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
     >
       {children}
     </button>

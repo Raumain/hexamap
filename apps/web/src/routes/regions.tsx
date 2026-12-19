@@ -30,7 +30,7 @@ function RegionsPage() {
       </header>
 
       {regions.isPending ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {GEO.loading}
         </p>
       ) : regions.isError ? (
@@ -60,7 +60,7 @@ function RegionsPage() {
               >
                 {region.nom}
               </Link>
-              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/50">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
                 {departmentsCount(region.departments)} · {communesCount(region.communes)}
               </p>
             </li>

@@ -35,20 +35,20 @@ function ArchivesPage() {
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {PALMARES_ARCHIVES.listTitle}
           </h2>
           <Link
             to="/palmares"
             search={{ period: 'week' }}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+            className="font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
           >
             {PALMARES_ARCHIVES.back}
           </Link>
         </div>
 
         {weeks.isPending ? (
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {PALMARES_ARCHIVES.loading}
           </p>
         ) : weeks.isError ? (
@@ -85,7 +85,7 @@ function ArchivesPage() {
                 >
                   {palmaresArchiveWeekLabel(week.label)}
                 </Link>
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/50">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
                   {PALMARES_ARCHIVES.settledPrefix} {palmaresSettledLabel(week.settledAt)}
                 </p>
               </li>

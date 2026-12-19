@@ -27,7 +27,7 @@ const CATEGORY_RARITY: Record<Category, Rarity> = {
 };
 
 const PRIMARY_CTA =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-[11px] uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
 
 /** La planche d'exemple d'une catégorie : aucune donnée inventée deux fois. */
 function plateFor(type: Category) {
@@ -48,7 +48,7 @@ function HomeHeader() {
     <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
       <div className="gutter-safe mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2.5">
             <HexSeal size={26} className="text-brass" />
             <span className="truncate font-display text-lg font-semibold leading-none text-vellum">
               {HOME_PAGE.brand}
@@ -58,7 +58,7 @@ function HomeHeader() {
         </div>
         <Link
           to="/login"
-          className="inline-flex min-h-11 shrink-0 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+          className="inline-flex min-h-11 shrink-0 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
         >
           {DECOUVERTE.loginLink}
         </Link>
@@ -106,7 +106,7 @@ function Hero() {
             )}
           </div>
 
-          <p className="mt-6 max-w-md font-mono text-[10px] leading-relaxed text-vellum/45">
+          <p className="mt-6 max-w-md font-mono text-[11px] leading-relaxed text-vellum/65">
             {HOME_PAGE.heroCaption}
           </p>
         </div>
@@ -194,7 +194,7 @@ function Gesture() {
       <ol className="mt-8 grid gap-4 sm:grid-cols-2">
         {HOME_PAGE.gestureSteps.map((step, index) => (
           <li key={step.title} className="rounded-sheet border border-veil bg-cabinet-raised p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
               {String(index + 1).padStart(2, '0')}
             </p>
             <h3 className="mt-3 font-display text-lg font-semibold text-vellum">{step.title}</h3>
@@ -233,7 +233,7 @@ function Categories() {
               </div>
               <h3 className="mt-4 font-display text-lg font-semibold text-vellum">{item.title}</h3>
               <p className="mt-2 text-[13.5px] leading-relaxed text-vellum/65">{item.body}</p>
-              <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80">
+              <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/80">
                 {item.detail}
               </p>
             </li>
@@ -275,7 +275,7 @@ function Atlas() {
             </Link>
             <Link
               to="/regions"
-              className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+              className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
             >
               {HOME_PAGE.atlasRegionsLink}
             </Link>
@@ -353,7 +353,7 @@ function Palmares() {
       <ul className="mt-8 grid gap-4 md:grid-cols-3">
         {HOME_PAGE.palmaresTabs.map((tab) => (
           <li key={tab.name} className="rounded-sheet border border-veil bg-cabinet-raised p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
               {tab.period}
             </p>
             <h3 className="mt-3 font-display text-lg font-semibold text-vellum">{tab.name}</h3>
@@ -479,7 +479,7 @@ function ReglesDesSalles() {
             </ul>
             <Link
               to={card.to}
-              className="mt-4 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+              className="mt-4 inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             >
               {card.linkLabel}
             </Link>
@@ -521,13 +521,13 @@ function Metals() {
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-1">
         <Link
           to="/rarete"
-          className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {HOME_PAGE.metalsLink}
         </Link>
         <Link
           to="/regles"
-          className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {HOME_PAGE.rulesLink}
         </Link>
@@ -540,7 +540,7 @@ function HomeFooter() {
   return (
     <footer className="border-t border-veil">
       <div className="gutter-safe mx-auto w-full max-w-6xl py-10">
-        <p className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+        <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
           <HexSeal size={22} className="text-brass" />
           {HOME_PAGE.brand} · {HOME_PAGE.footerTagline}
         </p>
@@ -554,7 +554,7 @@ function HomeFooter() {
               <Link
                 key={link.to}
                 to={link.to}
-                className="inline-flex min-h-11 items-center font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60 transition-colors duration-150 hover:text-brass"
+                className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.18em] text-vellum/60 transition-colors duration-150 hover:text-brass"
               >
                 {link.label}
               </Link>
@@ -562,13 +562,13 @@ function HomeFooter() {
           </nav>
         ) : null}
 
-        <p className="mt-3 max-w-2xl font-mono text-[9px] leading-relaxed tracking-[0.14em] text-vellum/35">
+        <p className="mt-3 max-w-2xl font-mono text-[11px] leading-relaxed tracking-[0.14em] text-vellum/65">
           {HOME_PAGE.footerSources}
         </p>
 
         <Link
           to="/"
-          className="mt-4 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="mt-4 inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {HOME_PAGE.footerCta}
         </Link>

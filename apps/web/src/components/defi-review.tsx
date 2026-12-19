@@ -68,12 +68,12 @@ function ReviewItem({
     <li className="rounded-sheet border border-veil bg-cabinet-sunk p-3 text-sm">
       <p className="break-words text-vellum/85">{question.prompt}</p>
       {ownLabel ? (
-        <p className={`mt-1 break-words ${ownCorrect ? 'text-ok' : 'text-oxide'}`}>
+        <p className={`mt-1 break-words ${ownCorrect ? 'text-ok' : 'text-oxide-text'}`}>
           {DEFIS.review.yourAnswer(ownLabel, verdictLabel(ownCorrect))}
         </p>
       ) : null}
       {otherLabel ? (
-        <p className={`mt-1 break-words ${otherCorrect ? 'text-ok' : 'text-oxide'}`}>
+        <p className={`mt-1 break-words ${otherCorrect ? 'text-ok' : 'text-oxide-text'}`}>
           {DEFIS.review.otherAnswer(otherPseudo, otherLabel, verdictLabel(otherCorrect))}
         </p>
       ) : null}
@@ -109,7 +109,7 @@ export function DefiReview({ review, duel, viewerId }: DefiReviewProps) {
       className="space-y-4 rounded-sheet border border-brass/40 bg-cabinet-raised p-5"
     >
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
           {DEFIS.review.heading}
         </p>
         {hasOwn ? (
