@@ -25,6 +25,11 @@ export interface SeoPageMeta {
   title: string;
   description: string;
   indexable: boolean;
+  /**
+   * Libellé humain court de la page pour le fil d'Ariane, quand le titre est
+   * plus long (ex. « Finistère » pour une page départementale).
+   */
+  breadcrumb?: string;
 }
 
 /**

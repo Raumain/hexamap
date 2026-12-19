@@ -2,8 +2,10 @@ import {
   departementSeoBody,
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveKind,
+  palmaresArchivePath,
   palmaresArchiveSeoBody,
   palmaresArchivesIndexSeoBody,
+  palmaresArchiveTitle,
   playerShowcaseMeta,
   playerShowcaseSeoBody,
   playerUnavailableMeta,
@@ -21,6 +23,7 @@ import { listRegions, loadDepartment, loadRegion } from '../services/geo';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
 import { loadPlayerProfile } from '../services/profile';
 import { HttpError } from './http-error';
+import type { SeoCollectionItem } from './seo-html';
 
 /**
  * Le corps prérendu d'une page publique : `staticSeoBody` décide pour les pages
@@ -295,6 +298,28 @@ export async function resolveArchiveSeo(pathname: string): Promise<ArchiveSeoRes
     console.warn('[seo] archive du Palmarès indisponible', error);
     return { kind: 'unavailable' };
   }
+}
+
+/**
+ * Les éléments ordonnés d'une page de collection (`/regions`,
+ * `/archives/palmares`), pour l'`ItemList` du JSON-LD. Une lecture en échec
+ * remonte à l'appelant, qui dégrade en liste vide sans jamais répondre 500.
+ */
+export async function resolveSeoCollectionItems(pathname: string): Promise<SeoCollectionItem[]> {
+  if (pathname === '/regions') {
+    const regions = await source.listRegions();
+    return regions.map(({ code, nom }) => ({ name: nom, path: `/regions/${code}` }));
+  }
+
+  if (pathname === PALMARES_ARCHIVES_PATH) {
+    const weeks = await loadArchiveWeeks();
+    return weeks.map((week) => ({
+      name: palmaresArchiveTitle(week.label) ?? week.label,
+      path: palmaresArchivePath(week.label),
+    }));
+  }
+
+  return [];
 }
 
 /**
