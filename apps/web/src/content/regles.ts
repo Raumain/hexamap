@@ -21,7 +21,7 @@ export const REGLES = {
       id: 'ticket',
       title: 'Le ticket à gratter',
       paragraphs: [
-        'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4) sans case vide. Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
+        'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket.',
         'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
       ],
       items: [

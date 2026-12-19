@@ -35,6 +35,7 @@ import {
 } from '@hexamap/shared';
 import { DECOUVERTE } from '../../../apps/web/src/content/decouverte';
 import { GEO } from '../../../apps/web/src/content/geo';
+import { HOME_PAGE } from '../../../apps/web/src/content/home';
 import { RARETE } from '../../../apps/web/src/content/rarete';
 import { REGLES } from '../../../apps/web/src/content/regles';
 
@@ -122,6 +123,39 @@ describe('SEO — corps de page composé par le serveur', () => {
     expect(rendered).toContain('On ne fusionne que jusqu’à Légendaire');
     expect(rendered).toContain('round(20 × log₁₀(max(P, 10)))');
     expect(rendered).not.toContain('médailles, Palmarès');
+  });
+
+  it('nuance la promesse de grille sur /, /regles et la vitrine', () => {
+    const accueil = staticSeoBody('/');
+    const regles = staticSeoBody('/regles');
+    if (accueil === null || regles === null) {
+      throw new Error('/ et /regles doivent porter un corps prérendu');
+    }
+
+    const texteAccueil =
+      accueil.sections.find((section) => section.title === 'Le Relevé Topographique')
+        ?.paragraphs?.[0] ?? '';
+    const texteRegles =
+      regles.sections.find((section) => section.title === 'Le ticket à gratter')?.paragraphs?.[0] ??
+      '';
+    const texteVitrine =
+      HOME_PAGE.gestureSteps.find((step) => step.title === 'Quatre coups de grattoir')?.body ?? '';
+
+    for (const [source, texte] of [
+      ['/', texteAccueil],
+      ['/regles', texteRegles],
+      ['home.ts', texteVitrine],
+    ] as const) {
+      expect(texte, source).not.toContain('sans aucun trou');
+      expect(texte, source).not.toContain('sans case vide');
+      expect(texte, source).toContain('4 × 4');
+      expect(texte, source).toMatch(/seize cases|16 cases/);
+      expect(texte, source).toContain('huit cases sur seize');
+      expect(texte, source).toContain('Station-service');
+      expect(texte, source).toContain('Belvédère');
+      expect(texte, source).toContain('premier ticket');
+      expect(texte, source).toContain('abandonnées');
+    }
   });
 
   it('reprend sur /decouverte les textes visibles de content/decouverte.ts', () => {
