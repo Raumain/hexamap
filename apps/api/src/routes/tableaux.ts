@@ -717,6 +717,7 @@ function findTableauForUpdate(exec: Executor, userId: string, tableauId: string)
     .select([
       'id',
       'name',
+      'score',
       'region_card_id',
       'departement_card_id',
       'commune_card_id',
@@ -726,6 +727,25 @@ function findTableauForUpdate(exec: Executor, userId: string, tableauId: string)
     .where('user_id', '=', userId)
     .forUpdate()
     .executeTakeFirst();
+}
+
+/** Vrai quand le corps ne change aucun emplacement (renommage seul ou mêmes cartes). */
+function patchKeepsSlots(
+  body: PatchBody,
+  existing: {
+    region_card_id: string | null;
+    departement_card_id: string | null;
+    commune_card_id: string | null;
+    rue_card_id: string | null;
+  },
+): boolean {
+  return (
+    (body.regionCardId === undefined || body.regionCardId === existing.region_card_id) &&
+    (body.departementCardId === undefined ||
+      body.departementCardId === existing.departement_card_id) &&
+    (body.communeCardId === undefined || body.communeCardId === existing.commune_card_id) &&
+    (body.rueCardId === undefined || body.rueCardId === existing.rue_card_id)
+  );
 }
 
 export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tableaux' })
@@ -1119,6 +1139,77 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           }
 
           assertPatchChanges(body);
+
+          // Emplacements inchangés : renommer ne doit ni exiger des cartes
+          // déverrouillées ni recalculer le score figé.
+          if (patchKeepsSlots(body, existing)) {
+            const [regionCardId, departementCardId, communeCardId, rueCardId] = [
+              existing.region_card_id,
+              existing.departement_card_id,
+              existing.commune_card_id,
+              existing.rue_card_id,
+            ];
+            if (
+              regionCardId === null ||
+              departementCardId === null ||
+              communeCardId === null ||
+              rueCardId === null
+            ) {
+              throw new HttpError(
+                400,
+                'INVALID_CARD_SET',
+                'Les quatre cartes doivent être fournies.',
+              );
+            }
+            const cardIds = [regionCardId, departementCardId, communeCardId, rueCardId];
+            assertDistinctCards(cardIds);
+
+            const owned = await loadOwnedCardRows(trx, user.id, cardIds);
+            const byId = indexCards(owned);
+            if (!ownsAll(cardIds, byId)) {
+              throw new HttpError(
+                403,
+                'CARD_NOT_OWNED',
+                'Vous ne possédez pas toutes ces cartes ou elles sont verrouillées.',
+              );
+            }
+            const cards = selectionOf(byId, {
+              REGION: regionCardId,
+              DEPARTEMENT: departementCardId,
+              COMMUNE: communeCardId,
+              RUE: rueCardId,
+            });
+            assertSlotsMatch(cards);
+
+            const geography = await resolveGeography(trx, cards);
+            const evaluation = evaluateTableau(scoresOf(cards), geography);
+
+            const updated = await trx
+              .updateTable('tableaux')
+              .set({ name: body.name?.trim() || existing.name })
+              .where('id', '=', existing.id)
+              .returning(['id', 'name', 'created_at'])
+              .executeTakeFirstOrThrow();
+
+            const noms = await resolveCardNoms(trx, owned);
+            const eligibility = await registerComposition(trx, user.id, cards);
+            const secretKeys = tableauSecrets({
+              rarities: owned.map((row) => row.rarity),
+              multiplier: evaluation.alignment.multiplier,
+            });
+            const unlocked = await unlockSecrets(trx, user.id, secretKeys);
+
+            return {
+              id: updated.id,
+              name: updated.name,
+              createdAt: updated.created_at.toISOString(),
+              cards: writtenCards(noms, cards),
+              alignment: evaluation.alignment,
+              total: existing.score,
+              eligibility,
+              unlocked,
+            };
+          }
 
           const [regionCardId, departementCardId, communeCardId, rueCardId] = patchedCardIds(
             body,

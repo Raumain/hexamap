@@ -982,3 +982,116 @@ describe('Archi §2.5 — tiroir de sélection trié par compatibilité', () => 
     expect(body.cardIds).toHaveLength(1);
   });
 });
+
+describe('B11 — renommage d’un tableau avec une carte verrouillée', () => {
+  it('PATCH nom seul réussit sans recalculer le score', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+    const createdRes = await postTableau(cookie, set, 'Nom initial');
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tableau: CreatedTableau };
+
+    await db.updateTable('user_cards').set({ locked: true }).where('id', '=', set.rue).execute();
+
+    const renameRes = await authFetch(
+      `/api/v1/tableaux/${created.tableau.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Nom renommé' }),
+      },
+      cookie,
+    );
+    expect(renameRes.status).toBe(200);
+    const renamed = (await renameRes.json()) as { tableau: CreatedTableau };
+    expect(renamed.tableau.name).toBe('Nom renommé');
+    expect(renamed.tableau.total).toBe(created.tableau.total);
+
+    const row = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.name).toBe('Nom renommé');
+    expect(row.score).toBe(created.tableau.total);
+    expect(row.region_card_id).toBe(set.region);
+    expect(row.departement_card_id).toBe(set.departement);
+    expect(row.commune_card_id).toBe(set.commune);
+    expect(row.rue_card_id).toBe(set.rue);
+  });
+
+  it('PATCH formulaire complet avec les mêmes cartes réussit aussi malgré le verrou', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+    const createdRes = await postTableau(cookie, set, 'Nom initial');
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tableau: CreatedTableau };
+
+    await db.updateTable('user_cards').set({ locked: true }).where('id', '=', set.rue).execute();
+
+    const patchRes = await authFetch(
+      `/api/v1/tableaux/${created.tableau.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Nom formulaire',
+          regionCardId: set.region,
+          departementCardId: set.departement,
+          communeCardId: set.commune,
+          rueCardId: set.rue,
+        }),
+      },
+      cookie,
+    );
+    expect(patchRes.status).toBe(200);
+    const patched = (await patchRes.json()) as { tableau: CreatedTableau };
+    expect(patched.tableau.name).toBe('Nom formulaire');
+    expect(patched.tableau.total).toBe(created.tableau.total);
+
+    const row = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.name).toBe('Nom formulaire');
+    expect(row.score).toBe(created.tableau.total);
+  });
+
+  it('changer un emplacement avec une carte verrouillée reste refusé en 403', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+    const createdRes = await postTableau(cookie, set, 'Nom initial');
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tableau: CreatedTableau };
+
+    await db.updateTable('user_cards').set({ locked: true }).where('id', '=', set.rue).execute();
+    const newDepartement = await insertCard(userId, 'DEPARTEMENT', SCORES.departement);
+
+    const patchRes = await authFetch(
+      `/api/v1/tableaux/${created.tableau.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          regionCardId: set.region,
+          departementCardId: newDepartement,
+          communeCardId: set.commune,
+          rueCardId: set.rue,
+        }),
+      },
+      cookie,
+    );
+    expect(patchRes.status).toBe(403);
+    const body = (await patchRes.json()) as { code: string };
+    expect(body.code).toBe('CARD_NOT_OWNED');
+
+    const row = await db
+      .selectFrom('tableaux')
+      .select(['departement_card_id', 'score'])
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.departement_card_id).toBe(set.departement);
+    expect(row.score).toBe(created.tableau.total);
+  });
+});

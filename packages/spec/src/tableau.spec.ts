@@ -4,6 +4,7 @@ import {
   evaluateTableauAlignment,
   hasConstrainingSelection,
   rankCardsByCompatibility,
+  requiresTableauWarning,
   rueExistsInCommune,
   slotMatchesCategory,
   TABLEAU_CANDIDATE_LINKS,
@@ -267,5 +268,21 @@ describe('Archi §2.5 — compatibles d’abord, ordre d’origine conservé', (
     const input = [...cards];
     rankCardsByCompatibility(input, new Set(['d', 'b']));
     expect(input.map((card) => card.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+});
+
+describe('B11 — avertissement tableau avant cession', () => {
+  it('aucune carte → false', () => {
+    expect(requiresTableauWarning([])).toBe(false);
+  });
+
+  it('cartes sans usedInTableaux ou à false → false', () => {
+    expect(requiresTableauWarning([{}, { usedInTableaux: false }])).toBe(false);
+  });
+
+  it('au moins une carte utilisée dans un tableau → true', () => {
+    expect(requiresTableauWarning([{ usedInTableaux: false }, { usedInTableaux: true }])).toBe(
+      true,
+    );
   });
 });
