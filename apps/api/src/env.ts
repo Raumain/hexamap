@@ -27,10 +27,13 @@ const envSchema = z
     // Jeton Bing Webmaster Tools, injecté en `<meta name="msvalidate.01">`.
     // Même règle : facultatif, absent, rien.
     BING_SITE_VERIFICATION: z.string().optional(),
-    // Adresses ou CIDR des mandataires de confiance pour la résolution de l'IP
-    // cliente (reverse proxy, ingress). Vide par défaut : tant que la bordure
-    // d'hébergement n'est pas connue, aucun en-tête `X-Forwarded-For` n'est cru
-    // et l'IP reste celle de la connexion. Séparés par des virgules.
+    // Adresses ou CIDR (IPv4/IPv6, séparés par des virgules) des mandataires de
+    // confiance pour la résolution de l'IP cliente : Better Auth (`auth.ts`) et
+    // le limiteur applicatif `/api/v1` (`middleware/rate-limit.ts`) partagent la
+    // même sémantique. Vide par défaut : aucun en-tête `X-Forwarded-For` n'est
+    // cru et l'IP de socket fait foi. Derrière Traefik, Dokploy ou Caddy,
+    // renseigner l'adresse ou le réseau du reverse proxy (ex. `172.18.0.0/16`)
+    // et vérifier que la bordure transmet bien `X-Forwarded-For`.
     TRUSTED_PROXIES: z.string().default(''),
     // Cookies `Secure` : forcés en production, désactivables uniquement pour les
     // bancs de test servis en HTTP simple (jamais en production réelle).
