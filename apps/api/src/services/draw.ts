@@ -220,7 +220,7 @@ export async function drawCard(
   exec: Executor,
   category: CardCategory,
   rarity: Rarity | undefined,
-  rng: Rng = Math.random,
+  rng: Rng,
 ): Promise<DrawnCard> {
   switch (category) {
     case 'REGION':

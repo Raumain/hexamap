@@ -5,6 +5,7 @@ import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { readGuestDiscoveryConfig } from './config';
 import type { Executor } from './draw';
+import { type Rng, secureRng } from './rng';
 import { expireStaleTicket, generateTicket } from './ticket';
 
 /** Cookie HttpOnly portant la réclamation d'un invité (signé HMAC, 72 h). */
@@ -174,6 +175,7 @@ export async function getGuestState(
 export async function createGuestTicket(
   exec: Executor,
   userId: string,
+  rng: Rng = secureRng,
   now: Date = new Date(),
 ): Promise<{ ticketId: string; expiresAt: Date }> {
   if (!(await isGuestAccount(exec, userId))) {
@@ -227,7 +229,7 @@ export async function createGuestTicket(
     .where('user_id', '=', userId)
     .execute();
 
-  const { ticketId } = await generateTicket(exec, userId, Math.random, { expiresAt });
+  const { ticketId } = await generateTicket(exec, userId, rng, { expiresAt });
   return { ticketId, expiresAt };
 }
 

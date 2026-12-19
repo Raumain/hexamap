@@ -9,7 +9,7 @@ import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
 import { createGuestTicket, touchGuestState } from '../services/guest-discovery';
 import { recordQuestEvent } from '../services/quests';
 import { qualifyReferral } from '../services/referral';
-import { pickIndex } from '../services/rng';
+import { pickIndex, type Rng, secureRng } from '../services/rng';
 import {
   evaluateCadastre,
   hasPerseverance,
@@ -362,15 +362,19 @@ async function revealCard(
 }
 
 /** Un Belvédère entrouvre un voisin non révélé, une seule fois (pas de cascade). */
-async function revealAdjacentBelvedere(run: ScratchRun, index: number): Promise<void> {
+export async function revealAdjacentBelvedere(
+  run: ScratchRun,
+  index: number,
+  rng: Rng,
+): Promise<void> {
   const candidates = adjacentIndices(index).filter((i) => !run.revealedSet.has(i));
   if (candidates.length === 0) return;
 
-  const adj = candidates[pickIndex(candidates.length)];
+  const adj = candidates[pickIndex(candidates.length, rng)];
   const adjCell = adj === undefined ? undefined : run.grid[adj];
   if (adj === undefined || !adjCell) return;
 
-  await revealCell(run, adj, adjCell, false);
+  await revealCell(run, adj, adjCell, false, rng);
   run.effects.push('ADJACENT_REVEALED');
 }
 
@@ -380,6 +384,7 @@ async function revealCell(
   index: number,
   target: TicketCell,
   cascade: boolean,
+  rng: Rng,
 ): Promise<void> {
   const distance = pasDistance(index, run.treasureIndex);
   run.revealedSet.add(index);
@@ -395,7 +400,7 @@ async function revealCell(
   if (target.kind === 'BELVEDERE') {
     await revealBelvedere(run, index, distance);
     if (cascade) {
-      await revealAdjacentBelvedere(run, index);
+      await revealAdjacentBelvedere(run, index, rng);
     }
     return;
   }
@@ -442,7 +447,9 @@ async function closeScratchRun(
 
 /** Création invité : quota + TTL, aucune charge. */
 async function createTicketForGuest(userId: string) {
-  const { ticketId } = await db.transaction().execute((trx) => createGuestTicket(trx, userId));
+  const { ticketId } = await db
+    .transaction()
+    .execute((trx) => createGuestTicket(trx, userId, secureRng));
   return loadMaskedTicket(db, ticketId, userId);
 }
 
@@ -462,7 +469,7 @@ async function createTicketForRegistered(userId: string) {
 
   const { ticketId } = await db.transaction().execute(async (trx) => {
     await consumeCharge(trx, userId);
-    return generateTicket(trx, userId);
+    return generateTicket(trx, userId, secureRng);
   });
   return loadMaskedTicket(db, ticketId, userId);
 }
@@ -562,6 +569,7 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
       const revealed: MaskedCell[] = [];
       const effects: ScratchEffect[] = [];
       const isGuest = isAnonymousUser(user);
+      const rng = secureRng;
 
       try {
         await db.transaction().execute(async (trx) => {
@@ -589,7 +597,7 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
           const firstScratch =
             row.scrapes_remaining === 4 && run.revealedSet.size <= initialRevealCount(grid);
 
-          await revealCell(run, body.cellIndex, cell, true);
+          await revealCell(run, body.cellIndex, cell, true, rng);
           if (isGuest) {
             await touchGuestState(trx, userId);
           } else {

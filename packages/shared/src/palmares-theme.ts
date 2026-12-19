@@ -12,7 +12,7 @@
  * écarté ; s'il reste moins de deux types faisables, il n'y a pas de thème (`null`).
  *
  * La génération est **déterministe** : le libellé de semaine ISO (`YYYY-Www`) est haché en
- * FNV-1a 32 bits et alimente un PRNG mulberry32 local. Aucun `Math.random`, aucune horloge,
+ * FNV-1a 32 bits et alimente un PRNG mulberry32 local. Aucun aléa système, aucune horloge,
  * aucune dépendance : mêmes libellés et mêmes comptes rendent toujours le même thème.
  *
  * Le stockage JSONB `palmares_themes.constraints` porte le tableau nu

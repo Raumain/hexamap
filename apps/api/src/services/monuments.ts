@@ -10,6 +10,7 @@ import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
 import { readMonumentsConfig } from './config';
 import type { Executor } from './draw';
+import type { Rng } from './rng';
 
 /**
  * Monuments et Patrimoine (`.docs/02-database.md` §4.27).
@@ -266,7 +267,7 @@ export async function loadActiveMonuments(
 async function drawMonumentInside(
   exec: Executor,
   userId: string,
-  rng: () => number,
+  rng: Rng,
   now: Date,
 ): Promise<MonumentDrawResult> {
   const config = await readMonumentsConfig(exec);
@@ -341,7 +342,7 @@ async function drawMonumentInside(
 export async function drawMonument(
   exec: Executor,
   userId: string,
-  rng: () => number = Math.random,
+  rng: Rng,
   now: Date = challengeNow(),
 ): Promise<MonumentDrawResult> {
   if (exec instanceof Kysely && !exec.isTransaction) {
