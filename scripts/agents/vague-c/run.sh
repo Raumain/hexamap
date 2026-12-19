@@ -530,7 +530,7 @@ run_phase_session() {
   local before after start end duration rc reasons dirty pid
   local outcome="" busy="0" idle="0" sid="" state_line="NONE"
   local terminated=0 linger=0 non_success=0 finished=0 candidate_idle=0
-  local log_sig="" log_same_since=0 now elapsed g sig
+  local cli_override=0 log_sig="" log_same_since=0 now elapsed g sig
 
   if [ ! -f "$brief" ]; then
     warn "phase $phase : brief introuvable ($brief)"
@@ -653,6 +653,21 @@ run_phase_session() {
     rc=0
     wait "$pid" || rc=$?
   fi
+
+  # Le CLI peut sortir avec un code non nul après une session pourtant terminée avec
+  # succès côté service (nettoyage/processus résiduel). Dans ce cas, on valide sur les
+  # preuves de livraison (outcome succeeded + nouveau commit + worktree propre).
+  if [ "$rc" -ne 0 ]; then
+    state_line=$(opencode_session_state "$phase" "$wt")
+    if [ "$state_line" != "NONE" ]; then
+      IFS=$'\t' read -r outcome busy idle sid <<<"$state_line"
+      if [ "${outcome:-}" = "succeeded" ]; then
+        warn "phase $phase : CLI sorti avec code $rc mais session OpenCode succeeded — validation sur commits et worktree"
+        cli_override=1
+        rc=0
+      fi
+    fi
+  fi
   end=$(date +%s)
   duration=$(( end - start ))
 
@@ -683,7 +698,7 @@ run_phase_session() {
 
   : >"$LOGDIR/phase-$phase.ok"
   emit_state "$phase" session done \
-    "commits=$after branch=$branch log=$logfile duration=${duration}s linger=${linger}"
+    "commits=$after branch=$branch log=$logfile duration=${duration}s linger=${linger} cli_override=${cli_override}"
   log "phase $phase : $after commit(s) au-delà de $parent, worktree propre (${duration}s$([ "$linger" -eq 1 ] && printf ', CLI arrêté après fin de session' || true))"
   return 0
 }
