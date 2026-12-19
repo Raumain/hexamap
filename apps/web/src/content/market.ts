@@ -83,9 +83,9 @@ export const MARKET_MINE = {
   priceInvalid: 'Entrez un prix entier entre 1 et 1 000 000.',
   tableauWarningTitle: 'Carte utilisée dans un tableau',
   tableauWarningDescription:
-    'Cette carte est utilisée dans un tableau. En la mettant en vente, elle sera retirée du tableau et son score recalculé.',
+    "Cette carte est utilisée dans un tableau. Elle y reste tant que la vente n'est pas conclue ; si elle aboutit, elle sera retirée du tableau et son score recalculé.",
   tableauWarningInline:
-    'Cette carte est utilisée dans un tableau : la mettre en vente la retirera du tableau et recalculera son score.',
+    "Cette carte est utilisée dans un tableau : elle y reste tant que la vente n'est pas conclue ; une fois vendue, elle en sera retirée et son score recalculé.",
   tableauWarningCardsLabel: 'Carte concernée',
   tableauWarningConfirm: 'Mettre en vente',
   tableauWarningPending: 'Mise en vente…',

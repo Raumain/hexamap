@@ -122,26 +122,35 @@ const LOADERS: Record<
   day: DAY_LOADERS,
 };
 
-const registryCache = new Map<string, Promise<MonumentArtRegistry>>();
+type MonumentArtLoaders = Record<
+  MonumentArtTone,
+  Record<MonumentArtSetId, () => Promise<MonumentArtRegistry>>
+>;
 
 /**
- * Charge le lot demandé une seule fois : le module dynamique et le registre
- * code → composant sont mémorisés pour toute la durée de la page, quel que soit
- * le nombre de cartes qui affichent un monument du même lot. Un échec est
- * retiré du cache pour qu'un remontage ultérieur puisse réessayer.
+ * Fabrique un chargeur mémorisé par lot : le module dynamique et le registre
+ * code → composant ne sont demandés qu'une fois pour toute la durée de la page,
+ * quel que soit le nombre de cartes qui affichent un monument du même lot. Un
+ * échec est retiré du cache pour qu'une tentative ultérieure puisse réessayer.
  */
-export function loadMonumentArtRegistry(
-  tone: MonumentArtTone,
-  setId: MonumentArtSetId,
-): Promise<MonumentArtRegistry> {
-  const cacheKey = `${tone}:${setId}`;
-  const cached = registryCache.get(cacheKey);
-  if (cached) return cached;
+export function createMonumentArtLoader(loaders: MonumentArtLoaders) {
+  const cache = new Map<string, Promise<MonumentArtRegistry>>();
 
-  const promise = LOADERS[tone][setId]().catch((error: unknown) => {
-    registryCache.delete(cacheKey);
-    throw error;
-  });
-  registryCache.set(cacheKey, promise);
-  return promise;
+  return function loadMonumentArtRegistry(
+    tone: MonumentArtTone,
+    setId: MonumentArtSetId,
+  ): Promise<MonumentArtRegistry> {
+    const cacheKey = `${tone}:${setId}`;
+    const cached = cache.get(cacheKey);
+    if (cached) return cached;
+
+    const promise = loaders[tone][setId]().catch((error: unknown) => {
+      cache.delete(cacheKey);
+      throw error;
+    });
+    cache.set(cacheKey, promise);
+    return promise;
+  };
 }
+
+export const loadMonumentArtRegistry = createMonumentArtLoader(LOADERS);

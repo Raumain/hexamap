@@ -69,17 +69,17 @@ export const TROC = {
     title: 'Carte utilisée dans un tableau',
     cardsLabel: (count: number) => (count > 1 ? 'Cartes concernées' : 'Carte concernée'),
     proposeSingle:
-      'Cette carte est utilisée dans un tableau. En confirmant la proposition, elle sera retirée du tableau et son score recalculé.',
+      'Cette carte est utilisée dans un tableau. Elle y reste tant que l’échange n’est pas accepté. S’il est accepté, elle en sera retirée et son score recalculé.',
     proposeMultiple:
-      'Ces cartes sont utilisées dans des tableaux. En confirmant la proposition, elles en seront retirées et leurs scores recalculés.',
+      'Ces cartes sont utilisées dans des tableaux. Elles y restent tant que l’échange n’est pas accepté. S’il est accepté, elles en seront retirées et leurs scores recalculés.',
     acceptSingle:
       'Cette carte est utilisée dans un tableau. En acceptant l’échange, elle sera retirée du tableau et son score recalculé.',
     acceptMultiple:
       'Ces cartes sont utilisées dans des tableaux. En acceptant l’échange, elles en seront retirées et leurs scores recalculés.',
     proposeInline: (count: number) =>
       count > 1
-        ? 'Ces cartes sont utilisées dans des tableaux : confirmer la proposition les en retirera et recalculera leurs scores.'
-        : 'Cette carte est utilisée dans un tableau : confirmer la proposition l’en retirera et recalculera son score.',
+        ? 'Ces cartes sont utilisées dans des tableaux. Elles y restent tant que l’échange n’est pas accepté. S’il est accepté, elles en seront retirées et leurs scores recalculés.'
+        : 'Cette carte est utilisée dans un tableau. Elle y reste tant que l’échange n’est pas accepté. S’il est accepté, elle en sera retirée et son score recalculé.',
     offerInline: (count: number) =>
       count > 1
         ? 'Ces cartes sont utilisées dans des tableaux : l’échange les en retirera et recalculera leurs scores.'

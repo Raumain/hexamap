@@ -7,6 +7,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   isPending?: boolean;
+  pendingLabel?: string;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -28,6 +29,7 @@ export function Button({
   variant = 'primary',
   size = 'md',
   isPending = false,
+  pendingLabel = 'Envoi…',
   disabled,
   className,
   children,
@@ -44,7 +46,7 @@ export function Button({
       className={`${BASE_CLASS} ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className ?? ''}`.trim()}
       {...props}
     >
-      {isPending ? 'Envoi…' : children}
+      {isPending ? pendingLabel : children}
     </button>
   );
 }

@@ -1317,7 +1317,7 @@ describe('Plan §5.6 — robustesse du tirage', () => {
     const grids: unknown[] = [];
     try {
       await db.transaction().execute(async (trx) => {
-        const { ticketId } = await generateTicket(trx, userId, () => 0.999999);
+        const { ticketId } = await generateTicket(trx, userId, { rng: () => 0.999999 });
         const row = await trx
           .selectFrom('tickets')
           .select('grid')
@@ -1401,7 +1401,7 @@ describe('Plan §5.6 — robustesse du tirage', () => {
           .values({ code_insee: commune, odonyme_id: rue.id })
           .execute();
 
-        const { ticketId } = await generateTicket(trx, userId, () => 0.999999);
+        const { ticketId } = await generateTicket(trx, userId, { rng: () => 0.999999 });
         const row = await trx
           .selectFrom('tickets')
           .select('grid')
@@ -1553,7 +1553,7 @@ describe('B20 — seed CSPRNG persistée sans fuite', () => {
       let grid = '';
       try {
         await db.transaction().execute(async (trx) => {
-          const { ticketId } = await generateTicket(trx, userId, createRng(4242));
+          const { ticketId } = await generateTicket(trx, userId, { rng: createRng(4242) });
           const row = await trx
             .selectFrom('tickets')
             .select('grid')
@@ -1572,5 +1572,44 @@ describe('B20 — seed CSPRNG persistée sans fuite', () => {
     const second = await gridFor();
     expect(first).not.toBe('');
     expect(first).toBe(second);
+  });
+
+  it('la grille se rejoue à l’identique depuis la seed persistée et rng_version', async () => {
+    const { userId } = await signUp();
+    const generateAndRollback = async (options?: {
+      seed?: string;
+    }): Promise<{ grid: string; seed: string | null; rngVersion: string | null } | null> => {
+      let result: { grid: string; seed: string | null; rngVersion: string | null } | null = null;
+      try {
+        await db.transaction().execute(async (trx) => {
+          const { ticketId } = await generateTicket(trx, userId, options);
+          const row = await trx
+            .selectFrom('tickets')
+            .select(['grid', 'seed', 'rng_version'])
+            .where('id', '=', ticketId)
+            .executeTakeFirstOrThrow();
+          result = {
+            grid: JSON.stringify(row.grid),
+            seed: row.seed,
+            rngVersion: row.rng_version,
+          };
+          throw new Error('__rollback__');
+        });
+      } catch (e) {
+        if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+      }
+      return result;
+    };
+
+    const first = await generateAndRollback();
+    if (!first?.seed) throw new Error('seed persistée absente');
+    expect(first.seed).toMatch(/^[0-9a-f]{8}$/);
+    expect(first.rngVersion).toBe(RNG_VERSION);
+
+    const replayed = await generateAndRollback({ seed: first.seed });
+    if (!replayed) throw new Error('rejeu impossible');
+    expect(replayed.seed).toBe(first.seed);
+    expect(replayed.rngVersion).toBe(RNG_VERSION);
+    expect(replayed.grid).toBe(first.grid);
   });
 });

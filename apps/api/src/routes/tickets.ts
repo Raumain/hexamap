@@ -9,7 +9,7 @@ import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
 import { createGuestTicket, touchGuestState } from '../services/guest-discovery';
 import { recordQuestEvent } from '../services/quests';
 import { qualifyReferral } from '../services/referral';
-import { pickIndex, type Rng, secureRng } from '../services/rng';
+import { deriveRng, pickIndex, type Rng, secureRng } from '../services/rng';
 import {
   evaluateCadastre,
   hasPerseverance,
@@ -447,9 +447,7 @@ async function closeScratchRun(
 
 /** Création invité : quota + TTL, aucune charge. */
 async function createTicketForGuest(userId: string) {
-  const { ticketId } = await db
-    .transaction()
-    .execute((trx) => createGuestTicket(trx, userId, secureRng));
+  const { ticketId } = await db.transaction().execute((trx) => createGuestTicket(trx, userId));
   return loadMaskedTicket(db, ticketId, userId);
 }
 
@@ -469,7 +467,7 @@ async function createTicketForRegistered(userId: string) {
 
   const { ticketId } = await db.transaction().execute(async (trx) => {
     await consumeCharge(trx, userId);
-    return generateTicket(trx, userId, secureRng);
+    return generateTicket(trx, userId);
   });
   return loadMaskedTicket(db, ticketId, userId);
 }
@@ -569,12 +567,17 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
       const revealed: MaskedCell[] = [];
       const effects: ScratchEffect[] = [];
       const isGuest = isAnonymousUser(user);
-      const rng = secureRng;
 
       try {
         await db.transaction().execute(async (trx) => {
           const row = await lockScratchableTicket(trx, params.id, userId);
           await assertCellNotRevealed(trx, row.id, body.cellIndex);
+
+          // L'aléa du grattage (voisin du Belvédère) dérive de la seed persistée
+          // et de l'index gratté : rejouer le même grattage choisit le même
+          // voisin. Les tickets antérieurs à la migration 0045 (seed null)
+          // retombent sur le CSPRNG.
+          const rng = row.seed ? deriveRng(row.seed, body.cellIndex) : secureRng;
 
           const grid = parseGrid(row.grid);
           const cell = grid[body.cellIndex];

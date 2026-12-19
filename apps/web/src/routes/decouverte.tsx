@@ -170,7 +170,7 @@ function AnonymousLanding({
       <p className="text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
       <FormError message={startError} />
       <div>
-        <Button isPending={pending} onClick={onStart}>
+        <Button isPending={pending} pendingLabel={DECOUVERTE.starting} onClick={onStart}>
           {DECOUVERTE.startCta}
         </Button>
       </div>

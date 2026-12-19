@@ -90,6 +90,19 @@ if [ "${GATE_NO_REEXEC:-0}" != '1' ] &&
     exit 1
   fi
 
+  # Contrôle routeTree.gen.ts côté hôte, où git est disponible (le conteneur
+  # `dev` n'a pas git). Refuser un arbre déjà modifié : sinon `tsr generate`
+  # reproduit le même contenu et la vérification de hash après build passerait
+  # alors que la CI échoue sur `git diff --exit-code`.
+  if [ "${GATE_BUILD_DONE:-0}" != '1' ] &&
+    command -v git >/dev/null 2>&1 &&
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if ! git diff --exit-code HEAD -- apps/web/src/routeTree.gen.ts; then
+      echo 'gate: apps/web/src/routeTree.gen.ts diffère de HEAD — régénérer et committer l’arbre.' >&2
+      exit 1
+    fi
+  fi
+
   # Couche Semgrep d'abord : elle vit ici, et non dans le conteneur.
   semgrep_layer
 
@@ -98,6 +111,7 @@ if [ "${GATE_NO_REEXEC:-0}" != '1' ] &&
   exec docker compose --profile tools run --rm -T \
     -e GATE_IN_DOCKER=1 \
     -e GATE_SEMGREP_DONE="${SEMGREP_RAN}" \
+    -e GATE_BUILD_DONE="${GATE_BUILD_DONE:-0}" \
     dev bash scripts/gate.sh "$@"
 fi
 

@@ -14,7 +14,7 @@ import {
   weightedRarity,
 } from './draw';
 import { recordCardRarityQuest } from './quests';
-import { createSeed, RNG_VERSION, type Rng, shuffle } from './rng';
+import { createRng, createSeed, RNG_VERSION, type Rng, shuffle } from './rng';
 import { evaluateCadastre } from './secrets';
 
 export interface TicketCardRef {
@@ -725,12 +725,24 @@ async function preRevealCards(
  * catégorie dans ses 10 cases CARD, pré-révélées d'emblée ; les autres tickets
  * pré-révèlent gratuitement une seule case CARD.
  */
+export interface GenerateTicketOptions {
+  /** RNG déterministe injecté par les specs ; prime sur `seed`. */
+  rng?: Rng;
+  /** Seed hexadécimale persistée : rejoue le tirage via `createRng(seed)`. */
+  seed?: string;
+  expiresAt?: Date | null;
+}
+
 export async function generateTicket(
   exec: Executor,
   userId: string,
-  rng: Rng,
-  options: { expiresAt?: Date | null } = {},
+  options: GenerateTicketOptions = {},
 ): Promise<{ ticketId: string }> {
+  // La seed CSPRNG est tirée avant les tirages et pilote le PRNG mulberry32 :
+  // la grille persistée est donc rejouable depuis `seed` + `rng_version`.
+  const seed = options.seed ?? createSeed();
+  const rng = options.rng ?? createRng(seed);
+
   const isGuest = await isGuestAccount(exec, userId);
   // Première création du compte enregistré, quel que soit le statut du ticket.
   // Aucun rattrapage : un compte qui a déjà créé un ticket reste au régime normal.
@@ -776,7 +788,6 @@ export async function generateTicket(
   }
 
   const ticketId = crypto.randomUUID();
-  const seed = createSeed();
 
   await exec
     .insertInto('tickets')

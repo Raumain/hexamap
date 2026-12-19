@@ -9,10 +9,10 @@ import { RARITY, type Rarity } from './rarity';
  * courant.
  */
 
-/** Nombre d'exemplaires éligibles nécessaires pour une fonte (équilibrage `0045`). */
+/** Nombre d'exemplaires éligibles nécessaires pour une fonte (équilibrage `0046`). */
 export const MELT_SIZE = 5;
 
-/** Plafond journalier : semé par `0041`, mis à jour par `0045`. */
+/** Plafond journalier : semé par `0041`, mis à jour par `0046`. */
 export const MELT_DAILY_CAP_DEFAULT = 4;
 
 /** Raretés fondables, dans l'ordre de `RARITY` : les six paliers du jeu. */

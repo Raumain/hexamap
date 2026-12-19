@@ -8,7 +8,11 @@ import { randomBytes, randomInt } from 'node:crypto';
 
 export type Rng = () => number;
 
-/** Version du PRNG associé à la seed persistée des tickets. */
+/**
+ * Version du PRNG qui produit la grille d'un ticket à partir de sa seed
+ * persistée (`createRng`, mulberry32). La seed elle-même est tirée par le
+ * CSPRNG `createSeed` avant tout tirage.
+ */
 export const RNG_VERSION = 'mulberry32-v1';
 
 /**
@@ -31,6 +35,20 @@ export function createRng(seed: number | string): Rng {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/**
+ * Dérive un RNG mulberry32 déterministe à partir d'une seed hexadécimale
+ * persistée et d'un sel entier (p. ex. l'index d'une case grattée). Deux sels
+ * distincts ne réutilisent pas la même séquence.
+ */
+export function deriveRng(seed: string, salt: number): Rng {
+  if (!/^[0-9a-fA-F]+$/.test(seed)) {
+    throw new Error(`deriveRng: seed hexadécimale invalide « ${seed} ».`);
+  }
+  const base = Number.parseInt(seed, 16) >>> 0;
+  const mixed = (base ^ Math.imul((salt + 1) >>> 0, 0x9e3779b1)) >>> 0;
+  return createRng(mixed);
 }
 
 /** Générateur cryptographique de production : flottant uniforme dans [0, 1). */
