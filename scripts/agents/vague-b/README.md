@@ -33,8 +33,9 @@ branches entrent en conflit à l'intégration :
 - **B12 ↔ B13** : `decouverte.tsx` (couche 1 puis couche 2).
 - **B11 ↔ B21** : `routes/tableaux.ts` (couche 1 puis couche 2).
 - **B22 ↔ B23** : `app.ts` (couche 1 puis couche 2).
-- **B18 ↔ B20** : `migrator.ts` / `migrations` (B20 en couche 1 réserve `0045_ticket_seed`,
-  B18 en couche 2 réserve `0046_completion_tiers`).
+- **B16 ↔ B20 ↔ B18** : `migrator.ts` / `migrations` (B20 en couche 1 réserve
+  `0045_ticket_seed`, B16 a pris `0046_equilibrage_atelier` renumérotée à l'intégration,
+  B18 en couche 2 réserve `0047_completion_tiers`).
 
 B17 (`ecus-sans-changement`) n'a ni couche ni branche : statut `skipped`, décision produit
 déjà tranchée. Le runner la signale comme ignorée dans l'état et le bilan, sans lancer de
