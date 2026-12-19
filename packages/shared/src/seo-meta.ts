@@ -255,7 +255,6 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   },
 ];
 
-/** Le descripteur générique d'une vitrine : le joueur écrit son titre après chargement. */
 /**
  * Le descripteur générique d'une archive. Le titre exact (« semaine 49 de 2026 »)
  * est posé par le web une fois la période connue ; l'API sert un titre de repli
@@ -293,18 +292,47 @@ const DEPARTEMENT_PAGE: SeoPageMeta = {
   indexable: true,
 };
 
+/**
+ * Le descripteur générique d'une vitrine : la vitrine publique nomme le joueur
+ * via `playerShowcaseMeta` ; ce descripteur ne sert qu'au repli (`noindex`) —
+ * `/players` sans identifiant, chemin invalide, vitrine privée ou inconnue.
+ */
 const PLAYER_PAGE: SeoPageMeta = {
   path: '/players/:id',
   title: 'La Vitrine — Hexamap',
   description:
     'La vitrine publique d’un joueur : ses cartes, son meilleur tableau et ses médailles.',
-  indexable: true,
+  indexable: false,
 };
 
 /**
+ * Le descripteur d'une vitrine publique, indexable et nommant le joueur par
+ * son pseudo. Le titre et la description sont partagés par l'API (prérendu) et
+ * le web (titre client) pour que les deux documents ne divergent jamais.
+ */
+export function playerShowcaseMeta(pseudo: string): SeoPageMeta {
+  return {
+    path: '/players/:id',
+    title: `La collection de ${pseudo} — Hexamap`,
+    description: `La collection de ${pseudo} sur Hexamap : bio, cartes, compteurs et meilleur tableau.`,
+    indexable: true,
+  };
+}
+
+/**
+ * Le descripteur d'une vitrine indisponible — privée, inconnue ou erreur de
+ * lecture. Aucune indexation et aucune canonique : la page ne désigne aucune
+ * originale.
+ */
+export function playerUnavailableMeta(): SeoPageMeta {
+  return { ...PLAYER_PAGE, indexable: false };
+}
+
+/**
  * Le descripteur d'un chemin : correspondance exacte, puis préfixe terminé par
- * `/`. `/players/<id>` rend un descripteur générique et indexable ; un chemin
- * inconnu rend `null`, au web de décider du repli.
+ * `/`. `/players/<id>` rend le repli générique, non indexable : une vitrine
+ * publique n'est nommée qu'après résolution par joueur (`playerShowcaseMeta`).
+ * Un chemin inconnu rend `null`, au web de décider du repli.
  */
 export function seoPageForPath(pathname: string): SeoPageMeta | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {

@@ -1,13 +1,19 @@
 import {
   departementSeoBody,
+  playerShowcaseMeta,
+  playerShowcaseSeoBody,
+  playerUnavailableMeta,
   regionSeoBody,
   regionsIndexSeoBody,
   renderSeoBody,
   type SeoBodyModel,
+  type SeoPageMeta,
   staticSeoBody,
 } from '@hexamap/shared';
+import { db } from '../db';
 import { loadChronique } from '../services/chronique';
 import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { loadPlayerProfile } from '../services/profile';
 
 /**
  * Le corps prérendu d'une page publique : `staticSeoBody` décide pour les pages
@@ -41,9 +47,31 @@ interface CachedBody {
 
 const cache = new Map<string, CachedBody>();
 
+// Les vitrines publiques sont paramétrables par leur identifiant : le cache est
+// borné et daté comme celui des pages géographiques. Il porte la page ET le
+// corps pour qu'un même rendu ne lise jamais la base deux fois.
+const PLAYER_CACHE_TTL_MS = 10 * 60 * 1000;
+const PLAYER_CACHE_MAX_ENTRIES = 500;
+const PLAYER_PATH = /^\/players\/([^/]+)$/;
+const PLAYER_ID_MAX_LENGTH = 200;
+
+interface CachedPlayerPage {
+  at: number;
+  page: SeoPageMeta;
+  bodyHtml: string | null;
+}
+
+const playerCache = new Map<string, CachedPlayerPage>();
+
 /** Vide le cache : au déploiement, et dans les specs qui sèment le référentiel. */
 export function resetSeoBodyCache(): void {
   cache.clear();
+  playerCache.clear();
+}
+
+/** Vide le cache des vitrines : une visibilité, une bio, un titre ou un pseudo a changé. */
+export function invalidatePlayerSeoCache(): void {
+  playerCache.clear();
 }
 
 function readCache(pathname: string): string | undefined {
@@ -134,6 +162,95 @@ async function geoModel(pathname: string): Promise<SeoBodyModel | null> {
   return null;
 }
 
+function isPlayerPath(pathname: string): boolean {
+  return pathname === '/players' || pathname.startsWith('/players/');
+}
+
+/** Décode le segment d'identifiant ; toute forme invalide ne touche pas la base. */
+function decodePlayerId(segment: string): string | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+  if (decoded.length === 0 || decoded.length > PLAYER_ID_MAX_LENGTH || decoded.includes('/')) {
+    return null;
+  }
+  return decoded;
+}
+
+function readPlayerCache(pathname: string): CachedPlayerPage | undefined {
+  const entry = playerCache.get(pathname);
+  if (entry === undefined) return undefined;
+  if (Date.now() - entry.at >= PLAYER_CACHE_TTL_MS) {
+    playerCache.delete(pathname);
+    return undefined;
+  }
+  return entry;
+}
+
+function writePlayerCache(pathname: string, entry: CachedPlayerPage): void {
+  if (playerCache.size >= PLAYER_CACHE_MAX_ENTRIES && !playerCache.has(pathname)) {
+    const oldest = playerCache.keys().next();
+    if (!oldest.done) playerCache.delete(oldest.value);
+  }
+  playerCache.set(pathname, entry);
+}
+
+function unavailablePlayerPage(): CachedPlayerPage {
+  return { at: Date.now(), page: playerUnavailableMeta(), bodyHtml: null };
+}
+
+/**
+ * Résout une vitrine en lecteur anonyme : `loadPlayerProfile(db, id, null)`
+ * applique déjà `profile_public` (les blocages ne concernent qu'un lecteur
+ * identifié). Un profil privé ou inconnu est un état défini (mis en cache) ;
+ * une erreur SQL n'est jamais mise en cache et rend `null` (le `<head>` reste
+ * en `noindex`, le corps reste vide, jamais de 500).
+ */
+async function resolvePlayerEntry(pathname: string): Promise<CachedPlayerPage | null> {
+  const match = PLAYER_PATH.exec(pathname);
+  const id = match === null ? null : decodePlayerId(match[1] ?? '');
+  if (id === null) {
+    return unavailablePlayerPage();
+  }
+
+  const cached = readPlayerCache(pathname);
+  if (cached !== undefined) return cached;
+
+  try {
+    const profile = await loadPlayerProfile(db, id, null);
+    if (profile === null) {
+      const entry = unavailablePlayerPage();
+      writePlayerCache(pathname, entry);
+      return entry;
+    }
+
+    const entry: CachedPlayerPage = {
+      at: Date.now(),
+      page: playerShowcaseMeta(profile.displayName),
+      bodyHtml: renderSeoBody(playerShowcaseSeoBody(profile)),
+    };
+    writePlayerCache(pathname, entry);
+    return entry;
+  } catch (error) {
+    console.warn('[seo] vitrine indisponible', error);
+    return null;
+  }
+}
+
+/**
+ * Le descripteur d'une vitrine pour le `<head>` : `null` hors de `/players*`,
+ * vitrine publique indexable nommée par le pseudo, et `noindex` sans canonique
+ * pour `/players`, un chemin invalide, une vitrine privée/inconnue ou une panne.
+ */
+export async function resolvePlayerSeoPage(pathname: string): Promise<SeoPageMeta | null> {
+  if (!isPlayerPath(pathname)) return null;
+  const entry = await resolvePlayerEntry(pathname);
+  return entry === null ? playerUnavailableMeta() : entry.page;
+}
+
 /**
  * Le fragment à insérer dans `#root`, ou `null` si la page n'a pas de corps
  * prérendu. La signature est asynchrone depuis la phase 1 : la phase 2 y lit le
@@ -142,6 +259,11 @@ async function geoModel(pathname: string): Promise<SeoBodyModel | null> {
 export async function resolveSeoBody(pathname: string): Promise<string | null> {
   const staticModel = staticSeoBody(pathname);
   if (staticModel !== null) return renderSeoBody(staticModel);
+
+  if (isPlayerPath(pathname)) {
+    const entry = await resolvePlayerEntry(pathname);
+    return entry === null ? null : entry.bodyHtml;
+  }
 
   const cached = readCache(pathname);
   if (cached !== undefined) return cached;

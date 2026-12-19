@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { accountDeletionEnabled } from '../lib/account-switch';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import {
   buildAccountExport,
@@ -141,7 +142,9 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
       }
 
       try {
-        return await updatePseudo(user.id, body.pseudo);
+        const updated = await updatePseudo(user.id, body.pseudo);
+        invalidatePlayerSeoCache();
+        return updated;
       } catch (error) {
         set.status = failureStatus(error);
         return failure(error);
@@ -268,11 +271,13 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
       }
 
       try {
-        return await deleteAccount(
+        const deleted = await deleteAccount(
           user.id,
           { password: body.password, confirmation: body.confirmation },
           request.headers,
         );
+        invalidatePlayerSeoCache();
+        return deleted;
       } catch (error) {
         set.status = failureStatus(error);
         return failure(error);

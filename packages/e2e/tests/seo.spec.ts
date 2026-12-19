@@ -71,7 +71,8 @@ test('I-005 — la table des métadonnées ne fige aucune origine', () => {
   expect(privatePage?.robots).toContain('noindex');
   expect(privatePage?.canonical).toBeNull();
 
-  // La vitrine nomme le joueur : sa route ne fixe donc rien elle-même.
+  // La vitrine nomme le joueur via `playerShowcaseMeta` (partagé avec le
+  // prérendu serveur) : sa route ne fixe donc rien elle-même.
   expect(seoForPath('/players/quelquun', TEST_ORIGIN)).toBeNull();
 
   // Un chemin inconnu ne s'indexe pas — une page introuvable n'a rien à vendre.

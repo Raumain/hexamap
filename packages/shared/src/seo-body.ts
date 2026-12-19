@@ -11,10 +11,12 @@
  */
 
 import { CRAFT_BONUS_RATIO, CRAFT_THRESHOLD } from './atelier';
+import { PALMARES_BADGE_LABELS, type PalmaresBadgeKey } from './badges';
 import { FRANCE_COMMUNE_COUNT_LABEL } from './geo';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from './melt';
 import {
   CARD_RARITIES,
+  type Category,
   RARITY,
   RARITY_LABELS,
   RARITY_WEIGHTS,
@@ -684,5 +686,174 @@ export function regionsIndexSeoBody(regions: SeoGeoRegion[]): SeoBodyModel {
       },
     ],
     links: [{ href: '/', label: 'Découvrir Hexamap' }],
+  };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Les vitrines publiques : `/players/:id`.
+ *
+ * Le modèle est pur et partagé : l'API le remplit depuis `loadPlayerProfile`
+ * (projection en liste blanche, anonyme) et le rend avant `index.html`. Les
+ * libellés reprennent ceux de la page React (`content/player-profile.ts`,
+ * `content/tickets.ts`) : aucun champ interdit (§2.9) n'entre dans le modèle.
+ * ------------------------------------------------------------------------- */
+
+const CATEGORY_LABELS: Record<Category, string> = {
+  REGION: 'Région',
+  DEPARTEMENT: 'Département',
+  COMMUNE: 'Commune',
+  RUE: 'Rue',
+};
+
+/** L'ordre des quatre emplacements d'un tableau : index = catégorie. */
+const SHOWCASE_SLOT_CATEGORIES: readonly Category[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
+
+const MULTIPLIER_FORMAT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+const MEMBER_SINCE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export interface PlayerShowcaseCompleteness {
+  category: Category;
+  owned: number;
+  total: number;
+}
+
+export interface PlayerShowcaseSlot {
+  category: Category;
+  rarity: Rarity;
+  nom: string;
+  score?: number;
+}
+
+export interface PlayerShowcaseBadge {
+  key: string;
+  label: string;
+  periodLabel?: string;
+}
+
+export interface PlayerShowcaseBestTableau {
+  name: string;
+  score: number;
+  multiplier: number;
+  links: number;
+  slots: Array<PlayerShowcaseSlot | null>;
+}
+
+/**
+ * L'entrée du corps prérendu d'une vitrine. Elle ne dépend pas de l'API : le
+ * service projette `PlayerProfile` (déjà en liste blanche) dans cette forme.
+ */
+export interface PlayerShowcaseSeoInput {
+  displayName: string;
+  bio: string | null;
+  title?: string | null;
+  memberSince?: string;
+  cardsOwned: number;
+  completeness: PlayerShowcaseCompleteness[];
+  openListings: number;
+  friendCount: number;
+  bestTableau: PlayerShowcaseBestTableau | null;
+  achievements?: string[];
+  badges?: PlayerShowcaseBadge[];
+}
+
+function memberSinceLabel(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : MEMBER_SINCE_FORMAT.format(date);
+}
+
+/** Même formulation que `bestTableauLinksLabel` côté web. */
+function alignmentLinksLabel(links: number): string {
+  if (links <= 0) return 'Aucun lien d’alignement';
+  return links === 1 ? '1 lien d’alignement' : `${links} liens d’alignement`;
+}
+
+function badgeMetalLabel(key: string): string {
+  return Object.hasOwn(PALMARES_BADGE_LABELS, key)
+    ? PALMARES_BADGE_LABELS[key as PalmaresBadgeKey]
+    : key;
+}
+
+function showcaseSlotItem(category: Category, slot: PlayerShowcaseSlot | null): string {
+  if (slot === null) {
+    return `${CATEGORY_LABELS[category]} : Emplacement vide`;
+  }
+  const parts = [`${CATEGORY_LABELS[slot.category]} : ${slot.nom}`, RARITY_LABELS[slot.rarity]];
+  if (slot.score !== undefined) parts.push(`${NUMBER_FORMAT.format(slot.score)} pts`);
+  return parts.join(' · ');
+}
+
+function showcaseBestTableauSection(best: PlayerShowcaseBestTableau | null): SeoBodySection {
+  if (best === null) {
+    return { title: 'Meilleur tableau', paragraphs: ['Aucun tableau composé.'] };
+  }
+
+  return {
+    title: 'Meilleur tableau',
+    paragraphs: [
+      `${best.name} — ${NUMBER_FORMAT.format(best.score)} pts · ×${MULTIPLIER_FORMAT.format(best.multiplier)}`,
+      alignmentLinksLabel(best.links),
+    ],
+    items: SHOWCASE_SLOT_CATEGORIES.map((category, index) =>
+      showcaseSlotItem(category, best.slots[index] ?? null),
+    ),
+  };
+}
+
+/**
+ * `/players/:id` : le pseudo en titre, la bio (ou son repli), les compteurs, la
+ * complétude, le meilleur tableau, puis les médailles et badges fournis.
+ */
+export function playerShowcaseSeoBody(input: PlayerShowcaseSeoInput): SeoBodyModel {
+  const bio = input.bio !== null && input.bio.trim().length > 0 ? input.bio : null;
+
+  const counterItems: string[] = [];
+  if (input.title !== null && input.title !== undefined && input.title.trim().length > 0) {
+    counterItems.push(`Titre : ${input.title}`);
+  }
+  if (input.memberSince !== undefined) {
+    counterItems.push(`Membre depuis le ${memberSinceLabel(input.memberSince)}`);
+  }
+  counterItems.push(
+    `Cartes possédées : ${NUMBER_FORMAT.format(input.cardsOwned)}`,
+    `Annonces ouvertes : ${NUMBER_FORMAT.format(input.openListings)}`,
+    `Amis : ${NUMBER_FORMAT.format(input.friendCount)}`,
+  );
+
+  const sections: SeoBodySection[] = [
+    { title: 'Compteurs', items: counterItems },
+    {
+      title: 'Complétude',
+      items: input.completeness.map(
+        (entry) =>
+          `${CATEGORY_LABELS[entry.category]} : ${NUMBER_FORMAT.format(entry.owned)} / ${NUMBER_FORMAT.format(entry.total)}`,
+      ),
+    },
+    showcaseBestTableauSection(input.bestTableau),
+  ];
+
+  if (input.achievements !== undefined && input.achievements.length > 0) {
+    sections.push({ title: 'Médailles', items: [...input.achievements] });
+  }
+
+  if (input.badges !== undefined && input.badges.length > 0) {
+    sections.push({
+      title: 'Badges de concours',
+      items: input.badges.map((badge) => `${badgeMetalLabel(badge.key)} · ${badge.label}`),
+    });
+  }
+
+  return {
+    h1: input.displayName,
+    chapeau: bio ?? `La vitrine publique de ${input.displayName} sur Hexamap.`,
+    sections,
+    links: [
+      { href: '/', label: 'Découvrir Hexamap' },
+      { href: '/regions', label: 'Toutes les régions' },
+    ],
   };
 }
