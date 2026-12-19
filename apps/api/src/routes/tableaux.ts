@@ -1089,11 +1089,17 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         });
 
         // Palier de parrainage hors transaction : un échec ne bloque jamais
-        // l'enregistrement du tableau du filleul.
+        // l'enregistrement du tableau du filleul, mais il est journalisé.
         await db
           .transaction()
           .execute((trx) => awardReferralMilestone(trx, user.id, 'FIRST_TABLEAU'))
-          .catch(() => {});
+          .catch((error) => {
+            console.warn(
+              '[hexamap] palier de parrainage FIRST_TABLEAU non attribué',
+              { userId: user.id },
+              error,
+            );
+          });
 
         set.status = 201;
         return { tableau: result };

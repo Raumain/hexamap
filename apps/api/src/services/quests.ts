@@ -13,6 +13,7 @@ import {
 import { sql } from 'kysely';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
+import { runInSavepoint } from '../lib/savepoint';
 import { creditBonusCharges } from './charges';
 import { readDailyQuestsConfig } from './config';
 import type { Executor } from './draw';
@@ -260,10 +261,15 @@ async function applyDailyStreak(
     },
   });
 
+  // Un palier de parrainage ne doit jamais faire échouer l'action du joueur.
+  // Le SAVEPOINT isole une éventuelle erreur SQL sans avorter la transaction
+  // principale qui porte la série et ses charges bonus.
   try {
-    await awardReferralMilestone(exec, userId, 'STREAK_7', now);
-  } catch {
-    // Un palier de parrainage ne doit jamais faire échouer l'action du joueur.
+    await runInSavepoint(exec, 'referral_milestone_streak', () =>
+      awardReferralMilestone(exec, userId, 'STREAK_7', now),
+    );
+  } catch (error) {
+    console.warn('[hexamap] palier de parrainage STREAK_7 non attribué', { userId }, error);
   }
 
   return { granted: true, charges: config.streakBonusCharges };
@@ -332,11 +338,14 @@ export async function applyDailyBonuses(
 
     // Fragment de patrimoine du jour pour les quêtes complètes. L'insertion de
     // `user_patrimoine_grants` porte l'idempotence : un rejeu ne crédite rien.
-    // Un échec de ce crédit annexe ne doit jamais faire échouer la récompense.
+    // Un échec de ce crédit annexe ne doit jamais faire échouer la récompense :
+    // le SAVEPOINT empêche une erreur SQL d'avorter la transaction principale.
     try {
-      await grantPatrimoineFragment(exec, userId, 'QUESTS', now);
-    } catch {
-      // no-op volontaire
+      await runInSavepoint(exec, 'grant_patrimoine_quests', () =>
+        grantPatrimoineFragment(exec, userId, 'QUESTS', now),
+      );
+    } catch (error) {
+      console.warn('[hexamap] fragment de patrimoine des quêtes non crédité', { userId }, error);
     }
   }
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { HttpError } from '@hexamap/api/lib/http-error';
 import { claimDailyQuest, getDailyQuests, recordQuestEvent } from '@hexamap/api/services/quests';
@@ -11,6 +11,7 @@ import {
   dailyQuestTarget,
   parisDayKey,
 } from '@hexamap/shared';
+import { installFailOnInsertTrigger } from './helpers/sql-failure-trigger';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -182,6 +183,10 @@ async function claimAllQuests(
 
 beforeAll(async () => {
   await runMigrations(db);
+});
+
+afterEach(() => {
+  mock.restore();
 });
 
 afterAll(async () => {
@@ -365,6 +370,154 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     const after = await getDailyQuests(db, player.userId, now);
     if (!after.enabled) throw new Error('quêtes attendues activées');
     expect(after.allBonusClaimed).toBe(true);
+  });
+
+  it('isole dans un SAVEPOINT l’échec du fragment de patrimoine des quêtes et le journalise', async () => {
+    const player = await signUp('fragfail');
+    const now = new Date('2026-12-14T23:30:00Z');
+    const targets = targetsFor(now);
+    const availableKeys: DailyQuestKey[] = [
+      'SCRATCH_TICKETS',
+      'FIND_LEGENDAIRE',
+      'FIND_EPIQUES',
+      'CRAFT_CARDS',
+    ];
+    for (const key of availableKeys) {
+      await recordQuestEvent(db, player.userId, key, targets.get(key) ?? 1, now);
+    }
+
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `quests_patrimoine_${prefix}`,
+      table: 'user_patrimoine_grants',
+      column: 'user_id',
+      value: player.userId,
+    });
+    try {
+      const claims = await claimAllQuests(player.userId, now, availableKeys);
+      expect(claims.at(-1)?.allBonusGranted).toBe(true);
+      expect(claims.at(-1)?.allBonusEcus).toBe(10);
+
+      // L’action principale est commitée : quêtes réclamées, bonus complet et
+      // écus, malgré l’échec annexe.
+      const claimed = await db
+        .selectFrom('user_daily_quests')
+        .select('quest_key')
+        .where('user_id', '=', player.userId)
+        .where('day', '=', '2026-12-15')
+        .where('claimed_at', 'is not', null)
+        .execute();
+      expect(claimed).toHaveLength(4);
+      expect(await readCurrency(player.userId)).toBe(30);
+      const bonus = await db
+        .selectFrom('user_daily_bonuses')
+        .select('bonus_kind')
+        .where('user_id', '=', player.userId)
+        .where('bonus_kind', '=', 'ALL_QUESTS')
+        .execute();
+      expect(bonus).toHaveLength(1);
+
+      const grantsBefore = await db
+        .selectFrom('user_patrimoine_grants')
+        .select('source')
+        .where('user_id', '=', player.userId)
+        .execute();
+      expect(grantsBefore).toHaveLength(0);
+
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+
+      // Une fois l’échec disparu, un rejeu du calcul crédite le fragment une
+      // seule fois (idempotence de `user_patrimoine_grants`).
+      await cleanup();
+      await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
+      await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
+      const grantsAfter = await db
+        .selectFrom('user_patrimoine_grants')
+        .select('source')
+        .where('user_id', '=', player.userId)
+        .where('source', '=', 'QUESTS')
+        .execute();
+      expect(grantsAfter).toHaveLength(1);
+      const patrimoine = await db
+        .selectFrom('user_patrimoine')
+        .select('fragments')
+        .where('user_id', '=', player.userId)
+        .executeTakeFirst();
+      expect(patrimoine?.fragments).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('isole dans un SAVEPOINT l’échec du palier de parrainage STREAK_7 et le journalise', async () => {
+    const referrer = await signUp('mref');
+    const follower = await signUp('mfoll');
+    await db
+      .insertInto('referrals')
+      .values({
+        referred_id: follower.userId,
+        referrer_id: referrer.userId,
+        code: `${prefix}ref`,
+        qualified_at: new Date('2026-12-01T12:00:00Z'),
+        rewarded_at: new Date('2026-12-01T12:00:00Z'),
+      })
+      .execute();
+    for (const day of [
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+      '2026-12-06',
+    ]) {
+      await recordQuestEvent(db, follower.userId, 'SAVE_ONE_TABLEAU', 1, parisNoon(day));
+    }
+
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `quests_milestone_${prefix}`,
+      table: 'referral_milestones',
+      column: 'referred_id',
+      value: follower.userId,
+    });
+    try {
+      await db
+        .transaction()
+        .execute((trx) =>
+          recordQuestEvent(trx, follower.userId, 'SAVE_ONE_TABLEAU', 1, parisNoon('2026-12-07')),
+        );
+
+      // La série du septième jour est commitée malgré l’échec du palier annexe.
+      const streak = await db
+        .selectFrom('user_daily_streaks')
+        .select(['current_streak', sql<string | null>`last_active_day::text`.as('last_active_day')])
+        .where('user_id', '=', follower.userId)
+        .executeTakeFirst();
+      expect(streak?.current_streak).toBe(7);
+      expect(streak?.last_active_day).toBe('2026-12-07');
+      const bonuses = await db
+        .selectFrom('user_daily_bonuses')
+        .select('bonus_kind')
+        .where('user_id', '=', follower.userId)
+        .where('bonus_kind', '=', 'STREAK_7')
+        .execute();
+      expect(bonuses).toHaveLength(1);
+      expect(await readBonusCharges(follower.userId)).toBe(1);
+
+      const milestones = await db
+        .selectFrom('referral_milestones')
+        .select('milestone')
+        .where('referred_id', '=', follower.userId)
+        .execute();
+      expect(milestones).toHaveLength(0);
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+    } finally {
+      await cleanup();
+    }
   });
 
   it('expose et rend réclamable SAVE_ONE_TABLEAU dès que le joueur possède une REGION', async () => {

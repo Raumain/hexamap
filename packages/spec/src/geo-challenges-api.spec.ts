@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { setChallengeClock } from '@hexamap/api/lib/challenge-clock';
 import { createDb, runMigrations } from '@hexamap/db';
@@ -8,6 +8,7 @@ import {
   type GeoCommunePoolEntry,
 } from '@hexamap/shared';
 import * as migration0038 from '../../db/migrations/0038_geo_challenges';
+import { installFailOnInsertTrigger } from './helpers/sql-failure-trigger';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -24,6 +25,10 @@ const seeded = {
 
 const FIXED_NOW = new Date('2026-12-15T10:00:00Z');
 const DAY = '2026-12-15';
+
+afterEach(() => {
+  mock.restore();
+});
 
 const GEO_CONFIG = {
   GEO_CHALLENGES_ENABLED: true,
@@ -504,6 +509,65 @@ describe('Défis du Cadastre — le défi du jour', () => {
     expect(((await replay.json()) as ErrorBody).code).toBe('CHALLENGE_ALREADY_PLAYED');
     expect(await attemptCount(player.userId)).toBe(1);
     expect(await readCurrency(player.userId)).toBe(10);
+  });
+
+  it('isole dans un SAVEPOINT l’échec du fragment de patrimoine et le journalise', async () => {
+    const player = await signUp('daily-fragment-fail');
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `geo_patrimoine_${prefix}`,
+      table: 'user_patrimoine_grants',
+      column: 'user_id',
+      value: player.userId,
+    });
+    try {
+      const answers = answersFrom(await dailyQuestions(), 3);
+      const submit = await enterDaily(player, answers);
+      expect(submit.status).toBe(200);
+      const result = (await submit.json()) as DailyResultBody;
+      expect(result.score).toBe(3);
+      expect(result.rewardEcus).toBe(10);
+
+      // L’essai et les écus sont commités malgré l’échec annexe.
+      const attempt = await db
+        .selectFrom('geo_challenge_attempts')
+        .select('score')
+        .where('user_id', '=', player.userId)
+        .executeTakeFirst();
+      expect(attempt?.score).toBe(3);
+      expect(await attemptCount(player.userId)).toBe(1);
+      expect(await readCurrency(player.userId)).toBe(10);
+      expect(await ledgerRows(player.userId, `GEO_CHALLENGE:${DAY}`)).toHaveLength(1);
+
+      const grants = await db
+        .selectFrom('user_patrimoine_grants')
+        .select('source')
+        .where('user_id', '=', player.userId)
+        .execute();
+      expect(grants).toHaveLength(0);
+
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+
+      // Une fois l’échec annexe retiré, un rejeu reste refusé sans doubler
+      // l’essai ni le crédit.
+      await cleanup();
+      const replay = await enterDaily(player, answers);
+      expect(replay.status).toBe(409);
+      expect(((await replay.json()) as ErrorBody).code).toBe('CHALLENGE_ALREADY_PLAYED');
+      expect(await attemptCount(player.userId)).toBe(1);
+      expect(await readCurrency(player.userId)).toBe(10);
+      expect(await ledgerRows(player.userId, `GEO_CHALLENGE:${DAY}`)).toHaveLength(1);
+      const grantsAfter = await db
+        .selectFrom('user_patrimoine_grants')
+        .select('source')
+        .where('user_id', '=', player.userId)
+        .execute();
+      expect(grantsAfter).toHaveLength(0);
+    } finally {
+      await cleanup();
+    }
   });
 
   it('paie 5 écus pour 2/3 et 0 écu pour 1/3 ou moins, toujours avec un essai', async () => {
