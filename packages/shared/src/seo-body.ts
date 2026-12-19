@@ -12,7 +12,7 @@
 
 import { CRAFT_BONUS_RATIO, CRAFT_THRESHOLD } from './atelier';
 import { PALMARES_BADGE_LABELS, type PalmaresBadgeKey } from './badges';
-import { FRANCE_COMMUNE_COUNT_LABEL } from './geo';
+import { FRANCE_COMMUNE_COUNT_LABEL, isCommunePageRarity } from './geo';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from './melt';
 import {
   PALMARES_ARCHIVES_PATH,
@@ -448,6 +448,8 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
 
 /** Une commune telle que le référentiel la donne : la rareté est encore une clé. */
 export interface GeoCommuneInput {
+  /** Code INSEE, requis pour un lien vers une fiche de l'échantillon. */
+  code?: string;
   nom: string;
   rarity: Rarity;
   population?: number;
@@ -601,14 +603,35 @@ function chroniqueLink(chronique: SeoChronique): SeoBodyLink {
   return { href: chronique.sourceUrl, label: 'Lire la source de la chronique' };
 }
 
+/**
+ * Les communes d'un palier doté d'une fiche publique deviennent des liens ;
+ * les autres restent du texte. Le maillage ne pointe jamais vers une URL hors
+ * échantillon (`isCommunePageRarity`).
+ */
+function communeEntries(communes: readonly GeoCommuneInput[]): {
+  items: string[];
+  links: SeoBodyLink[];
+} {
+  const items: string[] = [];
+  const links: SeoBodyLink[] = [];
+  for (const commune of communes) {
+    const label = communeItem(toSeoCommune(commune));
+    if (commune.code !== undefined && isCommunePageRarity(commune.rarity)) {
+      links.push({ href: `/communes/${commune.code}`, label });
+    } else {
+      items.push(label);
+    }
+  }
+  return { items, links };
+}
+
 function topCommunesSection(topCommunes: GeoCommuneInput[]): SeoBodySection[] {
   if (topCommunes.length === 0) return [];
-  return [
-    {
-      title: 'Les communes les plus cotées',
-      items: topCommunes.map((commune) => communeItem(toSeoCommune(commune))),
-    },
-  ];
+  const { items, links } = communeEntries(topCommunes);
+  const section: SeoBodySection = { title: 'Les communes les plus cotées' };
+  if (items.length > 0) section.items = items;
+  if (links.length > 0) section.links = links;
+  return [section];
 }
 
 /** `/regions/:code` : le nom, les comptes, la chronique, les départements, le classement. */
@@ -671,6 +694,83 @@ export function departementSeoBody(input: GeoDepartementInput): SeoBodyModel {
     h1: input.nom,
     // Même sous-ligne que `departements_.$code.tsx` : comptes, puis la région.
     chapeau: `${communesCount(input.communes)} · région ${input.region.nom}`,
+    sections,
+    links,
+  };
+}
+
+export interface GeoCommuneDetailInput {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+  departement: { code: string; nom: string };
+  region: { code: string; nom: string };
+  neighbours: GeoCommuneInput[];
+  chronique?: SeoChronique | null;
+}
+
+function communeNeighboursSection(neighbours: readonly GeoCommuneInput[]): SeoBodySection | null {
+  if (neighbours.length === 0) return null;
+  const { items, links } = communeEntries(neighbours);
+  const section: SeoBodySection = { title: 'Communes voisines' };
+  if (items.length > 0) section.items = items;
+  if (links.length > 0) section.links = links;
+  return section;
+}
+
+/**
+ * `/communes/:codeInsee` : les faits de la commune, son territoire parent et
+ * ses communes voisines. Les voisines hors échantillon restent du texte pour ne
+ * pas promettre une fiche qui n'existe pas.
+ */
+export function communeSeoBody(input: GeoCommuneDetailInput): SeoBodyModel {
+  const rarityLabel = RARITY_LABELS[input.rarity];
+  const population = NUMBER_FORMAT.format(input.population);
+  const score = NUMBER_FORMAT.format(input.score);
+  const sections: SeoBodySection[] = [
+    {
+      title: 'La commune',
+      items: [
+        `Code INSEE : ${input.code}`,
+        `Population : ${population} habitants`,
+        `Rareté : ${rarityLabel}`,
+        `Score : ${score} pts`,
+      ],
+    },
+    {
+      title: 'Le territoire',
+      links: [
+        {
+          href: `/departements/${input.departement.code}`,
+          label: `Département ${input.departement.nom}`,
+        },
+        {
+          href: `/regions/${input.region.code}`,
+          label: `Région ${input.region.nom}`,
+        },
+      ],
+    },
+  ];
+
+  if (input.chronique) sections.push(chroniqueSection(input.chronique));
+  const neighbours = communeNeighboursSection(input.neighbours);
+  if (neighbours !== null) sections.push(neighbours);
+
+  const links: SeoBodyLink[] = [
+    {
+      href: `/departements/${input.departement.code}`,
+      label: `Le département ${input.departement.nom}`,
+    },
+    { href: `/regions/${input.region.code}`, label: `La région ${input.region.nom}` },
+    { href: '/regions', label: 'Toutes les régions' },
+  ];
+  if (input.chronique) links.push(chroniqueLink(input.chronique));
+
+  return {
+    h1: input.nom,
+    chapeau: `${rarityLabel} · ${population} habitants · ${score} pts`,
     sections,
     links,
   };

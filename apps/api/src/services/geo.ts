@@ -1,5 +1,11 @@
 import type { Rarity } from '@hexamap/db';
-import type { GeoCommunePoolEntry, GeoStats } from '@hexamap/shared';
+import {
+  COMMUNE_INSEE_CODE,
+  COMMUNE_PAGE_RARITIES,
+  type GeoCommunePoolEntry,
+  type GeoStats,
+} from '@hexamap/shared';
+import { sql } from 'kysely';
 import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import type { Executor } from './draw';
@@ -66,6 +72,21 @@ export interface GeoDepartmentDetail {
   neighbours: Array<{ code: string; nom: string }>;
   stats: GeoStats | null;
 }
+
+/** Une fiche commune de l'échantillon public, avec son territoire et ses voisines. */
+export interface GeoCommuneDetail {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+  departement: { code: string; nom: string };
+  region: { code: string; nom: string };
+  neighbours: GeoCommune[];
+}
+
+/** Borne du voisinage : six communes suffisent à la fiche et à son maillage. */
+const COMMUNE_NEIGHBOURS_LIMIT = 6;
 
 /** Les six paliers, dans l'ordre du domaine : une réponse ne varie pas d'ordre. */
 const RARITY_ORDER: readonly Rarity[] = [
@@ -385,6 +406,92 @@ function toCommune(row: {
     rarity: row.rarete,
     score: row.score_base,
   };
+}
+
+/**
+ * Une fiche commune : deux lectures bornées au plus — la commune et ses parents
+ * (un `where code_insee = …`, clé primaire), puis ses voisines les plus proches
+ * (un seul tri sur `ref_communes`, `limit 6`, aucun N+1). Une commune inconnue
+ * ou hors échantillon (`LEGENDAIRE`/`MYTHIQUE` seulement) répond `404` : aucune
+ * page mince n'est jamais servie.
+ */
+export async function loadCommunePage(code: string): Promise<GeoCommuneDetail> {
+  if (!COMMUNE_INSEE_CODE.test(code)) {
+    throw new HttpError(404, 'COMMUNE_NOT_FOUND', "Cette commune n'a pas de fiche publique.");
+  }
+
+  const row = await db
+    .selectFrom('ref_communes as c')
+    .innerJoin('ref_departements as d', 'd.code', 'c.code_departement')
+    .innerJoin('ref_regions as r', 'r.code', 'c.code_region')
+    .select([
+      'c.code_insee',
+      'c.nom',
+      'c.population',
+      'c.rarete',
+      'c.score_base',
+      'c.latitude',
+      'c.longitude',
+      'd.code as departement_code',
+      'd.nom as departement_nom',
+      'r.code as region_code',
+      'r.nom as region_nom',
+    ])
+    .where('c.code_insee', '=', code)
+    .where('c.rarete', 'in', [...COMMUNE_PAGE_RARITIES])
+    .executeTakeFirst();
+
+  if (row === undefined) {
+    throw new HttpError(404, 'COMMUNE_NOT_FOUND', "Cette commune n'a pas de fiche publique.");
+  }
+
+  // Une commune sans coordonnées n'a pas de voisinage calculable : la fiche
+  // reste valide, sans inventer de distance. Le tri utilise la clé primaire en
+  // second pour rester total et déterministe.
+  let neighbours: GeoCommune[] = [];
+  if (row.latitude !== null && row.longitude !== null) {
+    const cosLatitude = Math.cos((row.latitude * Math.PI) / 180);
+    const rows = await db
+      .selectFrom('ref_communes')
+      .select(['code_insee', 'nom', 'population', 'rarete', 'score_base'])
+      .where('code_insee', '!=', row.code_insee)
+      .where('latitude', 'is not', null)
+      .where('longitude', 'is not', null)
+      .orderBy(
+        sql`power(latitude - ${row.latitude}, 2) + power((longitude - ${row.longitude}) * ${cosLatitude}, 2)`,
+        'asc',
+      )
+      .orderBy('code_insee', 'asc')
+      .limit(COMMUNE_NEIGHBOURS_LIMIT)
+      .execute();
+    neighbours = rows.map(toCommune);
+  }
+
+  return {
+    code: row.code_insee,
+    nom: row.nom,
+    population: row.population,
+    rarity: row.rarete,
+    score: row.score_base,
+    departement: { code: row.departement_code, nom: row.departement_nom },
+    region: { code: row.region_code, nom: row.region_nom },
+    neighbours,
+  };
+}
+
+/**
+ * Les codes INSEE qui portent une fiche publique — l'échantillon exact du
+ * sitemap et du prérendu. La requête est bornée par la rareté (`rarete in …`),
+ * puis le format INSEE est vérifié pour écarter les fixtures non publiques.
+ */
+export async function listCommunePageCodes(): Promise<string[]> {
+  const rows = await db
+    .selectFrom('ref_communes')
+    .select('code_insee')
+    .where('rarete', 'in', [...COMMUNE_PAGE_RARITIES])
+    .orderBy('code_insee', 'asc')
+    .execute();
+  return rows.map((row) => row.code_insee).filter((code) => COMMUNE_INSEE_CODE.test(code));
 }
 
 /**

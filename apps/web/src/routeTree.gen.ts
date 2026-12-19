@@ -42,6 +42,7 @@ import { Route as ArchivesPalmaresRouteImport } from './routes/archives.palmares
 import { Route as BoutiqueIndexRouteImport } from './routes/boutique.index'
 import { Route as BoutiqueSuccesRouteImport } from './routes/boutique.succes'
 import { Route as CardCardIdRouteImport } from './routes/card.$cardId'
+import { Route as CommunesCodeRouteImport } from './routes/communes_.$code'
 import { Route as DepartementsCodeRouteImport } from './routes/departements_.$code'
 import { Route as DictionnaireIndexRouteImport } from './routes/dictionnaire.index'
 import { Route as MarketIndexRouteImport } from './routes/market.index'
@@ -218,6 +219,11 @@ const CardCardIdRoute = CardCardIdRouteImport.update({
   path: '/card/$cardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommunesCodeRoute = CommunesCodeRouteImport.update({
+  id: '/communes_/$code',
+  path: '/communes/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DepartementsCodeRoute = DepartementsCodeRouteImport.update({
   id: '/departements_/$code',
   path: '/departements/$code',
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/communes/$code': typeof CommunesCodeRoute
   '/departements/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
@@ -348,6 +355,7 @@ export interface FileRoutesByTo {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/communes/$code': typeof CommunesCodeRoute
   '/departements/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
@@ -394,6 +402,7 @@ export interface FileRoutesById {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/communes_/$code': typeof CommunesCodeRoute
   '/departements_/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
@@ -441,6 +450,7 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/communes/$code'
     | '/departements/$code'
     | '/market/mine'
     | '/players/$playerId'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/communes/$code'
     | '/departements/$code'
     | '/market/mine'
     | '/players/$playerId'
@@ -531,6 +542,7 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/communes_/$code'
     | '/departements_/$code'
     | '/market/mine'
     | '/players/$playerId'
@@ -577,6 +589,7 @@ export interface RootRouteChildren {
   ArchivesPalmaresRoute: typeof ArchivesPalmaresRoute
   BoutiqueSuccesRoute: typeof BoutiqueSuccesRoute
   CardCardIdRoute: typeof CardCardIdRoute
+  CommunesCodeRoute: typeof CommunesCodeRoute
   DepartementsCodeRoute: typeof DepartementsCodeRoute
   MarketMineRoute: typeof MarketMineRoute
   PlayersPlayerIdRoute: typeof PlayersPlayerIdRoute
@@ -823,6 +836,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CardCardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/communes_/$code': {
+      id: '/communes_/$code'
+      path: '/communes/$code'
+      fullPath: '/communes/$code'
+      preLoaderRoute: typeof CommunesCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/departements_/$code': {
       id: '/departements_/$code'
       path: '/departements/$code'
@@ -929,6 +949,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArchivesPalmaresRoute: ArchivesPalmaresRoute,
   BoutiqueSuccesRoute: BoutiqueSuccesRoute,
   CardCardIdRoute: CardCardIdRoute,
+  CommunesCodeRoute: CommunesCodeRoute,
   DepartementsCodeRoute: DepartementsCodeRoute,
   MarketMineRoute: MarketMineRoute,
   PlayersPlayerIdRoute: PlayersPlayerIdRoute,

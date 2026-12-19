@@ -1,6 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { HttpError } from '../lib/http-error';
-import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { listRegions, loadCommunePage, loadDepartment, loadRegion } from '../services/geo';
 
 /**
  * Les pages géographiques, **publiques** : un moteur n'a pas de session. Seules
@@ -97,6 +97,20 @@ const departmentDetailSchema = t.Object(
   { additionalProperties: false },
 );
 
+const communeDetailSchema = t.Object(
+  {
+    code: t.String(),
+    nom: t.String(),
+    population: t.Integer(),
+    rarity: raritySchema,
+    score: t.Integer(),
+    departement: t.Object({ code: t.String(), nom: t.String() }, { additionalProperties: false }),
+    region: t.Object({ code: t.String(), nom: t.String() }, { additionalProperties: false }),
+    neighbours: t.Array(communeSchema),
+  },
+  { additionalProperties: false },
+);
+
 const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
   { additionalProperties: false },
@@ -147,5 +161,22 @@ export const geoRoutes = new Elysia({ name: 'routes.geo' })
     {
       params: t.Object({ code: t.String({ pattern: '^([0-9]{2,3}|2[AB])$' }) }),
       response: { 200: departmentDetailSchema, 404: errorSchema },
+    },
+  )
+  .get(
+    '/geo/communes/:code',
+    async ({ params, set }) => {
+      try {
+        return await loadCommunePage(params.code);
+      } catch (error) {
+        const mapped = toError(error);
+        if (mapped === null) throw error;
+        set.status = mapped.status;
+        return mapped.body;
+      }
+    },
+    {
+      params: t.Object({ code: t.String({ pattern: '^(?:[0-9]{5}|2[AB][0-9]{3})$' }) }),
+      response: { 200: communeDetailSchema, 404: errorSchema },
     },
   );
