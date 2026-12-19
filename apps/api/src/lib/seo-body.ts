@@ -1,4 +1,6 @@
 import {
+  COMMUNE_INSEE_CODE,
+  communeSeoBody,
   departementSeoBody,
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveKind,
@@ -23,7 +25,7 @@ import {
 } from '@hexamap/shared';
 import { db } from '../db';
 import { loadChronique } from '../services/chronique';
-import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { listRegions, loadCommunePage, loadDepartment, loadRegion } from '../services/geo';
 import { resetGeoSeoCache } from '../services/geo-seo';
 import { invalidateOgEntityCaches } from '../services/og-image';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
@@ -48,12 +50,14 @@ import type { SeoCollectionItem } from './seo-html';
  */
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-// 119 pages géographiques + l'index + une marge ; au-delà, on évince l'entrée la
-// plus ancienne. Un cache non borné sur une URL paramétrable est une fuite.
-const CACHE_MAX_ENTRIES = 140;
+// 119 pages géographiques + l'index + l'échantillon des fiches communes
+// (légendaires/mythiques) + une marge ; au-delà, on évince l'entrée la plus
+// ancienne. Un cache non borné sur une URL paramétrable est une fuite.
+const CACHE_MAX_ENTRIES = 256;
 
 const REGION_PATH = /^\/regions\/([^/]+)$/;
 const DEPARTEMENT_PATH = /^\/departements\/([^/]+)$/;
+const COMMUNE_PATH = /^\/communes\/([^/]+)$/;
 const REGION_CODE = /^[0-9]{2}$/;
 const DEPARTEMENT_CODE = /^([0-9]{2}|2A|2B)$/;
 
@@ -160,7 +164,7 @@ function totalCommunes(byRarity: Array<{ count: number }>): number {
  * sans toucher au reste : la spec de dégradation remplace une seule d'entre
  * elles, et `resolveSeoBody` doit rendre `null` sans lever.
  */
-const source = { listRegions, loadRegion, loadDepartment, loadChronique };
+const source = { listRegions, loadRegion, loadDepartment, loadCommunePage, loadChronique };
 
 type GeoSeoSource = typeof source;
 
@@ -173,48 +177,83 @@ export function setGeoSeoSource(overrides: Partial<GeoSeoSource>): () => void {
   };
 }
 
+async function regionsIndexModel(): Promise<SeoBodyModel> {
+  const regions = await source.listRegions();
+  return regionsIndexSeoBody(regions.map(({ code, nom }) => ({ code, nom })));
+}
+
+async function regionDetailModel(segment: string): Promise<SeoBodyModel | null> {
+  const code = decodeURIComponent(segment);
+  if (!REGION_CODE.test(code)) return null;
+  const detail = await source.loadRegion(code);
+  return regionSeoBody({
+    code: detail.code,
+    nom: detail.nom,
+    communes: totalCommunes(detail.byRarity),
+    departments: detail.departments.map((department) => ({
+      code: department.code,
+      nom: department.nom,
+      communes: department.communes,
+    })),
+    topCommunes: detail.topCommunes,
+    chronique: await source.loadChronique('REGION', detail.code),
+    stats: detail.stats,
+  });
+}
+
+async function departementDetailModel(segment: string): Promise<SeoBodyModel | null> {
+  const code = decodeURIComponent(segment);
+  if (!DEPARTEMENT_CODE.test(code)) return null;
+  const detail = await source.loadDepartment(code);
+  return departementSeoBody({
+    code: detail.code,
+    nom: detail.nom,
+    communes: totalCommunes(detail.byRarity),
+    region: detail.region,
+    topCommunes: detail.topCommunes,
+    neighbours: detail.neighbours,
+    chronique: await source.loadChronique('DEPARTEMENT', detail.code),
+    stats: detail.stats,
+  });
+}
+
+async function communeDetailModel(segment: string): Promise<SeoBodyModel | null> {
+  let code: string;
+  try {
+    code = decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+  if (!COMMUNE_INSEE_CODE.test(code)) return null;
+
+  let detail: Awaited<ReturnType<typeof source.loadCommunePage>>;
+  try {
+    detail = await source.loadCommunePage(code);
+  } catch (error) {
+    // Une commune inconnue ou hors échantillon est un état défini, pas une
+    // panne : le corps reste absent sans bruit dans les journaux.
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  }
+  return communeSeoBody({
+    ...detail,
+    chronique: await source.loadChronique('COMMUNE', detail.code),
+  });
+}
+
 /** Le modèle d'une page géographique, ou `null` si l'URL n'en est pas une. */
 async function geoModel(pathname: string): Promise<SeoBodyModel | null> {
-  if (pathname === '/regions') {
-    const regions = await source.listRegions();
-    return regionsIndexSeoBody(regions.map(({ code, nom }) => ({ code, nom })));
-  }
+  if (pathname === '/regions') return regionsIndexModel();
 
   const region = REGION_PATH.exec(pathname);
-  if (region !== null) {
-    const code = decodeURIComponent(region[1] ?? '');
-    if (!REGION_CODE.test(code)) return null;
-    const detail = await source.loadRegion(code);
-    return regionSeoBody({
-      code: detail.code,
-      nom: detail.nom,
-      communes: totalCommunes(detail.byRarity),
-      departments: detail.departments.map((department) => ({
-        code: department.code,
-        nom: department.nom,
-        communes: department.communes,
-      })),
-      topCommunes: detail.topCommunes,
-      chronique: await source.loadChronique('REGION', detail.code),
-      stats: detail.stats,
-    });
-  }
+  if (region !== null) return regionDetailModel(region[1] ?? '');
 
   const departement = DEPARTEMENT_PATH.exec(pathname);
-  if (departement !== null) {
-    const code = decodeURIComponent(departement[1] ?? '');
-    if (!DEPARTEMENT_CODE.test(code)) return null;
-    const detail = await source.loadDepartment(code);
-    return departementSeoBody({
-      code: detail.code,
-      nom: detail.nom,
-      communes: totalCommunes(detail.byRarity),
-      region: detail.region,
-      topCommunes: detail.topCommunes,
-      neighbours: detail.neighbours,
-      chronique: await source.loadChronique('DEPARTEMENT', detail.code),
-      stats: detail.stats,
-    });
+  if (departement !== null) return departementDetailModel(departement[1] ?? '');
+
+  if (pathname.startsWith('/communes/')) {
+    const commune = COMMUNE_PATH.exec(pathname);
+    return commune === null ? null : communeDetailModel(commune[1] ?? '');
   }
 
   return null;

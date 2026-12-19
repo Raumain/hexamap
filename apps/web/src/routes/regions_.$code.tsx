@@ -1,4 +1,9 @@
-import { geoStatsSentence, RARITY_LABELS, regionOgImagePath } from '@hexamap/shared';
+import {
+  geoStatsSentence,
+  isCommunePageRarity,
+  RARITY_LABELS,
+  regionOgImagePath,
+} from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSeoHead } from '../components/seo-head';
@@ -120,7 +125,17 @@ function RegionPage() {
               className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3 md:px-6"
             >
               <div className="min-w-0">
-                <p className="font-display text-base text-vellum">{commune.nom}</p>
+                {isCommunePageRarity(commune.rarity) ? (
+                  <Link
+                    to="/communes/$code"
+                    params={{ code: commune.code }}
+                    className="font-display text-base text-brass transition-colors duration-150 hover:text-brass-pale"
+                  >
+                    {commune.nom}
+                  </Link>
+                ) : (
+                  <p className="font-display text-base text-vellum">{commune.nom}</p>
+                )}
                 <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
                   {RARITY_LABELS[commune.rarity]} · {populationLabel(commune.population)}
                 </p>

@@ -54,6 +54,7 @@ const EXACT_CLIENT_ROUTES: ReadonlySet<string> = new Set([
 const PARAM_CLIENT_ROUTES: readonly RegExp[] = [
   /^\/archives\/palmares\/[^/]+$/,
   /^\/card\/[^/]+$/,
+  /^\/communes\/[^/]+$/,
   /^\/departements\/[^/]+$/,
   /^\/dictionnaire\/[^/]+\/[^/]+$/,
   /^\/partage\/carte\/[^/]+$/,

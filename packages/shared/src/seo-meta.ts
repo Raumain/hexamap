@@ -8,7 +8,9 @@
  * origine se concatène au rendu, jamais ici.
  */
 
+import { COMMUNE_PAGE_PATH } from './geo';
 import { PALMARES_ARCHIVES_PATH, palmaresArchiveKind } from './palmares-archive';
+import { RARITY_LABELS, type Rarity } from './rarity';
 
 export const SITE_NAME = 'Hexamap';
 
@@ -59,6 +61,12 @@ export interface SeoPageMeta {
   ogImage?: string;
   /** Texte alternatif de l'image Open Graph dédiée. */
   ogImageAlt?: string;
+  /**
+   * Étapes intermédiaires du fil d'Ariane pour une page à paramètre (une commune
+   * descend d'une région puis d'un département). Les chemins sont relatifs à
+   * l'origine ; le `BreadcrumbList` les résout au rendu.
+   */
+  breadcrumbTrail?: readonly { name: string; path: string }[];
   /**
    * Émet une URL canonique même quand la page reste `noindex` : c'est le cas
    * d'une page partageable non listée, qui désigne son propre original.
@@ -360,6 +368,71 @@ const DEPARTEMENT_PAGE: SeoPageMeta = {
 };
 
 /**
+ * Le descripteur générique d'une fiche commune : la fiche réelle est nommée
+ * après lecture du référentiel (`communePageMeta`) ; ce repli ne s'indexe jamais
+ * seul (commune inconnue, hors échantillon ou panne de base).
+ */
+const COMMUNE_PAGE: SeoPageMeta = {
+  path: COMMUNE_PAGE_PATH,
+  title: 'Une commune — Hexamap',
+  description: 'Une commune de France : sa population, sa rareté, son score et son département.',
+  indexable: false,
+};
+
+export interface CommunePageMetaInput {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+  departement: { code: string; nom: string };
+  region: { code: string; nom: string };
+}
+
+const COMMUNE_NUMBER_FORMAT = new Intl.NumberFormat('fr-FR');
+const COMMUNE_DESCRIPTION_MAX_LENGTH = 160;
+
+function clipCommuneDescription(text: string): string {
+  if (text.length <= COMMUNE_DESCRIPTION_MAX_LENGTH) return text;
+  return `${text.slice(0, COMMUNE_DESCRIPTION_MAX_LENGTH - 1).trimEnd()}…`;
+}
+
+/**
+ * Le descripteur d'une fiche commune de l'échantillon public, partagé entre
+ * l'API (prérendu, sitemap) et le web (titre client). Il nomme la commune, son
+ * département et sa rareté pour ne jamais produire deux fiches au même titre.
+ */
+export function communePageMeta(input: CommunePageMetaInput): SeoPageMeta {
+  const rarityLabel = RARITY_LABELS[input.rarity];
+  const population = COMMUNE_NUMBER_FORMAT.format(input.population);
+  const score = COMMUNE_NUMBER_FORMAT.format(input.score);
+  return {
+    path: COMMUNE_PAGE_PATH,
+    title: `${input.nom} (${input.departement.code}) — commune ${rarityLabel} — Hexamap`,
+    description: clipCommuneDescription(
+      `${input.nom} (${input.departement.code}) : commune ${rarityLabel} de ${population} habitants, ${score} pts, dans le département ${input.departement.nom} (${input.region.nom}).`,
+    ),
+    indexable: true,
+    breadcrumb: input.nom,
+    breadcrumbTrail: [
+      { name: 'Régions', path: '/regions' },
+      { name: input.region.nom, path: `/regions/${input.region.code}` },
+      { name: input.departement.nom, path: `/departements/${input.departement.code}` },
+    ],
+  };
+}
+
+/** Le descripteur d'une fiche commune absente, hors échantillon ou indisponible. */
+export function communeUnavailableMeta(): SeoPageMeta {
+  return {
+    path: COMMUNE_PAGE_PATH,
+    title: 'Commune introuvable — Hexamap',
+    description: 'Cette commune n’a pas de fiche publique dans le référentiel Hexamap.',
+    indexable: false,
+  };
+}
+
+/**
  * Le descripteur générique d'une vitrine : la vitrine publique nomme le joueur
  * via `playerShowcaseMeta` ; ce descripteur ne sert qu'au repli (`noindex`) —
  * `/players` sans identifiant, chemin invalide, vitrine privée ou inconnue.
@@ -483,6 +556,7 @@ export function seoPageForPath(pathname: string): SeoPageMeta | null {
 
   if (pathname.startsWith('/regions/')) return REGION_PAGE;
   if (pathname.startsWith('/departements/')) return DEPARTEMENT_PAGE;
+  if (pathname.startsWith('/communes/')) return COMMUNE_PAGE;
 
   const exact = SEO_PAGES.find((page) => page.path === pathname);
   if (exact !== undefined) {
