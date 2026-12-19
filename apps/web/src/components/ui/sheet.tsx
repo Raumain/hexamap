@@ -2,11 +2,20 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type Ref,
+  type RefObject,
   useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from 'react';
+import {
+  acquireBodyScrollLock,
+  dialogStack,
+  findFallbackFocusInMain,
+  getFocusableElements,
+  planTabMove,
+} from '../../lib/dialog-behavior';
 import { OverlayPortal } from './overlay-portal';
 
 /** Poignée exposée au déclencheur : la même fermeture qu'un appui sur le fond. */
@@ -76,6 +85,46 @@ function depasseLeSeuilDeFermeture(offset: number, hauteur: number, ecoule: numb
   return offset > hauteur * DRAG_DISMISS_RATIO || offset / ecoule > DRAG_DISMISS_VELOCITY;
 }
 
+/**
+ * Applique un appui sur Tab dans le panneau : boucle aux bords, entre par le
+ * premier ou le dernier élément si le focus est dehors, ou le replie sur le
+ * panneau quand rien n'est focusable.
+ */
+function handleTabTrap(dialog: HTMLElement, event: KeyboardEvent): void {
+  const focusables = getFocusableElements(dialog);
+  const active = document.activeElement;
+  const activeIndex = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+  const plan = planTabMove(activeIndex, focusables.length, event.shiftKey);
+  if (plan === 'native') return;
+  event.preventDefault();
+  if (plan === 'focus-dialog') {
+    dialog.focus();
+    return;
+  }
+  const target = plan === 'focus-first' ? focusables[0] : focusables[focusables.length - 1];
+  target?.focus();
+}
+
+/** Échap et Tab pour le dialogue : seul le sommet de la pile les capte. */
+function handleDialogKeyDown(
+  event: KeyboardEvent,
+  token: symbol,
+  locked: boolean,
+  manageFocus: boolean,
+  dialog: HTMLElement | null,
+  requestClose: () => void,
+): void {
+  if (!dialogStack.isTop(token)) return;
+  if (event.key === 'Escape') {
+    if (locked) return;
+    event.preventDefault();
+    requestClose();
+    return;
+  }
+  if (event.key !== 'Tab' || !manageFocus) return;
+  if (dialog) handleTabTrap(dialog, event);
+}
+
 interface SheetProps {
   /** Appelé à la fin du mouvement de sortie : c'est lui qui démonte. */
   onClose: () => void;
@@ -94,6 +143,16 @@ interface SheetProps {
   grip?: boolean;
   /** Verrouille la fermeture le temps d'une mutation. */
   locked?: boolean;
+  /**
+   * Gère le focus du dialogue : focus initial, piège Tab/Shift+Tab et
+   * restitution au démontage. Passer `false` pour un dialogue qui porte déjà
+   * sa propre gestion, afin de ne pas doubler le comportement.
+   */
+  manageFocus?: boolean;
+  /** Verrouille le défilement du corps tant que le panneau est monté. */
+  lockScroll?: boolean;
+  /** Cible de repli si le déclencheur n'est plus connecté au démontage. */
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
   ref?: Ref<SheetHandle>;
 }
 
@@ -121,6 +180,9 @@ export function Sheet({
   veilClassName = 'bg-cabinet/80',
   grip = false,
   locked = false,
+  manageFocus = true,
+  lockScroll = true,
+  fallbackFocusRef,
   ref,
 }: SheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -129,6 +191,8 @@ export function Sheet({
   const frameRef = useRef(0);
   const timerRef = useRef(0);
   const closingRef = useRef(false);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [dialogToken] = useState(() => Symbol('sheet'));
 
   /**
    * Un panneau ne descend que s'il est collé au bord bas. C'est `motion` qui le
@@ -189,15 +253,53 @@ export function Sheet({
 
   useImperativeHandle(ref, () => ({ requestClose }), [requestClose]);
 
+  // La pile départage les dialogues imbriqués : seul le dernier monté capte
+  // Échap et Tab.
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || locked) return;
-      event.preventDefault();
-      requestClose();
-    }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [locked, requestClose]);
+    dialogStack.push(dialogToken);
+    return () => dialogStack.remove(dialogToken);
+  }, [dialogToken]);
+
+  // Focus initial sur le premier élément focusable du panneau, et restitution
+  // au démontage : le déclencheur s'il est encore là, sinon la cible de repli,
+  // sinon le premier focusable de la salle principale.
+  useEffect(() => {
+    if (!manageFocus) return;
+    const dialog = sheetRef.current;
+    const active = document.activeElement;
+    previousFocusRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    if (dialog) (getFocusableElements(dialog)[0] ?? dialog).focus();
+    return () => {
+      const previous = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previous?.isConnected) {
+        previous.focus();
+        return;
+      }
+      const fallback = fallbackFocusRef?.current;
+      if (fallback?.isConnected) {
+        fallback.focus();
+        return;
+      }
+      findFallbackFocusInMain(document)?.focus();
+    };
+  }, [manageFocus, fallbackFocusRef]);
+
+  // Le verrou de défilement est partagé par comptage : un dialogue empilé ne
+  // rend pas le défilement du corps avant le démontage du dernier.
+  useEffect(() => {
+    if (!lockScroll) return;
+    return acquireBodyScrollLock();
+  }, [lockScroll]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      handleDialogKeyDown(event, dialogToken, locked, manageFocus, sheetRef.current, requestClose);
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [dialogToken, locked, manageFocus, requestClose]);
 
   // Un démontage ne laisse ni image planifiée ni minuteur derrière lui.
   useEffect(() => {
@@ -306,6 +408,7 @@ export function Sheet({
           ref={sheetRef}
           role="dialog"
           aria-modal="true"
+          tabIndex={-1}
           aria-labelledby={labelledBy}
           aria-describedby={describedBy}
           className={`${ENTER_CLASS[motion]} ${panelClassName}`}

@@ -53,7 +53,6 @@ function TicketPage() {
   const ticketQuery = useQuery(currentTicketQueryOptions);
   const firedCells = useRef(new Set<number>());
   const gridRef = useRef<HTMLFieldSetElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<TicketCell | null>(null);
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
@@ -69,14 +68,6 @@ function TicketPage() {
     writeStoredFlag(SOUND_PREFERENCE_KEY, sound);
     return () => setScratchAudioEnabled(false);
   }, [sound]);
-
-  useEffect(() => {
-    if (!celebrationOpen) return;
-    closeButtonRef.current?.focus();
-    return () => {
-      gridRef.current?.focus();
-    };
-  }, [celebrationOpen]);
 
   const mutation = useMutation({
     mutationFn: (variables: { ticketId: string; cellIndex: number }) =>
@@ -224,7 +215,7 @@ function TicketPage() {
       <CelebrationPepite
         card={celebratedCard}
         onClose={() => setCelebration(null)}
-        closeButtonRef={closeButtonRef}
+        fallbackFocusRef={gridRef}
       />
 
       {openCell ? <RevealedCellModal cell={openCell} onClose={closeCell} /> : null}
@@ -662,11 +653,11 @@ function CarnetBord({ cells }: { cells: readonly TicketCell[] }) {
 function CelebrationPepite({
   card,
   onClose,
-  closeButtonRef,
+  fallbackFocusRef,
 }: {
   card: CartePepite;
   onClose: () => void;
-  closeButtonRef: RefObject<HTMLButtonElement | null>;
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
 }) {
   if (!card) return null;
   return (
@@ -674,6 +665,7 @@ function CelebrationPepite({
       motion="fade"
       labelledBy={TREASURE_HEADING_ID}
       onClose={onClose}
+      fallbackFocusRef={fallbackFocusRef}
       containerClassName="fixed inset-0 z-50 grid place-items-center p-6"
       veilClassName="bg-cabinet/85"
       panelClassName="w-full max-w-sm text-center"
@@ -710,7 +702,6 @@ function CelebrationPepite({
           {TICKET.atlasLink}
         </Link>
         <button
-          ref={closeButtonRef}
           type="button"
           onClick={onClose}
           className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"

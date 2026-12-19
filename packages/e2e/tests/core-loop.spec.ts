@@ -137,6 +137,24 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
+    // Le focus est piégé dans le dialogue et le corps ne défile plus.
+    await expect
+      .poll(() => dialog.evaluate((node) => node.contains(document.activeElement)))
+      .toBe(true);
+    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+    for (let step = 0; step < 12; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(
+        await dialog.evaluate((node) => node.contains(document.activeElement)),
+        `Tab ${step + 1} hors du dialogue`,
+      ).toBe(true);
+    }
+    await page.keyboard.press('Shift+Tab');
+    expect(
+      await dialog.evaluate((node) => node.contains(document.activeElement)),
+      'Shift+Tab hors du dialogue',
+    ).toBe(true);
+
     // Le dialogue appartient à <body>, jamais à <main> (§4.9, BUG-007). Le châssis
     // `Sheet` l'enveloppe dans un conteneur `[role="presentation"]` — lui-même
     // porté par `document.body` : c'est ce conteneur qui doit être hors de `main`.
@@ -167,6 +185,8 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // Le verrou de défilement est relâché à la fermeture.
+    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
 
     // Le focus revient à la case d'origine. On réutilise le localisateur du
     // bouton ouvert : deux cases peuvent porter le même nom (deux exemplaires de

@@ -2,6 +2,7 @@ import type { WelcomeState } from '@hexamap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef } from 'react';
 import { WELCOME_GIFT } from '../content/welcome';
+import { findFallbackFocusInMain, getFocusableElements, planTabMove } from '../lib/dialog-behavior';
 import {
   claimWelcomeGift,
   invalidateWelcomeQueries,
@@ -11,24 +12,6 @@ import {
 import { FormError } from './form-error';
 import { outlineButtonClass, primaryButtonClass } from './ui/button-classes';
 import { OverlayPortal } from './ui/overlay-portal';
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ');
-
-function findFallbackFocus(): HTMLElement | null {
-  const candidates = Array.from(
-    document.querySelectorAll<HTMLElement>(
-      `main ${FOCUSABLE_SELECTOR.split(', ').join(', main ')}`,
-    ),
-  );
-  return candidates.find((element) => element.offsetParent !== null) ?? null;
-}
 
 interface WelcomeGiftDialogProps {
   ecus: number;
@@ -92,7 +75,7 @@ export function WelcomeGiftDialog({
         previous.focus();
         return;
       }
-      findFallbackFocus()?.focus();
+      findFallbackFocusInMain(document)?.focus();
     };
   }, []);
 
@@ -134,29 +117,18 @@ export function WelcomeGiftDialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-      (element) => element.getAttribute('aria-hidden') !== 'true',
-    );
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (!first || !last) {
-      event.preventDefault();
-      return;
-    }
-
+    const focusable = getFocusableElements(dialog);
     const active = document.activeElement;
-    const outside = !dialog.contains(active);
-    if (event.shiftKey) {
-      if (active === first || outside) {
-        event.preventDefault();
-        last.focus();
-      }
+    const activeIndex = active instanceof HTMLElement ? focusable.indexOf(active) : -1;
+    const plan = planTabMove(activeIndex, focusable.length, event.shiftKey);
+    if (plan === 'native') return;
+    event.preventDefault();
+    if (plan === 'focus-dialog') {
+      dialog.focus();
       return;
     }
-    if (active === last || outside) {
-      event.preventDefault();
-      first.focus();
-    }
+    const target = plan === 'focus-first' ? focusable[0] : focusable[focusable.length - 1];
+    target?.focus();
   }
 
   return (
@@ -174,6 +146,7 @@ export function WelcomeGiftDialog({
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
+          tabIndex={-1}
           aria-labelledby={titleId}
           aria-describedby={descriptionId}
           onKeyDown={handleKeyDown}
