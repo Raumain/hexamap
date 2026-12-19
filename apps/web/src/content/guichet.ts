@@ -138,18 +138,23 @@ export const GUICHIET = {
       }
       return 'Récompense quotidienne reçue.';
     },
-    COMPLETION_REWARD: (kind: string | null, nom: string | null, ecus: number | null): string => {
+    COMPLETION_REWARD: (
+      kind: string | null,
+      nom: string | null,
+      ecus: number | null,
+      palier: number | null,
+    ): string => {
+      const territory =
+        kind === 'REGION' ? 'Région' : kind === 'DEPARTEMENT' ? 'Département' : 'Territoire';
+      const subject = nom === null ? territory : `${territory} : ${nom}`;
       const heading =
-        kind === 'REGION'
-          ? 'Région complétée'
-          : kind === 'DEPARTEMENT'
-            ? 'Département complété'
-            : 'Territoire complété';
-      const subject = nom === null ? heading : `${heading} : ${nom}`;
+        palier === null
+          ? `Récompense de complétion — ${subject}`
+          : `Palier ${palier} % atteint — ${subject}`;
       if (ecus === null || ecus <= 0) {
-        return `${subject}.`;
+        return `${heading}.`;
       }
-      return `${subject} — ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
+      return `${heading} — ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
     },
     REFERRAL_MILESTONE: (
       pseudo: string,

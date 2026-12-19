@@ -599,6 +599,7 @@ function describeNotification(item: NotificationItem): string {
         stringField(payload, 'kind'),
         stringField(payload, 'nom'),
         numberField(payload, 'ecus'),
+        numberField(payload, 'palier'),
       );
     case 'REFERRAL_MILESTONE':
       return GUICHIET.descriptions.REFERRAL_MILESTONE(
