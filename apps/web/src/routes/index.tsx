@@ -56,6 +56,12 @@ function HomeHeader() {
           </Link>
           <span className="salon-eyebrow hidden truncate sm:inline">{HOME_PAGE.brandTagline}</span>
         </div>
+        <Link
+          to="/login"
+          className="inline-flex min-h-11 shrink-0 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+        >
+          {DECOUVERTE.loginLink}
+        </Link>
       </div>
     </header>
   );

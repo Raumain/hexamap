@@ -422,6 +422,8 @@ test.describe('révélation — mode anonyme', () => {
     await page.goto('/decouverte', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
     const grid = page.getByRole('group', { name: 'Grille du ticket' });
+    await expect(grid).toHaveCount(0);
+    await page.getByRole('button', { name: 'Essayer gratuitement' }).click();
     await expect(grid).toBeVisible({ timeout: TIMEOUT });
 
     expect(await oscillatorCount(page), 'Aucun son au chargement de la découverte').toBe(0);
@@ -507,6 +509,7 @@ test.describe('réarmement après échec de grattage', () => {
       const scratchRequests = await failFirstScratch(page);
       await page.goto('/decouverte', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
+      await page.getByRole('button', { name: 'Essayer gratuitement' }).click();
       await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
         timeout: TIMEOUT,
       });

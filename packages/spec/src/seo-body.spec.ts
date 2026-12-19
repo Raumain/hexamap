@@ -142,6 +142,26 @@ describe('SEO — corps de page composé par le serveur', () => {
     const rendered = renderSeoBody(model);
     expect(rendered).toContain(DECOUVERTE.title);
     expect(rendered).toContain('Deux tickets d’essai à gratter');
+    expect(rendered).toContain('Aucune session n’est créée avant votre clic');
+    expect(model.links).toContainEqual({ href: '/login', label: 'Se connecter' });
+  });
+
+  it('ne dépose aucun cookie ni ne crée de session au chargement de /decouverte', async () => {
+    const sessionCount = async (): Promise<number> => {
+      const result = await sql<{ count: number }>`
+        select count(*)::int as count from "session"
+      `.execute(db);
+      return result.rows[0]?.count ?? 0;
+    };
+
+    const before = await sessionCount();
+    const response = await request('/decouverte');
+    const body = await readBody(response);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(body).toContain('<main data-seo-body>');
+    expect(await sessionCount()).toBe(before);
   });
 
   it('laisse le <head> intact : titre, description et canonique', async () => {
