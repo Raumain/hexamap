@@ -112,7 +112,7 @@ function externalSourcesOf(header: string): string[] {
 
 describe('B23 — en-têtes de sécurité HTTP', () => {
   it('sert les pages HTML publiques avec une CSP hashes JSON-LD cohérents', async () => {
-    const paths = ['/', '/decouverte', '/regions/ile-de-france'];
+    const paths = ['/', '/decouverte', '/regions'];
 
     for (const path of paths) {
       const response = await request(path);
