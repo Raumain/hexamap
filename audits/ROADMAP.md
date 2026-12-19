@@ -488,7 +488,7 @@
 - **Dépendances** : C29 (infrastructure de prérendu/soft404), C27 (définition de la rue si pages rues), C28 pour le partitionnement des vitrines
 - **Impact** : seul levier long-tail significatif à l'échelle du référentiel ; transforme les 119 pages en vraie couverture géographique.
 - **Risque / régression possible** : explosion du crawl/charge DB, contenu mince/dupliqué, coût de génération, indexation incontrôlée ; prévoir échantillon et seuils de qualité.
-- **Décision requise ?** OUI — périmètre initial (quelles communes/seuil) et inclusion ou non des rues ?
+- **Décision requise ?** OUI — périmètre initial (quelles communes/seuil) et inclusion ou non des rues ? -> on inclue pas les rues. Pour l'instant périmètre borné au villes légéndaires et mythique
 - **Copie publiée/prérendue** : OUI — les pages et le sitemap sont servis aux robots.
 
 #### D36 — Refacto des monolithes, références `.docs` orphelines, code mort
