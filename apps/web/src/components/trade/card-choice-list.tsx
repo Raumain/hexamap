@@ -17,6 +17,7 @@ interface ChoiceCard {
   category: DisplayCategory;
   rarity: Rarity;
   refCode: string;
+  usedInTableaux?: boolean;
   blasonUrl?: string | null;
   blasonCredit?: string | null;
 }

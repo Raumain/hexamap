@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
-import type { Category } from '@hexamap/shared';
+import { type Category, tableauScore } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -33,6 +33,7 @@ interface ListingBody {
     nom: string;
     rarity: string;
     score: number;
+    usedInTableaux: boolean;
     badge: {
       key: string;
       periodKind: string;
@@ -628,5 +629,103 @@ describe('Phase 9 — marché V1 (GDD §3.D / architecture §4.2)', () => {
     expect(badged?.card.badge?.periodLabel).toBe('2026-W49');
     expect(badged?.card.badge?.label).toBe('S49 2026');
     expect(byId.get(plainListingId)?.card.badge).toBeNull();
+  });
+
+  it('B11 — une carte d’un tableau reste vendable ; l’achat la détache et recalcule le score', async () => {
+    const seller = await signUp();
+    const buyer = await signUp();
+    const cards = {
+      region: await insertCard(seller.userId, 'REGION', 100),
+      departement: await insertCard(seller.userId, 'DEPARTEMENT', 200),
+      commune: await insertCard(seller.userId, 'COMMUNE', 300),
+      rue: await insertCard(seller.userId, 'RUE', 400),
+    };
+    const freeCard = await insertCard(seller.userId, 'RUE', 50);
+
+    const createRes = await authFetch(
+      '/api/v1/tableaux',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Tableau B11',
+          regionCardId: cards.region,
+          departementCardId: cards.departement,
+          communeCardId: cards.commune,
+          rueCardId: cards.rue,
+        }),
+      },
+      seller.cookie,
+    );
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { tableau: { id: string; total: number } };
+    expect(created.tableau.total).toBe(
+      tableauScore({ region: 100, departement: 200, commune: 300, rue: 400 }, 3),
+    );
+
+    // GET /cards expose le booléen fiable pour chaque carte de la collection.
+    const cardsRes = await authFetch('/api/v1/cards?limit=100', {}, seller.cookie);
+    expect(cardsRes.status).toBe(200);
+    const cardsBody = (await cardsRes.json()) as {
+      items: Array<{ id: string; usedInTableaux: boolean }>;
+    };
+    expect(cardsBody.items.find((item) => item.id === cards.rue)?.usedInTableaux).toBe(true);
+    expect(cardsBody.items.find((item) => item.id === freeCard)?.usedInTableaux).toBe(false);
+
+    const detailRes = await authFetch(`/api/v1/cards/${cards.rue}`, {}, seller.cookie);
+    expect(detailRes.status).toBe(200);
+    const detailBody = (await detailRes.json()) as { card: { usedInTableaux: boolean } };
+    expect(detailBody.card.usedInTableaux).toBe(true);
+
+    // La mise en vente est autorisée : aucun refus lié aux tableaux.
+    const listingRes = await postListing(seller.cookie, cards.rue, 250);
+    expect(listingRes.status).toBe(201);
+    const listingBody = (await listingRes.json()) as { listing: ListingBody };
+    expect(listingBody.listing.card.usedInTableaux).toBe(true);
+    const listingId = listingBody.listing.id;
+
+    const mineRes = await authFetch('/api/v1/market/listings/mine', {}, seller.cookie);
+    const mineBody = (await mineRes.json()) as { items: ListingBody[] };
+    expect(mineBody.items.find((item) => item.id === listingId)?.card.usedInTableaux).toBe(true);
+
+    const publicRes = await authFetch('/api/v1/market/listings?limit=100', {}, buyer.cookie);
+    const publicBody = (await publicRes.json()) as { items: ListingBody[] };
+    expect(publicBody.items.find((item) => item.id === listingId)?.card.usedInTableaux).toBe(true);
+
+    await setBalance(buyer.userId, 1000);
+    const buyRes = await buy(buyer.cookie, listingId);
+    expect(buyRes.status).toBe(200);
+    const buyBody = (await buyRes.json()) as { listing: ListingBody };
+    expect(buyBody.listing.card.usedInTableaux).toBe(false);
+
+    expect((await readCard(cards.rue)).user_id).toBe(buyer.userId);
+
+    const expectedScore = tableauScore({ region: 100, departement: 200, commune: 300, rue: 0 }, 2);
+    const row = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.rue_card_id).toBeNull();
+    expect(row.region_card_id).toBe(cards.region);
+    expect(row.departement_card_id).toBe(cards.departement);
+    expect(row.commune_card_id).toBe(cards.commune);
+    expect(row.score).toBe(expectedScore);
+
+    const listRes = await authFetch('/api/v1/tableaux', {}, seller.cookie);
+    expect(listRes.status).toBe(200);
+    const listBody = (await listRes.json()) as {
+      items: Array<{
+        id: string;
+        complete: boolean;
+        total: number;
+        cards: { region: { id: string } | null; rue: unknown };
+      }>;
+    };
+    const listed = listBody.items.find((item) => item.id === created.tableau.id);
+    expect(listed?.complete).toBe(false);
+    expect(listed?.total).toBe(expectedScore);
+    expect(listed?.cards.rue).toBeNull();
+    expect(listed?.cards.region?.id).toBe(cards.region);
   });
 });

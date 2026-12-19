@@ -1,4 +1,9 @@
-import { badgePeriodLabel, PALMARES_BADGE_LABELS, RARITY_LABELS } from '@hexamap/shared';
+import {
+  badgePeriodLabel,
+  PALMARES_BADGE_LABELS,
+  RARITY_LABELS,
+  requiresTableauWarning,
+} from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -14,6 +19,11 @@ import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { PlayerName } from '../components/ui/player-name';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import {
+  TableauWarningDialog,
+  TableauWarningNote,
+  tableauWarningCards,
+} from '../components/ui/tableau-warning-dialog';
 import {
   CARD_DETAIL,
   CARD_KIND_LABELS,
@@ -726,6 +736,7 @@ type SellCandidate = {
   score: number;
   source: keyof typeof CARD_SOURCE_SHORT;
   acquiredAt?: string | null;
+  usedInTableaux: boolean;
 };
 
 /** Une date manquante ou invalide rend une chaîne vide, jamais une exception. */
@@ -748,6 +759,11 @@ function exemplaireSellingLabel(exemplaire: SellCandidate): string {
   return `${scoreFormatter.format(exemplaire.score)} ${CARD_DETAIL.scoreUnit} · ${
     CARD_SOURCE_SHORT[exemplaire.source]
   }`;
+}
+
+function sellCandidateWarningCards(selected: SellCandidate | null, nom: string) {
+  if (!selected) return [];
+  return tableauWarningCards([{ id: selected.id, nom, usedInTableaux: selected.usedInTableaux }]);
 }
 
 function ExemplairesSheet({
@@ -866,7 +882,13 @@ function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
   // qu'une offre ouverte engage le visiteur : il peut contre-proposer.
   if (card.locked) return null;
 
-  return <ProposeTrade requestedCardId={card.id} requestedCardName={card.nom} />;
+  return (
+    <ProposeTrade
+      requestedCardId={card.id}
+      requestedCardName={card.nom}
+      requestedCardUsedInTableaux={card.usedInTableaux}
+    />
+  );
 }
 
 function SellForm({
@@ -881,6 +903,7 @@ function SellForm({
   const queryClient = useQueryClient();
   const [price, setPrice] = useState('');
   const [selectedId, setSelectedId] = useState('');
+  const [warningOpen, setWarningOpen] = useState(false);
 
   // La carte consultée est toujours candidate : elle est possédée et non
   // verrouillée (sinon SellForm n'est pas rendu), même quand la collection est
@@ -897,6 +920,7 @@ function SellForm({
         score: card.score,
         source: card.source,
         acquiredAt: card.acquiredAt,
+        usedInTableaux: card.usedInTableaux,
       });
     }
     for (const exemplaire of exemplaires) {
@@ -914,6 +938,7 @@ function SellForm({
           score: exemplaire.score,
           source: exemplaire.source,
           acquiredAt: exemplaire.acquiredAt,
+          usedInTableaux: exemplaire.usedInTableaux,
         });
       }
     }
@@ -935,6 +960,7 @@ function SellForm({
   const createMutation = useMutation({
     mutationFn: createListing,
     onSuccess: () => {
+      setWarningOpen(false);
       setPrice('');
       onListed();
       void queryClient.invalidateQueries({ queryKey: myListingsQueryKey });
@@ -949,73 +975,118 @@ function SellForm({
     },
   });
 
+  function submitListing(): void {
+    if (selected === null || !canSubmit) return;
+    if (requiresTableauWarning([selected])) {
+      createMutation.reset();
+      setWarningOpen(true);
+      return;
+    }
+    createMutation.mutate({ userCardId: selected.id, price: parsedPrice });
+  }
+
+  function confirmListing(): void {
+    if (selected === null || !canSubmit) return;
+    createMutation.mutate({ userCardId: selected.id, price: parsedPrice });
+  }
+
+  function onWarningOpenChange(nextOpen: boolean): void {
+    if (nextOpen || createMutation.isPending) return;
+    setWarningOpen(false);
+    createMutation.reset();
+  }
+
+  const warningCards = sellCandidateWarningCards(selected, card.nom);
+
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (selected === null || !canSubmit) return;
-        createMutation.mutate({ userCardId: selected.id, price: parsedPrice });
-      }}
-      className="space-y-5 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7"
-    >
-      <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.marketTitle}</h2>
-
-      {candidates.length > 1 ? (
-        <label className="block space-y-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
-            {CARD_DETAIL.exemplaireChooseLabel}
-          </span>
-          <select
-            value={selected?.id ?? ''}
-            onChange={(event) => setSelectedId(event.target.value)}
-            className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
-          >
-            {candidates.map((exemplaire) => (
-              <option key={exemplaire.id} value={exemplaire.id}>
-                {exemplaireOptionLabel(exemplaire)}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
-      {selected !== null ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-          {CARD_DETAIL.sellingExemplaire} · {exemplaireSellingLabel(selected)}
-        </p>
-      ) : (
-        <p
-          role="status"
-          className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80"
-        >
-          {CARD_DETAIL.sellingUnavailable}
-        </p>
-      )}
-
-      <TextField
-        tone="dark"
-        label={CARD_DETAIL.marketPriceLabel}
-        inputMode="numeric"
-        type="number"
-        min={1}
-        step={1}
-        placeholder={CARD_DETAIL.marketPricePlaceholder}
-        value={price}
-        error={priceError ?? undefined}
-        onChange={(event) => setPrice(event.target.value)}
-      />
-
-      <FormError message={createMutation.error ? marketErrorMessage(createMutation.error) : null} />
-
-      <button
-        type="submit"
-        disabled={!canSubmit || createMutation.isPending}
-        aria-busy={createMutation.isPending || undefined}
-        className={primaryButtonClass}
+    <>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitListing();
+        }}
+        className="space-y-5 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7"
       >
-        {createMutation.isPending ? CARD_DETAIL.marketPending : CARD_DETAIL.marketSubmit}
-      </button>
-    </form>
+        <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.marketTitle}</h2>
+
+        {candidates.length > 1 ? (
+          <label className="block space-y-2">
+            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+              {CARD_DETAIL.exemplaireChooseLabel}
+            </span>
+            <select
+              value={selected?.id ?? ''}
+              onChange={(event) => setSelectedId(event.target.value)}
+              className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
+            >
+              {candidates.map((exemplaire) => (
+                <option key={exemplaire.id} value={exemplaire.id}>
+                  {exemplaireOptionLabel(exemplaire)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
+        {selected !== null ? (
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            {CARD_DETAIL.sellingExemplaire} · {exemplaireSellingLabel(selected)}
+          </p>
+        ) : (
+          <p
+            role="status"
+            className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80"
+          >
+            {CARD_DETAIL.sellingUnavailable}
+          </p>
+        )}
+
+        <TableauWarningNote
+          show={selected?.usedInTableaux === true}
+          message={CARD_DETAIL.marketTableauWarningInline}
+        />
+
+        <TextField
+          tone="dark"
+          label={CARD_DETAIL.marketPriceLabel}
+          inputMode="numeric"
+          type="number"
+          min={1}
+          step={1}
+          placeholder={CARD_DETAIL.marketPricePlaceholder}
+          value={price}
+          error={priceError ?? undefined}
+          onChange={(event) => setPrice(event.target.value)}
+        />
+
+        <FormError
+          message={createMutation.error ? marketErrorMessage(createMutation.error) : null}
+        />
+
+        <button
+          type="submit"
+          disabled={!canSubmit || createMutation.isPending}
+          aria-busy={createMutation.isPending || undefined}
+          className={primaryButtonClass}
+        >
+          {createMutation.isPending ? CARD_DETAIL.marketPending : CARD_DETAIL.marketSubmit}
+        </button>
+      </form>
+      <TableauWarningDialog
+        open={warningOpen}
+        title={CARD_DETAIL.marketTableauWarningTitle}
+        description={CARD_DETAIL.marketTableauWarningDescription}
+        cards={warningCards}
+        cardsLabel={CARD_DETAIL.marketTableauWarningCardsLabel}
+        confirmLabel={CARD_DETAIL.marketTableauWarningConfirm}
+        pendingLabel={CARD_DETAIL.marketTableauWarningPending}
+        cancelLabel={CARD_DETAIL.marketTableauWarningCancel}
+        pending={createMutation.isPending}
+        error={createMutation.error ? marketErrorMessage(createMutation.error) : null}
+        onConfirm={confirmListing}
+        onOpenChange={onWarningOpenChange}
+      />
+    </>
   );
 }
 

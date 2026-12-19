@@ -1,4 +1,4 @@
-import type { DisplayCategory, Rarity } from '@hexamap/shared';
+import { type DisplayCategory, type Rarity, requiresTableauWarning } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ComponentProps, useEffect, useId, useMemo, useState } from 'react';
 import { TROC } from '../../content/trade';
@@ -20,17 +20,24 @@ import { FormError } from '../form-error';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { PlayerNameInText } from '../ui/player-name';
 import { Sheet } from '../ui/sheet';
+import {
+  TableauWarningDialog,
+  TableauWarningNote,
+  tableauWarningCards,
+} from '../ui/tableau-warning-dialog';
 import { CardChoiceList } from './card-choice-list';
 import { CardPickerToolbar } from './card-picker-toolbar';
 
 interface ChosenCard {
   id: string;
   nom: string;
+  usedInTableaux?: boolean;
 }
 
 interface ProposeTradeProps {
   requestedCardId: string;
   requestedCardName: string;
+  requestedCardUsedInTableaux?: boolean;
 }
 
 /** Le troc est un flux de jeu : il exclut les monuments et les lignes incomplètes. */
@@ -49,7 +56,11 @@ function tradeableCards<
  * Le point d'entrée du Cartel : la carte demandée est celle de la page, donc le
  * dialogue s'ouvre directement sur le choix de la carte offerte.
  */
-export function ProposeTrade({ requestedCardId, requestedCardName }: ProposeTradeProps) {
+export function ProposeTrade({
+  requestedCardId,
+  requestedCardName,
+  requestedCardUsedInTableaux = false,
+}: ProposeTradeProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -77,7 +88,11 @@ export function ProposeTrade({ requestedCardId, requestedCardName }: ProposeTrad
         <ProposeTradeDialog
           open={open}
           onOpenChange={setOpen}
-          requested={{ id: requestedCardId, nom: requestedCardName }}
+          requested={{
+            id: requestedCardId,
+            nom: requestedCardName,
+            usedInTableaux: requestedCardUsedInTableaux,
+          }}
           onProposed={() => setNotice(TROC.sent)}
         />
       ) : null}
@@ -313,6 +328,7 @@ interface PiedDuDialogueProps {
   chosenRequested: ChosenCard | null;
   offeredCard: ChosenCard | null;
   error: string | null;
+  tableauWarning: string | null;
   isPending: boolean;
   canSubmit: boolean;
 }
@@ -322,6 +338,7 @@ function PiedDuDialogue({
   chosenRequested,
   offeredCard,
   error,
+  tableauWarning,
   isPending,
   canSubmit,
 }: PiedDuDialogueProps) {
@@ -333,6 +350,9 @@ function PiedDuDialogue({
       >
         {chosenRequested && offeredCard ? TROC.summary(chosenRequested.nom, offeredCard.nom) : ''}
       </p>
+      <div className={tableauWarning ? 'mb-2' : undefined}>
+        <TableauWarningNote show={tableauWarning !== null} message={tableauWarning} />
+      </div>
       <FormError message={error} />
       <button type="submit" disabled={!canSubmit} className={`${primaryButtonClass} mt-2`}>
         {isPending ? TROC.submitting : TROC.submit}
@@ -359,9 +379,50 @@ function peutSoumettre(
 function carteDemandeeInitiale(
   id: string | null | undefined,
   nom: string | null | undefined,
+  usedInTableaux: boolean,
 ): ChosenCard | null {
   if (!id || !nom) return null;
-  return { id, nom };
+  return { id, nom, usedInTableaux };
+}
+
+interface ProposeTradeWarningState {
+  cards: Array<Pick<ChosenCard, 'id' | 'nom'>>;
+  inline: string | null;
+  description: string;
+}
+
+function proposeTradeWarningState(
+  chosenRequested: ChosenCard | null,
+  offeredCard: ChosenCard | null,
+): ProposeTradeWarningState {
+  const selected: ChosenCard[] = [];
+  if (chosenRequested) selected.push(chosenRequested);
+  if (offeredCard) {
+    selected.push({
+      id: offeredCard.id,
+      nom: offeredCard.nom,
+      usedInTableaux: offeredCard.usedInTableaux,
+    });
+  }
+  const cards = tableauWarningCards(selected);
+  return {
+    cards,
+    inline: cards.length > 0 ? TROC.tableauWarning.proposeInline(cards.length) : null,
+    description:
+      cards.length > 1 ? TROC.tableauWarning.proposeMultiple : TROC.tableauWarning.proposeSingle,
+  };
+}
+
+function proposeTradePayload(
+  chosenRequested: ChosenCard | null,
+  offeredCard: ChosenCard | null,
+): { offeredCardId: string; requestedCardId: string; needsWarning: boolean } | null {
+  if (!chosenRequested || !offeredCard) return null;
+  return {
+    offeredCardId: offeredCard.id,
+    requestedCardId: chosenRequested.id,
+    needsWarning: requiresTableauWarning([offeredCard, chosenRequested]),
+  };
 }
 
 /**
@@ -381,13 +442,15 @@ export function ProposeTradeDialog({
   const friendId = friend?.id ?? null;
   const requestedId = requested?.id ?? null;
   const requestedNom = requested?.nom ?? null;
+  const requestedUsedInTableaux = requested?.usedInTableaux ?? false;
 
   const [step, setStep] = useState<Step>(requestedId ? 'offered' : 'requested');
   const [chosenRequested, setChosenRequested] = useState<ChosenCard | null>(() =>
-    carteDemandeeInitiale(requestedId, requestedNom),
+    carteDemandeeInitiale(requestedId, requestedNom, requestedUsedInTableaux),
   );
   const [offeredCardId, setOfferedCardId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [warningOpen, setWarningOpen] = useState(false);
   // Une recherche et un tri par camp : deux listes indépendantes, et l'état
   // repart de zéro à chaque ouverture du dialogue.
   const [friendPicker, setFriendPicker] = useState<TradePickerState>(EMPTY_TRADE_PICKER);
@@ -399,12 +462,13 @@ export function ProposeTradeDialog({
     // changer d'ami pendant que le dialogue est ouvert repart d'un brouillon vide.
     void friendId;
     setStep(requestedId ? 'offered' : 'requested');
-    setChosenRequested(carteDemandeeInitiale(requestedId, requestedNom));
+    setChosenRequested(carteDemandeeInitiale(requestedId, requestedNom, requestedUsedInTableaux));
     setOfferedCardId(null);
     setError(null);
+    setWarningOpen(false);
     setFriendPicker(EMPTY_TRADE_PICKER);
     setOwnPicker(EMPTY_TRADE_PICKER);
-  }, [open, requestedId, requestedNom, friendId]);
+  }, [open, requestedId, requestedNom, requestedUsedInTableaux, friendId]);
 
   const friendCards = useQuery({
     ...friendTradeCardsQueryOptions(friendId ?? ''),
@@ -419,6 +483,7 @@ export function ProposeTradeDialog({
   const mutation = useMutation({
     mutationFn: proposeTrade,
     onSuccess: () => {
+      setWarningOpen(false);
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
       void queryClient.invalidateQueries({ queryKey: tradeOffersQueryKey('sent') });
       void queryClient.invalidateQueries({ queryKey: tradeOffersQueryKey('received') });
@@ -455,6 +520,39 @@ export function ProposeTradeDialog({
   const offeredCard = ownCardsAll.find((card) => card.id === offeredCardId) ?? null;
   const canSubmit = peutSoumettre(chosenRequested, offeredCard, mutation.isPending);
 
+  const warningState = proposeTradeWarningState(chosenRequested, offeredCard);
+
+  function submitProposal(): void {
+    const payload = proposeTradePayload(chosenRequested, offeredCard);
+    if (!payload) return;
+    setError(null);
+    if (payload.needsWarning) {
+      setWarningOpen(true);
+      return;
+    }
+    mutation.mutate({
+      offeredCardId: payload.offeredCardId,
+      requestedCardId: payload.requestedCardId,
+    });
+  }
+
+  function confirmProposal(): void {
+    const payload = proposeTradePayload(chosenRequested, offeredCard);
+    if (payload) {
+      setError(null);
+      mutation.mutate({
+        offeredCardId: payload.offeredCardId,
+        requestedCardId: payload.requestedCardId,
+      });
+    }
+  }
+
+  function onWarningOpenChange(nextOpen: boolean): void {
+    if (nextOpen || mutation.isPending) return;
+    setWarningOpen(false);
+    setError(null);
+  }
+
   // La liste est le seul défileur vertical : elle prend la place restante du
   // corps borné et ne peut pas être rognée par le bas de la feuille, même quand
   // le panneau de filtres est ouvert. Sur bureau elle garde sa hauteur d'origine.
@@ -462,92 +560,109 @@ export function ProposeTradeDialog({
     'flex-1 min-h-[5rem] rounded-[2px] border border-veil bg-cabinet-sunk/30 p-1 md:h-[min(22rem,45vh)] md:flex-none';
 
   return (
-    <Sheet
-      onClose={() => onOpenChange(false)}
-      labelledBy={titleId}
-      motion="rise-mobile"
-      grip
-      containerClassName="fixed inset-0 z-50"
-      panelClassName="fixed inset-x-0 bottom-0 z-50 flex h-[85vh] max-h-[85vh] flex-col overflow-hidden rounded-t-panel border-t border-brass/30 bg-cabinet-raised p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lifted md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:h-auto md:w-[min(44rem,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet md:border"
-      header={(close) => (
-        <div className="flex shrink-0 items-start justify-between gap-4">
-          <h2 id={titleId} className="font-display text-xl text-vellum">
-            {TROC.dialogTitle}
-          </h2>
-          <button type="button" onClick={close} className={outlineButtonClass}>
-            {TROC.close}
-          </button>
-        </div>
-      )}
-    >
-      <form
-        className="mt-3 flex min-h-0 flex-1 flex-col"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!chosenRequested || !offeredCard) return;
-          setError(null);
-          mutation.mutate({
-            offeredCardId: offeredCard.id,
-            requestedCardId: chosenRequested.id,
-          });
-        }}
+    <>
+      <Sheet
+        onClose={() => onOpenChange(false)}
+        labelledBy={titleId}
+        motion="rise-mobile"
+        grip
+        locked={warningOpen}
+        containerClassName="fixed inset-0 z-50"
+        panelClassName="fixed inset-x-0 bottom-0 z-50 flex h-[85vh] max-h-[85vh] flex-col overflow-hidden rounded-t-panel border-t border-brass/30 bg-cabinet-raised p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lifted md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:h-auto md:w-[min(44rem,94vw)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-sheet md:border"
+        header={(close) => (
+          <div className="flex shrink-0 items-start justify-between gap-4">
+            <h2 id={titleId} className="font-display text-xl text-vellum">
+              {TROC.dialogTitle}
+            </h2>
+            <button type="button" onClick={close} className={outlineButtonClass}>
+              {TROC.close}
+            </button>
+          </div>
+        )}
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-          {step === 'requested' && friend ? (
-            <EtapeDemandee
-              friend={friend}
-              picker={friendPicker}
-              onPickerChange={setFriendPicker}
-              cards={visibleFriendCards}
-              total={friendTotal}
-              onChoose={(card) => {
-                setChosenRequested({ id: card.id, nom: card.nom });
-                setOfferedCardId(null);
-                setError(null);
-                setStep('offered');
-              }}
-              isPending={friendCards.isPending}
-              isError={friendCards.isError}
-              error={friendCards.error}
-              onRetry={() => void friendCards.refetch()}
-              listClass={listClass}
-              listKey={`friend-${friendId ?? ''}`}
-            />
-          ) : (
-            <EtapeOfferte
-              chosenRequested={chosenRequested}
-              friend={friend}
-              picker={ownPicker}
-              onPickerChange={setOwnPicker}
-              cards={visibleOwnCards}
-              total={ownCardsAll.length}
-              chosenId={offeredCardId}
-              onChoose={(card) => {
-                setOfferedCardId(card.id);
-                setError(null);
-              }}
-              onChangeRequested={() => {
-                setOfferedCardId(null);
-                setError(null);
-                setStep('requested');
-              }}
-              isPending={collection.isPending}
-              isError={collection.isError}
-              error={collection.error}
-              onRetry={() => void collection.refetch()}
-              listClass={listClass}
-            />
-          )}
-        </div>
+        <form
+          className="mt-3 flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitProposal();
+          }}
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+            {step === 'requested' && friend ? (
+              <EtapeDemandee
+                friend={friend}
+                picker={friendPicker}
+                onPickerChange={setFriendPicker}
+                cards={visibleFriendCards}
+                total={friendTotal}
+                onChoose={(card) => {
+                  setChosenRequested({
+                    id: card.id,
+                    nom: card.nom,
+                    usedInTableaux: card.usedInTableaux === true,
+                  });
+                  setOfferedCardId(null);
+                  setError(null);
+                  setStep('offered');
+                }}
+                isPending={friendCards.isPending}
+                isError={friendCards.isError}
+                error={friendCards.error}
+                onRetry={() => void friendCards.refetch()}
+                listClass={listClass}
+                listKey={`friend-${friendId ?? ''}`}
+              />
+            ) : (
+              <EtapeOfferte
+                chosenRequested={chosenRequested}
+                friend={friend}
+                picker={ownPicker}
+                onPickerChange={setOwnPicker}
+                cards={visibleOwnCards}
+                total={ownCardsAll.length}
+                chosenId={offeredCardId}
+                onChoose={(card) => {
+                  setOfferedCardId(card.id);
+                  setError(null);
+                }}
+                onChangeRequested={() => {
+                  setOfferedCardId(null);
+                  setError(null);
+                  setStep('requested');
+                }}
+                isPending={collection.isPending}
+                isError={collection.isError}
+                error={collection.error}
+                onRetry={() => void collection.refetch()}
+                listClass={listClass}
+              />
+            )}
+          </div>
 
-        <PiedDuDialogue
-          chosenRequested={chosenRequested}
-          offeredCard={offeredCard}
-          error={error}
-          isPending={mutation.isPending}
-          canSubmit={canSubmit}
-        />
-      </form>
-    </Sheet>
+          <PiedDuDialogue
+            chosenRequested={chosenRequested}
+            offeredCard={offeredCard}
+            error={error}
+            tableauWarning={warningState.inline}
+            isPending={mutation.isPending}
+            canSubmit={canSubmit}
+          />
+        </form>
+      </Sheet>
+      <TableauWarningDialog
+        open={warningOpen}
+        title={TROC.tableauWarning.title}
+        description={warningState.description}
+        cards={warningState.cards}
+        cardsLabel={TROC.tableauWarning.cardsLabel(warningState.cards.length)}
+        confirmLabel={TROC.tableauWarning.proposeConfirm}
+        pendingLabel={TROC.tableauWarning.proposePending}
+        cancelLabel={TROC.tableauWarning.cancel}
+        pending={mutation.isPending}
+        error={warningOpen ? error : null}
+        onConfirm={confirmProposal}
+        onOpenChange={onWarningOpenChange}
+      />
+    </>
   );
 }
