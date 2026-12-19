@@ -200,7 +200,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Quatre cartes, un seul territoire',
             paragraphs: [
-              'Un tableau expose une région, un département, une commune et une rue ; une carte n’occupe que l’emplacement de sa catégorie et peut servir dans autant de tableaux que voulu. Les liens région-département, département-commune et commune-rue vérifiés donnent le multiplicateur : 0 lien ×1,0, 1 ×1,5, 2 ×2,5, 3 ×5,0. Le score, somme des quatre cartes multipliée, est figé à chaque écriture.',
+              'Un tableau expose une région, un département, une commune et une rue ; une carte n’occupe que l’emplacement de sa catégorie et peut servir dans autant de tableaux que voulu, sans limite de tableaux ni de soumissions. Les liens région-département, département-commune et commune-rue vérifiés donnent le multiplicateur : 0 lien ×1,0, 1 ×1,5, 2 ×2,5, 3 ×5,0. Le score, somme des quatre cartes multipliée, est figé à chaque écriture.',
             ],
           },
           {
@@ -208,7 +208,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             paragraphs: [
               'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La journée se remet à zéro chaque nuit à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris). La Semaine, du lundi au dimanche, retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE ; elle se remet à zéro le lundi à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris).',
               'Le Thème tire chaque semaine deux types distincts parmi Région, Département et Commune — rues exclues — avec une lettre initiale par type, par exemple « Région en P ou Q · Département en A » ; un tableau participe si chaque type contraint porte une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans exigence de même région. Une seconde lettre est ajoutée quand la première compte trop peu de lieux. Podium : 75 / 45 / 25 écus, 4 / 2 / 1 charges bonus, badges OR / ARGENT / BRONZE ; aucun rattrapage rétroactif.',
-              'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S+1 et revient en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
+              'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S et S+1 et revient en lice en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
             ],
           },
           {
@@ -299,7 +299,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Les tableaux et l’alignement',
             paragraphs: [
-              'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez.',
+              'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez, sans limite de tableaux ni de soumissions.',
               'Le serveur vérifie trois liens géographiques : la région contient le département, le département contient la commune, la rue existe réellement dans la commune.',
               'Chaque lien valide élève le multiplicateur : 0 lien ×1,0 ; 1 lien ×1,5 ; 2 liens ×2,5 ; 3 liens ×5,0. Le score du tableau, somme des quatre cartes multipliée, est figé à chaque écriture.',
             ],
