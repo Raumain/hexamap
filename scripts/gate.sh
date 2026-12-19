@@ -136,14 +136,35 @@ bunx knip
 section_done 'knip'
 
 # ---------------------------------------------------------------------------
-# 6. Semgrep — no-op ici quand la couche a déjà tourné sur l'hôte. Reste
+# 6. Build — construit l'API et la SPA, et vérifie que la génération de
+#    routeTree.gen.ts est stable (même hash sha256 avant et après). Un hash
+#    qui change signale un arbre non régénéré dans le commit. `GATE_BUILD_DONE=1`
+#    saute l'étape quand la CI l'a déjà exécutée avant la gate.
+# ---------------------------------------------------------------------------
+step 'build'
+if [ "${GATE_BUILD_DONE:-0}" = '1' ]; then
+  echo 'déjà exécuté avant l’entrée dans la gate'
+else
+  ROUTETREE_PATH=apps/web/src/routeTree.gen.ts
+  ROUTETREE_BEFORE=$(sha256sum "$ROUTETREE_PATH" | awk '{print $1}')
+  bun run build
+  ROUTETREE_AFTER=$(sha256sum "$ROUTETREE_PATH" | awk '{print $1}')
+  if [ "$ROUTETREE_BEFORE" != "$ROUTETREE_AFTER" ]; then
+    echo "gate: le build a modifié ${ROUTETREE_PATH} (avant ${ROUTETREE_BEFORE}, après ${ROUTETREE_AFTER}) — régénérer et committer l’arbre." >&2
+    exit 1
+  fi
+fi
+section_done 'build'
+
+# ---------------------------------------------------------------------------
+# 7. Semgrep — no-op ici quand la couche a déjà tourné sur l'hôte. Reste
 #    exécutable si la gate est lancée directement dans un conteneur qui possède
 #    le binaire.
 # ---------------------------------------------------------------------------
 semgrep_layer
 
 # ---------------------------------------------------------------------------
-# 7. Base de test — migrée une seule fois, sérialement, avant les specs.
+# 8. Base de test — migrée une seule fois, sérialement, avant les specs.
 # ---------------------------------------------------------------------------
 step 'database'
 if [ -z "${TEST_DATABASE_URL:-}" ]; then
@@ -159,7 +180,7 @@ bun run --cwd packages/db db:prepare
 section_done 'database'
 
 # ---------------------------------------------------------------------------
-# 8. Spécifications. `bun test` nu est invalide ici : il ramasse les specs
+# 9. Spécifications. `bun test` nu est invalide ici : il ramasse les specs
 #    Playwright de packages/e2e. La suite est donc scopée, comme `bun run test`.
 # ---------------------------------------------------------------------------
 step 'tests'
@@ -167,7 +188,7 @@ bun test packages/spec/src --coverage
 section_done 'tests'
 
 # ---------------------------------------------------------------------------
-# 9. Mesure de charge — seule, en dernier : elle mesure des latences et ne
+# 10. Mesure de charge — seule, en dernier : elle mesure des latences et ne
 #    supporte pas la contention des workers parallèles.
 # ---------------------------------------------------------------------------
 step 'perf'
