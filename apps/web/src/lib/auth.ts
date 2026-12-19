@@ -8,7 +8,8 @@ const authClient = createAuthClient({
   plugins: [inferAdditionalFields<typeof auth>(), anonymousClient()],
 });
 
-export const { signIn, signUp, signOut, getSession } = authClient;
+export const { signIn, signUp, signOut, getSession, requestPasswordReset, resetPassword } =
+  authClient;
 
 /** Ouvre une vraie session Better Auth anonyme (P0.5). */
 export function signInAnonymously() {
