@@ -25,8 +25,7 @@ import {
 } from '@hexamap/shared';
 
 // La table vit dans `packages/shared` (module pur) : le web et l'API lisent la
-// même. Ces trois constantes restent ré-exportées pour les appelants existants.
-export { BRAND_DESCRIPTION };
+// même.
 
 const INDEX = 'index, follow';
 const NOINDEX = 'noindex, nofollow';
