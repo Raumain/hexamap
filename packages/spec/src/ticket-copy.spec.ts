@@ -2,10 +2,21 @@ import { describe, expect, it } from 'bun:test';
 import {
   bilanPepiteLabel,
   missedTreasureCellLabel,
+  STATUS_LABELS,
   TICKET,
 } from '../../../apps/web/src/content/tickets';
 
 describe('copy du ticket — aide distances et bilan Pépite', () => {
+  it('nomme la fin du ticket « Terminé » et explique l’abandon des cases non ouvertes', () => {
+    expect(STATUS_LABELS.EXHAUSTED).toBe('Terminé');
+    expect(STATUS_LABELS.EXHAUSTED).not.toContain('Épuisé');
+    expect(TICKET.exhaustedTitle).toBe('Ticket terminé');
+    expect(TICKET.exhaustedTitle).not.toContain('épuisé');
+    expect(TICKET.exhaustedDescription).toContain('rejoignent votre collection');
+    expect(TICKET.exhaustedDescription).toContain('cases non ouvertes');
+    expect(TICKET.exhaustedDescription).toContain('abandonnées');
+  });
+
   it('décrit l’aide de déduction par distances', () => {
     expect(TICKET.distanceHelpTitle).toBe('Repérer la Pépite');
     expect(TICKET.distanceHelpAriaLabel).toBe('Aide pour repérer la Pépite');

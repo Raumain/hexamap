@@ -347,7 +347,7 @@ function PanneauSolde({
   if (!visible) return null;
   return (
     <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
-      <h2 className="font-display text-2xl text-ink">Ce bordereau est soldé.</h2>
+      <h2 className="font-display text-2xl text-ink">{TICKET.exhaustedTitle}</h2>
       <p className="mt-2 text-sm text-ink-soft">{TICKET.exhaustedDescription}</p>
       {bilan ? <p className="mt-3 text-sm font-medium text-ink">{bilan}</p> : null}
       <FormError message={messageErreur(error)} />

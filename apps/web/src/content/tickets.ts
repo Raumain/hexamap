@@ -20,7 +20,7 @@ export function categoryLabelOf(category: DisplayCategory): string {
 
 export const STATUS_LABELS: Record<'ACTIVE' | 'EXHAUSTED' | 'EXPIRED', string> = {
   ACTIVE: 'En cours',
-  EXHAUSTED: 'Épuisé',
+  EXHAUSTED: 'Terminé',
   EXPIRED: 'Expiré',
 };
 
@@ -59,8 +59,9 @@ export const TICKET = {
   emptyTitle: 'Aucun ticket actif.',
   emptyDescription: 'Obtenez un ticket pour commencer à gratter.',
   getTicket: 'Obtenir un ticket',
-  exhaustedTitle: 'Ticket épuisé',
-  exhaustedDescription: 'Les cartes révélées rejoignent votre collection.',
+  exhaustedTitle: 'Ticket terminé',
+  exhaustedDescription:
+    'Les cartes révélées rejoignent votre collection ; les cases non ouvertes sont abandonnées à la fin du ticket.',
   newTicket: 'Ouvrir un nouveau ticket',
   notCurrent: "Ce ticket n'est plus votre ticket actif.",
   goToCurrent: 'Reprendre le ticket actif',
@@ -88,7 +89,7 @@ export const TICKET = {
   missedTreasureBadge: 'Pépite manquée',
 };
 
-/** Bilan de la Pépite affiché à la fin d'un ticket soldé. */
+/** Bilan de la Pépite affiché à la fin d'un ticket terminé. */
 export function bilanPepiteLabel(
   treasureFound: boolean,
   treasureIndex: number | null,
