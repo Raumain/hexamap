@@ -19,13 +19,14 @@ import {
 import {
   type CellKind,
   expireStaleTicket,
-  generateTicket,
   initialRevealCount,
   insertUserCard,
   loadMaskedTicket,
   type MaskedCell,
   parseGrid,
   pasDistance,
+  persistTicket,
+  prepareTicket,
   type ScratchEffect,
   type TicketCell,
 } from '../services/ticket';
@@ -465,9 +466,17 @@ async function createTicketForRegistered(userId: string) {
     throw new HttpError(409, 'TICKET_ALREADY_ACTIVE', 'Un ticket est déjà en cours.');
   }
 
+  // Les lectures référentielles et le tirage complet se font hors transaction :
+  // le verrou de charge du carnet n'englobe plus que la consommation et
+  // l'insertion du ticket.
+  const prepared = await prepareTicket(db, userId);
+
   const { ticketId } = await db.transaction().execute(async (trx) => {
+    // La consommation de charge et l'insertion du ticket restent atomiques :
+    // si l'index unique partiel `tickets_one_active_per_user` lève 23505 en cas
+    // de création concurrente, la transaction annule la charge consommée.
     await consumeCharge(trx, userId);
-    return generateTicket(trx, userId);
+    return persistTicket(trx, userId, prepared);
   });
   return loadMaskedTicket(db, ticketId, userId);
 }

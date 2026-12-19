@@ -5,11 +5,11 @@ import { HttpError } from '../lib/http-error';
 import {
   cardNomKey,
   type DrawnCard,
-  drawCard,
+  type DrawReservation,
   type Executor,
   resolveCardAssets,
-  resolveCardMeta,
   resolveCardNoms,
+  TicketDrawBatch,
   weightedCategory,
   weightedRarity,
 } from './draw';
@@ -647,84 +647,59 @@ async function drawTwins(exec: Executor, treasure: DrawnCard, rng: Rng): Promise
   return twins.slice(0, 2);
 }
 
-interface DrawnTicketCardCells {
-  cells: TicketCell[];
-  kitCells: Set<TicketCell>;
+interface ReservedCardCell {
+  reservation: DrawReservation;
+  kit: boolean;
 }
 
 /** Dix cases CARD, dont le kit garanti une carte par catégorie au premier ticket. */
-async function drawTicketCardCells(
-  exec: Executor,
+async function reserveTicketCardCells(
+  batch: TicketDrawBatch,
   isFirstTicket: boolean,
   rng: Rng,
-): Promise<DrawnTicketCardCells> {
-  const cells: TicketCell[] = [];
-  const kitCells = new Set<TicketCell>();
+): Promise<ReservedCardCell[]> {
+  const reserved: ReservedCardCell[] = [];
   if (isFirstTicket) {
     for (const category of FIRST_TICKET_CATEGORIES) {
-      const drawn = await drawCard(exec, category, undefined, rng);
-      const cell: TicketCell = { kind: 'CARD', card: drawn.card };
-      kitCells.add(cell);
-      cells.push(cell);
+      reserved.push({ reservation: await batch.reserve(category, undefined, rng), kit: true });
     }
   }
   const normalCount = isFirstTicket ? FIRST_TICKET_CARD_CELL_COUNT : NORMAL_CARD_CELL_COUNT;
   for (let i = 0; i < normalCount; i++) {
     const category = weightedCategory(rng, CARD_CATEGORIES);
     const rarity = weightedRarity(rng, CARD_RARITIES);
-    const drawn = await drawCard(exec, category, rarity, rng);
-    cells.push({ kind: 'CARD', card: drawn.card });
+    reserved.push({ reservation: await batch.reserve(category, rarity, rng), kit: false });
   }
-  return { cells, kitCells };
+  return reserved;
 }
 
-/** Pré-révèle les cases CARD choisies et octroie leurs cartes au joueur. */
-async function preRevealCards(
-  exec: Executor,
-  userId: string,
-  ticketId: string,
-  shuffled: TicketCell[],
-  indices: number[],
-  treasureIndex: number,
-  skipRewards: boolean,
-): Promise<void> {
-  for (const cardIndex of indices) {
-    const cell = shuffled[cardIndex];
-    if (cell?.kind !== 'CARD') {
-      throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
-    }
-    const meta = await resolveCardMeta(
-      exec,
-      cell.card.category,
-      cell.card.ref_code,
-      cell.card.rarity,
-    );
-    const cardId = await insertUserCard(exec, userId, cell.card, meta.score, meta.kind, {
-      skipRewards,
-    });
-    await exec
-      .insertInto('ticket_reveals')
-      .values({
-        ticket_id: ticketId,
-        cell_index: cardIndex,
-        card_user_id: cardId,
-        // L'instantané fige la carte : une fonte ne retirera pas l'entrée du jour.
-        card_score: meta.score,
-        card_ref_code: cell.card.ref_code,
-        card_rarity: cell.card.rarity,
-        card_category: cell.card.category,
-        distance: pasDistance(cardIndex, treasureIndex),
-      })
-      .execute();
+function resolvedDrawnCard(reservation: DrawReservation): DrawnCard {
+  if (!reservation.card) {
+    throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
   }
+  return reservation.card;
 }
 
-/**
- * Génère un ticket : 16 cases = 1 Pépite + 2 jumelés + 3 panneaux + 10 routes.
- * Le premier ticket d'un compte enregistré garantit une carte de chaque
- * catégorie dans ses 10 cases CARD, pré-révélées d'emblée ; les autres tickets
- * pré-révèlent gratuitement une seule case CARD.
- */
+/** Entrée de pré-révélation calculée à la préparation, écrite à la persistance. */
+export interface PreparedReveal {
+  cellIndex: number;
+  card: TicketCardRef;
+  score: number;
+  kind: CardKind;
+  distance: number;
+}
+
+/** Ticket tiré et prêt à persister : aucune lecture référentielle sous verrou. */
+export interface PreparedTicket {
+  shuffled: TicketCell[];
+  treasureIndex: number;
+  reveals: PreparedReveal[];
+  seed: string | null;
+  rngVersion: typeof RNG_VERSION | null;
+  expiresAt: Date | null;
+  isGuest: boolean;
+}
+
 export interface GenerateTicketOptions {
   /**
    * RNG déterministe injecté par les specs uniquement. Sans `seed`, aucune seed
@@ -757,11 +732,19 @@ function resolveTicketRng(options: GenerateTicketOptions): {
   return { rng: createRng(seed), seed, rngVersion: RNG_VERSION };
 }
 
-export async function generateTicket(
+/**
+ * Prépare un ticket sans écrire : lectures référentielles et tirages par lots
+ * (hors verrou de charge côté route), grille mélangée et entrées de
+ * pré-révélation. Les cartes fraîchement tirées portent déjà leur score et
+ * `kind: 'BASE'` (région = `editionScore`, département = `editionScore` + bonus
+ * de population, commune/rue = `score_base` sans rénovation), ce qui évite les
+ * SELECT `resolveCardMeta` de pré-révélation sous verrou.
+ */
+export async function prepareTicket(
   exec: Executor,
   userId: string,
   options: GenerateTicketOptions = {},
-): Promise<{ ticketId: string }> {
+): Promise<PreparedTicket> {
   const { rng, seed, rngVersion } = resolveTicketRng(options);
 
   const isGuest = await isGuestAccount(exec, userId);
@@ -776,20 +759,40 @@ export async function generateTicket(
         .executeTakeFirst();
   const isFirstTicket = !isGuest && existingTicket === undefined;
 
+  const batch = new TicketDrawBatch(exec);
+
   const treasureCategory = weightedCategory(rng);
   const treasureRarity = weightedRarity(rng, TREASURE_RARITIES);
-  const treasure = await drawCard(exec, treasureCategory, treasureRarity, rng);
+  const treasureReservation = await batch.reserve(treasureCategory, treasureRarity, rng);
+  const treasure = await batch.resolve(treasureReservation);
 
   const twins = await drawTwins(exec, treasure, rng);
 
-  const renovation = await drawCard(exec, weightedCategory(rng), undefined, rng);
+  // Ordre de consommation du RNG identique à l'ancien chemin : trésor, jumelés,
+  // rénovation, kit éventuel, puis boucle des cartes normales.
+  const renovationReservation = await batch.reserve(weightedCategory(rng), undefined, rng);
+  const reservedCards = await reserveTicketCardCells(batch, isFirstTicket, rng);
+  await batch.flush();
 
-  const { cells: cardCells, kitCells } = await drawTicketCardCells(exec, isFirstTicket, rng);
+  const renovation = resolvedDrawnCard(renovationReservation);
 
   const twinA = twins[0];
   const twinB = twins[1];
   if (!twinA || !twinB) {
     throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
+  }
+
+  const cardCells: TicketCell[] = [];
+  const kitCells = new Set<TicketCell>();
+  const cardMetaByCell = new Map<TicketCell, { score: number; kind: CardKind }>();
+  for (const reserved of reservedCards) {
+    const drawn = resolvedDrawnCard(reserved.reservation);
+    const cell: TicketCell = { kind: 'CARD', card: drawn.card };
+    if (reserved.kit) {
+      kitCells.add(cell);
+    }
+    cardMetaByCell.set(cell, { score: drawn.score, kind: 'BASE' });
+    cardCells.push(cell);
   }
 
   const cells: TicketCell[] = [
@@ -808,6 +811,50 @@ export async function generateTicket(
     throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
   }
 
+  const preRevealIndices = isFirstTicket
+    ? shuffled.flatMap((cell, index) => (kitCells.has(cell) ? [index] : []))
+    : [shuffled.findIndex((c) => c.kind === 'CARD')];
+
+  const reveals: PreparedReveal[] = [];
+  for (const cellIndex of preRevealIndices) {
+    const cell = shuffled[cellIndex];
+    if (cell?.kind !== 'CARD') {
+      throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
+    }
+    const meta = cardMetaByCell.get(cell);
+    if (!meta) {
+      throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
+    }
+    reveals.push({
+      cellIndex,
+      card: cell.card,
+      score: meta.score,
+      kind: meta.kind,
+      distance: pasDistance(cellIndex, treasureIndex),
+    });
+  }
+
+  return {
+    shuffled,
+    treasureIndex,
+    reveals,
+    seed,
+    rngVersion,
+    expiresAt: options.expiresAt ?? null,
+    isGuest,
+  };
+}
+
+/**
+ * Persiste un ticket préparé : ligne `tickets`, pré-révélation des cartes
+ * (mêmes lignes `user_cards`/`ticket_reveals`, `skipRewards` pour un invité),
+ * puis évaluation du Cadastre pour un compte enregistré.
+ */
+export async function persistTicket(
+  exec: Executor,
+  userId: string,
+  prepared: PreparedTicket,
+): Promise<{ ticketId: string }> {
   const ticketId = crypto.randomUUID();
 
   await exec
@@ -816,26 +863,56 @@ export async function generateTicket(
       id: ticketId,
       user_id: userId,
       status: 'ACTIVE',
-      grid: shuffled,
-      treasure_index: treasureIndex,
+      grid: prepared.shuffled,
+      treasure_index: prepared.treasureIndex,
       scrapes_remaining: 4,
       renovation_pending: false,
-      expires_at: options.expiresAt ?? null,
-      seed,
-      rng_version: rngVersion,
+      expires_at: prepared.expiresAt,
+      seed: prepared.seed,
+      rng_version: prepared.rngVersion,
     })
     .execute();
 
-  const preRevealIndices = isFirstTicket
-    ? shuffled.flatMap((cell, index) => (kitCells.has(cell) ? [index] : []))
-    : [shuffled.findIndex((c) => c.kind === 'CARD')];
-  await preRevealCards(exec, userId, ticketId, shuffled, preRevealIndices, treasureIndex, isGuest);
+  for (const reveal of prepared.reveals) {
+    const cardId = await insertUserCard(exec, userId, reveal.card, reveal.score, reveal.kind, {
+      skipRewards: prepared.isGuest,
+    });
+    await exec
+      .insertInto('ticket_reveals')
+      .values({
+        ticket_id: ticketId,
+        cell_index: reveal.cellIndex,
+        card_user_id: cardId,
+        // L'instantané fige la carte : une fonte ne retirera pas l'entrée du jour.
+        card_score: reveal.score,
+        card_ref_code: reveal.card.ref_code,
+        card_rarity: reveal.card.rarity,
+        card_category: reveal.card.category,
+        distance: reveal.distance,
+      })
+      .execute();
+  }
 
   // Le ticket offre une carte dès sa création : le Cadastre s'évalue ici aussi,
   // dans la transaction d'achat du ticket. Un invité ne reçoit aucun secret.
-  if (!isGuest) {
+  if (!prepared.isGuest) {
     await evaluateCadastre(exec, userId);
   }
 
   return { ticketId };
+}
+
+/**
+ * Génère un ticket : 16 cases = 1 Pépite + 2 jumelés + 3 panneaux + 10 routes.
+ * Le premier ticket d'un compte enregistré garantit une carte de chaque
+ * catégorie dans ses 10 cases CARD, pré-révélées d'emblée ; les autres tickets
+ * pré-révèlent gratuitement une seule case CARD.
+ */
+export async function generateTicket(
+  exec: Executor,
+  userId: string,
+  options: GenerateTicketOptions = {},
+): Promise<{ ticketId: string }> {
+  const prepared = await prepareTicket(exec, userId, options);
+  return persistTicket(exec, userId, prepared);
 }
