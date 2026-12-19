@@ -1,12 +1,63 @@
 import type { DisplayCategory, Rarity } from '@hexamap/shared';
-import { memo } from 'react';
-import type { CardBadgeProp, CardSource } from './cards/card-shell';
+import { lazy, memo, Suspense } from 'react';
+import { type CardBadgeProp, type CardSource, cardShellProps } from './cards/card-shell';
 import { CommuneCard } from './cards/commune-card';
 import { DepartementCard } from './cards/departement-card';
 import { DetailedPlate } from './cards/detailed-plate';
-import { MonumentCard } from './cards/monument-card';
 import { RegionCard } from './cards/region-card';
 import { RueCard } from './cards/rue-card';
+import { LazyErrorBoundary } from './lazy-error-boundary';
+
+/**
+ * La planche Monument (et ses illustrations) vit dans un chunk à part : aucune
+ * route géographique ne le télécharge tant qu'une carte monument n'est rendue.
+ */
+const MonumentCard = lazy(() =>
+  import('./cards/monument-card').then((module) => ({ default: module.MonumentCard })),
+);
+
+/**
+ * Repli dimensionné comme la planche réelle (même carton, même ratio ou même
+ * hauteur minimale) : le chargement du chunk ou son échec réseau ne produit ni
+ * flash blanc ni saut de mise en page.
+ */
+function MonumentCardFallback({
+  locked,
+  decorative,
+  detailed,
+  className,
+  source,
+  state,
+}: {
+  locked: boolean;
+  decorative: boolean;
+  detailed: boolean;
+  className?: string;
+  source?: CardSource;
+  state: 'loading' | 'error';
+}) {
+  const shell = cardShellProps({
+    monument: true,
+    locked,
+    decorative,
+    ratio: detailed ? 'plate' : 'card',
+    className,
+    source,
+  });
+  return (
+    <article
+      {...shell}
+      aria-busy={state === 'loading' ? true : undefined}
+      data-monument-card-state={state}
+    >
+      <div className="monument-plate plate-field relative h-full w-full overflow-hidden rounded-[1px] bg-cabinet-sunk">
+        {state === 'error' ? (
+          <span className="sr-only">Illustration du monument indisponible.</span>
+        ) : null}
+      </div>
+    </article>
+  );
+}
 
 export interface CardProps {
   type: DisplayCategory;
@@ -69,27 +120,36 @@ function CardBase({
   // passe jamais par le Cartel vélin (`DetailedPlate`). Le code exact du
   // monument (`refCode`) choisit son illustration SVG.
   if (type === 'MONUMENT') {
+    const detailed = variant === 'detailed';
+    const fallbackProps = { locked, decorative, detailed, className, source };
     return (
-      <MonumentCard
-        name={name}
-        refCode={refCode}
-        codeDepartement={codeDepartement}
-        codeRegion={codeRegion}
-        description={description}
-        edition={edition}
-        owned={owned}
-        departementName={departementName}
-        regionName={regionName}
-        imageUrl={imageUrl}
-        credit={imageCredit}
-        locked={locked}
-        dayUnlocked={dayUnlocked}
-        decorative={decorative}
-        detailed={variant === 'detailed'}
-        className={className}
-        source={source}
-        badge={badge}
-      />
+      <LazyErrorBoundary
+        key={`${refCode ?? name}:${variant}`}
+        fallback={<MonumentCardFallback {...fallbackProps} state="error" />}
+      >
+        <Suspense fallback={<MonumentCardFallback {...fallbackProps} state="loading" />}>
+          <MonumentCard
+            name={name}
+            refCode={refCode}
+            codeDepartement={codeDepartement}
+            codeRegion={codeRegion}
+            description={description}
+            edition={edition}
+            owned={owned}
+            departementName={departementName}
+            regionName={regionName}
+            imageUrl={imageUrl}
+            credit={imageCredit}
+            locked={locked}
+            dayUnlocked={dayUnlocked}
+            decorative={decorative}
+            detailed={detailed}
+            className={className}
+            source={source}
+            badge={badge}
+          />
+        </Suspense>
+      </LazyErrorBoundary>
     );
   }
 
