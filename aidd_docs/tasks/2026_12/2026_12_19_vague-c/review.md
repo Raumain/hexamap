@@ -155,3 +155,59 @@
 ### Findings
 
 - `apps/api/src/services/guest-discovery.ts:337` (appelé depuis `apps/api/src/routes/guest.ts:159`, et branche `Transaction` de `apps/api/src/services/melt.ts:336`) : l'invalidation `invalidatePlayerSeoCache()` est faite à l'intérieur de la transaction appelante, avant son commit ; une résolution concurrente entre l'invalidation et le commit peut relire l'état pré-commit et recacher l'ancien propriétaire 10 min → invalider après le retour de `transaction().execute(...)` dans `guest.ts`, et retirer/déplacer l'invalidation de la branche externe de `meltDuplicates` chez l'appelant — 🟢 minor, concurrence
+
+## Round 5 · r-7a2c
+
+- Date: 2026-12-19
+- By: Raumain
+- Diff: `44a559b...c8fa309`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 10/16 met, 0 unmet, 1 unverified at runtime, 5 out of the diff
+
+### Criteria
+
+- [x] C24 — décision A : son unifié `hexamap.sound` (migration des 2 clés), réglage ticket/`/decouverte`/compte, grattage + révélation, repli haptique visuel sous mouvement réduit — `packages/shared/src/reveal.ts:12-51`, `apps/web/src/lib/preferences.ts:42-77`, `apps/web/src/lib/scratch-cell-state.ts:70-77`, `apps/web/src/components/scratch-cell.tsx:509-522,712`, tests `sound-preference*.spec.ts`, `scratch-cell-recovery*.dom.spec.ts`
+- [x] C25 — décision A : grille 8/16 assumée, fin « Terminé » explicite, copies prérendues nuancées, aucune fuite de grille — `apps/web/src/content/tickets.ts:23,55-57`, `content/home.ts:60,64`, `content/regles.ts:24`, `packages/shared/src/seo-body.ts:179,276`, tests `ticket-copy.spec.ts`, `seo-body.spec.ts:128`
+- [x] C26 — fonctionnement actuel conservé : cartes multi-tableaux sans plafond, couronne inéligible S/S+1 puis retour S+2, copies alignées — `packages/shared/src/palmares.ts:135-172`, `apps/api/src/services/palmares.ts:254-306`, `apps/web/src/content/home.ts:122,158`, `content/regles.ts:53`, `content/tableau.ts:14,137`, tests `palmares-competitif.spec.ts:457-585`
+- [x] C27 — décision A : fiche RUE enrichie d'un échantillon borné de 6 communes (département/région), UI avec liens Atlas/Cadastre, `nbCommunes` non tronqué — `apps/api/src/services/card-detail.ts:5-26,49-50,121-155`, `apps/web/src/routes/card.$cardId.tsx:653-745`, test `cards.spec.ts:397-466`
+- [x] C28 — décision A : vitrines anonymes prérendues par joueur, `profile_public` respectée, sitemap filtré, caches bornés/invalidés — `apps/web/src/routes/players.$playerId.tsx:35-72`, `packages/shared/src/seo-body.ts:699-860`, `apps/api/src/lib/seo-body.ts:224-330`, `apps/api/src/routes/seo.ts:88-146`, tests `seo-body.spec.ts:996-1090`, `seo.spec.ts`
+- [x] C29 — décision A : `/index.html` 301, 404 strict routes inconnues/codes géo invalides/archives invalides/ids joueur malformés, 200 SPA routes clientes valides (dont mot de passe), archives prérendues — `apps/api/src/static.ts:305-352,603-615`, `packages/shared/src/client-routes.ts:12-76`, `packages/spec/src/static.spec.ts`, `client-routes-parity.spec.ts`
+- [x] C30 — sans décision : JSON-LD statique retiré, graphe unique (`Organization` complète, un seul `WebSite`), `BreadcrumbList` géo/archives, `CollectionPage`/`ItemList` — `apps/api/src/lib/seo-html.ts:25-36,137,155-226,275-296`, `apps/web/index.html:24-28`, tests `static.spec.ts:393-536`, `seo.spec.ts:280-536`
+- [x] C31 — décision A : OG dynamiques par entité (ETag/304, cache privé/no-store), page publique partageable, URL partagée unique, invalidation post-commit sur profil/suppression/mutations de cartes (dont réclamation invité et fonte) — `apps/api/src/routes/og.ts:14-25,48-104,132-162`, `apps/api/src/services/og-image.ts:416-460`, `apps/api/src/routes/share.ts:77-95`, `apps/api/src/routes/guest.ts:160-163`, `apps/api/src/services/melt.ts:328-337`, tests `og-share.spec.ts`, `share-cache.spec.ts`, `og-geo-cache.spec.ts`, `og-not-found-cache.spec.ts`, `share-card-invalidation.spec.ts`, `seo-cache-race.spec.ts`, `seo-share-client.dom.spec.ts`
+- Unverified at runtime: C32 — contrastes ≥ 4,5:1, plancher typo 11 px, cibles ≥ 44 px et Édition accessible couverts statiquement (`apps/web/src/styles.css`, `components/revealed-cell.tsx:54-140`, `packages/spec/src/accessibilite.spec.ts:75-216`, `accessibilite.dom.spec.ts:104-121`) ; seul l'audit visuel 375 px / lecteur d'écran réel n'est pas exécuté/enregistré
+- [x] C33 — sans décision : tirage par lots avec ordre global v1 préservé, index `(rarete, code_insee|id)`, charge hors transaction longue, concurrence 201/409, mesure avant/après documentée — `apps/api/src/services/draw.ts:107-340`, `apps/api/src/services/ticket.ts:657-783`, `packages/db/migrations/0048_ticket_batch_index.ts`, tests `tickets.spec.ts:1628-2035`, `ticket-first-kit.spec.ts:217-299`
+- [x] C34 — décision A Resend : outbox ignorée en production, variables validées/docs, parcours mot de passe oublié/réinitialisation avec rejets gérés, gardes 503 nommés (dont `/change-email`, `/send-verification-email`) — `apps/api/src/lib/mailer.ts:9-84,128-168`, `apps/api/src/auth.ts:79-150`, `apps/api/src/env.ts:7-17,99-102`, `.env.example:66-78`, `docker-compose.prod.yml:107-111`, tests `password-reset.spec.ts`, `password-reset-ui.dom.spec.ts`, `mail-production.spec.ts`, `auth.spec.ts`
+- Out of the diff: Outillage temporaire — scripts/agents/vague-c (5 criteria)
+
+### Findings
+
+- Aucun finding.
+
+## Round 6 · r-1e6b
+
+- Date: 2026-12-19
+- By: Raumain
+- Diff: `44a559b...5581756`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 10/16 met, 0 unmet, 1 unverified at runtime, 5 out of the diff
+
+### Criteria
+
+- [x] C24 — son unifié `hexamap.sound` (migration des 2 clés), réglage ticket/`/decouverte`/compte, grattage + révélation, repli visuel haptique sous mouvement réduit — `apps/web/src/lib/preferences.ts:44-80`, `apps/web/src/lib/sound-preference.ts:20-55`, `apps/web/src/components/scratch-cell.tsx:509-522`, tests `sound-preference*.spec.ts`, `scratch-cell-recovery*.dom.spec.ts`
+- [x] C25 — grille 8/16 assumée, fin « Terminé » explicite, copies prérendues nuancées, pas de fuite de grille — `apps/web/src/content/tickets.ts:23,55-57`, `content/home.ts:60,64`, `packages/shared/src/seo-body.ts:179,276`, tests `ticket-copy.spec.ts`, `seo-body.spec.ts:128-149`
+- [x] C26 — fonctionnement actuel conservé (cartes multi-tableaux sans plafond, inéligibilité S/S+1 puis S+2), copies alignées — `packages/shared/src/palmares.ts:135-172`, `apps/api/src/services/palmares.ts:254-306`, `apps/web/src/content/home.ts:122,158`, `content/regles.ts:53`, tests `palmares-competitif.spec.ts:457-585`
+- [x] C27 — fiche RUE enrichie d'un échantillon borné de 6 communes (département/région), UI avec liens, `nbCommunes` non tronqué — `apps/api/src/services/card-detail.ts:5-26,49-50,121-155`, `apps/web/src/routes/card.$cardId.tsx:653-745`, test `cards.spec.ts:397-466`
+- [x] C28 — vitrines anonymes prérendues par joueur, `profile_public` respectée, sitemap filtré, caches invalidés — `apps/web/src/routes/players.$playerId.tsx:35-72`, `packages/shared/src/seo-body.ts:699-860`, `apps/api/src/lib/seo-body.ts:224-330`, `apps/api/src/routes/seo.ts:88-146`, tests `seo-body.spec.ts:996-1090`, `seo.spec.ts`
+- [x] C29 — `/index.html` 301, 404 strict routes inconnues/codes géo invalides/archives invalides/ids joueur malformés, 200 SPA routes clientes valides, archives prérendues — `apps/api/src/static.ts:305-352,603-615`, `packages/shared/src/client-routes.ts:12-76`, tests `static.spec.ts`, `client-routes-parity.spec.ts`, `seo-body.spec.ts:1086-1212`
+- [x] C30 — JSON-LD statique retiré, graphe unique (`Organization` complète, un seul `WebSite`), `BreadcrumbList` géo/archives, `CollectionPage`/`ItemList` — `apps/api/src/lib/seo-html.ts:25-36,137,155-226,275-296`, tests `static.spec.ts:393-536`, `seo.spec.ts:280-536`
+- [x] C31 — OG dynamiques par entité (ETag/304, cache privé/no-store), page publique partageable, URL partagée unique, invalidation post-commit sur profil/suppression/mutations de cartes — `apps/api/src/routes/og.ts:14-25,48-104,132-162`, `apps/api/src/services/og-image.ts:416-460`, `apps/api/src/routes/share.ts:77-95`, `apps/api/src/lib/seo-body.ts:103-131`, tests `og-share.spec.ts`, `share-cache.spec.ts`, `og-geo-cache.spec.ts`, `og-not-found-cache.spec.ts`, `share-card-invalidation.spec.ts`, `seo-cache-race.spec.ts`, `seo-share-client.dom.spec.ts`
+- Unverified at runtime: C32 — contrastes ≥ 4,5:1, plancher typo 11 px, cibles ≥ 44 px et Édition accessible couverts statiquement (`apps/web/src/styles.css`, `components/revealed-cell.tsx:54-140`, `packages/spec/src/accessibilite.spec.ts:75-216`, `accessibilite.dom.spec.ts:104-121`) ; seul l'audit visuel 375 px / lecteur d'écran réel n'est pas exécuté/enregistré — un run navigateur montrerait lisibilité et absence de débordement réelles
+- [x] C33 — tirage par lots avec ordre global v1 préservé, index `(rarete, code_insee|id)`, charge hors transaction longue, concurrence 201/409, mesure avant/après documentée — `apps/api/src/services/draw.ts:107-340`, `apps/api/src/services/ticket.ts:657-783`, `packages/db/migrations/0048_ticket_batch_index.ts`, tests `tickets.spec.ts:1628-2035`, `ticket-first-kit.spec.ts:217-299`
+- [x] C34 — transport Resend + outbox ignorée en production, variables validées/docs, parcours mot de passe oublié/réinitialisation, gardes 503 nommés — `apps/api/src/lib/mailer.ts:9-84,128-168`, `apps/api/src/auth.ts:79-150`, `apps/api/src/env.ts:7-17,99-102`, `.env.example:66-78`, `docker-compose.prod.yml:107-111`, tests `password-reset.spec.ts`, `password-reset-ui.dom.spec.ts`, `mail-production.spec.ts`, `auth.spec.ts`
+- Out of the diff: Outillage temporaire — scripts/agents/vague-c (5 criteria)
+
+### Findings
+
+- Aucun finding. (Le delta `c8fa309..5581756` ne corrige que le mock de test `packages/spec/src/share-cache.spec.ts`, sans impact fonctionnel.)
