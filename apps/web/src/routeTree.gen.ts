@@ -51,6 +51,7 @@ import { Route as RegionsCodeRouteImport } from './routes/regions_.$code'
 import { Route as TicketsTicketIdRouteImport } from './routes/tickets.$ticketId'
 import { Route as ArchivesPalmaresLabelRouteImport } from './routes/archives.palmares_.$label'
 import { Route as DictionnaireCategoryRefCodeRouteImport } from './routes/dictionnaire_.$category.$refCode'
+import { Route as PartageCarteCardIdRouteImport } from './routes/partage.carte.$cardId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -263,6 +264,11 @@ const DictionnaireCategoryRefCodeRoute =
     path: '/dictionnaire/$category/$refCode',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PartageCarteCardIdRoute = PartageCarteCardIdRouteImport.update({
+  id: '/partage/carte/$cardId',
+  path: '/partage/carte/$cardId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -307,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/market/': typeof MarketIndexRoute
   '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
   '/dictionnaire/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
+  '/partage/carte/$cardId': typeof PartageCarteCardIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -351,6 +358,7 @@ export interface FileRoutesByTo {
   '/market': typeof MarketIndexRoute
   '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
   '/dictionnaire/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
+  '/partage/carte/$cardId': typeof PartageCarteCardIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -396,6 +404,7 @@ export interface FileRoutesById {
   '/market/': typeof MarketIndexRoute
   '/archives/palmares_/$label': typeof ArchivesPalmaresLabelRoute
   '/dictionnaire_/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
+  '/partage/carte/$cardId': typeof PartageCarteCardIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -442,6 +451,7 @@ export interface FileRouteTypes {
     | '/market/'
     | '/archives/palmares/$label'
     | '/dictionnaire/$category/$refCode'
+    | '/partage/carte/$cardId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -486,6 +496,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/archives/palmares/$label'
     | '/dictionnaire/$category/$refCode'
+    | '/partage/carte/$cardId'
   id:
     | '__root__'
     | '/'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/market/'
     | '/archives/palmares_/$label'
     | '/dictionnaire_/$category/$refCode'
+    | '/partage/carte/$cardId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -575,6 +587,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   ArchivesPalmaresLabelRoute: typeof ArchivesPalmaresLabelRoute
   DictionnaireCategoryRefCodeRoute: typeof DictionnaireCategoryRefCodeRoute
+  PartageCarteCardIdRoute: typeof PartageCarteCardIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -873,6 +886,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DictionnaireCategoryRefCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partage/carte/$cardId': {
+      id: '/partage/carte/$cardId'
+      path: '/partage/carte/$cardId'
+      fullPath: '/partage/carte/$cardId'
+      preLoaderRoute: typeof PartageCarteCardIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -919,6 +939,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   ArchivesPalmaresLabelRoute: ArchivesPalmaresLabelRoute,
   DictionnaireCategoryRefCodeRoute: DictionnaireCategoryRefCodeRoute,
+  PartageCarteCardIdRoute: PartageCarteCardIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

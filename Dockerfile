@@ -52,11 +52,18 @@ RUN bun run --cwd apps/web build
 RUN bun build packages/db/src/migrate.ts --outdir apps/api/dist-db --target bun
 # Outil d'opérateur embarqué : rattrapage des scores de rénovation (jamais au démarrage).
 RUN bun build apps/api/src/scripts/backfill-renovation.ts --outdir apps/api/dist-db --target bun
+# Le bundle de sharp garde des `require()` dynamiques vers les modules natifs
+# `@img/sharp-linux-*` et `@img/sharp-libvips-linux-*` : on isole les binaires
+# résolus (glibc, produits par `deps`) pour les copier dans l'image finale.
+RUN mkdir -p /app/prod-node-modules \
+  && cp -RL /app/node_modules/.bun/node_modules/@img /app/prod-node-modules/@img
 
 # --------------------------------------------------------------------------
 # Production : un seul conteneur, à la fois API et serveur de la SPA.
+# Base glibc (`oven/bun:1`) et non Alpine : les binaires précompilés de sharp
+# installés au stade `deps` sont liés à glibc (les variantes musl diffèrent).
 # --------------------------------------------------------------------------
-FROM oven/bun:alpine AS prod
+FROM oven/bun:1 AS prod
 WORKDIR /app
 
 # `SERVE_WEB` active le service des fichiers statiques ; `WEB_DIST_DIR` pointe
@@ -66,10 +73,14 @@ ENV NODE_ENV=production \
     WEB_DIST_DIR=/app/public \
     SERVE_WEB=true
 
-# L'application est bundlée : ni node_modules ni sources ne sont nécessaires.
+# L'application est bundlée : seuls les binaires natifs de sharp restent
+# nécessaires dans `node_modules` (les polices TTF, elles, sont copiées plus bas).
 COPY --from=build --chown=bun:bun /app/apps/api/dist/index.js ./dist/index.js
 COPY --from=build --chown=bun:bun /app/apps/api/dist-db/migrate.js ./db-migrate.js
 COPY --from=build --chown=bun:bun /app/apps/api/dist-db/backfill-renovation.js ./backfill-renovation.js
+COPY --from=build --chown=bun:bun /app/prod-node-modules ./node_modules
+# Polices TTF lues au runtime par le rendu Open Graph (`opentype.js`).
+COPY --from=build --chown=bun:bun /app/apps/api/assets ./assets
 # Sortie Vite : servie par l'API sous `/`.
 COPY --from=build --chown=bun:bun /app/apps/web/dist ./public
 COPY --chown=bun:bun scripts/prod-entrypoint.sh ./prod-entrypoint.sh

@@ -1,4 +1,4 @@
-import { geoStatsSentence, RARITY_LABELS } from '@hexamap/shared';
+import { departementOgImagePath, geoStatsSentence, RARITY_LABELS } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSeoHead } from '../components/seo-head';
@@ -23,6 +23,8 @@ function DepartementPage() {
           description: `${data.nom} — les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes du département classées par rareté, et ses départements voisins.`,
           path: `/departements/${code}`,
           origin: currentOrigin(),
+          ogImage: departementOgImagePath(code),
+          ogImageAlt: `Le département ${data.nom} sur Hexamap`,
         }),
   );
 

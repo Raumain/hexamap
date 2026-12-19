@@ -7,6 +7,12 @@ import { referralShareUrl } from '../lib/referral';
 interface CardShareButtonProps {
   card: CardShareCard;
   /**
+   * Chemin canonique de la page partageable de la carte (`/partage/carte/:id`).
+   * Quand il est fourni, il remplace le lien de parrainage : l'URL partagée est
+   * `${origin}${sharePath}`.
+   */
+  sharePath?: string;
+  /**
    * Reçoit le message d'une issue qui mérite d'être annoncée. L'annonce est
    * rendue par la route, en pleine largeur sous l'en-tête : dans la colonne de
    * droite elle élargissait un `shrink-0` et chevauchait le nom de la salle à
@@ -22,7 +28,7 @@ interface CardShareButtonProps {
  * L'état React ne sert qu'à la commande grossière — occupé — jamais au dessin :
  * l'image est composée au canvas par `lib/card-share.ts`.
  */
-export function CardShareButton({ card, onStatus }: CardShareButtonProps) {
+export function CardShareButton({ card, sharePath, onStatus }: CardShareButtonProps) {
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
 
@@ -33,8 +39,12 @@ export function CardShareButton({ card, onStatus }: CardShareButtonProps) {
     onStatus?.('');
     // Le lien se résout au clic, jamais au montage : la page d'une carte ne
     // crée pas de code de parrainage pour chaque visite. Un échec de la route
-    // rend l'origine nue, sans annonce ni blocage.
-    const url = await referralShareUrl(queryClient, window.location.origin);
+    // rend l'origine nue, sans annonce ni blocage. Quand la page partageable
+    // d'une carte est connue, c'est elle le lien canonique.
+    const url =
+      sharePath === undefined
+        ? await referralShareUrl(queryClient, window.location.origin)
+        : `${window.location.origin}${sharePath}`;
     const outcome = await shareCardImage(card, url);
     setBusy(false);
 

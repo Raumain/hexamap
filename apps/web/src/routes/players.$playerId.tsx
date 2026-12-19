@@ -56,7 +56,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
   // une vitrine introuvable ou privée répond `404` côté API (§2.9) : le
   // document ne s'indexe pas et ne désigne aucune originale, dans le même
   // vocabulaire que `RouteSeoHead` pour un chemin inconnu.
-  const showcaseMeta = pseudo === null ? null : playerShowcaseMeta(pseudo);
+  const showcaseMeta = pseudo === null ? null : playerShowcaseMeta(pseudo, playerId);
   useSeoHead(
     profileQuery.isError
       ? noindexHead({ title: 'La Vitrine — Hexamap' })
@@ -67,6 +67,8 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
             description: showcaseMeta.description,
             path: `/players/${playerId}`,
             origin: currentOrigin(),
+            ogImage: showcaseMeta.ogImage,
+            ogImageAlt: showcaseMeta.ogImageAlt,
           }),
   );
 

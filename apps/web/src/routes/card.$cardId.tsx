@@ -194,6 +194,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
                   blasonUrl: card.blasonUrl,
                   ownerPseudo: card.owner.pseudo,
                 }}
+                sharePath={`/partage/carte/${card.id}`}
                 onStatus={setShareNotice}
               />
             )}

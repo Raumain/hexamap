@@ -27,7 +27,7 @@ import {
   sortShareRegions,
 } from '../lib/atlas-share';
 import { referralQueryOptions } from '../lib/referral';
-import { copyShareText, downloadImage, shareImage } from '../lib/share';
+import { copyShareText, downloadImage, shareImage, shareTextWithUrl } from '../lib/share';
 import { outlineButtonClass, primaryButtonClass } from './ui/button-classes';
 import { Sheet } from './ui/sheet';
 
@@ -127,7 +127,7 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
     const text = shareInvitation(shareData.pseudo, shareData.counts, shareUrl);
 
     setAnnouncement(null);
-    const outcome = await shareImage(file, text, SHARE_KIND_LABELS[kind]);
+    const outcome = await shareImage(file, text, SHARE_KIND_LABELS[kind], shareUrl);
     if (outcome === 'shared') {
       trackAtlasShare(kind, true);
       return;
@@ -135,7 +135,7 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
     // Une annulation est un geste du joueur : elle n'est pas un partage.
     if (outcome === 'cancelled') return;
 
-    const copied = await copyShareText(text);
+    const copied = await copyShareText(shareTextWithUrl(text, shareUrl));
     downloadImage(blob, shareFileName(kind));
     trackAtlasShare(kind, false);
     setAnnouncement(copied ? ATLAS_SHARE.statusDownloadedCopied : ATLAS_SHARE.statusDownloaded);

@@ -14,14 +14,20 @@ import {
   renderSeoBody,
   type SeoBodyModel,
   type SeoPageMeta,
+  SHARE_CARD_PATH_PREFIX,
   seoPageForPath,
+  shareCardMeta,
+  shareCardSeoBody,
+  shareCardUnavailableMeta,
   staticSeoBody,
 } from '@hexamap/shared';
 import { db } from '../db';
 import { loadChronique } from '../services/chronique';
 import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { resetGeoSeoCache } from '../services/geo-seo';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
 import { loadPlayerProfile } from '../services/profile';
+import { loadSharedCard, validateShareCardId } from '../services/share-card';
 import { HttpError } from './http-error';
 import type { SeoCollectionItem } from './seo-html';
 
@@ -73,15 +79,45 @@ interface CachedPlayerPage {
 
 const playerCache = new Map<string, CachedPlayerPage>();
 
+// Les pages partageables de cartes portent un identifiant opaque : même cache
+// borné et daté que les vitrines, vidé par `resetSeoBodyCache`.
+const SHARE_CARD_PATH = /^\/partage\/carte\/([^/]+)$/;
+const SHARE_CARD_CACHE_TTL_MS = 10 * 60 * 1000;
+const SHARE_CARD_CACHE_MAX_ENTRIES = 500;
+const SHARE_SCORE_FORMAT = new Intl.NumberFormat('fr-FR');
+
+interface SharedCardSeoFound {
+  kind: 'found';
+  page: SeoPageMeta;
+  bodyHtml: string;
+}
+
+type SharedCardCacheResult = SharedCardSeoFound | { kind: 'not-found' };
+
+interface CachedShareCardPage {
+  at: number;
+  result: SharedCardCacheResult;
+}
+
+const shareCardCache = new Map<string, CachedShareCardPage>();
+
 /** Vide le cache : au déploiement, et dans les specs qui sèment le référentiel. */
 export function resetSeoBodyCache(): void {
   cache.clear();
   playerCache.clear();
+  shareCardCache.clear();
+  resetGeoSeoCache();
 }
 
-/** Vide le cache des vitrines : une visibilité, une bio, un titre ou un pseudo a changé. */
+/**
+ * Vide le cache des vitrines : une visibilité, une bio, un titre ou un pseudo
+ * a changé. Les pages partagées exposent le pseudo conditionné à cette même
+ * visibilité : elles sont vidées avec les vitrines pour ne jamais servir un
+ * pseudo devenu privé pendant la durée du cache.
+ */
 export function invalidatePlayerSeoCache(): void {
   playerCache.clear();
+  shareCardCache.clear();
 }
 
 function readCache(pathname: string): string | undefined {
@@ -239,7 +275,7 @@ async function resolvePlayerEntry(pathname: string): Promise<CachedPlayerPage | 
 
     const entry: CachedPlayerPage = {
       at: Date.now(),
-      page: playerShowcaseMeta(profile.displayName),
+      page: playerShowcaseMeta(profile.displayName, profile.id),
       bodyHtml: renderSeoBody(playerShowcaseSeoBody(profile)),
     };
     writePlayerCache(pathname, entry);
@@ -259,6 +295,98 @@ export async function resolvePlayerSeoPage(pathname: string): Promise<SeoPageMet
   if (!isPlayerPath(pathname)) return null;
   const entry = await resolvePlayerEntry(pathname);
   return entry === null ? playerUnavailableMeta() : entry.page;
+}
+
+function readShareCardCache(pathname: string): CachedShareCardPage | undefined {
+  const entry = shareCardCache.get(pathname);
+  if (entry === undefined) return undefined;
+  if (Date.now() - entry.at >= SHARE_CARD_CACHE_TTL_MS) {
+    shareCardCache.delete(pathname);
+    return undefined;
+  }
+  return entry;
+}
+
+function writeShareCardCache(pathname: string, entry: CachedShareCardPage): void {
+  if (shareCardCache.size >= SHARE_CARD_CACHE_MAX_ENTRIES && !shareCardCache.has(pathname)) {
+    const oldest = shareCardCache.keys().next();
+    if (!oldest.done) shareCardCache.delete(oldest.value);
+  }
+  shareCardCache.set(pathname, entry);
+}
+
+/** Décode le segment d'identifiant ; toute forme invalide ne touche pas la base. */
+function decodeShareCardId(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
+export type ShareCardSeoResolution =
+  | { kind: 'not-share' }
+  | SharedCardSeoFound
+  | { kind: 'not-found' }
+  | { kind: 'unavailable' };
+
+/**
+ * Résout la page partageable d'une carte gagnée. Un identifiant qui n'est pas
+ * un UUID strict ou une carte absente rend `not-found` sans lire la base au-delà
+ * de la validation ; une panne SQL rend `unavailable` sans jamais répondre 500.
+ */
+export async function resolveShareCardSeo(pathname: string): Promise<ShareCardSeoResolution> {
+  if (!pathname.startsWith(SHARE_CARD_PATH_PREFIX)) return { kind: 'not-share' };
+  const match = SHARE_CARD_PATH.exec(pathname);
+  if (match === null) return { kind: 'not-found' };
+  const id = decodeShareCardId(match[1] ?? '');
+  if (id === null || !validateShareCardId(id)) return { kind: 'not-found' };
+
+  const cached = readShareCardCache(pathname);
+  if (cached !== undefined) return cached.result;
+
+  try {
+    const card = await loadSharedCard(db, id);
+    if (card === null) {
+      const result: SharedCardCacheResult = { kind: 'not-found' };
+      writeShareCardCache(pathname, { at: Date.now(), result });
+      return result;
+    }
+
+    const page = shareCardMeta({
+      cardId: card.id,
+      nom: card.nom,
+      categoryLabel: card.categoryLabel,
+      rarityLabel: card.rarityLabel,
+      score: card.score,
+      pseudo: card.ownerPseudo,
+    });
+    const bodyHtml = renderSeoBody(
+      shareCardSeoBody({
+        nom: card.nom,
+        categoryLabel: card.categoryLabel,
+        rarityLabel: card.rarityLabel,
+        scoreLabel: card.score === null ? null : `${SHARE_SCORE_FORMAT.format(card.score)} pts`,
+        pseudo: card.ownerPseudo,
+        region: card.region,
+        departement: card.departement,
+      }),
+    );
+    const result: SharedCardCacheResult = { kind: 'found', page, bodyHtml };
+    writeShareCardCache(pathname, { at: Date.now(), result });
+    return result;
+  } catch (error) {
+    console.warn('[seo] carte partagée indisponible', error);
+    return { kind: 'unavailable' };
+  }
+}
+
+/** Le descripteur d'une page partageable pour le `<head>`, ou `null` hors du préfixe. */
+export async function resolveShareCardSeoPage(pathname: string): Promise<SeoPageMeta | null> {
+  const resolution = await resolveShareCardSeo(pathname);
+  if (resolution.kind === 'found') return resolution.page;
+  if (resolution.kind === 'not-share') return null;
+  return shareCardUnavailableMeta();
 }
 
 export type ArchiveSeoResolution =
@@ -353,11 +481,20 @@ export async function resolveSeoBody(pathname: string): Promise<string | null> {
     return archive.kind === 'found' ? archive.bodyHtml : null;
   }
 
+  if (pathname.startsWith(SHARE_CARD_PATH_PREFIX)) {
+    const shared = await resolveShareCardSeo(pathname);
+    return shared.kind === 'found' ? shared.bodyHtml : null;
+  }
+
   if (isPlayerPath(pathname)) {
     const entry = await resolvePlayerEntry(pathname);
     return entry === null ? null : entry.bodyHtml;
   }
 
+  return resolveGeoSeoBody(pathname);
+}
+
+async function resolveGeoSeoBody(pathname: string): Promise<string | null> {
   const cached = readCache(pathname);
   if (cached !== undefined) return cached;
 

@@ -78,6 +78,13 @@ describe('I-005 — la table SEO partagée', () => {
     expect(seoPageForPath('/inexistant')).toBeNull();
   });
 
+  it('C31 — une page partagée de carte est reconnue, non indexable et routée côté client', () => {
+    const page = seoPageForPath('/partage/carte/abc');
+    expect(page).not.toBeNull();
+    expect(page?.indexable).toBe(false);
+    expect(isClientRoute('/partage/carte/abc')).toBe(true);
+  });
+
   it('C29 — une archive à libellé valide est indexable, sinon aucun descripteur', () => {
     const archive = seoPageForPath('/archives/palmares/2026-W49');
     expect(archive?.indexable).toBe(true);

@@ -1,4 +1,4 @@
-import { geoStatsSentence, RARITY_LABELS } from '@hexamap/shared';
+import { geoStatsSentence, RARITY_LABELS, regionOgImagePath } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSeoHead } from '../components/seo-head';
@@ -25,6 +25,8 @@ function RegionPage() {
           description: `${data.nom} — les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes classées par rareté, et ses départements.`,
           path: `/regions/${code}`,
           origin: currentOrigin(),
+          ogImage: regionOgImagePath(code),
+          ogImageAlt: `La région ${data.nom} sur Hexamap`,
         }),
   );
 

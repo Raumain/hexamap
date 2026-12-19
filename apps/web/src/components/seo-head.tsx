@@ -13,13 +13,23 @@ export function useSeoHead(descriptor: SeoDescriptor | null): void {
   const description = descriptor?.description ?? null;
   const canonical = descriptor?.canonical ?? null;
   const robots = descriptor?.robots ?? null;
+  const url = descriptor?.url ?? null;
+  const ogImage = descriptor?.ogImage ?? null;
+  const ogImageAlt = descriptor?.ogImageAlt ?? null;
 
   useEffect(() => {
-    if (title === null || description === null || robots === null) {
+    if (
+      title === null ||
+      description === null ||
+      robots === null ||
+      url === null ||
+      ogImage === null ||
+      ogImageAlt === null
+    ) {
       return;
     }
-    applySeoHead({ title, description, canonical, robots });
-  }, [title, description, canonical, robots]);
+    applySeoHead({ title, description, canonical, robots, url, ogImage, ogImageAlt });
+  }, [title, description, canonical, robots, url, ogImage, ogImageAlt]);
 }
 
 /**
@@ -34,7 +44,9 @@ export function RouteSeoHead() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   // Une archive nomme sa période seulement après validation côté API : sa page
   // pose elle-même le descripteur (`indexable` si réglée, `noindex` sinon) une
-  // fois la réponse connue, sans laisser la table décider à sa place.
+  // fois la réponse connue, sans laisser la table décider à sa place. Une page
+  // partagée de carte écrit aussi son titre après chargement (`seoForPath`
+  // rend `null`).
   const descriptor = pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)
     ? null
     : seoForPath(pathname, currentOrigin());

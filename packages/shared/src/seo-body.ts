@@ -865,6 +865,59 @@ export function playerShowcaseSeoBody(input: PlayerShowcaseSeoInput): SeoBodyMod
 }
 
 /* ------------------------------------------------------------------------- *
+ * La page partageable d'une carte gagnée : le nom de la carte en titre, ses
+ * faits publics et le lien vers son lieu. Aucune donnée privée : le pseudo
+ * arrive déjà filtré par l'API (`null` si la vitrine est privée).
+ * ------------------------------------------------------------------------- */
+
+export interface ShareCardSeoInput {
+  nom: string;
+  categoryLabel: string;
+  rarityLabel: string | null;
+  scoreLabel: string | null;
+  pseudo: string | null;
+  region: { code: string; nom: string } | null;
+  departement: { code: string; nom: string } | null;
+}
+
+export function shareCardSeoBody(input: ShareCardSeoInput): SeoBodyModel {
+  const facts: string[] = [`Catégorie : ${input.categoryLabel}`];
+  if (input.rarityLabel !== null) facts.push(`Rareté : ${input.rarityLabel}`);
+  if (input.scoreLabel !== null) facts.push(`Score : ${input.scoreLabel}`);
+
+  const sections: SeoBodySection[] = [{ title: 'La carte', items: facts }];
+  const placeLinks: SeoBodyLink[] = [];
+  if (input.region !== null) {
+    placeLinks.push({
+      href: `/regions/${input.region.code}`,
+      label: `La région ${input.region.nom}`,
+    });
+  }
+  if (input.departement !== null) {
+    placeLinks.push({
+      href: `/departements/${input.departement.code}`,
+      label: `Le département ${input.departement.nom}`,
+    });
+  }
+  if (placeLinks.length > 0) {
+    sections.push({ title: 'Le lieu', links: placeLinks });
+  }
+
+  return {
+    h1: input.nom,
+    chapeau:
+      input.pseudo === null
+        ? 'Une carte partagée depuis la collection d’un joueur Hexamap.'
+        : `Une carte de la collection de ${input.pseudo}, partagée sur Hexamap.`,
+    sections,
+    links: [
+      { href: '/', label: 'Découvrir Hexamap' },
+      { href: '/regions', label: 'Toutes les régions' },
+    ],
+  };
+}
+
+/* ------------------------------------------------------------------------- *
  * Les archives du Palmarès : l'index des semaines closes et le podium d'une
  * période. Le modèle est pur ; l'API le remplit depuis le règlement gelé et
  * vérifie l'existence de la période avant de servir la page.
