@@ -73,6 +73,7 @@ function regionPage(name: GeoName): SeoPageMeta {
     title: `${name.nom} — les communes et leur rareté — Hexamap`,
     description: `${name.nom} — les ${name.communes} communes classées par rareté, et ses départements.`,
     indexable: true,
+    breadcrumb: name.nom,
   };
 }
 
@@ -82,6 +83,7 @@ function departementPage(name: GeoName): SeoPageMeta {
     title: `${name.nom} — les communes du département et leur rareté — Hexamap`,
     description: `${name.nom} — les ${name.communes} communes du département classées par rareté, et ses départements voisins.`,
     indexable: true,
+    breadcrumb: name.nom,
   };
 }
 

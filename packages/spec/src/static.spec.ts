@@ -14,6 +14,30 @@ const app = createApp({
 
 const request = (path: string) => app.handle(new Request(`http://localhost${path}`));
 
+const JSON_LD_RE = /<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+
+type JsonLdNode = Record<string, unknown>;
+
+interface JsonLdGraph {
+  '@context'?: string;
+  '@graph'?: JsonLdNode[];
+}
+
+/** Extrait le JSON-LD du HTML servi, en exigeant qu'il y ait exactement un bloc. */
+function jsonLdOf(html: string): JsonLdGraph {
+  const scripts = [...html.matchAll(JSON_LD_RE)].map((match) => match[1] ?? '');
+  expect(scripts.length, 'Un seul script JSON-LD doit être servi').toBe(1);
+  return JSON.parse(scripts[0] ?? 'null') as JsonLdGraph;
+}
+
+function nodesOf(html: string): JsonLdNode[] {
+  return jsonLdOf(html)['@graph'] ?? [];
+}
+
+function breadcrumbOf(html: string): JsonLdNode | undefined {
+  return nodesOf(html).find((node) => node['@type'] === 'BreadcrumbList');
+}
+
 describe('Archi §6.1 — service du front construit par l’API', () => {
   it('sert index.html sur la racine', async () => {
     const response = await request('/');
@@ -347,5 +371,158 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
         '<title>Hexamap — Cabinet de cartographie</title>',
       );
     }
+  });
+});
+
+describe('C30 — graphe JSON-LD unique et pages de collection', () => {
+  const origin = env.PUBLIC_ORIGIN;
+
+  it('sert un seul WebSite et l’Organization complète sur /', async () => {
+    const response = await request('/');
+    const graph = jsonLdOf(await response.text());
+    expect(graph['@context']).toBe('https://schema.org');
+
+    const nodes = graph['@graph'] ?? [];
+    expect(nodes.filter((node) => node['@type'] === 'WebSite')).toHaveLength(1);
+    const organizations = nodes.filter((node) => node['@type'] === 'Organization');
+    expect(organizations).toHaveLength(1);
+    expect(organizations[0]).toMatchObject({
+      '@id': `${origin}/#organization`,
+      name: 'Hexamap',
+      url: `${origin}/`,
+      logo: `${origin}/icons/pwa-512x512.png`,
+    });
+    expect(nodes.some((node) => node['@type'] === 'VideoGame')).toBe(true);
+  });
+
+  it('émet le fil d’Ariane de /rarete', async () => {
+    const response = await request('/rarete');
+    const breadcrumb = breadcrumbOf(await response.text());
+    expect(breadcrumb).toBeDefined();
+    expect(breadcrumb?.['@id']).toBe(`${origin}/rarete#breadcrumb`);
+    expect(breadcrumb?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Rareté', item: `${origin}/rarete` },
+    ]);
+  });
+
+  it('émet le fil d’Ariane d’une région et d’un département', () => {
+    const region = breadcrumbOf(
+      buildSeoHead('/regions/84', {
+        origin,
+        page: {
+          path: '/regions/:code',
+          title: 'Région test — Hexamap',
+          description: 'Description de la région.',
+          indexable: true,
+          breadcrumb: 'Finistère',
+        },
+      }),
+    );
+    expect(region?.['@id']).toBe(`${origin}/regions/84#breadcrumb`);
+    expect(region?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Régions', item: `${origin}/regions` },
+      { '@type': 'ListItem', position: 3, name: 'Finistère', item: `${origin}/regions/84` },
+    ]);
+
+    const departement = breadcrumbOf(
+      buildSeoHead('/departements/29', {
+        origin,
+        page: {
+          path: '/departements/:code',
+          title: 'Département test — Hexamap',
+          description: 'Description du département.',
+          indexable: true,
+          breadcrumb: 'Finistère',
+        },
+      }),
+    );
+    expect(departement?.['@id']).toBe(`${origin}/departements/29#breadcrumb`);
+    expect(departement?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Finistère',
+        item: `${origin}/departements/29`,
+      },
+    ]);
+  });
+
+  it('émet le fil d’Ariane des archives du Palmarès', () => {
+    const index = breadcrumbOf(buildSeoHead('/archives/palmares', { origin }));
+    expect(index?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Archives du Palmarès',
+        item: `${origin}/archives/palmares`,
+      },
+    ]);
+
+    const week = breadcrumbOf(buildSeoHead('/archives/palmares/2026-W49', { origin }));
+    expect(week?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Archives du Palmarès',
+        item: `${origin}/archives/palmares`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: 'semaine 49 de 2026',
+        item: `${origin}/archives/palmares/2026-W49`,
+      },
+    ]);
+  });
+
+  it('sert une CollectionPage et un ItemList sur /regions et /archives/palmares', async () => {
+    for (const path of ['/regions', '/archives/palmares']) {
+      const response = await request(path);
+      const nodes = nodesOf(await response.text());
+      const collection = nodes.find((node) => node['@type'] === 'CollectionPage');
+      expect(collection, `${path} doit porter une CollectionPage`).toBeDefined();
+      const mainEntity = collection?.mainEntity as JsonLdNode | undefined;
+      expect(mainEntity?.['@type'], `${path} : ItemList attendu`).toBe('ItemList');
+    }
+  });
+
+  it('remplit l’ItemList depuis collectionItems', () => {
+    const head = buildSeoHead('/regions', {
+      origin,
+      collectionItems: [{ name: 'Bretagne', path: '/regions/53' }],
+    });
+    const collection = nodesOf(head).find((node) => node['@type'] === 'CollectionPage');
+    expect(collection?.['@id']).toBe(`${origin}/regions#collection`);
+    expect(collection?.url).toBe(`${origin}/regions`);
+
+    const list = collection?.mainEntity as JsonLdNode | undefined;
+    expect(list?.['@type']).toBe('ItemList');
+    expect(list?.['@id']).toBe(`${origin}/regions#list`);
+    expect(list?.numberOfItems).toBe(1);
+    expect(list?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Bretagne', url: `${origin}/regions/53` },
+    ]);
+  });
+
+  it('échappe un </script> dans le JSON-LD injecté', () => {
+    const head = buildSeoHead('/regions', {
+      origin,
+      page: {
+        path: '/regions',
+        title: 'Titre',
+        description: '</script><script>alert(1)</script>',
+        indexable: true,
+      },
+    });
+
+    expect(head.split('</script>').length - 1, 'Un seul </script> doit fermer le JSON-LD').toBe(1);
+    expect(head).toContain('\\u003c/script\\u003e');
+    const graph = jsonLdOf(head);
+    expect(graph['@context']).toBe('https://schema.org');
   });
 });

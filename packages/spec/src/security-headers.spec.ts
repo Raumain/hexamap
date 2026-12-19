@@ -135,7 +135,7 @@ describe('B23 — en-têtes de sécurité HTTP', () => {
     }
   });
 
-  it('hache le JSON-LD statique d’index.html en plus du JSON-LD injecté', async () => {
+  it('remplace le JSON-LD statique d’index.html par le graphe unique injecté', async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), 'hexamap-security-index-'));
     try {
       const staticJsonLd =
@@ -151,17 +151,19 @@ describe('B23 — en-têtes de sécurité HTTP', () => {
       expectCoreSecurityHeaders(response);
 
       const jsonLd = extractJsonLd(body);
-      expect(jsonLd, 'Le JSON-LD statique doit être conservé').toContain(staticJsonLd);
-      expect(
-        jsonLd.length,
-        'Le JSON-LD injecté doit s’ajouter au JSON-LD statique',
-      ).toBeGreaterThan(1);
+      expect(jsonLd.length, 'Un seul graphe JSON-LD doit être servi').toBe(1);
+      expect(body, 'Le JSON-LD statique ne doit plus être présent').not.toContain(staticJsonLd);
+      expect(jsonLd).not.toContain(staticJsonLd);
+      expect(jsonLd[0]).toContain('"@type":"Organization"');
+      expect(jsonLd[0]).toContain('"@type":"WebSite"');
 
       const script = cspSources(response, 'script-src');
       for (const hash of hashesOf(jsonLd)) {
         expect(script, 'Chaque JSON-LD servi doit être haché dans script-src').toContain(hash);
       }
-      expect(script).toContain(`'sha256-${sha256Base64(staticJsonLd)}'`);
+      expect(script, 'Le hash du JSON-LD statique ne doit plus être servi').not.toContain(
+        `'sha256-${sha256Base64(staticJsonLd)}'`,
+      );
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }

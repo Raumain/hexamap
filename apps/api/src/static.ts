@@ -22,8 +22,9 @@ import {
   resolveArchiveSeo,
   resolvePlayerSeoPage,
   resolveSeoBody,
+  resolveSeoCollectionItems,
 } from './lib/seo-body';
-import { injectSeoHead } from './lib/seo-html';
+import { injectSeoHead, type SeoCollectionItem } from './lib/seo-html';
 import { resolveGeoSeoPage } from './services/geo-seo';
 
 const HTML_TYPE = 'text/html; charset=utf-8';
@@ -359,11 +360,22 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   const status = plan.status;
   const cacheControl = status === 404 ? 'no-store' : cacheControlFor('index.html');
   const resolvedPage = await resolveSpaPageMeta(pathname, plan.page);
+  // Les pages de collection portent un `ItemList` : une panne de lecture rend
+  // une liste vide plutôt qu'une page 500, le `<head>` reste servi.
+  let collectionItems: SeoCollectionItem[] = [];
+  if (pathname === '/regions' || pathname === PALMARES_ARCHIVES_PATH) {
+    try {
+      collectionItems = await resolveSeoCollectionItems(pathname);
+    } catch (error) {
+      console.warn('[seo] éléments de collection indisponibles', error);
+    }
+  }
   const headHtml = injectSeoHead(await indexFile.text(), pathname, {
     origin: env.PUBLIC_ORIGIN,
     googleVerification: env.GOOGLE_SITE_VERIFICATION,
     bingVerification: env.BING_SITE_VERIFICATION,
     page: resolvedPage,
+    collectionItems,
   });
   // Le corps des pages publiques se compose ici, comme l'en-tête. React monte
   // par `createRoot` et l'efface : c'est un prérendu, pas une hydratation.
