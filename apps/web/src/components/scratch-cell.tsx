@@ -10,6 +10,7 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect, useRef } from 'react';
 import { primeScratchAudio, scratchTone, silenceScratch } from '../lib/scratch-audio';
+import { rearmerLaCase, SCRATCH_DISSOLVE_MS, scratchKeyAction } from '../lib/scratch-cell-state';
 
 // La couverture lit getImageData : au plus ~8 lectures par seconde, quelle que
 // soit la vitesse du geste.
@@ -28,7 +29,7 @@ const HATCH_STEP = 8;
 const MAX_DEBRIS = 40;
 const DEBRIS_GRAVITY = 0.35;
 const HAPTIC_INTERVAL_MS = 120;
-const DISSOLVE_MS = 220;
+const DISSOLVE_MS = SCRATCH_DISSOLVE_MS;
 
 // Fallbacks alignés sur le bloc @theme de styles.css : les variables CSS ne sont
 // pas lisibles depuis un contexte 2d, donc paint() les recopie à chaque passe.
@@ -66,6 +67,8 @@ interface ScratchCellProps {
   pending?: boolean;
   onReveal: (index: number) => void;
   sound?: boolean;
+  /** Incrémenté par la route quand la révélation de cette case a échoué. */
+  resetSignal?: number;
 }
 
 function readToken(name: string, fallback: string): string {
@@ -502,21 +505,13 @@ function capturerLePointeur(canvas: HTMLCanvasElement, pointerId: number): void 
   }
 }
 
-function rearmerLaCase(canvas: HTMLCanvasElement, debrisCanvas: HTMLCanvasElement | null): void {
-  canvas.style.transition = '';
-  canvas.style.opacity = '';
-  if (debrisCanvas) {
-    debrisCanvas.style.transition = '';
-    debrisCanvas.style.opacity = '';
-  }
-}
-
 export function ScratchCell({
   index,
   disabled = false,
   pending = false,
   onReveal,
   sound = false,
+  resetSignal = 0,
 }: ScratchCellProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const debrisCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -544,6 +539,8 @@ export function ScratchCell({
   const particlesRef = useRef<DebrisParticle[]>([]);
   const debrisTimeRef = useRef(0);
   const revealRef = useRef<(() => void) | null>(null);
+  const resetRef = useRef<((animate?: boolean) => void) | null>(null);
+  const lastResetSignalRef = useRef(resetSignal);
   const onRevealRef = useRef(onReveal);
   const disabledRef = useRef(disabled || pending);
   const soundRef = useRef(sound);
@@ -693,7 +690,39 @@ export function ScratchCell({
       onRevealRef.current(index);
     };
 
+    const reinitialiserLaCase = (animer = true) => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      if (debrisRafRef.current !== null) {
+        cancelAnimationFrame(debrisRafRef.current);
+        debrisRafRef.current = null;
+      }
+      pendingPointRef.current = null;
+      lastPointRef.current = null;
+      drawingRef.current = false;
+      activePointerRef.current = null;
+      particlesRef.current = [];
+      debrisTimeRef.current = 0;
+      moveCountRef.current = 0;
+      lastCoverageRef.current = 0;
+      lastTimeRef.current = 0;
+      pressureRef.current = 0.5;
+      firedRef.current = false;
+      silenceScratch();
+      reducedMotionRef.current = prefersReducedMotion();
+      // Repart du métal intact : le canvas et la couche de gravats sont
+      // entièrement repeints, sans conserver les trous du grattage échoué.
+      paint();
+      rearmerLaCase(canvas, debrisCanvas, {
+        animate: animer,
+        reducedMotion: reducedMotionRef.current,
+      });
+    };
+
     revealRef.current = dissolveAndReveal;
+    resetRef.current = reinitialiserLaCase;
 
     const checkCoverageIfDue = (now: number) => {
       if (now - lastCoverageRef.current < COVERAGE_CHECK_MS) return;
@@ -766,10 +795,9 @@ export function ScratchCell({
       // Un seul pointeur gratte : un second doigt ne prend pas le relais.
       if (disabledRef.current || drawingRef.current) return;
       if (firedRef.current) {
-        // La révélation a échoué côté serveur : la case se réarme sous le doigt,
-        // sans quoi elle resterait blanche et inerte pour de bon.
-        firedRef.current = false;
-        rearmerLaCase(canvas, debrisCanvas);
+        // Filet de sécurité si la route n'a pas encore signalé l'échec : la
+        // case se réarme sans conserver un canvas vide.
+        reinitialiserLaCase(false);
       }
       event.preventDefault();
       capturerLePointeur(canvas, event.pointerId);
@@ -833,6 +861,7 @@ export function ScratchCell({
       activePointerRef.current = null;
       particlesRef.current = [];
       revealRef.current = null;
+      resetRef.current = null;
       silenceScratch();
       observer.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
@@ -843,11 +872,26 @@ export function ScratchCell({
     };
   }, [index]);
 
+  useEffect(() => {
+    if (resetSignal === lastResetSignalRef.current) return;
+    lastResetSignalRef.current = resetSignal;
+    resetRef.current?.();
+  }, [resetSignal]);
+
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (disabledRef.current) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    if (firedRef.current) return;
+    const action = scratchKeyAction(event.key, {
+      disabled: disabledRef.current,
+      repeat: event.repeat,
+      fired: firedRef.current,
+    });
+    if (action === 'none') return;
+    if (action === 'reset-and-reveal') {
+      // Même réarmement que le pointeur, puis révélation immédiate : le clavier
+      // ne reste jamais inerte après un échec réseau.
+      resetRef.current?.(false);
+    }
     revealRef.current?.();
   };
 

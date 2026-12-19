@@ -20,6 +20,7 @@ import {
   markGuestClaimPending,
   startGuestDiscovery,
 } from '../lib/guest';
+import { type CellResetSignals, incrementCellResetSignal } from '../lib/scratch-cell-state';
 import { type SessionState, sessionQueryKey, useSessionState } from '../lib/session';
 import {
   createTicket,
@@ -212,12 +213,14 @@ function TicketBoard({
   ticket,
   pending,
   pendingIndex,
+  resetSignals,
   onReveal,
   onOpen,
 }: {
   ticket: Ticket;
   pending: boolean;
   pendingIndex: number | undefined;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -245,6 +248,7 @@ function TicketBoard({
               scratchable={scratchable}
               pending={pending}
               pendingIndex={pendingIndex}
+              resetSignal={resetSignals[cell.index] ?? 0}
               onReveal={onReveal}
               onOpen={onOpen}
             />
@@ -263,6 +267,7 @@ function TicketBoardCell({
   scratchable,
   pending,
   pendingIndex,
+  resetSignal,
   onReveal,
   onOpen,
 }: {
@@ -270,6 +275,7 @@ function TicketBoardCell({
   scratchable: boolean;
   pending: boolean;
   pendingIndex: number | undefined;
+  resetSignal: number;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -281,6 +287,7 @@ function TicketBoardCell({
       <ScratchCell
         index={cell.index}
         pending={pending && pendingIndex === cell.index}
+        resetSignal={resetSignal}
         onReveal={onReveal}
       />
     );
@@ -379,6 +386,7 @@ function ActiveTicketBody({
   ticket,
   pending,
   pendingIndex,
+  resetSignals,
   onReveal,
   onOpen,
   scratchError,
@@ -389,6 +397,7 @@ function ActiveTicketBody({
   ticket: Ticket;
   pending: boolean;
   pendingIndex: number | undefined;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
   scratchError: unknown;
@@ -402,6 +411,7 @@ function ActiveTicketBody({
         ticket={ticket}
         pending={pending}
         pendingIndex={pendingIndex}
+        resetSignals={resetSignals}
         onReveal={onReveal}
         onOpen={onOpen}
       />
@@ -430,6 +440,7 @@ interface TicketSectionProps {
   scratchPending: boolean;
   scratchIndex: number | undefined;
   scratchError: unknown;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }
@@ -447,6 +458,7 @@ function TicketSection({
   scratchPending,
   scratchIndex,
   scratchError,
+  resetSignals,
   onReveal,
   onOpen,
 }: TicketSectionProps) {
@@ -466,6 +478,7 @@ function TicketSection({
         ticket={ticket}
         pending={scratchPending}
         pendingIndex={scratchIndex}
+        resetSignals={resetSignals}
         onReveal={onReveal}
         onOpen={onOpen}
         scratchError={scratchError}
@@ -606,6 +619,7 @@ function GuestDiscoveryView({
   scratchPending,
   scratchIndex,
   scratchError,
+  resetSignals,
   onReveal,
 }: {
   state: GuestState;
@@ -628,6 +642,7 @@ function GuestDiscoveryView({
   scratchPending: boolean;
   scratchIndex: number | undefined;
   scratchError: unknown;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
 }) {
   return (
@@ -663,6 +678,7 @@ function GuestDiscoveryView({
           scratchPending={scratchPending}
           scratchIndex={scratchIndex}
           scratchError={scratchError}
+          resetSignals={resetSignals}
           onReveal={onReveal}
           onOpen={onOpen}
         />
@@ -711,6 +727,7 @@ interface DecouverteContentProps {
   scratchPending: boolean;
   scratchIndex: number | undefined;
   scratchError: unknown;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
 }
 
@@ -776,6 +793,7 @@ function DecouverteContent(props: DecouverteContentProps) {
       scratchPending={rest.scratchPending}
       scratchIndex={rest.scratchIndex}
       scratchError={rest.scratchError}
+      resetSignals={rest.resetSignals}
       onReveal={rest.onReveal}
     />
   );
@@ -788,6 +806,7 @@ function DecouvertePage() {
   const [expiredNotice, setExpiredNotice] = useState(false);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
+  const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const firedCells = useRef(new Set<number>());
   const autoStartRef = useRef(false);
   const autoTicketRef = useRef(false);
@@ -852,6 +871,7 @@ function DecouvertePage() {
     },
     onError: (error, variables) => {
       firedCells.current.delete(variables.cellIndex);
+      setResetSignals((previous) => incrementCellResetSignal(previous, variables.cellIndex));
       if (error instanceof TicketApiError && error.code === 'TICKET_EXPIRED') {
         setExpiredNotice(true);
         void queryClient.invalidateQueries({ queryKey: guestTicketQueryKey });
@@ -917,6 +937,7 @@ function DecouvertePage() {
         scratchPending={scratchMutation.isPending}
         scratchIndex={scratchMutation.variables?.cellIndex}
         scratchError={scratchMutation.error}
+        resetSignals={resetSignals}
         onReveal={(cellIndex) => handleReveal(ticket, cellIndex)}
       />
     </DecouverteShell>
