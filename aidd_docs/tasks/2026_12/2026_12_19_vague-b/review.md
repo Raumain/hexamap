@@ -1,6 +1,6 @@
 # Review: vague B
 
-- Rounds: 2
+- Rounds: 3
 - Started: 2026-12-19
 
 ## Round 1 · r-3d34
@@ -92,3 +92,36 @@
 - `apps/web/src/components/ui/cards/monument-art/index.tsx:68-80` : dans `MonumentArtSetScene`, l'effet retourne immédiatement si `loadedRegistries.has(key)` sans mettre à jour l'état ; si le registre est résolu par un autre composant entre le rendu initial (`loading`) et l'effet passif, le composant reste bloqué sur `data-monument-art-state="loading"` jusqu'au remontage → retirer la garde (le chargeur est déjà mémorisé) ou faire `setState({ status: 'ready', registry })` dans la branche garde — 🟢 minor, frontend
 - `apps/web/src/components/ui/tableau-warning-dialog.tsx:75-87,94` : `TableauWarningDialog` gère lui-même focus initial et restitution (`useEffect` + `cancelRef`) mais passe à `Sheet` sans `manageFocus={false}` alors que `Sheet` active `manageFocus = true` par défaut ; le focus et la restitution sont doublés et le cleanup local est sans effet → supprimer le `useEffect` local ou passer `manageFocus={false}` — 🟢 minor, frontend
 - `packages/spec/src/monument-art-lazy.spec.ts:99-113` : le test vérifie le texte source par regex (`not.toMatch(/\blazy\s*\(/)`, `toContain('useEffect')`, `toContain("import('./cards/monument-card')")`) ; il casse sur un refactor inoffensif et ne teste pas le comportement de chargement → remplacer par des tests sur le chargeur/registre ou un test DOM/source minimal ciblé sur les imports — 🟢 minor, code-health
+
+## Round 3 · r-c07f
+
+- Date: 2026-12-19
+- By: Raumain
+- Diff: `13c4df4...fix/vague-b-post-review`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 8/13 met, 0 unmet, 4 unverified at runtime, 1 out of the diff
+
+### Criteria
+
+- [x] B11 — vente/troc d'une carte en tableau autorisés avec avertissement UI préalable et cohérence tableaux/scores au transfert — `apps/web/src/content/market.ts:84-89`, `apps/web/src/content/card-detail.ts:61-67`, `apps/web/src/content/trade.ts:68-93`, `apps/api/src/routes/market.ts:604-606`, `apps/api/src/services/trade.ts:644-646`
+- [x] B13 — essai explicite sans session avant clic, grille avant encarts, lien `/login` sur `/` et liens légaux sur `/decouverte` — `apps/web/src/routes/decouverte.tsx:86-108,171-176,679-708,898-908`, `apps/web/src/routes/index.tsx:59-65`, `apps/web/src/components/button.tsx:32,49`, `apps/web/src/content/decouverte.ts:14`
+- [x] B16 — fonte 5→1, plafond 4, migration `0046_equilibrage_atelier`, fusion 3:1 avec refus chiffré et copies alignées — `packages/shared/src/melt.ts:12-16`, `packages/db/migrations/0046_equilibrage_atelier.ts:14-33`, `apps/api/src/services/atelier.ts:406-448`, `packages/shared/src/seo-body.ts:302-306`, `packages/spec/src/melt.spec.ts:17-19,39-40,902-1004`
+- [x] B18 — paliers de pourcentage 10/25/50/75/100 %, crédit idempotent, compatibilité anciens codes, compteur Atlas et copies — `packages/shared/src/completion-rewards.ts:15,48-107`, `packages/db/migrations/0047_completion_tiers.ts:13-44`, `apps/api/src/services/completion-rewards.ts:154-240,293-370`, `apps/web/src/routes/atlas.tsx:1488-1510`
+- [x] B19 — CI exécute `bun run build` et `git diff --exit-code -- apps/web/src/routeTree.gen.ts`, gate locale contrôle `routeTree` côté hôte et propage `GATE_BUILD_DONE`, sans Playwright — `.github/workflows/ci.yml:53-78`, `scripts/gate.sh:96-105,114,153-173`
+- [x] B20 — CSPRNG 128 bits + seed persistée rejouable + RNG injecté dans le Belvédère — `apps/api/src/services/rng.ts:1-158`, `apps/api/src/services/ticket.ts:745-758,813-827`, `apps/api/src/routes/tickets.ts:580,603`, `packages/spec/src/rng.spec.ts:56-85`, `packages/spec/src/rng-derive.spec.ts:22-84`, `packages/spec/src/tickets.spec.ts:1524-1614`
+- [x] B21 — `catch` silencieux remplacés par savepoint/transaction séparée + log, tests d'échec SQL réel — `apps/api/src/lib/savepoint.ts:11-29`, `apps/api/src/services/geo-challenges.ts:556-576`, `apps/api/src/services/quests.ts:261-272,338-348`, `apps/api/src/routes/tableaux.ts:1089-1102`
+- [x] B22 — rate limiting `/api/v1` 60/60/30 par minute, 429 + en-têtes, proxies de confiance, `/api/auth` hors limiteur, config documentée — `apps/api/src/lib/rate-limit.ts:4-48,185-269,307-351`, `apps/api/src/middleware/rate-limit.ts:58-90`, `apps/api/src/env.ts:30-39`, `packages/spec/src/rate-limit.spec.ts:75-256`
+- Unverified at runtime: B12 — réarmement case/clavier après échec API sans rechargement — nécessite un run navigateur/Playwright (`packages/e2e/tests/reveal.spec.ts:444-516`)
+- Unverified at runtime: B14 — focus initial, piège Tab/Shift+Tab, restitution et verrou de scroll dans un navigateur — e2e non exécutés (`packages/e2e/tests/mobile.spec.ts:1124-1154`, `packages/e2e/tests/core-loop.spec.ts:140-164`)
+- Unverified at runtime: B15 — build frais sans `modulepreload` du chunk monuments, absence de téléchargement des sets sur `/` et mesure des tailles — nécessite un build frais et l'inspection du `index.html` généré
+- Unverified at runtime: B23 — absence de violation CSP sur `/`, `/decouverte`, `/regions/:code` — nécessite un run navigateur ; les hashes JSON-LD et en-têtes sont testés statiquement (`packages/spec/src/security-headers.spec.ts:113-311`)
+- Out of the diff: B17 — Exutoire aux écus (1 criterion), ignorée par décision produit
+
+### Findings
+
+- `packages/spec/src/rng-derive.spec.ts:18-20,61-79` : le helper `scratchRngFor` recopie la ternaire de production (`apps/api/src/routes/tickets.ts:580`) au lieu de l'importer ; les tests « voisin du Belvédère rejoué » et « ticket legacy seed null → secureRng » valident une copie locale et passeraient encore si la route cessait d'utiliser `deriveRng` ou le repli CSPRNG → extraire un helper de production `scratchRng(seed, cellIndex)` dans `rng.ts`, l'utiliser dans `routes/tickets.ts:580` et l'importer dans la spec, ou couvrir un grattage API de Belvédère sur ticket seedé et sur ticket `seed: null` — 🟢 minor, code-health
+- `packages/spec/src/tickets.spec.ts:1550-1575` : le comportement « `options.rng` injecté seul ne persiste ni seed ni `rng_version` » (`apps/api/src/services/ticket.ts:753-755`) n'est pas asserté — le test ne sélectionne que `grid` ; la primauté de `seed` sur `rng` (`ticket.ts:750-752`) n'a aucun test → sélectionner `seed`/`rng_version` et vérifier `null`, et ajouter un cas `{ seed: '0123abcd', rng: () => 0 }` vérifiant la grille issue de `createRng(seed)` et la seed persistée — 🟢 minor, backend
+- `packages/spec/src/rng.spec.ts:30-32` (avec `packages/spec/src/tickets.spec.ts:1540,1607`) : `RNG_VERSION` n'est asservi à aucune valeur littérale (`length > 0` d'un côté, comparaison à la constante importée de l'autre) ; un retour à un libellé obsolète type `mulberry32-v1` passerait inaperçu → geler `expect(RNG_VERSION).toBe('hmac-sha256-drbg-v1')` dans une assertion dédiée — 🟢 minor, code-health
+- `apps/web/src/components/ui/Card.tsx:15-17` : `MonumentCard` est créé par un `React.lazy` au niveau module ; en cas d'échec réseau du chunk, `React.lazy` mémorise la promesse rejetée et le remontage de `LazyErrorBoundary` ne relance pas l'import — seul un rechargement complet récupère, alors que le lot `monument-art` bénéficie désormais d'un vrai retry → encapsuler le chargement dans un chargeur mémorisé qui retire l'échec du cache (comme `registry.ts`) ou versionner le `lazy` par clé de tentative — 🟢 minor, error-handling
+- `apps/web/src/components/ui/tableau-warning-dialog.tsx:119-126` : le bouton « Annuler » appelle directement `onOpenChange(false)` (ligne 121) au lieu de passer par la fermeture animée de `Sheet` (`onClose` ligne 82 / `SheetHandle.requestClose`) ; Échap et clic sur le voile jouent la sortie `rise-mobile`, Annuler démonte le panneau instantanément → déclencher la fermeture via la poignée `requestClose` du `Sheet` (ou laisser `Sheet` porter le bouton de fermeture) — 🟢 minor, frontend
