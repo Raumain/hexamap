@@ -1121,6 +1121,38 @@ test('mobile — la feuille se ferme par Échap et rend le focus', async ({ page
   await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toBeFocused();
 });
 
+test('mobile — la feuille piège le focus et verrouille le défilement', async ({ page }) => {
+  await page.goto('/releve');
+  await openMoreSheet(page);
+
+  const sheet = page.getByRole('dialog', { name: MORE_SHEET });
+  const close = sheet.getByRole('button', { name: 'Fermer', exact: true });
+  const account = sheet.getByRole('link', { name: ACCOUNT_LINK });
+
+  // Le focus initial tombe sur le premier élément focusable de la feuille.
+  await expect(close).toBeFocused();
+  // Le corps ne défile plus tant que la feuille est ouverte.
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+
+  // Shift+Tab boucle du premier au dernier, Tab revient au premier.
+  await page.keyboard.press('Shift+Tab');
+  await expect(account).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+
+  // Douze Tab consécutifs restent tous contenus dans le dialogue.
+  for (let step = 0; step < 12; step += 1) {
+    await page.keyboard.press('Tab');
+    expect(await sheet.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  }
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  // Le défilement du corps est rendu et le focus revient au déclencheur.
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
+  await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toBeFocused();
+});
+
 /* ── 9 bis. La feuille monte du bas et se referme au doigt ───────────────── */
 
 /**

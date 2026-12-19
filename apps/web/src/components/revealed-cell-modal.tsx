@@ -1,5 +1,5 @@
 import { type Category, revealAnimationClass } from '@hexamap/shared';
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { PANEL_CONTENT, type PanelKind, TICKET } from '../content/tickets';
 import type { CardShareCard } from '../lib/card-share';
 import { useRevealReducedMotion } from '../lib/reveal-feedback';
@@ -113,13 +113,11 @@ function CardBody({
 }
 
 function ModalActions({
-  closeButtonRef,
   onClose,
   shareCard,
   shareNotice,
   onShareStatus,
 }: {
-  closeButtonRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   shareCard: CardShareCard | null;
   shareNotice: string;
@@ -133,7 +131,6 @@ function ModalActions({
       <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
         {shareCard ? <CardShareButton card={shareCard} onStatus={onShareStatus} /> : null}
         <button
-          ref={closeButtonRef}
           type="button"
           onClick={onClose}
           className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
@@ -151,7 +148,6 @@ function ModalActions({
  */
 export function RevealedCellModal({ cell, onClose }: RevealedCellModalProps) {
   const titleId = useId();
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const reducedMotion = useRevealReducedMotion();
   const [shareNotice, setShareNotice] = useState('');
   const { kind, card } = cell;
@@ -161,14 +157,6 @@ export function RevealedCellModal({ cell, onClose }: RevealedCellModalProps) {
     reducedMotion,
   );
   const shareCard = isCardKind(kind) && card ? shareCardPayload(card, name) : null;
-
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-    return () => {
-      previous?.focus();
-    };
-  }, []);
 
   return (
     <Sheet
@@ -196,7 +184,6 @@ export function RevealedCellModal({ cell, onClose }: RevealedCellModalProps) {
       ) : null}
 
       <ModalActions
-        closeButtonRef={closeButtonRef}
         onClose={onClose}
         shareCard={shareCard}
         shareNotice={shareNotice}
