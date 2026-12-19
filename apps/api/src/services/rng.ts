@@ -1,62 +1,118 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHmac, randomBytes, randomInt } from 'node:crypto';
 
 /**
  * Utilitaires de tirage aléatoire purs et injectables (déterministes via seed).
- * Le générateur de production est `secureRng` (CSPRNG `node:crypto`) ; aucun
- * tirage ne retombe sur un aléa non cryptographique.
+ * En production, la seed d'un ticket est tirée par le CSPRNG `createSeed`
+ * (`randomBytes(16)`), puis la grille est générée par un DRBG HMAC-SHA256
+ * déterministe (`createRng`). `secureRng` reste le CSPRNG direct de
+ * `node:crypto` pour les usages hors ticket/legacy : aucun tirage ne retombe
+ * sur un aléa non cryptographique.
  */
 
 export type Rng = () => number;
 
 /**
- * Version du PRNG qui produit la grille d'un ticket à partir de sa seed
- * persistée (`createRng`, mulberry32). La seed elle-même est tirée par le
+ * Version de l'algorithme qui produit la grille d'un ticket à partir de sa
+ * seed persistée : DRBG déterministe fondé sur HMAC-SHA256 (`createRng`).
+ * La seed elle-même (128 bits, 32 caractères hexadécimaux) est tirée par le
  * CSPRNG `createSeed` avant tout tirage.
  */
-export const RNG_VERSION = 'mulberry32-v1';
+export const RNG_VERSION = 'hmac-sha256-drbg-v1';
+
+/** Domaine de séparation du DRBG (et de la dérivation de clé). */
+const DRBG_DOMAIN = 'hexamap-hmac-sha256-drbg-v1';
+
+/** Encode un entier non signé sur 4 octets big-endian. */
+function uint32BE(value: number): Buffer {
+  const out = Buffer.alloc(4);
+  out.writeUInt32BE(value >>> 0, 0);
+  return out;
+}
 
 /**
- * PRNG mulberry32, déterministe pour un seed donné. Retourne un flottant dans [0, 1).
- * Accepte un entier (`seed >>> 0`) ou une seed hexadécimale persistée.
+ * Normalise une seed en octets :
+ * - un entier est encodé sur 4 octets big-endian ;
+ * - une chaîne hexadécimale de longueur ≤ 8 est encodée sur 4 octets
+ *   big-endian (ex. `'deadbeef'` ≡ `0xdeadbeef`) ;
+ * - une chaîne hexadécimale plus longue (ex. 32 caractères = 128 bits) est
+ *   décodée directement en octets.
+ * Rejette l'hexadécimal invalide ou de longueur impaire, ainsi que les nombres
+ * non entiers.
  */
-export function createRng(seed: number | string): Rng {
-  let a: number;
-  if (typeof seed === 'string') {
-    if (!/^[0-9a-fA-F]+$/.test(seed)) {
-      throw new Error(`createRng: seed hexadécimale invalide « ${seed} ».`);
+function seedToBytes(seed: number | string): Buffer {
+  if (typeof seed === 'number') {
+    if (!Number.isFinite(seed) || !Number.isInteger(seed)) {
+      throw new Error(`seed numérique invalide « ${seed} ».`);
     }
-    a = Number.parseInt(seed, 16) >>> 0;
-  } else {
-    a = seed >>> 0;
+    return uint32BE(seed);
   }
+  if (!/^[0-9a-fA-F]+$/.test(seed) || seed.length % 2 !== 0) {
+    throw new Error(`seed hexadécimale invalide « ${seed} ».`);
+  }
+  if (seed.length <= 8) {
+    return uint32BE(Number.parseInt(seed, 16));
+  }
+  return Buffer.from(seed, 'hex');
+}
+
+/**
+ * DRBG déterministe fondé sur HMAC-SHA256 : blocs de 32 octets générés via
+ * `HMAC-SHA256(key, domaine + compteur big-endian)`, chaque flottant dans
+ * [0, 1) consommant 4 octets (`uint32BE / 2**32`). Les appels successifs
+ * consomment le bloc courant avant d'en redemander un nouveau.
+ */
+function createHmacRng(key: Uint8Array, domain: string): Rng {
+  const domainBytes = Buffer.from(domain, 'utf8');
+  const message = Buffer.alloc(domainBytes.length + 8);
+  domainBytes.copy(message);
+  let block: Buffer = Buffer.alloc(0);
+  let offset = 0;
+  let counter = 0;
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    if (offset + 4 > block.length) {
+      message.writeBigUInt64BE(BigInt(counter), domainBytes.length);
+      block = createHmac('sha256', key).update(message).digest();
+      counter += 1;
+      offset = 0;
+    }
+    const value = block.readUInt32BE(offset);
+    offset += 4;
+    return value / 4294967296;
   };
 }
 
 /**
- * Dérive un RNG mulberry32 déterministe à partir d'une seed hexadécimale
- * persistée et d'un sel entier (p. ex. l'index d'une case grattée). Deux sels
+ * DRBG HMAC-SHA256 déterministe pour un seed donné. Retourne un flottant dans
+ * [0, 1). Accepte un entier ou une seed hexadécimale persistée (8 ou 32
+ * caractères hexadécimaux).
+ */
+export function createRng(seed: number | string): Rng {
+  return createHmacRng(seedToBytes(seed), DRBG_DOMAIN);
+}
+
+/**
+ * Dérive un DRBG HMAC-SHA256 déterministe à partir d'une seed hexadécimale
+ * persistée et d'un sel entier (p. ex. l'index d'une case grattée). La clé
+ * dérivée est `HMAC-SHA256(seedBytes, domaine + 'derive:' + sel)` ; deux sels
  * distincts ne réutilisent pas la même séquence.
  */
 export function deriveRng(seed: string, salt: number): Rng {
-  if (!/^[0-9a-fA-F]+$/.test(seed)) {
-    throw new Error(`deriveRng: seed hexadécimale invalide « ${seed} ».`);
+  if (!Number.isFinite(salt) || !Number.isInteger(salt)) {
+    throw new Error(`deriveRng: sel invalide « ${salt} ».`);
   }
-  const base = Number.parseInt(seed, 16) >>> 0;
-  const mixed = (base ^ Math.imul((salt + 1) >>> 0, 0x9e3779b1)) >>> 0;
-  return createRng(mixed);
+  const seedBytes = seedToBytes(seed);
+  const key = createHmac('sha256', seedBytes)
+    .update(`${DRBG_DOMAIN}:derive:${salt}`, 'utf8')
+    .digest();
+  return createHmacRng(key, `${DRBG_DOMAIN}:derived`);
 }
 
 /** Générateur cryptographique de production : flottant uniforme dans [0, 1). */
 export const secureRng: Rng = () => randomInt(0, 2 ** 32) / 2 ** 32;
 
-/** Nouvelle seed uint32 aléatoire, encodée en 8 caractères hexadécimaux. */
+/** Nouvelle seed aléatoire de 128 bits (CSPRNG), encodée en 32 caractères hexadécimaux. */
 export function createSeed(): string {
-  return randomBytes(4).toString('hex');
+  return randomBytes(16).toString('hex');
 }
 
 /** Index uniforme dans [0, length[. */

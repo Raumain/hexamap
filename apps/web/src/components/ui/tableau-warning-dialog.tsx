@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId } from 'react';
 import { outlineButtonClass, primaryButtonClass } from './button-classes';
 import { Sheet } from './sheet';
 
@@ -68,22 +68,6 @@ export function TableauWarningDialog({
 }: TableauWarningDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
-
-    return () => {
-      if (active?.isConnected) {
-        active.focus();
-      }
-    };
-  }, [open]);
 
   if (!open) {
     return null;
@@ -133,7 +117,6 @@ export function TableauWarningDialog({
 
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button
-          ref={cancelRef}
           type="button"
           onClick={() => onOpenChange(false)}
           disabled={pending}

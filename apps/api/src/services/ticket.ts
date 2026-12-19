@@ -726,11 +726,35 @@ async function preRevealCards(
  * pré-révèlent gratuitement une seule case CARD.
  */
 export interface GenerateTicketOptions {
-  /** RNG déterministe injecté par les specs ; prime sur `seed`. */
+  /**
+   * RNG déterministe injecté par les specs uniquement. Sans `seed`, aucune seed
+   * ni `rng_version` n'est persistée : la grille n'est alors pas rejouable.
+   */
   rng?: Rng;
-  /** Seed hexadécimale persistée : rejoue le tirage via `createRng(seed)`. */
+  /** Seed hexadécimale source de vérité : rejoue le tirage via `createRng(seed)`. */
   seed?: string;
   expiresAt?: Date | null;
+}
+
+/**
+ * Résout le RNG et les métadonnées de rejouabilité d'un ticket.
+ * `seed` fourni prime sur `rng` : la grille reste rejouable depuis la seed.
+ * `rng` injecté seul (specs) ne persiste ni seed ni `rng_version`.
+ * En production, une seed CSPRNG de 128 bits est tirée et pilote le DRBG HMAC-SHA256.
+ */
+function resolveTicketRng(options: GenerateTicketOptions): {
+  rng: Rng;
+  seed: string | null;
+  rngVersion: typeof RNG_VERSION | null;
+} {
+  if (options.seed !== undefined) {
+    return { rng: createRng(options.seed), seed: options.seed, rngVersion: RNG_VERSION };
+  }
+  if (options.rng !== undefined) {
+    return { rng: options.rng, seed: null, rngVersion: null };
+  }
+  const seed = createSeed();
+  return { rng: createRng(seed), seed, rngVersion: RNG_VERSION };
 }
 
 export async function generateTicket(
@@ -738,10 +762,7 @@ export async function generateTicket(
   userId: string,
   options: GenerateTicketOptions = {},
 ): Promise<{ ticketId: string }> {
-  // La seed CSPRNG est tirée avant les tirages et pilote le PRNG mulberry32 :
-  // la grille persistée est donc rejouable depuis `seed` + `rng_version`.
-  const seed = options.seed ?? createSeed();
-  const rng = options.rng ?? createRng(seed);
+  const { rng, seed, rngVersion } = resolveTicketRng(options);
 
   const isGuest = await isGuestAccount(exec, userId);
   // Première création du compte enregistré, quel que soit le statut du ticket.
@@ -801,7 +822,7 @@ export async function generateTicket(
       renovation_pending: false,
       expires_at: options.expiresAt ?? null,
       seed,
-      rng_version: RNG_VERSION,
+      rng_version: rngVersion,
     })
     .execute();
 

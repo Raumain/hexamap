@@ -1536,7 +1536,7 @@ describe('B20 — seed CSPRNG persistée sans fuite', () => {
       .select(['seed', 'rng_version'])
       .where('id', '=', body.ticket.id)
       .executeTakeFirstOrThrow();
-    expect(row.seed).toMatch(/^[0-9a-f]{8}$/);
+    expect(row.seed).toMatch(/^[0-9a-f]{32}$/);
     expect(row.rng_version).toBe(RNG_VERSION);
 
     const currentRes = await authFetch('/api/v1/tickets/current', {}, cookie);
@@ -1603,7 +1603,7 @@ describe('B20 — seed CSPRNG persistée sans fuite', () => {
 
     const first = await generateAndRollback();
     if (!first?.seed) throw new Error('seed persistée absente');
-    expect(first.seed).toMatch(/^[0-9a-f]{8}$/);
+    expect(first.seed).toMatch(/^[0-9a-f]{32}$/);
     expect(first.rngVersion).toBe(RNG_VERSION);
 
     const replayed = await generateAndRollback({ seed: first.seed });

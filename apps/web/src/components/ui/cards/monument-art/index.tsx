@@ -72,7 +72,15 @@ function MonumentArtSetScene({ code, fallback, tone, setId }: SceneProps) {
   });
 
   useEffect(() => {
-    if (loadedRegistries.has(key)) return;
+    const cached = loadedRegistries.get(key);
+    if (cached) {
+      setState((current) =>
+        current.status === 'ready' && current.registry === cached
+          ? current
+          : { status: 'ready', registry: cached },
+      );
+      return;
+    }
     let cancelled = false;
     loadMonumentArtRegistry(tone, setId).then(
       (registry) => {

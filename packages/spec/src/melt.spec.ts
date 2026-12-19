@@ -36,7 +36,7 @@ const MELT_CONFIG: {
   DUPLICATE_MELT_SIZE: 5,
 };
 
-/** Valeurs semées par la migration `0041`, avant l'équilibrage `0045`. */
+/** Valeurs semées par la migration `0041`, avant l'équilibrage `0046`. */
 const MELT_CONFIG_0041: typeof MELT_CONFIG = {
   DUPLICATE_MELT_ENABLED: true,
   DUPLICATE_MELT_DAILY_CAP: 2,
@@ -907,7 +907,7 @@ describe('Fonte des doublons — migration 0046', () => {
 
     // Base issue de `0041` : 10/2 semés et une ligne de journal existante.
     await setConfig(MELT_CONFIG_0041);
-    const player = await signUp('melt-mig-0045');
+    const player = await signUp('melt-mig-0046');
     await db
       .insertInto('duplicate_melt_events')
       .values({

@@ -31,11 +31,11 @@ describe('rng — CSPRNG, seeds et version', () => {
     expect(RNG_VERSION.length).toBeGreaterThan(0);
   });
 
-  it('createSeed produit 8 caractères hexadécimaux et des seeds distinctes', () => {
+  it('createSeed produit 32 caractères hexadécimaux (128 bits) et des seeds distinctes', () => {
     const seeds = new Set<string>();
     for (let attempt = 0; attempt < 100; attempt += 1) {
       const seed = createSeed();
-      expect(seed).toMatch(/^[0-9a-f]{8}$/);
+      expect(seed).toMatch(/^[0-9a-f]{32}$/);
       seeds.add(seed);
     }
     expect(seeds.size).toBe(100);
@@ -75,7 +75,10 @@ describe('rng — createRng déterministe', () => {
     }
   });
 
-  it('refuse une seed chaîne non hexadécimale', () => {
+  it('accepte une seed hexadécimale de 32 caractères et rejette les seeds invalides', () => {
+    const seed = createSeed();
+    expect(() => createRng(seed)).not.toThrow();
+    expect(() => createRng('abc')).toThrow();
     expect(() => createRng('zzzz')).toThrow();
     expect(() => createRng('')).toThrow();
   });
