@@ -27,7 +27,7 @@ const ROW_ESTIMATE = 86;
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
 const fieldClass =
-  'h-10 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-[13px] text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'h-10 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 const labelClass = 'block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60';
 

@@ -505,7 +505,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           value={value}
           placeholder={ACCOUNT_ROOM.profile.bioPlaceholder}
           onChange={(event) => setValue(event.target.value)}
-          className="mt-1.5 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-[15px] leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
+          className="mt-1.5 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
         />
         <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-[10px] tabular-nums text-vellum/55">
           <span>{ACCOUNT_ROOM.profile.bioHint}</span>
@@ -520,7 +520,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           type="checkbox"
           checked={isPublic}
           onChange={(event) => setIsPublic(event.target.checked)}
-          className="mt-1 h-4 w-4 shrink-0 accent-brass"
+          className="mt-1 h-4 w-4 shrink-0 text-base accent-brass"
         />
         <span className="min-w-0">
           <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">

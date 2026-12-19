@@ -968,7 +968,7 @@ function SellForm({
           <select
             value={selected?.id ?? ''}
             onChange={(event) => setSelectedId(event.target.value)}
-            className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-[13px] text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
+            className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
           >
             {candidates.map((exemplaire) => (
               <option key={exemplaire.id} value={exemplaire.id}>
