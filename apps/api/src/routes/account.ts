@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { accountDeletionEnabled } from '../lib/account-switch';
 import { HttpError } from '../lib/http-error';
+import { mailTransportConfigured } from '../lib/mailer';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import {
@@ -228,12 +229,14 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
         return unauthorized;
       }
 
-      // R-001 : aucune confirmation d'adresse n'est demandée au joueur. La clé
-      // reste dans la charge utile — un écran ne doit pas apprendre son absence
-      // par un champ manquant — mais elle est éteinte pour de bon : aucun
-      // transport de courriel n'existe, `MAIL_OUTBOX_DIR` n'étant qu'un témoin
-      // d'écriture pour le banc. Elle vaut donc `false`, toujours.
-      return { deletion: accountDeletionEnabled(), emailVerification: false };
+      // La vérification d'adresse n'est proposée que si un transport de courriel
+      // est réellement configuré (outbox de test ou Resend). La clé reste dans
+      // la charge utile pour qu'un écran ne découvre pas son absence par un
+      // champ manquant.
+      return {
+        deletion: accountDeletionEnabled(),
+        emailVerification: mailTransportConfigured(),
+      };
     },
     {
       response: {

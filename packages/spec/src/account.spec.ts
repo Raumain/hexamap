@@ -436,6 +436,8 @@ describe('Comptes §2.9 — le courriel', () => {
 
   it('Comptes §2.9 — sans transport de courriel, la demande répond 503', async () => {
     delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
     const account = await signUp();
 
     const res = await authFetch(
@@ -462,6 +464,8 @@ describe('Comptes §2.9 — les capacités du compte', () => {
   it('Comptes §2.9 — /account/capabilities dit ce que le serveur sait faire', async () => {
     process.env.ACCOUNT_DELETION_ENABLED = 'false';
     delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
 
     const anonymous = await authFetch('/api/v1/account/capabilities');
     expect(anonymous.status).toBe(401);
@@ -484,19 +488,16 @@ describe('Comptes §2.9 — les capacités du compte', () => {
     }
   });
 
-  it('Comptes §2.9 — la vérification reste annoncée et vaut toujours faux', async () => {
-    // R-001 : le produit ne veut aucune confirmation d’adresse. La capacité reste
-    // dans la charge utile — un écran n’apprend pas son absence par une clé
-    // manquante — mais elle est éteinte pour de bon. `MAIL_OUTBOX_DIR` n’est pas
-    // un transport de courriel, seulement le témoin d’écriture du banc : le poser
-    // ne doit donc rien rallumer.
+  it('Comptes §2.9 — la vérification est annoncée quand un transport est configuré', async () => {
+    // La capacité reflète la présence réelle d'un transport : l'outbox des tests
+    // l'allume, et l'absence de transport la laisse éteinte.
     process.env.ACCOUNT_DELETION_ENABLED = 'false';
 
     await withMailOutbox(async () => {
       const account = await signUp();
       const res = await authFetch('/api/v1/account/capabilities', {}, account.cookie);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ deletion: false, emailVerification: false });
+      expect(await res.json()).toEqual({ deletion: false, emailVerification: true });
     });
   });
 
@@ -504,6 +505,9 @@ describe('Comptes §2.9 — les capacités du compte', () => {
     // Le produit ouvre la suppression par défaut depuis que les pages légales
     // sont publiées : l'absence de variable vaut `true`, jamais `false`.
     delete process.env.ACCOUNT_DELETION_ENABLED;
+    delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
     try {
       const account = await signUp();
       const res = await authFetch('/api/v1/account/capabilities', {}, account.cookie);
