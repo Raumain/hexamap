@@ -77,19 +77,19 @@ export function ConfirmBuyDialog({
     >
       <div className="mt-4 border-y border-veil py-3">
         <p className="font-display text-lg leading-tight text-vellum">{card.nom}</p>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {categoryLabelOf(card.category)} · {card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <RarityBadge rarity={card.rarity} />
-          <span className="font-mono text-[10px] tabular-nums text-vellum/60">
+          <span className="font-mono text-[11px] tabular-nums text-vellum/60">
             {MARKET.scoreLabel} · {pointsLabel(card.score)}
           </span>
         </div>
       </div>
 
       <dl className="mt-4 flex items-baseline justify-between gap-3">
-        <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {MARKET.priceLabel}
         </dt>
         <dd className="font-display text-2xl tabular-nums text-brass">

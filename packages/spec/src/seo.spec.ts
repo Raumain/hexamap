@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
+import { buildSeoHead } from '@hexamap/api/lib/seo-html';
 import { createDb, runMigrations } from '@hexamap/db';
 
 // Le sitemap est construit depuis le contenu public **réel** : il faut donc une
@@ -274,29 +275,41 @@ describe('I-005 — le fond SEO servi par l’API', () => {
     }
   });
 
-  // Le JSON-LD est un fichier statique : le parseur du moteur le lit avant toute
-  // exécution, donc le cas lit le fichier lui-même plutôt que le DOM.
-  it('I-005 — index.html porte un JSON-LD Organization/WebSite valide', async () => {
-    const html = await Bun.file(new URL('../../../apps/web/index.html', import.meta.url)).text();
+  // Le JSON-LD n'est plus un fichier statique : le graphe unique est injecté
+  // côté serveur par `seo-html.ts`, avec l'origine canonique connue.
+  it('I-005 — le graphe JSON-LD de la marque est émis côté serveur', async () => {
+    const fileHtml = await Bun.file(
+      new URL('../../../apps/web/index.html', import.meta.url),
+    ).text();
+    expect(fileHtml, 'index.html ne doit plus porter de JSON-LD statique').not.toContain(
+      'application/ld+json',
+    );
 
-    const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
-    expect(match, 'index.html doit porter un script application/ld+json').not.toBeNull();
+    const head = buildSeoHead('/', { origin });
+    const scripts = [
+      ...head.matchAll(
+        /<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
+      ),
+    ];
+    expect(scripts, 'Un seul script JSON-LD doit être produit').toHaveLength(1);
 
-    const graph = JSON.parse(match?.[1] ?? 'null') as {
+    const graph = JSON.parse(scripts[0]?.[1] ?? 'null') as {
       '@context'?: string;
-      '@graph'?: { '@type'?: string; name?: string }[];
+      '@graph'?: Array<Record<string, unknown>>;
     };
-
     expect(graph['@context']).toBe('https://schema.org');
-    const nodes = graph['@graph'] ?? [];
-    expect(nodes.length).toBeGreaterThanOrEqual(2);
 
-    const types = nodes.map((node) => node['@type']);
-    expect(types).toContain('Organization');
-    expect(types).toContain('WebSite');
-    // La marque s'écrit de façon constante : I-005 en fait un point d'identité.
-    for (const node of nodes) {
-      expect(node.name).toBe('Hexamap');
-    }
+    const nodes = graph['@graph'] ?? [];
+    const organizations = nodes.filter((node) => node['@type'] === 'Organization');
+    const websites = nodes.filter((node) => node['@type'] === 'WebSite');
+    expect(organizations, 'Un seul Organization').toHaveLength(1);
+    expect(websites, 'Un seul WebSite').toHaveLength(1);
+    expect(organizations[0]).toMatchObject({
+      '@id': `${origin}/#organization`,
+      name: 'Hexamap',
+      url: `${origin}/`,
+      logo: `${origin}/icons/pwa-512x512.png`,
+    });
+    expect(nodes.some((node) => node['@type'] === 'VideoGame')).toBe(true);
   });
 });

@@ -79,7 +79,7 @@ export function ProposeTrade({
       <p className="max-w-prose text-sm leading-relaxed text-ink-soft">{TROC.proposeHint}</p>
       <p
         aria-live="polite"
-        className="min-h-[18px] font-mono text-[10px] uppercase tracking-[0.14em] text-brass"
+        className="min-h-[18px] font-mono text-[11px] uppercase tracking-[0.14em] text-brass"
       >
         {notice ?? ''}
       </p>
@@ -122,7 +122,7 @@ type AmiDuTroc = NonNullable<ProposeTradeDialogProps['friend']>;
 /** Le même état de chargement, au bas des deux étapes. */
 function LigneDeChargement() {
   return (
-    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
       {TROC.loading}
     </p>
   );

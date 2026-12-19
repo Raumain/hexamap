@@ -1,4 +1,4 @@
-import type { SeoPageMeta } from '@hexamap/shared';
+import { departementOgImagePath, regionOgImagePath, type SeoPageMeta } from '@hexamap/shared';
 import { db } from '../db';
 
 /**
@@ -28,6 +28,11 @@ interface GeoIndex {
 }
 
 let index: GeoIndex | null = null;
+
+/** Vide l'index géographique mémorisé (déploiement, specs qui sèment le référentiel). */
+export function resetGeoSeoCache(): void {
+  index = null;
+}
 
 async function loadIndex(): Promise<GeoIndex> {
   if (index !== null && Date.now() - index.at < CACHE_TTL_MS) return index;
@@ -67,45 +72,88 @@ async function loadIndex(): Promise<GeoIndex> {
   return index;
 }
 
-function regionPage(name: GeoName): SeoPageMeta {
+function regionPage(code: string, name: GeoName): SeoPageMeta {
   return {
     path: '/regions/:code',
     title: `${name.nom} — les communes et leur rareté — Hexamap`,
     description: `${name.nom} — les ${name.communes} communes classées par rareté, et ses départements.`,
     indexable: true,
+    breadcrumb: name.nom,
+    ogImage: regionOgImagePath(code),
+    ogImageAlt: `La région ${name.nom} sur Hexamap`,
   };
 }
 
-function departementPage(name: GeoName): SeoPageMeta {
+function departementPage(code: string, name: GeoName): SeoPageMeta {
   return {
     path: '/departements/:code',
     title: `${name.nom} — les communes du département et leur rareté — Hexamap`,
     description: `${name.nom} — les ${name.communes} communes du département classées par rareté, et ses départements voisins.`,
     indexable: true,
+    breadcrumb: name.nom,
+    ogImage: departementOgImagePath(code),
+    ogImageAlt: `Le département ${name.nom} sur Hexamap`,
   };
 }
 
+const REGION_CODE = /^[0-9]{2}$/;
+const DEPARTEMENT_CODE = /^([0-9]{2}|2A|2B)$/;
+
+export type GeoSeoResolution =
+  | { kind: 'not-geo' }
+  | { kind: 'found'; page: SeoPageMeta }
+  | { kind: 'not-found' }
+  | { kind: 'unavailable' };
+
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Le descripteur d'un chemin géographique, ou `null` si le chemin n'en est pas
- * un — l'appelant retombe alors sur la table partagée.
+ * Résout une page géographique en distinguant une URL invalide ou absente
+ * (`not-found`, à servir en 404) d'une panne de base (`unavailable`, qui laisse
+ * la page en `noindex` sans la faire disparaître).
  */
-export async function geoSeoPage(pathname: string): Promise<SeoPageMeta | null> {
+export async function resolveGeoSeoPage(pathname: string): Promise<GeoSeoResolution> {
   const region = /^\/regions\/([^/]+)$/.exec(pathname);
   const departement = /^\/departements\/([^/]+)$/.exec(pathname);
 
-  if (region === null && departement === null) return null;
+  if (region === null && departement === null) return { kind: 'not-geo' };
+
+  const code = decodeSegment(region?.[1] ?? departement?.[1] ?? '');
+  if (code === null) return { kind: 'not-found' };
+  if (region !== null && !REGION_CODE.test(code)) return { kind: 'not-found' };
+  if (departement !== null && !DEPARTEMENT_CODE.test(code)) return { kind: 'not-found' };
 
   try {
     const current = await loadIndex();
     if (region !== null) {
-      const name = current.regions.get(decodeURIComponent(region[1] ?? ''));
-      return name === undefined ? null : regionPage(name);
+      const name = current.regions.get(code);
+      return name === undefined
+        ? { kind: 'not-found' }
+        : { kind: 'found', page: regionPage(code, name) };
     }
-    const name = current.departements.get(decodeURIComponent(departement?.[1] ?? ''));
-    return name === undefined ? null : departementPage(name);
+    const name = current.departements.get(code);
+    return name === undefined
+      ? { kind: 'not-found' }
+      : { kind: 'found', page: departementPage(code, name) };
   } catch (error) {
-    // Un titre générique vaut mieux qu'un `500` sur une page publique.
+    // Une panne laisse la page en noindex plutôt que de la déclarer absente.
     console.warn('[seo] index géographique indisponible', error);
-    return null;
+    return { kind: 'unavailable' };
   }
+}
+
+/**
+ * Le descripteur d'un chemin géographique, ou `null` si le chemin n'en est pas
+ * un ou si la page est indisponible — l'appelant retombe alors sur la table
+ * partagée, non indexable pour les pages à paramètre.
+ */
+export async function geoSeoPage(pathname: string): Promise<SeoPageMeta | null> {
+  const resolution = await resolveGeoSeoPage(pathname);
+  return resolution.kind === 'found' ? resolution.page : null;
 }

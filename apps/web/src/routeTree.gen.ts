@@ -25,6 +25,7 @@ import { Route as GuichetRouteImport } from './routes/guichet'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as MotDePasseOublieRouteImport } from './routes/mot-de-passe-oublie'
 import { Route as PalmaresRouteImport } from './routes/palmares'
 import { Route as PatrimoineRouteImport } from './routes/patrimoine'
 import { Route as QuetesRouteImport } from './routes/quetes'
@@ -32,6 +33,7 @@ import { Route as RareteRouteImport } from './routes/rarete'
 import { Route as RegionsRouteImport } from './routes/regions'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ReglesRouteImport } from './routes/regles'
+import { Route as ReinitialisationRouteImport } from './routes/reinitialisation'
 import { Route as ReleveRouteImport } from './routes/releve'
 import { Route as SouhaitsRouteImport } from './routes/souhaits'
 import { Route as TableauRouteImport } from './routes/tableau'
@@ -49,6 +51,7 @@ import { Route as RegionsCodeRouteImport } from './routes/regions_.$code'
 import { Route as TicketsTicketIdRouteImport } from './routes/tickets.$ticketId'
 import { Route as ArchivesPalmaresLabelRouteImport } from './routes/archives.palmares_.$label'
 import { Route as DictionnaireCategoryRefCodeRouteImport } from './routes/dictionnaire_.$category.$refCode'
+import { Route as PartageCarteCardIdRouteImport } from './routes/partage.carte.$cardId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -130,6 +133,11 @@ const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
   path: '/mentions-legales',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MotDePasseOublieRoute = MotDePasseOublieRouteImport.update({
+  id: '/mot-de-passe-oublie',
+  path: '/mot-de-passe-oublie',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PalmaresRoute = PalmaresRouteImport.update({
   id: '/palmares',
   path: '/palmares',
@@ -163,6 +171,11 @@ const RegisterRoute = RegisterRouteImport.update({
 const ReglesRoute = ReglesRouteImport.update({
   id: '/regles',
   path: '/regles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReinitialisationRoute = ReinitialisationRouteImport.update({
+  id: '/reinitialisation',
+  path: '/reinitialisation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReleveRoute = ReleveRouteImport.update({
@@ -251,6 +264,11 @@ const DictionnaireCategoryRefCodeRoute =
     path: '/dictionnaire/$category/$refCode',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PartageCarteCardIdRoute = PartageCarteCardIdRouteImport.update({
+  id: '/partage/carte/$cardId',
+  path: '/partage/carte/$cardId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -269,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/palmares': typeof PalmaresRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
@@ -276,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/regles': typeof ReglesRoute
+  '/reinitialisation': typeof ReinitialisationRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -293,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/market/': typeof MarketIndexRoute
   '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
   '/dictionnaire/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
+  '/partage/carte/$cardId': typeof PartageCarteCardIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -311,6 +332,7 @@ export interface FileRoutesByTo {
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/palmares': typeof PalmaresRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
@@ -318,6 +340,7 @@ export interface FileRoutesByTo {
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/regles': typeof ReglesRoute
+  '/reinitialisation': typeof ReinitialisationRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -335,6 +358,7 @@ export interface FileRoutesByTo {
   '/market': typeof MarketIndexRoute
   '/archives/palmares/$label': typeof ArchivesPalmaresLabelRoute
   '/dictionnaire/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
+  '/partage/carte/$cardId': typeof PartageCarteCardIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -354,6 +378,7 @@ export interface FileRoutesById {
   '/home': typeof HomeRoute
   '/login': typeof LoginRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/mot-de-passe-oublie': typeof MotDePasseOublieRoute
   '/palmares': typeof PalmaresRoute
   '/patrimoine': typeof PatrimoineRoute
   '/quetes': typeof QuetesRoute
@@ -361,6 +386,7 @@ export interface FileRoutesById {
   '/regions': typeof RegionsRoute
   '/register': typeof RegisterRoute
   '/regles': typeof ReglesRoute
+  '/reinitialisation': typeof ReinitialisationRoute
   '/releve': typeof ReleveRoute
   '/souhaits': typeof SouhaitsRoute
   '/tableau': typeof TableauRoute
@@ -378,6 +404,7 @@ export interface FileRoutesById {
   '/market/': typeof MarketIndexRoute
   '/archives/palmares_/$label': typeof ArchivesPalmaresLabelRoute
   '/dictionnaire_/$category/$refCode': typeof DictionnaireCategoryRefCodeRoute
+  '/partage/carte/$cardId': typeof PartageCarteCardIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -398,6 +425,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/login'
     | '/mentions-legales'
+    | '/mot-de-passe-oublie'
     | '/palmares'
     | '/patrimoine'
     | '/quetes'
@@ -405,6 +433,7 @@ export interface FileRouteTypes {
     | '/regions'
     | '/register'
     | '/regles'
+    | '/reinitialisation'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -422,6 +451,7 @@ export interface FileRouteTypes {
     | '/market/'
     | '/archives/palmares/$label'
     | '/dictionnaire/$category/$refCode'
+    | '/partage/carte/$cardId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -440,6 +470,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/login'
     | '/mentions-legales'
+    | '/mot-de-passe-oublie'
     | '/palmares'
     | '/patrimoine'
     | '/quetes'
@@ -447,6 +478,7 @@ export interface FileRouteTypes {
     | '/regions'
     | '/register'
     | '/regles'
+    | '/reinitialisation'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -464,6 +496,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/archives/palmares/$label'
     | '/dictionnaire/$category/$refCode'
+    | '/partage/carte/$cardId'
   id:
     | '__root__'
     | '/'
@@ -482,6 +515,7 @@ export interface FileRouteTypes {
     | '/home'
     | '/login'
     | '/mentions-legales'
+    | '/mot-de-passe-oublie'
     | '/palmares'
     | '/patrimoine'
     | '/quetes'
@@ -489,6 +523,7 @@ export interface FileRouteTypes {
     | '/regions'
     | '/register'
     | '/regles'
+    | '/reinitialisation'
     | '/releve'
     | '/souhaits'
     | '/tableau'
@@ -506,6 +541,7 @@ export interface FileRouteTypes {
     | '/market/'
     | '/archives/palmares_/$label'
     | '/dictionnaire_/$category/$refCode'
+    | '/partage/carte/$cardId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -525,6 +561,7 @@ export interface RootRouteChildren {
   HomeRoute: typeof HomeRoute
   LoginRoute: typeof LoginRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
+  MotDePasseOublieRoute: typeof MotDePasseOublieRoute
   PalmaresRoute: typeof PalmaresRoute
   PatrimoineRoute: typeof PatrimoineRoute
   QuetesRoute: typeof QuetesRoute
@@ -532,6 +569,7 @@ export interface RootRouteChildren {
   RegionsRoute: typeof RegionsRoute
   RegisterRoute: typeof RegisterRoute
   ReglesRoute: typeof ReglesRoute
+  ReinitialisationRoute: typeof ReinitialisationRoute
   ReleveRoute: typeof ReleveRoute
   SouhaitsRoute: typeof SouhaitsRoute
   TableauRoute: typeof TableauRoute
@@ -549,6 +587,7 @@ export interface RootRouteChildren {
   MarketIndexRoute: typeof MarketIndexRoute
   ArchivesPalmaresLabelRoute: typeof ArchivesPalmaresLabelRoute
   DictionnaireCategoryRefCodeRoute: typeof DictionnaireCategoryRefCodeRoute
+  PartageCarteCardIdRoute: typeof PartageCarteCardIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -665,6 +704,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MentionsLegalesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mot-de-passe-oublie': {
+      id: '/mot-de-passe-oublie'
+      path: '/mot-de-passe-oublie'
+      fullPath: '/mot-de-passe-oublie'
+      preLoaderRoute: typeof MotDePasseOublieRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/palmares': {
       id: '/palmares'
       path: '/palmares'
@@ -712,6 +758,13 @@ declare module '@tanstack/react-router' {
       path: '/regles'
       fullPath: '/regles'
       preLoaderRoute: typeof ReglesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reinitialisation': {
+      id: '/reinitialisation'
+      path: '/reinitialisation'
+      fullPath: '/reinitialisation'
+      preLoaderRoute: typeof ReinitialisationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/releve': {
@@ -833,6 +886,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DictionnaireCategoryRefCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partage/carte/$cardId': {
+      id: '/partage/carte/$cardId'
+      path: '/partage/carte/$cardId'
+      fullPath: '/partage/carte/$cardId'
+      preLoaderRoute: typeof PartageCarteCardIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -853,6 +913,7 @@ const rootRouteChildren: RootRouteChildren = {
   HomeRoute: HomeRoute,
   LoginRoute: LoginRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
+  MotDePasseOublieRoute: MotDePasseOublieRoute,
   PalmaresRoute: PalmaresRoute,
   PatrimoineRoute: PatrimoineRoute,
   QuetesRoute: QuetesRoute,
@@ -860,6 +921,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegionsRoute: RegionsRoute,
   RegisterRoute: RegisterRoute,
   ReglesRoute: ReglesRoute,
+  ReinitialisationRoute: ReinitialisationRoute,
   ReleveRoute: ReleveRoute,
   SouhaitsRoute: SouhaitsRoute,
   TableauRoute: TableauRoute,
@@ -877,6 +939,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketIndexRoute: MarketIndexRoute,
   ArchivesPalmaresLabelRoute: ArchivesPalmaresLabelRoute,
   DictionnaireCategoryRefCodeRoute: DictionnaireCategoryRefCodeRoute,
+  PartageCarteCardIdRoute: PartageCarteCardIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

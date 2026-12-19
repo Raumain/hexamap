@@ -7,12 +7,14 @@ import {
   REVEAL_SOUND_STORAGE_KEY,
   revealAnimationClass,
   revealAudioTone,
+  SOUND_PREFERENCE_KEY,
   shouldPlayRevealSound,
 } from '@hexamap/shared';
 
 describe('DESIGN_SYSTEM §10 — mise en scène de la révélation', () => {
   it('la préférence sonore a une clé partagée stable', () => {
     expect(REVEAL_SOUND_STORAGE_KEY).toBe('hexamap.reveal-sound');
+    expect(SOUND_PREFERENCE_KEY).toBe('hexamap.sound');
   });
 
   it('le retour sonore est silencieux par défaut, et sous mouvement réduit', () => {

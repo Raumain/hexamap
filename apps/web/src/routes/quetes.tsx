@@ -43,7 +43,7 @@ function QuetesPage() {
       {session.status === 'loading' ? (
         <p
           aria-busy="true"
-          className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+          className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
         >
           {QUETES_ROOM.loadingSession}
         </p>
@@ -67,7 +67,7 @@ function QuetesBody() {
     return (
       <p
         aria-busy="true"
-        className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+        className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
       >
         {QUETES_ROOM.loading}
       </p>
@@ -91,7 +91,7 @@ function QuetesBody() {
     return (
       <p
         aria-busy="true"
-        className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+        className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
       >
         {QUETES_ROOM.loading}
       </p>
@@ -159,7 +159,7 @@ function QuetesContent({
       <div className="space-y-2">
         <p
           aria-live="polite"
-          className="min-h-[18px] font-mono text-[10px] uppercase tracking-[0.14em] text-brass"
+          className="min-h-[18px] font-mono text-[11px] uppercase tracking-[0.14em] text-brass"
         >
           {notice?.tone === 'success' ? notice.message : ''}
         </p>
@@ -191,7 +191,7 @@ function QuetesContent({
             {QUETES_ROOM.allBonus.title}
           </h2>
           <span
-            className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] ${
+            className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] ${
               data.allBonusClaimed ? 'border-brass/60 text-brass' : 'border-veil text-vellum/55'
             }`}
           >
@@ -228,13 +228,13 @@ function StreakBanner({
       aria-label={QUETES_ROOM.streak.regionLabel}
       className="rounded-sheet border border-veil bg-cabinet-raised p-4 md:p-5"
     >
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
         {QUETES_ROOM.streak.label}
       </p>
       <p className="mt-2 font-display text-lg text-vellum">
         {QUETES_ROOM.streak.current(streak.current, streak.best)}
       </p>
-      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+      <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
         {QUETES_ROOM.streak.nextMilestone(streak.nextMilestoneIn, streak.bonusCharges)}
       </p>
     </section>

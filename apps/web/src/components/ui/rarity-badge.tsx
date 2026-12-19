@@ -16,7 +16,7 @@ export function RarityBadge({ rarity, className = '' }: RarityBadgeProps) {
 
   return (
     <span
-      className={`inline-flex w-fit items-center gap-1.5 rounded-[2px] border px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] ${className}`}
+      className={`inline-flex w-fit items-center gap-1.5 rounded-[2px] border px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] ${className}`}
       style={{
         borderColor: theme.metal,
         backgroundColor: `color-mix(in srgb, ${theme.metal} 22%, var(--color-cabinet))`,

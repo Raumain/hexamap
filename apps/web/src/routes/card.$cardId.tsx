@@ -30,6 +30,7 @@ import {
   CARD_SOURCE_LABELS,
   CARD_SOURCE_SHORT,
   editionNote,
+  rueCommunesSample,
   stateLabel,
 } from '../content/card-detail';
 import { exemplairesCountLabel } from '../content/collection';
@@ -103,7 +104,7 @@ function CardDetailPage() {
 
   if (session.status === 'loading') {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {CARD_DETAIL.loadingSession}
       </p>
     );
@@ -148,7 +149,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
   if (detailQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {CARD_DETAIL.loading}
       </p>
     );
@@ -193,13 +194,14 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
                   blasonUrl: card.blasonUrl,
                   ownerPseudo: card.owner.pseudo,
                 }}
+                sharePath={`/partage/carte/${card.id}`}
                 onStatus={setShareNotice}
               />
             )}
             <button
               type="button"
               onClick={() => router.history.back()}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
               <span aria-hidden="true">←</span> {CARD_DETAIL.back}
             </button>
@@ -218,7 +220,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
           {card.nom}
         </h1>
         <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/70">
+        <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/70">
           {cardSubtitle(card)}
         </p>
         {wishlistCategory === null ? null : (
@@ -245,7 +247,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
       <div>
         <Link
           to="/collection"
-          className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.18em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.18em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {CARD_DETAIL.goCollection}
         </Link>
@@ -312,7 +314,7 @@ function CardWishlistButton({
       <p
         aria-live="polite"
         className={`mt-2 min-h-[1.25rem] break-words text-xs ${
-          notice?.tone === 'error' ? 'text-oxide' : 'text-brass'
+          notice?.tone === 'error' ? 'text-oxide-text' : 'text-brass'
         }`}
       >
         {notice?.message ?? ''}
@@ -358,11 +360,13 @@ function CardMount({ card, isOwn }: { card: CardDetail; isOwn: boolean }) {
       ) : null}
       <div className="relative mt-6 flex items-center justify-center gap-3">
         <div aria-hidden="true" className="brass-rule w-10 opacity-60" />
-        <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brass">{card.refCode}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass">
+          {card.refCode}
+        </p>
         <div aria-hidden="true" className="brass-rule w-10 opacity-60" />
       </div>
       {card.blasonCredit ? (
-        <p className="relative mt-3 break-words text-center font-mono text-[9px] leading-relaxed text-vellum/55">
+        <p className="relative mt-3 break-words text-center font-mono text-[11px] leading-relaxed text-vellum/55">
           {card.blasonCredit}
         </p>
       ) : null}
@@ -373,7 +377,7 @@ function CardMount({ card, isOwn }: { card: CardDetail; isOwn: boolean }) {
 function CartelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-3">
-      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-faint">{label}</dt>
+      <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">{label}</dt>
       <dd className="min-w-0 text-right">{children}</dd>
     </div>
   );
@@ -391,7 +395,7 @@ function CardKindBadge({
     tone === 'light' ? 'border-ink/25 text-ink-soft' : 'border-brass/40 text-brass/80';
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] ${palette}`}
+      className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] ${palette}`}
     >
       {CARD_KIND_LABELS[kind]}
     </span>
@@ -451,7 +455,7 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
   return (
     <section className="vellum rounded-sheet p-6 md:p-8">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass-deep">
         {CARD_DETAIL.cartelTitle}
       </p>
 
@@ -504,7 +508,7 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
       {card.category === 'MONUMENT' && card.detail.description ? (
         <div className="mt-4 border-t border-ink/12 pt-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
             {CARD_DETAIL.descriptionLabel}
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
@@ -515,10 +519,10 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
       {card.category === 'MONUMENT' && card.detail.imageCredit ? (
         <div className="mt-4 border-t border-ink/12 pt-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
             {CARD_DETAIL.creditLabel}
           </p>
-          <p className="mt-2 font-mono text-[10px] leading-relaxed text-ink-soft">
+          <p className="mt-2 font-mono text-[11px] leading-relaxed text-ink-soft">
             {card.detail.imageCredit}
           </p>
         </div>
@@ -545,7 +549,7 @@ function ChroniqueSheet({ chronique }: { chronique: NonNullable<CardDetail['chro
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
           {chronique.faits.map((fait) => (
             <div key={fait.label} className="min-w-0">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+              <dt className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass">
                 {fait.label}
               </dt>
               <dd className="mt-1 font-mono text-[13px] tabular-nums text-vellum">{fait.valeur}</dd>
@@ -579,7 +583,7 @@ function DistinctionsSheet({ badges }: { badges: CardDetail['badges'] }) {
 
   return (
     <section className="vellum rounded-sheet p-6 md:p-8">
-      <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+      <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass-deep">
         {CARD_DETAIL.distinctionsTitle}
       </h2>
       <ul className="mt-4 space-y-3">
@@ -682,26 +686,95 @@ function placeBlocks(card: CardDetail): PlaceBlock[] {
   return blocs.filter((bloc): bloc is PlaceBlock => bloc !== null);
 }
 
+const rueCommuneLinkClass =
+  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[1px] border border-brass/50 px-3 font-mono text-xs uppercase tracking-[0.12em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+
+function RueCommunesList({ card }: { card: CardDetail }) {
+  if (card.category !== 'RUE') {
+    return null;
+  }
+  const communes = card.detail.communes;
+  if (communes === null || communes.length === 0) {
+    return null;
+  }
+  const total = card.detail.nbCommunes;
+
+  return (
+    <div className="mt-5 border-t border-veil pt-5">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
+        {CARD_DETAIL.rueCommunesTitle}
+      </h3>
+      {total !== null && total > communes.length ? (
+        <p className="mt-2 font-mono text-[11px] text-vellum/60">
+          {rueCommunesSample(communes.length, total)}
+        </p>
+      ) : null}
+      <ul className="mt-3 space-y-3">
+        {communes.map((commune) => (
+          <li
+            key={commune.codeInsee}
+            className="flex flex-col gap-2 rounded-[2px] border border-veil/70 bg-cabinet/40 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="min-w-0 break-words text-[13px] text-vellum">
+              {commune.nom}
+              <span className="text-vellum/65">
+                {' '}
+                · {commune.nomDepartement} ({commune.codeDepartement}) · {commune.nomRegion}
+              </span>
+            </p>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                to="/atlas"
+                search={{ departement: commune.codeDepartement, commune: commune.codeInsee }}
+                className={rueCommuneLinkClass}
+              >
+                {CARD_DETAIL.rueCommuneAtlasLink}
+                <span className="sr-only"> — {commune.nom}</span>
+              </Link>
+              <Link
+                to="/collection"
+                search={{ commune: commune.codeInsee }}
+                className={rueCommuneLinkClass}
+              >
+                {CARD_DETAIL.rueCommuneCadastreLink}
+                <span className="sr-only"> — {commune.nom}</span>
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PlaceSheet({ card }: { card: CardDetail }) {
   const blocks = placeBlocks(card);
+  const hasCommunes = card.category === 'RUE' && (card.detail.communes?.length ?? 0) > 0;
 
   return (
     <section className="rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-7">
       <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.placeTitle}</h2>
 
-      {blocks.length === 0 ? (
+      {blocks.length === 0 && !hasCommunes ? (
         <p className="mt-4 font-display italic text-vellum/60">{CARD_DETAIL.placeEmpty}</p>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {blocks.map((block) => (
-            <div key={block.label} className="min-w-0">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-vellum/60">
-                {block.label}
-              </p>
-              <p className="mt-1 font-mono text-[13px] tabular-nums text-vellum">{block.value}</p>
+        <>
+          {blocks.length > 0 ? (
+            <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              {blocks.map((block) => (
+                <div key={block.label} className="min-w-0">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
+                    {block.label}
+                  </p>
+                  <p className="mt-1 font-mono text-[13px] tabular-nums text-vellum">
+                    {block.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : null}
+          <RueCommunesList card={card} />
+        </>
       )}
     </section>
   );
@@ -721,7 +794,7 @@ function ReservesSheet() {
             className="flex flex-col justify-between gap-3 rounded-[2px] border border-dashed border-veil-strong/60 p-4"
           >
             <p className="font-display text-[15px] text-vellum/75">{label}</p>
-            <span className="inline-flex w-fit items-center rounded-full border border-brass/30 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass/70">
+            <span className="inline-flex w-fit items-center rounded-full border border-brass/30 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/85">
               {CARD_DETAIL.reservePending}
             </span>
           </div>
@@ -785,12 +858,12 @@ function ExemplairesSheet({
       </h2>
 
       {partial ? (
-        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+        <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
           {CARD_DETAIL.exemplairesPartial}
         </p>
       ) : null}
 
-      <div className="mt-5 grid grid-cols-[auto_1fr_auto] gap-x-4 border-b border-veil/40 pb-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+      <div className="mt-5 grid grid-cols-[auto_1fr_auto] gap-x-4 border-b border-veil/40 pb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
         <span>{CARD_DETAIL.exemplaireScoreHeader}</span>
         <span>{CARD_DETAIL.exemplaireSourceHeader}</span>
         <span className="text-right">{CARD_DETAIL.exemplaireDateHeader}</span>
@@ -808,7 +881,7 @@ function ExemplairesSheet({
               ) : (
                 <>
                   {scoreFormatter.format(exemplaire.score)}
-                  <span className="ml-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+                  <span className="ml-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
                     {CARD_DETAIL.scoreUnit}
                   </span>
                 </>
@@ -822,7 +895,7 @@ function ExemplairesSheet({
               {formatAcquiredAt(exemplaire.acquiredAt)}
             </span>
             {exemplaire.locked ? (
-              <span className="col-span-3 font-mono text-[9px] uppercase tracking-[0.14em] text-brass/70">
+              <span className="col-span-3 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/85">
                 {CARD_DETAIL.exemplaireListed}
               </span>
             ) : null}
@@ -852,7 +925,7 @@ function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
         {justListed ? (
           <p
             role="status"
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-verdigris"
+            className="font-mono text-[11px] uppercase tracking-[0.16em] text-verdigris-text"
           >
             {CARD_DETAIL.marketSuccess}
           </p>
@@ -1011,7 +1084,7 @@ function SellForm({
 
         {candidates.length > 1 ? (
           <label className="block space-y-2">
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+            <span className="font-mono text-xs uppercase tracking-[0.16em] text-vellum/70">
               {CARD_DETAIL.exemplaireChooseLabel}
             </span>
             <select
@@ -1029,13 +1102,13 @@ function SellForm({
         ) : null}
 
         {selected !== null ? (
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
             {CARD_DETAIL.sellingExemplaire} · {exemplaireSellingLabel(selected)}
           </p>
         ) : (
           <p
             role="status"
-            className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80"
+            className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass/80"
           >
             {CARD_DETAIL.sellingUnavailable}
           </p>
@@ -1105,12 +1178,12 @@ function ListedPanel({
         <span className="font-display text-3xl tabular-nums text-brass">
           {scoreFormatter.format(listing.price)}
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CURRENCY.unit}
         </span>
       </p>
 
-      <p className="font-mono text-[10px] tabular-nums text-vellum/55">
+      <p className="font-mono text-[11px] tabular-nums text-vellum/55">
         {dateFormatter.format(new Date(listing.createdAt))}
       </p>
 
@@ -1161,7 +1234,7 @@ function BuyPanel({
     <section className="space-y-4 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.listedTitle}</h2>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CARD_DETAIL.sellerLabel} ·{' '}
           {viewerId && card.owner.id !== viewerId ? (
             <PlayerName
@@ -1190,7 +1263,7 @@ function BuyPanel({
         <span className="font-display text-3xl tabular-nums text-brass">
           {scoreFormatter.format(listing.price)}
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CURRENCY.unit}
         </span>
       </p>

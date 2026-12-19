@@ -10,7 +10,13 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect, useRef } from 'react';
 import { primeScratchAudio, scratchTone, silenceScratch } from '../lib/scratch-audio';
-import { rearmerLaCase, SCRATCH_DISSOLVE_MS, scratchKeyAction } from '../lib/scratch-cell-state';
+import {
+  hapticFeedbackMode,
+  hasVibrationApi,
+  rearmerLaCase,
+  SCRATCH_DISSOLVE_MS,
+  scratchKeyAction,
+} from '../lib/scratch-cell-state';
 
 // La couverture lit getImageData : au plus ~8 lectures par seconde, quelle que
 // soit la vitesse du geste.
@@ -481,8 +487,39 @@ function tamponnerLeTrait(
   return speed;
 }
 
-function estLHeureDeVibrer(now: number, last: number): boolean {
-  return typeof navigator.vibrate === 'function' && now - last >= HAPTIC_INTERVAL_MS;
+function pulserLeBadgeHaptique(badge: HTMLSpanElement | null): void {
+  if (!badge) return;
+  try {
+    badge.classList.remove('scratch-haptic-pulse');
+    void badge.offsetWidth;
+    badge.classList.add('scratch-haptic-pulse');
+  } catch {
+    // Le repli visuel ne bloque jamais le grattage.
+  }
+}
+
+/** Déclenche le retour haptique ou son repli visuel ; rend le nouvel instant. */
+function declencherRetourHaptique(options: {
+  now: number;
+  lastHaptic: number;
+  badge: HTMLSpanElement | null;
+  reducedMotion: boolean;
+}): number | null {
+  if (options.now - options.lastHaptic < HAPTIC_INTERVAL_MS) return null;
+  const mode = hapticFeedbackMode({
+    hasVibration: hasVibrationApi(),
+    reducedMotion: options.reducedMotion,
+  });
+  if (mode === 'vibrate') {
+    try {
+      navigator.vibrate(8);
+    } catch {
+      // La vibration est un ornement : elle ne bloque jamais le geste.
+    }
+  } else if (mode === 'visual') {
+    pulserLeBadgeHaptique(options.badge);
+  }
+  return options.now;
 }
 
 function estomperLaCase(targets: Array<HTMLCanvasElement | null>, reducedMotion: boolean): void {
@@ -526,7 +563,8 @@ export function ScratchCell({
   const debrisRafRef = useRef<number | null>(null);
   const lastTimeRef = useRef(0);
   const pressureRef = useRef(0.5);
-  const lastHapticRef = useRef(0);
+  const lastHapticRef = useRef(Number.NEGATIVE_INFINITY);
+  const hapticBadgeRef = useRef<HTMLSpanElement | null>(null);
   const brushRef = useRef(18);
   const reducedMotionRef = useRef(false);
   const spriteRef = useRef<HTMLCanvasElement | null>(null);
@@ -675,10 +713,13 @@ export function ScratchCell({
         primeScratchAudio();
         scratchTone(speed);
       }
-      if (estLHeureDeVibrer(now, lastHapticRef.current)) {
-        lastHapticRef.current = now;
-        navigator.vibrate(8);
-      }
+      const hapticTime = declencherRetourHaptique({
+        now,
+        lastHaptic: lastHapticRef.current,
+        badge: hapticBadgeRef.current,
+        reducedMotion: reducedMotionRef.current,
+      });
+      if (hapticTime !== null) lastHapticRef.current = hapticTime;
     };
 
     // ---- Révélation --------------------------------------------------------
@@ -709,7 +750,13 @@ export function ScratchCell({
       lastCoverageRef.current = 0;
       lastTimeRef.current = 0;
       pressureRef.current = 0.5;
+      lastHapticRef.current = Number.NEGATIVE_INFINITY;
       firedRef.current = false;
+      try {
+        hapticBadgeRef.current?.classList.remove('scratch-haptic-pulse');
+      } catch {
+        // Badge déjà démonté : rien à réarmer.
+      }
       silenceScratch();
       reducedMotionRef.current = prefersReducedMotion();
       // Repart du métal intact : le canvas et la couche de gravats sont
@@ -920,6 +967,12 @@ export function ScratchCell({
       >
         <path d="M12 2.5 20 7v10l-8 4.5L4 17V7Z" />
       </svg>
+      <span
+        ref={hapticBadgeRef}
+        aria-hidden="true"
+        data-haptic-badge="true"
+        className="scratch-haptic-badge pointer-events-none absolute right-1.5 top-1.5 z-[2] h-2 w-2 rounded-full bg-brass"
+      />
       {pending ? (
         <div aria-hidden="true" className="absolute inset-0 z-[2] flex items-center justify-center">
           <span className="font-mono text-2xl font-bold text-vellum/60">?</span>
@@ -937,7 +990,7 @@ export function ScratchCell({
           aria-hidden="true"
           className={`${REVEAL_ANIMATION_BASE_CLASS} absolute inset-0 z-10 flex items-center justify-center bg-cabinet/70`}
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
+          <span className="font-mono text-xs uppercase tracking-[0.2em] text-brass">
             Révélation…
           </span>
         </div>

@@ -39,10 +39,10 @@ import { FRANCE_CORSICA_PATH, FRANCE_MAINLAND_PATH, FRANCE_VIEWBOX } from '../li
 import { useSessionState } from '../lib/session';
 
 const retryButtonClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
 
 const backButtonClass =
-  'inline-flex min-h-11 items-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
+  'inline-flex min-h-11 items-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
 
 const rowHeadClass = 'break-words py-2 pl-3 pr-2 text-left font-normal';
 const cellClass = 'break-words py-2 pr-2';
@@ -1442,7 +1442,7 @@ function AtlasDepartementLevel({
           <Link
             to="/collection"
             search={{ commune: selectedCommuneInfo.codeInsee }}
-            className={`${linkClass} font-mono text-[10px] uppercase tracking-[0.14em]`}
+            className={`${linkClass} font-mono text-xs uppercase tracking-[0.14em]`}
           >
             {ATLAS_ROOM.cadastreLink}
           </Link>
@@ -1497,7 +1497,7 @@ function ObjectivePanel({
             : ATLAS_OBJECTIVE.start(target.departement.nom, target.departement.communesTotal)}
       </p>
       {target === null ? null : (
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           <span className="tabular-nums">
             {coveragePercent(target.departement.communesOwned, target.departement.communesTotal)}
           </span>
@@ -1514,7 +1514,7 @@ function ObjectivePanel({
           </Link>
         </p>
       )}
-      <ul className="mt-4 space-y-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+      <ul className="mt-4 space-y-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
         <li>
           {ATLAS_OBJECTIVE.departements(
             completeCount(summary.departements),

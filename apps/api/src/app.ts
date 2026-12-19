@@ -39,6 +39,7 @@ import { importStatusRoutes } from './routes/import-status';
 import { marketRoutes } from './routes/market';
 import { monumentRoutes } from './routes/monuments';
 import { notificationRoutes } from './routes/notifications';
+import { type OgRoutesOptions, ogRoutes } from './routes/og';
 import { palmaresRoutes } from './routes/palmares';
 import { palmaresArchiveRoutes } from './routes/palmares-archive';
 import { playerRoutes } from './routes/players';
@@ -49,6 +50,7 @@ import { refRoutes } from './routes/ref';
 import { referralRoutes } from './routes/referral';
 import { secretRoutes } from './routes/secrets';
 import { seoRoutes } from './routes/seo';
+import { shareRoutes } from './routes/share';
 import { shopCheckoutRoutes, shopWebhookRoutes } from './routes/shop';
 import { tableauRoutes } from './routes/tableaux';
 import { ticketRoutes } from './routes/tickets';
@@ -73,12 +75,14 @@ const productionOrigins = new Set<string>([
   ...extraOrigins,
 ]);
 
-function buildPublicRoutes(provider: PaymentProvider) {
+function buildPublicRoutes(provider: PaymentProvider, ogOptions: OgRoutesOptions) {
   return new Elysia({ prefix: '/api/v1' })
     .use(playerRoutes)
     .use(geoRoutes)
     .use(palmaresArchiveRoutes)
-    .use(shopWebhookRoutes(provider));
+    .use(shopWebhookRoutes(provider))
+    .use(shareRoutes)
+    .use(ogRoutes(ogOptions));
 }
 
 /**
@@ -299,7 +303,12 @@ export function createApp(options: CreateAppOptions = {}) {
         return { status: 'error', database: 'down' };
       }
     })
-    .use(buildPublicRoutes(provider))
+    .use(
+      buildPublicRoutes(provider, {
+        blasonsDir: options.blasonsDir ?? env.BLASONS_DIR,
+        production: isProduction,
+      }),
+    )
     .use(buildProtectedRoutes(provider))
     // `robots.txt` et `sitemap.xml` avant tout service de fichiers : ce sont des
     // routes de contenu, jamais des fichiers de `WEB_DIST_DIR` (le build les

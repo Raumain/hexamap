@@ -81,7 +81,7 @@ function NoticePanel({ notice }: { notice: Notice | null }) {
     return (
       <p
         role="alert"
-        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
+        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide-text"
       >
         {notice.message}
       </p>
@@ -131,7 +131,7 @@ function DrawPanel({
         <div className="min-w-0">
           <h2
             id="patrimoine-draw-title"
-            className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60"
+            className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/60"
           >
             {PATRIMOINE.fragmentsTitle}
           </h2>
@@ -189,7 +189,7 @@ function MonumentGrid({
     <section aria-labelledby="patrimoine-grid-title" className="space-y-4">
       <h2
         id="patrimoine-grid-title"
-        className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60"
+        className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/60"
       >
         {PATRIMOINE.gridTitle}
       </h2>
@@ -272,7 +272,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass">
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brass">
               {PATRIMOINE.detailTitle}
             </p>
             <h2
@@ -286,7 +286,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/75 transition-colors duration-150 hover:border-brass/50 hover:text-brass"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/75 transition-colors duration-150 hover:border-brass/50 hover:text-brass"
           >
             {PATRIMOINE.detailClose}
           </button>
@@ -314,7 +314,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
 
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex min-h-7 items-center rounded-[2px] border border-brass/50 px-2 font-mono text-[10px] uppercase tracking-[0.12em] text-brass">
+              <span className="inline-flex min-h-7 items-center rounded-[2px] border border-brass/50 px-2 font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
                 {monument.owned ? PATRIMOINE.ownedBadge : PATRIMOINE.missingBadge}
               </span>
             </div>
@@ -323,19 +323,19 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
 
             <dl className="space-y-3">
               <div>
-                <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
                   {PATRIMOINE.departmentLabel}
                 </dt>
                 <dd className="mt-0.5 break-words text-sm text-vellum">{locationParts[0]}</dd>
               </div>
               <div>
-                <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
                   {PATRIMOINE.regionLabel}
                 </dt>
                 <dd className="mt-0.5 break-words text-sm text-vellum">{locationParts[1]}</dd>
               </div>
               <div>
-                <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
                   {PATRIMOINE.descriptionLabel}
                 </dt>
                 <dd className="mt-1 break-words text-sm leading-relaxed text-vellum/80">
@@ -344,10 +344,10 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
               </div>
               {monument.imageCredit ? (
                 <div>
-                  <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+                  <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
                     {PATRIMOINE.creditLabel}
                   </dt>
-                  <dd className="mt-1 break-words font-mono text-[10px] leading-relaxed text-vellum/60">
+                  <dd className="mt-1 break-words font-mono text-[11px] leading-relaxed text-vellum/60">
                     {monument.imageCredit}
                   </dd>
                 </div>

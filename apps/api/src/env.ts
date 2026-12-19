@@ -80,10 +80,16 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
-    // Transport de courriel : répertoire où les messages de vérification sont
-    // écrits, un fichier JSON par message. Aucun envoi réseau ; sans lui, le
-    // changement d'adresse répond 503.
+    // Transport de courriel : au moins une des deux voies ci-dessous doit être
+    // renseignée pour que la vérification d'adresse et la réinitialisation du
+    // mot de passe soient disponibles (sans transport, les routes répondent 503).
+    // `MAIL_OUTBOX_DIR` écrit chaque message dans un fichier JSON sans réseau :
+    // réservé au développement et aux tests. En production, renseigner
+    // `RESEND_API_KEY` et `MAIL_FROM` (les deux doivent être non vides) pour un
+    // envoi réel via Resend.
     MAIL_OUTBOX_DIR: z.string().optional(),
+    RESEND_API_KEY: z.string().optional(),
+    MAIL_FROM: z.string().optional(),
     // La Sonnette — notifications poussées du navigateur (`.docs/01-architecture.md`
     // §4.10). Les deux clés forment une paire VAPID : générée **une fois** par
     // l'exploitant avec `bun run --cwd apps/api vapid:generate`, puis déposée dans

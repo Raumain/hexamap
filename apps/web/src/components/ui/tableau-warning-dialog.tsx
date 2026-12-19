@@ -91,7 +91,7 @@ export function TableauWarningDialog({
       {cards.length > 0 ? (
         <div className="mt-4 rounded-[2px] border border-brass/40 bg-brass/10 px-3 py-2">
           {cardsLabel ? (
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-brass/80">
+            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
               {cardsLabel}
             </p>
           ) : null}

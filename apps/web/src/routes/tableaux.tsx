@@ -78,14 +78,14 @@ function TableauxPage() {
         <Link
           to="/tableau"
           search={{}}
-          className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+          className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAUX_LIST.create}
         </Link>
       </header>
 
       {session.status === 'loading' ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {TABLEAUX_LIST.loadingSession}
         </p>
       ) : session.status === 'unavailable' ? (
@@ -104,7 +104,7 @@ function TableauxBody() {
 
   if (tableauxQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {TABLEAUX_LIST.loading}
       </p>
     );
@@ -117,7 +117,7 @@ function TableauxBody() {
         <button
           type="button"
           onClick={() => void tableauxQuery.refetch()}
-          className="inline-flex items-center justify-center rounded-[2px] border border-veil px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-veil px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
         >
           {TABLEAUX_LIST.retry}
         </button>
@@ -135,7 +135,7 @@ function TableauxBody() {
         <Link
           to="/tableau"
           search={{}}
-          className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+          className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAUX_LIST.viewBuilder}
         </Link>
@@ -178,7 +178,7 @@ function TableauxList({ items }: { items: TableauListItem[] }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {tableauxCountLabel(sorted.length)}
         </p>
         <fieldset className="flex flex-wrap gap-2 border-0 p-0">
@@ -191,7 +191,7 @@ function TableauxList({ items }: { items: TableauListItem[] }) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSortKey(option.key)}
-                className={`rounded-[2px] border px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors duration-150 ${
+                className={`inline-flex min-h-11 items-center rounded-[2px] border px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 ${
                   active
                     ? 'border-brass bg-brass/10 text-brass'
                     : 'border-veil text-vellum/60 hover:border-brass/40 hover:text-vellum/70'
@@ -251,7 +251,7 @@ function TableauCard({
         <div className="flex min-w-0 items-center gap-3">
           <span
             className={`shrink-0 font-mono text-[11px] tabular-nums ${
-              isFirst ? 'text-brass' : 'text-vellum/50'
+              isFirst ? 'text-brass' : 'text-vellum/65'
             }`}
           >
             <span aria-hidden="true">{rankLabel(rank)}</span>
@@ -288,14 +288,14 @@ function TableauCard({
                 ))}
               </span>
             </div>
-            <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {dateFormatter.format(new Date(tableau.createdAt))}
             </p>
           </div>
         </div>
 
         <div className="text-right">
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {TABLEAUX_LIST.scoreLabel}
           </p>
           <p className="mt-1 font-display text-2xl leading-none tabular-nums text-brass">
@@ -308,19 +308,19 @@ function TableauCard({
         <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-oxide font-display text-[12px] tabular-nums text-vellum">
           {multiplierLabel(tableau.alignment.multiplier)}
         </span>
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/60">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {tier.title}
         </span>
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {linksLabel(links)}
         </span>
         {tableau.complete ? null : (
-          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-warn">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-warn">
             {TABLEAUX_LIST.incomplete}
           </span>
         )}
         {!tableau.eligibility.eligible && tableau.eligibility.retryFromPeriod ? (
-          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {eligibilityLockedLabel(tableau.eligibility.retryFromPeriod)}
           </span>
         ) : null}
@@ -345,7 +345,7 @@ function TableauCard({
           type="button"
           onClick={onDelete}
           aria-label={deleteTableauAria(displayName)}
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-oxide transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
         >
           {TABLEAUX_LIST.delete}
         </button>
@@ -361,7 +361,7 @@ function TableauCard({
       </div>
 
       <div className="mt-4 border-t border-veil pt-3">
-        <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
           {TABLEAUX_LIST.linksTitle}
         </p>
         <AlignmentLinkList breakdown={tableau.alignment.breakdown} className="mt-2" />
@@ -378,13 +378,13 @@ interface SlotCardProps {
 function SlotCard({ slot, card }: SlotCardProps) {
   return (
     <div className="rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3">
-      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-brass/80">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
         {TABLEAU_SLOT_LABELS[slot]}
       </p>
       {card ? (
         <>
           <p className="mt-1 truncate font-display text-[14px] text-vellum">{card.nom}</p>
-          <p className="truncate font-mono text-[9px] uppercase tracking-[0.12em] text-vellum/55">
+          <p className="truncate font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/55">
             {CATEGORY_LABELS[card.category]} · {card.refCode}
           </p>
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -458,7 +458,7 @@ function ConfirmDeleteDialog({
           onClick={onConfirm}
           disabled={pending}
           aria-busy={pending || undefined}
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 bg-oxide/15 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-oxide transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 bg-oxide/15 px-4 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? TABLEAUX_LIST.deletePending : TABLEAUX_LIST.deleteConfirm}
         </button>

@@ -105,7 +105,7 @@ function RegisterPage() {
       </div>
 
       <div className="vellum rounded-sheet p-6 md:p-8">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass-deep">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brass-deep">
           SALLE XI · LE SEUIL
         </p>
         <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">
@@ -116,7 +116,7 @@ function RegisterPage() {
           Rejoignez Hexamap et commencez votre collection.
         </p>
         {invitationCode !== null ? (
-          <p className="mt-3 rounded-[2px] border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
+          <p className="mt-3 rounded-[2px] border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
             {REFERRAL_ROOM.registerInvite}
           </p>
         ) : null}
@@ -149,7 +149,7 @@ function RegisterPage() {
                 </Button>
                 <Link
                   to="/releve"
-                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
                 >
                   {DECOUVERTE.continueToCabinet}
                 </Link>
@@ -286,7 +286,7 @@ function RegisterPage() {
             Vous avez déjà un compte ?{' '}
             <Link
               to="/login"
-              className="text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
+              className="inline-flex min-h-11 items-center text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
             >
               Se connecter
             </Link>

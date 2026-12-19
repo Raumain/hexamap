@@ -57,7 +57,7 @@ export const HOME_PAGE = {
   gestureSteps: [
     {
       title: 'Quatre coups de grattoir',
-      body: 'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
+      body: 'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket.',
     },
     {
       title: 'La Pépite et son contenu',
@@ -119,7 +119,7 @@ export const HOME_PAGE = {
   synergyEyebrow: 'Salle III · La Planche',
   synergyTitle: 'Quatre cartes, un seul territoire',
   synergyBody:
-    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez. Chaque lien géographique réel est vérifié, puis multiplie le total.',
+    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez, sans limite de tableaux ni de soumissions. Chaque lien géographique réel est vérifié, puis multiplie le total.',
   synergyLinks: [
     'La région contient le département',
     'Le département contient la commune',
@@ -155,7 +155,7 @@ export const HOME_PAGE = {
     },
   ],
   palmaresRules: [
-    'Dans les deux classements hebdomadaires, une composition couronnée la semaine S reste inéligible la semaine suivante et revient en lice en S+2.',
+    'Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S et S+1 ; elle redevient éligible la troisième semaine, en S+2.',
     'La couronne est personnelle : elle suit le joueur, pas la carte.',
     'Les podiums des semaines passées sont archivés et consultables.',
   ],

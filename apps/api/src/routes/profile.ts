@@ -1,6 +1,7 @@
 import { SECRET_KEYS, secretByKey } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import { loadAccountProfileSettings } from '../services/profile';
 
@@ -96,6 +97,7 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         )
         .execute();
 
+      invalidatePlayerSeoCache();
       const settings = await loadAccountProfileSettings(db, user.id);
 
       return {
@@ -142,6 +144,7 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
             oc.column('user_id').doUpdateSet({ title: null, updated_at: new Date() }),
           )
           .execute();
+        invalidatePlayerSeoCache();
         return { title: null };
       }
 
@@ -168,6 +171,7 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         )
         .execute();
 
+      invalidatePlayerSeoCache();
       // La clé reste en base ; la réponse ne porte que le libellé.
       return { title: secretByKey(body.title)?.title ?? null };
     },

@@ -18,18 +18,22 @@
 
 import {
   BRAND_DESCRIPTION,
+  DEFAULT_OG_IMAGE_PATH,
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveDescription,
   palmaresArchiveTitle,
+  palmaresArchiveUnavailableMeta,
+  SHARE_CARD_PATH_PREFIX,
   seoPageForPath,
 } from '@hexamap/shared';
 
 // La table vit dans `packages/shared` (module pur) : le web et l'API lisent la
-// même. Ces trois constantes restent ré-exportées pour les appelants existants.
-export { BRAND_DESCRIPTION };
+// même.
 
 const INDEX = 'index, follow';
 const NOINDEX = 'noindex, nofollow';
+const DEFAULT_OG_IMAGE_ALT = 'Le cabinet de cartographie Hexamap';
+const ABSOLUTE_URL = /^https?:\/\//i;
 
 export interface SeoDescriptor {
   title: string;
@@ -38,6 +42,12 @@ export interface SeoDescriptor {
   canonical: string | null;
   /** Contenu de `meta[name=robots]`. */
   robots: string;
+  /** URL absolue de la page, pour `og:url`. */
+  url: string;
+  /** URL absolue de l'image Open Graph et Twitter. */
+  ogImage: string;
+  /** Texte alternatif de l'image Open Graph et Twitter. */
+  ogImageAlt: string;
 }
 
 /** L'origine servie, lue au rendu : jamais une constante de build à maintenir. */
@@ -45,22 +55,34 @@ export function currentOrigin(): string {
   return typeof window === 'undefined' ? '' : window.location.origin;
 }
 
+/** Accepte une URL absolue ou un chemin relatif à l'origine. */
+function absoluteFromOrigin(value: string, origin: string): string {
+  return ABSOLUTE_URL.test(value) ? value : `${origin}${value}`;
+}
+
 /**
  * Une page publique : titre, description, canonique absolue et `index, follow`.
  * `path` est le chemin seul (`/rarete`) ; l'origine est concaténée ici, en un
- * seul endroit.
+ * seul endroit. `ogImage` est un chemin relatif (par défaut l'image de marque)
+ * ou une URL absolue.
  */
 export function publicHead(input: {
   title: string;
   description: string;
   path: string;
   origin: string;
+  ogImage?: string;
+  ogImageAlt?: string;
 }): SeoDescriptor {
+  const url = `${input.origin}${input.path}`;
   return {
     title: input.title,
     description: input.description,
-    canonical: `${input.origin}${input.path}`,
+    canonical: url,
     robots: INDEX,
+    url,
+    ogImage: absoluteFromOrigin(input.ogImage ?? DEFAULT_OG_IMAGE_PATH, input.origin),
+    ogImageAlt: input.ogImageAlt ?? DEFAULT_OG_IMAGE_ALT,
   };
 }
 
@@ -72,23 +94,38 @@ export function noindexHead(input: {
   title: string;
   description?: string;
   canonical?: string;
+  url?: string;
+  ogImage?: string;
+  ogImageAlt?: string;
 }): SeoDescriptor {
+  const origin = currentOrigin();
   return {
     title: input.title,
     description: input.description ?? BRAND_DESCRIPTION,
     canonical: input.canonical ?? null,
     robots: NOINDEX,
+    url: input.url ?? input.canonical ?? origin,
+    ogImage: absoluteFromOrigin(input.ogImage ?? DEFAULT_OG_IMAGE_PATH, origin),
+    ogImageAlt: input.ogImageAlt ?? DEFAULT_OG_IMAGE_ALT,
   };
 }
 
 /**
  * Le descripteur d'un chemin, lu dans la table partagée. `null` pour
- * `/players/*` : la vitrine nomme le joueur, donc elle est la seule à pouvoir
- * écrire son titre une fois le profil chargé. Un chemin inconnu porte
- * `noindex` — une page introuvable ne s'indexe pas.
+ * `/players/*` : la vitrine nomme le joueur via `playerShowcaseMeta` (partagé
+ * avec le prérendu serveur), donc elle écrit son titre une fois le profil
+ * chargé. `null` aussi pour `/partage/carte/*` : la carte partagée nomme son
+ * lieu une fois la réponse de l'API connue. Un chemin inconnu porte `noindex`
+ * — une page introuvable ne s'indexe pas.
  */
 export function seoForPath(pathname: string, origin: string): SeoDescriptor | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
+    return null;
+  }
+
+  // Une carte partagée porte son propre titre, sa description et son image
+  // Open Graph une fois la carte chargée (`shareCardMeta`).
+  if (pathname.startsWith(SHARE_CARD_PATH_PREFIX)) {
     return null;
   }
 
@@ -99,6 +136,9 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
   }
 
   // Une archive nomme sa période : le titre se dérive du libellé, sans requête.
+  // Un libellé mal formé porte le même descripteur `noindex` que le serveur ;
+  // l'existence de la période est vérifiée par la page elle-même une fois la
+  // réponse du serveur connue.
   if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
     const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);
     const title = palmaresArchiveTitle(label);
@@ -106,7 +146,11 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
     if (title !== null && description !== null) {
       return publicHead({ title, description, path: pathname, origin });
     }
-    return noindexHead({ title: 'Archive introuvable — Hexamap' });
+    const unavailable = palmaresArchiveUnavailableMeta();
+    return noindexHead({
+      title: unavailable.title,
+      description: unavailable.description,
+    });
   }
 
   const page = seoPageForPath(pathname);
@@ -114,24 +158,47 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
     return noindexHead({ title: 'Page introuvable — Hexamap' });
   }
 
+  return descriptorForPage(page, pathname, origin);
+}
+
+/** Traduit un descripteur de la table partagée en descripteur de page. */
+function descriptorForPage(
+  page: NonNullable<ReturnType<typeof seoPageForPath>>,
+  pathname: string,
+  origin: string,
+): SeoDescriptor {
+  const ogFields = {
+    ...(page.ogImage === undefined ? {} : { ogImage: page.ogImage }),
+    ...(page.ogImageAlt === undefined ? {} : { ogImageAlt: page.ogImageAlt }),
+  };
+
   return page.indexable
     ? publicHead({
         title: page.title,
         description: page.description,
         path: pathname,
         origin,
+        ...ogFields,
       })
-    : noindexHead({ title: page.title, description: page.description });
+    : noindexHead({
+        title: page.title,
+        description: page.description,
+        ...ogFields,
+      });
 }
 
-function upsertMeta(name: string, content: string): void {
-  let element = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+function upsertMetaBy(attribute: 'name' | 'property', key: string, content: string): void {
+  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
   if (element === null) {
     element = document.createElement('meta');
-    element.setAttribute('name', name);
+    element.setAttribute(attribute, key);
     document.head.append(element);
   }
   element.setAttribute('content', content);
+}
+
+function upsertMeta(name: string, content: string): void {
+  upsertMetaBy('name', name, content);
 }
 
 function setCanonical(href: string | null): void {
@@ -167,4 +234,14 @@ export function applySeoHead(descriptor: SeoDescriptor): void {
   upsertMeta('description', descriptor.description);
   upsertMeta('robots', descriptor.robots);
   setCanonical(descriptor.canonical);
+
+  upsertMetaBy('property', 'og:title', descriptor.title);
+  upsertMetaBy('property', 'og:description', descriptor.description);
+  upsertMetaBy('property', 'og:url', descriptor.url);
+  upsertMetaBy('property', 'og:image', descriptor.ogImage);
+  upsertMetaBy('property', 'og:image:alt', descriptor.ogImageAlt);
+  upsertMetaBy('name', 'twitter:title', descriptor.title);
+  upsertMetaBy('name', 'twitter:description', descriptor.description);
+  upsertMetaBy('name', 'twitter:image', descriptor.ogImage);
+  upsertMetaBy('name', 'twitter:image:alt', descriptor.ogImageAlt);
 }

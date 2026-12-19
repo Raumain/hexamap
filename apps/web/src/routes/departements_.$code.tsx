@@ -1,4 +1,4 @@
-import { geoStatsSentence, RARITY_LABELS } from '@hexamap/shared';
+import { departementOgImagePath, geoStatsSentence, RARITY_LABELS } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useSeoHead } from '../components/seo-head';
@@ -23,12 +23,14 @@ function DepartementPage() {
           description: `${data.nom} — les ${data.byRarity.reduce((sum, row) => sum + row.count, 0)} communes du département classées par rareté, et ses départements voisins.`,
           path: `/departements/${code}`,
           origin: currentOrigin(),
+          ogImage: departementOgImagePath(code),
+          ogImageAlt: `Le département ${data.nom} sur Hexamap`,
         }),
   );
 
   if (departement.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {GEO.loading}
       </p>
     );
@@ -43,7 +45,7 @@ function DepartementPage() {
         </div>
         <Link
           to="/regions"
-          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
         >
           {GEO.backToRegions}
         </Link>
@@ -60,7 +62,7 @@ function DepartementPage() {
         <h1 className="mt-3 font-display text-4xl tracking-tight text-vellum md:text-5xl">
           {departement.data.nom}
         </h1>
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
           {communesCount(total)} · {GEO.regionEyebrow.toLowerCase()} {departement.data.region.nom}
         </p>
         <div className="brass-rule mt-5 w-24" />
@@ -68,7 +70,7 @@ function DepartementPage() {
 
       {departement.data.stats ? (
         <section className="space-y-3" data-geo-stats>
-          <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {GEO.statsTitle}
           </h2>
           <p className="rounded-sheet border border-veil bg-cabinet-raised px-4 py-3 text-sm text-vellum/75 md:px-6">
@@ -78,7 +80,7 @@ function DepartementPage() {
       ) : null}
 
       <section className="space-y-3">
-        <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {GEO.topTitle}
         </h2>
         <ol
@@ -92,7 +94,7 @@ function DepartementPage() {
             >
               <div className="min-w-0">
                 <p className="font-display text-base text-vellum">{commune.nom}</p>
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/45">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
                   {RARITY_LABELS[commune.rarity]} · {populationLabel(commune.population)}
                 </p>
               </div>
@@ -106,7 +108,7 @@ function DepartementPage() {
 
       {departement.data.neighbours.length > 0 ? (
         <section className="space-y-3">
-          <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {GEO.neighboursTitle}
           </h2>
           <ul className="flex flex-wrap gap-x-4 gap-y-2">
@@ -129,20 +131,20 @@ function DepartementPage() {
         <Link
           to="/regions/$code"
           params={{ code: departement.data.region.code }}
-          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {GEO.backToRegion}
         </Link>
         <Link
           to="/atlas"
           search={{ departement: code }}
-          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {GEO.viewOnMap}
         </Link>
         <Link
           to="/regions"
-          className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass"
         >
           {GEO.backToRegions}
         </Link>

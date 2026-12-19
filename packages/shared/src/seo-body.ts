@@ -11,10 +11,18 @@
  */
 
 import { CRAFT_BONUS_RATIO, CRAFT_THRESHOLD } from './atelier';
+import { PALMARES_BADGE_LABELS, type PalmaresBadgeKey } from './badges';
 import { FRANCE_COMMUNE_COUNT_LABEL } from './geo';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from './melt';
 import {
+  PALMARES_ARCHIVES_PATH,
+  type PalmaresArchiveKind,
+  palmaresArchiveDescription,
+  palmaresArchiveTitle,
+} from './palmares-archive';
+import {
   CARD_RARITIES,
+  type Category,
   RARITY,
   RARITY_LABELS,
   RARITY_WEIGHTS,
@@ -168,7 +176,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le Relevé Topographique',
             paragraphs: [
-              'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement. Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux) ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
+              'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket. Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux) ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
               'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, jusqu’à Mythique au plus ; une Commune ou une Rue gagne le différentiel du barème d’édition.',
               'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — Palmarès, parrainage, cadeau d’accueil et série de jours — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
             ],
@@ -192,7 +200,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Quatre cartes, un seul territoire',
             paragraphs: [
-              'Un tableau expose une région, un département, une commune et une rue ; une carte n’occupe que l’emplacement de sa catégorie et peut servir dans autant de tableaux que voulu. Les liens région-département, département-commune et commune-rue vérifiés donnent le multiplicateur : 0 lien ×1,0, 1 ×1,5, 2 ×2,5, 3 ×5,0. Le score, somme des quatre cartes multipliée, est figé à chaque écriture.',
+              'Un tableau expose une région, un département, une commune et une rue ; une carte n’occupe que l’emplacement de sa catégorie et peut servir dans autant de tableaux que voulu, sans limite de tableaux ni de soumissions. Les liens région-département, département-commune et commune-rue vérifiés donnent le multiplicateur : 0 lien ×1,0, 1 ×1,5, 2 ×2,5, 3 ×5,0. Le score, somme des quatre cartes multipliée, est figé à chaque écriture.',
             ],
           },
           {
@@ -200,7 +208,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             paragraphs: [
               'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La journée se remet à zéro chaque nuit à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris). La Semaine, du lundi au dimanche, retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE ; elle se remet à zéro le lundi à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris).',
               'Le Thème tire chaque semaine deux types distincts parmi Région, Département et Commune — rues exclues — avec une lettre initiale par type, par exemple « Région en P ou Q · Département en A » ; un tableau participe si chaque type contraint porte une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans exigence de même région. Une seconde lettre est ajoutée quand la première compte trop peu de lieux. Podium : 75 / 45 / 25 écus, 4 / 2 / 1 charges bonus, badges OR / ARGENT / BRONZE ; aucun rattrapage rétroactif.',
-              'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S+1 et revient en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
+              'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S et S+1 et revient en lice en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
             ],
           },
           {
@@ -265,7 +273,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le ticket à gratter',
             paragraphs: [
-              'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4) sans case vide. Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
+              'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket.',
               'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
             ],
             items: [
@@ -291,7 +299,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Les tableaux et l’alignement',
             paragraphs: [
-              'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez.',
+              'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez, sans limite de tableaux ni de soumissions.',
               'Le serveur vérifie trois liens géographiques : la région contient le département, le département contient la commune, la rue existe réellement dans la commune.',
               'Chaque lien valide élève le multiplicateur : 0 lien ×1,0 ; 1 lien ×1,5 ; 2 liens ×2,5 ; 3 liens ×5,0. Le score du tableau, somme des quatre cartes multipliée, est figé à chaque écriture.',
             ],
@@ -684,5 +692,331 @@ export function regionsIndexSeoBody(regions: SeoGeoRegion[]): SeoBodyModel {
       },
     ],
     links: [{ href: '/', label: 'Découvrir Hexamap' }],
+  };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Les vitrines publiques : `/players/:id`.
+ *
+ * Le modèle est pur et partagé : l'API le remplit depuis `loadPlayerProfile`
+ * (projection en liste blanche, anonyme) et le rend avant `index.html`. Les
+ * libellés reprennent ceux de la page React (`content/player-profile.ts`,
+ * `content/tickets.ts`) : aucun champ interdit (§2.9) n'entre dans le modèle.
+ * ------------------------------------------------------------------------- */
+
+const CATEGORY_LABELS: Record<Category, string> = {
+  REGION: 'Région',
+  DEPARTEMENT: 'Département',
+  COMMUNE: 'Commune',
+  RUE: 'Rue',
+};
+
+/** L'ordre des quatre emplacements d'un tableau : index = catégorie. */
+const SHOWCASE_SLOT_CATEGORIES: readonly Category[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
+
+const MULTIPLIER_FORMAT = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
+const MEMBER_SINCE_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export interface PlayerShowcaseCompleteness {
+  category: Category;
+  owned: number;
+  total: number;
+}
+
+export interface PlayerShowcaseSlot {
+  category: Category;
+  rarity: Rarity;
+  nom: string;
+  score?: number;
+}
+
+export interface PlayerShowcaseBadge {
+  key: string;
+  label: string;
+  periodLabel?: string;
+}
+
+export interface PlayerShowcaseBestTableau {
+  name: string;
+  score: number;
+  multiplier: number;
+  links: number;
+  slots: Array<PlayerShowcaseSlot | null>;
+}
+
+/**
+ * L'entrée du corps prérendu d'une vitrine. Elle ne dépend pas de l'API : le
+ * service projette `PlayerProfile` (déjà en liste blanche) dans cette forme.
+ */
+export interface PlayerShowcaseSeoInput {
+  displayName: string;
+  bio: string | null;
+  title?: string | null;
+  memberSince?: string;
+  cardsOwned: number;
+  completeness: PlayerShowcaseCompleteness[];
+  openListings: number;
+  friendCount: number;
+  bestTableau: PlayerShowcaseBestTableau | null;
+  achievements?: string[];
+  badges?: PlayerShowcaseBadge[];
+}
+
+function memberSinceLabel(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : MEMBER_SINCE_FORMAT.format(date);
+}
+
+/** Même formulation que `bestTableauLinksLabel` côté web. */
+function alignmentLinksLabel(links: number): string {
+  if (links <= 0) return 'Aucun lien d’alignement';
+  return links === 1 ? '1 lien d’alignement' : `${links} liens d’alignement`;
+}
+
+function badgeMetalLabel(key: string): string {
+  return Object.hasOwn(PALMARES_BADGE_LABELS, key)
+    ? PALMARES_BADGE_LABELS[key as PalmaresBadgeKey]
+    : key;
+}
+
+function showcaseSlotItem(category: Category, slot: PlayerShowcaseSlot | null): string {
+  if (slot === null) {
+    return `${CATEGORY_LABELS[category]} : Emplacement vide`;
+  }
+  const parts = [`${CATEGORY_LABELS[slot.category]} : ${slot.nom}`, RARITY_LABELS[slot.rarity]];
+  if (slot.score !== undefined) parts.push(`${NUMBER_FORMAT.format(slot.score)} pts`);
+  return parts.join(' · ');
+}
+
+function showcaseBestTableauSection(best: PlayerShowcaseBestTableau | null): SeoBodySection {
+  if (best === null) {
+    return { title: 'Meilleur tableau', paragraphs: ['Aucun tableau composé.'] };
+  }
+
+  return {
+    title: 'Meilleur tableau',
+    paragraphs: [
+      `${best.name} — ${NUMBER_FORMAT.format(best.score)} pts · ×${MULTIPLIER_FORMAT.format(best.multiplier)}`,
+      alignmentLinksLabel(best.links),
+    ],
+    items: SHOWCASE_SLOT_CATEGORIES.map((category, index) =>
+      showcaseSlotItem(category, best.slots[index] ?? null),
+    ),
+  };
+}
+
+/**
+ * `/players/:id` : le pseudo en titre, la bio (ou son repli), les compteurs, la
+ * complétude, le meilleur tableau, puis les médailles et badges fournis.
+ */
+export function playerShowcaseSeoBody(input: PlayerShowcaseSeoInput): SeoBodyModel {
+  const bio = input.bio !== null && input.bio.trim().length > 0 ? input.bio : null;
+
+  const counterItems: string[] = [];
+  if (input.title !== null && input.title !== undefined && input.title.trim().length > 0) {
+    counterItems.push(`Titre : ${input.title}`);
+  }
+  if (input.memberSince !== undefined) {
+    counterItems.push(`Membre depuis le ${memberSinceLabel(input.memberSince)}`);
+  }
+  counterItems.push(
+    `Cartes possédées : ${NUMBER_FORMAT.format(input.cardsOwned)}`,
+    `Annonces ouvertes : ${NUMBER_FORMAT.format(input.openListings)}`,
+    `Amis : ${NUMBER_FORMAT.format(input.friendCount)}`,
+  );
+
+  const sections: SeoBodySection[] = [
+    { title: 'Compteurs', items: counterItems },
+    {
+      title: 'Complétude',
+      items: input.completeness.map(
+        (entry) =>
+          `${CATEGORY_LABELS[entry.category]} : ${NUMBER_FORMAT.format(entry.owned)} / ${NUMBER_FORMAT.format(entry.total)}`,
+      ),
+    },
+    showcaseBestTableauSection(input.bestTableau),
+  ];
+
+  if (input.achievements !== undefined && input.achievements.length > 0) {
+    sections.push({ title: 'Médailles', items: [...input.achievements] });
+  }
+
+  if (input.badges !== undefined && input.badges.length > 0) {
+    sections.push({
+      title: 'Badges de concours',
+      items: input.badges.map((badge) => `${badgeMetalLabel(badge.key)} · ${badge.label}`),
+    });
+  }
+
+  return {
+    h1: input.displayName,
+    chapeau: bio ?? `La vitrine publique de ${input.displayName} sur Hexamap.`,
+    sections,
+    links: [
+      { href: '/', label: 'Découvrir Hexamap' },
+      { href: '/regions', label: 'Toutes les régions' },
+    ],
+  };
+}
+
+/* ------------------------------------------------------------------------- *
+ * La page partageable d'une carte gagnée : le nom de la carte en titre, ses
+ * faits publics et le lien vers son lieu. Aucune donnée privée : le pseudo
+ * arrive déjà filtré par l'API (`null` si la vitrine est privée).
+ * ------------------------------------------------------------------------- */
+
+export interface ShareCardSeoInput {
+  nom: string;
+  categoryLabel: string;
+  rarityLabel: string | null;
+  scoreLabel: string | null;
+  pseudo: string | null;
+  region: { code: string; nom: string } | null;
+  departement: { code: string; nom: string } | null;
+}
+
+export function shareCardSeoBody(input: ShareCardSeoInput): SeoBodyModel {
+  const facts: string[] = [`Catégorie : ${input.categoryLabel}`];
+  if (input.rarityLabel !== null) facts.push(`Rareté : ${input.rarityLabel}`);
+  if (input.scoreLabel !== null) facts.push(`Score : ${input.scoreLabel}`);
+
+  const sections: SeoBodySection[] = [{ title: 'La carte', items: facts }];
+  const placeLinks: SeoBodyLink[] = [];
+  if (input.region !== null) {
+    placeLinks.push({
+      href: `/regions/${input.region.code}`,
+      label: `La région ${input.region.nom}`,
+    });
+  }
+  if (input.departement !== null) {
+    placeLinks.push({
+      href: `/departements/${input.departement.code}`,
+      label: `Le département ${input.departement.nom}`,
+    });
+  }
+  if (placeLinks.length > 0) {
+    sections.push({ title: 'Le lieu', links: placeLinks });
+  }
+
+  return {
+    h1: input.nom,
+    chapeau:
+      input.pseudo === null
+        ? 'Une carte partagée depuis la collection d’un joueur Hexamap.'
+        : `Une carte de la collection de ${input.pseudo}, partagée sur Hexamap.`,
+    sections,
+    links: [
+      { href: '/', label: 'Découvrir Hexamap' },
+      { href: '/regions', label: 'Toutes les régions' },
+    ],
+  };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Les archives du Palmarès : l'index des semaines closes et le podium d'une
+ * période. Le modèle est pur ; l'API le remplit depuis le règlement gelé et
+ * vérifie l'existence de la période avant de servir la page.
+ * ------------------------------------------------------------------------- */
+
+/** « Semaine 49 de 2026 » — libellé court de la liste des archives. */
+function archiveWeekListLabel(label: string): string {
+  return `Semaine ${Number(label.slice(6))} de ${label.slice(0, 4)}`;
+}
+
+export interface PalmaresArchiveWeekSummary {
+  label: string;
+  settledAt?: string;
+}
+
+export interface PalmaresArchiveSeoWinner {
+  rank: number;
+  score: number;
+  player: { pseudo: string };
+  cards: ReadonlyArray<{ nom: string; rarity: Rarity }>;
+}
+
+export interface PalmaresArchiveSeoInput {
+  kind: PalmaresArchiveKind;
+  label: string;
+  settledAt: string;
+  winners: ReadonlyArray<PalmaresArchiveSeoWinner>;
+}
+
+const ARCHIVE_SETTLED_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function archiveSettledLabel(iso: string): string | null {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : ARCHIVE_SETTLED_FORMAT.format(date);
+}
+
+function archiveWinnerItem(winner: PalmaresArchiveSeoWinner): string {
+  const cards = winner.cards
+    .map((card) => `${card.nom} (${RARITY_LABELS[card.rarity]})`)
+    .join(', ');
+  const cardSuffix = cards.length > 0 ? ` — ${cards}` : '';
+  return `#${winner.rank} ${winner.player.pseudo} — ${NUMBER_FORMAT.format(winner.score)} pts${cardSuffix}`;
+}
+
+/** `/archives/palmares` : titre de l'index, chapeau et liste des semaines closes. */
+export function palmaresArchivesIndexSeoBody(
+  weeks: ReadonlyArray<PalmaresArchiveWeekSummary>,
+): SeoBodyModel {
+  const links: SeoBodyLink[] = weeks.map((week) => ({
+    href: `${PALMARES_ARCHIVES_PATH}/${week.label}`,
+    label: archiveWeekListLabel(week.label),
+  }));
+  const listSection: SeoBodySection =
+    links.length > 0
+      ? { title: 'Les semaines closes', links }
+      : {
+          title: 'Les semaines closes',
+          paragraphs: ['Aucune semaine close. Le premier podium ouvrira ce registre.'],
+        };
+
+  return {
+    h1: 'Les archives du Palmarès',
+    chapeau: 'Chaque semaine close : le podium, son score et ses quatre lieux.',
+    sections: [listSection],
+    links: [{ href: '/palmares', label: 'Revenir au Palmarès' }],
+  };
+}
+
+/** `/archives/palmares/:label` : podium, gagnants, cartes et liens de retour. */
+export function palmaresArchiveSeoBody(input: PalmaresArchiveSeoInput): SeoBodyModel {
+  const title = palmaresArchiveTitle(input.label) ?? 'Le Palmarès — archives';
+  const description =
+    palmaresArchiveDescription(input.label) ??
+    (input.kind === 'WEEK'
+      ? 'Le podium d’une semaine close : les meilleurs tableaux, leur score et leurs quatre lieux.'
+      : 'La plus haute carte grattée d’un jour : son score et son lieu.');
+  const settled = archiveSettledLabel(input.settledAt);
+  const chapeau = settled === null ? description : `${description} Réglée le ${settled}.`;
+
+  return {
+    h1: title,
+    chapeau,
+    sections: [
+      {
+        title: 'Podium',
+        items:
+          input.winners.length > 0
+            ? input.winners.map((winner) => archiveWinnerItem(winner))
+            : ['Aucun gagnant enregistré pour cette période.'],
+      },
+    ],
+    links: [
+      { href: PALMARES_ARCHIVES_PATH, label: 'Toutes les archives du Palmarès' },
+      { href: '/palmares', label: 'Le Palmarès' },
+    ],
   };
 }

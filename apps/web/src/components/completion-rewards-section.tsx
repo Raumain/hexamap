@@ -65,7 +65,7 @@ export function CompletionRewardsSection() {
 
       <p
         aria-live="polite"
-        className="min-h-[18px] break-words font-mono text-[10px] uppercase tracking-[0.14em] text-brass"
+        className="min-h-[18px] break-words font-mono text-[11px] uppercase tracking-[0.14em] text-brass"
       >
         {success ?? ''}
       </p>
@@ -106,7 +106,7 @@ function CompletionRewardsBody({
     return (
       <p
         aria-busy="true"
-        className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+        className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
       >
         {COMPLETION_REWARDS.loading}
       </p>
@@ -191,7 +191,7 @@ function ClaimedHistory({ claimed }: { claimed: readonly CompletionRewardClaimed
   return (
     <details className="group min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk/30">
       <summary
-        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-brass marker:hidden [&::-webkit-details-marker]:hidden ${focusRingClass}`}
+        className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-brass marker:hidden [&::-webkit-details-marker]:hidden ${focusRingClass}`}
       >
         <span className="min-w-0 break-words">
           {COMPLETION_REWARDS.historySummary(claimed.length)}
@@ -209,7 +209,7 @@ function ClaimedHistory({ claimed }: { claimed: readonly CompletionRewardClaimed
             <p className="break-words text-[13px] leading-snug text-vellum/85">
               {completionRewardLabel(reward)}
             </p>
-            <p className="break-words font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            <p className="break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {COMPLETION_REWARDS.claimedOn(completionClaimedAtLabel(reward.claimedAt))}
             </p>
           </li>

@@ -65,7 +65,7 @@ function SouhaitsPage() {
       {session.status === 'loading' ? (
         <p
           aria-busy="true"
-          className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+          className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
         >
           {WISHLIST_ROOM.loadingSession}
         </p>
@@ -111,7 +111,7 @@ function SouhaitsBody() {
     return (
       <p
         aria-busy="true"
-        className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+        className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
       >
         {WISHLIST_ROOM.loading}
       </p>
@@ -172,7 +172,7 @@ function SouhaitsBody() {
 
   return (
     <div className="space-y-8">
-      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/55">
+      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
         <span>{WISHLIST_ROOM.counter(items.length, limit)}</span>
         <span className="sr-only">
           {' — '}
@@ -182,8 +182,8 @@ function SouhaitsBody() {
 
       <p
         aria-live="polite"
-        className={`min-h-[18px] break-words font-mono text-[10px] uppercase tracking-[0.14em] ${
-          notice?.tone === 'error' ? 'text-oxide' : 'text-brass'
+        className={`min-h-[18px] break-words font-mono text-[11px] uppercase tracking-[0.14em] ${
+          notice?.tone === 'error' ? 'text-oxide-text' : 'text-brass'
         }`}
       >
         {notice?.message ?? ''}
@@ -192,7 +192,7 @@ function SouhaitsBody() {
       {limitReached ? (
         <p
           aria-live="polite"
-          className="break-words rounded-[2px] border border-brass/40 bg-cabinet-sunk/60 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-brass"
+          className="break-words rounded-[2px] border border-brass/40 bg-cabinet-sunk/60 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-brass"
         >
           {WISHLIST_ROOM.limitReached(limit)}
         </p>
@@ -361,7 +361,7 @@ function SearchPanel({
       <div className="space-y-2">
         <label
           htmlFor="souhaits-recherche"
-          className="block font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70"
+          className="block font-mono text-xs uppercase tracking-[0.16em] text-vellum/70"
         >
           {WISHLIST_ROOM.search.label}
         </label>
@@ -373,7 +373,7 @@ function SearchPanel({
           aria-describedby="souhaits-recherche-aide"
           placeholder={WISHLIST_ROOM.search.placeholder}
           onChange={(event) => setText(event.target.value)}
-          className="min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/40 focus:border-brass focus:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
+          className="min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
         />
         <p id="souhaits-recherche-aide" className="text-xs text-vellum/55">
           {WISHLIST_ROOM.search.hint}
@@ -428,7 +428,7 @@ function SearchOutcome({
     return (
       <p
         aria-busy="true"
-        className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60"
+        className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60"
       >
         {WISHLIST_ROOM.search.loading}
       </p>
@@ -450,7 +450,7 @@ function SearchOutcome({
     <div className="space-y-3">
       <p
         aria-live="polite"
-        className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55"
+        className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55"
       >
         {results.length === 0
           ? WISHLIST_ROOM.search.empty(term)
@@ -504,7 +504,7 @@ function SearchResultRow({
     <li className="flex flex-col gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="break-words text-[14px] leading-snug text-vellum">{candidate.nom}</p>
-        <p className="mt-1 break-words font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+        <p className="mt-1 break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {categoryLabel}
           {candidate.rarity !== null ? ` · ${RARITY_LABELS[candidate.rarity]}` : ''}
         </p>
@@ -582,7 +582,7 @@ function WishlistList({
                   <p className="break-words font-display text-lg leading-tight text-vellum">
                     {item.nom}
                   </p>
-                  <p className="break-words font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                  <p className="break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                     {WISHLIST_ROOM.categories[item.category]}
                     {item.rarity !== null ? ` · ${RARITY_LABELS[item.rarity]}` : ''}
                   </p>

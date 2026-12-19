@@ -39,11 +39,11 @@ type Tab = (typeof TABS)[number];
 const LEADERBOARD_PAGE_SIZE = 10;
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
-const labelClass = 'font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60';
+const labelClass = 'font-mono text-xs uppercase tracking-[0.16em] text-vellum/60';
 const inputClass =
-  'min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base text-vellum placeholder:text-vellum/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -302,7 +302,7 @@ function EmptyCirclePanel() {
                 <label htmlFor="cercle-name" className={labelClass}>
                   {CERCLES.create.nameLabel}
                 </label>
-                <span className="font-mono text-[10px] tabular-nums text-vellum/50">
+                <span className="font-mono text-[11px] tabular-nums text-vellum/65">
                   {CERCLES.create.nameCounter(circleNameLength(name))}
                 </span>
               </div>
@@ -326,7 +326,7 @@ function EmptyCirclePanel() {
                 <label htmlFor="cercle-emblem" className={labelClass}>
                   {CERCLES.create.emblemLabel}
                 </label>
-                <span className="font-mono text-[10px] tabular-nums text-vellum/50">
+                <span className="font-mono text-[11px] tabular-nums text-vellum/65">
                   {CERCLES.create.emblemCounter(circleEmblemLength(emblem))}
                 </span>
               </div>
@@ -494,7 +494,7 @@ function CircleHeader({
             {CERCLES.header.ownerLine(ownerPseudo)}
           </p>
           {leaderboardRank !== null ? (
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-brass">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
               {CERCLES.leaderboard.yourRank(leaderboardRank)}
             </p>
           ) : null}
@@ -558,7 +558,7 @@ function WeeklyTier({
         <h4 className="min-w-0 break-words font-display text-lg tracking-tight text-vellum">
           {tier.label}
         </h4>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
           {CERCLES.weekly.tierReward(tier.rewardEcus)}
         </p>
       </div>
@@ -645,16 +645,16 @@ function WeeklySection({
       </div>
 
       <ul className="mt-4 flex flex-wrap gap-2">
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-[11px] tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.progress(weekly.distinctCards, weekly.target)}
         </li>
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-[11px] tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.rarity.epiques(rarities.epiques)}
         </li>
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-[11px] tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.rarity.legendaires(rarities.legendaires)}
         </li>
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-[11px] tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.rarity.mythiques(rarities.mythiques)}
         </li>
       </ul>
@@ -789,12 +789,12 @@ function MemberRow({ member, isSelf }: { member: CircleMember; isSelf: boolean }
         <p className="min-w-0 break-words text-sm font-medium text-vellum">
           {member.pseudo ?? CERCLES.members.unknownPseudo}
           {isSelf ? (
-            <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.14em] text-brass">
+            <span className="ml-2 font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
               {CERCLES.members.you}
             </span>
           ) : null}
         </p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
           {member.role === 'OWNER' ? CERCLES.members.ownerRole : CERCLES.members.memberRole}
         </p>
       </div>
@@ -814,7 +814,7 @@ function LeaderboardRow({ entry, isViewer }: { entry: CircleLeaderboardEntry; is
       ].join(' ')}
     >
       <div className="flex flex-wrap items-start gap-3">
-        <span className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil bg-cabinet px-2 font-mono text-[11px] tabular-nums text-brass">
+        <span className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil bg-cabinet px-2 font-mono text-xs tabular-nums text-brass">
           {entry.rank}
         </span>
         <span aria-hidden="true" className="text-2xl leading-none">
@@ -826,7 +826,7 @@ function LeaderboardRow({ entry, isViewer }: { entry: CircleLeaderboardEntry; is
               {entry.name}
             </h3>
             {isViewer ? (
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
                 {CERCLES.leaderboard.yourCircle}
               </span>
             ) : null}
@@ -912,7 +912,7 @@ function LeaderboardPanel() {
         >
           {CERCLES.leaderboard.previous}
         </button>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CERCLES.leaderboard.page(page)}
         </p>
         <button

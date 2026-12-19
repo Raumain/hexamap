@@ -53,9 +53,9 @@ import { collectionStatsQueryKey } from '../lib/tickets';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
-const labelClass = 'font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60';
+const labelClass = 'font-mono text-xs uppercase tracking-[0.16em] text-vellum/60';
 const linkClass =
-  'inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
+  'inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
 
 interface Notice {
   tone: 'success' | 'error';
@@ -205,7 +205,7 @@ function CraftNotice({ notice }: CraftNoticeProps) {
     return (
       <p
         role="alert"
-        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
+        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide-text"
       >
         {notice.message}
       </p>
@@ -441,10 +441,10 @@ function CraftGroupCard({
             <p className="mt-2 font-mono text-[11px] tabular-nums text-brass">
               {scoreFormatter.format(group.targetScore)} pts
             </p>
-            <p className="font-mono text-[10px] tabular-nums text-vellum/60">
+            <p className="font-mono text-[11px] tabular-nums text-vellum/60">
               dont {scoreFormatter.format(group.bonus)} de fusion
             </p>
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {RARITY_LABELS[group.targetRarity]}
             </p>
           </div>
@@ -584,7 +584,7 @@ function MeltRarityRow({
             </p>
           </div>
           {!insufficient && !capReached ? null : (
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {capReached
                 ? ATELIER_MELT.capReached
                 : meltMissingLabel(entry.eligible, entry.required)}

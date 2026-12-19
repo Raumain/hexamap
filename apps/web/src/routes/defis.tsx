@@ -36,7 +36,7 @@ const TABS = ['daily', 'duels'] as const;
 type Tab = (typeof TABS)[number];
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -235,10 +235,10 @@ function QuestionFlow({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {DEFIS.daily.questionCounter(index + 1, total)}
         </p>
-        <p className="font-mono text-[10px] tabular-nums uppercase tracking-[0.14em] text-brass">
+        <p className="font-mono text-[11px] tabular-nums uppercase tracking-[0.14em] text-brass">
           {DEFIS.daily.answered(answeredCount, total)}
         </p>
       </div>
@@ -247,7 +247,7 @@ function QuestionFlow({
         aria-labelledby={`defis-question-${current.id}`}
         className="rounded-sheet border border-veil bg-cabinet-raised p-4 md:p-5"
       >
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
           {questionKindLabel(current.kind)}
         </p>
         <h3
@@ -272,7 +272,7 @@ function QuestionFlow({
               >
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-current font-mono text-[10px]"
+                  className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-current font-mono text-xs"
                 >
                   {String.fromCharCode(65 + optionIndex)}
                 </span>
@@ -286,7 +286,7 @@ function QuestionFlow({
       {error ? (
         <p
           role="alert"
-          className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
+          className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide-text"
         >
           {error}
         </p>
@@ -348,7 +348,7 @@ function DailyResultPanel({
       className="space-y-4 rounded-sheet border border-brass/40 bg-cabinet-raised p-5"
     >
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
           {DEFIS.daily.resultTitle}
         </p>
         <h2
@@ -366,7 +366,7 @@ function DailyResultPanel({
       </div>
 
       <div>
-        <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {DEFIS.daily.correctionTitle}
         </h3>
         <ul className="mt-2 space-y-3">
@@ -697,7 +697,7 @@ function DuelsHome({
       {declineError ? (
         <p
           role="alert"
-          className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
+          className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide-text"
         >
           {declineError}
         </p>
@@ -763,7 +763,7 @@ function DuelGroup({
 }: DuelGroupProps) {
   return (
     <section aria-label={title} className="space-y-3">
-      <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">{title}</h3>
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">{title}</h3>
       {duels.length === 0 ? (
         <p className="text-sm leading-relaxed text-vellum/60">{empty}</p>
       ) : (
@@ -807,14 +807,14 @@ function DuelCard({ duel, userId, declining, onPlay, onDecline }: DuelCardProps)
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {DEFIS.duels.vs(opponentPseudo)}
             </p>
             <h4 id={headingId} className="mt-1 break-words font-display text-lg text-vellum">
               {opponentPseudo}
             </h4>
           </div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass">{status}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass">{status}</p>
         </div>
 
         <p className="mt-2 break-words font-mono text-[11px] tabular-nums text-vellum/75">
@@ -919,7 +919,7 @@ function DuelPlayPanel({
           role="status"
           className="rounded-sheet border border-brass/40 bg-cabinet-raised p-5"
         >
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
             {DEFIS.duels.playTitle(opponentPseudo)}
           </p>
           <h2 className="mt-1 font-display text-2xl tracking-tight text-vellum">
@@ -942,7 +942,7 @@ function DuelPlayPanel({
       <div className="space-y-5">
         <BackButton onClick={onBack} />
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass">
             {DEFIS.duels.detailTitle}
           </p>
           <h2 className="mt-1 font-display text-xl tracking-tight text-vellum">

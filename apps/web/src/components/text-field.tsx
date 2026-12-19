@@ -34,14 +34,14 @@ export function TextField({
     <div>
       <label
         htmlFor={fieldId}
-        className={`block font-mono text-[10px] uppercase tracking-[0.18em] ${
+        className={`block font-mono text-xs uppercase tracking-[0.18em] ${
           dark ? 'text-vellum/65' : 'text-ink-faint'
         }`}
       >
         {label}
         {required ? (
           <>
-            <span aria-hidden="true" className="text-oxide">
+            <span aria-hidden="true" className="text-oxide-text">
               {' '}
               *
             </span>
