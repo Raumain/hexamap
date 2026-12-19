@@ -329,11 +329,21 @@ describe('C31 — images Open Graph et pages partagées', () => {
     const cardResponse = await request(`/api/v1/og/cartes/${publicCardId}`);
     expect(cardResponse.status).toBe(200);
     expect(cardResponse.headers.get('content-type')).toBe('image/jpeg');
-    expect(cardResponse.headers.get('cache-control')).toContain('max-age=3600');
-    expect(cardResponse.headers.get('cache-control')).not.toContain('immutable');
+    const cardCacheControl = cardResponse.headers.get('cache-control') ?? '';
+    expect(cardCacheControl).toContain('private');
+    expect(cardCacheControl).toContain('no-cache');
+    expect(cardCacheControl).not.toContain('public');
+    expect(cardCacheControl).not.toContain('immutable');
     expect(cardResponse.headers.get('x-robots-tag')).toBe('noindex');
-    expect(cardResponse.headers.get('etag')?.startsWith('W/')).toBe(false);
+    const cardEtag = cardResponse.headers.get('etag') ?? '';
+    expect(cardEtag.startsWith('W/')).toBe(false);
     expectJpeg(jpegBytes(await cardResponse.arrayBuffer()), 'carte');
+
+    const cardRevalidated = await request(`/api/v1/og/cartes/${publicCardId}`, {
+      'if-none-match': cardEtag,
+    });
+    expect(cardRevalidated.status).toBe(304);
+    expect(cardRevalidated.headers.get('etag')).toBe(cardEtag);
 
     const privateCardResponse = await request(`/api/v1/og/cartes/${privateCardId}`);
     expect(privateCardResponse.status).toBe(200);
@@ -342,8 +352,20 @@ describe('C31 — images Open Graph et pages partagées', () => {
     const playerResponse = await request(`/api/v1/og/joueurs/${PUBLIC_ID}`);
     expect(playerResponse.status).toBe(200);
     expect(playerResponse.headers.get('content-type')).toBe('image/jpeg');
-    expect(playerResponse.headers.get('cache-control')).toContain('max-age=3600');
+    const playerCacheControl = playerResponse.headers.get('cache-control') ?? '';
+    expect(playerCacheControl).toContain('private');
+    expect(playerCacheControl).toContain('no-cache');
+    expect(playerCacheControl).not.toContain('public');
+    expect(playerCacheControl).not.toContain('immutable');
+    const playerEtag = playerResponse.headers.get('etag') ?? '';
+    expect(playerEtag.startsWith('W/')).toBe(false);
     expectJpeg(jpegBytes(await playerResponse.arrayBuffer()), 'vitrine');
+
+    const playerRevalidated = await request(`/api/v1/og/joueurs/${PUBLIC_ID}`, {
+      'if-none-match': playerEtag,
+    });
+    expect(playerRevalidated.status).toBe(304);
+    expect(playerRevalidated.headers.get('etag')).toBe(playerEtag);
 
     const privatePlayerResponse = await request(`/api/v1/og/joueurs/${PRIVATE_ID}`);
     expect(privatePlayerResponse.status).toBe(404);

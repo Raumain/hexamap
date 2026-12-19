@@ -258,7 +258,7 @@ export const ACHIEVEMENTS: readonly AchievementDefinition[] = [
     threshold: 50,
     payout: 135,
     label: 'Multiplicateur ×5',
-    description: 'Atteindre le combo complet, un multiplicateur de ×5.',
+    description: 'Atteindre l’alignement complet, un multiplicateur de ×5.',
   },
   {
     key: 'TABLEAU_SCORE_5000',

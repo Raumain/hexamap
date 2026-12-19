@@ -152,6 +152,20 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
     indexable: false,
   },
   {
+    path: '/mot-de-passe-oublie',
+    title: 'Mot de passe oublié — Hexamap',
+    description:
+      'Recevez un lien de réinitialisation pour retrouver l’accès à votre cabinet de cartographie.',
+    indexable: false,
+  },
+  {
+    path: '/reinitialisation',
+    title: 'Réinitialiser le mot de passe — Hexamap',
+    description:
+      'Choisissez un nouveau mot de passe pour reprendre votre relevé et votre collection.',
+    indexable: false,
+  },
+  {
     path: '/collection',
     title: 'Le Cadastre — Hexamap',
     description: 'Votre collection de cartes, filtrable par catégorie, rareté et recherche.',

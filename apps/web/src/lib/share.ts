@@ -42,7 +42,15 @@ export async function shareImage(
   if (!canShareImage(file)) return 'unsupported';
 
   try {
-    await navigator.share({ files: [file], text: shareTextWithUrl(text, url), title, url });
+    // L'URL canonique est transmise exactement une fois dans le payload : la
+    // plupart des cibles concatènent `text` et `url`. Si le texte la porte déjà,
+    // on le laisse tel quel sans champ `url` ; sinon le champ `url` la porte seul.
+    const trimmedUrl = url.trim();
+    const payload: ShareData =
+      trimmedUrl.length === 0 || text.includes(trimmedUrl)
+        ? { files: [file], text, title }
+        : { files: [file], text, title, url: trimmedUrl };
+    await navigator.share(payload);
     return 'shared';
   } catch (error) {
     // Un `AbortError` est une annulation du joueur : ce n'est pas un échec.

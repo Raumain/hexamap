@@ -112,6 +112,8 @@ describe('I-005 — la table SEO partagée', () => {
       '/dictionnaire/REGION/84',
       '/market/mine',
       '/boutique/succes',
+      '/mot-de-passe-oublie',
+      '/reinitialisation',
     ]) {
       expect(isClientRoute(path), path).toBe(true);
     }

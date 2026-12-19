@@ -1074,10 +1074,10 @@ describe('SEO — vitrines joueurs (phase C28)', () => {
     expect(body).not.toContain('<main data-seo-body>');
   });
 
-  it('sert /players et un chemin invalide en noindex, et laisse les autres au partage', async () => {
-    for (const path of ['/players', '/players/a/b']) {
+  it('sert /players et un chemin invalide en 404 strict, et laisse les autres au partage', async () => {
+    for (const path of ['/players', '/players/', '/players/a/', '/players/a/b']) {
       const response = await request(path);
-      expect(response.status, path).toBe(200);
+      expect(response.status, path).toBe(404);
       const body = await readBody(response);
       expect(body, path).toContain('<meta name="robots" content="noindex, nofollow">');
       expect(body, path).not.toContain('<link rel="canonical"');

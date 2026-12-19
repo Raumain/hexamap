@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readMailEnv } from '../env';
 
 /**
  * Transport de courriel du dépôt.
@@ -42,24 +43,36 @@ interface MailContent {
   html: string;
 }
 
-/** Le répertoire d'écriture, ou `null` quand l'outbox n'est pas configurée. */
-function outboxDir(): string | null {
-  const dir = process.env.MAIL_OUTBOX_DIR?.trim();
-  return dir !== undefined && dir.length > 0 ? dir : null;
+interface MailSettings {
+  /** Le répertoire d'écriture, ou `null` quand l'outbox n'est pas configurée. */
+  outboxDir: string | null;
+  /** La clé Resend et l'expéditeur, ou `null` si l'un des deux manque. */
+  resend: ResendConfig | null;
 }
 
-/** La clé Resend et l'expéditeur, ou `null` si l'un des deux manque. */
-function resendConfig(): ResendConfig | null {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.MAIL_FROM?.trim();
-  if (apiKey === undefined || apiKey.length === 0) return null;
-  if (from === undefined || from.length === 0) return null;
-  return { apiKey, from };
+/**
+ * Relit le transport à l'appel via `readMailEnv()` (source validée unique,
+ * partagée avec le schéma de démarrage dans `env.ts`).
+ */
+function mailSettings(): MailSettings {
+  const { MAIL_OUTBOX_DIR, RESEND_API_KEY, MAIL_FROM } = readMailEnv();
+  const dir = MAIL_OUTBOX_DIR?.trim();
+  const outboxDir = dir !== undefined && dir.length > 0 ? dir : null;
+
+  const apiKey = RESEND_API_KEY?.trim();
+  const from = MAIL_FROM?.trim();
+  const resend =
+    apiKey !== undefined && apiKey.length > 0 && from !== undefined && from.length > 0
+      ? { apiKey, from }
+      : null;
+
+  return { outboxDir, resend };
 }
 
 /** Vrai si l'outbox ou Resend est configuré. */
 export function mailTransportConfigured(): boolean {
-  return outboxDir() !== null || resendConfig() !== null;
+  const { outboxDir, resend } = mailSettings();
+  return outboxDir !== null || resend !== null;
 }
 
 /** Borne dure : un processus de test ne doit pas accumuler indéfiniment. */
@@ -103,8 +116,8 @@ function buildMailHtml({
 }
 
 async function deliver(mail: MailContent, logLabel: string): Promise<void> {
-  const dir = outboxDir();
-  const resend = dir === null ? resendConfig() : null;
+  const { outboxDir: dir, resend: configuredResend } = mailSettings();
+  const resend = dir === null ? configuredResend : null;
 
   if (dir === null && resend === null) {
     throw new Error(

@@ -12,7 +12,12 @@ import {
 } from '../services/og-image';
 
 const GEO_CACHE_CONTROL = 'public, max-age=86400, immutable';
-const DYNAMIC_CACHE_CONTROL = 'public, max-age=3600';
+/**
+ * Images joueur/carte : le contenu dépend de `profile_public` et des données du joueur,
+ * qu'`invalidatePlayerSeoCache` ne propage pas aux caches HTTP. `private` interdit le
+ * partage par les proxys, `no-cache` force la revalidation (ETag/304) avant réutilisation.
+ */
+const DYNAMIC_CACHE_CONTROL = 'private, no-cache';
 
 const notFound = {
   code: 'OG_IMAGE_NOT_FOUND',

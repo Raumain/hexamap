@@ -91,6 +91,19 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(body, 'Le repli SPA doit rendre index.html').toContain('id="root"');
   });
 
+  // C34 — les routes de récupération de mot de passe sont des routes clientes
+  // déclarées par le routeur : elles doivent traverser le repli SPA, jamais 404.
+  it('C34 — les routes de mot de passe oublié et de réinitialisation répondent 200', async () => {
+    for (const path of ['/mot-de-passe-oublie', '/reinitialisation']) {
+      const response = await request(path);
+      const body = await response.text();
+
+      expect(response.status, `${path} doit répondre 200, jamais 404`).toBe(200);
+      expect(response.headers.get('content-type')).toStartWith('text/html');
+      expect(body, `${path} doit rendre index.html`).toContain('id="root"');
+    }
+  });
+
   it('sert les assets avec un cache immuable', async () => {
     const response = await request('/assets/app-fixture.js');
     const cacheControl = response.headers.get('cache-control') ?? '';

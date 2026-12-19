@@ -1,5 +1,21 @@
 import { z } from 'zod';
 
+// Transport de courriel : la **même** définition de champs sert au schéma de
+// démarrage (`env`) et à la relecture à l'appel (`readMailEnv`) consommée par
+// `lib/mailer.ts`. Les specs et l'exploitant modifient ces variables à chaud
+// après le démarrage : le mailer ne doit donc jamais lire un instantané figé.
+const mailEnvFields = {
+  // `MAIL_OUTBOX_DIR` écrit chaque message dans un fichier JSON sans réseau :
+  // réservé au développement et aux tests. En production, renseigner
+  // `RESEND_API_KEY` et `MAIL_FROM` (les deux doivent être non vides) pour un
+  // envoi réel via Resend.
+  MAIL_OUTBOX_DIR: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
+} as const;
+
+const mailEnvSchema = z.object(mailEnvFields);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -83,13 +99,7 @@ const envSchema = z
     // Transport de courriel : au moins une des deux voies ci-dessous doit être
     // renseignée pour que la vérification d'adresse et la réinitialisation du
     // mot de passe soient disponibles (sans transport, les routes répondent 503).
-    // `MAIL_OUTBOX_DIR` écrit chaque message dans un fichier JSON sans réseau :
-    // réservé au développement et aux tests. En production, renseigner
-    // `RESEND_API_KEY` et `MAIL_FROM` (les deux doivent être non vides) pour un
-    // envoi réel via Resend.
-    MAIL_OUTBOX_DIR: z.string().optional(),
-    RESEND_API_KEY: z.string().optional(),
-    MAIL_FROM: z.string().optional(),
+    ...mailEnvFields,
     // La Sonnette — notifications poussées du navigateur (`.docs/01-architecture.md`
     // §4.10). Les deux clés forment une paire VAPID : générée **une fois** par
     // l'exploitant avec `bun run --cwd apps/api vapid:generate`, puis déposée dans
@@ -152,3 +162,15 @@ export const env = {
 };
 
 export type Env = typeof env;
+
+export type MailEnv = z.infer<typeof mailEnvSchema>;
+
+/**
+ * Relit et valide les variables de transport de courriel depuis
+ * `process.env` à l'appel (jamais depuis l'instantané `env` du démarrage).
+ * Tous les champs étant facultatifs, la validation ne lève pas : un transport
+ * absent ou incomplet se traduit simplement par des champs `undefined`.
+ */
+export function readMailEnv(): MailEnv {
+  return mailEnvSchema.parse(process.env);
+}

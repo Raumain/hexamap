@@ -55,6 +55,11 @@ export function currentOrigin(): string {
   return typeof window === 'undefined' ? '' : window.location.origin;
 }
 
+/** Le chemin courant du navigateur, vide hors navigateur. */
+function currentPathname(): string {
+  return typeof window === 'undefined' ? '' : window.location.pathname;
+}
+
 /** Accepte une URL absolue ou un chemin relatif à l'origine. */
 function absoluteFromOrigin(value: string, origin: string): string {
   return ABSOLUTE_URL.test(value) ? value : `${origin}${value}`;
@@ -95,16 +100,23 @@ export function noindexHead(input: {
   description?: string;
   canonical?: string;
   url?: string;
+  /** Chemin de la page (`/login`) : concaténé à l'origine pour `og:url`. */
+  path?: string;
+  /** Origine servie ; `currentOrigin()` par défaut. */
+  origin?: string;
   ogImage?: string;
   ogImageAlt?: string;
 }): SeoDescriptor {
-  const origin = currentOrigin();
+  const origin = input.origin ?? currentOrigin();
+  // `og:url` désigne la page courante : le chemin fourni, sinon celui du
+  // navigateur ; l'origine seule ne reste qu'en dernier repli.
+  const path = input.path ?? currentPathname();
   return {
     title: input.title,
     description: input.description ?? BRAND_DESCRIPTION,
     canonical: input.canonical ?? null,
     robots: NOINDEX,
-    url: input.url ?? input.canonical ?? origin,
+    url: input.url ?? input.canonical ?? absoluteFromOrigin(path, origin),
     ogImage: absoluteFromOrigin(input.ogImage ?? DEFAULT_OG_IMAGE_PATH, origin),
     ogImageAlt: input.ogImageAlt ?? DEFAULT_OG_IMAGE_ALT,
   };
@@ -150,12 +162,14 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
     return noindexHead({
       title: unavailable.title,
       description: unavailable.description,
+      path: pathname,
+      origin,
     });
   }
 
   const page = seoPageForPath(pathname);
   if (page === null) {
-    return noindexHead({ title: 'Page introuvable — Hexamap' });
+    return noindexHead({ title: 'Page introuvable — Hexamap', path: pathname, origin });
   }
 
   return descriptorForPage(page, pathname, origin);
@@ -183,6 +197,8 @@ function descriptorForPage(
     : noindexHead({
         title: page.title,
         description: page.description,
+        path: pathname,
+        origin,
         ...ogFields,
       });
 }

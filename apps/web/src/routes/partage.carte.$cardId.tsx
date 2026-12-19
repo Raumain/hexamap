@@ -40,25 +40,27 @@ function SharedCardPage() {
   // Pendant le chargement, `null` laisse intact le `<head>` prérendu serveur.
   // Une carte absente reste `noindex` sans canonique ; une carte trouvée reste
   // `noindex` mais désigne son propre original et son image Open Graph dédiée.
+  // Une carte déjà en cache conserve son rendu et ses métadonnées même si un
+  // refetch de fond échoue (`query.isError` avec `card !== null`).
   useSeoHead(
-    query.isError
+    card !== null && meta !== null
       ? noindexHead({
-          title: 'Carte partagée introuvable — Hexamap',
-          description: SHARE_CARD.errorDescription,
+          title: meta.title,
+          description: meta.description,
+          canonical: `${origin}/partage/carte/${card.id}`,
+          url: `${origin}/partage/carte/${card.id}`,
+          ogImage: `${origin}${meta.ogImage ?? DEFAULT_OG_IMAGE_PATH}`,
+          ogImageAlt: meta.ogImageAlt,
         })
-      : meta === null || card === null
-        ? null
-        : noindexHead({
-            title: meta.title,
-            description: meta.description,
-            canonical: `${origin}/partage/carte/${card.id}`,
-            url: `${origin}/partage/carte/${card.id}`,
-            ogImage: `${origin}${meta.ogImage ?? DEFAULT_OG_IMAGE_PATH}`,
-            ogImageAlt: meta.ogImageAlt,
-          }),
+      : query.isError
+        ? noindexHead({
+            title: 'Carte partagée introuvable — Hexamap',
+            description: SHARE_CARD.errorDescription,
+          })
+        : null,
   );
 
-  if (query.isPending) {
+  if (card === null && query.isPending) {
     return (
       <p role="status" className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {SHARE_CARD.loading}
@@ -66,7 +68,7 @@ function SharedCardPage() {
     );
   }
 
-  if (query.isError || card === null) {
+  if (card === null) {
     return (
       <ShareCardError
         message={query.isError ? shareCardErrorMessage(query.error) : SHARE_CARD.errorDescription}

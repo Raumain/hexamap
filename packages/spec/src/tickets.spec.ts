@@ -1814,6 +1814,28 @@ describe('C33 — tirage par lots et concurrence', () => {
     expect(ledger.bonus_charges).toBe(0);
   });
 
+  /*
+   * Mesure avant/après de référence (2026-12-19, branche feat/vague-c-orchestration).
+   *
+   * Méthode reproductible :
+   * - base dédiée `hexamap_test_c33` ;
+   * - fixture : 2 régions / 2 départements / 12 communes / 12 odonymes avec `draw_bucket` variés ;
+   * - nombre de requêtes SQL : journal Kysely `log({ level: 'query' })`, 20 seeds fixes ;
+   * - latence HTTP : 20 échantillons `POST /api/v1/tickets` via `app.handle`.
+   *
+   * Nombre de requêtes SQL (mesure déterministe) :
+   * - premier ticket : 69 avant -> 48 après ;
+   * - ticket normal (min / médiane / p95 / max) : 50 / 51 / 53 / 54 avant
+   *   -> 30 / 31 / 33 / 34 après ;
+   * - parcours `consumeCharge + generateTicket` compté dans ce spec : ~51-54 -> 24 requêtes.
+   *
+   * Latence POST (indicative, variable selon la machine) :
+   * - p50 : 30,5 ms avant -> 31,45 ms après ;
+   * - p95 : 48,5 ms avant -> 42,27 ms après.
+   *
+   * Seul le nombre de requêtes SQL est déterministe et mérite d'être borné en assertion ;
+   * la latence n'est documentée qu'à titre d'ordre de grandeur et n'a pas d'assertion de temps.
+   */
   it('le tirage par lots borne le nombre de requêtes SQL de generateTicket', async () => {
     const statements: string[] = [];
     const counted = createDb(databaseUrl, {

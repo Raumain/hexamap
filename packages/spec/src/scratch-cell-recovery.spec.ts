@@ -93,17 +93,17 @@ describe('B12 — réarmement de la case après échec de grattage', () => {
 });
 
 describe('C24 — repli visuel du retour haptique', () => {
-  it('vibre quand l’API existe, même sous mouvement réduit', () => {
+  it('vibre quand l’API existe et que le mouvement est autorisé', () => {
     expect(hapticFeedbackMode({ hasVibration: true, reducedMotion: false })).toBe('vibrate');
-    expect(hapticFeedbackMode({ hasVibration: true, reducedMotion: true })).toBe('vibrate');
+  });
+
+  it('ne produit aucun retour sous mouvement réduit, avec ou sans vibration', () => {
+    expect(hapticFeedbackMode({ hasVibration: true, reducedMotion: true })).toBe('none');
+    expect(hapticFeedbackMode({ hasVibration: false, reducedMotion: true })).toBe('none');
   });
 
   it('bascule sur le repli visuel sans vibration et sans mouvement réduit', () => {
     expect(hapticFeedbackMode({ hasVibration: false, reducedMotion: false })).toBe('visual');
-  });
-
-  it('ne produit aucun retour sans vibration sous mouvement réduit', () => {
-    expect(hapticFeedbackMode({ hasVibration: false, reducedMotion: true })).toBe('none');
   });
 
   it('détecte la présence de navigator.vibrate', () => {

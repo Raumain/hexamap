@@ -4,7 +4,7 @@ import { db } from '../db';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
-import { consumeCharge } from '../services/charges';
+import { assertChargeAvailable, consumeCharge } from '../services/charges';
 import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
 import { createGuestTicket, touchGuestState } from '../services/guest-discovery';
 import { recordQuestEvent } from '../services/quests';
@@ -465,6 +465,11 @@ async function createTicketForRegistered(userId: string) {
   if (active) {
     throw new HttpError(409, 'TICKET_ALREADY_ACTIVE', 'Un ticket est déjà en cours.');
   }
+
+  // Pré-contrôle non verrouillant : un joueur sans charge échoue avant les
+  // lectures référentielles et le tirage RNG. La consommation transactionnelle
+  // ci-dessous reste la source de vérité en cas de course concurrente.
+  await assertChargeAvailable(db, userId);
 
   // Les lectures référentielles et le tirage complet se font hors transaction :
   // le verrou de charge du carnet n'englobe plus que la consommation et

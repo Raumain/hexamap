@@ -384,6 +384,10 @@ async function renderOgScene(scene: OgScene, blasonsDir: string): Promise<Buffer
 const CACHE_MAX_ENTRIES = 256;
 const GEO_TTL_MS = 24 * 60 * 60 * 1000;
 const DYNAMIC_TTL_MS = 60 * 60 * 1000;
+/** TTL court de la résolution d'entité : une vitrine passée en privée expire vite. */
+const SCENE_TTL_MS = 45 * 1000;
+const SCENE_NEGATIVE_TTL_MS = 30 * 1000;
+const SCENE_CACHE_MAX_ENTRIES = 256;
 
 export interface OgImageCacheStats {
   hits: number;
@@ -397,17 +401,31 @@ interface CacheEntry {
   data: Buffer;
 }
 
+interface ResolvedOgScene {
+  imageKey: string;
+  scene: OgScene;
+}
+
+interface SceneCacheEntry {
+  expiresAt: number;
+  resolved: ResolvedOgScene | null;
+}
+
 type OgImageKind = 'geo' | 'card' | 'player';
 
 const cache = new Map<string, CacheEntry>();
 const inFlight = new Map<string, Promise<Buffer>>();
+const sceneCache = new Map<string, SceneCacheEntry>();
+const sceneInFlight = new Map<string, Promise<ResolvedOgScene | null>>();
 let hitCount = 0;
 let missCount = 0;
 
-/** Vide le cache d'images et remet les compteurs à zéro (déploiement, specs). */
+/** Vide le cache d'images, la résolution d'entité et remet les compteurs à zéro. */
 export function resetOgImageCache(): void {
   cache.clear();
   inFlight.clear();
+  sceneCache.clear();
+  sceneInFlight.clear();
   hitCount = 0;
   missCount = 0;
 }
@@ -479,6 +497,57 @@ export function getOgImage(
   return promise;
 }
 
+function readCachedScene(key: string): ResolvedOgScene | null | undefined {
+  const entry = sceneCache.get(key);
+  if (entry === undefined) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    sceneCache.delete(key);
+    return undefined;
+  }
+  sceneCache.delete(key);
+  sceneCache.set(key, entry);
+  return entry.resolved;
+}
+
+function storeCachedScene(key: string, resolved: ResolvedOgScene | null, ttlMs: number): void {
+  sceneCache.delete(key);
+  while (sceneCache.size >= SCENE_CACHE_MAX_ENTRIES) {
+    const oldest = sceneCache.keys().next();
+    if (oldest.done) break;
+    sceneCache.delete(oldest.value);
+  }
+  sceneCache.set(key, { expiresAt: Date.now() + ttlMs, resolved });
+}
+
+/**
+ * Résout la scène d'une entité avant toute lecture DB : un hit (positif ou
+ * négatif) évite `loadSharedCard` / `loadPlayerProfile`. Les chargements
+ * concurrents d'une même clé sont dédupliqués.
+ */
+function resolveOgScene(
+  key: string,
+  load: () => Promise<ResolvedOgScene | null>,
+): Promise<ResolvedOgScene | null> {
+  const cached = readCachedScene(key);
+  if (cached !== undefined) return Promise.resolve(cached);
+  const pending = sceneInFlight.get(key);
+  if (pending !== undefined) return pending;
+  const promise = load()
+    .then((resolved) => {
+      storeCachedScene(key, resolved, resolved === null ? SCENE_NEGATIVE_TTL_MS : SCENE_TTL_MS);
+      return resolved;
+    })
+    .finally(() => {
+      sceneInFlight.delete(key);
+    });
+  sceneInFlight.set(key, promise);
+  return promise;
+}
+
+function isCacheableEntityId(id: string): boolean {
+  return id.length > 0 && id.length <= PLAYER_ID_MAX_LENGTH && !id.includes('/');
+}
+
 /* ------------------------------------------------------------------------- */
 /* Chargement des entités et clés de cache                                   */
 /* ------------------------------------------------------------------------- */
@@ -541,7 +610,7 @@ export async function getDepartementOgImage(
   return getOgImage('geo', key, () => renderOgScene(scene, blasonsDir));
 }
 
-export async function getCardOgImage(cardId: string, blasonsDir: string): Promise<Buffer | null> {
+async function resolveCardScene(cardId: string): Promise<ResolvedOgScene | null> {
   const card = await loadSharedCard(db, cardId);
   if (card === null) return null;
   const ownerLine =
@@ -556,8 +625,17 @@ export async function getCardOgImage(cardId: string, blasonsDir: string): Promis
     blasonUrl: card.blasonUrl,
     emblemLetter: firstLetter(card.nom),
   };
-  const key = `card:${card.id}:${card.nom}:${card.category}:${card.rarity ?? ''}:${card.score ?? ''}:${card.ownerPseudo ?? ''}:${card.blasonUrl ?? ''}`;
-  return getOgImage('card', key, () => renderOgScene(scene, blasonsDir));
+  const imageKey = `card:${card.id}:${card.nom}:${card.category}:${card.rarity ?? ''}:${card.score ?? ''}:${card.ownerPseudo ?? ''}:${card.blasonUrl ?? ''}`;
+  return { imageKey, scene };
+}
+
+export async function getCardOgImage(cardId: string, blasonsDir: string): Promise<Buffer | null> {
+  const resolved = isCacheableEntityId(cardId)
+    ? await resolveOgScene(`card:${cardId}`, () => resolveCardScene(cardId))
+    : await resolveCardScene(cardId);
+  if (resolved === null) return null;
+  const { imageKey, scene } = resolved;
+  return getOgImage('card', imageKey, () => renderOgScene(scene, blasonsDir));
 }
 
 const COMPLETENESS_LABELS: Record<string, string> = {
@@ -582,13 +660,7 @@ function bestTableauLine(profile: PlayerProfile): string {
   return `Meilleur tableau : ${best.name} — ${NUMBER_FORMAT.format(best.score)} pts`;
 }
 
-export async function getPlayerOgImage(
-  playerId: string,
-  blasonsDir: string,
-): Promise<Buffer | null> {
-  if (playerId.length === 0 || playerId.length > PLAYER_ID_MAX_LENGTH || playerId.includes('/')) {
-    return null;
-  }
+async function resolvePlayerScene(playerId: string): Promise<ResolvedOgScene | null> {
   const profile = await loadPlayerProfile(db, playerId, null);
   if (profile === null) return null;
 
@@ -597,7 +669,7 @@ export async function getPlayerOgImage(
     .join(',');
   const bestKey =
     profile.bestTableau === null ? '' : `${profile.bestTableau.name}:${profile.bestTableau.score}`;
-  const key = `player:${profile.id}:${profile.displayName}:${profile.cardsOwned}:${completenessKey}:${bestKey}`;
+  const imageKey = `player:${profile.id}:${profile.displayName}:${profile.cardsOwned}:${completenessKey}:${bestKey}`;
   const scene: OgScene = {
     surtitle: 'Vitrine publique',
     title: `La collection de ${profile.displayName}`,
@@ -610,5 +682,16 @@ export async function getPlayerOgImage(
     blasonUrl: null,
     emblemLetter: firstLetter(profile.displayName),
   };
-  return getOgImage('player', key, () => renderOgScene(scene, blasonsDir));
+  return { imageKey, scene };
+}
+
+export async function getPlayerOgImage(
+  playerId: string,
+  blasonsDir: string,
+): Promise<Buffer | null> {
+  if (!isCacheableEntityId(playerId)) return null;
+  const resolved = await resolveOgScene(`player:${playerId}`, () => resolvePlayerScene(playerId));
+  if (resolved === null) return null;
+  const { imageKey, scene } = resolved;
+  return getOgImage('player', imageKey, () => renderOgScene(scene, blasonsDir));
 }

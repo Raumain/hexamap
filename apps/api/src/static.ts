@@ -137,17 +137,19 @@ const isForbiddenPath = (relative: string, segments: string[], extension: string
   if (relative === '') {
     return false;
   }
-  // Un identifiant absent (`/partage/carte/`) garde sa coquille 404 `noindex`
-  // dédiée : le segment vide est décidé par le plan de page partagée, pas par
-  // la garde générique des chemins.
+  // Un identifiant absent (`/partage/carte/`) ou un chemin `/players/...` mal
+  // formé (barre finale, segment vide) garde sa coquille 404 `noindex` décidée
+  // par le plan de routage SPA : le segment vide ne relève pas de la garde
+  // générique des chemins.
   if (relative === 'partage/carte/') {
     return false;
   }
+  const emptySegmentOwnedBySpaPlan = relative.startsWith('players/');
   return (
     relative.includes('..') ||
     relative.includes('\\') ||
     relative.startsWith('/') ||
-    segments.includes('') ||
+    (!emptySegmentOwnedBySpaPlan && segments.includes('')) ||
     segments.includes('.') ||
     SYSTEM_ROOTS.has(segments[0] ?? '') ||
     (extension !== '' && CONTENT_TYPES[extension] === undefined)
@@ -303,11 +305,21 @@ async function resolveShareRoutePlan(pathname: string): Promise<SpaRoutePlan | n
  * une archive non réglée sont désormais de vrais 404 (avec la coquille HTML en
  * `noindex` pour que le navigateur affiche la page introuvable).
  */
+const PLAYER_SHOWCASE_PATH = /^\/players\/[^/]+$/;
+
 async function resolveSpaRoutePlan(pathname: string): Promise<SpaRoutePlan> {
-  // Les vitrines gardent leur repli historique en `noindex` (y compris `/players`
-  // sans identifiant valide) : la route C28 le verrouille.
   if (pathname === '/players' || pathname.startsWith('/players/')) {
-    return { status: 200 };
+    // C28 : seule la route déclarée `/players/:id` (un segment non vide) a le
+    // comportement de vitrine. Une vitrine publique est prérendue en 200 ; une
+    // vitrine privée ou inconnue reste volontairement en 200 `noindex` sans
+    // corps ni canonique pour ne pas révéler l'existence du compte.
+    if (PLAYER_SHOWCASE_PATH.test(pathname)) {
+      return { status: 200 };
+    }
+    // C29 : `/players` exact (sans identifiant), la barre finale, le segment
+    // vide ou un chemin à plusieurs segments ne sont pas des routes déclarées :
+    // 404 strict avec la coquille SPA `noindex`, sans canonique.
+    return { status: 404, page: null, body: null };
   }
 
   const sharedPlan = await resolveShareRoutePlan(pathname);

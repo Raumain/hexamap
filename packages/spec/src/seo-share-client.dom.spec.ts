@@ -161,7 +161,13 @@ describe('C31 — shareImage transmet l’URL au partage natif', () => {
     return new File(['image'], 'hexamap-bretagne.png', { type: 'image/png' });
   }
 
-  it('retourne shared, transmet url et l’ajoute au texte', async () => {
+  function urlOccurrences(data: ShareData | null, url: string): number {
+    const text = data?.text ?? '';
+    const field = data?.url ?? '';
+    return text.split(url).length - 1 + field.split(url).length - 1;
+  }
+
+  it('retourne shared et transmet url une seule fois quand le texte ne la porte pas', async () => {
     await withStubbedShare(async (capture) => {
       const outcome = await shareImage(
         cardFile(),
@@ -173,21 +179,36 @@ describe('C31 — shareImage transmet l’URL au partage natif', () => {
       expect(outcome).toBe('shared');
       expect(capture.data?.url).toBe(CARD_URL);
       expect(capture.data?.title).toBe('Une carte Hexamap');
-      expect(capture.data?.text ?? '').toContain(CARD_URL);
+      expect(capture.data?.text).toBe('Bretagne — carte Hexamap');
+      expect(urlOccurrences(capture.data, CARD_URL)).toBe(1);
       expect(capture.data?.files?.length).toBe(1);
     });
   });
 
-  it('un texte qui porte déjà l’URL n’est pas dupliqué', async () => {
+  it('un texte qui porte déjà l’URL est transmis tel quel, sans champ url', async () => {
     await withStubbedShare(async (capture) => {
       const text = `Bretagne — carte Hexamap → ${CARD_URL}`;
       const outcome = await shareImage(cardFile(), text, 'Une carte Hexamap', CARD_URL);
 
       expect(outcome).toBe('shared');
-      expect(capture.data?.url).toBe(CARD_URL);
-      const sharedText = capture.data?.text ?? '';
-      expect(sharedText).toBe(text);
-      expect(sharedText.split(CARD_URL).length - 1).toBe(1);
+      expect(capture.data?.url).toBeUndefined();
+      expect(capture.data?.text).toBe(text);
+      expect(urlOccurrences(capture.data, CARD_URL)).toBe(1);
+    });
+  });
+
+  it('une URL vide ne transmet aucun champ url', async () => {
+    await withStubbedShare(async (capture) => {
+      const outcome = await shareImage(
+        cardFile(),
+        'Bretagne — carte Hexamap',
+        'Une carte Hexamap',
+        '   ',
+      );
+
+      expect(outcome).toBe('shared');
+      expect(capture.data?.url).toBeUndefined();
+      expect(capture.data?.text).toBe('Bretagne — carte Hexamap');
     });
   });
 

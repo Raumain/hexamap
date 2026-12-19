@@ -96,15 +96,29 @@ export const auth = betterAuth({
   ],
   // Sans transport de courriel, la demande de réinitialisation ne doit pas
   // produire un 500 ni tenter d'envoyer un lien : elle répond 503 avec un code
-  // stable, sans révéler si le compte existe.
+  // stable, sans révéler si le compte existe. Les endpoints Better Auth qui
+  // envoient un courriel de vérification (`/change-email` et
+  // `/send-verification-email`) sont fermés de la même façon : sans cela, leur
+  // `sendVerificationMail` lèverait une `Error` ordinaire et produirait un 500
+  // générique au lieu du 503 `EMAIL_VERIFICATION_DISABLED` déjà servi par
+  // `/api/v1/account/email`.
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== '/request-password-reset') return;
-      if (mailTransportConfigured()) return;
-      throw new APIError('SERVICE_UNAVAILABLE', {
-        message: 'La réinitialisation du mot de passe est momentanément indisponible.',
-        code: 'PASSWORD_RESET_DISABLED',
-      });
+      if (ctx.path === '/request-password-reset') {
+        if (mailTransportConfigured()) return;
+        throw new APIError('SERVICE_UNAVAILABLE', {
+          message: 'La réinitialisation du mot de passe est momentanément indisponible.',
+          code: 'PASSWORD_RESET_DISABLED',
+        });
+      }
+
+      if (ctx.path === '/change-email' || ctx.path === '/send-verification-email') {
+        if (mailTransportConfigured()) return;
+        throw new APIError('SERVICE_UNAVAILABLE', {
+          message: 'La vérification de l’adresse électronique est momentanément indisponible.',
+          code: 'EMAIL_VERIFICATION_DISABLED',
+        });
+      }
     }),
   },
   // Le changement de courriel passe par un lien signé : aucune colonne

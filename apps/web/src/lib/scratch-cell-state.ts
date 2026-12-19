@@ -63,16 +63,16 @@ export function rearmerLaCase(
 export type HapticFeedbackMode = 'vibrate' | 'visual' | 'none';
 
 /**
- * Choisit le retour au premier trait : la vibration prime quand l'API existe,
- * sinon le repli visuel s'affiche — sauf sous mouvement réduit, où l'on ne
- * produit rien.
+ * Choisit le retour au premier trait : sous mouvement réduit, on ne produit
+ * rien ; sinon la vibration prime quand l'API existe, et le repli visuel
+ * s'affiche à défaut.
  */
 export function hapticFeedbackMode(options: {
   hasVibration: boolean;
   reducedMotion: boolean;
 }): HapticFeedbackMode {
-  if (options.hasVibration) return 'vibrate';
   if (options.reducedMotion) return 'none';
+  if (options.hasVibration) return 'vibrate';
   return 'visual';
 }
 
