@@ -64,6 +64,7 @@
 6. **Génération silencieuse** : `apps/web` typecheck/build lance `tsr generate`, qui réécrit `routeTree.gen.ts` (`apps/web/package.json:8,10`) ; `types.generated.ts` est ignoré de git (`.gitignore:15`) et régénéré par `kysely-codegen` (`packages/db/package.json:13`). Ne pas éditer ces fichiers à la main.
 
 ## 7. Comment travailler
+- Toujours travailler sur une nouvelle branche dédiée à la tâche (jamais directement sur `main` ni sur une branche existante), au format `type/slug` (`aidd_docs/memory/vcs.md`).
 - Lire les fichiers concernés et vérifier les scripts dans les `package.json` avant d'agir ; annoncer le périmètre et ne refactoriser que ce qui est demandé.
 - Ne pas modifier les fichiers générés ni créer de documentation d'état non demandée.
 - Avant de conclure : `bun run lint`, `bun run typecheck`, puis `bun run gate` (couches complètes, specs et perf incluses). Dernier passage vérifié : lint exit 0 (37 warnings), typecheck exit 0, gate exit 0 en 92 s.
