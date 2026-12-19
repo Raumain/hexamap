@@ -23,7 +23,7 @@ import type { AtlasLevel } from './atlas-projection';
 const IGN_WFS = 'https://data.geopf.fr/wfs/ows';
 const PAGE_SIZE = 500;
 /**
- * Garde-fou de pagination. Le référentiel national compte ≈ 34 900 communes,
+ * Garde-fou de pagination. Le référentiel national compte ≈ 34 869 communes,
  * soit 80 pages de 500 ; la marge de quatre pages couvre une dérive de
  * `totalFeatures`. Sans cette borne, un serveur qui ignore `STARTINDEX` et
  * n'annonce aucun total ferait boucler le parcours national indéfiniment, en

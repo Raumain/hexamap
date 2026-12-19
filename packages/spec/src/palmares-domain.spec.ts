@@ -4,6 +4,7 @@ import {
   compositionEligible,
   currentWeekLabel,
   isoWeekRange,
+  utcDay,
   weekLabelAt,
 } from '@hexamap/shared';
 
@@ -167,5 +168,17 @@ describe('Palmarès §4.1 — le verrou d’une composition', () => {
 
   it('Palmarès §4.1 — une couronne malformée est refusée', () => {
     expect(() => compositionEligible('2026-W5', '2026-W12', 2)).toThrow(RangeError);
+  });
+});
+
+describe('Palmarès §4.1 — le jour de clôture suit le minuit UTC, pas celui de Paris', () => {
+  it('Palmarès §4.1 — en hiver, Paris a changé de jour avant la clôture UTC', () => {
+    expect(utcDay(new Date('2026-01-15T23:30:00.000Z'))).toBe('2026-01-15');
+    expect(utcDay(new Date('2026-01-16T00:00:00.000Z'))).toBe('2026-01-16');
+  });
+
+  it('Palmarès §4.1 — en été, Paris a changé de jour avant la clôture UTC', () => {
+    expect(utcDay(new Date('2026-07-15T22:30:00.000Z'))).toBe('2026-07-15');
+    expect(utcDay(new Date('2026-07-16T00:00:00.000Z'))).toBe('2026-07-16');
   });
 });

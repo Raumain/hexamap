@@ -29,7 +29,7 @@ import {
 } from './tableaux';
 
 /**
- * L'Atelier — les grappes de doublons et la fonte.
+ * L'Atelier — les grappes de doublons et la fusion.
  *
  * Écart assumé : `listCraftGroups` émet **une** instruction écrite en `sql` brut
  * et non par le constructeur typé. L'agrégat a besoin de
@@ -66,13 +66,13 @@ export interface CraftGroupView {
   targetScore: number;
   bonus: number;
   total: number;
-  /** Copies libres — la seule valeur qui fait foi pour la fonte. */
+  /** Copies libres — la seule valeur qui fait foi pour la fusion. */
   free: number;
   /**
    * `blocked` recouvre `listed` et `traded` : une carte verrouillée *et* dans un
    * troc compte dans les deux. Seul `free` fait foi — il exclut `listed` et
    * `traded`, jamais une somme. `tabled` compte les copies **libres** posées dans
-   * un tableau : ce sont exactement les emplacements que la fonte va élever.
+   * un tableau : ce sont exactement les emplacements que la fusion va élever.
    */
   blocked: { listed: number; traded: number; tabled: number };
   status: CraftGroupStatus;
@@ -100,7 +100,7 @@ export interface CraftedCardView {
   locked: boolean;
 }
 
-/** Un tableau du joueur dont un emplacement a été élevé par la fonte. */
+/** Un tableau du joueur dont un emplacement a été élevé par la fusion. */
 export interface CraftedTableauUpdate {
   id: string;
   previousScore: number;
@@ -110,7 +110,7 @@ export interface CraftedTableauUpdate {
 export interface CraftResult {
   craftedCard: CraftedCardView;
   consumed: number;
-  /** Copies libres restantes dans le même groupe après la fonte. */
+  /** Copies libres restantes dans le même groupe après la fusion. */
   remaining: number;
   /** `score − EDITION_SCORE[palier cible]`. */
   bonus: number;
@@ -158,7 +158,7 @@ function compareGroups(a: CraftGroupView, b: CraftGroupView): number {
   return a.nom.localeCompare(b.nom, 'fr');
 }
 
-/** Ce que la fonte consommerait : les trois copies libres les plus anciennes. */
+/** Ce que la fusion consommerait : les trois copies libres les plus anciennes. */
 function consumedScoresOf(row: GroupRow): number[] {
   const freeScores = row.base_scores ?? [];
   // À défaut de copie libre, la moyenne du groupe reste une valeur indicative.
@@ -364,7 +364,7 @@ async function loadEngagements(
   return { listed, traded, tabled };
 }
 
-/** Une copie du groupe, telle que verrouillée pour la fonte. */
+/** Une copie du groupe, telle que verrouillée pour la fusion. */
 interface CraftCopy {
   id: string;
   score: number;
@@ -379,14 +379,14 @@ interface TouchedSlots {
   rue_card_id: string | null;
 }
 
-/** Un tableau verrouillé par la fonte, tel que lu avant substitution. */
+/** Un tableau verrouillé par la fusion, tel que lu avant substitution. */
 interface TouchedTableau extends TouchedSlots {
   id: string;
   score: number;
   created_at: Date;
 }
 
-/** Verrouille le groupe entier et exige le seuil : la fonte en consomme trois. */
+/** Verrouille le groupe entier et exige le seuil : la fusion en consomme trois. */
 async function lockCraftCopies(trx: Exec, userId: string, input: CraftInput): Promise<CraftCopy[]> {
   // Un seul verrou, sur le groupe entier : la mise en vente verrouille elle
   // aussi la carte, donc les deux chemins se sérialisent sur les mêmes lignes.
@@ -406,7 +406,7 @@ async function lockCraftCopies(trx: Exec, userId: string, input: CraftInput): Pr
     throw new HttpError(
       409,
       'CRAFT_NOT_ENOUGH',
-      `Il faut ${CRAFT_THRESHOLD} exemplaires identiques pour fondre une carte.`,
+      `Il faut ${CRAFT_THRESHOLD} exemplaires identiques pour fusionner une carte.`,
     );
   }
   return copies.map((copy) => ({ ...copy, score: requireScore(copy.score) }));
@@ -647,10 +647,10 @@ async function transferCrowns(
 }
 
 /**
- * Fond **trois** copies libres du groupe `(catégorie, ref_code, rareté)` en une
+ * Fusionne **trois** copies libres du groupe `(catégorie, ref_code, rareté)` en une
  * carte du palier suivant. Déterministe : aucune entrée aléatoire, aucun RNG.
  *
- * L'idempotence est portée par l'état : après une fonte, le groupe n'a plus le
+ * L'idempotence est portée par l'état : après une fusion, le groupe n'a plus le
  * seuil de copies libres, donc un rejeu répond `CRAFT_NOT_ENOUGH` sans rien
  * produire.
  */
@@ -659,7 +659,7 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
     throw new HttpError(
       409,
       'MONUMENT_NOT_CRAFTABLE',
-      'Un monument ne peut pas être fondu à L’Atelier.',
+      'Un monument ne peut pas être fusionné à L’Atelier.',
     );
   }
 
@@ -708,7 +708,7 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
     await recordQuestEvent(trx, userId, 'CRAFT_CARDS');
     await recordCardRarityQuest(trx, userId, created.rarity);
 
-    // La carte fondue est une acquisition : le Cadastre se réévalue ici.
+    // La carte fusionnée est une acquisition : le Cadastre se réévalue ici.
     await evaluateCadastre(trx, userId);
 
     const produced: CardRow = {

@@ -29,7 +29,7 @@ const FRIEND_TRADE_CARD_CAP = 5000;
 
 const labelClass = 'font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60';
 const fieldClass =
-  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-[13px] text-vellum placeholder:text-vellum/40 focus-visible:ring-2 focus-visible:ring-brass focus-visible:outline-none';
+  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/40 focus-visible:ring-2 focus-visible:ring-brass focus-visible:outline-none';
 const fieldsetClass = 'm-0 border-0 p-0';
 const chipClass =
   'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150';

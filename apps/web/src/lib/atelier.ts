@@ -72,7 +72,7 @@ export async function craftCards(input: CraftInput) {
 }
 
 /**
- * La seule autorité sur un refus de fonte est le serveur : son message est rendu
+ * La seule autorité sur un refus de fusion est le serveur : son message est rendu
  * tel quel (`CARD_ENGAGED` compris, qui dit combien de copies sont retenues et
  * pourquoi). Seuls les cas génériques — réseau coupé, échec sans corps — sont
  * réécrits ici.

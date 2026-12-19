@@ -22,7 +22,7 @@ export function TextField({
   const dark = tone === 'dark';
 
   const inputClass = [
-    'mt-1.5 h-11 w-full rounded-[2px] border px-3 text-[15px] outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25',
+    'mt-1.5 h-11 w-full rounded-[2px] border px-3 text-base outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25',
     dark ? 'bg-cabinet-sunk text-vellum placeholder:text-vellum/55' : 'bg-vellum-2/50 text-ink',
     error ? 'border-danger' : dark ? 'border-veil' : 'border-vellum-edge',
     className,

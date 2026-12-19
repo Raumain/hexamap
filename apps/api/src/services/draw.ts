@@ -46,7 +46,7 @@ export function rarityUp(r: Rarity): Rarity {
 }
 
 /** Rareté pondérée sur `allowed` (défaut : toutes), poids renormalisés. */
-export function weightedRarity(rng: Rng, allowed?: Rarity[]): Rarity {
+export function weightedRarity(rng: Rng, allowed?: readonly Rarity[]): Rarity {
   const pool = allowed ?? [...RARITY];
   return pickWeighted(
     pool.map((r) => ({ value: r, weight: RARITY_WEIGHTS[r] })),

@@ -12,11 +12,11 @@ import {
 } from '../fixtures/atelier-fixture';
 import { secondStorageStatePath } from '../fixtures/second-account';
 
-// L'Atelier — la fonte des exemplaires.
+// L'Atelier — la fusion des exemplaires.
 //
-// Les cas partagent le compte principal du banc et la fonte **consomme** ses
+// Les cas partagent le compte principal du banc et la fusion **consomme** ses
 // cartes : ils se jouent donc en série, chacun réinstallant son propre groupe
-// avant de fondre. Les références sont dédiées (`atelier-fixture.ts`) : aucune
+// avant de fusionner. Les références sont dédiées (`atelier-fixture.ts`) : aucune
 // n'est le combo de La Planche, ni une carte du marché ou du troc.
 //
 // `E2E-C-RARE-1` porte une ligne de `ref_communes` et se lit donc par son nom.
@@ -29,7 +29,7 @@ test.describe.configure({ mode: 'serial' });
 
 const COLLECTION_TABLE = 'Liste des cartes de votre collection';
 
-/** Le score qu'annonce la salle et que la fonte produit, calculé par le domaine. */
+/** Le score qu'annonce la salle et que la fusion produit, calculé par le domaine. */
 const CRAFTED_SCORE = craftedScore('EPIQUE', [ATELIER_SCORE, ATELIER_SCORE, ATELIER_SCORE]);
 
 interface OwnedCard {
@@ -105,7 +105,7 @@ test.describe("L'Atelier", () => {
     await clearAtelierCards();
   });
 
-  test('trois doublons fondent en une carte du palier supérieur, marquée à la fonte', async ({
+  test('trois doublons fusionnent en une carte du palier supérieur, marquée à la fusion', async ({
     page,
   }) => {
     const userId = await sessionUserId(page.context());
@@ -117,15 +117,17 @@ test.describe("L'Atelier", () => {
     // une `region` étiquetée par le lieu, et c'est ce nom que l'API publie.
     const group = page.getByRole('region', { name: 'Commune E2E RARE 1' });
     await expect(group).toBeVisible();
-    await expect(group).toContainText('Prête à fondre');
+    await expect(group).toContainText('Prête à fusionner');
     await expect(group).toContainText('×3');
     // L'aperçu de la carte produite est là avant le geste : la salle annonce le
-    // score que la fonte écrira, il n'est pas découvert après coup.
+    // score que la fusion écrira, il n'est pas découvert après coup.
     await expect(group).toContainText(/\d[\d\s\u202f]*pts/);
 
-    await group.getByRole('button', { name: 'Fondre 3 exemplaires de Commune E2E RARE 1' }).click();
     await group
-      .getByRole('button', { name: 'Confirmer la fonte de Commune E2E RARE 1 en Épique' })
+      .getByRole('button', { name: 'Fusionner 3 exemplaires de Commune E2E RARE 1' })
+      .click();
+    await group
+      .getByRole('button', { name: 'Confirmer la fusion de Commune E2E RARE 1 en Épique' })
       .click();
 
     // Le résultat s'annonce en `role="status"`, et il nomme la carte produite.
@@ -133,7 +135,7 @@ test.describe("L'Atelier", () => {
       'Commune E2E RARE 1',
     );
 
-    // Preuve visuelle du lot C : la salle après la fonte, au bureau.
+    // Preuve visuelle du lot C : la salle après la fusion, au bureau.
     await page.screenshot({ path: 'test-results/atelier-1280.png', fullPage: true });
 
     const cards = await ownedCards(page);
@@ -147,12 +149,12 @@ test.describe("L'Atelier", () => {
     expect(crafted[0]?.score).toBe(CRAFTED_SCORE);
   });
 
-  test('la fonte élève la carte d’un tableau', async ({ page }) => {
+  test('la fusion élève la carte d’un tableau', async ({ page }) => {
     const userId = await sessionUserId(page.context());
     const seeded = await seedAtelierGroup(userId, ATELIER_REFS.craft, CRAFT_THRESHOLD);
 
     // La première copie est posée dans un tableau : elle n'est plus « retenue »,
-    // la fonte la consomme et élève l'emplacement.
+    // la fusion la consomme et élève l'emplacement.
     const firstId = seeded.ids[0] ?? '';
     expect(firstId).toBeTruthy();
     await seedAtelierTableau(userId, firstId, ATELIER_TABLEAU_NAME);
@@ -170,14 +172,14 @@ test.describe("L'Atelier", () => {
 
       // Une copie posée dans un tableau ne bloque plus la grappe.
       const group = page.getByRole('region', { name: 'Commune E2E RARE 1' });
-      await expect(group).toContainText('Prête à fondre');
+      await expect(group).toContainText('Prête à fusionner');
       await expect(group).toContainText('×3');
 
       await group
-        .getByRole('button', { name: 'Fondre 3 exemplaires de Commune E2E RARE 1' })
+        .getByRole('button', { name: 'Fusionner 3 exemplaires de Commune E2E RARE 1' })
         .click();
       await group
-        .getByRole('button', { name: 'Confirmer la fonte de Commune E2E RARE 1 en Épique' })
+        .getByRole('button', { name: 'Confirmer la fusion de Commune E2E RARE 1 en Épique' })
         .click();
 
       await expect(page.getByRole('status').filter({ hasText: 'Fusion réussie' })).toContainText(
@@ -216,10 +218,10 @@ test.describe("L'Atelier", () => {
     }
   });
 
-  test('la marque de fonte se lit au Cadastre, et pas sur une carte grattée', async ({ page }) => {
+  test('la marque de fusion se lit au Cadastre, et pas sur une carte grattée', async ({ page }) => {
     const userId = await sessionUserId(page.context());
     // Le contrôle négatif a son propre groupe, laissé intact : trois cartes
-    // ordinaires, aucune fonte, donc aucune marque.
+    // ordinaires, aucune fusion, donc aucune marque.
     await seedAtelierGroup(userId, ATELIER_REFS.intact, CRAFT_THRESHOLD);
 
     await page.goto(`/collection?q=${ATELIER_REFS.craft}`, { waitUntil: 'domcontentloaded' });
@@ -231,9 +233,9 @@ test.describe("L'Atelier", () => {
     await expect(crafted).toHaveCount(1);
     await expect(crafted).toContainText('Commune E2E RARE 1');
 
-    // Le sceau de fonte : un nœud nommé dans le pied de la planche, pas un
+    // Le sceau de fusion : un nœud nommé dans le pied de la planche, pas un
     // ornement de pseudo-élément. Preuve visuelle au Cadastre.
-    const seal = crafted.locator('[role="img"][aria-label="Fondue à l’Atelier"]');
+    const seal = crafted.locator('[role="img"][aria-label="Fusionnée à l’Atelier"]');
     await expect(seal).toBeVisible();
     // La planche vit sous les filtres : la capture ne prouve le sceau que si la
     // ligne est dans le cadre.
@@ -244,7 +246,7 @@ test.describe("L'Atelier", () => {
     // la planche : le lien est l'ancêtre de l'article, jamais son descendant.
     await page.locator('a:has(article.exhibit[data-source="CRAFT"])').first().click();
     await expect(
-      page.locator('main').locator('[role="img"][aria-label="Fondue à l’Atelier"]'),
+      page.locator('main').locator('[role="img"][aria-label="Fusionnée à l’Atelier"]'),
     ).toBeVisible();
     await page.screenshot({ path: 'test-results/sceau-cartel.png' });
 
@@ -268,11 +270,11 @@ test.describe("L'Atelier", () => {
 
     await page.goto('/atelier', { waitUntil: 'domcontentloaded' });
     const ready = groupOf(page, ATELIER_REFS.blocked);
-    await expect(ready).toContainText('Prête à fondre');
+    await expect(ready).toContainText('Prête à fusionner');
     await expect(ready).toContainText('×4');
 
     // La mise en vente est le seul engagement que le banc peut produire par une
-    // vraie route : elle verrouille la carte, donc la fonte ne peut plus la
+    // vraie route : elle verrouille la carte, donc la fusion ne peut plus la
     // consommer. Aucune donnée de jeu n'est écrite à la main.
     const listings: string[] = [];
     try {
@@ -287,8 +289,8 @@ test.describe("L'Atelier", () => {
       // L'écran n'a pas été rechargé : il montre encore la grappe fusible, et
       // c'est le serveur qui tranche au moment du clic. Le message affiché est
       // le sien, non réécrit.
-      await ready.getByRole('button', { name: /^Fondre 3 exemplaires/ }).click();
-      await ready.getByRole('button', { name: /^Confirmer la fonte/ }).click();
+      await ready.getByRole('button', { name: /^Fusionner 3 exemplaires/ }).click();
+      await ready.getByRole('button', { name: /^Confirmer la fusion/ }).click();
 
       await expect(refusal(page)).toContainText(
         'Il faut 3 exemplaires libres : 2 en vente, 0 en troc.',
@@ -300,10 +302,10 @@ test.describe("L'Atelier", () => {
       await expect(held).toBeVisible();
       await expect(held).toContainText('Retenue');
       await expect(held).toContainText(
-        'Aucune fonte possible : 2 en vente. Il faut 3 copies libres. Il manque 1 exemplaire.',
+        'Aucune fusion possible : 2 en vente. Il faut 3 copies libres. Il manque 1 exemplaire.',
       );
       // Une grappe retenue n'offre aucune action, et dit où aller la débloquer.
-      await expect(held.getByRole('button', { name: /^Fondre/ })).toHaveCount(0);
+      await expect(held.getByRole('button', { name: /^Fusionner/ })).toHaveCount(0);
       await expect(held.getByRole('link', { name: 'Voir Mes Offres' })).toBeVisible();
     } finally {
       for (const id of listings) {
@@ -333,7 +335,7 @@ test.describe("L'Atelier", () => {
     await expect(group).toContainText('Incomplète');
     await expect(group).toContainText('×2');
     await expect(group).toContainText('Il manque 1 exemplaire.');
-    await expect(group.getByRole('button', { name: /^Fondre/ })).toHaveCount(0);
+    await expect(group.getByRole('button', { name: /^Fusionner/ })).toHaveCount(0);
 
     // Seconde preuve du lot C : la même salle à 390 px, après rechargement.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -357,7 +359,7 @@ test.describe("L'Atelier d'un compte sans doublon", () => {
     await expect(page.getByRole('region', { name: 'La règle' })).toContainText(
       '3 exemplaires identiques',
     );
-    await expect(page.getByText('Aucune grappe à fondre.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Fondre/ })).toHaveCount(0);
+    await expect(page.getByText('Aucune grappe à fusionner.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Fusionner/ })).toHaveCount(0);
   });
 });

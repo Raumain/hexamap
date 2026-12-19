@@ -123,12 +123,12 @@
 - **Risque / régression possible** : léger changement de hauteur/largeur des filtres ; vérifier les grilles mobiles.
 - **Décision requise ?** NON
 
-#### A8 — Valider les ids d'enchères en UUID
+#### A8 — Valider les ids d'enchères numériques (bigint)
 - **Réf. audit** : `audits/01-technique.md` P2-5.
-- **Preuve re-vérifiée** : `apps/api/src/routes/auctions.ts:273,303,333` déclarent `params: t.Object({ id: t.String() })` sans `format: 'uuid'` (alors que le body à `:129` valide `format: 'uuid'`).
-- **Ce qui est cassé** : `GET /api/v1/market/auctions/abc`, `POST /:id/bids` ou `DELETE /:id` passent la chaîne à des colonnes UUID Postgres → erreur 22P02 non mappée, donc 500 générique au lieu de 404/422.
-- **Correction attendue** : contraindre `id` au format UUID sur les trois routes (ou parseur explicite) et mapper une éventuelle erreur 22P02 en 404 `AUCTION_NOT_FOUND`.
-- **Critère d'acceptation** : tests : GET/POST/DELETE avec un id non UUID retournent 400/422 ou 404, jamais 500 ; grep `format: 'uuid'` sur les trois schémas de params.
+- **Preuve re-vérifiée** : `apps/api/src/routes/auctions.ts:273,303,333` déclarent `params: t.Object({ id: t.String() })` sans contrainte ; le schéma réel est `market_auctions.id bigserial` et `market_bids.auction_id bigint` (`packages/db/migrations/0040_market_auctions.ts:18,36`), alors que le body à `:129` valide `userCardId` (une carte) en `format: 'uuid'` — l'audit initial confondait l'id d'enchère avec un UUID.
+- **Ce qui est cassé** : `GET /api/v1/market/auctions/abc`, `POST /:id/bids` ou `DELETE /:id` passent la chaîne à des colonnes `bigint` Postgres → erreur 22P02 non mappée, donc 500 générique au lieu de 404/422.
+- **Correction attendue** : contraindre `id` à un entier numérique (`t.String({ pattern: '^[0-9]+$' })`) sur les trois routes ; mapper les erreurs Postgres `22P02` et `22003` (dépassement `bigint`) en 404 `AUCTION_NOT_FOUND` sur ces trois routes uniquement.
+- **Critère d'acceptation** : tests : GET/POST/DELETE avec un id non numérique retournent 400/422 ou 404, jamais 500 ; un id numérique inexistant ou démesuré retourne 404 `AUCTION_NOT_FOUND` ; lint, typecheck et gate verts.
 - **Effort** : XS
 - **Dépendances** : aucune
 - **Impact** : supprime des 500 triviaux, du bruit de logs et une petite surface d'erreur non maîtrisée.
@@ -624,14 +624,14 @@
 ### Vague A — avant de repartager le lien
 - [ ] **A1** — Renseigner les mentions légales (`nd` → coordonnées réelles)
 - [ ] **A2** — Trancher analytics ↔ confidentialité
-- [ ] **A3** — Garantir une carte RÉGION et le kit 4 catégories à l'inscription ; rendre « Enregistrer un tableau » conditionnel
-- [ ] **A4** — Expliquer la déduction par distances sur l'écran du ticket + bilan de la Pépite manquée
+- [x] **A3** — Garantir une carte RÉGION et le kit 4 catégories à l'inscription ; rendre « Enregistrer un tableau » conditionnel
+- [x] **A4** — Expliquer la déduction par distances sur l'écran du ticket + bilan de la Pépite manquée
 - [ ] **A5** — Quête quotidienne « légendaire » → « RARE ou mieux » ou découpler le bonus 5/5
-- [ ] **A6** — Corriger les copies qui mentent (communes/rues, Pépite, fusion/fonte, 34 869, probabilités, heure Palmarès)
-- [ ] **A7** — Champs de saisie ≥ 16 px sous 768 px
-- [ ] **A8** — Valider les ids d'enchères en UUID
+- [x] **A6** — Corriger les copies qui mentent (communes/rues, Pépite, fusion/fonte, 34 869, probabilités, heure Palmarès)
+- [x] **A7** — Champs de saisie ≥ 16 px sous 768 px
+- [x] **A8** — Valider les ids d'enchères numériques (bigint)
 - [ ] **A9** — Cohérence boutique : Stripe optionnel en compose si `SHOP_ENABLED=false`
-- [ ] **A10** — Ajouter les 6 salles manquantes à `SEO_PAGES`
+- [x] **A10** — Ajouter les 6 salles manquantes à `SEO_PAGES`
 
 ### Vague B — règles, argent, récupération du joueur
 - [ ] **B11** — Verrouiller l'intégrité tableaux ↔ marché/troc (+ tests ciblés)

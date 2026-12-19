@@ -26,7 +26,7 @@ import { secretTitle } from './secrets';
 import { eligibilityOf } from './tableaux';
 
 export interface PalmaresCard {
-  /** `null` quand la carte a été fondue : il n'y a alors plus de fiche à lier. */
+  /** `null` quand la carte a été fusionnée : il n'y a alors plus de fiche à lier. */
   cardId: string | null;
   category: Category;
   refCode: string;
@@ -117,7 +117,7 @@ export interface WeekCollection {
 
 /**
  * La carte d'un jour, lue depuis l'instantané de la révélation. `id` est `null`
- * quand la carte a été fondue à L'Atelier : l'entrée reste au classement, mais
+ * quand la carte a été fusionnée à L'Atelier : l'entrée reste au classement, mais
  * elle n'a plus de fiche à lier.
  */
 export interface DayCardRow {
@@ -461,7 +461,7 @@ function isRarity(value: string): value is Rarity {
  *
  * Le classement lit l'**instantané figé** de la révélation (`card_score`,
  * `card_ref_code`, `card_rarity`, `card_category`), jamais `user_cards` : une
- * carte fondue à L'Atelier ne retire pas l'entrée du jour. `card_user_id` ne
+ * carte fusionnée à L'Atelier ne retire pas l'entrée du jour. `card_user_id` ne
  * sert plus qu'à exposer `cardId` ; il est `null` quand la carte n'existe plus,
  * et le lien vers la fiche rend alors 404 — c'est assumé.
  *
@@ -495,7 +495,7 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
     .where('r.revealed_at', '<', range.end)
     .where('r.card_score', 'is not', null)
     // Même clé qu'avant la migration : pour toute carte vivante,
-    // `r.card_user_id` vaut exactement `c.id`. Une carte fondue (`null`) se
+    // `r.card_user_id` vaut exactement `c.id`. Une carte fusionnée (`null`) se
     // range après les autres, mais deux lignes ne partagent jamais `revealed_at`.
     .orderBy('r.card_score', 'desc')
     .orderBy('r.revealed_at', 'asc')
@@ -522,7 +522,7 @@ export async function collectDayEntries(exec: Executor, label: string): Promise<
       title: secretTitle(row.title ?? null),
       score,
       card: {
-        // La carte peut être fondue : l'identifiant de lien a disparu avec elle.
+        // La carte peut être fusionnée : l'identifiant de lien a disparu avec elle.
         id: row.card_user_id,
         category,
         ref_code: refCode,
@@ -687,7 +687,7 @@ export async function loadPalmaresDay(now: Date, viewerId: string): Promise<Palm
   const cardRows = entries.map((entry) => entry.card);
   const noms = await resolveCardNoms(db, cardRows);
   const assets = await resolveCardAssets(db, cardRows);
-  // Une carte fondue n'a plus d'identifiant : elle n'entre pas dans la requête.
+  // Une carte fusionnée n'a plus d'identifiant : elle n'entre pas dans la requête.
   const badges = await loadCardBadges(
     db,
     cardRows.map((card) => card.id).filter((id): id is string => id !== null),

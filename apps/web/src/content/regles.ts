@@ -15,7 +15,7 @@ export const REGLES = {
       title: 'Le ticket à gratter',
       paragraphs: [
         'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4) sans case vide. Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
-        'Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales.',
+        'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
       ],
       items: [
         'Station-service : rend deux coups de grattoir.',
@@ -50,10 +50,10 @@ export const REGLES = {
     },
     {
       id: 'atelier',
-      title: 'L’Atelier : la fonte des doublons',
+      title: 'L’Atelier : la fusion des copies',
       paragraphs: [
-        'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fond que jusqu’à Légendaire : Légendaire et Mythique ne se fondent pas, et Mythique n’est jamais produit.',
-        'La fonte est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
+        'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fusionne que jusqu’à Légendaire : Légendaire et Mythique ne se fusionnent pas, et Mythique n’est jamais produit.',
+        'La fusion est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
         'Seules les copies en vente ou engagées dans un troc sont écartées. Une copie posée dans un tableau est consommée et élevée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine déjà close étant réglée au préalable.',
       ],
     },
@@ -61,7 +61,7 @@ export const REGLES = {
       id: 'collection',
       title: 'La collection et la rareté',
       paragraphs: [
-        'Quatre catégories de cartes se collectionnent : Région, Département, Commune et Rue. Les six paliers de rareté, de Commune à Mythique, se partagent le tirage.',
+        'Quatre catégories de cartes se collectionnent : Région, Département, Commune et Rue. Les six paliers de rareté, de Commune à Mythique, ne s’appliquent pas tous à chaque case : chaque type de case renormalise les poids sur son propre sous-ensemble — une Pépite parmi Rare ou mieux, un Lieu jumelé parmi Peu commune ou Rare, une carte commune ou rue parmi Commune ou Peu commune.',
         'La rareté d’une commune est lue dans sa population municipale INSEE ; son score suit la formule 100 × log₁₀(max(P, 10))². La rareté d’une rue est inversée : elle dépend du nombre de communes qui portent ce nom, et son score suit 3 000 ÷ (1 + log₁₀(max(N, 1))).',
         'Une région et un département n’ont pas de rareté propre : la carte reçoit le score d’édition du palier tiré, et un département y ajoute un bonus de population, round(20 × log₁₀(max(P, 10))). La rareté plafonne à Mythique ; le score, lui, n’a pas de plafond.',
       ],

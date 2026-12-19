@@ -34,17 +34,17 @@ function lastOf(rarities: readonly Rarity[]): Rarity {
   return rarities[rarities.length - 1] ?? FIRST_RARITY;
 }
 
-/** Le dernier palier produit par une fonte. */
+/** Le dernier palier produit par une fusion. */
 const CRAFT_CEILING: Rarity = lastOf(CRAFT_CHAIN);
 
-/** Le palier que la fonte ne produit jamais. */
+/** Le palier que la fusion ne produit jamais. */
 const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
 
 export const ATELIER = {
   eyebrow: "SALLE X · L'ATELIER",
   title: "L'Atelier",
   subtitle:
-    'Trois exemplaires identiques fondent en une édition supérieure. Le barème paie le palier, la fonte paie ce qui a été détruit.',
+    'Trois exemplaires identiques fusionnent en une édition supérieure. Le barème paie le palier, la fusion paie ce qui a été détruit.',
   loadingSession: SESSION.loading,
   loading: 'Chargement des grappes…',
   errorTitle: 'Impossible de lire vos grappes.',
@@ -55,19 +55,19 @@ export const ATELIER = {
 
 export const ATELIER_RULE = {
   title: 'La règle',
-  threshold: `${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même référence, même rareté — donnent une édition supérieure. Chaque fonte en consomme exactement ${CRAFT_THRESHOLD}.`,
+  threshold: `${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même référence, même rareté — donnent une édition supérieure. Chaque fusion en consomme exactement ${CRAFT_THRESHOLD}.`,
   ladder: CRAFT_CHAIN.map(
     (rarity) => `${RARITY_LABELS[rarity]} ${numberFormatter.format(EDITION_SCORE[rarity])}`,
   ).join(' → '),
   bonus: `La carte produite vaut le barème de son palier plus ${percentFormatter.format(CRAFT_BONUS_RATIO)} de la moyenne des scores détruits.`,
   ceiling: `${RARITY_LABELS[CRAFT_CEILING]} est le plafond : ${RARITY_LABELS[CRAFT_PROTECTED]} n’est jamais produit.`,
-  free: 'Seules les copies libres sont fondues : une carte en vente ou engagée dans un troc est écartée.',
+  free: 'Seules les copies libres sont fusionnées : une carte en vente ou engagée dans un troc est écartée.',
 } as const;
 
 export type CraftStatus = 'READY' | 'NEAR' | 'BLOCKED';
 
 export const CRAFT_STATUS_LABELS: Record<CraftStatus, string> = {
-  READY: 'Prête à fondre',
+  READY: 'Prête à fusionner',
   NEAR: 'Incomplète',
   BLOCKED: 'Retenue',
 };
@@ -88,8 +88,8 @@ export const CRAFT_HOLDS = {
 export type CraftHoldKey = keyof typeof CRAFT_HOLDS;
 
 /**
- * Les seules copies qui retiennent réellement la fonte. Une copie posée dans un
- * tableau est consommable : la fonte l'élève, elle ne l'écarte pas.
+ * Les seules copies qui retiennent réellement la fusion. Une copie posée dans un
+ * tableau est consommable : la fusion l'élève, elle ne l'écarte pas.
  */
 export const CRAFT_HOLD_KEYS: readonly CraftHoldKey[] = ['listed', 'traded'];
 
@@ -108,16 +108,16 @@ export function blockedReasonLabel(blocked: CraftHoldCounts, missing: number): s
   const required = `Il faut ${CRAFT_THRESHOLD} copies libres.`;
   const gap = missing > 0 ? ` ${missingLabel(missing)}` : '';
   return held.length > 0
-    ? `Aucune fonte possible : ${held}. ${required}${gap}`
-    : `Aucune fonte possible. ${required}${gap}`;
+    ? `Aucune fusion possible : ${held}. ${required}${gap}`
+    : `Aucune fusion possible. ${required}${gap}`;
 }
 
-/** Une copie posée dans un tableau ne bloque pas la fonte : elle en sort élevée. */
+/** Une copie posée dans un tableau ne bloque pas la fusion : elle en sort élevée. */
 export function elevatedLabel(tabled: number): string {
   if (tabled === 1) {
-    return 'Une copie posée dans un tableau sera élevée par la fonte.';
+    return 'Une copie posée dans un tableau sera élevée par la fusion.';
   }
-  return `${tabled} copies posées dans un tableau seront élevées par la fonte.`;
+  return `${tabled} copies posées dans un tableau seront élevées par la fusion.`;
 }
 
 export interface CraftedTableauUpdate {
@@ -137,7 +137,7 @@ function isCraftedTableauUpdate(value: unknown): value is CraftedTableauUpdate {
 }
 
 /**
- * Lit le champ `tableaux` du résultat de fonte sans dépendre de la version du
+ * Lit le champ `tableaux` du résultat de fusion sans dépendre de la version du
  * contrat : si le serveur ne le rend pas encore, la garde rend un tableau vide.
  */
 export function readCraftedTableaux(result: unknown): readonly CraftedTableauUpdate[] {
@@ -161,18 +161,18 @@ export function tableauxUpdateMessage(updates: readonly CraftedTableauUpdate[]):
 }
 
 export const ATELIER_ACTIONS = {
-  craft: 'Fondre',
+  craft: 'Fusionner',
   confirm: 'Confirmer',
   cancel: 'Annuler',
-  crafting: 'Fonte en cours…',
+  crafting: 'Fusion en cours…',
 } as const;
 
 export function craftActionLabel(nom: string): string {
-  return `Fondre ${CRAFT_THRESHOLD} exemplaires de ${nom}`;
+  return `Fusionner ${CRAFT_THRESHOLD} exemplaires de ${nom}`;
 }
 
 export function confirmActionLabel(nom: string, targetLabel: string): string {
-  return `Confirmer la fonte de ${nom} en ${targetLabel}`;
+  return `Confirmer la fusion de ${nom} en ${targetLabel}`;
 }
 
 export function craftSuccessMessage(crafted: {
@@ -181,13 +181,13 @@ export function craftSuccessMessage(crafted: {
   readonly score: number;
   readonly bonus: number;
 }): string {
-  return `Fusion réussie : une carte ${RARITY_LABELS[crafted.rarity]} de ${crafted.nom}, ${numberFormatter.format(crafted.score)} pts dont ${numberFormatter.format(crafted.bonus)} de fonte.`;
+  return `Fusion réussie : une carte ${RARITY_LABELS[crafted.rarity]} de ${crafted.nom}, ${numberFormatter.format(crafted.score)} pts dont ${numberFormatter.format(crafted.bonus)} de fusion.`;
 }
 
 export const ATELIER_EMPTY = {
-  title: 'Aucune grappe à fondre.',
+  title: 'Aucune grappe à fusionner.',
   description: 'Aucune de vos cartes n’a de jumeau.',
-  hint: 'Un second exemplaire suffit à faire apparaître la grappe, avec ce qu’il manque pour la fondre.',
+  hint: 'Un second exemplaire suffit à faire apparaître la grappe, avec ce qu’il manque pour la fusionner.',
   action: 'Ouvrir Le Cadastre',
 } as const;
 

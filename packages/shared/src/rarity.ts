@@ -40,6 +40,26 @@ export const RARITY_WEIGHTS: Record<Rarity, number> = {
   MYTHIQUE: 0.2,
 };
 
+/** Sous-ensembles autorisés par type de case : `weightedRarity` renormalise sur eux. */
+export const TREASURE_RARITIES: readonly Rarity[] = ['RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE'];
+export const TWIN_RARITIES: readonly Rarity[] = ['INHABITUELLE', 'RARE'];
+export const CARD_RARITIES: readonly Rarity[] = ['COMMUNE', 'INHABITUELLE'];
+
+export interface RarityShare {
+  rarity: Rarity;
+  percent: number;
+}
+
+/** Part de chaque palier autorisé, en pourcentage de la somme des poids du sous-ensemble. */
+export function rarityShares(allowed: readonly Rarity[]): RarityShare[] {
+  const total = allowed.reduce((sum, rarity) => sum + RARITY_WEIGHTS[rarity], 0);
+  if (total <= 0) return [];
+  return allowed.map((rarity) => ({
+    rarity,
+    percent: (RARITY_WEIGHTS[rarity] / total) * 100,
+  }));
+}
+
 export const EDITION_SCORE: Record<Rarity, number> = {
   COMMUNE: 200,
   INHABITUELLE: 400,

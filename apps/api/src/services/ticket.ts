@@ -1,5 +1,5 @@
 import type { CardCategory, CardKind, Rarity, TicketStatus } from '@hexamap/db';
-import type { Category } from '@hexamap/shared';
+import { CARD_RARITIES, type Category, TREASURE_RARITIES, TWIN_RARITIES } from '@hexamap/shared';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import {
@@ -89,10 +89,7 @@ export interface RevealInfo {
   card: MaskedCard | null;
 }
 
-const TREASURE_RARITIES: Rarity[] = ['RARE', 'EPIQUE', 'LEGENDAIRE', 'MYTHIQUE'];
-const TWIN_RARITIES: Rarity[] = ['INHABITUELLE', 'RARE'];
 const CARD_CATEGORIES: Category[] = ['COMMUNE', 'RUE'];
-const CARD_RARITIES: Rarity[] = ['COMMUNE', 'INHABITUELLE'];
 /** Catégories offertes par le kit du premier ticket d'un compte enregistré. */
 const FIRST_TICKET_CATEGORIES: readonly Category[] = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'];
 const NORMAL_CARD_CELL_COUNT = 10;

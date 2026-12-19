@@ -373,7 +373,7 @@ function SearchPanel({
           aria-describedby="souhaits-recherche-aide"
           placeholder={WISHLIST_ROOM.search.placeholder}
           onChange={(event) => setText(event.target.value)}
-          className="min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-[14px] text-vellum placeholder:text-vellum/40 focus:border-brass focus:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
+          className="min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/40 focus:border-brass focus:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
         />
         <p id="souhaits-recherche-aide" className="text-xs text-vellum/55">
           {WISHLIST_ROOM.search.hint}

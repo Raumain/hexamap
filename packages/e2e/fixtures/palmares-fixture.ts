@@ -283,7 +283,7 @@ try {
         rarity: 'MYTHIQUE',
         score: DAY_SCORE,
         // Fusion + badge : la carte gagnante porte déjà son sceau de concours,
-        // elle porte aussi la marque de fonte (deux sceaux dans le même pied).
+        // elle porte aussi la marque de fusion (deux sceaux dans le même pied).
         source: 'CRAFT',
       })
       .returning('id')

@@ -28,7 +28,7 @@ const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
 });
 
 const fieldClass =
-  'h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-[13px] text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 /** Formate un temps restant en `HH:MM:SS` (avec jours au-delà de 24 h). */
 function formatAuctionCountdown(remainingMs: number): string {

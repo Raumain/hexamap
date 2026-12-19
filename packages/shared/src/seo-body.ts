@@ -10,7 +10,17 @@
  * `<h1>` et, pour `/regles` et `/decouverte`, les sections affichées.
  */
 
-import { RARITY, RARITY_LABELS, RARITY_WEIGHTS, type Rarity } from './rarity';
+import { FRANCE_COMMUNE_COUNT_LABEL } from './geo';
+import {
+  CARD_RARITIES,
+  RARITY,
+  RARITY_LABELS,
+  RARITY_WEIGHTS,
+  type Rarity,
+  rarityShares,
+  TREASURE_RARITIES,
+  TWIN_RARITIES,
+} from './rarity';
 
 export interface SeoBodyLink {
   href: string;
@@ -41,12 +51,19 @@ const ESCAPES: Record<string, string> = {
 };
 
 /**
- * Un poids de tirage au format français : une décimale, virgule décimale.
+ * Un poids de base au format français : une décimale, virgule décimale.
  * Écrit à la main plutôt qu'avec `Intl` : la sortie ne dépend ni de la locale
  * du processus ni de la version d'ICU du runtime.
  */
 function formatRarityWeight(weight: number): string {
   return weight.toFixed(1).replace('.', ',');
+}
+
+/** Une part en pourcentage, au plus deux décimales, sans espace insécable. */
+function formatSharePercent(percent: number): string {
+  const rounded = Math.round(percent * 100) / 100;
+  const fixed = rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return fixed.replace('.', ',');
 }
 
 /**
@@ -56,8 +73,27 @@ function formatRarityWeight(weight: number): string {
 function rarityWeightItems(): string[] {
   return RARITY.map(
     (rarity) =>
-      `${RARITY_LABELS[rarity]} : ${formatRarityWeight(RARITY_WEIGHTS[rarity])} % des tirages.`,
+      `${RARITY_LABELS[rarity]} : poids de base ${formatRarityWeight(RARITY_WEIGHTS[rarity])}.`,
   );
+}
+
+const RARITY_DISTRIBUTIONS: ReadonlyArray<readonly [string, readonly Rarity[]]> = [
+  ['Pépite (Rare ou mieux)', TREASURE_RARITIES],
+  ['Lieux jumelés', TWIN_RARITIES],
+  ['Cartes communes ou rues', CARD_RARITIES],
+];
+
+/**
+ * La répartition réelle par type de case : chaque sous-ensemble renormalise
+ * les six poids de base, comme `weightedRarity` le fait au tirage.
+ */
+export function rarityDistributionItems(): string[] {
+  return RARITY_DISTRIBUTIONS.map(([label, allowed]) => {
+    const shares = rarityShares(allowed)
+      .map((share) => `${RARITY_LABELS[share.rarity]} ${formatSharePercent(share.percent)} %`)
+      .join(', ');
+    return `${label} : ${shares}.`;
+  });
 }
 
 /** Échappe tout ce qui pourrait sortir d'un nœud texte ou d'un attribut. */
@@ -130,7 +166,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le Relevé Topographique',
             paragraphs: [
-              'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement. Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
+              'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement. Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux) ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
               'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, jusqu’à Mythique au plus ; une Commune ou une Rue gagne le différentiel du barème d’édition.',
               'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — Palmarès, parrainage, cadeau d’accueil et série de jours — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
             ],
@@ -140,7 +176,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             items: [
               'Les 18 régions, de 200 à 3 500 points selon leur édition.',
               'Les 101 départements, même échelle d’édition avec un bonus de population.',
-              'Les 34 869 communes, rareté et score selon la population INSEE, d’environ 100 à 3 600 points.',
+              `Les ${FRANCE_COMMUNE_COUNT_LABEL} communes, rareté et score selon la population INSEE, d’environ 100 à 3 600 points.`,
               'Les rues, à la rareté inversée selon le nombre de communes qui portent le nom, jusqu’à 3 000 points pour un odonyme unique.',
               'La rareté plafonne à Mythique ; le panneau Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie.',
             ],
@@ -160,16 +196,16 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le Palmarès en trois onglets',
             paragraphs: [
-              'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La journée se remet à zéro chaque nuit à 1 h du matin. La Semaine, du lundi au dimanche, retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE ; elle se remet à zéro le lundi à 1 h du matin.',
+              'Le Jour : chacun est classé avec sa meilleure carte grattée de la journée ; les ex æquo du sommet reçoivent 10 écus chacun et le badge OR. La journée se remet à zéro chaque nuit à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris). La Semaine, du lundi au dimanche, retient un meilleur tableau par joueur et récompense un podium à partir de trois joueurs distincts : 60 / 30 / 10 écus, 3 / 1 / 0 charges bonus, badges OR / ARGENT / BRONZE ; elle se remet à zéro le lundi à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris).',
               'Le Thème tire chaque semaine deux types distincts parmi Région, Département et Commune — rues exclues — avec une lettre initiale par type, par exemple « Région en P ou Q · Département en A » ; un tableau participe si chaque type contraint porte une carte dont le nom commence par l’une des lettres, casse et accents ignorés, sans exigence de même région. Une seconde lettre est ajoutée quand la première compte trop peu de lieux. Podium : 75 / 45 / 25 écus, 4 / 2 / 1 charges bonus, badges OR / ARGENT / BRONZE ; aucun rattrapage rétroactif.',
               'Les récompenses sont versées à la clôture de la période, jamais pendant qu’elle court. Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S+1 et revient en S+2 ; la couronne est personnelle. Les podiums passés sont archivés.',
             ],
           },
           {
-            title: 'L’Atelier : la fonte des doublons',
+            title: 'L’Atelier : la fusion des copies',
             paragraphs: [
-              'Trois copies identiques — même catégorie, même lieu, même rareté — sont consommées exactement pour produire une carte du palier supérieur, jusqu’à Légendaire au maximum, jamais Mythique. La fonte est gratuite, instantanée et déterministe ; la carte porte le sceau de fonte.',
-              'Son score vaut le score d’édition du palier visé augmenté de 60 % de la moyenne des trois scores consommés. Une copie engagée dans un tableau peut être fondue : la carte produite reprend sa place et le score du tableau est réécrit, une semaine close étant réglée au préalable.',
+              'Trois copies identiques — même catégorie, même lieu, même rareté — sont consommées exactement pour produire une carte du palier supérieur, jusqu’à Légendaire au maximum, jamais Mythique. La fusion est gratuite, instantanée et déterministe ; la carte porte le sceau de fusion.',
+              'Son score vaut le score d’édition du palier visé augmenté de 60 % de la moyenne des trois scores consommés. Une copie engagée dans un tableau peut être fusionnée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine close étant réglée au préalable.',
             ],
           },
           {
@@ -227,7 +263,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             title: 'Le ticket à gratter',
             paragraphs: [
               'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4) sans case vide. Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
-              'Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales.',
+              'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
             ],
             items: [
               'Station-service : rend deux coups de grattoir.',
@@ -258,17 +294,17 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             ],
           },
           {
-            title: 'L’Atelier : la fonte des doublons',
+            title: 'L’Atelier : la fusion des copies',
             paragraphs: [
-              'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fond que jusqu’à Légendaire : Légendaire et Mythique ne se fondent pas, et Mythique n’est jamais produit.',
-              'La fonte est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
+              'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fusionne que jusqu’à Légendaire : Légendaire et Mythique ne se fusionnent pas, et Mythique n’est jamais produit.',
+              'La fusion est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
               'Seules les copies en vente ou engagées dans un troc sont écartées. Une copie posée dans un tableau est consommée et élevée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine déjà close étant réglée au préalable.',
             ],
           },
           {
             title: 'La collection et la rareté',
             paragraphs: [
-              'Quatre catégories de cartes se collectionnent : Région, Département, Commune et Rue. Les six paliers de rareté, de Commune à Mythique, se partagent le tirage.',
+              'Quatre catégories de cartes se collectionnent : Région, Département, Commune et Rue. Les six paliers de rareté, de Commune à Mythique, ne s’appliquent pas tous à chaque case : chaque type de case renormalise les poids sur son propre sous-ensemble — une Pépite parmi Rare ou mieux, un Lieu jumelé parmi Peu commune ou Rare, une carte commune ou rue parmi Commune ou Peu commune.',
               'La rareté d’une commune est lue dans sa population municipale INSEE ; son score suit la formule 100 × log₁₀(max(P, 10))². La rareté d’une rue est inversée : elle dépend du nombre de communes qui portent ce nom, et son score suit 3 000 ÷ (1 + log₁₀(max(N, 1))).',
               'Une région et un département n’ont pas de rareté propre : la carte reçoit le score d’édition du palier tiré, et un département y ajoute un bonus de population, round(20 × log₁₀(max(P, 10))). La rareté plafonne à Mythique ; le score, lui, n’a pas de plafond.',
             ],
@@ -298,9 +334,13 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Les six paliers',
             paragraphs: [
-              'Chaque case grattée tire d’abord une catégorie, puis un palier de rareté, puis une carte au hasard dans ce palier. Les six poids se partagent le tirage.',
+              'Chaque case grattée tire d’abord une catégorie, puis un palier de rareté, puis une carte au hasard dans ce palier. Les six poids de base sont renormalisés dans le sous-ensemble propre à chaque type de case : la répartition réelle est détaillée ci-dessous.',
             ],
             items: rarityWeightItems(),
+          },
+          {
+            title: 'La répartition réelle par type de case',
+            items: rarityDistributionItems(),
           },
           {
             title: 'Les deux formules',

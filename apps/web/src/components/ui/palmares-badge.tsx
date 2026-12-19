@@ -22,7 +22,7 @@ export const PALMARES_BADGE_COMPACT_SIZE = 15;
  * Le badge de concours (DESIGN_SYSTEM.md §7.7) — une pastille teintée du métal et
  * son hexagone plein. Un seul nœud DOM : l'hexagone est un `::before`
  * (`.palmares-badge` de `styles.css`). Distinct du sceau de rareté et du sceau de
- * fonte : trois marques, trois composants, trois rôles. Le libellé de période est
+ * fusion : trois marques, trois composants, trois rôles. Le libellé de période est
  * le seul à être calculé, par `badgePeriodLabel` ; aucune date n'est dérivée ici.
  */
 export function PalmaresBadge({

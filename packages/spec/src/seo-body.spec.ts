@@ -11,18 +11,26 @@ import {
 } from '@hexamap/api/lib/seo-body';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
+  CARD_RARITIES,
   departementSeoBody,
+  FRANCE_COMMUNE_COUNT_LABEL,
   GEO_STATS_TITLE,
   geoStatsSentence,
   RARITY,
   RARITY_LABELS,
   RARITY_WEIGHTS,
+  type Rarity,
+  rarityDistributionItems,
+  rarityShares,
   regionSeoBody,
   renderSeoBody,
   staticSeoBody,
+  TREASURE_RARITIES,
+  TWIN_RARITIES,
 } from '@hexamap/shared';
 import { DECOUVERTE } from '../../../apps/web/src/content/decouverte';
 import { GEO } from '../../../apps/web/src/content/geo';
+import { RARETE } from '../../../apps/web/src/content/rarete';
 import { REGLES } from '../../../apps/web/src/content/regles';
 
 // Même montage que `static.spec.ts` : l'application est construite une fois
@@ -104,9 +112,9 @@ describe('SEO — corps de page composé par le serveur', () => {
     expect(rendered).toContain('16 cases');
     expect(rendered).toContain('|L1 - L2| + |C1 - C2|');
     expect(rendered).toContain('×5,0');
-    expect(rendered).toContain('L’Atelier : la fonte des doublons');
+    expect(rendered).toContain('L’Atelier : la fusion des copies');
     expect(rendered).toContain('quelle que soit sa catégorie');
-    expect(rendered).toContain('On ne fond que jusqu’à Légendaire');
+    expect(rendered).toContain('On ne fusionne que jusqu’à Légendaire');
     expect(rendered).toContain('round(20 × log₁₀(max(P, 10)))');
     expect(rendered).not.toContain('médailles, Palmarès');
   });
@@ -201,14 +209,16 @@ describe('SEO — corps de page composé par le serveur', () => {
     const rendered = renderSeoBody(model);
 
     expect(rendered).toContain('Le Palmarès en trois onglets');
-    expect(rendered).toContain('L’Atelier : la fonte des doublons');
+    expect(rendered).toContain('L’Atelier : la fusion des copies');
     expect(rendered).toContain('Autour du cabinet');
-    expect(rendered).toContain('34 869 communes');
+    expect(rendered).toContain(`${FRANCE_COMMUNE_COUNT_LABEL} communes`);
     expect(rendered).not.toContain('34 900');
     expect(rendered.toLowerCase()).not.toContain('boutique');
-    expect(rendered).not.toContain('UTC');
+    expect(rendered).toContain('minuit UTC');
+    expect(rendered).toContain('heure de Paris');
     expect(rendered).not.toContain('ISO');
     expect(rendered).toContain('1 h du matin');
+    expect(rendered).not.toContain('se partagent le tirage');
     expect(rendered).toContain('par mois calendaire');
     // Les charges bonus ne viennent pas des médailles (qui ne versent que des
     // écus) : la phrase de `/` et celle du guide nomment les vraies sources.
@@ -216,16 +226,16 @@ describe('SEO — corps de page composé par le serveur', () => {
     expect(rendered).not.toContain('médailles, palmarès');
   });
 
-  // Source : `packages/shared/src/rarity.ts` (`RARITY_WEIGHTS`). Les six poids
-  // affichés sur `/rarete` sont lus dans cette constante ; ce test le prouve en
-  // confrontant le HTML servi aux constantes, si bien qu'un changement de poids
-  // casse la spec au lieu de périmer silencieusement une page indexable.
-  it('affiche sur /rarete les poids exacts de RARITY_WEIGHTS', () => {
+  // Source : `packages/shared/src/rarity.ts` (`RARITY_WEIGHTS` et les
+  // sous-ensembles autorisés). Les poids de base affichés sur `/rarete` sont lus
+  // dans cette constante et la répartition réelle est renormalisée par type de
+  // case, exactement comme `weightedRarity` au tirage.
+  it('affiche sur /rarete les poids de base et la répartition réelle par type de case', () => {
     const model = staticSeoBody('/rarete');
     if (model === null) throw new Error('/rarete doit porter un corps prérendu');
 
     const rendered = renderSeoBody(model);
-    const affiches = [...rendered.matchAll(/([^<>]+) : (\d+,\d) % des tirages\./g)].map(
+    const affiches = [...rendered.matchAll(/([^<>]+) : poids de base (\d+,\d)\./g)].map(
       ([, label, value]) => [label, Number((value as string).replace(',', '.'))] as const,
     );
     const attendus = RARITY.map(
@@ -233,6 +243,38 @@ describe('SEO — corps de page composé par le serveur', () => {
     );
 
     expect(affiches).toEqual(attendus);
+    expect(rendered).not.toContain('% des tirages');
+    expect(rendered).not.toContain('six poids se partagent le tirage');
+
+    const formatShare = (percent: number): string => {
+      const rounded = Math.round(percent * 100) / 100;
+      const fixed = rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+      return fixed.replace('.', ',');
+    };
+    const distributions: ReadonlyArray<readonly [string, readonly Rarity[]]> = [
+      ['Pépite (Rare ou mieux)', TREASURE_RARITIES],
+      ['Lieux jumelés', TWIN_RARITIES],
+      ['Cartes communes ou rues', CARD_RARITIES],
+    ];
+    const expectedLines = distributions.map(([label, allowed]) => {
+      const shares = rarityShares(allowed)
+        .map((share) => `${RARITY_LABELS[share.rarity]} ${formatShare(share.percent)} %`)
+        .join(', ');
+      return `${label} : ${shares}.`;
+    });
+
+    expect(rarityDistributionItems()).toEqual(expectedLines);
+    for (const line of expectedLines) {
+      expect(rendered).toContain(line);
+    }
+    expect(rendered).toContain(
+      'Pépite (Rare ou mieux) : Rare 65 %, Épique 25 %, Légendaire 9 %, Mythique 1 %.',
+    );
+    expect(rendered).toContain('Lieux jumelés : Peu commune 65,79 %, Rare 34,21 %.');
+    expect(rendered).toContain('Cartes communes ou rues : Commune 68,75 %, Peu commune 31,25 %.');
+
+    const paliers = model.sections.find((section) => section.title === 'Les six paliers');
+    expect(paliers?.paragraphs?.[0]).toBe(RARETE.tiers.intro);
   });
 
   it('laisse le HTML inchangé quand aucun corps n’est résolu', () => {

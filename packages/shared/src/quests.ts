@@ -71,8 +71,8 @@ export const DAILY_QUESTS: readonly DailyQuestDefinition[] = [
     key: 'CRAFT_CARDS',
     minTarget: 1,
     maxTarget: 3,
-    label: 'Fondre des cartes',
-    description: 'Fondez des cartes à L’Atelier aujourd’hui.',
+    label: 'Fusionner des cartes',
+    description: 'Fusionnez des cartes à L’Atelier aujourd’hui.',
   },
 ];
 
