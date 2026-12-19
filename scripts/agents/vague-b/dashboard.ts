@@ -497,8 +497,22 @@ function deriveFromEvents(
   events: RawEvent[],
   nowSeconds: number,
 ): EventDerived | null {
-  const lastEvent = events.at(-1);
+  let lastEvent = events.at(-1);
   if (!lastEvent) return null;
+
+  // Une reprise ré-émet `queued` pour tout le périmètre : ce signal ne doit pas
+  // rétrograder une phase déjà terminée (ou en échec) tant qu'aucun `running`
+  // plus récent n'a réellement relancé la session.
+  if (lastEvent.status === 'queued') {
+    for (let i = events.length - 2; i >= 0; i--) {
+      const candidate = events[i];
+      if (!candidate) continue;
+      if (candidate.status !== 'queued') {
+        lastEvent = candidate;
+        break;
+      }
+    }
+  }
 
   const lastPairs = parseDetailPairs(lastEvent.detail);
 
