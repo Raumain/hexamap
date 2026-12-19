@@ -47,6 +47,7 @@ interface MaskedTicket {
   expiresAt: string | null;
   cells: MaskedCell[];
   treasureFound: boolean;
+  treasureIndex: number | null;
 }
 
 interface CardItem {
@@ -227,6 +228,41 @@ async function drainTicket(cookie: string, ticket: MaskedTicket): Promise<Masked
     current = ((await drained.json()) as ScratchBody).ticket;
   }
   return current;
+}
+
+/** Épuise un ticket en contrôlant chaque réponse ; renvoie le bilan brut du dernier grattage. */
+async function drainTicketRaw(
+  cookie: string,
+  ticket: MaskedTicket,
+): Promise<{ current: MaskedTicket; rawExhausted: string }> {
+  let current = ticket;
+  let rawExhausted = '';
+  for (let step = 0; step < 20 && current.status === 'ACTIVE'; step++) {
+    const target = current.cells.find((c) => !c.revealed);
+    if (!target) break;
+    const res = await scratch(cookie, current.id, target.index);
+    if (res.status !== 200) break;
+    const raw = await res.text();
+    expectNoGridLeak(raw);
+    current = (JSON.parse(raw) as ScratchBody).ticket;
+    rawExhausted = raw;
+  }
+  return { current, rawExhausted };
+}
+
+/** Au bilan, la case de la Pépite est révélée si trouvée, sinon encore entièrement masquée. */
+function expectExhaustedTreasureCell(found: boolean, cell: MaskedCell): void {
+  if (found) {
+    expect(cell.revealed).toBe(true);
+    expect(cell.kind).toBe('TREASURE');
+    expect(cell.distance).toBe(0);
+  } else {
+    expect(cell.revealed).toBe(false);
+    expect(cell.kind).toBeNull();
+    expect(cell.distance).toBeNull();
+    expect(cell.nom).toBeNull();
+    expect(cell.card).toBeNull();
+  }
 }
 
 /**
@@ -1046,6 +1082,41 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     const newTicket = await createTicket(cookie);
     expect(newTicket.status).toBe('ACTIVE');
     expect(newTicket.id).not.toBe(ticket.id);
+  });
+
+  it('A4 — la position de la Pépite n’est exposée qu’au bilan d’un ticket EXHAUSTED', async () => {
+    const { cookie } = await signUp();
+    const ticket = await createTicket(cookie);
+    expect(ticket.status).toBe('ACTIVE');
+    expect(ticket.treasureIndex).toBeNull();
+
+    const firstTarget = ticket.cells.find((c) => !c.revealed);
+    if (!firstTarget) throw new Error('aucune case à gratter');
+    const firstRes = await scratch(cookie, ticket.id, firstTarget.index);
+    expect(firstRes.status).toBe(200);
+    const rawFirst = await firstRes.text();
+    expectNoGridLeak(rawFirst);
+    const firstBody = JSON.parse(rawFirst) as ScratchBody;
+    expect(firstBody.ticket.treasureIndex).toBeNull();
+
+    const { current, rawExhausted } = await drainTicketRaw(cookie, firstBody.ticket);
+    expect(current.status).toBe('EXHAUSTED');
+    expect(rawExhausted).not.toBe('');
+
+    const row = await db
+      .selectFrom('tickets')
+      .select(['treasure_index'])
+      .where('id', '=', ticket.id)
+      .executeTakeFirstOrThrow();
+    expect(current.treasureIndex).toBe(row.treasure_index);
+    expect(current.treasureIndex).toBeGreaterThanOrEqual(0);
+    expect(current.treasureIndex).toBeLessThanOrEqual(15);
+    if (current.treasureIndex === null) throw new Error('treasureIndex absent au bilan');
+    const treasureCell = current.cells[current.treasureIndex];
+    if (!treasureCell) throw new Error('case Pépite absente de la grille');
+    expectExhaustedTreasureCell(current.treasureFound, treasureCell);
+    expectNoGridLeak(rawExhausted);
+    expectCellMasking(current.cells);
   });
 
   it('Archi §4.2 — GET /api/v1/cards liste les cartes et respecte les filtres', async () => {

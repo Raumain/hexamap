@@ -11,8 +11,10 @@ import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { Sheet } from '../components/ui/sheet';
 import { COLLECTION } from '../content/collection';
 import {
+  bilanPepiteLabel,
   CATEGORY_LABELS,
   lockedCellLabel,
+  missedTreasureCellLabel,
   PANEL_CONTENT,
   revealAnnouncement,
   STATUS_LABELS,
@@ -162,6 +164,12 @@ function TicketPage() {
   const treasure = ticket.cells.find((cell) => cell.revealed && cell.kind === 'TREASURE');
   const treasureCard = cartePepite(treasure);
   const celebratedCard = cartePepite(celebration);
+  const bilanPepite =
+    ticket.status === 'EXHAUSTED'
+      ? bilanPepiteLabel(ticket.treasureFound, ticket.treasureIndex)
+      : null;
+  const missedTreasureIndex =
+    ticket.status === 'EXHAUSTED' && !ticket.treasureFound ? ticket.treasureIndex : null;
 
   return (
     <section className="space-y-6">
@@ -169,6 +177,7 @@ function TicketPage() {
 
       <PanneauSolde
         visible={ticket.status === 'EXHAUSTED'}
+        bilan={bilanPepite}
         error={createMutation.error}
         isPending={createMutation.isPending}
         onCreate={() => createMutation.mutate()}
@@ -185,10 +194,12 @@ function TicketPage() {
             son={sound}
             onBasculerSon={() => setSound((value) => !value)}
           />
+          <AideDistances />
           <GrilleGratte
             gridRef={gridRef}
             cells={ticket.cells}
             grattable={isScratchable}
+            treasureIndex={missedTreasureIndex}
             son={sound}
             enAttente={mutation.isPending}
             indexEnAttente={mutation.variables?.cellIndex}
@@ -340,11 +351,13 @@ function BordereauNonCourant({ ticketId }: { ticketId: string }) {
 
 function PanneauSolde({
   visible,
+  bilan,
   error,
   isPending,
   onCreate,
 }: {
   visible: boolean;
+  bilan: string | null;
   error: Error | null;
   isPending: boolean;
   onCreate: () => void;
@@ -354,6 +367,7 @@ function PanneauSolde({
     <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
       <h2 className="font-display text-2xl text-ink">Ce bordereau est soldé.</h2>
       <p className="mt-2 text-sm text-ink-soft">{TICKET.exhaustedDescription}</p>
+      {bilan ? <p className="mt-3 text-sm font-medium text-ink">{bilan}</p> : null}
       <FormError message={messageErreur(error)} />
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <Button
@@ -450,10 +464,63 @@ function BoutonSon({ son, onBasculer }: { son: boolean; onBasculer: () => void }
   );
 }
 
+const DISTANCE_EXAMPLE_ROWS = [
+  [4, 3, 2, 3],
+  [3, 2, 1, 2],
+  [2, 1, 0, 1],
+  [3, 2, 1, 2],
+] as const;
+
+const DISTANCE_EXAMPLE_CELLS = DISTANCE_EXAMPLE_ROWS.flatMap((row, rowIndex) =>
+  row.map((distance, colIndex) => ({ id: `${rowIndex}-${colIndex}`, distance })),
+);
+
+function AideDistances() {
+  return (
+    <aside
+      aria-label={TICKET.distanceHelpAriaLabel}
+      className="mb-4 rounded-[2px] border border-brass/30 bg-brass/[0.06] p-3"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-soft">
+            {TICKET.distanceHelpTitle}
+          </p>
+          <p className="mt-1 text-sm leading-snug text-ink-soft">{TICKET.distanceHelpBody}</p>
+        </div>
+        <figure
+          aria-label={TICKET.distanceHelpExampleLabel}
+          className="flex shrink-0 flex-col items-center gap-1 self-start sm:self-center"
+        >
+          <div aria-hidden="true" className="grid grid-cols-4 gap-1">
+            {DISTANCE_EXAMPLE_CELLS.map((cell) => (
+              <span
+                key={cell.id}
+                className={[
+                  'flex h-6 w-6 items-center justify-center rounded-[2px] border font-mono text-[11px]',
+                  cell.distance === 0
+                    ? 'border-brass bg-brass font-semibold text-cabinet'
+                    : 'border-ink/15 bg-ink/[0.03] text-ink-soft',
+                ].join(' ')}
+              >
+                {cell.distance}
+              </span>
+            ))}
+          </div>
+          <figcaption className="font-mono text-[11px] text-ink-soft">
+            {TICKET.distanceHelpExampleCaption}
+          </figcaption>
+        </figure>
+      </div>
+    </aside>
+  );
+}
+
 function GrilleGratte({
   gridRef,
   cells,
   grattable,
+  treasureIndex,
   son,
   enAttente,
   indexEnAttente,
@@ -463,6 +530,7 @@ function GrilleGratte({
   gridRef: RefObject<HTMLFieldSetElement | null>;
   cells: readonly TicketCell[];
   grattable: boolean;
+  treasureIndex: number | null;
   son: boolean;
   enAttente: boolean;
   indexEnAttente: number | undefined;
@@ -481,6 +549,7 @@ function GrilleGratte({
           key={cell.index}
           cell={cell}
           grattable={grattable}
+          treasureIndex={treasureIndex}
           son={son}
           enAttente={enAttente}
           indexEnAttente={indexEnAttente}
@@ -495,6 +564,7 @@ function GrilleGratte({
 function CelluleGrille({
   cell,
   grattable,
+  treasureIndex,
   son,
   enAttente,
   indexEnAttente,
@@ -503,6 +573,7 @@ function CelluleGrille({
 }: {
   cell: TicketCell;
   grattable: boolean;
+  treasureIndex: number | null;
   son: boolean;
   enAttente: boolean;
   indexEnAttente: number | undefined;
@@ -521,6 +592,9 @@ function CelluleGrille({
         onReveal={onReveal}
       />
     );
+  }
+  if (treasureIndex !== null && cell.index === treasureIndex) {
+    return <MissedTreasureCell index={cell.index} />;
   }
   return <LockedCell index={cell.index} />;
 }
@@ -683,6 +757,34 @@ function StatusBadge({ status }: { status: Ticket['status'] }) {
     >
       {STATUS_LABELS[status]}
     </span>
+  );
+}
+
+function MissedTreasureCell({ index }: { index: number }) {
+  return (
+    <div
+      role="img"
+      aria-label={missedTreasureCellLabel(index)}
+      className="relative flex aspect-[3/5] flex-col items-center justify-center gap-1 rounded-[2px] border-2 border-brass bg-brass/15 p-1 text-center"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="h-5 w-5 text-brass-deep"
+      >
+        <circle cx="12" cy="12" r="7" />
+        <circle cx="12" cy="12" r="2.5" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+      </svg>
+      <span className="text-[11px] font-medium leading-tight text-ink">
+        {TICKET.missedTreasureBadge}
+      </span>
+    </div>
   );
 }
 
