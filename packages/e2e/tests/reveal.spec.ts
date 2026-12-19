@@ -439,3 +439,78 @@ test.describe('révélation — mode anonyme', () => {
     expect(errors).toEqual([]);
   });
 });
+
+/* ── 7. Réarmement après échec de grattage (B12) ─────────────────────────── */
+
+async function failFirstScratch(page: Page): Promise<() => number> {
+  let calls = 0;
+  await page.context().route('**/api/v1/tickets/*/scratch', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
+    calls += 1;
+    if (calls === 1) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'SCRATCH_FAILED',
+          message: 'Échec simulé du grattage',
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  return () => calls;
+}
+
+async function expectScratchRecovery(page: Page, scratchRequests: () => number): Promise<void> {
+  const scratchable = page.getByRole('button', { name: /^Case \d+, non révélée$/ });
+  const before = await scratchable.count();
+  expect(before).toBeGreaterThan(0);
+  const cell = scratchable.first();
+  await cell.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Échec simulé du grattage')).toBeVisible({ timeout: TIMEOUT });
+  expect(await scratchable.count()).toBe(before);
+
+  const canvas = cell.locator('canvas').first();
+  await expect
+    .poll(() => canvas.evaluate((node) => (node as HTMLCanvasElement).style.opacity), {
+      timeout: TIMEOUT,
+    })
+    .not.toBe('0');
+
+  await cell.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => scratchable.count(), { timeout: 15_000 }).toBeLessThan(before);
+  expect(scratchRequests()).toBe(2);
+}
+
+test.describe('réarmement après échec de grattage', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('ticket — la case reste réactivable au clavier sans double requête', async ({ page }) => {
+    await openScratchableTicket(page);
+    const scratchRequests = await failFirstScratch(page);
+    await expectScratchRecovery(page, scratchRequests);
+  });
+
+  test.describe('mode anonyme', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test('/decouverte — la case reste réactivable au clavier sans double requête', async ({
+      page,
+    }) => {
+      const scratchRequests = await failFirstScratch(page);
+      await page.goto('/decouverte', { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
+        timeout: TIMEOUT,
+      });
+      await expectScratchRecovery(page, scratchRequests);
+    });
+  });
+});
