@@ -911,9 +911,18 @@ integrate_layer() {
   fi
 
   log "Semgrep sur $branch"
-  if ! ( cd "$wt" && dc --profile tools run --rm -T semgrep \
-        semgrep scan --config p/nodejs --config p/react --config p/secrets \
+  if command -v semgrep >/dev/null 2>&1; then
+    if ! ( cd "$wt" && semgrep scan --config p/nodejs --config p/react --config p/secrets \
           --error --metrics=off --disable-version-check --quiet ) >>"$logfile" 2>&1; then
+      warn "Semgrep en échec sur $branch : worktree conservé ($wt)"
+      tail -n 120 "$logfile" >&2 || true
+      emit_state "$pseudo" integration failed "layer=$layer branch=$branch raison=semgrep log=$logfile worktree=$wt"
+      return 1
+    fi
+  elif ! ( cd "$wt" && dc --profile tools run --rm -T semgrep \
+        semgrep scan --config p/nodejs --config p/react --config p/secrets \
+          --exclude .bun --exclude node_modules --exclude dist --exclude coverage \
+          --exclude .git --error --metrics=off --disable-version-check --quiet ) >>"$logfile" 2>&1; then
     warn "Semgrep en échec sur $branch : worktree conservé ($wt)"
     tail -n 120 "$logfile" >&2 || true
     emit_state "$pseudo" integration failed "layer=$layer branch=$branch raison=semgrep log=$logfile worktree=$wt"
