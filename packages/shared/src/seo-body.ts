@@ -231,7 +231,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
         // `/decouverte` (`content/decouverte.ts`).
         h1: 'Découverte sans compte',
         chapeau:
-          'Deux tickets d’essai vous attendent, sans charge ni inscription. Chaque carte grattée vous est réservée : créez votre compte pour la retrouver dans votre cabinet.',
+          'Deux tickets d’essai vous attendent, sans charge ni inscription. Aucune session n’est créée avant votre clic sur « Essayer gratuitement » : chaque carte grattée vous est alors réservée, et créer votre compte vous permet de la retrouver dans votre cabinet.',
         sections: [
           {
             title: 'Deux tickets offerts',
@@ -250,6 +250,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
         ],
         links: [
           { href: '/register', label: 'Créer mon compte' },
+          { href: '/login', label: 'Se connecter' },
           { href: '/regles', label: 'Les règles du jeu' },
           { href: '/', label: 'Retour à la vitrine' },
         ],

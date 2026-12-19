@@ -10,6 +10,7 @@ import { ScratchCell } from '../components/scratch-cell';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { DECOUVERTE } from '../content/decouverte';
+import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
 import { lockedCellLabel, STATUS_LABELS, scrapesLabel, TICKET } from '../content/tickets';
 import { type CollectionCard, collectionQueryKey, collectionQueryOptions } from '../lib/collection';
 import {
@@ -82,12 +83,30 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
           <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
             {DECOUVERTE.footer}
           </p>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
-          >
-            {DECOUVERTE.backHome}
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            {LEGAL_PAGES_ENABLED ? (
+              <nav
+                className="flex flex-wrap items-center gap-x-4 gap-y-1"
+                aria-label={DECOUVERTE.footerLegalLabel}
+              >
+                {LEGAL_LINKS.map((link) => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+            >
+              {DECOUVERTE.backHome}
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
@@ -149,15 +168,13 @@ function AnonymousLanding({
       </h1>
       <div className="brass-rule w-24" />
       <p className="text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
-      <DiscoveryHighlights />
       <FormError message={startError} />
-      {pending || !startError ? (
-        <LoadingLine label={DECOUVERTE.starting} />
-      ) : (
-        <div>
-          <Button onClick={onStart}>{DECOUVERTE.startCta}</Button>
-        </div>
-      )}
+      <div>
+        <Button isPending={pending} onClick={onStart}>
+          {DECOUVERTE.startCta}
+        </Button>
+      </div>
+      <DiscoveryHighlights />
     </section>
   );
 }
@@ -662,8 +679,6 @@ function GuestDiscoveryView({
         </p>
       </header>
 
-      <DiscoveryHighlights />
-
       <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
         <TicketSection
           state={state}
@@ -689,6 +704,8 @@ function GuestDiscoveryView({
           cards={cards}
         />
       </div>
+
+      <DiscoveryHighlights />
 
       <div aria-live="polite" className="sr-only">
         {announcement}
@@ -808,7 +825,6 @@ function DecouvertePage() {
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
   const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const firedCells = useRef(new Set<number>());
-  const autoStartRef = useRef(false);
   const autoTicketRef = useRef(false);
 
   const isGuest = session.status === 'authenticated' && session.isGuest;
@@ -882,14 +898,9 @@ function DecouvertePage() {
     },
   });
 
-  // Arriver sur /decouverte suffit : la session anonyme s'ouvre d'elle-même,
-  // puis le premier ticket d'essai est créé sans second clic.
-  useEffect(() => {
-    if (session.status !== 'anonymous' || autoStartRef.current) return;
-    autoStartRef.current = true;
-    startMutation.mutate();
-  }, [session.status, startMutation]);
-
+  // La session anonyme n'est ouverte que par un clic explicite sur « Essayer
+  // gratuitement ». Une fois la session créée, le premier ticket d'essai est
+  // créé sans second clic.
   useEffect(() => {
     if (!isGuest || autoTicketRef.current || !guestStateQuery.data) return;
     const state = guestStateQuery.data;

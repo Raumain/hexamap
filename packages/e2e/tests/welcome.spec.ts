@@ -71,6 +71,11 @@ test.describe('l’entrée vers la découverte — sans session', () => {
     ).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Révéler la case \d+$/ })).toHaveCount(0);
 
+    // L'en-tête de la vitrine offre l'entrée vers la connexion.
+    const loginLink = page.locator('header').getByRole('link', { name: 'Se connecter' });
+    await expect(loginLink).toBeVisible();
+    await expect(loginLink).toHaveAttribute('href', '/login');
+
     const gameCalls = apiCalls.filter((path) => !path.startsWith('/api/auth/get-session'));
     expect(gameCalls, 'La vitrine anonyme ne doit appeler aucune route de jeu.').toEqual([]);
 
@@ -79,10 +84,17 @@ test.describe('l’entrée vers la découverte — sans session', () => {
     await openCabinet.click();
     await expect(page).toHaveURL(/\/decouverte$/);
     await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
-    // La session anonyme et le premier ticket s'ouvrent sans second clic.
-    await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
-      timeout: REGISTRATION_TIMEOUT,
-    });
+    await expect(page.getByText(/Aucune session n’est créée avant votre clic/)).toBeVisible();
+
+    // Aucune session anonyme n'est ouverte au rendu : le visiteur doit cliquer.
+    const grid = page.getByRole('group', { name: 'Grille du ticket' });
+    await expect(grid).toHaveCount(0);
+    expect(
+      (await page.context().cookies()).filter((cookie) => cookie.name.includes('session_token')),
+    ).toEqual([]);
+
+    await page.getByRole('button', { name: 'Essayer gratuitement' }).click();
+    await expect(grid).toBeVisible({ timeout: REGISTRATION_TIMEOUT });
   });
 });
 

@@ -9,7 +9,7 @@ export const DECOUVERTE = {
   eyebrow: 'La découverte',
   title: 'Découverte sans compte',
   intro:
-    'Deux tickets d’essai vous attendent, sans charge ni inscription. Chaque carte grattée vous est réservée : créez votre compte pour la retrouver dans votre cabinet.',
+    'Deux tickets d’essai vous attendent, sans charge ni inscription. Aucune session n’est créée avant votre clic sur « Essayer gratuitement » : chaque carte grattée vous est alors réservée, et créer votre compte vous permet de la retrouver dans votre cabinet.',
   startCta: 'Essayer gratuitement',
   starting: 'Ouverture de votre essai…',
   startError: 'La session d’essai n’a pas pu s’ouvrir. Réessayez.',
@@ -61,6 +61,7 @@ export const DECOUVERTE = {
   registeredCta: 'Ouvrir mon relevé',
   gridLabel: 'Grille du ticket',
   footer: 'Hexamap · Découverte sans compte',
+  footerLegalLabel: 'Informations légales',
   retryClaim: 'Réessayer la récupération',
   continueToCabinet: 'Continuer vers Le Relevé',
   footerSources: 'Sources : Etalab (Licence Ouverte 2.0), Base Adresse Nationale, INSEE, IGN.',
