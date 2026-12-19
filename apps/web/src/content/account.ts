@@ -76,9 +76,11 @@ export const ACCOUNT_ROOM = {
     title: 'Préférences d’affichage',
     description:
       'Ces réglages restent dans votre navigateur : ils ne sont jamais envoyés au serveur ni attachés à votre compte.',
-    soundLabel: 'Retour sonore des révélations',
+    soundLabel: 'Retours sonores',
     soundHint:
-      'Un ton court, synthétisé, accompagne chaque carte ou Pépite révélée. Désactivé par défaut ; aucun son n’est joué avant votre geste.',
+      'Le grattage et chaque carte ou Pépite révélée jouent un son court, synthétisé. Désactivé par défaut ; aucun son n’est joué avant votre geste.',
+    soundOn: 'Activer les retours sonores',
+    soundOff: 'Couper les retours sonores',
   },
   export: {
     title: 'Vos données',

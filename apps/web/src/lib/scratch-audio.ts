@@ -1,10 +1,5 @@
-import {
-  type Rarity,
-  REVEAL_SOUND_STORAGE_KEY,
-  revealAudioTone,
-  scratchAudioTone,
-} from '@hexamap/shared';
-import { readStoredFlag, writeStoredFlag } from './preferences';
+import { type Rarity, revealAudioTone, scratchAudioTone } from '@hexamap/shared';
+import { readSoundPreference, writeSoundPreference } from './preferences';
 
 /**
  * Son du grattoir : bruit blanc filtré, synthétisé, sans fichier audio.
@@ -23,7 +18,7 @@ let source: AudioBufferSourceNode | null = null;
 let filter: BiquadFilterNode | null = null;
 let gain: GainNode | null = null;
 let suspendTimer: ReturnType<typeof setTimeout> | null = null;
-const revealListeners = new Set<() => void>();
+const soundListeners = new Set<() => void>();
 
 function contextCtor(): AudioContextCtor | null {
   if (typeof window === 'undefined') return null;
@@ -191,16 +186,19 @@ export function silenceScratch(): void {
 }
 
 /**
- * Préférence « Retour sonore des révélations » : distincte du son du grattoir,
- * rangée localement, désactivée par défaut. Jamais envoyée au serveur.
+ * Préférence « Retours sonores » : un seul réglage pour le grattoir et les
+ * révélations, rangé localement, désactivé par défaut. Jamais envoyée au
+ * serveur.
  */
-export function isRevealSoundEnabled(): boolean {
-  return readStoredFlag(REVEAL_SOUND_STORAGE_KEY, false);
+export function isSoundEnabled(): boolean {
+  return readSoundPreference();
 }
 
-export function setRevealSoundEnabled(next: boolean): void {
-  writeStoredFlag(REVEAL_SOUND_STORAGE_KEY, next);
-  for (const listener of revealListeners) {
+export function setSoundEnabled(next: boolean): void {
+  writeSoundPreference(next);
+  setScratchAudioEnabled(next);
+  if (next) primeScratchAudio();
+  for (const listener of soundListeners) {
     try {
       listener();
     } catch {
@@ -209,10 +207,10 @@ export function setRevealSoundEnabled(next: boolean): void {
   }
 }
 
-export function subscribeRevealSoundPreference(listener: () => void): () => void {
-  revealListeners.add(listener);
+export function subscribeSoundPreference(listener: () => void): () => void {
+  soundListeners.add(listener);
   return () => {
-    revealListeners.delete(listener);
+    soundListeners.delete(listener);
   };
 }
 

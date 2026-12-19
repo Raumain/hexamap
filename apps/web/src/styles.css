@@ -1319,6 +1319,17 @@
     animation-duration: 520ms;
   }
 
+  /* Le repli visuel du retour haptique quand `navigator.vibrate` manque : une
+     pulsation brève du badge, sans déplacer la mise en page. */
+  .scratch-haptic-badge {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  .scratch-haptic-badge.scratch-haptic-pulse {
+    animation: scratch-haptic-pulse 280ms ease-out;
+  }
+
   /* Les trois entrées d'un overlay. Un panneau collé au bord bas monte du bas ;
      un panneau centré n'apparaît qu'en fondu, pour ne jamais combattre le
      `transform` qui le centre. La sortie est une transition écrite par
@@ -1762,6 +1773,21 @@
 /* La révélation d'une case : uniquement transform et opacity, jamais de
    propriété de mise en page. `backwards` rend la main à l'état de repos sans
    transformer le bloc conteneur des overlays `fixed`. */
+@keyframes scratch-haptic-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.75);
+  }
+  45% {
+    opacity: 0.85;
+    transform: scale(1.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
 @keyframes reveal-plate {
   from {
     opacity: 0;
@@ -2120,6 +2146,9 @@
   .reveal-plate-epique,
   .reveal-plate-legendaire,
   .reveal-plate-mythique {
+    animation: none;
+  }
+  .scratch-haptic-badge.scratch-haptic-pulse {
     animation: none;
   }
   .press,

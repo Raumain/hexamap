@@ -77,8 +77,8 @@ export const TICKET = {
   cellDialogCardFallback: 'Carte',
   closeModal: 'Fermer',
   retry: 'Réessayer',
-  soundOn: 'Activer le son du grattoir',
-  soundOff: 'Couper le son du grattoir',
+  soundOn: 'Activer les retours sonores',
+  soundOff: 'Couper les retours sonores',
   distanceHelpTitle: 'Repérer la Pépite',
   distanceHelpBody:
     'Chaque case révélée indique sa distance à la Pépite : différence de lignes + différence de colonnes. Recoupez plusieurs distances : la seule case compatible avec toutes est la Pépite (0 pas).',

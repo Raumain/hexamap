@@ -2,7 +2,7 @@ import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useId, useState } from 'react';
-import { AccountSection, RevealSoundToggle } from '../components/account/account-section';
+import { AccountSection, SoundPreferenceToggle } from '../components/account/account-section';
 import { ReferralSection } from '../components/account/referral-section';
 import { ReleaseNotesSection } from '../components/account/release-notes-section';
 import { SecretsSection } from '../components/account/secrets-section';
@@ -102,7 +102,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
           title={ACCOUNT_ROOM.preferences.title}
           description={ACCOUNT_ROOM.preferences.description}
         >
-          <RevealSoundToggle />
+          <SoundPreferenceToggle />
         </AccountSection>
         <BadgesSection userId={user.id} />
         <SecretsSection userId={user.id} />

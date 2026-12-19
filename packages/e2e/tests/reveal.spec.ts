@@ -11,7 +11,7 @@ import { isReferralCode } from '../../shared/src/referral';
 
 const TIMEOUT = 30_000;
 const REFERRAL_LINK = /\/register\?ref=([a-km-np-z2-9]{10})$/;
-const REVEAL_SOUND_KEY = 'hexamap.reveal-sound';
+const SOUND_KEY = 'hexamap.sound';
 
 // Bruit déjà documenté par le banc (certificat de l'AC interne, 404 attendu de
 // `/tickets/current` sans bordereau actif).
@@ -209,12 +209,12 @@ test('révélation — aucun son au chargement et réglage sonore visible dans M
 
   await page.goto('/compte');
   await expect(page.getByRole('heading', { level: 1, name: 'Mon compte' })).toBeVisible();
-  const toggle = page.getByRole('checkbox', { name: /Retour sonore des révélations/ });
+  const toggle = page.getByRole('button', { name: /retours sonores/i });
   await expect(toggle).toBeVisible();
-  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   expect(await oscillatorCount(page), 'Aucun son au chargement du compte').toBe(0);
   expect(
-    await page.evaluate((key) => window.localStorage.getItem(key), REVEAL_SOUND_KEY),
+    await page.evaluate((key) => window.localStorage.getItem(key), SOUND_KEY),
     'La préférence est absente par défaut',
   ).toBeNull();
 
@@ -274,19 +274,23 @@ test('révélation — le réglage persiste et le son ne part qu’au grattage s
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   await page.goto('/compte');
-  const toggle = page.getByRole('checkbox', { name: /Retour sonore des révélations/ });
+  const toggle = page.getByRole('button', { name: /retours sonores/i });
   await expect(toggle).toBeVisible();
-  await toggle.check();
-  await expect(toggle).toBeChecked();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   expect(
-    await page.evaluate((key) => window.localStorage.getItem(key), REVEAL_SOUND_KEY),
-    'La préférence est écrite dans la clé partagée',
+    await page.evaluate((key) => window.localStorage.getItem(key), SOUND_KEY),
+    'La préférence est écrite dans la clé unifiée',
   ).toBe('true');
 
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: /Retour sonore des révélations/ })).toBeChecked();
+  await expect(page.getByRole('button', { name: /retours sonores/i })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   expect(
-    await page.evaluate((key) => window.localStorage.getItem(key), REVEAL_SOUND_KEY),
+    await page.evaluate((key) => window.localStorage.getItem(key), SOUND_KEY),
     'La préférence survit au rechargement',
   ).toBe('true');
   expect(await oscillatorCount(page), 'Aucun son au chargement après activation').toBe(0);
@@ -325,7 +329,7 @@ test('révélation — prefers-reduced-motion retire l’animation et le son, la
     } catch {
       // Stockage refusé : la préférence reste silencieuse.
     }
-  }, REVEAL_SOUND_KEY);
+  }, SOUND_KEY);
 
   await openScratchableTicket(page);
   const board = page.getByRole('group', { name: 'Grille du ticket' });
@@ -408,15 +412,8 @@ test('révélation — le partage depuis la modale conserve le lien de parrainag
 test.describe('révélation — mode anonyme', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  test('aucune erreur console, aucun son, aucun réglage persistant requis', async ({ page }) => {
+  test('aucune erreur console, réglage visible et silence par défaut', async ({ page }) => {
     await installAudioSpy(page);
-    await page.addInitScript((key) => {
-      try {
-        window.localStorage.setItem(key, 'true');
-      } catch {
-        // Stockage refusé : le cas reste valide.
-      }
-    }, REVEAL_SOUND_KEY);
     const errors = watchErrors(page);
 
     await page.goto('/decouverte', { waitUntil: 'domcontentloaded' });
@@ -426,6 +423,13 @@ test.describe('révélation — mode anonyme', () => {
     await page.getByRole('button', { name: 'Essayer gratuitement' }).click();
     await expect(grid).toBeVisible({ timeout: TIMEOUT });
 
+    const toggle = page.getByRole('button', { name: /retours sonores/i });
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      await page.evaluate((key) => window.localStorage.getItem(key), SOUND_KEY),
+      'Aucune préférence écrite sans geste',
+    ).toBeNull();
     expect(await oscillatorCount(page), 'Aucun son au chargement de la découverte').toBe(0);
 
     const scratchable = page.getByRole('button', { name: /^Case \d+, non révélée$/ });

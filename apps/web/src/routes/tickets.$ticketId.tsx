@@ -1,11 +1,12 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useRef, useState } from 'react';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { RevealedCell } from '../components/revealed-cell';
 import { RevealedCellModal } from '../components/revealed-cell-modal';
 import { ScratchCell } from '../components/scratch-cell';
+import { SoundToggle } from '../components/sound-toggle';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { Sheet } from '../components/ui/sheet';
@@ -22,11 +23,10 @@ import {
   TICKET,
 } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
-import { readStoredFlag, SOUND_PREFERENCE_KEY, writeStoredFlag } from '../lib/preferences';
 import { playRevealFeedback } from '../lib/reveal-feedback';
-import { setScratchAudioEnabled } from '../lib/scratch-audio';
 import { type CellResetSignals, incrementCellResetSignal } from '../lib/scratch-cell-state';
 import { useSessionState } from '../lib/session';
+import { useSoundPreference } from '../lib/sound-preference';
 import {
   collectionStatsQueryKey,
   createTicket,
@@ -59,17 +59,8 @@ function TicketPage() {
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
   const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const closeCell = useCallback(() => setOpenCell(null), []);
-  const [sound, setSound] = useState(() => readStoredFlag(SOUND_PREFERENCE_KEY, false));
+  const { enabled: sound, setEnabled: setSound } = useSoundPreference();
   const celebrationOpen = celebration !== null;
-
-  // Le commutateur du son n'a qu'un propriétaire : cette route. Une case qui se
-  // démonte ne doit jamais l'éteindre pour tout le ticket. C'est aussi le seul
-  // endroit qui réconcilie la préférence stockée avec le graphe audio.
-  useEffect(() => {
-    setScratchAudioEnabled(sound);
-    writeStoredFlag(SOUND_PREFERENCE_KEY, sound);
-    return () => setScratchAudioEnabled(false);
-  }, [sound]);
 
   const mutation = useMutation({
     mutationFn: (variables: { ticketId: string; cellIndex: number }) =>
@@ -183,11 +174,7 @@ function TicketPage() {
 
       <div className="mx-auto w-full max-w-2xl rounded-sheet border border-veil bg-cabinet-raised p-4 shadow-lifted md:p-6">
         <div className="vellum rounded-sheet p-4 md:p-5">
-          <EnteteGrille
-            status={ticket.status}
-            son={sound}
-            onBasculerSon={() => setSound((value) => !value)}
-          />
+          <EnteteGrille status={ticket.status} son={sound} onBasculerSon={() => setSound(!sound)} />
           <AideDistances />
           <GrilleGratte
             gridRef={gridRef}
@@ -425,37 +412,14 @@ function EnteteGrille({
       </p>
       <div className="flex items-center gap-2">
         <StatusBadge status={status} />
-        <BoutonSon son={son} onBasculer={onBasculerSon} />
+        <SoundToggle
+          enabled={son}
+          onToggle={onBasculerSon}
+          labelOn={TICKET.soundOn}
+          labelOff={TICKET.soundOff}
+        />
       </div>
     </div>
-  );
-}
-
-function BoutonSon({ son, onBasculer }: { son: boolean; onBasculer: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={son}
-      aria-label={son ? TICKET.soundOff : TICKET.soundOn}
-      onClick={onBasculer}
-      className={[
-        'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
-        son ? 'border-brass text-brass' : 'border-brass/35 text-ink-faint hover:border-brass/70',
-      ].join(' ')}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        aria-hidden="true"
-        className="h-4 w-4"
-      >
-        <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" />
-        {son ? <path d="M15.5 9.2a3.6 3.6 0 0 1 0 5.6" /> : <path d="M18 6 6 18" />}
-      </svg>
-    </button>
   );
 }
 

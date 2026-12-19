@@ -177,7 +177,7 @@ export const CONFIDENTIALITE: LegalDocument = {
       heading: 'Cookies et stockage local',
       paragraphs: [
         'Un unique cookie de session est déposé. Il est indispensable à l’authentification et porte les attributs HttpOnly, SameSite=Lax et, en production, Secure. Étant strictement nécessaire au service, il ne requiert aucun consentement préalable.',
-        'La préférence hexamap.scratch.sound est conservée dans le stockage local du navigateur. Elle ne quitte jamais l’appareil et ne permet aucun suivi.',
+        'La préférence « Retours sonores » (clé hexamap.sound) est conservée dans le stockage local du navigateur. Elle ne quitte jamais l’appareil et ne permet aucun suivi.',
         'Aucun autre traceur n’est employé : ni mesure d’audience, ni publicité, ni bouton de réseau social. Aucune bannière de consentement n’est donc nécessaire.',
         'Vous pouvez effacer ce cookie et cette préférence depuis les paramètres de votre navigateur. La session est alors perdue et une reconnexion devient nécessaire.',
       ],

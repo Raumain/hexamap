@@ -7,6 +7,7 @@ import { HexSeal } from '../components/layout/hex-seal';
 import { RevealedCell } from '../components/revealed-cell';
 import { RevealedCellModal } from '../components/revealed-cell-modal';
 import { ScratchCell } from '../components/scratch-cell';
+import { SoundToggle } from '../components/sound-toggle';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { DECOUVERTE } from '../content/decouverte';
@@ -21,8 +22,10 @@ import {
   markGuestClaimPending,
   startGuestDiscovery,
 } from '../lib/guest';
+import { playRevealFeedback } from '../lib/reveal-feedback';
 import { type CellResetSignals, incrementCellResetSignal } from '../lib/scratch-cell-state';
 import { type SessionState, sessionQueryKey, useSessionState } from '../lib/session';
+import { useSoundPreference } from '../lib/sound-preference';
 import {
   createTicket,
   guestTicketQueryKey,
@@ -231,6 +234,7 @@ function TicketBoard({
   pending,
   pendingIndex,
   resetSignals,
+  sound,
   onReveal,
   onOpen,
 }: {
@@ -238,6 +242,7 @@ function TicketBoard({
   pending: boolean;
   pendingIndex: number | undefined;
   resetSignals: CellResetSignals;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -266,6 +271,7 @@ function TicketBoard({
               pending={pending}
               pendingIndex={pendingIndex}
               resetSignal={resetSignals[cell.index] ?? 0}
+              sound={sound}
               onReveal={onReveal}
               onOpen={onOpen}
             />
@@ -285,6 +291,7 @@ function TicketBoardCell({
   pending,
   pendingIndex,
   resetSignal,
+  sound,
   onReveal,
   onOpen,
 }: {
@@ -293,6 +300,7 @@ function TicketBoardCell({
   pending: boolean;
   pendingIndex: number | undefined;
   resetSignal: number;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -303,6 +311,7 @@ function TicketBoardCell({
     return (
       <ScratchCell
         index={cell.index}
+        sound={sound}
         pending={pending && pendingIndex === cell.index}
         resetSignal={resetSignal}
         onReveal={onReveal}
@@ -404,6 +413,7 @@ function ActiveTicketBody({
   pending,
   pendingIndex,
   resetSignals,
+  sound,
   onReveal,
   onOpen,
   scratchError,
@@ -415,6 +425,7 @@ function ActiveTicketBody({
   pending: boolean;
   pendingIndex: number | undefined;
   resetSignals: CellResetSignals;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
   scratchError: unknown;
@@ -429,6 +440,7 @@ function ActiveTicketBody({
         pending={pending}
         pendingIndex={pendingIndex}
         resetSignals={resetSignals}
+        sound={sound}
         onReveal={onReveal}
         onOpen={onOpen}
       />
@@ -458,6 +470,7 @@ interface TicketSectionProps {
   scratchIndex: number | undefined;
   scratchError: unknown;
   resetSignals: CellResetSignals;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }
@@ -476,6 +489,7 @@ function TicketSection({
   scratchIndex,
   scratchError,
   resetSignals,
+  sound,
   onReveal,
   onOpen,
 }: TicketSectionProps) {
@@ -496,6 +510,7 @@ function TicketSection({
         pending={scratchPending}
         pendingIndex={scratchIndex}
         resetSignals={resetSignals}
+        sound={sound}
         onReveal={onReveal}
         onOpen={onOpen}
         scratchError={scratchError}
@@ -637,6 +652,8 @@ function GuestDiscoveryView({
   scratchIndex,
   scratchError,
   resetSignals,
+  sound,
+  onToggleSound,
   onReveal,
 }: {
   state: GuestState;
@@ -660,6 +677,8 @@ function GuestDiscoveryView({
   scratchIndex: number | undefined;
   scratchError: unknown;
   resetSignals: CellResetSignals;
+  sound: boolean;
+  onToggleSound: () => void;
   onReveal: (cellIndex: number) => void;
 }) {
   return (
@@ -671,12 +690,20 @@ function GuestDiscoveryView({
         </h1>
         <div className="brass-rule w-24" />
         <p className="max-w-2xl text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
-          {DECOUVERTE.ticketsLeft(
-            state.ticketsRemaining,
-            state.ticketsRemaining + state.ticketsCreated,
-          )}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
+            {DECOUVERTE.ticketsLeft(
+              state.ticketsRemaining,
+              state.ticketsRemaining + state.ticketsCreated,
+            )}
+          </p>
+          <SoundToggle
+            enabled={sound}
+            onToggle={() => onToggleSound()}
+            labelOn={DECOUVERTE.soundOn}
+            labelOff={DECOUVERTE.soundOff}
+          />
+        </div>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
@@ -694,6 +721,7 @@ function GuestDiscoveryView({
           scratchIndex={scratchIndex}
           scratchError={scratchError}
           resetSignals={resetSignals}
+          sound={sound}
           onReveal={onReveal}
           onOpen={onOpen}
         />
@@ -745,6 +773,8 @@ interface DecouverteContentProps {
   scratchIndex: number | undefined;
   scratchError: unknown;
   resetSignals: CellResetSignals;
+  sound: boolean;
+  onToggleSound: () => void;
   onReveal: (cellIndex: number) => void;
 }
 
@@ -811,6 +841,8 @@ function DecouverteContent(props: DecouverteContentProps) {
       scratchIndex={rest.scratchIndex}
       scratchError={rest.scratchError}
       resetSignals={rest.resetSignals}
+      sound={rest.sound}
+      onToggleSound={rest.onToggleSound}
       onReveal={rest.onReveal}
     />
   );
@@ -826,6 +858,7 @@ function DecouvertePage() {
   const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const firedCells = useRef(new Set<number>());
   const autoTicketRef = useRef(false);
+  const { enabled: sound, setEnabled: setSound } = useSoundPreference();
 
   const isGuest = session.status === 'authenticated' && session.isGuest;
   const isRegistered = session.status === 'authenticated' && !session.isGuest;
@@ -881,6 +914,8 @@ function DecouvertePage() {
       queryClient.setQueryData(guestTicketQueryKey, data.ticket);
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
       void queryClient.invalidateQueries({ queryKey: guestStateQueryKey });
+      const primaire = data.revealed.find((cell) => cell.index === variables.cellIndex);
+      if (primaire?.card) playRevealFeedback(primaire.card.rarity);
       if (data.revealed.some((cell) => cell.index === variables.cellIndex)) {
         setAnnouncement(DECOUVERTE.cardRevealed(variables.cellIndex));
       }
@@ -949,6 +984,8 @@ function DecouvertePage() {
         scratchIndex={scratchMutation.variables?.cellIndex}
         scratchError={scratchMutation.error}
         resetSignals={resetSignals}
+        sound={sound}
+        onToggleSound={() => setSound(!sound)}
         onReveal={(cellIndex) => handleReveal(ticket, cellIndex)}
       />
     </DecouverteShell>
