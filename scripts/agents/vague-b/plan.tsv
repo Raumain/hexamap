@@ -5,12 +5,12 @@
 1	B12	rearmer-case-grattage	fix/b12-rearmer-case-grattage	-	ready	-
 1	B14	sheet-focus-scroll	fix/b14-sheet-focus-scroll	-	ready	-
 1	B15	lazy-monuments	perf/b15-lazy-monuments	-	ready	-
-1	B16	equilibrage-atelier	feat/b16-equilibrage-atelier	-	ready	-
+1	B16	equilibrage-atelier	feat/b16-equilibrage-atelier	0046_equilibrage_atelier	ready	Migration renumérotée à l'intégration (collision 0045 avec B20)
 1	B19	ci-build-routetree	chore/b19-ci-build-routetree	-	ready	-
 1	B20	rng-csprng-seed	feat/b20-rng-csprng-seed	0045_ticket_seed	ready	-
 1	B22	rate-limiting	feat/b22-rate-limiting	-	ready	-
 2	B13	decouverte-explicite	feat/b13-decouverte-explicite	-	ready	-
-2	B18	completion-paliers	feat/b18-completion-paliers	0046_completion_tiers	ready	-
+2	B18	completion-paliers	feat/b18-completion-paliers	0047_completion_tiers	ready	-
 2	B21	catch-transaction	fix/b21-catch-transaction	-	ready	-
 2	B23	csp-hsts-docs	feat/b23-csp-hsts-docs	-	ready	-
 -	B17	ecus-sans-changement	-	-	skipped	Décision produit : on laisse l'économie des écus telle quelle (pas de puits PvE, pas de retrait)
