@@ -64,7 +64,7 @@ export function RevealSoundToggle() {
           setRevealSoundEnabled(next);
           setEnabled(next);
         }}
-        className="mt-1 h-4 w-4 shrink-0 accent-brass"
+        className="mt-1 h-4 w-4 shrink-0 text-base accent-brass"
       />
       <span className="min-w-0">
         <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">

@@ -43,7 +43,7 @@ const tabBaseClass =
 
 const labelClass = 'font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60';
 const inputClass =
-  'min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-sm text-vellum placeholder:text-vellum/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base text-vellum placeholder:text-vellum/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';

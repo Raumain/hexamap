@@ -114,7 +114,7 @@ export function SecretsSection({ userId }: SecretsSectionProps) {
             value={selected}
             disabled={mutation.isPending}
             onChange={(event) => choose(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-display text-[15px] text-vellum outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25 disabled:opacity-60"
+            className="mt-1.5 min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-display text-base text-vellum outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25 disabled:opacity-60"
           >
             <option value="">{SECRETS_ROOM.activeTitleNone}</option>
             {titled.map((secret) => (

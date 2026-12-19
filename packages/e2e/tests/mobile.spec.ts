@@ -1323,6 +1323,23 @@ test.describe('mobile — sans session', () => {
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('button', { name: MORE_CONTROL, exact: true })).toHaveCount(0);
   });
+
+  test('mobile — les champs des formulaires publics font au moins 16 px', async ({ page }) => {
+    for (const route of ['/login', '/register']) {
+      await page.goto(route);
+      const visibleFields = page.locator('input:visible, textarea:visible, select:visible');
+      await expect(visibleFields.first(), `Champs attendus sur ${route}`).toBeVisible();
+
+      const fields = page.locator('input, textarea, select');
+      const count = await fields.count();
+      for (let index = 0; index < count; index += 1) {
+        const field = fields.nth(index);
+        if (!(await field.isVisible())) continue;
+        const size = await readFontSize(field);
+        expect(size, `Champ ${index} sur ${route}`).toBeGreaterThanOrEqual(16);
+      }
+    }
+  });
 });
 
 /* ── 10. La Boutique retirée ────────────────────────────────────────────── */
