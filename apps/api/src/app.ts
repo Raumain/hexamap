@@ -17,6 +17,7 @@ import {
   scaleBudgets,
   TEST_RATE_LIMIT_MULTIPLIER,
 } from './lib/rate-limit';
+import { applySecurityHeaders, withSecurityHeaders } from './lib/security-headers';
 import { authPlugin } from './middleware/auth';
 import { rateLimitPlugin } from './middleware/rate-limit';
 import { accountRoutes } from './routes/account';
@@ -56,8 +57,6 @@ import { welcomeRoutes } from './routes/welcome';
 import { wishlistRoutes } from './routes/wishlist';
 import { stripePaymentProvider } from './services/stripe-payments';
 import { webRoutes } from './static';
-
-const isDev = env.NODE_ENV !== 'production';
 
 const normalizeOrigin = (value: string): string => new URL(value).origin;
 
@@ -156,6 +155,9 @@ function buildProtectedRoutes(provider: PaymentProvider) {
 }
 
 export interface CreateAppOptions {
+  // Surcharge du mode production pour les spécifications ; par défaut
+  // `env.NODE_ENV === 'production'`.
+  production?: boolean;
   // Répertoire du build SPA ; par défaut `WEB_DIST_DIR`.
   webDistDir?: string;
   // Force l'activation ou la désactivation du service du front.
@@ -192,23 +194,40 @@ function resolveRateLimitConfig(option: RateLimitOptions | undefined) {
 
 const isApiPath = (url: string): boolean => new URL(url).pathname.startsWith('/api/');
 
+const isDocsPath = (url: string): boolean => {
+  const { pathname } = new URL(url);
+  return pathname === '/api/docs' || pathname === '/api/docs/json';
+};
+
 /**
  * Le handler Better Auth est monté par `.mount`, hors de la chaîne de hooks
- * Elysia : on force le même `X-Robots-Tag` sur ses réponses `/api/*`.
+ * Elysia : on applique ses en-têtes de sécurité et le même `X-Robots-Tag` sur
+ * ses réponses `/api/*`. En production, le montage `ALL /*` capterait les
+ * routes `/api/docs` désactivées : on rend explicitement le 404 JSON stable.
  */
-function withNoIndexApi(pathHandler: (request: Request) => Promise<Response>) {
+function withAuthSecurityHeaders(
+  pathHandler: (request: Request) => Promise<Response>,
+  production: boolean,
+) {
   return async (request: Request): Promise<Response> => {
-    const response = await pathHandler(request);
-    if (!isApiPath(request.url)) return response;
+    const hiddenDocs = production && isDocsPath(request.url);
+    const response = hiddenDocs
+      ? Response.json(
+          { code: 'ROUTE_NOT_FOUND', message: 'Ressource introuvable.' },
+          { status: 404 },
+        )
+      : await pathHandler(request);
+    const secured = withSecurityHeaders(response, request, { production });
+    if (!isApiPath(request.url)) return secured;
     try {
-      response.headers.set('x-robots-tag', 'noindex');
-      return response;
+      secured.headers.set('x-robots-tag', 'noindex');
+      return secured;
     } catch {
-      const headers = new Headers(response.headers);
+      const headers = new Headers(secured.headers);
       headers.set('x-robots-tag', 'noindex');
-      return new Response(response.body, {
-        status: response.status,
-        statusText: response.statusText,
+      return new Response(secured.body, {
+        status: secured.status,
+        statusText: secured.statusText,
         headers,
       });
     }
@@ -216,13 +235,24 @@ function withNoIndexApi(pathHandler: (request: Request) => Promise<Response>) {
 }
 
 export function createApp(options: CreateAppOptions = {}) {
+  const isProduction = options.production ?? env.NODE_ENV === 'production';
+  const isDev = !isProduction;
   const provider = options.paymentProvider ?? stripePaymentProvider;
-  const authHandler = withNoIndexApi(auth.handler);
+  const authHandler = withAuthSecurityHeaders(auth.handler, isProduction);
   const rateLimitConfig = resolveRateLimitConfig(options.rateLimit);
   const base = new Elysia()
+    // En-têtes de sécurité globaux : posés avant les modules pour couvrir
+    // toutes les routes Elysia, y compris les réponses brutes.
+    .onBeforeHandle({ as: 'global' }, ({ request, set }) => {
+      applySecurityHeaders(set.headers, request, { production: isProduction });
+    })
     // Route inconnue : réponse JSON stable, y compris quand le plugin web n'est
     // pas monté (développement). Les autres codes d'erreur restent intacts.
-    .onError(({ code, set }) => {
+    .onError(({ code, request, set }) => {
+      applySecurityHeaders(set.headers, request, { production: isProduction });
+      if (isApiPath(request.url)) {
+        set.headers['x-robots-tag'] = 'noindex';
+      }
       if (code === 'NOT_FOUND') {
         set.status = 404;
         return { code: 'ROUTE_NOT_FOUND', message: 'Ressource introuvable.' };
@@ -232,6 +262,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // Les API restent explorables (Googlebot en a besoin pour rendre le SPA),
     // mais leurs réponses ne sont jamais des pages indexables.
     .onAfterHandle(({ request, set }) => {
+      applySecurityHeaders(set.headers, request, { production: isProduction });
       if (isApiPath(request.url)) {
         set.headers['x-robots-tag'] = 'noindex';
       }
@@ -257,7 +288,7 @@ export function createApp(options: CreateAppOptions = {}) {
     // Limiteur `/api/v1` monté après CORS (les en-têtes CORS restent posés sur
     // les 429) et avant les routes pour couvrir public, protégé et santé.
     .use(rateLimitPlugin(rateLimitConfig))
-    .use(openapi({ path: '/api/docs' }))
+    .use(openapi({ path: '/api/docs', enabled: !isProduction }))
     .get('/api/v1/health', () => ({ status: 'ok', service: 'hexamap-api' }))
     .get('/api/v1/health/db', async ({ set }) => {
       try {
@@ -275,16 +306,16 @@ export function createApp(options: CreateAppOptions = {}) {
     // écraserait, et un fichier statique serait faux dès la première vitrine).
     .use(seoRoutes())
     // Assets statiques hors du préfixe /api/v1 : servis directement sur /blasons.
-    .use(blasonRoutes(options.blasonsDir ?? env.BLASONS_DIR))
+    .use(blasonRoutes(options.blasonsDir ?? env.BLASONS_DIR, isProduction))
     .mount(authHandler);
 
   // Service du front : explicite via `SERVE_WEB`, ou automatique en production.
-  const serveWeb = options.serveWeb ?? (env.SERVE_WEB === 'true' || env.NODE_ENV === 'production');
+  const serveWeb = options.serveWeb ?? (env.SERVE_WEB === 'true' || isProduction);
   if (!serveWeb) return base;
 
   const webDistDir = resolve(options.webDistDir ?? env.WEB_DIST_DIR);
   console.log(`[hexamap] Assets web servis depuis ${webDistDir}`);
-  return base.use(webRoutes(webDistDir, authHandler));
+  return base.use(webRoutes(webDistDir, authHandler, isProduction));
 }
 
 export const app = createApp();
