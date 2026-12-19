@@ -15,6 +15,12 @@ import { PALMARES_BADGE_LABELS, type PalmaresBadgeKey } from './badges';
 import { FRANCE_COMMUNE_COUNT_LABEL } from './geo';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from './melt';
 import {
+  PALMARES_ARCHIVES_PATH,
+  type PalmaresArchiveKind,
+  palmaresArchiveDescription,
+  palmaresArchiveTitle,
+} from './palmares-archive';
+import {
   CARD_RARITIES,
   type Category,
   RARITY,
@@ -854,6 +860,110 @@ export function playerShowcaseSeoBody(input: PlayerShowcaseSeoInput): SeoBodyMod
     links: [
       { href: '/', label: 'Découvrir Hexamap' },
       { href: '/regions', label: 'Toutes les régions' },
+    ],
+  };
+}
+
+/* ------------------------------------------------------------------------- *
+ * Les archives du Palmarès : l'index des semaines closes et le podium d'une
+ * période. Le modèle est pur ; l'API le remplit depuis le règlement gelé et
+ * vérifie l'existence de la période avant de servir la page.
+ * ------------------------------------------------------------------------- */
+
+/** « Semaine 49 de 2026 » — libellé court de la liste des archives. */
+function archiveWeekListLabel(label: string): string {
+  return `Semaine ${Number(label.slice(6))} de ${label.slice(0, 4)}`;
+}
+
+export interface PalmaresArchiveWeekSummary {
+  label: string;
+  settledAt?: string;
+}
+
+export interface PalmaresArchiveSeoWinner {
+  rank: number;
+  score: number;
+  player: { pseudo: string };
+  cards: ReadonlyArray<{ nom: string; rarity: Rarity }>;
+}
+
+export interface PalmaresArchiveSeoInput {
+  kind: PalmaresArchiveKind;
+  label: string;
+  settledAt: string;
+  winners: ReadonlyArray<PalmaresArchiveSeoWinner>;
+}
+
+const ARCHIVE_SETTLED_FORMAT = new Intl.DateTimeFormat('fr-FR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+function archiveSettledLabel(iso: string): string | null {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : ARCHIVE_SETTLED_FORMAT.format(date);
+}
+
+function archiveWinnerItem(winner: PalmaresArchiveSeoWinner): string {
+  const cards = winner.cards
+    .map((card) => `${card.nom} (${RARITY_LABELS[card.rarity]})`)
+    .join(', ');
+  const cardSuffix = cards.length > 0 ? ` — ${cards}` : '';
+  return `#${winner.rank} ${winner.player.pseudo} — ${NUMBER_FORMAT.format(winner.score)} pts${cardSuffix}`;
+}
+
+/** `/archives/palmares` : titre de l'index, chapeau et liste des semaines closes. */
+export function palmaresArchivesIndexSeoBody(
+  weeks: ReadonlyArray<PalmaresArchiveWeekSummary>,
+): SeoBodyModel {
+  const links: SeoBodyLink[] = weeks.map((week) => ({
+    href: `${PALMARES_ARCHIVES_PATH}/${week.label}`,
+    label: archiveWeekListLabel(week.label),
+  }));
+  const listSection: SeoBodySection =
+    links.length > 0
+      ? { title: 'Les semaines closes', links }
+      : {
+          title: 'Les semaines closes',
+          paragraphs: ['Aucune semaine close. Le premier podium ouvrira ce registre.'],
+        };
+
+  return {
+    h1: 'Les archives du Palmarès',
+    chapeau: 'Chaque semaine close : le podium, son score et ses quatre lieux.',
+    sections: [listSection],
+    links: [{ href: '/palmares', label: 'Revenir au Palmarès' }],
+  };
+}
+
+/** `/archives/palmares/:label` : podium, gagnants, cartes et liens de retour. */
+export function palmaresArchiveSeoBody(input: PalmaresArchiveSeoInput): SeoBodyModel {
+  const title = palmaresArchiveTitle(input.label) ?? 'Le Palmarès — archives';
+  const description =
+    palmaresArchiveDescription(input.label) ??
+    (input.kind === 'WEEK'
+      ? 'Le podium d’une semaine close : les meilleurs tableaux, leur score et leurs quatre lieux.'
+      : 'La plus haute carte grattée d’un jour : son score et son lieu.');
+  const settled = archiveSettledLabel(input.settledAt);
+  const chapeau = settled === null ? description : `${description} Réglée le ${settled}.`;
+
+  return {
+    h1: title,
+    chapeau,
+    sections: [
+      {
+        title: 'Podium',
+        items:
+          input.winners.length > 0
+            ? input.winners.map((winner) => archiveWinnerItem(winner))
+            : ['Aucun gagnant enregistré pour cette période.'],
+      },
+    ],
+    links: [
+      { href: PALMARES_ARCHIVES_PATH, label: 'Toutes les archives du Palmarès' },
+      { href: '/palmares', label: 'Le Palmarès' },
     ],
   };
 }

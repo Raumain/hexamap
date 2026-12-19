@@ -6,6 +6,7 @@ import {
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveDescription,
   palmaresArchiveTitle,
+  palmaresArchiveUnavailableMeta,
   SITE_NAME,
   seoPageForPath,
 } from '@hexamap/shared';
@@ -81,6 +82,44 @@ function jsonLd(pathname: string, origin: string): string {
   return `<script type="application/ld+json">${escapeJsonForHtml(payload)}</script>`;
 }
 
+interface SeoHeadFields {
+  title: string;
+  description: string;
+  indexable: boolean;
+}
+
+/**
+ * Le titre, la description et l'indexabilité d'un chemin. Une archive du
+ * Palmarès nomme sa période à partir du libellé ; un libellé invalide ou une
+ * période signalée absente (`page` `noindex`) retombe sur le descripteur
+ * « Archive introuvable », jamais sur un titre indexable.
+ */
+function resolveSeoHeadFields(pathname: string, page: SeoHeadOptions['page']): SeoHeadFields {
+  const archiveLabel = pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)
+    ? pathname.slice(PALMARES_ARCHIVES_PATH.length + 1)
+    : null;
+  const archiveTitle = archiveLabel === null ? null : palmaresArchiveTitle(archiveLabel);
+  const archiveDescription =
+    archiveLabel === null ? null : palmaresArchiveDescription(archiveLabel);
+  const unavailable =
+    archiveLabel !== null &&
+    (archiveTitle === null || archiveDescription === null || page?.indexable === false)
+      ? palmaresArchiveUnavailableMeta()
+      : null;
+  if (unavailable !== null) {
+    return {
+      title: unavailable.title,
+      description: unavailable.description,
+      indexable: false,
+    };
+  }
+  return {
+    title: archiveTitle ?? page?.title ?? BRAND_TITLE,
+    description: archiveDescription ?? page?.description ?? BRAND_DESCRIPTION,
+    indexable: page?.indexable ?? false,
+  };
+}
+
 /**
  * Le bloc complet, sans les balises `<head>`. Un chemin inconnu ou une salle
  * derrière session reçoit `noindex, nofollow` : on n'indexe jamais une salle
@@ -88,17 +127,7 @@ function jsonLd(pathname: string, origin: string): string {
  */
 export function buildSeoHead(pathname: string, options: SeoHeadOptions): string {
   const page = options.page === undefined ? seoPageForPath(pathname) : options.page;
-  // Une archive du Palmarès nomme sa période : le titre se dérive du libellé,
-  // sans lecture de base, donc le `<head>` servi reste synchrone.
-  const archiveLabel = pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)
-    ? pathname.slice(PALMARES_ARCHIVES_PATH.length + 1)
-    : null;
-  const archiveTitle = archiveLabel === null ? null : palmaresArchiveTitle(archiveLabel);
-  const archiveDescription =
-    archiveLabel === null ? null : palmaresArchiveDescription(archiveLabel);
-  const title = archiveTitle ?? page?.title ?? BRAND_TITLE;
-  const description = archiveDescription ?? page?.description ?? BRAND_DESCRIPTION;
-  const indexable = page?.indexable ?? false;
+  const { title, description, indexable } = resolveSeoHeadFields(pathname, page);
   const pageUrl = `${options.origin}${pathname}`;
   // Une page `noindex` ne porte pas de canonique : les deux directives se
   // contredisent, et un moteur peut alors ignorer la seconde. Une salle privée

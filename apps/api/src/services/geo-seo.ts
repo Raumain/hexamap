@@ -85,27 +85,62 @@ function departementPage(name: GeoName): SeoPageMeta {
   };
 }
 
+const REGION_CODE = /^[0-9]{2}$/;
+const DEPARTEMENT_CODE = /^([0-9]{2}|2A|2B)$/;
+
+export type GeoSeoResolution =
+  | { kind: 'not-geo' }
+  | { kind: 'found'; page: SeoPageMeta }
+  | { kind: 'not-found' }
+  | { kind: 'unavailable' };
+
+function decodeSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Le descripteur d'un chemin géographique, ou `null` si le chemin n'en est pas
- * un — l'appelant retombe alors sur la table partagée.
+ * Résout une page géographique en distinguant une URL invalide ou absente
+ * (`not-found`, à servir en 404) d'une panne de base (`unavailable`, qui laisse
+ * la page en `noindex` sans la faire disparaître).
  */
-export async function geoSeoPage(pathname: string): Promise<SeoPageMeta | null> {
+export async function resolveGeoSeoPage(pathname: string): Promise<GeoSeoResolution> {
   const region = /^\/regions\/([^/]+)$/.exec(pathname);
   const departement = /^\/departements\/([^/]+)$/.exec(pathname);
 
-  if (region === null && departement === null) return null;
+  if (region === null && departement === null) return { kind: 'not-geo' };
+
+  const code = decodeSegment(region?.[1] ?? departement?.[1] ?? '');
+  if (code === null) return { kind: 'not-found' };
+  if (region !== null && !REGION_CODE.test(code)) return { kind: 'not-found' };
+  if (departement !== null && !DEPARTEMENT_CODE.test(code)) return { kind: 'not-found' };
 
   try {
     const current = await loadIndex();
     if (region !== null) {
-      const name = current.regions.get(decodeURIComponent(region[1] ?? ''));
-      return name === undefined ? null : regionPage(name);
+      const name = current.regions.get(code);
+      return name === undefined ? { kind: 'not-found' } : { kind: 'found', page: regionPage(name) };
     }
-    const name = current.departements.get(decodeURIComponent(departement?.[1] ?? ''));
-    return name === undefined ? null : departementPage(name);
+    const name = current.departements.get(code);
+    return name === undefined
+      ? { kind: 'not-found' }
+      : { kind: 'found', page: departementPage(name) };
   } catch (error) {
-    // Un titre générique vaut mieux qu'un `500` sur une page publique.
+    // Une panne laisse la page en noindex plutôt que de la déclarer absente.
     console.warn('[seo] index géographique indisponible', error);
-    return null;
+    return { kind: 'unavailable' };
   }
+}
+
+/**
+ * Le descripteur d'un chemin géographique, ou `null` si le chemin n'en est pas
+ * un ou si la page est indisponible — l'appelant retombe alors sur la table
+ * partagée, non indexable pour les pages à paramètre.
+ */
+export async function geoSeoPage(pathname: string): Promise<SeoPageMeta | null> {
+  const resolution = await resolveGeoSeoPage(pathname);
+  return resolution.kind === 'found' ? resolution.page : null;
 }

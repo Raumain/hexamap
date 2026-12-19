@@ -10,6 +10,7 @@ export * from './card-share';
 export * from './charges';
 export * from './chronique';
 export * from './circles';
+export * from './client-routes';
 export * from './commune-code';
 export * from './completion-rewards';
 export * from './dictionary';

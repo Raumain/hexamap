@@ -1,5 +1,9 @@
 import {
   departementSeoBody,
+  PALMARES_ARCHIVES_PATH,
+  palmaresArchiveKind,
+  palmaresArchiveSeoBody,
+  palmaresArchivesIndexSeoBody,
   playerShowcaseMeta,
   playerShowcaseSeoBody,
   playerUnavailableMeta,
@@ -8,12 +12,15 @@ import {
   renderSeoBody,
   type SeoBodyModel,
   type SeoPageMeta,
+  seoPageForPath,
   staticSeoBody,
 } from '@hexamap/shared';
 import { db } from '../db';
 import { loadChronique } from '../services/chronique';
 import { listRegions, loadDepartment, loadRegion } from '../services/geo';
+import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
 import { loadPlayerProfile } from '../services/profile';
+import { HttpError } from './http-error';
 
 /**
  * Le corps prérendu d'une page publique : `staticSeoBody` décide pour les pages
@@ -251,6 +258,45 @@ export async function resolvePlayerSeoPage(pathname: string): Promise<SeoPageMet
   return entry === null ? playerUnavailableMeta() : entry.page;
 }
 
+export type ArchiveSeoResolution =
+  | { kind: 'not-archive' }
+  | { kind: 'found'; page: SeoPageMeta; bodyHtml: string }
+  | { kind: 'not-found' }
+  | { kind: 'unavailable' };
+
+/**
+ * Résout une page d'archive du Palmarès en validant **la forme et l'existence**
+ * du libellé avant toute lecture lourde. Un libellé mal formé ou une période non
+ * réglée rend `not-found` (la route web répond 404 en `noindex`) ; une panne de
+ * base rend `unavailable` sans faire disparaître l'URL.
+ */
+export async function resolveArchiveSeo(pathname: string): Promise<ArchiveSeoResolution> {
+  if (!pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) return { kind: 'not-archive' };
+  const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);
+  if (palmaresArchiveKind(label) === null) return { kind: 'not-found' };
+
+  try {
+    const archive = await loadPalmaresArchive(label);
+    const page = seoPageForPath(pathname);
+    if (page === null) return { kind: 'not-found' };
+    const bodyHtml = renderSeoBody(
+      palmaresArchiveSeoBody({
+        kind: archive.kind,
+        label: archive.label,
+        settledAt: archive.settledAt,
+        winners: archive.winners,
+      }),
+    );
+    return { kind: 'found', page, bodyHtml };
+  } catch (error) {
+    if (error instanceof HttpError && (error.status === 400 || error.status === 404)) {
+      return { kind: 'not-found' };
+    }
+    console.warn('[seo] archive du Palmarès indisponible', error);
+    return { kind: 'unavailable' };
+  }
+}
+
 /**
  * Le fragment à insérer dans `#root`, ou `null` si la page n'a pas de corps
  * prérendu. La signature est asynchrone depuis la phase 1 : la phase 2 y lit le
@@ -259,6 +305,28 @@ export async function resolvePlayerSeoPage(pathname: string): Promise<SeoPageMet
 export async function resolveSeoBody(pathname: string): Promise<string | null> {
   const staticModel = staticSeoBody(pathname);
   if (staticModel !== null) return renderSeoBody(staticModel);
+
+  if (pathname === PALMARES_ARCHIVES_PATH) {
+    try {
+      const weeks = await loadArchiveWeeks();
+      return renderSeoBody(
+        palmaresArchivesIndexSeoBody(
+          weeks.map((week) => ({
+            label: week.label,
+            settledAt: week.settledAt.toISOString(),
+          })),
+        ),
+      );
+    } catch (error) {
+      console.warn('[seo] archives du Palmarès indisponibles', error);
+      return null;
+    }
+  }
+
+  if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
+    const archive = await resolveArchiveSeo(pathname);
+    return archive.kind === 'found' ? archive.bodyHtml : null;
+  }
 
   if (isPlayerPath(pathname)) {
     const entry = await resolvePlayerEntry(pathname);

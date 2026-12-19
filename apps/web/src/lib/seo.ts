@@ -21,6 +21,7 @@ import {
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveDescription,
   palmaresArchiveTitle,
+  palmaresArchiveUnavailableMeta,
   seoPageForPath,
 } from '@hexamap/shared';
 
@@ -99,6 +100,9 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
   }
 
   // Une archive nomme sa période : le titre se dérive du libellé, sans requête.
+  // Un libellé mal formé porte le même descripteur `noindex` que le serveur ;
+  // l'existence de la période est vérifiée par la page elle-même une fois la
+  // réponse du serveur connue.
   if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
     const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);
     const title = palmaresArchiveTitle(label);
@@ -106,7 +110,11 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
     if (title !== null && description !== null) {
       return publicHead({ title, description, path: pathname, origin });
     }
-    return noindexHead({ title: 'Archive introuvable — Hexamap' });
+    const unavailable = palmaresArchiveUnavailableMeta();
+    return noindexHead({
+      title: unavailable.title,
+      description: unavailable.description,
+    });
   }
 
   const page = seoPageForPath(pathname);
