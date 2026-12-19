@@ -30,6 +30,7 @@ import {
   CARD_SOURCE_LABELS,
   CARD_SOURCE_SHORT,
   editionNote,
+  rueCommunesSample,
   stateLabel,
 } from '../content/card-detail';
 import { exemplairesCountLabel } from '../content/collection';
@@ -682,26 +683,95 @@ function placeBlocks(card: CardDetail): PlaceBlock[] {
   return blocs.filter((bloc): bloc is PlaceBlock => bloc !== null);
 }
 
+const rueCommuneLinkClass =
+  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[1px] border border-brass/50 px-3 font-mono text-[11px] uppercase tracking-[0.12em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+
+function RueCommunesList({ card }: { card: CardDetail }) {
+  if (card.category !== 'RUE') {
+    return null;
+  }
+  const communes = card.detail.communes;
+  if (communes === null || communes.length === 0) {
+    return null;
+  }
+  const total = card.detail.nbCommunes;
+
+  return (
+    <div className="mt-5 border-t border-veil pt-5">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
+        {CARD_DETAIL.rueCommunesTitle}
+      </h3>
+      {total !== null && total > communes.length ? (
+        <p className="mt-2 font-mono text-[11px] text-vellum/60">
+          {rueCommunesSample(communes.length, total)}
+        </p>
+      ) : null}
+      <ul className="mt-3 space-y-3">
+        {communes.map((commune) => (
+          <li
+            key={commune.codeInsee}
+            className="flex flex-col gap-2 rounded-[2px] border border-veil/70 bg-cabinet/40 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="min-w-0 break-words text-[13px] text-vellum">
+              {commune.nom}
+              <span className="text-vellum/65">
+                {' '}
+                · {commune.nomDepartement} ({commune.codeDepartement}) · {commune.nomRegion}
+              </span>
+            </p>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                to="/atlas"
+                search={{ departement: commune.codeDepartement, commune: commune.codeInsee }}
+                className={rueCommuneLinkClass}
+              >
+                {CARD_DETAIL.rueCommuneAtlasLink}
+                <span className="sr-only"> — {commune.nom}</span>
+              </Link>
+              <Link
+                to="/collection"
+                search={{ commune: commune.codeInsee }}
+                className={rueCommuneLinkClass}
+              >
+                {CARD_DETAIL.rueCommuneCadastreLink}
+                <span className="sr-only"> — {commune.nom}</span>
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PlaceSheet({ card }: { card: CardDetail }) {
   const blocks = placeBlocks(card);
+  const hasCommunes = card.category === 'RUE' && (card.detail.communes?.length ?? 0) > 0;
 
   return (
     <section className="rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-7">
       <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.placeTitle}</h2>
 
-      {blocks.length === 0 ? (
+      {blocks.length === 0 && !hasCommunes ? (
         <p className="mt-4 font-display italic text-vellum/60">{CARD_DETAIL.placeEmpty}</p>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {blocks.map((block) => (
-            <div key={block.label} className="min-w-0">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-vellum/60">
-                {block.label}
-              </p>
-              <p className="mt-1 font-mono text-[13px] tabular-nums text-vellum">{block.value}</p>
+        <>
+          {blocks.length > 0 ? (
+            <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              {blocks.map((block) => (
+                <div key={block.label} className="min-w-0">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-vellum/60">
+                    {block.label}
+                  </p>
+                  <p className="mt-1 font-mono text-[13px] tabular-nums text-vellum">
+                    {block.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : null}
+          <RueCommunesList card={card} />
+        </>
       )}
     </section>
   );

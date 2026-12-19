@@ -108,6 +108,18 @@ const ownerSchema = t.Object(
   { additionalProperties: false },
 );
 
+const rueCommuneSchema = t.Object(
+  {
+    codeInsee: t.String(),
+    nom: t.String(),
+    codeDepartement: t.String(),
+    nomDepartement: t.String(),
+    codeRegion: t.String(),
+    nomRegion: t.String(),
+  },
+  { additionalProperties: false },
+);
+
 const detailSchema = t.Object(
   {
     population: t.Union([t.Integer(), t.Null()]),
@@ -118,6 +130,7 @@ const detailSchema = t.Object(
     nomDepartement: t.Union([t.String(), t.Null()]),
     codeRegion: t.Union([t.String(), t.Null()]),
     nomRegion: t.Union([t.String(), t.Null()]),
+    communes: t.Union([t.Array(rueCommuneSchema), t.Null()]),
     description: t.Optional(t.Union([t.String(), t.Null()])),
     edition: t.Optional(t.Union([t.String(), t.Null()])),
     imageUrl: t.Optional(t.Union([t.String(), t.Null()])),
