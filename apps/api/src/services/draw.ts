@@ -150,8 +150,9 @@ function fetchedDrawnCard(category: 'COMMUNE' | 'RUE', row: FetchedReferenceRow)
  * les compteurs servent uniquement au total du palier, et la sous-requête
  * groupée sélectionne `where rarete = tier order by code_insee|id offset N`.
  * Le nombre de requêtes SQL reste borné (un comptage par table + un `UNION ALL`
- * par table), et l'index `(rarete, draw_bucket, code_insee|id)` de la migration
- * 0048 garde son préfixe `rarete` utile au comptage.
+ * par table), et les index `(rarete, code_insee)` / `(rarete, id)` de la
+ * migration 0048 servent à la fois le tri des sous-requêtes et le préfixe
+ * `rarete` des compteurs `group by rarete`.
  */
 export class TicketDrawBatch {
   private regions: RegionPoolRow[] | null = null;

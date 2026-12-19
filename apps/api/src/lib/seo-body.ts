@@ -102,8 +102,16 @@ interface CachedShareCardPage {
 
 const shareCardCache = new Map<string, CachedShareCardPage>();
 
+// Jeton de génération : chaque invalidation le fait avancer. Une résolution en
+// vol capture la génération avant son `await` et n'écrit son résultat que si
+// aucune invalidation n'est survenue entre-temps ; sinon une lecture périmée
+// (pseudo devenu privé, vitrine supprimée, référentiel modifié) serait
+// réinscrite pour toute la durée du TTL après le `clear()`.
+let cacheGeneration = 0;
+
 /** Vide le cache : au déploiement, et dans les specs qui sèment le référentiel. */
 export function resetSeoBodyCache(): void {
+  cacheGeneration += 1;
   cache.clear();
   playerCache.clear();
   shareCardCache.clear();
@@ -117,6 +125,7 @@ export function resetSeoBodyCache(): void {
  * pseudo devenu privé pendant la durée du cache.
  */
 export function invalidatePlayerSeoCache(): void {
+  cacheGeneration += 1;
   playerCache.clear();
   shareCardCache.clear();
   invalidateOgEntityCaches();
@@ -132,7 +141,8 @@ function readCache(pathname: string): string | undefined {
   return entry.html;
 }
 
-function writeCache(pathname: string, html: string): void {
+function writeCache(pathname: string, html: string, generation: number): void {
+  if (generation !== cacheGeneration) return;
   if (cache.size >= CACHE_MAX_ENTRIES) {
     const oldest = cache.keys().next();
     if (!oldest.done) cache.delete(oldest.value);
@@ -238,7 +248,8 @@ function readPlayerCache(pathname: string): CachedPlayerPage | undefined {
   return entry;
 }
 
-function writePlayerCache(pathname: string, entry: CachedPlayerPage): void {
+function writePlayerCache(pathname: string, entry: CachedPlayerPage, generation: number): void {
+  if (generation !== cacheGeneration) return;
   if (playerCache.size >= PLAYER_CACHE_MAX_ENTRIES && !playerCache.has(pathname)) {
     const oldest = playerCache.keys().next();
     if (!oldest.done) playerCache.delete(oldest.value);
@@ -248,6 +259,27 @@ function writePlayerCache(pathname: string, entry: CachedPlayerPage): void {
 
 function unavailablePlayerPage(): CachedPlayerPage {
   return { at: Date.now(), page: playerUnavailableMeta(), bodyHtml: null };
+}
+
+/**
+ * Les lectures des vitrines et cartes partagées, groupées pour qu'une spec
+ * puisse retarder une résolution et prouver qu'une invalidation concurrente
+ * empêche ensuite l'écriture du résultat périmé.
+ */
+const showcaseSource = {
+  loadPlayerProfile: (id: string) => loadPlayerProfile(db, id, null),
+  loadSharedCard: (id: string) => loadSharedCard(db, id),
+};
+
+type ShowcaseSeoSource = typeof showcaseSource;
+
+/** Remplace temporairement une lecture ; renvoie la restauration. Réservé aux specs. */
+export function setShowcaseSeoSource(overrides: Partial<ShowcaseSeoSource>): () => void {
+  const saved: ShowcaseSeoSource = { ...showcaseSource };
+  Object.assign(showcaseSource, overrides);
+  return () => {
+    Object.assign(showcaseSource, saved);
+  };
 }
 
 /**
@@ -267,11 +299,12 @@ async function resolvePlayerEntry(pathname: string): Promise<CachedPlayerPage | 
   const cached = readPlayerCache(pathname);
   if (cached !== undefined) return cached;
 
+  const generation = cacheGeneration;
   try {
-    const profile = await loadPlayerProfile(db, id, null);
+    const profile = await showcaseSource.loadPlayerProfile(id);
     if (profile === null) {
       const entry = unavailablePlayerPage();
-      writePlayerCache(pathname, entry);
+      writePlayerCache(pathname, entry, generation);
       return entry;
     }
 
@@ -280,7 +313,7 @@ async function resolvePlayerEntry(pathname: string): Promise<CachedPlayerPage | 
       page: playerShowcaseMeta(profile.displayName, profile.id),
       bodyHtml: renderSeoBody(playerShowcaseSeoBody(profile)),
     };
-    writePlayerCache(pathname, entry);
+    writePlayerCache(pathname, entry, generation);
     return entry;
   } catch (error) {
     console.warn('[seo] vitrine indisponible', error);
@@ -309,7 +342,12 @@ function readShareCardCache(pathname: string): CachedShareCardPage | undefined {
   return entry;
 }
 
-function writeShareCardCache(pathname: string, entry: CachedShareCardPage): void {
+function writeShareCardCache(
+  pathname: string,
+  entry: CachedShareCardPage,
+  generation: number,
+): void {
+  if (generation !== cacheGeneration) return;
   if (shareCardCache.size >= SHARE_CARD_CACHE_MAX_ENTRIES && !shareCardCache.has(pathname)) {
     const oldest = shareCardCache.keys().next();
     if (!oldest.done) shareCardCache.delete(oldest.value);
@@ -347,11 +385,12 @@ export async function resolveShareCardSeo(pathname: string): Promise<ShareCardSe
   const cached = readShareCardCache(pathname);
   if (cached !== undefined) return cached.result;
 
+  const generation = cacheGeneration;
   try {
-    const card = await loadSharedCard(db, id);
+    const card = await showcaseSource.loadSharedCard(id);
     if (card === null) {
       const result: SharedCardCacheResult = { kind: 'not-found' };
-      writeShareCardCache(pathname, { at: Date.now(), result });
+      writeShareCardCache(pathname, { at: Date.now(), result }, generation);
       return result;
     }
 
@@ -375,7 +414,7 @@ export async function resolveShareCardSeo(pathname: string): Promise<ShareCardSe
       }),
     );
     const result: SharedCardCacheResult = { kind: 'found', page, bodyHtml };
-    writeShareCardCache(pathname, { at: Date.now(), result });
+    writeShareCardCache(pathname, { at: Date.now(), result }, generation);
     return result;
   } catch (error) {
     console.warn('[seo] carte partagée indisponible', error);
@@ -500,12 +539,13 @@ async function resolveGeoSeoBody(pathname: string): Promise<string | null> {
   const cached = readCache(pathname);
   if (cached !== undefined) return cached;
 
+  const generation = cacheGeneration;
   try {
     const model = await geoModel(pathname);
     if (model === null) return null;
     const html = renderSeoBody(model);
     // Un échec n'est jamais mis en cache : la page se répare au prochain passage.
-    writeCache(pathname, html);
+    writeCache(pathname, html, generation);
     return html;
   } catch (error) {
     console.warn('[seo] corps géographique indisponible', error);

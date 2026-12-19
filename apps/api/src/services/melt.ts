@@ -15,6 +15,7 @@ import { Kysely, sql, type Transaction } from 'kysely';
 import { requireRarity } from '../lib/card-fields';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { creditBonusCharges } from './charges';
 import { readDuplicateMeltConfig } from './config';
 import type { Executor } from './draw';
@@ -323,7 +324,15 @@ export async function meltDuplicates(
   now: Date = challengeNow(),
 ): Promise<MeltResult> {
   if (exec instanceof Kysely) {
-    return exec.transaction().execute((trx) => meltInside(trx, userId, rarity, now));
+    const result = await exec.transaction().execute((trx) => meltInside(trx, userId, rarity, now));
+    // Les exemplaires fondus ne doivent plus être servis par la page partagée
+    // ni par son image OG : on vide le cache une fois la transaction validée.
+    invalidatePlayerSeoCache();
+    return result;
   }
-  return meltInside(exec, userId, rarity, now);
+  const result = await meltInside(exec, userId, rarity, now);
+  // Transaction appelante : vider dès maintenant reste sûr (une annulation ne
+  // coûte qu'un cache froid) et évite une page fantôme si elle commit.
+  invalidatePlayerSeoCache();
+  return result;
 }

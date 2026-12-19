@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { CardCategory, CardKind, Rarity, TicketStatus } from '@hexamap/db';
 import { CARD_RARITIES, type Category, TREASURE_RARITIES, TWIN_RARITIES } from '@hexamap/shared';
 import { isGuestAccount } from '../lib/guest-account';
@@ -696,10 +697,17 @@ export interface PreparedTicket {
   /** Pré-révélations retenues à la préparation (kit 4 catégories ou pré-révélation normale). */
   reveals: PreparedReveal[];
   /**
-   * Pré-révélation normale de secours, utilisée à la persistance si le compte
-   * s'avère avoir déjà un ticket (course entre préparation et transaction).
+   * Grille normale de secours (10 CARD COMMUNE/RUE, sans kit), utilisée avec sa
+   * pré-révélation unique quand `persistTicket` constate sous verrou que le
+   * compte s'avère avoir déjà un ticket (course entre préparation et
+   * transaction). Pour un ticket normal, elle pointe sur la grille principale.
    */
+  fallbackShuffled: TicketCell[];
+  fallbackTreasureIndex: number;
   fallbackReveals: PreparedReveal[];
+  /** Seed/rng_version de la grille de secours, persistées seulement si le repli s'applique. */
+  fallbackSeed: string | null;
+  fallbackRngVersion: typeof RNG_VERSION | null;
   /** Vrai si la préparation a tiré le kit du premier ticket ; revérifié sous verrou. */
   isFirstTicket: boolean;
   seed: string | null;
@@ -740,35 +748,33 @@ function resolveTicketRng(options: GenerateTicketOptions): {
   return { rng: createRng(seed), seed, rngVersion: RNG_VERSION };
 }
 
+interface DrawnGrid {
+  shuffled: TicketCell[];
+  treasureIndex: number;
+  reveals: PreparedReveal[];
+}
+
+interface GridDrawParts {
+  treasure: DrawnCard;
+  twinA: TicketCardRef;
+  twinB: TicketCardRef;
+  renovationReservation: DrawReservation;
+  reservedCards: ReservedCardCell[];
+}
+
 /**
- * Prépare un ticket sans écrire : lectures référentielles et tirages par lots
- * (hors verrou de charge côté route), grille mélangée et entrées de
- * pré-révélation. Les cartes fraîchement tirées portent déjà leur score et
- * `kind: 'BASE'` (région = `editionScore`, département = `editionScore` + bonus
- * de population, commune/rue = `score_base` sans rénovation), ce qui évite les
- * SELECT `resolveCardMeta` de pré-révélation sous verrou.
+ * Réserve tous les tirages d'une grille (kit du premier ticket ou régime
+ * normal) avec le RNG fourni, dans l'ordre historique de consommation : trésor,
+ * jumelés, rénovation, kit éventuel, puis boucle des cartes normales. Le flush
+ * des cartes COMMUNE/RUE reste à la charge de l'appelant, qui peut regrouper
+ * plusieurs grilles dans un même lot de requêtes.
  */
-export async function prepareTicket(
+async function reserveGridDraw(
   exec: Executor,
-  userId: string,
-  options: GenerateTicketOptions = {},
-): Promise<PreparedTicket> {
-  const { rng, seed, rngVersion } = resolveTicketRng(options);
-
-  const isGuest = await isGuestAccount(exec, userId);
-  // Première création du compte enregistré, quel que soit le statut du ticket.
-  // Aucun rattrapage : un compte qui a déjà créé un ticket reste au régime normal.
-  const existingTicket = isGuest
-    ? undefined
-    : await exec
-        .selectFrom('tickets')
-        .select('id')
-        .where('user_id', '=', userId)
-        .executeTakeFirst();
-  const isFirstTicket = !isGuest && existingTicket === undefined;
-
-  const batch = new TicketDrawBatch(exec);
-
+  batch: TicketDrawBatch,
+  rng: Rng,
+  isFirstTicket: boolean,
+): Promise<GridDrawParts> {
   const treasureCategory = weightedCategory(rng);
   const treasureRarity = weightedRarity(rng, TREASURE_RARITIES);
   const treasureReservation = await batch.reserve(treasureCategory, treasureRarity, rng);
@@ -776,19 +782,22 @@ export async function prepareTicket(
 
   const twins = await drawTwins(exec, treasure, rng);
 
-  // Ordre de consommation du RNG identique à l'ancien chemin : trésor, jumelés,
-  // rénovation, kit éventuel, puis boucle des cartes normales.
   const renovationReservation = await batch.reserve(weightedCategory(rng), undefined, rng);
   const reservedCards = await reserveTicketCardCells(batch, isFirstTicket, rng);
-  await batch.flush();
-
-  const renovation = resolvedDrawnCard(renovationReservation);
 
   const twinA = twins[0];
   const twinB = twins[1];
   if (!twinA || !twinB) {
     throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
   }
+
+  return { treasure, twinA, twinB, renovationReservation, reservedCards };
+}
+
+/** Construit la grille mélangée et ses pré-révélations une fois le lot résolu. */
+function finalizeGridDraw(rng: Rng, parts: GridDrawParts, isFirstTicket: boolean): DrawnGrid {
+  const { treasure, twinA, twinB, renovationReservation, reservedCards } = parts;
+  const renovation = resolvedDrawnCard(renovationReservation);
 
   const cardCells: TicketCell[] = [];
   const kitCells = new Set<TicketCell>();
@@ -841,22 +850,132 @@ export async function prepareTicket(
     return built;
   };
 
-  // La pré-révélation normale est toujours calculée : `persistTicket` y retombe
-  // sous verrou si ce compte a déjà créé un ticket entre-temps.
-  const fallbackReveals = buildReveals([shuffled.findIndex((c) => c.kind === 'CARD')]);
+  const normalReveals = buildReveals([shuffled.findIndex((c) => c.kind === 'CARD')]);
   const reveals = isFirstTicket
     ? buildReveals(shuffled.flatMap((cell, index) => (kitCells.has(cell) ? [index] : [])))
-    : fallbackReveals;
+    : normalReveals;
+
+  return { shuffled, treasureIndex, reveals };
+}
+
+/**
+ * Flux déterministe de la grille normale de secours d'un premier ticket.
+ *
+ * La seed persistée est la source de vérité du rejeu : on dérive donc une seed
+ * hexadécimale de 128 bits par HMAC-SHA256 de la seed du kit, puis on pilote le
+ * même DRBG `createRng` qu'un ticket normal. Si le repli est retenu,
+ * `persistTicket` persiste cette seed dérivée et `RNG_VERSION` : rejouer la
+ * grille avec `createRng(seed)` en régime normal (compte ayant déjà un ticket)
+ * reproduit exactement la grille insérée et sa pré-révélation unique.
+ *
+ * Sans seed (RNG injecté par les specs uniquement), on matérialise une seed
+ * déterministe à partir du RNG fourni, sans rien persister.
+ */
+function deriveFallbackRng(
+  seed: string | null,
+  rng: Rng,
+): {
+  rng: Rng;
+  seed: string | null;
+  rngVersion: typeof RNG_VERSION | null;
+} {
+  if (seed !== null) {
+    const fallbackSeed = createHmac('sha256', seed)
+      .update(`${RNG_VERSION}:first-ticket-fallback-grid-v1`, 'utf8')
+      .digest('hex')
+      .slice(0, 32);
+    return { rng: createRng(fallbackSeed), seed: fallbackSeed, rngVersion: RNG_VERSION };
+  }
+  let fallbackSeed = '';
+  for (let i = 0; i < 4; i++) {
+    fallbackSeed += Math.floor(rng() * 2 ** 32)
+      .toString(16)
+      .padStart(8, '0');
+  }
+  return { rng: createRng(fallbackSeed), seed: null, rngVersion: null };
+}
+
+/**
+ * Prépare un ticket sans écrire : lectures référentielles et tirages par lots
+ * (hors verrou de charge côté route), grille mélangée et entrées de
+ * pré-révélation. Les cartes fraîchement tirées portent déjà leur score et
+ * `kind: 'BASE'` (région = `editionScore`, département = `editionScore` + bonus
+ * de population, commune/rue = `score_base` sans rénovation), ce qui évite les
+ * SELECT `resolveCardMeta` de pré-révélation sous verrou.
+ *
+ * Pour un véritable premier ticket, une grille normale de secours est préparée
+ * en plus avec un flux dérivé : le repli sous verrou insère ainsi une grille
+ * normale complète et non la grille du kit. Les tickets normaux ne préparent
+ * qu'une seule grille.
+ */
+export async function prepareTicket(
+  exec: Executor,
+  userId: string,
+  options: GenerateTicketOptions = {},
+): Promise<PreparedTicket> {
+  const { rng, seed, rngVersion } = resolveTicketRng(options);
+
+  const isGuest = await isGuestAccount(exec, userId);
+  // Première création du compte enregistré, quel que soit le statut du ticket.
+  // Aucun rattrapage : un compte qui a déjà créé un ticket reste au régime normal.
+  const existingTicket = isGuest
+    ? undefined
+    : await exec
+        .selectFrom('tickets')
+        .select('id')
+        .where('user_id', '=', userId)
+        .executeTakeFirst();
+  const isFirstTicket = !isGuest && existingTicket === undefined;
+  const expiresAt = options.expiresAt ?? null;
+
+  // Un seul lot partagé entre la grille principale et la grille de secours :
+  // pools, compteurs et flush COMMUNE/RUE sont mutualisés, ce qui borne le
+  // nombre de requêtes SQL du premier ticket.
+  const batch = new TicketDrawBatch(exec);
+  const primaryParts = await reserveGridDraw(exec, batch, rng, isFirstTicket);
+
+  if (!isFirstTicket) {
+    await batch.flush();
+    const primary = finalizeGridDraw(rng, primaryParts, false);
+    return {
+      shuffled: primary.shuffled,
+      treasureIndex: primary.treasureIndex,
+      reveals: primary.reveals,
+      fallbackShuffled: primary.shuffled,
+      fallbackTreasureIndex: primary.treasureIndex,
+      fallbackReveals: primary.reveals,
+      fallbackSeed: seed,
+      fallbackRngVersion: rngVersion,
+      isFirstTicket,
+      seed,
+      rngVersion,
+      expiresAt,
+      isGuest,
+    };
+  }
+
+  // Le repli sous verrou doit insérer une grille normale (10 CARD COMMUNE/RUE,
+  // sans kit) et non la grille du kit : on la prépare ici, uniquement pour un
+  // premier ticket, avec un flux déterministe dérivé de la même seed.
+  const fallbackStream = deriveFallbackRng(seed, rng);
+  const fallbackParts = await reserveGridDraw(exec, batch, fallbackStream.rng, false);
+  await batch.flush();
+  const primary = finalizeGridDraw(rng, primaryParts, true);
+  const fallback = finalizeGridDraw(fallbackStream.rng, fallbackParts, false);
 
   return {
-    shuffled,
-    treasureIndex,
-    reveals,
-    fallbackReveals,
+    shuffled: primary.shuffled,
+    treasureIndex: primary.treasureIndex,
+    reveals: primary.reveals,
+    fallbackShuffled: fallback.shuffled,
+    fallbackTreasureIndex: fallback.treasureIndex,
+    fallbackReveals: fallback.reveals,
+    fallbackSeed: fallbackStream.seed,
+    fallbackRngVersion: fallbackStream.rngVersion,
     isFirstTicket,
     seed,
     rngVersion,
-    expiresAt: options.expiresAt ?? null,
+    expiresAt,
     isGuest,
   };
 }
@@ -876,9 +995,15 @@ export async function persistTicket(
   // Le statut « premier ticket » est revérifié sous la transaction (donc sous
   // le verrou de charge de la route) : une création concurrente ou un premier
   // ticket devenu inactif entre la préparation et l'insertion ne doit pas
-  // offrir le kit ni ses quatre pré-révélations. On retombe alors sur la seule
-  // pré-révélation normale, déjà calculée hors verrou.
+  // offrir le kit ni ses quatre pré-révélations. On retombe alors sur la grille
+  // normale de secours (10 CARD COMMUNE/RUE, une seule pré-révélation) avec sa
+  // seed dérivée, déjà préparée hors verrou, pour que la grille insérée reste
+  // exactement rejouable depuis la seed persistée.
+  let grid = prepared.shuffled;
+  let treasureIndex = prepared.treasureIndex;
   let reveals = prepared.reveals;
+  let seed = prepared.seed;
+  let rngVersion = prepared.rngVersion;
   if (prepared.isFirstTicket) {
     const existing = await exec
       .selectFrom('tickets')
@@ -886,7 +1011,11 @@ export async function persistTicket(
       .where('user_id', '=', userId)
       .executeTakeFirst();
     if (existing !== undefined) {
+      grid = prepared.fallbackShuffled;
+      treasureIndex = prepared.fallbackTreasureIndex;
       reveals = prepared.fallbackReveals;
+      seed = prepared.fallbackSeed;
+      rngVersion = prepared.fallbackRngVersion;
     }
   }
 
@@ -896,13 +1025,13 @@ export async function persistTicket(
       id: ticketId,
       user_id: userId,
       status: 'ACTIVE',
-      grid: prepared.shuffled,
-      treasure_index: prepared.treasureIndex,
+      grid,
+      treasure_index: treasureIndex,
       scrapes_remaining: 4,
       renovation_pending: false,
       expires_at: prepared.expiresAt,
-      seed: prepared.seed,
-      rng_version: prepared.rngVersion,
+      seed,
+      rng_version: rngVersion,
     })
     .execute();
 

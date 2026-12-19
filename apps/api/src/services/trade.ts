@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import {
   type CardAssets,
   cardNomKey,
@@ -667,6 +668,10 @@ export async function acceptTrade(userId: string, offerId: string): Promise<Trad
       });
     }
   });
+
+  // Les deux cartes viennent de changer de propriétaire : les pages partagées
+  // et les visuels OG mis en cache ne doivent plus nommer les anciens joueurs.
+  invalidatePlayerSeoCache();
 
   const offer = await loadOffer(db, offerId);
   if (!offer) throw new HttpError(404, 'TRADE_OFFER_NOT_FOUND', "Offre d'échange introuvable.");

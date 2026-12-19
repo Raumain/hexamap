@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
-import { persistTicket, prepareTicket } from '@hexamap/api/services/ticket';
+import {
+  initialRevealCount,
+  parseGrid,
+  persistTicket,
+  prepareTicket,
+} from '@hexamap/api/services/ticket';
 import { createDb, runMigrations } from '@hexamap/db';
 import { CATEGORY, RARITY, type Rarity } from '@hexamap/shared';
 
@@ -171,6 +176,19 @@ async function ownedCategories(userId: string): Promise<string[]> {
   return rows.map((row) => row.category).sort();
 }
 
+async function storedTicket(ticketId: string) {
+  const row = await db
+    .selectFrom('tickets')
+    .select(['grid', 'seed', 'rng_version'])
+    .where('id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  return { grid: parseGrid(row.grid), seed: row.seed, rngVersion: row.rng_version };
+}
+
+function gridCardCategories(grid: ReturnType<typeof parseGrid>): string[] {
+  return grid.flatMap((cell) => (cell.kind === 'CARD' ? [cell.card.category] : []));
+}
+
 beforeAll(async () => {
   await runMigrations(db);
   await seedReference();
@@ -211,6 +229,17 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
 
     expect(await countReveals(ticketId)).toBe(4);
     expect(await ownedCategories(userId)).toEqual([...CATEGORY].sort());
+
+    const { grid } = await storedTicket(ticketId);
+    const categories = gridCardCategories(grid);
+    expect(categories).toHaveLength(10);
+    expect(categories.filter((category) => category === 'REGION')).toHaveLength(1);
+    expect(categories.filter((category) => category === 'DEPARTEMENT')).toHaveLength(1);
+    expect(categories.filter((category) => category === 'COMMUNE').length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(categories.filter((category) => category === 'RUE').length).toBeGreaterThanOrEqual(1);
+    expect(initialRevealCount(grid)).toBe(4);
   });
 
   it('un premier ticket devenu non ACTIVE entre préparation et persistance ne donne pas le kit', async () => {
@@ -241,6 +270,25 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
     // Recalcul sous verrou : seule la pré-révélation normale est accordée.
     expect(await countReveals(ticketId)).toBe(1);
     expect(await ownedCategories(userId)).toHaveLength(1);
+
+    // La grille insérée est une grille normale, pas le kit du premier ticket.
+    const { grid, seed: persistedSeed, rngVersion } = await storedTicket(ticketId);
+    const categories = gridCardCategories(grid);
+    expect(categories).toHaveLength(10);
+    expect(categories.every((category) => category === 'COMMUNE' || category === 'RUE')).toBe(true);
+    expect(categories).not.toContain('REGION');
+    expect(categories).not.toContain('DEPARTEMENT');
+    expect(initialRevealCount(grid)).toBe(1);
+
+    // La seed persistée rejoue exactement la grille normale insérée.
+    expect(persistedSeed).not.toBeNull();
+    expect(rngVersion).not.toBeNull();
+    if (persistedSeed !== null) {
+      const replayed = await prepareTicket(db, userId, { seed: persistedSeed });
+      expect(replayed.isFirstTicket).toBe(false);
+      expect(replayed.shuffled).toEqual(grid);
+      expect(replayed.reveals).toHaveLength(1);
+    }
   });
 
   it('deux préparations concurrentes : une seule obtient le kit 4 catégories', async () => {
@@ -268,5 +316,9 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
       .execute((trx) => persistTicket(trx, userId, second));
     expect(await countReveals(persistedSecond.ticketId)).toBe(1);
     expect(await ownedCategories(userId)).toHaveLength(5);
+
+    const { grid: secondGrid } = await storedTicket(persistedSecond.ticketId);
+    expect(gridCardCategories(secondGrid)).toHaveLength(10);
+    expect(initialRevealCount(secondGrid)).toBe(1);
   });
 });

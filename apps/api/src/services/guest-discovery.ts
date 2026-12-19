@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import { env } from '../env';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { readGuestDiscoveryConfig } from './config';
 import type { Executor } from './draw';
 import { expireStaleTicket, type GenerateTicketOptions, generateTicket } from './ticket';
@@ -330,6 +331,11 @@ export async function claimGuest(
     .where('isAnonymous', '=', true)
     .execute();
 
+  // Les cartes réclamées ont changé de propriétaire : leurs pages partagées en
+  // cache nommaient l'invité. La transaction appartient à l'appelant ; vider ici
+  // reste sûr (un rollback ne coûte qu'un cache froid, jamais une page périmée).
+  invalidatePlayerSeoCache();
+
   return { claimed: true, alreadyClaimed: false, cardsTransferred };
 }
 
@@ -352,5 +358,8 @@ export async function cleanupInactiveGuests(
       ) < ${cutoff}
     returning u.id
   `.execute(exec);
+  // La cascade emporte les cartes des invités supprimés : leurs pages partagées
+  // ne doivent plus être servies depuis le cache.
+  if (result.rows.length > 0) invalidatePlayerSeoCache();
   return result.rows.length;
 }
