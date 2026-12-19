@@ -1,4 +1,4 @@
-import type { Category, Rarity } from '@hexamap/shared';
+import { type Category, FRANCE_COMMUNE_COUNT_LABEL, type Rarity } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -81,7 +81,7 @@ const PLATE_PREVIEWS: PlatePreview[] = [
 const CABINET_FACTS: { label: string; value: string }[] = [
   { label: 'Régions', value: '18' },
   { label: 'Départements', value: '101' },
-  { label: 'Communes', value: '34 900' },
+  { label: 'Communes', value: FRANCE_COMMUNE_COUNT_LABEL },
 ];
 
 function DashboardPage() {

@@ -32,8 +32,19 @@ test.describe('rarete — page publique', () => {
     for (const label of RARITY_LABELS) {
       await expect(paliers.getByText(label, { exact: true })).toHaveCount(1);
     }
-    // La somme des poids affichés fait 100 %.
-    await expect(paliers.getByText('100,0 %', { exact: true })).toBeVisible();
+    // La somme des poids de base affichés fait 100,0.
+    await expect(paliers.getByText('100,0', { exact: true })).toBeVisible();
+
+    // La répartition réelle par type de case, renormalisée depuis les poids.
+    const repartition = page.getByRole('table', {
+      name: 'La répartition réelle par type de case',
+    });
+    await expect(repartition).toBeVisible();
+    await expect(repartition.getByText('Pépite (Rare ou mieux)', { exact: true })).toBeVisible();
+    await expect(repartition.getByText('Lieux jumelés', { exact: true })).toBeVisible();
+    await expect(repartition.getByText('Cartes communes ou rues', { exact: true })).toBeVisible();
+    await expect(repartition.getByText('65 %', { exact: true })).toBeVisible();
+    await expect(repartition.getByText('68,75 %', { exact: true })).toBeVisible();
 
     // Les deux tables de seuils.
     const communeSeuils = page.getByRole('table', { name: 'Une commune : sa population' });

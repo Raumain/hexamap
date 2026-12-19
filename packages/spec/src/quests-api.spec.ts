@@ -487,17 +487,17 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     );
   });
 
-  it('compte une fonte et la carte obtenue à L’Atelier', async () => {
+  it('compte une fusion et la carte obtenue à L’Atelier', async () => {
     const player = await signUp('craft');
     const communeCode = `${prefix}-CRAFT`;
     const regionCode = `${prefix}-CRAFT-R`;
     const departementCode = `${prefix}-CRAFT-D`;
-    await db.insertInto('ref_regions').values({ code: regionCode, nom: 'Région Fonte' }).execute();
+    await db.insertInto('ref_regions').values({ code: regionCode, nom: 'Région Fusion' }).execute();
     await db
       .insertInto('ref_departements')
       .values({
         code: departementCode,
-        nom: 'Département Fonte',
+        nom: 'Département Fusion',
         code_region: regionCode,
         population: 1000,
       })
@@ -506,7 +506,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
       .insertInto('ref_communes')
       .values({
         code_insee: communeCode,
-        nom: 'Commune Fonte',
+        nom: 'Commune Fusion',
         code_departement: departementCode,
         code_region: regionCode,
         population: 5000,

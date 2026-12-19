@@ -11,7 +11,7 @@ import {
 /**
  * Source d'une carte, telle que la rend l'API (`user_cards.source`).
  * Type local : `@hexamap/shared` ne porte pas `CardSource`, et le web n'importe pas
- * `@hexamap/db`. Il ne sert qu'à poser `data-source` et à choisir la marque de fonte.
+ * `@hexamap/db`. Il ne sert qu'à poser `data-source` et à choisir la marque de fusion.
  */
 export type CardSource = 'TICKET' | 'MARKET' | 'REWARD' | 'CRAFT' | 'BASE';
 

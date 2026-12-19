@@ -81,7 +81,7 @@ export const CARD_SOURCE_LABELS = {
   TICKET: 'Découverte au grattage',
   MARKET: 'Acquise au comptoir',
   REWARD: 'Récompense',
-  CRAFT: 'Fondue à l’Atelier',
+  CRAFT: 'Fusionnée à l’Atelier',
   BASE: 'Ouvert au carnet',
 } as const;
 
@@ -90,18 +90,18 @@ export const CARD_SOURCE_SHORT = {
   TICKET: 'Ticket',
   MARKET: 'Marché',
   REWARD: 'Récompense',
-  CRAFT: 'Fonte',
+  CRAFT: 'Fusion',
   BASE: 'Carnet',
 } as const;
 
 /**
- * L'origine du score, orthogonale à `source` : une carte fondue puis revendue
+ * L'origine du score, orthogonale à `source` : une carte fusionnée puis revendue
  * reste `CRAFT` tout en ayant `source = 'MARKET'`.
  */
 export const CARD_KIND_LABELS = {
   BASE: 'Base',
   RENOVATED: 'Rénovée',
-  CRAFT: 'Fondue',
+  CRAFT: 'Fusionnée',
   UNKNOWN: 'Origine inconnue',
 } as const;
 

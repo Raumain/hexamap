@@ -834,7 +834,7 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     }
   });
 
-  it('marché, enchère, troc, Atelier, fonte et Tableau refusent MONUMENT', async () => {
+  it('marché, enchère, troc, Atelier, fusion et Tableau refusent MONUMENT', async () => {
     const owner = await signUp('excluded-owner');
     const other = await signUp('excluded-other');
     const meltPlayer = await signUp('excluded-melt');

@@ -442,7 +442,7 @@ function CraftGroupCard({
               {scoreFormatter.format(group.targetScore)} pts
             </p>
             <p className="font-mono text-[10px] tabular-nums text-vellum/60">
-              dont {scoreFormatter.format(group.bonus)} de fonte
+              dont {scoreFormatter.format(group.bonus)} de fusion
             </p>
             <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
               {RARITY_LABELS[group.targetRarity]}

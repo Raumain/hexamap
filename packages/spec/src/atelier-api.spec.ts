@@ -133,7 +133,7 @@ async function createCard(
   return inserted.id;
 }
 
-/** Signature d'une composition réduite à une commune, telle que la fonte la lit. */
+/** Signature d'une composition réduite à une commune, telle que la fusion la lit. */
 function signatureFor(refCode: string, rarity: Rarity): string {
   return tableauSignature([{ category: 'COMMUNE', ref_code: refCode, rarity }]);
 }
@@ -193,7 +193,7 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe('L’Atelier — la fonte (API)', () => {
+describe('L’Atelier — la fusion (API)', () => {
   it('trois doublons donnent une carte du palier suivant et consomment trois copies', async () => {
     const player = await signUp('craft-ok');
     const ref = `${prefix}-C-OK`;
@@ -257,7 +257,7 @@ describe('L’Atelier — la fonte (API)', () => {
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(0);
   });
 
-  it('six copies donnent deux fontes et un reste de zéro', async () => {
+  it('six copies donnent deux fusions et un reste de zéro', async () => {
     const player = await signUp('craft-six');
     const ref = `${prefix}-C-SIX`;
     for (let index = 0; index < 6; index += 1) await createCard(player.userId, ref, 'RARE');
@@ -277,7 +277,7 @@ describe('L’Atelier — la fonte (API)', () => {
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(2);
   });
 
-  it('sept copies donnent deux fontes et un reste de une', async () => {
+  it('sept copies donnent deux fusions et un reste de une', async () => {
     const player = await signUp('craft-seven');
     const ref = `${prefix}-C-SEVEN`;
     for (let index = 0; index < 7; index += 1) await createCard(player.userId, ref, 'RARE');
@@ -372,7 +372,7 @@ describe('L’Atelier — la fonte (API)', () => {
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(0);
   });
 
-  it('la fonte consomme la copie d’un tableau et élève l’emplacement', async () => {
+  it('la fusion consomme la copie d’un tableau et élève l’emplacement', async () => {
     const player = await signUp('craft-tabled');
     const ref = `${prefix}-C-TAB1`;
     const tabled = await createCard(player.userId, ref, 'RARE');
@@ -491,7 +491,7 @@ describe('L’Atelier — la fonte (API)', () => {
     expect(await groupRows(proposer.userId, ref, 'RARE')).toHaveLength(3);
   });
 
-  it('la fonte d’un autre joueur ne touche pas mes cartes', async () => {
+  it('la fusion d’un autre joueur ne touche pas mes cartes', async () => {
     const alice = await signUp('craft-owner-a');
     const bob = await signUp('craft-owner-b');
     const ref = `${prefix}-C-SHARED`;
@@ -527,7 +527,7 @@ describe('L’Atelier — la fonte (API)', () => {
   });
 });
 
-describe('L’Atelier — la fonte élève un tableau', () => {
+describe('L’Atelier — la fusion élève un tableau', () => {
   it('une semaine close est réglée avant la réécriture du score', async () => {
     const crafter = await signUp('craft-settle');
     const rivalB = await signUp('craft-settle-b');

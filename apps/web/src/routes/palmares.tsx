@@ -560,7 +560,7 @@ function PalmaresPlate({ card, linked }: { card: PalmaresCard; linked: boolean }
 
   // Le Cartel est la salle du propriétaire : `/cards/:id` répond CARD_NOT_VISIBLE
   // sur la carte d'un autre joueur, donc seules nos cartes sont liées. Une carte
-  // fondue n'a plus d'identifiant : elle s'affiche sans lien.
+  // fusionnée n'a plus d'identifiant : elle s'affiche sans lien.
   if (linked && card.cardId !== null) {
     return (
       <CardLink cardId={card.cardId} label={cardLinkLabel(card.nom)} className={PLATE_WIDTH}>

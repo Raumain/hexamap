@@ -15,6 +15,7 @@ export * from './completion-rewards';
 export * from './dictionary';
 export * from './display-category';
 export * from './exemplaires';
+export * from './geo';
 export * from './geo-challenges';
 export * from './melt';
 export * from './monuments';

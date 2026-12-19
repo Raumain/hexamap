@@ -1,4 +1,5 @@
 import {
+  CARD_RARITIES,
   COMMUNE_RARITY_BOUNDS,
   COMMUNE_SCORE_EXAMPLES,
   EDITION_SCORE,
@@ -8,6 +9,9 @@ import {
   type Rarity,
   RUE_RARITY_BOUNDS,
   RUE_SCORE_EXAMPLES,
+  rarityShares,
+  TREASURE_RARITIES,
+  TWIN_RARITIES,
 } from '@hexamap/shared';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { RaritySeal } from '../components/ui/rarity-seal';
@@ -20,6 +24,7 @@ import {
   populationRangeLabel,
   RARETE,
   rueInvertedParagraph,
+  shareLabel,
   weightLabel,
 } from '../content/rarete';
 
@@ -50,6 +55,15 @@ function RarityLabel({ rarity }: { rarity: Rarity }) {
     </span>
   );
 }
+
+const DISTRIBUTIONS = [
+  {
+    label: RARETE.tiers.distributions.labels.treasure,
+    shares: rarityShares(TREASURE_RARITIES),
+  },
+  { label: RARETE.tiers.distributions.labels.twin, shares: rarityShares(TWIN_RARITIES) },
+  { label: RARETE.tiers.distributions.labels.card, shares: rarityShares(CARD_RARITIES) },
+] as const;
 
 function RaretePage() {
   const totalWeight = RARITY.reduce((sum, rarity) => sum + RARITY_WEIGHTS[rarity], 0);
@@ -194,6 +208,52 @@ function RaretePage() {
           </dl>
           <p className="mt-3 font-mono text-[10px] leading-relaxed text-vellum/50">
             {RARETE.formulas.rounding}
+          </p>
+        </article>
+
+        <article className={`${CARD} md:col-span-2`}>
+          <h2 className={HEADING}>{RARETE.tiers.distributions.heading}</h2>
+          <table
+            className="mt-3 w-full border-collapse text-left"
+            aria-label={RARETE.tiers.distributions.heading}
+          >
+            <thead>
+              <tr>
+                <th scope="col" className={CELL_HEAD}>
+                  {RARETE.tiers.distributions.columns.type}
+                </th>
+                <th scope="col" className={CELL_HEAD}>
+                  {RARETE.tiers.distributions.columns.rarity}
+                </th>
+                <th scope="col" className={CELL_HEAD_END}>
+                  {RARETE.tiers.distributions.columns.share}
+                </th>
+              </tr>
+            </thead>
+            {DISTRIBUTIONS.map((distribution) => (
+              <tbody key={distribution.label}>
+                {distribution.shares.map((share, index) => (
+                  <tr key={share.rarity}>
+                    {index === 0 ? (
+                      <th
+                        scope="rowgroup"
+                        rowSpan={distribution.shares.length}
+                        className={`${CELL} align-top text-left font-normal`}
+                      >
+                        {distribution.label}
+                      </th>
+                    ) : null}
+                    <th scope="row" className={`${CELL} text-left font-normal`}>
+                      <RarityLabel rarity={share.rarity} />
+                    </th>
+                    <td className={CELL_END}>{shareLabel(share.percent)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+          <p className="mt-3 font-mono text-[10px] leading-relaxed text-vellum/50">
+            {RARETE.tiers.distributions.note}
           </p>
         </article>
 
