@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  isClientRoute,
+  palmaresArchiveUnavailableMeta,
   playerShowcaseMeta,
   playerUnavailableMeta,
   SEO_PAGES,
@@ -74,6 +76,41 @@ describe('I-005 — la table SEO partagée', () => {
 
   it('un chemin inconnu ne rend aucun descripteur', () => {
     expect(seoPageForPath('/inexistant')).toBeNull();
+  });
+
+  it('C29 — une archive à libellé valide est indexable, sinon aucun descripteur', () => {
+    const archive = seoPageForPath('/archives/palmares/2026-W49');
+    expect(archive?.indexable).toBe(true);
+    expect(seoPageForPath('/archives/palmares/2026-W54')).toBeNull();
+    expect(seoPageForPath('/archives/palmares/libelle-invalide')).toBeNull();
+
+    const unavailable = palmaresArchiveUnavailableMeta();
+    expect(unavailable.indexable).toBe(false);
+    expect(unavailable.title).toBe('Archive introuvable — Hexamap');
+  });
+
+  it('C29 — la liste des routes clientes couvre les salles et paramètres du routeur', () => {
+    for (const path of [
+      '/',
+      '/collection',
+      '/rarete',
+      '/archives/palmares',
+      '/archives/palmares/2026-W49',
+      '/regions',
+      '/regions/84',
+      '/departements/2A',
+      '/players/abc',
+      '/card/xyz',
+      '/tickets/xyz',
+      '/dictionnaire/REGION/84',
+      '/market/mine',
+      '/boutique/succes',
+    ]) {
+      expect(isClientRoute(path), path).toBe(true);
+    }
+    for (const path of ['/route-inconnue', '/regions/a/b', '/archives/palmares/a/b', '/inconnu']) {
+      expect(isClientRoute(path), path).toBe(false);
+    }
   });
 
   // ROADMAP A10 — les six salles derrière session ajoutées à la table. Sans
