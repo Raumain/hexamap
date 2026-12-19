@@ -267,11 +267,13 @@ export function buildSeoHead(pathname: string, options: SeoHeadOptions): string 
   const page = options.page === undefined ? seoPageForPath(pathname) : options.page;
   const { title, description, indexable } = resolveSeoHeadFields(pathname, page);
   const pageUrl = `${options.origin}${pathname}`;
-  // Une page `noindex` ne porte pas de canonique : les deux directives se
-  // contredisent, et un moteur peut alors ignorer la seconde. Une salle privée
-  // n'a aucune URL canonique à déclarer.
-  const canonical = indexable ? pageUrl : null;
-  const ogImage = `${options.origin}${DEFAULT_OG_IMAGE_PATH}`;
+  // Une page `noindex` ne porte pas de canonique par défaut : les deux
+  // directives se contredisent, et un moteur peut alors ignorer la seconde.
+  // Une page partageable non listée peut explicitement désigner son original
+  // (`canonical: true`) tout en restant `noindex, nofollow`.
+  const canonical = indexable || page?.canonical === true ? pageUrl : null;
+  const ogImage = `${options.origin}${page?.ogImage ?? DEFAULT_OG_IMAGE_PATH}`;
+  const ogImageAlt = page?.ogImageAlt ?? OG_IMAGE_ALT;
 
   const tags = [
     `<title>${escapeHtml(title)}</title>`,
@@ -287,7 +289,7 @@ export function buildSeoHead(pathname: string, options: SeoHeadOptions): string 
     `<meta property="og:image" content="${escapeHtml(ogImage)}">`,
     '<meta property="og:image:width" content="1200">',
     '<meta property="og:image:height" content="630">',
-    `<meta property="og:image:alt" content="${escapeHtml(OG_IMAGE_ALT)}">`,
+    `<meta property="og:image:alt" content="${escapeHtml(ogImageAlt)}">`,
     '<meta name="twitter:card" content="summary_large_image">',
     `<meta name="twitter:title" content="${escapeHtml(title)}">`,
     `<meta name="twitter:description" content="${escapeHtml(description)}">`,

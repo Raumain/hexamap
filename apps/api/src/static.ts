@@ -5,6 +5,8 @@ import {
   PALMARES_ARCHIVES_PATH,
   palmaresArchiveUnavailableMeta,
   type SeoPageMeta,
+  SHARE_CARD_PATH_PREFIX,
+  shareCardUnavailableMeta,
 } from '@hexamap/shared';
 import { Elysia } from 'elysia';
 import { env } from './env';
@@ -23,6 +25,7 @@ import {
   resolvePlayerSeoPage,
   resolveSeoBody,
   resolveSeoCollectionItems,
+  resolveShareCardSeo,
 } from './lib/seo-body';
 import { injectSeoHead, type SeoCollectionItem } from './lib/seo-html';
 import { resolveGeoSeoPage } from './services/geo-seo';
@@ -132,6 +135,12 @@ const isApiPath = (relative: string): boolean =>
 // refusée : seuls les chemins sans extension relèvent du routage SPA.
 const isForbiddenPath = (relative: string, segments: string[], extension: string): boolean => {
   if (relative === '') {
+    return false;
+  }
+  // Un identifiant absent (`/partage/carte/`) garde sa coquille 404 `noindex`
+  // dédiée : le segment vide est décidé par le plan de page partagée, pas par
+  // la garde générique des chemins.
+  if (relative === 'partage/carte/') {
     return false;
   }
   return (
@@ -276,6 +285,18 @@ type SpaRoutePlan = {
   body?: string | null;
 };
 
+async function resolveShareRoutePlan(pathname: string): Promise<SpaRoutePlan | null> {
+  if (!pathname.startsWith(SHARE_CARD_PATH_PREFIX)) return null;
+  const shared = await resolveShareCardSeo(pathname);
+  if (shared.kind === 'found') {
+    return { status: 200, page: shared.page, body: shared.bodyHtml };
+  }
+  if (shared.kind === 'not-found') {
+    return { status: 404, page: shareCardUnavailableMeta(), body: null };
+  }
+  return { status: 200, page: shareCardUnavailableMeta(), body: null };
+}
+
 /*
  * Décide du statut et du prérendu d'un chemin SPA : les routes clientes valides
  * restent en 200, tandis qu'une URL inconnue, un code géographique invalide ou
@@ -288,6 +309,9 @@ async function resolveSpaRoutePlan(pathname: string): Promise<SpaRoutePlan> {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
     return { status: 200 };
   }
+
+  const sharedPlan = await resolveShareRoutePlan(pathname);
+  if (sharedPlan !== null) return sharedPlan;
 
   const geo = await resolveGeoSeoPage(pathname);
   if (geo.kind === 'found') return { status: 200, page: geo.page };
@@ -335,6 +359,10 @@ async function resolveSpaPageMeta(
   if (planned !== undefined) return planned;
   const geo = await resolveGeoSeoPage(pathname);
   if (geo.kind === 'found') return geo.page;
+  if (pathname.startsWith(SHARE_CARD_PATH_PREFIX)) {
+    const shared = await resolveShareCardSeo(pathname);
+    return shared.kind === 'found' ? shared.page : shareCardUnavailableMeta();
+  }
   const playerPage = await resolvePlayerSeoPage(pathname);
   return playerPage ?? undefined;
 }

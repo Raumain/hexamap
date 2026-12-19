@@ -29,7 +29,7 @@ import { CARD_DETAIL } from '../content/card-detail';
 import { trackCardShare } from './analytics';
 import { CATEGORY_META } from './category-theme';
 import { RARITY_THEME } from './rarity-theme';
-import { copyShareText, downloadImage, shareImage } from './share';
+import { copyShareText, downloadImage, shareImage, shareTextWithUrl } from './share';
 import {
   bodyFont,
   canvasToBlob,
@@ -597,14 +597,14 @@ export async function shareCardImage(card: CardShareCard, url: string): Promise<
   const file = new File([blob], filename, { type: CARD_SHARE_MIME });
   const text = cardShareInvitation(cardShareFacts(card), url);
 
-  const outcome = await shareImage(file, text, CARD_DETAIL.shareTitle);
+  const outcome = await shareImage(file, text, CARD_DETAIL.shareTitle, url);
   if (outcome === 'shared') {
     trackCardShare(true);
     return 'shared';
   }
   if (outcome === 'cancelled') return 'cancelled';
 
-  const copied = await copyShareText(text);
+  const copied = await copyShareText(shareTextWithUrl(text, url));
   downloadImage(blob, filename);
   trackCardShare(false);
   return copied ? 'fallback-copied' : 'fallback';

@@ -19,6 +19,28 @@ export const BRAND_DESCRIPTION =
 
 export const DEFAULT_OG_IMAGE_PATH = '/og/hexamap-1200x630.jpg';
 
+/** Préfixe des pages publiques partageables d'une carte gagnée. */
+export const SHARE_CARD_PATH_PREFIX = '/partage/carte/';
+
+/** Modèle de la route partageable d'une carte gagnée. */
+export const SHARE_CARD_PAGE_PATH = '/partage/carte/:id';
+
+export function regionOgImagePath(code: string): string {
+  return `/api/v1/og/regions/${encodeURIComponent(code)}`;
+}
+
+export function departementOgImagePath(code: string): string {
+  return `/api/v1/og/departements/${encodeURIComponent(code)}`;
+}
+
+export function cardOgImagePath(cardId: string): string {
+  return `/api/v1/og/cartes/${encodeURIComponent(cardId)}`;
+}
+
+export function playerOgImagePath(playerId: string): string {
+  return `/api/v1/og/joueurs/${encodeURIComponent(playerId)}`;
+}
+
 export interface SeoPageMeta {
   /** Chemin exact (`/rarete`), préfixe terminé par `/` (`/card/`), ou modèle (`/players/:id`). */
   path: string;
@@ -30,6 +52,18 @@ export interface SeoPageMeta {
    * plus long (ex. « Finistère » pour une page départementale).
    */
   breadcrumb?: string;
+  /**
+   * Chemin relatif de l'image Open Graph dédiée à la page. Absent, l'image de
+   * marque (`DEFAULT_OG_IMAGE_PATH`) reste utilisée.
+   */
+  ogImage?: string;
+  /** Texte alternatif de l'image Open Graph dédiée. */
+  ogImageAlt?: string;
+  /**
+   * Émet une URL canonique même quand la page reste `noindex` : c'est le cas
+   * d'une page partageable non listée, qui désigne son propre original.
+   */
+  canonical?: boolean;
 }
 
 /**
@@ -329,12 +363,78 @@ const PLAYER_PAGE: SeoPageMeta = {
  * son pseudo. Le titre et la description sont partagés par l'API (prérendu) et
  * le web (titre client) pour que les deux documents ne divergent jamais.
  */
-export function playerShowcaseMeta(pseudo: string): SeoPageMeta {
+export function playerShowcaseMeta(pseudo: string, playerId?: string): SeoPageMeta {
   return {
     path: '/players/:id',
     title: `La collection de ${pseudo} — Hexamap`,
     description: `La collection de ${pseudo} sur Hexamap : bio, cartes, compteurs et meilleur tableau.`,
     indexable: true,
+    ...(playerId === undefined
+      ? {}
+      : {
+          ogImage: playerOgImagePath(playerId),
+          ogImageAlt: `La vitrine publique de ${pseudo} sur Hexamap`,
+        }),
+  };
+}
+
+/**
+ * Le descripteur générique d'une page de gain partageable : le titre et la
+ * description nomment la carte dès que le serveur ou le client l'ont résolue.
+ */
+const SHARE_CARD_PAGE: SeoPageMeta = {
+  path: SHARE_CARD_PAGE_PATH,
+  title: 'Carte partagée — Hexamap',
+  description:
+    'Une carte gagnée sur Hexamap, partagée depuis la collection d’un joueur du cabinet de cartographie.',
+  indexable: false,
+};
+
+const SHARE_POINTS_FORMATTER = new Intl.NumberFormat('fr-FR');
+
+export interface ShareCardMetaInput {
+  /** Identifiant opaque de la carte possédée (`user_cards.id`). */
+  cardId: string;
+  nom: string;
+  categoryLabel: string;
+  rarityLabel: string | null;
+  score: number | null;
+  /** Pseudo du propriétaire, ou `null` si sa vitrine est privée. */
+  pseudo: string | null;
+}
+
+/**
+ * Le descripteur d'une carte gagnée partageable. La page reste `noindex` et
+ * absente du sitemap (URL non listée, UUID non énumérable), mais elle désigne
+ * son propre original et porte une image Open Graph dédiée à la carte.
+ */
+export function shareCardMeta(input: ShareCardMetaInput): SeoPageMeta {
+  const details = [
+    input.categoryLabel,
+    input.rarityLabel,
+    input.score === null ? null : `${SHARE_POINTS_FORMATTER.format(input.score)} pts`,
+  ].filter((value): value is string => value !== null && value.length > 0);
+  const owner = input.pseudo
+    ? `Carte de la collection de ${input.pseudo} sur Hexamap.`
+    : 'Carte partagée depuis la collection d’un joueur Hexamap.';
+  return {
+    path: SHARE_CARD_PAGE_PATH,
+    title: `${input.nom} — carte partagée sur Hexamap`,
+    description: `« ${input.nom} » — ${details.join(' · ')}. ${owner}`,
+    indexable: false,
+    canonical: true,
+    ogImage: cardOgImagePath(input.cardId),
+    ogImageAlt: `Carte Hexamap « ${input.nom} »`,
+  };
+}
+
+/** Le descripteur d'une carte partagée introuvable, sans canonique ni corps. */
+export function shareCardUnavailableMeta(): SeoPageMeta {
+  return {
+    path: SHARE_CARD_PAGE_PATH,
+    title: 'Carte partagée introuvable — Hexamap',
+    description: 'Cette carte partagée n’existe pas ou n’est plus disponible.',
+    indexable: false,
   };
 }
 
@@ -356,6 +456,10 @@ export function playerUnavailableMeta(): SeoPageMeta {
 export function seoPageForPath(pathname: string): SeoPageMeta | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
     return PLAYER_PAGE;
+  }
+
+  if (pathname.startsWith(SHARE_CARD_PATH_PREFIX)) {
+    return SHARE_CARD_PAGE;
   }
 
   if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {

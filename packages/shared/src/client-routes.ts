@@ -54,6 +54,7 @@ const PARAM_CLIENT_ROUTES: readonly RegExp[] = [
   /^\/card\/[^/]+$/,
   /^\/departements\/[^/]+$/,
   /^\/dictionnaire\/[^/]+\/[^/]+$/,
+  /^\/partage\/carte\/[^/]+$/,
   /^\/players\/[^/]+$/,
   /^\/regions\/[^/]+$/,
   /^\/tickets\/[^/]+$/,
