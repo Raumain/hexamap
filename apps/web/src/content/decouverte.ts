@@ -25,6 +25,8 @@ export const DECOUVERTE = {
   quotaReached:
     'Vous avez utilisé vos deux tickets d’essai. Créez un compte pour continuer la découverte.',
   ticketExpired: 'Votre ticket d’essai a expiré.',
+  soundOn: 'Activer les retours sonores',
+  soundOff: 'Couper les retours sonores',
   ticketHeading: 'Votre ticket d’essai',
   ticketEmpty: 'Votre ticket d’essai est prêt à être gratté.',
   getTicket: 'Obtenir un ticket',

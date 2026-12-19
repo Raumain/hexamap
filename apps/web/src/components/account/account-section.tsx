@@ -1,10 +1,7 @@
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { ACCOUNT_ROOM } from '../../content/account';
-import {
-  isRevealSoundEnabled,
-  setRevealSoundEnabled,
-  subscribeRevealSoundPreference,
-} from '../../lib/scratch-audio';
+import { useSoundPreference } from '../../lib/sound-preference';
+import { SoundToggle } from '../sound-toggle';
 
 /**
  * Le châssis d’une section de « Mon compte » : un titre, une phrase, et le
@@ -46,26 +43,14 @@ export function AccountSection({
 }
 
 /**
- * Case à cocher du retour sonore des révélations : la préférence vit dans
+ * Réglage des « Retours sonores » : la préférence unifiée vit dans
  * `localStorage`, se reflète immédiatement et reste désactivée par défaut.
  */
-export function RevealSoundToggle() {
-  const [enabled, setEnabled] = useState(() => isRevealSoundEnabled());
-
-  useEffect(() => subscribeRevealSoundPreference(() => setEnabled(isRevealSoundEnabled())), []);
+export function SoundPreferenceToggle() {
+  const { enabled, setEnabled } = useSoundPreference();
 
   return (
-    <label className="flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={enabled}
-        onChange={(event) => {
-          const next = event.target.checked;
-          setRevealSoundEnabled(next);
-          setEnabled(next);
-        }}
-        className="mt-1 h-4 w-4 shrink-0 text-base accent-brass"
-      />
+    <div className="flex items-start justify-between gap-3">
       <span className="min-w-0">
         <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
           {ACCOUNT_ROOM.preferences.soundLabel}
@@ -74,6 +59,12 @@ export function RevealSoundToggle() {
           {ACCOUNT_ROOM.preferences.soundHint}
         </span>
       </span>
-    </label>
+      <SoundToggle
+        enabled={enabled}
+        onToggle={() => setEnabled(!enabled)}
+        labelOn={ACCOUNT_ROOM.preferences.soundOn}
+        labelOff={ACCOUNT_ROOM.preferences.soundOff}
+      />
+    </div>
   );
 }
