@@ -239,7 +239,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
             title: 'La Pépite et la distance de pas',
             paragraphs: [
               'Chaque case révélée annonce la distance de pas qui la sépare de la Pépite : |L1 - L2| + |C1 - C2|, soit la différence de lignes plus la différence de colonnes sur la grille 4 × 4.',
-              'La distance tombe à zéro sur la case de la Pépite. Le serveur ne transmet jamais sa position ni le contenu des cases non révélées.',
+              'La distance tombe à zéro sur la case de la Pépite. Le serveur ne transmet jamais sa position ni le contenu des cases non révélées tant que le ticket est en cours.',
             ],
           },
           {

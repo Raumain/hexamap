@@ -90,6 +90,7 @@ export const maskedTicketSchema = t.Object(
     expiresAt: t.Union([t.String(), t.Null()]),
     cells: t.Array(maskedCellSchema),
     treasureFound: t.Boolean(),
+    treasureIndex: t.Union([t.Integer(), t.Null()]),
   },
   { additionalProperties: false },
 );

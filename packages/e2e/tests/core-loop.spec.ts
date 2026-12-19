@@ -46,6 +46,9 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
 
     await expect(page).toHaveURL(/\/tickets\/[0-9a-f-]+$/i);
     await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible();
+    await expect(
+      page.getByRole('complementary', { name: 'Aide pour repérer la Pépite' }),
+    ).toBeVisible();
   });
 
   await test.step('grattage complet', async () => {
@@ -75,6 +78,9 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     // passer exactement la régression qu'on veut interdire — un bordereau qui
     // détruit ses cases au moment où le joueur veut les regarder.
     await expect(page.getByRole('heading', { name: 'Ce bordereau est soldé.' })).toBeVisible();
+    await expect(
+      page.getByText(/(Pépite trouvée en case|Pépite manquée : elle se cachait en case)/),
+    ).toBeVisible();
 
     const board = page.getByRole('group', { name: 'Grille du ticket' });
     await expect(board).toBeVisible();

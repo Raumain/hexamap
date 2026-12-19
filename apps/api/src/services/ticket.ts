@@ -62,6 +62,8 @@ export interface MaskedTicket {
   expiresAt: string | null;
   cells: MaskedCell[];
   treasureFound: boolean;
+  /** Index de la Pépite dans la grille, exposé uniquement au bilan d'un ticket EXHAUSTED. */
+  treasureIndex: number | null;
 }
 
 export type ScratchEffect =
@@ -228,6 +230,10 @@ export function maskTicket(
     }
   }
 
+  // Les cases cachées restent masquées ; la position de la Pépite n'est révélée
+  // que dans le bilan d'un ticket EXHAUSTED (jamais tant qu'il est ACTIVE).
+  const treasurePosition = grid.findIndex((cell) => cell?.kind === 'TREASURE');
+
   return {
     id: row.id,
     status: row.status,
@@ -237,6 +243,7 @@ export function maskTicket(
     expiresAt: row.expires_at ? row.expires_at.toISOString() : null,
     cells,
     treasureFound,
+    treasureIndex: row.status === 'EXHAUSTED' && treasurePosition >= 0 ? treasurePosition : null,
   };
 }
 
@@ -279,7 +286,8 @@ export async function loadMaskedTicket(
   // Anti-triche : `grid` est lue via une requête dédiée, et seuls les indices
   // déjà révélés en sont extraits (pour connaître le `kind` d'un panneau) ; la
   // ligne brute, `grid` et `treasure_index` ne remontent jamais vers le
-  // gestionnaire ni dans la réponse.
+  // gestionnaire ni dans la réponse. La position de la Pépite est dérivée de la
+  // grille, et uniquement pour le bilan d'un ticket EXHAUSTED.
   const gridRow = await exec
     .selectFrom('tickets')
     .select(['grid'])

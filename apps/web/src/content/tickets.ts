@@ -79,7 +79,30 @@ export const TICKET = {
   retry: 'Réessayer',
   soundOn: 'Activer le son du grattoir',
   soundOff: 'Couper le son du grattoir',
+  distanceHelpTitle: 'Repérer la Pépite',
+  distanceHelpBody:
+    'Chaque case révélée indique sa distance à la Pépite : différence de lignes + différence de colonnes. Recoupez plusieurs distances : la seule case compatible avec toutes est la Pépite (0 pas).',
+  distanceHelpAriaLabel: 'Aide pour repérer la Pépite',
+  distanceHelpExampleLabel: 'Exemple : distances autour de la Pépite ; la case 0 est la Pépite.',
+  distanceHelpExampleCaption: 'Exemple : 0 = Pépite',
+  missedTreasureBadge: 'Pépite manquée',
 };
+
+/** Bilan de la Pépite affiché à la fin d'un ticket soldé. */
+export function bilanPepiteLabel(
+  treasureFound: boolean,
+  treasureIndex: number | null,
+): string | null {
+  if (treasureIndex === null) return null;
+  return treasureFound
+    ? `Pépite trouvée en case R${treasureIndex + 1}.`
+    : `Pépite manquée : elle se cachait en case R${treasureIndex + 1}. Recoupez les distances de vos cases révélées pour la repérer au prochain ticket.`;
+}
+
+/** Nom accessible de la case mise en évidence quand la Pépite a été manquée. */
+export function missedTreasureCellLabel(index: number): string {
+  return `Case ${index + 1} : la Pépite se cachait ici.`;
+}
 
 export function scrapesLabel(count: number): string {
   return count === 1 ? '1 grattage restant' : `${count} grattages restants`;
