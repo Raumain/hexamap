@@ -1,14 +1,14 @@
 import { type BrowserContext, expect, test } from '@playwright/test';
 import { createDb, sql } from '../../db/src/index';
-import { MELT_SIZE } from '../../shared/src/melt';
+import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '../../shared/src/melt';
 import { RARITY_LABELS } from '../../shared/src/rarity';
 
 // P1.4 — la fonte des doublons.
 //
 // Le compte principal du banc sert de support : les cartes semées portent le
 // préfixe `E2E-MELT-RARE-` et un `acquired_at` en 2025, antérieur à toute carte
-// du compte. Les dix exemplaires éligibles ajoutés sont ainsi consommés en
-// priorité, et le compteur de la rareté baisse exactement de dix. Le journal
+// du compte. Les exemplaires éligibles ajoutés sont ainsi consommés en priorité,
+// et le compteur de la rareté baisse exactement de MELT_SIZE (cinq). Le journal
 // `duplicate_melt_events` est purgé avant et après pour rendre le banc rejouable.
 
 const REF_PREFIX = 'E2E-MELT-RARE-';
@@ -148,7 +148,7 @@ function meltButtonName(rarity: string): string {
 test.describe.configure({ mode: 'serial' });
 
 test.describe('La fonte des doublons', () => {
-  test('atelier — fondre dix doubles RARE crédite une charge et met la salle à jour', async ({
+  test(`atelier — fondre ${MELT_SIZE} doubles RARE crédite une charge et met la salle à jour`, async ({
     page,
   }) => {
     const userId = await sessionUserId(page.context());
@@ -173,7 +173,7 @@ test.describe('La fonte des doublons', () => {
       const rareRow = section.getByRole('region', { name: rareLabel, exact: true });
       await expect(rareRow).toBeVisible();
       await expect(rareRow).toContainText(eligibleText(rareBefore.eligible, rareBefore.required));
-      await expect(section).toContainText('Aujourd’hui : 0 fontes / 2');
+      await expect(section).toContainText(`Aujourd’hui : 0 fontes / ${MELT_DAILY_CAP_DEFAULT}`);
 
       // Une rareté insuffisante garde son bouton désactivé, et le refus serveur
       // porte bien `MELT_NOT_ENOUGH` sans rien écrire.
@@ -226,13 +226,13 @@ test.describe('La fonte des doublons', () => {
 
       const afterEligible = rareBefore.eligible - MELT_SIZE;
       await expect(rareRow).toContainText(eligibleText(afterEligible, rareBefore.required));
-      await expect(section).toContainText('Aujourd’hui : 1 fonte / 2');
+      await expect(section).toContainText(`Aujourd’hui : 1 fonte / ${MELT_DAILY_CAP_DEFAULT}`);
 
       const after = await meltState(page.request);
       const rareAfter = after.rarities.find((entry) => entry.rarity === SEED_RARITY);
       expect(rareAfter?.eligible).toBe(afterEligible);
       expect(after.usedToday).toBe(1);
-      expect(after.remainingToday).toBe(1);
+      expect(after.remainingToday).toBe(MELT_DAILY_CAP_DEFAULT - 1);
 
       const afterCharges = await charges(page.request);
       expect(afterCharges.bonusCharges).toBe(beforeCharges.bonusCharges + 1);

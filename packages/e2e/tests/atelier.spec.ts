@@ -293,7 +293,7 @@ test.describe("L'Atelier", () => {
       await ready.getByRole('button', { name: /^Confirmer la fusion/ }).click();
 
       await expect(refusal(page)).toContainText(
-        'Il faut 3 exemplaires libres : 2 en vente, 0 en troc.',
+        'Il faut 3 exemplaires libres : il en manque 1 (2 en vente, 0 en troc).',
       );
 
       // Rechargée, la grappe reste listée — elle change de statut, pas de place.

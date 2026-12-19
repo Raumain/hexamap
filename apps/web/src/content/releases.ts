@@ -1,3 +1,5 @@
+import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '@hexamap/shared';
+
 /**
  * Les notes de version du cabinet, versionnées par identifiant stable.
  *
@@ -46,7 +48,7 @@ export const RELEASES: readonly ReleaseNote[] = [
       },
       {
         title: 'Enchères et fonte des doublons',
-        body: 'Mettez une carte aux enchères : votre dernier exemplaire reste protégé et une mise de dernière minute prolonge la fin de l’enchère. À L’Atelier, dix doubles d’une même rareté se fondent en une charge bonus.',
+        body: `Mettez une carte aux enchères : votre dernier exemplaire reste protégé et une mise de dernière minute prolonge la fin de l’enchère. À L’Atelier, ${MELT_SIZE} doubles d’une même rareté se fondent en une charge bonus, au plus ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
       },
       {
         title: 'Le Patrimoine',

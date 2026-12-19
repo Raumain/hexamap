@@ -890,7 +890,10 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
       owner.cookie,
     );
     expect(craftRes.status).toBe(409);
-    expect(((await craftRes.json()) as { code: string }).code).toBe('MONUMENT_NOT_CRAFTABLE');
+    const craftBody = (await craftRes.json()) as { code: string; message: string };
+    expect(craftBody.code).toBe('MONUMENT_NOT_CRAFTABLE');
+    expect(craftBody.message).toContain('monument');
+    expect(craftBody.message).toContain('Région, Département, Commune ou Rue');
 
     for (let index = 0; index < 10; index += 1) {
       await insertMonumentCard(meltPlayer.userId, 'citadelle-besancon');

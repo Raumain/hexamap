@@ -121,12 +121,13 @@ export const RULES_HOME = {
     {
       key: 'fonte',
       title: 'La fonte des doublons',
-      body: `À L’Atelier, ${MELT_SIZE} cartes en double d’une même rareté se transforment en une charge bonus.`,
+      body: `À L’Atelier, ${MELT_SIZE} cartes en double d’une même rareté se fondent en une charge bonus.`,
       points: [
         `Seuls les exemplaires au-delà de votre premier exemplaire de chaque carte sont utilisables : votre première copie est toujours gardée.`,
-        `Les cartes bloquées (en vente, en troc, aux enchères) et les monuments ne sont pas utilisés.`,
+        `Les cartes verrouillées, en vente, en troc, aux enchères, posées dans un tableau ou monuments ne sont pas utilisées.`,
         `L’opération est définitive et limitée à ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
-        `La fusion classique reste disponible : ${CRAFT_THRESHOLD} cartes identiques donnent une carte de rareté supérieure.`,
+        `La fusion classique reste disponible : ${CRAFT_THRESHOLD} exemplaires identiques (même catégorie, même référence, même rareté) donnent une carte du palier supérieur, jusqu’à Légendaire au plus ; Mythique n’est jamais produit.`,
+        `Un refus de fusion indique son motif chiffré : exemplaires libres manquants, copies en vente ou en troc, palier au plafond ou monument non fusionnable.`,
       ],
       to: '/atelier',
       linkLabel: 'Ouvrir L’Atelier',
@@ -241,9 +242,10 @@ export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
   },
   atelier: {
     points: [
-      `Fusion : ${CRAFT_THRESHOLD} cartes identiques donnent une carte de rareté supérieure.`,
-      `Fonte des doublons : ${MELT_SIZE} cartes en double d’une même rareté donnent une charge bonus. Votre premier exemplaire de chaque carte est toujours gardé.`,
-      `Les cartes bloquées (en vente, en troc, aux enchères) et les monuments ne sont pas utilisés. L’opération est définitive, avec ${MELT_DAILY_CAP_DEFAULT} fontes par jour au maximum.`,
+      `Fusion : ${CRAFT_THRESHOLD} exemplaires identiques (même catégorie, même référence, même rareté) donnent une carte du palier supérieur, jusqu’à Légendaire au plus ; Mythique n’est jamais produit.`,
+      `Fonte des doublons : ${MELT_SIZE} cartes en double d’une même rareté donnent une charge bonus, dans la limite de ${MELT_DAILY_CAP_DEFAULT} fontes par jour. Votre premier exemplaire de chaque carte est toujours gardé.`,
+      `Pour la fonte, les cartes verrouillées, en vente, en troc, aux enchères, posées dans un tableau ou monuments ne sont pas utilisées ; l’opération est définitive. Pour la fusion, une copie posée dans un tableau reste libre : elle est consommée et son emplacement est élevé.`,
+      `Un refus de fusion indique son motif chiffré : exemplaires libres manquants, copies en vente ou en troc, palier au plafond ou monument non fusionnable.`,
     ],
   },
   market: {
