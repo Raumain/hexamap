@@ -3,6 +3,7 @@ import * as realShareCard from '@hexamap/api/services/share-card';
 
 type SharedCard = NonNullable<Awaited<ReturnType<typeof realShareCard.loadSharedCard>>>;
 
+const originalLoadSharedCard = realShareCard.loadSharedCard;
 const cacheTestCardId = `cache-test-${crypto.randomUUID()}`;
 const missingCardId = `cache-missing-${crypto.randomUUID()}`;
 
@@ -44,7 +45,7 @@ mock.module('@hexamap/api/services/share-card', () => ({
   ) => {
     if (cardId === cacheTestCardId) return Promise.resolve(stubCard);
     if (cardId === missingCardId) return Promise.resolve(null);
-    return realShareCard.loadSharedCard(database, cardId);
+    return originalLoadSharedCard(database, cardId);
   },
 }));
 
