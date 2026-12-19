@@ -197,6 +197,48 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
       'Ancienne salle de L’Atlas : la redirection mène à la carte de France de votre collection.',
     indexable: false,
   },
+  {
+    path: '/atelier',
+    title: 'L’Atelier — Hexamap',
+    description:
+      'Fusionnez trois exemplaires identiques en une édition supérieure : le barème paie le palier, la fusion paie ce qui a été détruit.',
+    indexable: false,
+  },
+  {
+    path: '/quetes',
+    title: 'Les Quêtes — Hexamap',
+    description:
+      'Vos missions quotidiennes : chaque quête terminée verse sa récompense, et la série récompense la constance.',
+    indexable: false,
+  },
+  {
+    path: '/defis',
+    title: 'Les Défis — Hexamap',
+    description:
+      'Trois questions de géographie sur les communes de France : le défi du jour et les duels entre amis.',
+    indexable: false,
+  },
+  {
+    path: '/cercles',
+    title: 'Les Cercles — Hexamap',
+    description:
+      'Réunissez jusqu’à dix cartographes et franchissez ensemble les paliers hebdomadaires du cercle.',
+    indexable: false,
+  },
+  {
+    path: '/patrimoine',
+    title: 'Le Patrimoine — Hexamap',
+    description:
+      'Réunissez les fragments du Cadastre pour ouvrir des carnets et découvrir les monuments de France.',
+    indexable: false,
+  },
+  {
+    path: '/souhaits',
+    title: 'Mes Souhaits — Hexamap',
+    description:
+      'Listez les cartes que vous cherchez : le Comptoir vous prévient quand l’une d’elles est mise en vente.',
+    indexable: false,
+  },
 
   // Préfixes : les routes à paramètre n'ont pas de clé exacte.
   {
