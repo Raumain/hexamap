@@ -43,8 +43,7 @@ const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
 export const ATELIER = {
   eyebrow: "SALLE X · L'ATELIER",
   title: "L'Atelier",
-  subtitle:
-    'Trois exemplaires identiques fusionnent en une édition supérieure. Le barème paie le palier, la fusion paie ce qui a été détruit.',
+  subtitle: `${CRAFT_THRESHOLD} exemplaires identiques fusionnent en une édition supérieure. Le barème paie le palier, la fusion paie ce qui a été détruit.`,
   loadingSession: SESSION.loading,
   loading: 'Chargement des grappes…',
   errorTitle: 'Impossible de lire vos grappes.',
@@ -195,7 +194,7 @@ export const ATELIER_EMPTY = {
 
 export const ATELIER_MELT = {
   title: 'Fondre les doublons',
-  rule: `${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque référence — se fondent en une charge bonus.`,
+  rule: `${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque référence — se fondent en une charge bonus, dans la limite de ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
   exclusions:
     'Sont ignorées : les cartes verrouillées, posées dans un tableau, en vente, en troc ou aux enchères. Le premier exemplaire libre de chaque référence est protégé.',
   loading: 'Chargement de la fonte des doublons…',
@@ -204,8 +203,7 @@ export const ATELIER_MELT = {
   disabledTitle: 'La fonte des doublons est désactivée.',
   disabledDescription: 'Cette opération n’est pas ouverte pour le moment. Revenez plus tard.',
   capReached: 'Limite du jour atteinte : revenez demain.',
-  confirmNote:
-    'Les 10 exemplaires éligibles les plus anciens seront détruits. Cette action est irréversible.',
+  confirmNote: `Les ${MELT_SIZE} exemplaires éligibles les plus anciens seront détruits. Cette action est irréversible.`,
   confirm: 'Confirmer',
   cancel: 'Annuler',
   melting: 'Fonte en cours…',
@@ -260,6 +258,9 @@ const MELT_ERRORS = {
 } as const;
 
 export function meltErrorText(code: string | null, fallback: string): string {
+  // Le message du serveur porte les chiffres réels (seuil et plafond lus en base) :
+  // il prime sur les libellés statiques, qui ne servent qu'en l'absence de message.
+  if (fallback.trim().length > 0) return fallback;
   if (code !== null && code in MELT_ERRORS) {
     return MELT_ERRORS[code as keyof typeof MELT_ERRORS];
   }

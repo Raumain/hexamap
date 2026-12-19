@@ -238,7 +238,13 @@ describe('L’Atelier — la fusion (API)', () => {
 
     const replay = await craft(player, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
     expect(replay.status).toBe(409);
-    expect(((await replay.json()) as ErrorBody).code).toBe('CRAFT_NOT_ENOUGH');
+    const replayBody = (await replay.json()) as ErrorBody;
+    expect(replayBody.code).toBe('CRAFT_NOT_ENOUGH');
+    expect(replayBody.message).toContain(
+      `il faut ${CRAFT_THRESHOLD} exemplaires libres identiques`,
+    );
+    expect(replayBody.message).toContain('même catégorie, même référence et même rareté');
+    expect(replayBody.message).toContain('0 disponibles');
 
     expect(await groupRows(player.userId, ref, 'RARE')).toHaveLength(0);
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(1);
@@ -252,9 +258,30 @@ describe('L’Atelier — la fusion (API)', () => {
 
     const response = await craft(player, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
     expect(response.status).toBe(409);
-    expect(((await response.json()) as ErrorBody).code).toBe('CRAFT_NOT_ENOUGH');
+    const body = (await response.json()) as ErrorBody;
+    expect(body.code).toBe('CRAFT_NOT_ENOUGH');
+    expect(body.message).toContain(`il faut ${CRAFT_THRESHOLD} exemplaires libres identiques`);
+    expect(body.message).toContain('même catégorie, même référence et même rareté');
+    expect(body.message).toContain('2 disponibles');
     expect(await groupRows(player.userId, ref, 'RARE')).toHaveLength(2);
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(0);
+  });
+
+  it('une rareté différente ne complète pas le seuil : CRAFT_NOT_ENOUGH chiffré', async () => {
+    const player = await signUp('craft-mixed-rarity');
+    const ref = `${prefix}-C-MIX`;
+    await createCard(player.userId, ref, 'RARE');
+    await createCard(player.userId, ref, 'RARE');
+    await createCard(player.userId, ref, 'EPIQUE');
+
+    const response = await craft(player, { category: 'COMMUNE', refCode: ref, rarity: 'RARE' });
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as ErrorBody;
+    expect(body.code).toBe('CRAFT_NOT_ENOUGH');
+    expect(body.message).toContain('même catégorie, même référence et même rareté');
+    expect(body.message).toContain('2 disponibles');
+    expect(await groupRows(player.userId, ref, 'RARE')).toHaveLength(2);
+    expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(1);
   });
 
   it('six copies donnent deux fusions et un reste de zéro', async () => {
@@ -308,7 +335,11 @@ describe('L’Atelier — la fusion (API)', () => {
       rarity: 'LEGENDAIRE',
     });
     expect(legResponse.status).toBe(409);
-    expect(((await legResponse.json()) as ErrorBody).code).toBe('CRAFT_CEILING');
+    const legBody = (await legResponse.json()) as ErrorBody;
+    expect(legBody.code).toBe('CRAFT_CEILING');
+    expect(legBody.message).toBe(
+      'Fusion impossible : Légendaire est le dernier palier produit et Mythique n’est jamais produit par une fusion.',
+    );
 
     const mythResponse = await craft(player, {
       category: 'COMMUNE',
@@ -316,7 +347,11 @@ describe('L’Atelier — la fusion (API)', () => {
       rarity: 'MYTHIQUE',
     });
     expect(mythResponse.status).toBe(409);
-    expect(((await mythResponse.json()) as ErrorBody).code).toBe('CRAFT_CEILING');
+    const mythBody = (await mythResponse.json()) as ErrorBody;
+    expect(mythBody.code).toBe('CRAFT_CEILING');
+    expect(mythBody.message).toBe(
+      'Fusion impossible : Mythique n’est jamais produit par une fusion ; Légendaire est le dernier palier qui peut être produit.',
+    );
 
     expect(await groupRows(player.userId, leg, 'LEGENDAIRE')).toHaveLength(3);
     expect(await groupRows(player.userId, myth, 'MYTHIQUE')).toHaveLength(3);
@@ -366,7 +401,10 @@ describe('L’Atelier — la fusion (API)', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as ErrorBody;
     expect(body.code).toBe('CARD_ENGAGED');
+    expect(body.message).toContain(`Il faut ${CRAFT_THRESHOLD} exemplaires libres`);
+    expect(body.message).toContain('il en manque 1');
     expect(body.message).toContain('2 en vente');
+    expect(body.message).toContain('0 en troc');
 
     expect(await groupRows(player.userId, ref, 'RARE')).toHaveLength(4);
     expect(await groupRows(player.userId, ref, 'EPIQUE')).toHaveLength(0);
@@ -487,6 +525,8 @@ describe('L’Atelier — la fusion (API)', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as ErrorBody;
     expect(body.code).toBe('CARD_ENGAGED');
+    expect(body.message).toContain('il en manque 1');
+    expect(body.message).toContain('0 en vente');
     expect(body.message).toContain('1 en troc');
     expect(await groupRows(proposer.userId, ref, 'RARE')).toHaveLength(3);
   });

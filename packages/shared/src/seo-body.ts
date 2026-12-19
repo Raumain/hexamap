@@ -10,7 +10,9 @@
  * `<h1>` et, pour `/regles` et `/decouverte`, les sections affichées.
  */
 
+import { CRAFT_BONUS_RATIO, CRAFT_THRESHOLD } from './atelier';
 import { FRANCE_COMMUNE_COUNT_LABEL } from './geo';
+import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from './melt';
 import {
   CARD_RARITIES,
   RARITY,
@@ -204,8 +206,8 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'L’Atelier : la fusion des copies',
             paragraphs: [
-              'Trois copies identiques — même catégorie, même lieu, même rareté — sont consommées exactement pour produire une carte du palier supérieur, jusqu’à Légendaire au maximum, jamais Mythique. La fusion est gratuite, instantanée et déterministe ; la carte porte le sceau de fusion.',
-              'Son score vaut le score d’édition du palier visé augmenté de 60 % de la moyenne des trois scores consommés. Une copie engagée dans un tableau peut être fusionnée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine close étant réglée au préalable.',
+              `${CRAFT_THRESHOLD} copies identiques — même catégorie, même lieu, même rareté — sont consommées exactement pour produire une carte du palier supérieur, jusqu’à Légendaire au maximum, jamais Mythique. La fusion est gratuite, instantanée et déterministe ; la carte porte le sceau de fusion.`,
+              `Son score vaut le score d’édition du palier visé augmenté de ${Math.round(CRAFT_BONUS_RATIO * 100)} % de la moyenne des ${CRAFT_THRESHOLD} scores consommés. Une copie engagée dans un tableau peut être fusionnée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine close étant réglée au préalable.`,
             ],
           },
           {
@@ -296,9 +298,11 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'L’Atelier : la fusion des copies',
             paragraphs: [
-              'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fusionne que jusqu’à Légendaire : Légendaire et Mythique ne se fusionnent pas, et Mythique n’est jamais produit.',
-              'La fusion est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
+              `${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fusionne que jusqu’à Légendaire : Légendaire et Mythique ne se fusionnent pas, et Mythique n’est jamais produit.`,
+              `La fusion est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de ${Math.round(CRAFT_BONUS_RATIO * 100)} % de la moyenne des ${CRAFT_THRESHOLD} scores consommés.`,
               'Seules les copies en vente ou engagées dans un troc sont écartées. Une copie posée dans un tableau est consommée et élevée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine déjà close étant réglée au préalable.',
+              'Un refus de fusion indique toujours son motif chiffré : nombre d’exemplaires libres manquants, copies retenues en vente ou en troc, palier au plafond ou monument non fusionnable.',
+              `La fonte des doublons est distincte de la fusion : ${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque carte — sont détruits pour une charge bonus, dans la limite de ${MELT_DAILY_CAP_DEFAULT} fontes par jour. Ne sont pas utilisées pour la fonte : les cartes verrouillées, posées dans un tableau, en vente, en troc ou aux enchères, ainsi que les monuments.`,
             ],
           },
           {
