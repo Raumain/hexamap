@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test';
-import { SEO_PAGES, seoPageForPath, sitemapPaths } from '@hexamap/shared';
+import {
+  playerShowcaseMeta,
+  playerUnavailableMeta,
+  SEO_PAGES,
+  seoPageForPath,
+  sitemapPaths,
+} from '@hexamap/shared';
 
 // I-005 — la table des métadonnées partagée (`packages/shared/src/seo-meta.ts`).
 // Module pur : aucune base, aucun `process.env`. Elle verrouille la forme des
@@ -39,11 +45,31 @@ describe('I-005 — la table SEO partagée', () => {
     expect(new Set(descriptions).size).toBe(descriptions.length);
   });
 
-  it('une vitrine rend un descripteur générique et indexable', () => {
+  it('une vitrine non résolue rend un descripteur générique et non indexable', () => {
     const page = seoPageForPath('/players/abc123');
     expect(page).not.toBeNull();
-    expect(page?.indexable).toBe(true);
+    expect(page?.indexable).toBe(false);
     expect(page?.path).toBe('/players/:id');
+  });
+
+  it('une vitrine publique nomme le joueur et reste indexable', () => {
+    const page = playerShowcaseMeta('Camille');
+    expect(page.path).toBe('/players/:id');
+    expect(page.indexable).toBe(true);
+    expect(page.title).toBe('La collection de Camille — Hexamap');
+    expect(page.title).toContain('Camille');
+    expect(page.title.length).toBeLessThanOrEqual(60);
+    expect(page.description).toContain('Camille');
+    expect(page.description.length).toBeGreaterThanOrEqual(50);
+    expect(page.description.length).toBeLessThanOrEqual(160);
+  });
+
+  it('une vitrine indisponible ne s’indexe jamais', () => {
+    const page = playerUnavailableMeta();
+    expect(page.path).toBe('/players/:id');
+    expect(page.indexable).toBe(false);
+    expect(page.title).toBe('La Vitrine — Hexamap');
+    expect(page.description.trim().length).toBeGreaterThan(0);
   });
 
   it('un chemin inconnu ne rend aucun descripteur', () => {

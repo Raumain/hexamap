@@ -5,7 +5,9 @@ import { createApp } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
 import {
   injectSeoBody,
+  invalidatePlayerSeoCache,
   resetSeoBodyCache,
+  resolvePlayerSeoPage,
   resolveSeoBody,
   setGeoSeoSource,
 } from '@hexamap/api/lib/seo-body';
@@ -16,6 +18,7 @@ import {
   FRANCE_COMMUNE_COUNT_LABEL,
   GEO_STATS_TITLE,
   geoStatsSentence,
+  playerShowcaseSeoBody,
   RARITY,
   RARITY_LABELS,
   RARITY_WEIGHTS,
@@ -801,5 +804,251 @@ describe('SEO — statistiques de découverte des pages géographiques', () => {
       restore();
       resetSeoBodyCache();
     }
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * Phase C28 — les vitrines joueurs ouvertes aux anonymes.
+ *
+ * Le modèle pur est éprouvé sans base ; l'intégration sème son propre compte
+ * (pseudo unique, bio piégée), sert `/players/<id>` via le repli SPA et vérifie
+ * le `<head>` comme le corps prérendu. Seules nos lignes sont retirées.
+ * ------------------------------------------------------------------------- */
+
+const NUMBER_FORMAT = new Intl.NumberFormat('fr-FR');
+
+describe('SEO — vitrines joueurs (phase C28)', () => {
+  const prefix = crypto.randomUUID().slice(0, 8);
+  const showcaseId = `${prefix}-showcase`;
+  const showcasePseudo = `C28${prefix}`;
+  const showcaseBio = 'Bio <script>alert("x")</script> & <b>gras</b>';
+  const showcaseIds = [showcaseId];
+
+  beforeAll(async () => {
+    const now = new Date();
+    await db
+      .insertInto('user')
+      .values({
+        id: showcaseId,
+        name: showcasePseudo,
+        email: `${showcaseId}@hexamap.test`,
+        emailVerified: false,
+        image: null,
+        createdAt: now,
+        updatedAt: now,
+        pseudo: showcasePseudo,
+        currency: null,
+      })
+      .execute();
+    await db
+      .insertInto('user_profiles')
+      .values({ user_id: showcaseId, bio: showcaseBio, profile_public: true })
+      .execute();
+    await db
+      .insertInto('user_cards')
+      .values([
+        {
+          user_id: showcaseId,
+          category: 'REGION',
+          ref_code: `${prefix}-R`,
+          rarity: 'RARE',
+          score: 750,
+        },
+        {
+          user_id: showcaseId,
+          category: 'DEPARTEMENT',
+          ref_code: `${prefix}-D`,
+          rarity: 'EPIQUE',
+          score: 1_250,
+        },
+      ])
+      .execute();
+    resetSeoBodyCache();
+  });
+
+  afterAll(async () => {
+    await db.deleteFrom('user_cards').where('user_id', 'in', showcaseIds).execute();
+    await db.deleteFrom('user_profiles').where('user_id', 'in', showcaseIds).execute();
+    await db.deleteFrom('user').where('id', 'in', showcaseIds).execute();
+    resetSeoBodyCache();
+  });
+
+  it('compose le corps d’une vitrine en échappant les champs utilisateur', () => {
+    const model = playerShowcaseSeoBody({
+      displayName: 'Camille <test>',
+      bio: 'Bio <script>alert("x")</script> & <b>gras</b>',
+      memberSince: '2026-01-15T00:00:00.000Z',
+      cardsOwned: 1_234,
+      completeness: [
+        { category: 'REGION', owned: 2, total: 18 },
+        { category: 'DEPARTEMENT', owned: 101, total: 101 },
+        { category: 'COMMUNE', owned: 0, total: 300 },
+        { category: 'RUE', owned: 0, total: 400 },
+      ],
+      openListings: 2,
+      friendCount: 3,
+      bestTableau: {
+        name: 'Tour de France <b>',
+        score: 12_345,
+        multiplier: 2.5,
+        links: 2,
+        slots: [
+          { category: 'REGION', rarity: 'MYTHIQUE', nom: 'Bretagne', score: 3_500 },
+          null,
+          { category: 'COMMUNE', rarity: 'RARE', nom: 'Lyon <x>', score: 900 },
+          null,
+        ],
+      },
+      achievements: ['PREMIER_TICKET'],
+      badges: [{ key: 'OR', label: 'S12 2027' }],
+    });
+    const rendered = renderSeoBody(model);
+
+    expect(model.h1).toBe('Camille <test>');
+    expect(model.chapeau).toBe('Bio <script>alert("x")</script> & <b>gras</b>');
+    expect(rendered).toContain('<h1>Camille &lt;test&gt;</h1>');
+    expect(rendered).toContain(
+      'Bio &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;gras&lt;/b&gt;',
+    );
+    expect(rendered).not.toContain('<script>');
+    expect(rendered).not.toContain('<b>gras');
+    expect(rendered).toContain(`Cartes possédées : ${NUMBER_FORMAT.format(1_234)}`);
+    expect(rendered).toContain('Région : 2 / 18');
+    expect(rendered).toContain('Département : 101 / 101');
+    expect(rendered).toContain('Annonces ouvertes : 2');
+    expect(rendered).toContain('Amis : 3');
+    expect(rendered).toContain(
+      `Tour de France &lt;b&gt; — ${NUMBER_FORMAT.format(12_345)} pts · ×2,5`,
+    );
+    expect(rendered).toContain('2 liens d’alignement');
+    expect(rendered).toContain('Région : Bretagne · Mythique');
+    expect(rendered).toContain('Département : Emplacement vide');
+    expect(rendered).toContain('Commune : Lyon &lt;x&gt; · Rare');
+    expect(rendered).toContain('Rue : Emplacement vide');
+    expect(rendered).toContain('Médailles');
+    expect(rendered).toContain('PREMIER_TICKET');
+    expect(rendered).toContain('Badges de concours');
+    expect(rendered).toContain('Or · S12 2027');
+    expect(rendered).toContain('href="/regions"');
+  });
+
+  it('replie sans bio et sans tableau sur les phrases publiques', () => {
+    const model = playerShowcaseSeoBody({
+      displayName: 'Camille',
+      bio: '   ',
+      cardsOwned: 0,
+      completeness: [
+        { category: 'REGION', owned: 0, total: 18 },
+        { category: 'DEPARTEMENT', owned: 0, total: 101 },
+        { category: 'COMMUNE', owned: 0, total: 300 },
+        { category: 'RUE', owned: 0, total: 400 },
+      ],
+      openListings: 0,
+      friendCount: 0,
+      bestTableau: null,
+    });
+    const rendered = renderSeoBody(model);
+
+    expect(model.chapeau).toBe('La vitrine publique de Camille sur Hexamap.');
+    expect(rendered).toContain('Aucun tableau composé.');
+    expect(rendered).not.toContain('Médailles');
+    expect(rendered).not.toContain('Badges de concours');
+  });
+
+  it('sert la vitrine publique avec titre, head personnalisé et corps échappé', async () => {
+    const response = await request(`/players/${showcaseId}`);
+    expect(response.status).toBe(200);
+    const body = await readBody(response);
+
+    expect(body).toContain(`<title>La collection de ${showcasePseudo} — Hexamap</title>`);
+    expect(body).toContain('<meta name="robots" content="index, follow">');
+    expect(body).toContain(
+      `<link rel="canonical" href="${env.PUBLIC_ORIGIN}/players/${showcaseId}">`,
+    );
+    expect(body).toContain(
+      `<meta property="og:title" content="La collection de ${showcasePseudo} — Hexamap">`,
+    );
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).toContain(`<h1>${showcasePseudo}</h1>`);
+    expect(body).toContain(
+      'Bio &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &lt;b&gt;gras&lt;/b&gt;',
+    );
+    expect(body).not.toContain('<script>alert("x")');
+    expect(body).not.toContain('<b>gras</b>');
+    expect(body).toContain('Cartes possédées : 2');
+    expect(body).toContain('Région : 1 / 18');
+    expect(body).toContain('Département : 1 / 101');
+    expect(body).toContain('Annonces ouvertes : 0');
+    expect(body).toContain('Amis : 0');
+    expect(body).toContain('Aucun tableau composé.');
+    expect(h1Count(body)).toBe(1);
+  });
+
+  it('sert GET /api/v1/players/:id sans cookie pour une vitrine publique', async () => {
+    const response = await request(`/api/v1/players/${showcaseId}`);
+    expect(response.status).toBe(200);
+    const payload = (await response.json()) as { player: { id: string; pseudo: string } };
+    expect(payload.player.id).toBe(showcaseId);
+    expect(payload.player.pseudo).toBe(showcasePseudo);
+  });
+
+  it('sert une vitrine privée en noindex, sans canonique ni corps, sans fuite', async () => {
+    await db
+      .updateTable('user_profiles')
+      .set({ profile_public: false })
+      .where('user_id', '=', showcaseId)
+      .execute();
+    invalidatePlayerSeoCache();
+    resetSeoBodyCache();
+
+    try {
+      const response = await request(`/players/${showcaseId}`);
+      expect(response.status).toBe(200);
+      const body = await readBody(response);
+
+      expect(body).toContain('<title>La Vitrine — Hexamap</title>');
+      expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+      expect(body).not.toContain('<link rel="canonical"');
+      expect(body).not.toContain('<main data-seo-body>');
+      expect(body).not.toContain(showcasePseudo);
+      expect(body).not.toContain('Bio &lt;script');
+      expect(body).not.toContain('alert(&quot;x&quot;)');
+    } finally {
+      await db
+        .updateTable('user_profiles')
+        .set({ profile_public: true })
+        .where('user_id', '=', showcaseId)
+        .execute();
+      invalidatePlayerSeoCache();
+      resetSeoBodyCache();
+    }
+  });
+
+  it('sert un compte inconnu en noindex, sans canonique ni corps', async () => {
+    resetSeoBodyCache();
+    const response = await request(`/players/inconnu-${prefix}`);
+    expect(response.status).toBe(200);
+    const body = await readBody(response);
+
+    expect(body).toContain('<title>La Vitrine — Hexamap</title>');
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('<link rel="canonical"');
+    expect(body).not.toContain('<main data-seo-body>');
+  });
+
+  it('sert /players et un chemin invalide en noindex, et laisse les autres au partage', async () => {
+    for (const path of ['/players', '/players/a/b']) {
+      const response = await request(path);
+      expect(response.status, path).toBe(200);
+      const body = await readBody(response);
+      expect(body, path).toContain('<meta name="robots" content="noindex, nofollow">');
+      expect(body, path).not.toContain('<link rel="canonical"');
+      expect(body, path).not.toContain('<main data-seo-body>');
+    }
+
+    expect(await resolvePlayerSeoPage('/')).toBeNull();
+    expect(await resolvePlayerSeoPage('/regions')).toBeNull();
+    expect((await resolvePlayerSeoPage('/players'))?.indexable).toBe(false);
+    expect((await resolvePlayerSeoPage('/players/a/b'))?.indexable).toBe(false);
   });
 });

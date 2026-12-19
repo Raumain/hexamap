@@ -83,9 +83,10 @@ export function noindexHead(input: {
 
 /**
  * Le descripteur d'un chemin, lu dans la table partagée. `null` pour
- * `/players/*` : la vitrine nomme le joueur, donc elle est la seule à pouvoir
- * écrire son titre une fois le profil chargé. Un chemin inconnu porte
- * `noindex` — une page introuvable ne s'indexe pas.
+ * `/players/*` : la vitrine nomme le joueur via `playerShowcaseMeta` (partagé
+ * avec le prérendu serveur), donc elle écrit son titre une fois le profil
+ * chargé. Un chemin inconnu porte `noindex` — une page introuvable ne s'indexe
+ * pas.
  */
 export function seoForPath(pathname: string, origin: string): SeoDescriptor | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {

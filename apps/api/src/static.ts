@@ -11,7 +11,7 @@ import {
 } from './lib/compression';
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
 import { applySecurityHeaders, securityHeaders } from './lib/security-headers';
-import { injectSeoBody, resolveSeoBody } from './lib/seo-body';
+import { injectSeoBody, resolvePlayerSeoPage, resolveSeoBody } from './lib/seo-body';
 import { injectSeoHead } from './lib/seo-html';
 import { geoSeoPage } from './services/geo-seo';
 
@@ -283,15 +283,16 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   // Graph et JSON-LD sont injectés depuis la table SEO partagée. Le fichier
   // statique reste le repli de marque du build, mais ce n'est pas lui qui part.
   const pathname = args.isRoot ? '/' : `/${args.relative}`;
-  // Une page géographique porte un titre qui vient de la base : il est résolu
-  // avant l'injection, avec un index de dix minutes. Ailleurs, la table
-  // partagée décide — `undefined` la laisse faire.
+  // Une page géographique ou une vitrine publique porte un titre qui vient de
+  // la base : il est résolu avant l'injection, avec un cache de dix minutes.
+  // Ailleurs, la table partagée décide — `undefined` la laisse faire.
   const geoPage = await geoSeoPage(pathname);
+  const playerPage = geoPage === null ? await resolvePlayerSeoPage(pathname) : null;
   const headHtml = injectSeoHead(await indexFile.text(), pathname, {
     origin: env.PUBLIC_ORIGIN,
     googleVerification: env.GOOGLE_SITE_VERIFICATION,
     bingVerification: env.BING_SITE_VERIFICATION,
-    page: geoPage ?? undefined,
+    page: geoPage ?? playerPage ?? undefined,
   });
   // Le corps des pages publiques se compose ici, comme l'en-tête. React monte
   // par `createRoot` et l'efface : c'est un prérendu, pas une hydratation.

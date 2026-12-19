@@ -1,12 +1,12 @@
+import { playerShowcaseMeta } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useSeoHead } from '../components/seo-head';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { ProfileTitle } from '../components/ui/profile-title';
-import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   BADGE_METAL_ORDER,
   badgeMetalLabel,
@@ -19,8 +19,7 @@ import {
   playerProfileErrorMessage,
   playerProfileQueryOptions,
 } from '../lib/player-profile';
-import { BRAND_DESCRIPTION, currentOrigin, noindexHead, publicHead } from '../lib/seo';
-import { useSessionState } from '../lib/session';
+import { currentOrigin, noindexHead, publicHead } from '../lib/seo';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const multiplierFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
@@ -39,24 +38,6 @@ export const Route = createFileRoute('/players/$playerId')({
 
 function PlayerProfilePage() {
   const { playerId } = Route.useParams();
-  const session = useSessionState();
-
-  if (session.status === 'loading') {
-    return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
-        {PLAYER_PROFILE.loadingSession}
-      </p>
-    );
-  }
-
-  if (session.status === 'unavailable') {
-    return <SessionUnavailable onRetry={session.retry} />;
-  }
-
-  if (session.status === 'anonymous') {
-    return <Navigate to="/login" />;
-  }
-
   return <PlayerProfileView playerId={playerId} />;
 }
 
@@ -69,22 +50,24 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
   // l'adresse électronique, le solde, les cartes verrouillées ou une vitrine
   // privée — le titre n'en porte donc aucun.
   const pseudo = profileQuery.data?.pseudo ?? null;
-  // Une vitrine chargée est publique : canonique **auto-référente absolue** et
-  // `index, follow`. Une vitrine introuvable ou privée répond `404` côté API
-  // (§2.9) : le document ne s'indexe pas et ne désigne aucune originale, dans
-  // le même vocabulaire que `RouteSeoHead` pour un chemin inconnu.
+  // Le titre et la description viennent du helper partagé avec le prérendu
+  // serveur (`playerShowcaseMeta`) : les deux documents ne divergent jamais.
+  // Pendant le chargement, `null` laisse intact le `<head>` déjà prérendu ;
+  // une vitrine introuvable ou privée répond `404` côté API (§2.9) : le
+  // document ne s'indexe pas et ne désigne aucune originale, dans le même
+  // vocabulaire que `RouteSeoHead` pour un chemin inconnu.
+  const showcaseMeta = pseudo === null ? null : playerShowcaseMeta(pseudo);
   useSeoHead(
     profileQuery.isError
       ? noindexHead({ title: 'La Vitrine — Hexamap' })
-      : publicHead({
-          title: pseudo === null ? 'La Vitrine — Hexamap' : `La collection de ${pseudo} — Hexamap`,
-          description:
-            pseudo === null
-              ? BRAND_DESCRIPTION
-              : `La collection de ${pseudo} sur Hexamap : cartes, tableaux et médailles.`,
-          path: `/players/${playerId}`,
-          origin: currentOrigin(),
-        }),
+      : showcaseMeta === null
+        ? null
+        : publicHead({
+            title: showcaseMeta.title,
+            description: showcaseMeta.description,
+            path: `/players/${playerId}`,
+            origin: currentOrigin(),
+          }),
   );
 
   if (profileQuery.isPending) {
