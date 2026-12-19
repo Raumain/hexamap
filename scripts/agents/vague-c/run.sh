@@ -929,6 +929,23 @@ integrate_layer() {
     return 1
   fi
 
+  # Stabilise la mesure perf/atlas-load : la suite complète génère beaucoup de tuples
+  # morts et déclenche l'autovacuum pendant la mesure sur la base de test partagée.
+  # On prépare le schéma puis on coupe l'autovacuum uniquement sur les tables de la
+  # base de test de la couche (base jetable), le temps de la gate.
+  log "préparation de la base de test $db_name (autovacuum suspendu pour la mesure perf)"
+  if ( cd "$wt" && dc --profile tools run --rm -T \
+        -e "DATABASE_URL=$(db_url "$db_name")" \
+        dev bun run --cwd packages/db db:prepare ) >>"$logfile" 2>&1; then
+    if ! dc exec -T db psql -U "$PG_USER" -d "$db_name" -v ON_ERROR_STOP=1 -c \
+        "DO \$\$ DECLARE r record; BEGIN FOR r IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP EXECUTE format('ALTER TABLE public.%I SET (autovacuum_enabled = false)', r.tablename); END LOOP; END \$\$;" \
+        >>"$logfile" 2>&1; then
+      warn "impossible de suspendre l'autovacuum sur $db_name (la mesure perf peut être bruitée)"
+    fi
+  else
+    warn "db:prepare préalable a échoué sur $db_name (la gate retentera)"
+  fi
+
   log "gate complète sur $branch (base de test $db_name)"
   if ! ( cd "$wt" && dc --profile tools run --rm -T \
         -e GATE_SEMGREP_DONE=1 \
