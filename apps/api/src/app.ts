@@ -8,7 +8,17 @@ import { auth } from './auth';
 import { db } from './db';
 import { env } from './env';
 import { compressionPlugin } from './lib/compression-plugin';
+import {
+  DEFAULT_MAX_ENTRIES,
+  parseTrustedProxies,
+  RATE_LIMIT_BUDGETS,
+  RATE_LIMIT_WINDOW_MS,
+  type RateLimitOptions,
+  scaleBudgets,
+  TEST_RATE_LIMIT_MULTIPLIER,
+} from './lib/rate-limit';
 import { authPlugin } from './middleware/auth';
+import { rateLimitPlugin } from './middleware/rate-limit';
 import { accountRoutes } from './routes/account';
 import { achievementRoutes } from './routes/achievements';
 import { atelierRoutes } from './routes/atelier';
@@ -156,6 +166,28 @@ export interface CreateAppOptions {
   compressionMinBytes?: number;
   // Prestataire de paiement injectable ; Stripe en production, faux en tests.
   paymentProvider?: PaymentProvider;
+  // Réglages du limiteur `/api/v1` injectables pour les spécifications.
+  rateLimit?: RateLimitOptions;
+}
+
+/**
+ * Résout les budgets et proxies du limiteur. En `NODE_ENV=test`, les budgets
+ * par défaut sont multipliés (les budgets injectés ne le sont jamais) ; hors
+ * production, les appels in-process sans socket sont élargis pour ne pas
+ * épuiser le quota partagé des spécifications `app.handle`.
+ */
+function resolveRateLimitConfig(option: RateLimitOptions | undefined) {
+  const budgetsExplicit = option?.budgets !== undefined;
+  const merged = { ...RATE_LIMIT_BUDGETS, ...(option?.budgets ?? {}) };
+  const testFactor = env.NODE_ENV === 'test' ? TEST_RATE_LIMIT_MULTIPLIER : 1;
+  const budgets = budgetsExplicit ? merged : scaleBudgets(merged, testFactor);
+  return {
+    windowMs: option?.windowMs ?? RATE_LIMIT_WINDOW_MS,
+    budgets,
+    trustedProxies: parseTrustedProxies(option?.trustedProxies ?? env.TRUSTED_PROXIES),
+    maxEntries: option?.maxEntries ?? DEFAULT_MAX_ENTRIES,
+    multiplyInProcess: !budgetsExplicit && env.NODE_ENV !== 'production' && env.NODE_ENV !== 'test',
+  };
 }
 
 const isApiPath = (url: string): boolean => new URL(url).pathname.startsWith('/api/');
@@ -186,6 +218,7 @@ function withNoIndexApi(pathHandler: (request: Request) => Promise<Response>) {
 export function createApp(options: CreateAppOptions = {}) {
   const provider = options.paymentProvider ?? stripePaymentProvider;
   const authHandler = withNoIndexApi(auth.handler);
+  const rateLimitConfig = resolveRateLimitConfig(options.rateLimit);
   const base = new Elysia()
     // Route inconnue : réponse JSON stable, y compris quand le plugin web n'est
     // pas monté (développement). Les autres codes d'erreur restent intacts.
@@ -221,6 +254,9 @@ export function createApp(options: CreateAppOptions = {}) {
     // Compression des réponses JSON : montée avant les modules pour couvrir les
     // routes de santé, le 404 JSON et les plugins montés ensuite.
     .use(compressionPlugin({ minBytes: options.compressionMinBytes }))
+    // Limiteur `/api/v1` monté après CORS (les en-têtes CORS restent posés sur
+    // les 429) et avant les routes pour couvrir public, protégé et santé.
+    .use(rateLimitPlugin(rateLimitConfig))
     .use(openapi({ path: '/api/docs' }))
     .get('/api/v1/health', () => ({ status: 'ok', service: 'hexamap-api' }))
     .get('/api/v1/health/db', async ({ set }) => {
