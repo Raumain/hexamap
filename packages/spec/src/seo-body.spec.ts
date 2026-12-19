@@ -18,6 +18,8 @@ import {
   FRANCE_COMMUNE_COUNT_LABEL,
   GEO_STATS_TITLE,
   geoStatsSentence,
+  palmaresArchiveSeoBody,
+  palmaresArchivesIndexSeoBody,
   playerShowcaseSeoBody,
   RARITY,
   RARITY_LABELS,
@@ -549,13 +551,15 @@ describe('SEO — pages géographiques (phase 2)', () => {
     }
   });
 
-  it('ne rend aucun corps et ne répond pas 500 sur un code absent ou mal formé', async () => {
-    for (const path of ['/departements/99', '/regions/abc', '/regions/999']) {
+  it('répond 404 en noindex, sans corps ni canonique, sur un code absent ou mal formé', async () => {
+    for (const path of ['/departements/99', '/regions/abc', '/regions/999', '/regions/ZZ']) {
       const response = await request(path);
 
-      expect(response.status, path).toBe(200);
+      expect(response.status, path).toBe(404);
       const body = await response.text();
       expect(body, path).toContain('<div id="root"></div>');
+      expect(body, path).toContain('<meta name="robots" content="noindex, nofollow">');
+      expect(body, path).not.toContain('rel="canonical"');
       expect(body, path).not.toContain('<main data-seo-body>');
     }
   });
@@ -1050,5 +1054,127 @@ describe('SEO — vitrines joueurs (phase C28)', () => {
     expect(await resolvePlayerSeoPage('/regions')).toBeNull();
     expect((await resolvePlayerSeoPage('/players'))?.indexable).toBe(false);
     expect((await resolvePlayerSeoPage('/players/a/b'))?.indexable).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------------- *
+ * Phase C29 — les archives du Palmarès prérendues et validées.
+ *
+ * Le modèle pur est éprouvé sans base ; l'intégration sème une semaine réglée
+ * et vérifie l'index, le podium, l'absence de période et un libellé mal formé.
+ * ------------------------------------------------------------------------- */
+
+describe('SEO — archives du Palmarès (phase C29)', () => {
+  const WEEK_LABEL = '2996-W49';
+  const WEEK_UNSET = '2996-W48';
+  const WEEK_PATH = `/archives/palmares/${WEEK_LABEL}`;
+
+  beforeAll(async () => {
+    await db
+      .insertInto('palmares_settlements')
+      .values({
+        period_kind: 'WEEK',
+        period_label: WEEK_LABEL,
+        winners: [
+          { rank: 1, userId: 'absent-c29-or', score: 4_321 },
+          { rank: 2, userId: 'absent-c29-argent', score: 2_100 },
+        ],
+      })
+      .execute();
+  });
+
+  afterAll(async () => {
+    await db
+      .deleteFrom('palmares_settlements')
+      .where('period_label', 'in', [WEEK_LABEL, WEEK_UNSET])
+      .execute();
+  });
+
+  it('compose l’index des archives avec la liste et les liens des semaines', () => {
+    const rendered = renderSeoBody(
+      palmaresArchivesIndexSeoBody([{ label: WEEK_LABEL, settledAt: '2026-12-07T00:00:00.000Z' }]),
+    );
+
+    expect(rendered).toContain('<h1>Les archives du Palmarès</h1>');
+    expect(rendered).toContain(`href="${WEEK_PATH}"`);
+    expect(rendered).toContain('Semaine 49 de 2996');
+    expect(rendered).toContain('href="/palmares"');
+  });
+
+  it('compose le podium d’une archive avec rangs, scores, cartes et liens', () => {
+    const rendered = renderSeoBody(
+      palmaresArchiveSeoBody({
+        kind: 'WEEK',
+        label: WEEK_LABEL,
+        settledAt: '2026-12-07T00:00:00.000Z',
+        winners: [
+          {
+            rank: 1,
+            score: 4_321,
+            player: { pseudo: 'Camille' },
+            cards: [{ nom: 'Lyon', rarity: 'MYTHIQUE' }],
+          },
+        ],
+      }),
+    );
+
+    expect(rendered).toContain('<h1>Le Palmarès — semaine 49 de 2996</h1>');
+    expect(rendered).toContain('Camille');
+    expect(rendered).toContain(NUMBER_FORMAT.format(4_321));
+    expect(rendered).toContain('Lyon (Mythique)');
+    expect(rendered).toContain('href="/archives/palmares"');
+    expect(rendered).toContain('href="/palmares"');
+  });
+
+  it('sert /archives/palmares avec un corps <main> prérendu et la semaine listée', async () => {
+    const response = await request('/archives/palmares');
+    expect(response.status).toBe(200);
+    const body = await response.text();
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).toContain('<h1>Les archives du Palmarès</h1>');
+    expect(body).toContain(`href="${WEEK_PATH}"`);
+    expect(body).toContain('<meta name="robots" content="index, follow">');
+    expect(body).toContain(`<link rel="canonical" href="${env.PUBLIC_ORIGIN}/archives/palmares">`);
+    expect(h1Count(body)).toBe(1);
+  });
+
+  it('sert une semaine valide avec son podium prérendu, son titre et sa canonique', async () => {
+    const response = await request(WEEK_PATH);
+    expect(response.status).toBe(200);
+    const body = await response.text();
+
+    expect(body).toContain('<main data-seo-body>');
+    expect(body).toContain('<h1>Le Palmarès — semaine 49 de 2996</h1>');
+    expect(body).toContain(`#1 Joueur — ${NUMBER_FORMAT.format(4_321)} pts`);
+    expect(body).toContain(`#2 Joueur — ${NUMBER_FORMAT.format(2_100)} pts`);
+    expect(body).toContain('Réglée le');
+    expect(body).toContain('href="/archives/palmares"');
+    expect(body).toContain('<meta name="robots" content="index, follow">');
+    expect(body).toContain(`<link rel="canonical" href="${env.PUBLIC_ORIGIN}${WEEK_PATH}">`);
+    expect(h1Count(body)).toBe(1);
+  });
+
+  it('répond 404 en noindex pour une semaine valide mais non réglée', async () => {
+    const response = await request(`/archives/palmares/${WEEK_UNSET}`);
+    expect(response.status).toBe(404);
+    const body = await response.text();
+
+    expect(body).toContain('id="root"');
+    expect(body).toContain('<title>Archive introuvable — Hexamap</title>');
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).not.toContain('<main data-seo-body>');
+  });
+
+  it('répond 404 en noindex pour un libellé d’archive mal formé', async () => {
+    const response = await request('/archives/palmares/2996-W54');
+    expect(response.status).toBe(404);
+    const body = await response.text();
+
+    expect(body).toContain('<title>Archive introuvable — Hexamap</title>');
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).not.toContain('<main data-seo-body>');
   });
 });

@@ -1,12 +1,14 @@
 /**
  * Métadonnées SEO — l'unique propriétaire de la table des pages.
  *
- * Module **pur** : aucun import, aucun `process.env`, aucun accès réseau (même
- * modèle que `packs.ts`). Le web (`apps/web/src/lib/seo.ts`) et l'API
+ * Module **pur** : aucune entrée-sortie — ni base, ni réseau, ni `process.env`
+ * (même modèle que `packs.ts`). Le web (`apps/web/src/lib/seo.ts`) et l'API
  * (`apps/api/src/routes/seo.ts`, par `sitemapPaths`) le consomment, et le banc
  * de spécifications le lit sans base. Aucune URL absolue n'y est écrite : une
  * origine se concatène au rendu, jamais ici.
  */
+
+import { PALMARES_ARCHIVES_PATH, palmaresArchiveKind } from './palmares-archive';
 
 export const SITE_NAME = 'Hexamap';
 
@@ -257,18 +259,30 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
 
 /**
  * Le descripteur générique d'une archive. Le titre exact (« semaine 49 de 2026 »)
- * est posé par le web une fois la période connue ; l'API sert un titre de repli
- * indexable et la canonique du chemin. Le chemin est écrit ici en clair pour que
- * ce module reste sans import : `palmares-archive.spec.ts` vérifie qu'il ne
- * diverge pas de `PALMARES_ARCHIVES_PATH`.
+ * est dérivé du libellé par `seo-html.ts` ; cette entrée ne sert que lorsque la
+ * forme du libellé est valide, l'existence de la période étant vérifiée par
+ * l'API (`services/palmares-archive.ts`) avant de servir la page.
  */
 const PALMARES_ARCHIVE_PAGE: SeoPageMeta = {
-  path: '/archives/palmares/:label',
+  path: `${PALMARES_ARCHIVES_PATH}/:label`,
   title: 'Le Palmarès — archives',
   description:
     'Le podium d’une semaine close : les meilleurs tableaux, leur score et leurs quatre lieux.',
   indexable: true,
 };
+
+/**
+ * Le descripteur d'une archive absente, mal formée ou indisponible. Aucune
+ * indexation et aucune canonique : la page ne désigne aucune période réglée.
+ */
+export function palmaresArchiveUnavailableMeta(): SeoPageMeta {
+  return {
+    path: `${PALMARES_ARCHIVES_PATH}/:label`,
+    title: 'Archive introuvable — Hexamap',
+    description: 'Cette période du Palmarès n’a pas été réglée.',
+    indexable: false,
+  };
+}
 
 /**
  * Les descripteurs génériques des pages géographiques. L'API les remplace par le
@@ -281,7 +295,7 @@ const REGION_PAGE: SeoPageMeta = {
   title: 'Une région — Hexamap',
   description:
     'Les communes d’une région de France, ses départements, et la rareté que le barème leur donne.',
-  indexable: true,
+  indexable: false,
 };
 
 const DEPARTEMENT_PAGE: SeoPageMeta = {
@@ -289,7 +303,7 @@ const DEPARTEMENT_PAGE: SeoPageMeta = {
   title: 'Un département — Hexamap',
   description:
     'Les communes d’un département de France, classées par rareté, et ses départements voisins.',
-  indexable: true,
+  indexable: false,
 };
 
 /**
@@ -339,8 +353,9 @@ export function seoPageForPath(pathname: string): SeoPageMeta | null {
     return PLAYER_PAGE;
   }
 
-  if (pathname.startsWith('/archives/palmares/')) {
-    return PALMARES_ARCHIVE_PAGE;
+  if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
+    const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);
+    return palmaresArchiveKind(label) === null ? null : PALMARES_ARCHIVE_PAGE;
   }
 
   if (pathname.startsWith('/regions/')) return REGION_PAGE;

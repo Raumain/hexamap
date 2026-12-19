@@ -25,13 +25,23 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(response.headers.get('etag')).toBeTruthy();
   });
 
-  it('sert index.html sur une route cliente inconnue', async () => {
+  it('sert index.html sur une route cliente valide', async () => {
     const response = await request('/collection');
     const body = await response.text();
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toStartWith('text/html');
     expect(body).toContain('id="root"');
+  });
+
+  // `/index.html` servait auparavant un document nu en 200, sans canonical ni
+  // prérendu : c'est un doublon de la racine, désormais redirigé vers `/`.
+  it('redirige /index.html vers / en 301', async () => {
+    const response = await request('/index.html');
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe('/');
+    expect(response.headers.get('cache-control')).toContain('public');
   });
 
   // Une image de partage déclarée dans le `<head>` mais refusée par la liste
@@ -239,13 +249,41 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(body).not.toContain('rel="canonical"');
   });
 
-  it('Archi §6.1 — un chemin inconnu est noindex et porte le titre de marque', async () => {
+  it('Archi §6.1 — un chemin inconnu répond 404, noindex et sans canonique', async () => {
     const response = await request('/route-inconnue');
     const body = await response.text();
 
-    expect(response.status).toBe(200);
+    expect(response.status, 'Une route inconnue ne doit plus être un soft 404').toBe(404);
+    expect(response.headers.get('content-type')).toStartWith('text/html');
+    // La coquille reste servie pour que le routeur affiche sa page introuvable.
+    expect(body).toContain('id="root"');
     expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
     expect(body).not.toContain('rel="canonical"');
+    expect(body).toContain('<title>Hexamap — Cabinet de cartographie</title>');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('C29 — un code géographique invalide répond 404, noindex et sans canonique', async () => {
+    const response = await request('/regions/ZZ');
+    const body = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toStartWith('text/html');
+    expect(body).toContain('id="root"');
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).not.toContain('<main data-seo-body>');
+  });
+
+  it('C29 — une archive au libellé invalide répond 404, noindex et sans canonique', async () => {
+    const response = await request('/archives/palmares/libelle-invalide');
+    const body = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).toContain('<title>Archive introuvable — Hexamap</title>');
+    expect(body).not.toContain('<main data-seo-body>');
   });
 
   // L'origine canonique vient de `PUBLIC_ORIGIN`, jamais de l'en-tête `Host` :

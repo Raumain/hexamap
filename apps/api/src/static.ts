@@ -1,5 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  isClientRoute,
+  PALMARES_ARCHIVES_PATH,
+  palmaresArchiveUnavailableMeta,
+  type SeoPageMeta,
+} from '@hexamap/shared';
 import { Elysia } from 'elysia';
 import { env } from './env';
 import {
@@ -11,9 +17,14 @@ import {
 } from './lib/compression';
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
 import { applySecurityHeaders, securityHeaders } from './lib/security-headers';
-import { injectSeoBody, resolvePlayerSeoPage, resolveSeoBody } from './lib/seo-body';
+import {
+  injectSeoBody,
+  resolveArchiveSeo,
+  resolvePlayerSeoPage,
+  resolveSeoBody,
+} from './lib/seo-body';
 import { injectSeoHead } from './lib/seo-html';
-import { geoSeoPage } from './services/geo-seo';
+import { resolveGeoSeoPage } from './services/geo-seo';
 
 const HTML_TYPE = 'text/html; charset=utf-8';
 
@@ -256,6 +267,50 @@ async function serveExplicitAsset(args: ExplicitAssetArgs): Promise<AssetResult>
   return serveFoundAsset(args, contentType, file);
 }
 
+type SpaRoutePlan = {
+  status: 200 | 404;
+  /** `undefined` : résolution par défaut ; `null` : forcer `noindex` sans canonique. */
+  page?: SeoPageMeta | null;
+  /** `undefined` : `resolveSeoBody` ; `null` : aucun corps prérendu. */
+  body?: string | null;
+};
+
+/*
+ * Décide du statut et du prérendu d'un chemin SPA : les routes clientes valides
+ * restent en 200, tandis qu'une URL inconnue, un code géographique invalide ou
+ * une archive non réglée sont désormais de vrais 404 (avec la coquille HTML en
+ * `noindex` pour que le navigateur affiche la page introuvable).
+ */
+async function resolveSpaRoutePlan(pathname: string): Promise<SpaRoutePlan> {
+  // Les vitrines gardent leur repli historique en `noindex` (y compris `/players`
+  // sans identifiant valide) : la route C28 le verrouille.
+  if (pathname === '/players' || pathname.startsWith('/players/')) {
+    return { status: 200 };
+  }
+
+  const geo = await resolveGeoSeoPage(pathname);
+  if (geo.kind === 'found') return { status: 200, page: geo.page };
+  if (geo.kind === 'not-found') return { status: 404, page: null, body: null };
+  if (geo.kind === 'unavailable') return { status: 200, page: null, body: null };
+
+  if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
+    const archive = await resolveArchiveSeo(pathname);
+    if (archive.kind === 'found') {
+      return { status: 200, page: archive.page, body: archive.bodyHtml };
+    }
+    if (archive.kind === 'not-found') {
+      return { status: 404, page: palmaresArchiveUnavailableMeta(), body: null };
+    }
+    return { status: 200, page: palmaresArchiveUnavailableMeta(), body: null };
+  }
+
+  if (!isClientRoute(pathname)) {
+    return { status: 404, page: null, body: null };
+  }
+
+  return { status: 200 };
+}
+
 type SpaFallbackArgs = {
   root: string;
   relative: string;
@@ -267,10 +322,27 @@ type SpaFallbackArgs = {
   production: boolean;
 };
 
+/**
+ * Le descripteur de `<head>` d'un chemin : celui du plan s'il est fourni,
+ * sinon la résolution par défaut (géographique, puis vitrine, puis table
+ * partagée via `undefined`).
+ */
+async function resolveSpaPageMeta(
+  pathname: string,
+  planned: SeoPageMeta | null | undefined,
+): Promise<SeoPageMeta | null | undefined> {
+  if (planned !== undefined) return planned;
+  const geo = await resolveGeoSeoPage(pathname);
+  if (geo.kind === 'found') return geo.page;
+  const playerPage = await resolvePlayerSeoPage(pathname);
+  return playerPage ?? undefined;
+}
+
 /*
- * REPLI SPA : toute route cliente inconnue reçoit `index.html`. Si le build
- * n'est pas présent, on répond 404 plutôt que de laisser Elysia lever : c'est
- * `null` que l'appelant traduit en 404.
+ * REPLI SPA : une route cliente valide reçoit `index.html`, et une route
+ * inconnue ou une ressource SEO absente reçoit la même coquille en 404. Si le
+ * build n'est pas présent, on répond 404 plutôt que de laisser Elysia lever :
+ * c'est `null` que l'appelant traduit en 404.
  */
 async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null> {
   const indexAbsolute = resolve(args.root, 'index.html');
@@ -283,29 +355,30 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   // Graph et JSON-LD sont injectés depuis la table SEO partagée. Le fichier
   // statique reste le repli de marque du build, mais ce n'est pas lui qui part.
   const pathname = args.isRoot ? '/' : `/${args.relative}`;
-  // Une page géographique ou une vitrine publique porte un titre qui vient de
-  // la base : il est résolu avant l'injection, avec un cache de dix minutes.
-  // Ailleurs, la table partagée décide — `undefined` la laisse faire.
-  const geoPage = await geoSeoPage(pathname);
-  const playerPage = geoPage === null ? await resolvePlayerSeoPage(pathname) : null;
+  const plan = await resolveSpaRoutePlan(pathname);
+  const status = plan.status;
+  const cacheControl = status === 404 ? 'no-store' : cacheControlFor('index.html');
+  const resolvedPage = await resolveSpaPageMeta(pathname, plan.page);
   const headHtml = injectSeoHead(await indexFile.text(), pathname, {
     origin: env.PUBLIC_ORIGIN,
     googleVerification: env.GOOGLE_SITE_VERIFICATION,
     bingVerification: env.BING_SITE_VERIFICATION,
-    page: geoPage ?? playerPage ?? undefined,
+    page: resolvedPage,
   });
   // Le corps des pages publiques se compose ici, comme l'en-tête. React monte
   // par `createRoot` et l'efface : c'est un prérendu, pas une hydratation.
-  const html = injectSeoBody(headHtml, await resolveSeoBody(pathname));
+  const fragment = plan.body !== undefined ? plan.body : await resolveSeoBody(pathname);
+  const html = injectSeoBody(headHtml, fragment);
   // La CSP hachée correspond exactement au HTML final, avant 304, HEAD ou
   // compression : le corps servi et ses hashes ne divergent jamais.
   const security = securityHeaders(args.request, { html, production: args.production });
   const htmlBytes = new TextEncoder().encode(html);
   // Empreinte du document final, calculée après l'injection : c'est elle qui
   // distingue deux rendus d'une même page quand une chronique ou un compteur
-  // change en base. Sans elle, ETag et clé de compression resteraient figés sur
-  // `index.html` et le cache ressertirait l'ancien octet.
-  const htmlHash = Bun.hash(html).toString(36);
+  // change en base. Le statut en fait partie : un 404 devenu 200 ne doit pas
+  // partager le même validateur. Sans elle, ETag et clé de compression
+  // resteraient figés sur `index.html` et le cache ressertirait l'ancien octet.
+  const htmlHash = Bun.hash(`${plan.status}:${html}`).toString(36);
 
   // L'ETag porte le chemin et l'empreinte du corps (voir `spaFallbackEtag`) : un
   // validateur partagé entre deux pages, ou périmé après une écriture en base,
@@ -348,11 +421,11 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
     const body = cachedCompression(cacheKey, () => compressBytes(htmlBytes, indexEncoding));
 
     return new Response(body, {
-      status: 200,
+      status,
       headers: {
         ...security,
         'Content-Type': HTML_TYPE,
-        'Cache-Control': cacheControlFor('index.html'),
+        'Cache-Control': cacheControl,
         ETag: indexEtag,
         'Content-Encoding': indexEncoding,
         Vary: indexCompressedVary,
@@ -364,7 +437,7 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
   const identityHeaders: Record<string, string> = {
     ...security,
     'Content-Type': HTML_TYPE,
-    'Cache-Control': cacheControlFor('index.html'),
+    'Cache-Control': cacheControl,
     ETag: indexEtag,
     Vary: indexVary,
     'Content-Length': String(htmlBytes.byteLength),
@@ -372,7 +445,7 @@ async function serveSpaFallback(args: SpaFallbackArgs): Promise<Response | null>
 
   // Une réponse HEAD annonce la longueur et les métadonnées, jamais le corps.
   return new Response(args.method === 'HEAD' ? null : htmlBytes, {
-    status: 200,
+    status,
     headers: identityHeaders,
   });
 }
@@ -466,6 +539,23 @@ async function routeWeb(args: WebRouteArgs): Promise<WebOutcome> {
   // route inconnue sous `/api` ou `/blasons` doit répondre JSON.
   if (isApiPath(relative)) {
     return { kind: 'notFound' };
+  }
+
+  // `/index.html` n'est pas une page : c'est un doublon de la racine qui
+  // servait un document nu sans `canonical` ni prérendu. Redirection permanente
+  // vers `/`, où le `<head>` et le corps sont injectés.
+  if (relative === 'index.html') {
+    return {
+      kind: 'response',
+      response: new Response(null, {
+        status: 301,
+        headers: {
+          ...securityHeaders(args.request, { production: args.production }),
+          Location: '/',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      }),
+    };
   }
 
   const segments = args.isRoot ? [] : relative.split('/');

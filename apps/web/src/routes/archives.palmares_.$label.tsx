@@ -1,7 +1,13 @@
 import type { PalmaresBadgeKey } from '@hexamap/shared';
-import { palmaresArchiveTitle } from '@hexamap/shared';
+import {
+  PALMARES_ARCHIVES_PATH,
+  palmaresArchiveDescription,
+  palmaresArchiveTitle,
+  palmaresArchiveUnavailableMeta,
+} from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { useSeoHead } from '../components/seo-head';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
@@ -13,6 +19,7 @@ import {
   palmaresSettledLabel,
 } from '../content/palmares';
 import { type ArchiveWinner, palmaresArchiveQueryOptions } from '../lib/palmares-archive';
+import { currentOrigin, noindexHead, publicHead } from '../lib/seo';
 
 export const Route = createFileRoute('/archives/palmares_/$label')({
   component: ArchivePage,
@@ -36,6 +43,25 @@ const PLATE_WIDTH = 'w-[120px] shrink-0 md:w-[140px]';
 function ArchivePage() {
   const { label } = Route.useParams();
   const archive = useQuery(palmaresArchiveQueryOptions(label));
+  const unavailable = palmaresArchiveUnavailableMeta();
+  const title = palmaresArchiveTitle(label);
+  const description = palmaresArchiveDescription(label);
+
+  // La période n'est connue indexable qu'une fois le règlement confirmé par
+  // l'API : une semaine non réglée ou un libellé mal formé retombe en `noindex`
+  // sans canonique, comme la réponse HTTP 404 du serveur.
+  useSeoHead(
+    archive.data !== undefined && title !== null && description !== null
+      ? publicHead({
+          title,
+          description,
+          path: `${PALMARES_ARCHIVES_PATH}/${label}`,
+          origin: currentOrigin(),
+        })
+      : archive.isError
+        ? noindexHead({ title: unavailable.title, description: unavailable.description })
+        : null,
+  );
 
   return (
     <section className="space-y-10">
