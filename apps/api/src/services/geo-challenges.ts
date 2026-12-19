@@ -14,6 +14,7 @@ import { sql } from 'kysely';
 import { env } from '../env';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
+import { runInSavepoint } from '../lib/savepoint';
 import { readGeoChallengesConfig } from './config';
 import type { Executor } from './draw';
 import { blockCondition, pairCondition } from './friends';
@@ -556,12 +557,20 @@ export async function submitDailyChallenge(
   }
 
   // Un sans-faute au défi du jour donne un fragment de patrimoine, une seule
-  // fois par jour (l'essai unique est déjà garanti par la clé primaire).
+  // fois par jour (l'essai unique est déjà garanti par la clé primaire). Le
+  // SAVEPOINT isole un échec du crédit annexe sans avorter la transaction qui
+  // porte l'essai et les écus : le défi reste réussi.
   if (validation.correctCount === 3) {
     try {
-      await grantPatrimoineFragment(exec, userId, 'CHALLENGE', now);
-    } catch {
-      // no-op volontaire : le défi reste réussi même si le crédit annexe échoue.
+      await runInSavepoint(exec, 'grant_patrimoine_challenge', () =>
+        grantPatrimoineFragment(exec, userId, 'CHALLENGE', now),
+      );
+    } catch (error) {
+      console.warn(
+        '[hexamap] fragment de patrimoine du défi quotidien non crédité',
+        { userId },
+        error,
+      );
     }
   }
 

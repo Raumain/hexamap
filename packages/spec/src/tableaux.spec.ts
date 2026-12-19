@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
 import { alignmentMultiplier, type Category, tableauScore } from '@hexamap/shared';
+import { installFailOnInsertTrigger } from './helpers/sql-failure-trigger';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -336,6 +337,10 @@ beforeAll(async () => {
   await seedReferenceB();
 });
 
+afterEach(() => {
+  mock.restore();
+});
+
 afterAll(async () => {
   if (seeded.odonymeId !== '') {
     await db.deleteFrom('commune_odonymes').where('odonyme_id', '=', seeded.odonymeId).execute();
@@ -476,6 +481,65 @@ describe('Phase 8 — tableaux (GDD §3.C / architecture §2.5)', () => {
     expect(row.departement_card_id).toBe(set.departement);
     expect(row.commune_card_id).toBe(set.commune);
     expect(row.rue_card_id).toBe(set.rue);
+  });
+
+  it('crée le tableau 201, journalise l’échec du palier de parrainage et reste idempotent', async () => {
+    const follower = await signUp();
+    const referrer = await signUp();
+    await db
+      .insertInto('referrals')
+      .values({
+        referred_id: follower.userId,
+        referrer_id: referrer.userId,
+        code: `${prefix}parr`,
+        qualified_at: new Date('2026-12-01T12:00:00Z'),
+        rewarded_at: new Date('2026-12-01T12:00:00Z'),
+      })
+      .execute();
+    const set = await insertCardSet(follower.userId);
+
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `tableaux_milestone_${prefix}`,
+      table: 'referral_milestones',
+      column: 'referred_id',
+      value: follower.userId,
+    });
+    try {
+      const res = await postTableau(follower.cookie, set, 'Tableau parrainage');
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { tableau: CreatedTableau };
+      expect(body.tableau.name).toBe('Tableau parrainage');
+      expect(await countTableaux(follower.userId)).toBe(1);
+
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+
+      const milestonesBefore = await db
+        .selectFrom('referral_milestones')
+        .select('milestone')
+        .where('referred_id', '=', follower.userId)
+        .execute();
+      expect(milestonesBefore).toHaveLength(0);
+
+      // Une fois le trigger retiré, le palier est attribué au tableau suivant
+      // puis reste unique malgré les POST suivants.
+      await cleanup();
+      const second = await postTableau(follower.cookie, set);
+      expect(second.status).toBe(201);
+      const third = await postTableau(follower.cookie, set);
+      expect(third.status).toBe(201);
+      const milestones = await db
+        .selectFrom('referral_milestones')
+        .select('milestone')
+        .where('referred_id', '=', follower.userId)
+        .execute();
+      expect(milestones).toEqual([{ milestone: 'FIRST_TABLEAU' }]);
+      expect(await countTableaux(follower.userId)).toBe(3);
+    } finally {
+      await cleanup();
+    }
   });
 
   it('Archi §2.5 — une carte peut appartenir à plusieurs tableaux : rejouer le même POST crée un second tableau', async () => {
