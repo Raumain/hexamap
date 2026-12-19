@@ -13,7 +13,7 @@ import { isApiErrorValue } from './tickets';
 
 const SHARE_CARD_NOT_FOUND_MESSAGE = 'Cette carte partagée est introuvable.';
 
-export class ShareCardApiError extends Error {
+class ShareCardApiError extends Error {
   readonly code: string | null;
 
   constructor(message: string, code: string | null) {
@@ -42,7 +42,7 @@ function throwShareCardError(value: unknown): never {
   throw new ShareCardApiError(info.message, info.code);
 }
 
-export const shareCardQueryKey = (cardId: string) => ['share', 'card', cardId] as const;
+const shareCardQueryKey = (cardId: string) => ['share', 'card', cardId] as const;
 
 async function fetchShareCard(cardId: string) {
   const { data, error } = await api.api.v1.share.cards({ cardId }).get();
