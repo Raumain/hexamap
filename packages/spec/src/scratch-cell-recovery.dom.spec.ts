@@ -23,6 +23,7 @@ let harness: ScratchTestHarness;
 const roots: Root[] = [];
 const containers: HTMLElement[] = [];
 let originalMatchMedia: MatchMedia | null = null;
+let originalVibrate: PropertyDescriptor | undefined;
 let currentReducedMotion = false;
 
 GlobalRegistrator.register({ url: 'http://localhost/' });
@@ -165,6 +166,7 @@ beforeAll(async () => {
     },
   });
   installCanvasStubs();
+  originalVibrate = Object.getOwnPropertyDescriptor(navigator, 'vibrate');
 });
 
 afterEach(async () => {
@@ -172,6 +174,11 @@ afterEach(async () => {
     await harness.act(() => root.unmount());
   }
   for (const container of containers.splice(0)) container.remove();
+  if (originalVibrate) {
+    Object.defineProperty(navigator, 'vibrate', originalVibrate);
+  } else {
+    delete (navigator as { vibrate?: unknown }).vibrate;
+  }
   currentReducedMotion = false;
 });
 
@@ -311,5 +318,57 @@ describe('B12 — ScratchCell réarmée après échec de grattage', () => {
 
     await dispatchKey(button, ' ');
     expect(reveals).toBe(2);
+  });
+});
+
+describe('C24 — ScratchCell : retour haptique et repli visuel', () => {
+  it('sans navigator.vibrate, le premier trait pulse le badge', async () => {
+    setReducedMotion(false);
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: undefined });
+    const view = renderCell({ onReveal: () => undefined });
+    await view.draw(0);
+    const canvas = view.container.querySelector('canvas');
+    const badge = view.container.querySelector('[data-haptic-badge]');
+    expect(canvas).not.toBeNull();
+    expect(badge).not.toBeNull();
+    if (!canvas || !badge) return;
+    expect(badge.classList.contains('scratch-haptic-pulse')).toBe(false);
+
+    await dispatchPointerDown(canvas);
+    expect(badge.classList.contains('scratch-haptic-pulse')).toBe(true);
+  });
+
+  it('sous mouvement réduit et sans vibration, le badge ne pulse pas', async () => {
+    setReducedMotion(true);
+    Object.defineProperty(navigator, 'vibrate', { configurable: true, value: undefined });
+    const view = renderCell({ onReveal: () => undefined });
+    await view.draw(0);
+    const canvas = view.container.querySelector('canvas');
+    const badge = view.container.querySelector('[data-haptic-badge]');
+    if (!canvas || !badge) throw new Error('ScratchCell non rendue');
+
+    await dispatchPointerDown(canvas);
+    expect(badge.classList.contains('scratch-haptic-pulse')).toBe(false);
+  });
+
+  it('avec navigator.vibrate, vibre(8) et le badge ne pulse pas', async () => {
+    setReducedMotion(false);
+    const calls: Array<number | number[]> = [];
+    Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: (pattern: number | number[]) => {
+        calls.push(pattern);
+        return true;
+      },
+    });
+    const view = renderCell({ onReveal: () => undefined });
+    await view.draw(0);
+    const canvas = view.container.querySelector('canvas');
+    const badge = view.container.querySelector('[data-haptic-badge]');
+    if (!canvas || !badge) throw new Error('ScratchCell non rendue');
+
+    await dispatchPointerDown(canvas);
+    expect(calls).toEqual([8]);
+    expect(badge.classList.contains('scratch-haptic-pulse')).toBe(false);
   });
 });
