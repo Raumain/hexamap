@@ -1,133 +1,13 @@
-import type { ComponentType } from 'react';
+import { type ComponentType, type LazyExoticComponent, lazy, Suspense } from 'react';
+import { LazyErrorBoundary } from '../../lazy-error-boundary';
 import {
-  AlignementsCarnacArt,
-  BasiliqueFourviereArt,
-  ChateauChambordArt,
-  CitadelleBesanconArt,
-  RempartsSaintMaloArt,
-  TourEiffelArt,
-} from './set-1';
-import {
-  AlignementsCarnacDayArt,
-  BasiliqueFourviereDayArt,
-  ChateauChambordDayArt,
-  CitadelleBesanconDayArt,
-  RempartsSaintMaloDayArt,
-  TourEiffelDayArt,
-} from './set-1-day';
-import {
-  CathedraleAmiensArt,
-  CathedraleChartresArt,
-  CathedraleStrasbourgArt,
-  CitadelleCalviArt,
-  MontSaintMichelArt,
-  PlaceStanislasArt,
-} from './set-2';
-import {
-  CathedraleAmiensDayArt,
-  CathedraleChartresDayArt,
-  CathedraleStrasbourgDayArt,
-  CitadelleCalviDayArt,
-  MontSaintMichelDayArt,
-  PlaceStanislasDayArt,
-} from './set-2-day';
-import {
-  AbbayeAuxHommesArt,
-  ChateauDucsBretagneArt,
-  CiteCarcassonneArt,
-  DuneDuPilatArt,
-  PhareCordouanArt,
-  PontDuGardArt,
-} from './set-3';
-import {
-  AbbayeAuxHommesDayArt,
-  ChateauDucsBretagneDayArt,
-  CiteCarcassonneDayArt,
-  DuneDuPilatDayArt,
-  PhareCordouanDayArt,
-  PontDuGardDayArt,
-} from './set-3-day';
-import {
-  FortDelgresArt,
-  FortSaintLouisArt,
-  IlesDuSalutArt,
-  IlotMbouziArt,
-  PalaisDesPapesArt,
-  PitonFournaiseArt,
-} from './set-4';
-import {
-  FortDelgresDayArt,
-  FortSaintLouisDayArt,
-  IlesDuSalutDayArt,
-  IlotMbouziDayArt,
-  PalaisDesPapesDayArt,
-  PitonFournaiseDayArt,
-} from './set-4-day';
+  loadMonumentArtRegistry,
+  MONUMENT_ART_SET_BY_CODE,
+  type MonumentArtRegistry,
+  type MonumentArtSetId,
+  type MonumentArtTone,
+} from './registry';
 import type { MonumentArtScene } from './types';
-
-/**
- * Registre des 24 illustrations du Patrimoine (direction artistique « Les
- * planches nocturnes du Patrimoine »). Les clés sont les codes exacts des
- * monuments (`monuments.code`), tels que le serveur les expose.
- */
-const MONUMENT_ART: Record<string, ComponentType> = {
-  'tour-eiffel': TourEiffelArt,
-  'basilique-fourviere': BasiliqueFourviereArt,
-  'citadelle-besancon': CitadelleBesanconArt,
-  'remparts-saint-malo': RempartsSaintMaloArt,
-  'alignements-carnac': AlignementsCarnacArt,
-  'chateau-chambord': ChateauChambordArt,
-  'cathedrale-chartres': CathedraleChartresArt,
-  'citadelle-calvi': CitadelleCalviArt,
-  'cathedrale-strasbourg': CathedraleStrasbourgArt,
-  'place-stanislas': PlaceStanislasArt,
-  'cathedrale-amiens': CathedraleAmiensArt,
-  'mont-saint-michel': MontSaintMichelArt,
-  'abbaye-aux-hommes': AbbayeAuxHommesArt,
-  'dune-du-pilat': DuneDuPilatArt,
-  'phare-cordouan': PhareCordouanArt,
-  'pont-du-gard': PontDuGardArt,
-  'cite-carcassonne': CiteCarcassonneArt,
-  'chateau-ducs-bretagne': ChateauDucsBretagneArt,
-  'palais-des-papes': PalaisDesPapesArt,
-  'fort-delgres': FortDelgresArt,
-  'fort-saint-louis': FortSaintLouisArt,
-  'iles-du-salut': IlesDuSalutArt,
-  'piton-fournaise': PitonFournaiseArt,
-  'ilot-mbouzi': IlotMbouziArt,
-};
-
-/**
- * Registre des 24 illustrations « version jour », débloquées par la possession
- * du monument (`monument-mode.ts`). Mêmes codes et même contrat que le registre
- * nocturne.
- */
-const MONUMENT_ART_DAY: Record<string, ComponentType> = {
-  'tour-eiffel': TourEiffelDayArt,
-  'basilique-fourviere': BasiliqueFourviereDayArt,
-  'citadelle-besancon': CitadelleBesanconDayArt,
-  'remparts-saint-malo': RempartsSaintMaloDayArt,
-  'alignements-carnac': AlignementsCarnacDayArt,
-  'chateau-chambord': ChateauChambordDayArt,
-  'cathedrale-chartres': CathedraleChartresDayArt,
-  'citadelle-calvi': CitadelleCalviDayArt,
-  'cathedrale-strasbourg': CathedraleStrasbourgDayArt,
-  'place-stanislas': PlaceStanislasDayArt,
-  'cathedrale-amiens': CathedraleAmiensDayArt,
-  'mont-saint-michel': MontSaintMichelDayArt,
-  'abbaye-aux-hommes': AbbayeAuxHommesDayArt,
-  'dune-du-pilat': DuneDuPilatDayArt,
-  'phare-cordouan': PhareCordouanDayArt,
-  'pont-du-gard': PontDuGardDayArt,
-  'cite-carcassonne': CiteCarcassonneDayArt,
-  'chateau-ducs-bretagne': ChateauDucsBretagneDayArt,
-  'palais-des-papes': PalaisDesPapesDayArt,
-  'fort-delgres': FortDelgresDayArt,
-  'fort-saint-louis': FortSaintLouisDayArt,
-  'iles-du-salut': IlesDuSalutDayArt,
-  'piton-fournaise': PitonFournaiseDayArt,
-  'ilot-mbouzi': IlotMbouziDayArt,
-};
 
 /** Scène de repli pour un code inconnu ou absent : une architecture nocturne neutre. */
 const FallbackMonumentArt: MonumentArtScene = () => (
@@ -160,6 +40,67 @@ const FallbackMonumentDayArt: MonumentArtScene = () => (
 const MONUMENT_ART_FALLBACK: ComponentType = FallbackMonumentArt;
 const MONUMENT_ART_DAY_FALLBACK: ComponentType = FallbackMonumentDayArt;
 
+interface LazySceneProps {
+  code: string;
+  fallback: ComponentType;
+  tone: MonumentArtTone;
+  setId: MonumentArtSetId;
+}
+
+type LazyScene = LazyExoticComponent<ComponentType<LazySceneProps>>;
+
+/** Registres résolus par les fabriques `lazy`, consultés par le composant module. */
+const loadedRegistries = new Map<string, MonumentArtRegistry>();
+
+function registryKey(tone: MonumentArtTone, setId: MonumentArtSetId): string {
+  return `${tone}:${setId}`;
+}
+
+function MonumentArtSetScene({ code, fallback, tone, setId }: LazySceneProps) {
+  const registry = loadedRegistries.get(registryKey(tone, setId));
+  const Scene = registry?.[code];
+  const Fallback = fallback;
+  if (!Scene) {
+    return (
+      <g data-monument-art-state="fallback">
+        <Fallback />
+      </g>
+    );
+  }
+  return (
+    <g data-monument-art-state="ready">
+      <Scene />
+    </g>
+  );
+}
+
+function createLazyScene(tone: MonumentArtTone, setId: MonumentArtSetId): LazyScene {
+  return lazy(async () => {
+    const registry = await loadMonumentArtRegistry(tone, setId);
+    loadedRegistries.set(registryKey(tone, setId), registry);
+    return { default: MonumentArtSetScene };
+  });
+}
+
+/**
+ * Huit lots paresseux créés une seule fois au chargement du module : React ne
+ * déclenche l'import d'un lot qu'au premier monument qui le demande, puis
+ * réutilise la même promesse et le même registre (cf. `registry.ts`).
+ */
+const NIGHT_SET_SCENES: Record<MonumentArtSetId, LazyScene> = {
+  'set-1': createLazyScene('night', 'set-1'),
+  'set-2': createLazyScene('night', 'set-2'),
+  'set-3': createLazyScene('night', 'set-3'),
+  'set-4': createLazyScene('night', 'set-4'),
+};
+
+const DAY_SET_SCENES: Record<MonumentArtSetId, LazyScene> = {
+  'set-1': createLazyScene('day', 'set-1'),
+  'set-2': createLazyScene('day', 'set-2'),
+  'set-3': createLazyScene('day', 'set-3'),
+  'set-4': createLazyScene('day', 'set-4'),
+};
+
 export interface MonumentEngravingProps {
   code?: string | null;
   tone?: 'night' | 'day';
@@ -171,6 +112,10 @@ export interface MonumentEngravingProps {
  * `<svg>` (`viewBox 0 0 200 280`, `slice`) ; la scène du code remplit les
  * internes, hors budget DOM. Un code inconnu rend le motif de repli.
  *
+ * Les illustrations sont chargées par lot (`set-1..4`, jour/nuit) à la demande.
+ * En attendant le chunk — ou si le réseau échoue — le repli occupe exactement
+ * le même cadre SVG : aucun saut de mise en page.
+ *
  * `tone="day"` sélectionne le registre diurne (couche superposée, opacité
  * pilotée par CSS selon `data-monument-mode`).
  */
@@ -179,9 +124,10 @@ export function MonumentEngraving({
   tone = 'night',
   className = '',
 }: MonumentEngravingProps) {
-  const registry = tone === 'day' ? MONUMENT_ART_DAY : MONUMENT_ART;
-  const fallback = tone === 'day' ? MONUMENT_ART_DAY_FALLBACK : MONUMENT_ART_FALLBACK;
-  const Scene = (code ? registry[code] : undefined) ?? fallback;
+  const Fallback = tone === 'day' ? MONUMENT_ART_DAY_FALLBACK : MONUMENT_ART_FALLBACK;
+  const setId = code ? MONUMENT_ART_SET_BY_CODE[code] : undefined;
+  const SetScene = setId ? (tone === 'day' ? DAY_SET_SCENES : NIGHT_SET_SCENES)[setId] : null;
+
   return (
     <svg
       aria-hidden="true"
@@ -190,7 +136,30 @@ export function MonumentEngraving({
       preserveAspectRatio="xMidYMid slice"
       fill="none"
     >
-      <Scene />
+      {setId && SetScene && code ? (
+        <LazyErrorBoundary
+          key={code}
+          fallback={
+            <g data-monument-art-state="error">
+              <Fallback />
+            </g>
+          }
+        >
+          <Suspense
+            fallback={
+              <g data-monument-art-state="loading">
+                <Fallback />
+              </g>
+            }
+          >
+            <SetScene code={code} fallback={Fallback} tone={tone} setId={setId} />
+          </Suspense>
+        </LazyErrorBoundary>
+      ) : (
+        <g data-monument-art-state="fallback">
+          <Fallback />
+        </g>
+      )}
     </svg>
   );
 }
