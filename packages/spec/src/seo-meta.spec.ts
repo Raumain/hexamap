@@ -50,6 +50,43 @@ describe('I-005 — la table SEO partagée', () => {
     expect(seoPageForPath('/inexistant')).toBeNull();
   });
 
+  // ROADMAP A10 — les six salles derrière session ajoutées à la table. Sans
+  // descripteur, le client et le serveur retombaient sur « Page introuvable ».
+  it('A10 — chaque salle privée porte un descripteur noindex avec son titre', () => {
+    const rooms: readonly (readonly [string, string])[] = [
+      ['/atelier', 'L’Atelier — Hexamap'],
+      ['/quetes', 'Les Quêtes — Hexamap'],
+      ['/defis', 'Les Défis — Hexamap'],
+      ['/cercles', 'Les Cercles — Hexamap'],
+      ['/patrimoine', 'Le Patrimoine — Hexamap'],
+      ['/souhaits', 'Mes Souhaits — Hexamap'],
+    ];
+
+    for (const [path, title] of rooms) {
+      const page = seoPageForPath(path);
+      expect(page, `${path} doit avoir un descripteur`).not.toBeNull();
+      expect(page?.indexable, `${path} ne s’indexe jamais`).toBe(false);
+      expect(page?.title, `${path} : titre`).toBe(title);
+      expect(page?.description.trim().length, `${path} : description vide`).toBeGreaterThan(0);
+      expect(page?.description.endsWith('.'), `${path} : description ponctuée`).toBe(true);
+    }
+  });
+
+  it('A10 — les six salles privées n’entrent jamais dans le sitemap', () => {
+    const paths = sitemapPaths();
+
+    for (const forbidden of [
+      '/atelier',
+      '/quetes',
+      '/defis',
+      '/cercles',
+      '/patrimoine',
+      '/souhaits',
+    ]) {
+      expect(paths, `${forbidden} ne s’indexe pas`).not.toContain(forbidden);
+    }
+  });
+
   it('le sitemap ne contient que des pages indexables fixes', () => {
     const paths = sitemapPaths();
 

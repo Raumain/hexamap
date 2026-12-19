@@ -283,4 +283,31 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(head).toContain('<meta name="google-site-verification" content="jeton-google">');
     expect(head).toContain('<meta name="msvalidate.01" content="jeton-bing">');
   });
+
+  // ROADMAP A10 — les six salles derrière session. Le serveur et le client
+  // lisent la même table (`seoPageForPath`) : le `<head>` servi doit porter le
+  // bon titre, rester noindex et ne déclarer aucune canonique.
+  it('A10 — les salles privées portent leur titre en noindex, sans canonique', () => {
+    const rooms: readonly (readonly [string, string])[] = [
+      ['/atelier', 'L’Atelier — Hexamap'],
+      ['/quetes', 'Les Quêtes — Hexamap'],
+      ['/defis', 'Les Défis — Hexamap'],
+      ['/cercles', 'Les Cercles — Hexamap'],
+      ['/patrimoine', 'Le Patrimoine — Hexamap'],
+      ['/souhaits', 'Mes Souhaits — Hexamap'],
+    ];
+    const origin = 'https://hexamap.example.com';
+
+    for (const [path, title] of rooms) {
+      const head = buildSeoHead(path, { origin });
+      expect(head, `${path} : titre servi`).toContain(`<title>${title}</title>`);
+      expect(head, `${path} : robots`).toContain(
+        '<meta name="robots" content="noindex, nofollow">',
+      );
+      expect(head, `${path} : aucune canonique`).not.toContain('rel="canonical"');
+      expect(head, `${path} : pas le repli de marque`).not.toContain(
+        '<title>Hexamap — Cabinet de cartographie</title>',
+      );
+    }
+  });
 });
