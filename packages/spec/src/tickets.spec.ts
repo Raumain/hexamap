@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { type DrawnCard, drawCard } from '@hexamap/api/services/draw';
-import { generateTicket } from '@hexamap/api/services/ticket';
+import { createRng, RNG_VERSION } from '@hexamap/api/services/rng';
+import { generateTicket, type TicketCell } from '@hexamap/api/services/ticket';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CATEGORY,
@@ -11,6 +12,7 @@ import {
   RARITY,
   type Rarity,
 } from '@hexamap/shared';
+import { revealAdjacentBelvedere } from '../../../apps/api/src/routes/tickets';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -1474,5 +1476,101 @@ describe('Plan §5.6 — robustesse du tirage', () => {
       expect(departement.editionBonus).toBe(bonus);
       expect(departement.score).toBe(EDITION_SCORE[rarity] + bonus);
     }
+  });
+});
+
+describe('Belvédère — RNG injecté', () => {
+  function makeRun(): Parameters<typeof revealAdjacentBelvedere>[0] {
+    const grid = Array.from({ length: 16 }, (): TicketCell => ({ kind: 'STATION' }));
+    const fakeTrx = {
+      insertInto: () => ({
+        values: () => ({
+          execute: async () => {},
+        }),
+      }),
+    };
+    return {
+      trx: fakeTrx as unknown as Parameters<typeof revealAdjacentBelvedere>[0]['trx'],
+      userId: 'user-test',
+      ticketId: 'ticket-test',
+      grid,
+      treasureIndex: 15,
+      revealedSet: new Set<number>(),
+      revealed: [],
+      effects: [],
+      scrapesRemaining: 4,
+      renovationPending: false,
+      isGuest: true,
+    };
+  }
+
+  it('choisit le voisin attendu selon le rng injecté et émet ADJACENT_REVEALED', async () => {
+    const cases = [
+      { value: 0, expected: 1 },
+      { value: 0.999999, expected: 6 },
+      { value: 0.26, expected: 9 },
+    ];
+    for (const { value, expected } of cases) {
+      const run = makeRun();
+      await revealAdjacentBelvedere(run, 5, () => value);
+      expect(run.revealedSet.has(expected)).toBe(true);
+      expect(run.revealed.map((cell) => cell.index)).toEqual([expected]);
+      expect(run.effects).toContain('ADJACENT_REVEALED');
+    }
+  });
+});
+
+describe('B20 — seed CSPRNG persistée sans fuite', () => {
+  it('persiste seed et rng_version à la création et ne les expose jamais', async () => {
+    const { cookie } = await signUp();
+    const res = await authFetch('/api/v1/tickets', { method: 'POST' }, cookie);
+    expect(res.status).toBe(201);
+    const raw = await res.text();
+    expect(raw).not.toContain('"seed"');
+    expect(raw).not.toContain('rng_version');
+    expect(raw).not.toContain('rngVersion');
+    const body = JSON.parse(raw) as { ticket: MaskedTicket };
+
+    const row = await db
+      .selectFrom('tickets')
+      .select(['seed', 'rng_version'])
+      .where('id', '=', body.ticket.id)
+      .executeTakeFirstOrThrow();
+    expect(row.seed).toMatch(/^[0-9a-f]{8}$/);
+    expect(row.rng_version).toBe(RNG_VERSION);
+
+    const currentRes = await authFetch('/api/v1/tickets/current', {}, cookie);
+    expect(currentRes.status).toBe(200);
+    const rawCurrent = await currentRes.text();
+    expect(rawCurrent).not.toContain('"seed"');
+    expect(rawCurrent).not.toContain('rng_version');
+    expect(rawCurrent).not.toContain('rngVersion');
+  });
+
+  it('un même RNG injecté produit la même grille de ticket', async () => {
+    const { userId } = await signUp();
+    const gridFor = async (): Promise<string> => {
+      let grid = '';
+      try {
+        await db.transaction().execute(async (trx) => {
+          const { ticketId } = await generateTicket(trx, userId, createRng(4242));
+          const row = await trx
+            .selectFrom('tickets')
+            .select('grid')
+            .where('id', '=', ticketId)
+            .executeTakeFirstOrThrow();
+          grid = JSON.stringify(row.grid);
+          throw new Error('__rollback__');
+        });
+      } catch (e) {
+        if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+      }
+      return grid;
+    };
+
+    const first = await gridFor();
+    const second = await gridFor();
+    expect(first).not.toBe('');
+    expect(first).toBe(second);
   });
 });

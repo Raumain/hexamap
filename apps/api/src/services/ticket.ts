@@ -14,7 +14,7 @@ import {
   weightedRarity,
 } from './draw';
 import { recordCardRarityQuest } from './quests';
-import { type Rng, shuffle } from './rng';
+import { createSeed, RNG_VERSION, type Rng, shuffle } from './rng';
 import { evaluateCadastre } from './secrets';
 
 export interface TicketCardRef {
@@ -728,7 +728,7 @@ async function preRevealCards(
 export async function generateTicket(
   exec: Executor,
   userId: string,
-  rng: Rng = Math.random,
+  rng: Rng,
   options: { expiresAt?: Date | null } = {},
 ): Promise<{ ticketId: string }> {
   const isGuest = await isGuestAccount(exec, userId);
@@ -776,6 +776,7 @@ export async function generateTicket(
   }
 
   const ticketId = crypto.randomUUID();
+  const seed = createSeed();
 
   await exec
     .insertInto('tickets')
@@ -788,6 +789,8 @@ export async function generateTicket(
       scrapes_remaining: 4,
       renovation_pending: false,
       expires_at: options.expiresAt ?? null,
+      seed,
+      rng_version: RNG_VERSION,
     })
     .execute();
 

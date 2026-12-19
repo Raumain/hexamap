@@ -98,6 +98,8 @@ export interface TicketTable {
   renovation_pending: Generated<boolean>;
   created_at: Generated<Date>;
   expires_at: Date | null;
+  seed: string | null;
+  rng_version: string | null;
 }
 
 export interface TicketRevealTable {

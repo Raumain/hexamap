@@ -16,7 +16,7 @@ import {
 } from '@hexamap/shared';
 import { meltErrorText } from '../../../apps/web/src/content/atelier';
 import * as migration0041 from '../../db/migrations/0041_duplicate_melt';
-import * as migration0045 from '../../db/migrations/0045_equilibrage_atelier';
+import * as migration0046 from '../../db/migrations/0046_equilibrage_atelier';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -899,10 +899,10 @@ describe('Fonte des doublons — migration 0041', () => {
   });
 });
 
-describe('Fonte des doublons — migration 0045', () => {
+describe('Fonte des doublons — migration 0046', () => {
   it('passe 10/2 à 5/4, restaure 10/2 au down, rejoue et garde le journal', async () => {
-    const replay = migration0045.up as unknown as (exec: typeof db) => Promise<void>;
-    const rollback = migration0045.down as unknown as (exec: typeof db) => Promise<void>;
+    const replay = migration0046.up as unknown as (exec: typeof db) => Promise<void>;
+    const rollback = migration0046.down as unknown as (exec: typeof db) => Promise<void>;
     const keys = Object.keys(MELT_CONFIG);
 
     // Base issue de `0041` : 10/2 semés et une ligne de journal existante.
@@ -981,7 +981,7 @@ describe('Fonte des doublons — migration 0045', () => {
   });
 
   it('crée les clés absentes au up sans toucher à la table du journal', async () => {
-    const replay = migration0045.up as unknown as (exec: typeof db) => Promise<void>;
+    const replay = migration0046.up as unknown as (exec: typeof db) => Promise<void>;
     await db
       .deleteFrom('game_config')
       .where('key', 'in', ['DUPLICATE_MELT_SIZE', 'DUPLICATE_MELT_DAILY_CAP'])

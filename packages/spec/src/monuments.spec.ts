@@ -956,7 +956,7 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
   it('drawCard refuse MONUMENT et le ticket standard ne produit jamais MONUMENT', async () => {
     let caught: unknown;
     try {
-      await drawCard(db, 'MONUMENT', 'RARE');
+      await drawCard(db, 'MONUMENT', 'RARE', createRng(1));
     } catch (error) {
       caught = error;
     }

@@ -206,7 +206,7 @@ export type CircleEmblemValidation =
   | { ok: false; problem: CircleEmblemProblem };
 
 /** Génère un code d'invitation de 6 caractères sur l'alphabet non ambigu. */
-export function generateCircleCode(rng: () => number = Math.random): string {
+export function generateCircleCode(rng: () => number): string {
   let code = '';
   for (let index = 0; index < CIRCLE_CODE_LENGTH; index += 1) {
     const raw = rng();

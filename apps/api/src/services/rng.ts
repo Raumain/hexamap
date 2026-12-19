@@ -1,15 +1,30 @@
+import { randomBytes, randomInt } from 'node:crypto';
+
 /**
  * Utilitaires de tirage aléatoire purs et injectables (déterministes via seed).
- * Aucune dépendance : utilisables dans les services et les specs.
+ * Le générateur de production est `secureRng` (CSPRNG `node:crypto`) ; aucun
+ * tirage ne retombe sur un aléa non cryptographique.
  */
 
 export type Rng = () => number;
 
+/** Version du PRNG associé à la seed persistée des tickets. */
+export const RNG_VERSION = 'mulberry32-v1';
+
 /**
  * PRNG mulberry32, déterministe pour un seed donné. Retourne un flottant dans [0, 1).
+ * Accepte un entier (`seed >>> 0`) ou une seed hexadécimale persistée.
  */
-export function createRng(seed: number): Rng {
-  let a = seed >>> 0;
+export function createRng(seed: number | string): Rng {
+  let a: number;
+  if (typeof seed === 'string') {
+    if (!/^[0-9a-fA-F]+$/.test(seed)) {
+      throw new Error(`createRng: seed hexadécimale invalide « ${seed} ».`);
+    }
+    a = Number.parseInt(seed, 16) >>> 0;
+  } else {
+    a = seed >>> 0;
+  }
   return () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -18,16 +33,21 @@ export function createRng(seed: number): Rng {
   };
 }
 
+/** Générateur cryptographique de production : flottant uniforme dans [0, 1). */
+export const secureRng: Rng = () => randomInt(0, 2 ** 32) / 2 ** 32;
+
+/** Nouvelle seed uint32 aléatoire, encodée en 8 caractères hexadécimaux. */
+export function createSeed(): string {
+  return randomBytes(4).toString('hex');
+}
+
 /** Index uniforme dans [0, length[. */
-export function pickIndex(length: number, rng: Rng = Math.random): number {
+export function pickIndex(length: number, rng: Rng): number {
   return Math.floor(rng() * length);
 }
 
 /** Tirage pondéré parmi une liste `{ value, weight }`. Les poids doivent être > 0. */
-export function pickWeighted<T>(
-  items: ReadonlyArray<{ value: T; weight: number }>,
-  rng: Rng = Math.random,
-): T {
+export function pickWeighted<T>(items: ReadonlyArray<{ value: T; weight: number }>, rng: Rng): T {
   const total = items.reduce((sum, item) => sum + item.weight, 0);
   if (total <= 0) {
     throw new Error('pickWeighted: total weight must be positive');
@@ -48,7 +68,7 @@ export function pickWeighted<T>(
 }
 
 /** Mélange de Fisher–Yates, sans muter l'entrée. */
-export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
+export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
