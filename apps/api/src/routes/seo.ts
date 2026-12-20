@@ -135,11 +135,31 @@ function publishedShowcases() {
     );
 }
 
+/**
+ * Le compte des vitrines publiques est mémorisé brièvement côté processus :
+ * `/sitemap-index.xml` et chaque partition `showcases-*` l'interrogent, et un
+ * `COUNT` avec `EXISTS` corrélé coûte cher à chaque requête. Un écart de
+ * quelques dizaines de secondes sur la naissance d'une partition est sans
+ * conséquence — le plan reste valide et se complète au rafraîchissement suivant.
+ */
+const PUBLIC_SHOWCASE_COUNT_TTL_MS = 30_000;
+
+let publicShowcaseCountCache: { value: number; expiresAt: number } | null = null;
+
 async function countPublicShowcases(): Promise<number> {
+  const cached = publicShowcaseCountCache;
+  if (cached !== null && Date.now() < cached.expiresAt) {
+    return cached.value;
+  }
   const row = await publishedShowcases()
     .select((eb) => eb.fn.countAll<string>().as('count'))
     .executeTakeFirstOrThrow();
-  return Number(row.count);
+  const count = Number(row.count);
+  publicShowcaseCountCache = {
+    value: count,
+    expiresAt: Date.now() + PUBLIC_SHOWCASE_COUNT_TTL_MS,
+  };
+  return count;
 }
 
 async function loadPublicShowcases(
@@ -309,7 +329,9 @@ async function sitemapIndexChildren(
 /**
  * `/sitemap.xml` : l'alias historique, un seul `<urlset>` complet tant qu'il
  * tient sous la limite du protocole. Au-delà, l'index et ses partitions sont
- * la source complète ; l'alias ne dépasse jamais 50 000 URL.
+ * la source complète ; l'alias ne dépasse jamais 50 000 URL. Si les URL hors
+ * vitrines atteignaient un jour cette borne, la troncature est journalisée
+ * plutôt que silencieuse.
  */
 async function legacySitemap(origin: string): Promise<string> {
   const codes = await communeCodes();
@@ -319,9 +341,17 @@ async function legacySitemap(origin: string): Promise<string> {
     ...communeEntries(origin, codes),
     ...(await archiveEntries(origin)),
   ];
-  const remaining = Math.max(0, MAX_URLS_PER_SITEMAP - base.length);
+  const boundedBase = base.slice(0, MAX_URLS_PER_SITEMAP);
+  if (base.length > MAX_URLS_PER_SITEMAP) {
+    console.warn(
+      `[seo] /sitemap.xml tronqué à ${MAX_URLS_PER_SITEMAP} URL : ` +
+        `${base.length} URL hors vitrines dépassent la limite ; ` +
+        '/sitemap-index.xml porte le plan complet',
+    );
+  }
+  const remaining = MAX_URLS_PER_SITEMAP - boundedBase.length;
   const showcases = remaining > 0 ? await showcaseEntries(origin, 0, remaining) : [];
-  return renderSitemap([...base, ...showcases].slice(0, MAX_URLS_PER_SITEMAP));
+  return renderSitemap([...boundedBase, ...showcases]);
 }
 
 type PartitionResult = { kind: 'found'; entries: SitemapEntry[] } | { kind: 'not-found' };
