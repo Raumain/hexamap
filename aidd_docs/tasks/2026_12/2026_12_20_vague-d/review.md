@@ -95,3 +95,41 @@
 
 - `packages/shared/src/geo.ts:21` (avec `packages/shared/src/seo-body.ts:609-618`, `apps/web/src/routes/departements_.$code.tsx:101`, `regions_.$code.tsx:128`, `communes_.$code.tsx:31`) : la règle « ne jamais lier une URL qui n'existe pas » ne teste que la rareté alors que le prérendu, le sitemap et `loadCommunePage` exigent aussi `COMMUNE_INSEE_CODE` ; une commune légendaire/mythique à code non INSEE serait liée vers une fiche 404 → centraliser un prédicat `isCommunePage(code, rarity)` (rareté + format INSEE) et l'utiliser dans `communeEntries`, le maillage web, `loadCommuneIndex` et `listCommunePageCodes` — 🟢 minor, fit
 - `audits/ROADMAP.md:491` : la décision D35 ajoutée contient des fautes (« on inclue pas les rues », « villes légéndaires et mythique ») et un style télégraphique dans un document suivi → reformuler en français propre (« Décision : pas de pages rues ; périmètre initial limité aux villes légendaires et mythiques ») — 🟢 minor, rot
+
+## Round 3 · r-4c9a
+
+- Date: 2026-12-20
+- By: Raumain
+- Diff: `feat/vague-c-orchestration...25f2f18`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 26/26 met, 0 unmet, 0 unverified at runtime, 0 out of the diff
+
+### Criteria
+
+- [x] D35 — route web `/communes/:code` + prise en charge prérendu/soft404 C29 — `apps/web/src/routes/communes_.$code.tsx:14-16`, `apps/web/src/routeTree.gen.ts:45,223-224`, `packages/shared/src/geo.ts:41-46`, `packages/shared/src/seo-meta.ts:375-433`, `apps/api/src/lib/seo-html.ts:72,110-125,143-146`, `apps/api/src/services/geo-seo.ts:195-213`, `apps/api/src/lib/seo-body.ts` (`communeDetailModel`)
+- [x] D35 — contenu de fiche : titre, description, population, rareté, score, département/région parents, voisines — `packages/shared/src/seo-meta.ts:405-423`, `packages/shared/src/seo-body.ts:728-777`, `apps/api/src/routes/geo.ts:166-182`, `apps/web/src/routes/communes_.$code.tsx:111-208`, `packages/spec/src/communes-seo.spec.ts:262-305`
+- [x] D35 — HTML prérendu avec `<main>` réel, 200, canonical/OG corrects — `packages/spec/src/communes-seo.spec.ts:262-287`, `final-check-3.log:1354-1356`
+- [x] D35 — commune hors échantillon/inconnue/barre finale : 404/soft404 `noindex`, pas de page mince — `apps/api/src/services/geo-seo.ts:195-213,216-221`, `apps/api/src/services/geo.ts:419-446`, `packages/shared/src/seo-meta.ts:426-433`, `final-check-3.log:1356-1357`
+- [x] D35 — aucune page rue — seule route ajoutée `communes_.$code.tsx`, test `packages/spec/src/communes-seo.spec.ts:354-359`, `final-check-3.log:1357`
+- [x] D35 — échantillon borné aux villes légendaires et mythiques, aucune génération vide en masse — prédicat unique `isCommunePage` `packages/shared/src/geo.ts:21,36-37`, filtre `apps/api/src/services/geo-seo.ts:109-145`, `apps/api/src/services/geo.ts:444,488-498`, `final-check-3.log:1350,1353`
+- [x] D35 — volume obtenu documenté — `apps/api/src/services/geo-seo.ts:100-106` (42 codes INSEE valides : 33 LÉGENDAIRE, 9 MYTHIQUE, 4 fixtures e2e non INSEE écartées)
+- [x] D35 — requête DB bornée, pas de N+1, cache — `apps/api/src/services/geo-seo.ts:109-147` (index mémorisé 10 min), `apps/api/src/services/geo.ts:419-480` (fiche 2 lectures + voisines `LIMIT 6`), `final-check-3.log:1364-1366`
+- [x] D35 — maillage réel depuis régions/départements sans lien hors échantillon — `apps/web/src/routes/regions_.$code.tsx:123-133`, `departements_.$code.tsx:101-111`, `packages/shared/src/seo-body.ts:611-626` (`communeEntries` + `isCommunePage`), `final-check-3.log:1358-1359`
+- [x] D35 — `sitemap-index.xml` valide et partitionné avec `lastmod`, communes + vitrines, robots/limites — `apps/api/src/routes/seo.ts:31-33,59-60,140-163,270-355,359-430`, `final-check-3.log:1360-1363`
+- [x] D35 — tests ciblés prérendu/contenu/maillage/sitemap verts — `packages/spec/src/communes-seo.spec.ts` (16 tests), `final-check-3.log:1348-1367`
+- [x] D35 — perf DB mesurée/encadrée — `packages/spec/src/communes-seo.spec.ts:495-526`, `final-check-3.log:1364-1367` (fiche 2,3 ms ; froide 5,6 ms ; chaude 1,0 ms) et `final-check-3.log:3935-3949` (perf gate p95 27,3 ms)
+- [x] D35 — aucune régression des specs SEO existantes — `final-check-3.log:3207` (`seo.spec.ts`), `final-check-3.log:3929-3933` (1625 pass, 0 fail, 125 fichiers)
+- [x] D35 — commits atomiques Conventional Commits français, worktree propre — `1505a83`, `c0efaa8`, `419b9d1`, `864c560`, `4cc3dfa`, worktree `final-check` propre
+- [x] D36 — plus aucune référence `.docs/` dans `apps`, `packages`, `scripts` — `git grep '\.docs/' agents/vague-d-2 -- apps packages scripts` = 0
+- [x] D36 — fichiers racine adaptés sans casser leur fonctionnement — `AGENTS.md`, `compose.yml`, `tsconfig.json`, `docker-compose.prod.yml`, `docker-compose.e2e.yml`, `Dockerfile`, `final-check-3.log:640,649,3929-3933`
+- [x] D36 — `scratch-cell` allégé, moteur canvas/particules/haptique extrait, comportement C24 préservé — `apps/web/src/components/scratch-cell.tsx` (501 lignes), `apps/web/src/lib/scratch-canvas.ts` (420), `scratch-particles.ts` (117), `scratch-haptics.ts` (39), `reduced-motion.ts:2`, `packages/spec/src/scratch-engine.spec.ts` (8 tests), `final-check-3.log:2945`
+- [x] D36 — `routes/tableaux.ts` allégé, validation/projection extraites, règles B11/C26 inchangées — `apps/api/src/routes/tableaux.ts` (1066 lignes), `apps/api/src/lib/tableau-validation.ts` (202), `tableau-projection.ts` (110), `packages/spec/src/tableau-helpers.spec.ts` (7 tests), `final-check-3.log:3371`
+- [x] D36 — `atlas.tsx` découpé, comportement/accessibilité préservés — `apps/web/src/routes/atlas.tsx` (481 lignes), `apps/web/src/lib/atlas-view.ts` (637), `use-atlas-gesture.ts` (401), `components/atlas-{map,tables,level,objective}.tsx`, `atlas-classes.ts`, `packages/spec/src/atlas-view.spec.ts` (15 tests), `final-check-3.log:875`
+- [x] D36 — tests unitaires ciblés ajoutés/adaptés pour les modules extraits — `atlas-view.spec.ts` (15), `scratch-engine.spec.ts` (8), `tableau-helpers.spec.ts` (7), `ticket-grid.spec.ts` (5), exécutés et verts dans `final-check-3.log`
+- [x] D36 — `import-status` supprimé conformément à la décision humaine — `apps/api/src/routes/import-status.ts` et `apps/web/src/lib/import-status.ts` supprimés, `apps/api/src/app.ts` sans montage, test retiré de `compression.spec.ts`, grep `import-status|importStatus|import_status` dans `apps packages knip.json` = 0
+- [x] D36 — `knip` vert sans `ignoreFiles`, entrée temporaire `dashboard.ts` conservée — `knip.json`, `final-check-3.log:471-472` (`gate: knip — ok`)
+- [x] D36 — Rénovation : plus de carte tirée puis inutilisée, grilles antérieures tolérées/nettoyées, contrat de grille et tests à jour — `apps/api/src/services/ticket.ts:31-36,138-175,767-830`, `apps/api/src/routes/tickets.ts:260-282`, `packages/spec/src/ticket-grid.spec.ts` (5 tests), `tickets.spec.ts`, `final-check-3.log:3489,3517`
+- [x] D36 — tests existants verts — `final-check-3.log:3929-3933` : 1625 pass, 0 fail, 27862 expect(), 125 fichiers, 81,70 s, `gate: tests — ok`
+- [x] D36 — `bun run typecheck`, Biome et specs ciblées verts — `final-check-3.log:458,461,469,640,649,1348-1367,875,2945,3371,3489` ; gate verte en 100 s (`final-check-3.log:3951`) ; semgrep ignoré dans cet environnement faute de binaire/service Docker dédié
+- [x] D36 — commits atomiques Conventional Commits français, worktree propre — `5f81c1b`, `43232b1`, `d407d87`, `c2b9174`, `801cf23`, `87041b9`, `2c39986`, `8e66e37..25f2f18`, worktree `final-check` propre
