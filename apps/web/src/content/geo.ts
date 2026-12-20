@@ -22,7 +22,8 @@ export const GEO = {
   loading: 'Chargement du référentiel…',
   retry: 'Réessayer',
   notFoundTitle: 'Cette page n’existe pas dans le référentiel.',
-  notFoundDescription: 'Seules les régions et les départements ont une page.',
+  notFoundDescription:
+    'Seules les régions, les départements et les villes légendaires et mythiques ont une page.',
   communeNotFoundTitle: 'Cette commune n’a pas de fiche publique.',
   communeNotFoundDescription:
     'Seules les villes légendaires et mythiques du référentiel ont une fiche.',
