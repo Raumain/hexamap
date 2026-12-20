@@ -19,12 +19,7 @@
       "entry": ["index.ts"]
     },
     ".": {
-      "entry": [
-        "scripts/*.ts",
-        "scripts/agents/dashboard.ts",
-        "scripts/agents/vague-d/dashboard.ts",
-        ".opencode/plugin/*.ts"
-      ]
+      "entry": ["scripts/*.ts", "scripts/agents/dashboard.ts", ".opencode/plugin/*.ts"]
     }
   }
 }
