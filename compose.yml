@@ -7,7 +7,7 @@ services:
     # PostgreSQL alloue ses plans parallèles dans /dev/shm
     # (`dynamic_shared_memory_type = posix`). Docker n'en donne que 64 Mo par
     # défaut : l'élagage `--merge` de l'import demande ~104 Mo et échoue en
-    # `53100`. Voir .docs/01-architecture.md §6.1.
+    # `53100`.
     shm_size: 1gb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-hexamap}
@@ -129,12 +129,10 @@ services:
       HOME: /app
       DATABASE_URL: ${DATABASE_URL:-postgres://hexamap:hexamap@db:5432/hexamap}
       BLASONS_DIR: /data/blasons
-      IMPORT_STATUS_DIR: /data/import-status
     volumes:
       - .:/app
       - ./node_modules:/app/node_modules
       - blasons:/data/blasons
-      - importstatus:/data/import-status
     command: ["bun", "run", "--cwd", "apps/api", "dev"]
     ports:
       - "3000:3000"
@@ -186,7 +184,7 @@ volumes:
   pgadmin:
   # Blasons SVG produits hors ligne par le pipeline d'import (scripts/import).
   blasons:
-  # Fichier d'état de l'import Open Data, écrit par `dev`, lu par `api`.
+  # Fichier d'état de l'import Open Data, écrit par le pipeline d'import.
   importstatus:
   # Cache des règles Semgrep, pour ne pas les re-télécharger à chaque gate.
   semgrepcache:
