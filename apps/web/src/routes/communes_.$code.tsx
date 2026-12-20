@@ -1,7 +1,7 @@
 import {
   communePageMeta,
   communeUnavailableMeta,
-  isCommunePageRarity,
+  isCommunePage,
   RARITY_LABELS,
 } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ function CommuneNeighbours({ neighbours }: { neighbours: readonly GeoCommune[] }
         {neighbours.map((commune) => (
           <li key={commune.code} className={ROW}>
             <div className="min-w-0">
-              {isCommunePageRarity(commune.rarity) ? (
+              {isCommunePage(commune.code, commune.rarity) ? (
                 <Link
                   to="/communes/$code"
                   params={{ code: commune.code }}

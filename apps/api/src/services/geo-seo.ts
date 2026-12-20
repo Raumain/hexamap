@@ -3,6 +3,7 @@ import {
   COMMUNE_PAGE_RARITIES,
   communePageMeta,
   departementOgImagePath,
+  isCommunePage,
   type Rarity,
   regionOgImagePath,
   type SeoPageMeta,
@@ -99,10 +100,11 @@ async function loadIndex(): Promise<GeoIndex> {
 
 /**
  * L'index des seules communes dotées d'une fiche : l'échantillon est borné par
- * la rareté `LEGENDAIRE` ou `MYTHIQUE` (mesuré en base de dev : 42 codes INSEE
- * valides, 33 LÉGENDAIRE et 9 MYTHIQUE ; les 4 lignes de fixtures e2e à code
- * non INSEE sont écartées) et mémorisé dix minutes. Une URL hors échantillon
- * ne touche donc pas la base après le premier chargement.
+ * `isCommunePage` (rareté `LEGENDAIRE` ou `MYTHIQUE` et code INSEE valide —
+ * mesuré en base de dev : 42 codes INSEE valides, 33 LÉGENDAIRE et 9 MYTHIQUE ;
+ * les 4 lignes de fixtures e2e à code non INSEE sont écartées) et mémorisé dix
+ * minutes. Une URL hors échantillon ne touche donc pas la base après le premier
+ * chargement.
  */
 async function loadCommuneIndex(): Promise<CommuneIndex> {
   if (communeIndex !== null && Date.now() - communeIndex.at < CACHE_TTL_MS) return communeIndex;
@@ -128,7 +130,7 @@ async function loadCommuneIndex(): Promise<CommuneIndex> {
 
   const byCode = new Map<string, CommuneSeoInfo>();
   for (const row of rows) {
-    if (!COMMUNE_INSEE_CODE.test(row.code_insee)) continue;
+    if (!isCommunePage(row.code_insee, row.rarete)) continue;
     byCode.set(row.code_insee, {
       code: row.code_insee,
       nom: row.nom,

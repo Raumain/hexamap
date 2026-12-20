@@ -5,6 +5,7 @@ import { env } from '@hexamap/api/env';
 import { resetSeoBodyCache } from '@hexamap/api/lib/seo-body';
 import { loadCommunePage } from '@hexamap/api/services/geo';
 import { createDb, runMigrations } from '@hexamap/db';
+import { isCommunePage } from '@hexamap/shared';
 
 /**
  * D35 — les fiches communes de l'échantillon légendaire/mythique, leur
@@ -28,6 +29,8 @@ const SAMPLE_MYTHIQUE = '99001';
 const SAMPLE_LEGENDAIRE = '99002';
 const OUT_OF_SAMPLE = '99003';
 const SAMPLE_NEIGHBOUR = '99004';
+const NON_INSEE_MYTHIQUE = '9900A';
+const NON_INSEE_LEGENDAIRE = '9900B';
 const UNKNOWN = '99999';
 const PREFIX = crypto.randomUUID().slice(0, 8);
 const SHOWCASE_ID = `d35-${PREFIX}`;
@@ -79,6 +82,28 @@ const COMMUNES = [
     longitude: 2.05,
     rarete: 'LEGENDAIRE' as const,
     score_base: 2_700,
+  },
+  {
+    code_insee: NON_INSEE_MYTHIQUE,
+    nom: 'Mythopole Sans INSEE',
+    code_departement: DEPARTEMENT,
+    code_region: REGION,
+    population: 320_000,
+    latitude: null,
+    longitude: null,
+    rarete: 'MYTHIQUE' as const,
+    score_base: 3_300,
+  },
+  {
+    code_insee: NON_INSEE_LEGENDAIRE,
+    nom: 'Légendopole Sans INSEE',
+    code_departement: DEPARTEMENT,
+    code_region: REGION,
+    population: 160_000,
+    latitude: null,
+    longitude: null,
+    rarete: 'LEGENDAIRE' as const,
+    score_base: 2_600,
   },
 ] as const;
 
@@ -168,6 +193,16 @@ afterAll(async () => {
   await db.destroy();
 });
 
+describe('D35 — prédicat isCommunePage', () => {
+  it('exige la rareté de l’échantillon et un code INSEE valide', () => {
+    expect(isCommunePage('75056', 'MYTHIQUE')).toBe(true);
+    expect(isCommunePage('2A004', 'LEGENDAIRE')).toBe(true);
+    expect(isCommunePage(NON_INSEE_MYTHIQUE, 'MYTHIQUE')).toBe(false);
+    expect(isCommunePage(NON_INSEE_LEGENDAIRE, 'LEGENDAIRE')).toBe(false);
+    expect(isCommunePage('75056', 'EPIQUE')).toBe(false);
+  });
+});
+
 describe('D35 — API publique d’une fiche commune', () => {
   it('sert la commune, ses parents et ses voisines les plus proches', async () => {
     const response = await request(`/api/v1/geo/communes/${SAMPLE_MYTHIQUE}`);
@@ -209,6 +244,17 @@ describe('D35 — API publique d’une fiche commune', () => {
 
     const malformed = await request('/api/v1/geo/communes/abc');
     expect(malformed.status).toBe(422);
+  });
+
+  it('refuse une commune légendaire ou mythique au code non INSEE', async () => {
+    for (const code of [NON_INSEE_MYTHIQUE, NON_INSEE_LEGENDAIRE]) {
+      await expect(loadCommunePage(code)).rejects.toMatchObject({
+        status: 404,
+        code: 'COMMUNE_NOT_FOUND',
+      });
+      const response = await request(`/api/v1/geo/communes/${code}`);
+      expect(response.status, code).toBe(422);
+    }
   });
 });
 
@@ -289,6 +335,8 @@ describe('D35 — prérendu et contenu d’une fiche commune', () => {
     for (const path of [
       `/communes/${OUT_OF_SAMPLE}`,
       `/communes/${UNKNOWN}`,
+      `/communes/${NON_INSEE_MYTHIQUE}`,
+      `/communes/${NON_INSEE_LEGENDAIRE}`,
       '/communes/abc',
       `/communes/${SAMPLE_MYTHIQUE}/surnumeraire`,
       '/communes',
@@ -323,6 +371,10 @@ describe('D35 — maillage depuis les pages région et département', () => {
     expect(body).toContain(`href="/communes/${SAMPLE_NEIGHBOUR}"`);
     expect(body).not.toContain(`href="/communes/${OUT_OF_SAMPLE}"`);
     expect(body).toContain('Épiquia');
+    expect(body).toContain('Mythopole Sans INSEE');
+    expect(body).toContain('Légendopole Sans INSEE');
+    expect(body).not.toContain(`href="/communes/${NON_INSEE_MYTHIQUE}"`);
+    expect(body).not.toContain(`href="/communes/${NON_INSEE_LEGENDAIRE}"`);
   });
 
   it('lie les communes de l’échantillon depuis /departements/99 sans lier l’épique', async () => {
@@ -335,6 +387,8 @@ describe('D35 — maillage depuis les pages région et département', () => {
     expect(body).toContain(`href="/communes/${SAMPLE_LEGENDAIRE}"`);
     expect(body).toContain(`href="/communes/${SAMPLE_NEIGHBOUR}"`);
     expect(body).not.toContain(`href="/communes/${OUT_OF_SAMPLE}"`);
+    expect(body).not.toContain(`href="/communes/${NON_INSEE_MYTHIQUE}"`);
+    expect(body).not.toContain(`href="/communes/${NON_INSEE_LEGENDAIRE}"`);
   });
 });
 
@@ -353,6 +407,8 @@ describe('D35 — sitemap partitionné avec index', () => {
     expect(body).toContain(`<loc>${origin}/communes/${SAMPLE_LEGENDAIRE}</loc>`);
     expect(body).toContain(`<loc>${origin}/communes/${SAMPLE_NEIGHBOUR}</loc>`);
     expect(body).not.toContain(`<loc>${origin}/communes/${OUT_OF_SAMPLE}</loc>`);
+    expect(body).not.toContain(`<loc>${origin}/communes/${NON_INSEE_MYTHIQUE}</loc>`);
+    expect(body).not.toContain(`<loc>${origin}/communes/${NON_INSEE_LEGENDAIRE}</loc>`);
     expect(body).not.toContain(`<loc>${origin}/communes/${UNKNOWN}</loc>`);
     expect(body.trimEnd()).toEndWith('</urlset>');
   });
@@ -406,6 +462,8 @@ describe('D35 — sitemap partitionné avec index', () => {
     expect(communes).toContain(`<loc>${origin}/communes/${SAMPLE_LEGENDAIRE}</loc>`);
     expect(communes).toContain(`<loc>${origin}/communes/${SAMPLE_NEIGHBOUR}</loc>`);
     expect(communes).not.toContain(`/communes/${OUT_OF_SAMPLE}`);
+    expect(communes).not.toContain(`/communes/${NON_INSEE_MYTHIQUE}`);
+    expect(communes).not.toContain(`/communes/${NON_INSEE_LEGENDAIRE}`);
     expect(communes).not.toContain('/players/');
 
     const showcases = await (await request('/sitemaps/showcases-1.xml')).text();

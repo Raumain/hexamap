@@ -4,6 +4,7 @@ import {
   COMMUNE_PAGE_RARITIES,
   type GeoCommunePoolEntry,
   type GeoStats,
+  isCommunePage,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
 import { db } from '../db';
@@ -412,8 +413,8 @@ function toCommune(row: {
  * Une fiche commune : deux lectures bornées au plus — la commune et ses parents
  * (un `where code_insee = …`, clé primaire), puis ses voisines les plus proches
  * (un seul tri sur `ref_communes`, `limit 6`, aucun N+1). Une commune inconnue
- * ou hors échantillon (`LEGENDAIRE`/`MYTHIQUE` seulement) répond `404` : aucune
- * page mince n'est jamais servie.
+ * ou hors échantillon (`isCommunePage`) répond `404` : aucune page mince n'est
+ * jamais servie.
  */
 export async function loadCommunePage(code: string): Promise<GeoCommuneDetail> {
   if (!COMMUNE_INSEE_CODE.test(code)) {
@@ -438,10 +439,9 @@ export async function loadCommunePage(code: string): Promise<GeoCommuneDetail> {
       'r.nom as region_nom',
     ])
     .where('c.code_insee', '=', code)
-    .where('c.rarete', 'in', [...COMMUNE_PAGE_RARITIES])
     .executeTakeFirst();
 
-  if (row === undefined) {
+  if (row === undefined || !isCommunePage(row.code_insee, row.rarete)) {
     throw new HttpError(404, 'COMMUNE_NOT_FOUND', "Cette commune n'a pas de fiche publique.");
   }
 
@@ -482,16 +482,19 @@ export async function loadCommunePage(code: string): Promise<GeoCommuneDetail> {
 /**
  * Les codes INSEE qui portent une fiche publique — l'échantillon exact du
  * sitemap et du prérendu. La requête est bornée par la rareté (`rarete in …`),
- * puis le format INSEE est vérifié pour écarter les fixtures non publiques.
+ * puis `isCommunePage` vérifie rareté et format INSEE pour écarter les fixtures
+ * non publiques.
  */
 export async function listCommunePageCodes(): Promise<string[]> {
   const rows = await db
     .selectFrom('ref_communes')
-    .select('code_insee')
+    .select(['code_insee', 'rarete'])
     .where('rarete', 'in', [...COMMUNE_PAGE_RARITIES])
     .orderBy('code_insee', 'asc')
     .execute();
-  return rows.map((row) => row.code_insee).filter((code) => COMMUNE_INSEE_CODE.test(code));
+  return rows
+    .filter((row) => isCommunePage(row.code_insee, row.rarete))
+    .map((row) => row.code_insee);
 }
 
 /**

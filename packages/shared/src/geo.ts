@@ -20,13 +20,22 @@ export const FRANCE_COMMUNE_COUNT_LABEL = String(FRANCE_COMMUNE_COUNT).replace(
  */
 export const COMMUNE_PAGE_RARITIES = ['LEGENDAIRE', 'MYTHIQUE'] as const;
 
+/** Code INSEE accepté par une URL de commune : cinq chiffres ou Corse `2A`/`2B`. */
+export const COMMUNE_INSEE_CODE = /^(?:[0-9]{5}|2[AB][0-9]{3})$/;
+
 /** Vrai si la rareté fait partie de l'échantillon public des pages communes. */
-export function isCommunePageRarity(rarity: Rarity): boolean {
+function isCommunePageRarity(rarity: Rarity): boolean {
   return (COMMUNE_PAGE_RARITIES as readonly Rarity[]).includes(rarity);
 }
 
-/** Code INSEE accepté par une URL de commune : cinq chiffres ou Corse `2A`/`2B`. */
-export const COMMUNE_INSEE_CODE = /^(?:[0-9]{5}|2[AB][0-9]{3})$/;
+/**
+ * Vrai si la commune a une fiche publique : rareté de l'échantillon et code
+ * INSEE valide. Le prérendu, le sitemap, l'API et le maillage web partagent ce
+ * prédicat pour ne jamais lier une URL qui n'existe pas.
+ */
+export function isCommunePage(code: string, rarity: Rarity): boolean {
+  return isCommunePageRarity(rarity) && COMMUNE_INSEE_CODE.test(code);
+}
 
 /** Modèle TanStack et chemin public d'une fiche commune. */
 export const COMMUNE_PAGE_PATH = '/communes/:code';

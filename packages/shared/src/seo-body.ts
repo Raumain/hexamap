@@ -12,7 +12,7 @@
 
 import { CRAFT_BONUS_RATIO, CRAFT_THRESHOLD } from './atelier';
 import { PALMARES_BADGE_LABELS, type PalmaresBadgeKey } from './badges';
-import { FRANCE_COMMUNE_COUNT_LABEL, isCommunePageRarity } from './geo';
+import { FRANCE_COMMUNE_COUNT_LABEL, isCommunePage } from './geo';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from './melt';
 import {
   PALMARES_ARCHIVES_PATH,
@@ -606,7 +606,7 @@ function chroniqueLink(chronique: SeoChronique): SeoBodyLink {
 /**
  * Les communes d'un palier doté d'une fiche publique deviennent des liens ;
  * les autres restent du texte. Le maillage ne pointe jamais vers une URL hors
- * échantillon (`isCommunePageRarity`).
+ * échantillon (`isCommunePage`).
  */
 function communeEntries(communes: readonly GeoCommuneInput[]): {
   items: string[];
@@ -616,7 +616,7 @@ function communeEntries(communes: readonly GeoCommuneInput[]): {
   const links: SeoBodyLink[] = [];
   for (const commune of communes) {
     const label = communeItem(toSeoCommune(commune));
-    if (commune.code !== undefined && isCommunePageRarity(commune.rarity)) {
+    if (commune.code !== undefined && isCommunePage(commune.code, commune.rarity)) {
       links.push({ href: `/communes/${commune.code}`, label });
     } else {
       items.push(label);

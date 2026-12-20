@@ -1,7 +1,7 @@
 import {
   departementOgImagePath,
   geoStatsSentence,
-  isCommunePageRarity,
+  isCommunePage,
   RARITY_LABELS,
 } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -98,7 +98,7 @@ function DepartementPage() {
               className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3 md:px-6"
             >
               <div className="min-w-0">
-                {isCommunePageRarity(commune.rarity) ? (
+                {isCommunePage(commune.code, commune.rarity) ? (
                   <Link
                     to="/communes/$code"
                     params={{ code: commune.code }}
