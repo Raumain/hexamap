@@ -12,9 +12,7 @@ import { loadArchiveWeeks } from '../services/palmares-archive';
  * `static.ts` refuse d'ailleurs toute extension hors de sa liste blanche, où
  * `xml` ne figure pas.
  *
- * Aucune URL absolue n'est écrite en dur : l'origine vient de `PUBLIC_ORIGIN`
- * (I-005, `.docs/01-architecture.md` §2.9 pour ce qu'une vitrine ne montre
- * jamais).
+ * Aucune URL absolue n'est écrite en dur : l'origine vient de `PUBLIC_ORIGIN`.
  */
 
 /**
@@ -42,8 +40,8 @@ const CACHE_CONTROL = 'public, max-age=3600';
  * Les salles derrière session ne sont **pas** listées en `Disallow` : un moteur
  * qui ne peut pas lire une page ne peut pas non plus lire son `noindex`, et la
  * page resterait indexable par ses liens entrants. Le refus d'indexation est
- * donc porté par la balise `robots` des routes (`.docs/sessions/seo-fond`),
- * pas par ce fichier. Seules les ressources qui ne sont pas des pages sont
+ * donc porté par la balise `robots` des routes, pas par ce fichier. Seules les
+ * ressources qui ne sont pas des pages sont
  * écartées ici.
  *
  * `/api/` reste **explorable** : Googlebot doit pouvoir lire les réponses JSON
@@ -110,9 +108,9 @@ interface SitemapEntry {
  *
  * Le `exists` se résout en sonde d'index, pas en parcours complet : mesuré sur
  * 400 000 cartes, le plan rend `Index Only Scan using user_cards_owner_idx` avec
- * `Index Cond: (user_id = u.id)` (`user_id, category`, `.docs/02-database.md`
- * §4.2). PostgreSQL ne peut pas en faire un nœud de semi-jointure ici, le
- * prédicat vivant dans un `OR` : il en fait un `SubPlan` corrélé, ce qui est
+ * `Index Cond: (user_id = u.id)`. PostgreSQL ne peut pas en faire un nœud de
+ * semi-jointure ici, le prédicat vivant dans un `OR` : il en fait un `SubPlan`
+ * corrélé, ce qui est
  * exactement la sonde voulue — une lecture d'index par candidat, jamais un
  * balayage de `user_cards`.
  */

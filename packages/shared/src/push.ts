@@ -1,6 +1,5 @@
 /**
- * La Sonnette — domaine pur de la poussée (`.docs/01-architecture.md` §4.10,
- * `.docs/02-database.md` §4.12).
+ * La Sonnette — domaine pur de la poussée.
  *
  * Ce module ne connaît ni base, ni réseau, ni horloge implicite : tout instant est
  * passé en argument, tout verdict est une valeur. C'est ce qui rend la décision

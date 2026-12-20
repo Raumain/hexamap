@@ -1,8 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P0.5 — découverte sans compte avec récupération des cartes
- * (`.docs/02-database.md` §4.22).
+ * P0.5 — découverte sans compte avec récupération des cartes.
  *
  * Better Auth ajoute `isAnonymous` sur `"user"` via le plugin `anonymous`.
  * L'état invité porte le quota et la dernière activité ; les réclamations

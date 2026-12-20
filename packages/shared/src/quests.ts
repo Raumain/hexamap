@@ -1,7 +1,7 @@
 import type { Category } from './rarity';
 
 /**
- * Les quêtes quotidiennes et la série (`.docs/02-database.md` §4.17).
+ * Les quêtes quotidiennes et la série.
  *
  * Le catalogue est fermé et versionné ; les montants vivent dans `game_config`
  * et jamais ici. Aucune dépendance à la base : les règles pures se testent seules.

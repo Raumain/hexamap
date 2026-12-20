@@ -2,7 +2,7 @@ import { type Kysely, sql } from 'kysely';
 import { MONUMENTS_SEED } from '../src/seed/monuments';
 
 /**
- * P1.5 — Monuments / Patrimoine (`.docs/02-database.md` §4.27).
+ * P1.5 — Monuments / Patrimoine.
  *
  * Trois tables (`ref_monuments`, `user_patrimoine`, `user_patrimoine_grants`),
  * deux clés `game_config`, le semis des 24 monuments, l'élargissement du `CHECK`

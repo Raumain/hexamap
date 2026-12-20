@@ -11,7 +11,7 @@ import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, evaluateMecene } from './secrets';
 
 /**
- * Enchères encadrées (`.docs/02-database.md` §4.25).
+ * Enchères encadrées.
  *
  * Une mise est débitée immédiatement et la mise précédente est remboursée dans
  * la même transaction ; le vendeur n'est crédité qu'au règlement. Toutes les

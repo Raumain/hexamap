@@ -23,7 +23,7 @@ import {
   utcDay,
 } from '@hexamap/shared';
 
-// Phase 43 « La Sonnette » — `.docs/02-database.md` §4.12, `.docs/01-architecture.md` §4.10.
+// Phase 43 « La Sonnette ».
 //
 // Deux moitiés dans ce fichier :
 //  1. le domaine **pur** (endpoint, heures calmes, décision, iOS), qui ne touche à rien ;

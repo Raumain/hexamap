@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Vitrine publique (`.docs/02-database.md` §4.9).
+ * Vitrine publique.
  *
  * `user_profiles` isole la biographie et la confidentialité de la table
  * d'authentification : `"user"` appartient au CLI Better Auth et ne reçoit

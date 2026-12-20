@@ -503,7 +503,7 @@ function PlayerName({ player, className }: { player: PalmaresEntry['player']; cl
       {player.pseudo}
     </Link>
   ) : (
-    // Une vitrine privée répond 404 par dessein (`.docs/01-architecture.md` §2.9).
+    // Une vitrine privée répond 404 par dessein.
     <span className={className}>{player.pseudo}</span>
   );
 

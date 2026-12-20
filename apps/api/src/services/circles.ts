@@ -29,7 +29,7 @@ import type { Executor } from './draw';
 import { type Rng, secureRng } from './rng';
 
 /**
- * Les Cercles de cartographes (`.docs/02-database.md` §4.24).
+ * Les Cercles de cartographes.
  *
  * Toutes les mutations critiques verrouillent `"user"` puis le cercle
  * (`FOR UPDATE`), ce qui sérialise création, adhésion, départ et réclamation

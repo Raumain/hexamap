@@ -1,8 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Boutique — idempotence d'un achat et plafond quotidien
- * (`.docs/02-database.md` §4.6, §4.1).
+ * Boutique — idempotence d'un achat et plafond quotidien.
  *
  * L'unicité d'un webhook ne peut pas être une vérification avant insertion :
  * deux livraisons simultanées du même événement lisent toutes deux « absent »

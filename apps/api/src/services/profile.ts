@@ -53,7 +53,7 @@ export interface PlayerBestTableau {
 }
 
 /**
- * Vitrine publique d'un joueur (`.docs/01-architecture.md` §2.9).
+ * Vitrine publique d'un joueur.
  *
  * La projection est une liste blanche : elle ne contient ni adresse
  * électronique, ni solde, ni session, ni `locked`, ni `grid`, ni

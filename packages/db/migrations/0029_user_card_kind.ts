@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * L'origine du score d'une carte possédée — le contrat §4.2 de `.docs/02-database.md`.
+ * L'origine du score d'une carte possédée.
  *
  * `source` dit par quel canal la carte est arrivée ; `kind` dit d'où vient son
  * score. Les deux sont orthogonaux : une carte rénovée achetée au marché garde

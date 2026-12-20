@@ -1,7 +1,7 @@
 import { RARITY, type Rarity } from './rarity';
 
 /**
- * Fonte des doublons (`.docs/02-database.md` §4.26).
+ * Fonte des doublons.
  *
  * Règles pures uniquement : nombre d'exemplaires nécessaires, plafond
  * journalier par défaut, éligibilité par groupe et sélection déterministe des

@@ -171,7 +171,7 @@ function idFailure(error: unknown): { status: number; body: { code: string; mess
 }
 
 /**
- * Enchères encadrées (`.docs/02-database.md` §4.25).
+ * Enchères encadrées.
  *
  * Le règlement est déclenché paresseusement en tête de chaque requête : une
  * lecture constate les enchères échues avant de répondre. `GET /mine` est

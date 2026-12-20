@@ -6,7 +6,8 @@
 # (ou un humain) identifie immédiatement ce qui a échoué. Fail-fast : la première
 # couche rouge arrête tout.
 #
-# Les couches et leurs overrides sont documentés dans GATE-NOTES.md.
+# Les couches et leurs overrides sont décrits par les commentaires ci-dessous et
+# les variables GATE_* du script.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -27,7 +28,7 @@ section_done() {
 # Deux exécuteurs, dans cet ordre : un binaire `semgrep` dans le PATH (plus
 # rapide), sinon le service Docker `semgrep` (image épinglée, portable — c'est
 # celui qui fonctionne sur une machine où seul Docker est installé). Ni l'un ni
-# l'autre → couche ignorée, jamais simulée (GATE-NOTES.md §4).
+# l'autre → couche ignorée, jamais simulée.
 #
 # Elle s'exécute AVANT l'entrée dans le conteneur `dev`, qui n'a pas le binaire :
 # `GATE_SEMGREP_DONE` prévient la couche intérieure qu'elle est déjà faite.
@@ -127,7 +128,7 @@ section_done 'biome'
 #
 #    `bunx tsc --noEmit` utilise le tsconfig.json racine, qui couvre tout le
 #    dépôt (`**/*.ts`, `**/*.tsx`) — y compris `scripts/`, que personne ne typait.
-#    `apps/web/src/sw.ts` est exclu de ce programme (voir GATE-NOTES.md) et
+#    `apps/web/src/sw.ts` est exclu de ce programme et
 #    vérifié par son propre tsconfig, exactement comme `bun run typecheck`.
 # ---------------------------------------------------------------------------
 step 'typecheck'
@@ -182,7 +183,7 @@ semgrep_layer
 # ---------------------------------------------------------------------------
 step 'database'
 if [ -z "${TEST_DATABASE_URL:-}" ]; then
-  echo 'gate: TEST_DATABASE_URL est absente (voir .env / GATE-NOTES.md).' >&2
+  echo 'gate: TEST_DATABASE_URL est absente (voir .env / scripts/gate.sh).' >&2
   exit 1
 fi
 if [ "${TEST_DATABASE_URL}" = "${DATABASE_URL:-}" ]; then

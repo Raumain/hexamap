@@ -6,8 +6,7 @@ import { type Kysely, sql } from 'kysely';
  * **Ce que cette colonne est, et ce qu'elle n'est pas.** `path_d` est le tracé SVG
  * d'une région, d'un département ou d'une commune, **dérivé de `geom`** et projeté
  * une seule fois par le pipeline d'import dans le `viewBox` partagé
- * `0 0 1000 1000` (Mercator sphérique EPSG:3857, emprise métropolitaine — le
- * contrat exact vit dans `.docs/02-database.md` §5). Elle existe pour que le
+ * `0 0 1000 1000`. Elle existe pour que le
  * navigateur n'ait plus jamais à projeter ni à simplifier une géométrie : la
  * promesse de la carte à trois niveaux tient dans cette seule colonne.
  *

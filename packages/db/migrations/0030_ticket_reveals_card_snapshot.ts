@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * L'instantané de la carte au grattage — le contrat §4.13 de `.docs/02-database.md`.
+ * L'instantané de la carte au grattage.
  *
  * `ticket_reveals.card_user_id` est `on delete set null` : une fonte à L'Atelier
  * efface le lien vers la carte, si bien que le Palmarès du jour perdait

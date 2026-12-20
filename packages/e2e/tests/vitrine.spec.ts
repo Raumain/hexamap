@@ -139,7 +139,7 @@ test('vitrine — les quatre planches tiennent le budget de 18 nœuds non-SVG', 
 
   for (const plate of counts) {
     // Le badge de concours coûte exactement un nœud : ≤ 19 pour une planche qui en
-    // porte, ≤ 18 sinon (budget de `.docs/01-architecture.md` §4.9).
+    // porte, ≤ 18 sinon.
     const limit = plate.badged ? 19 : 18;
     expect(
       plate.nodes,

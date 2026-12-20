@@ -1,5 +1,5 @@
 /**
- * Récompenses de complétion département/région (`.docs/02-database.md` §4.20).
+ * Récompenses de complétion département/région.
  *
  * Hors catalogue des médailles : deux robinets séparés, plafonnés par le
  * référentiel et réglés dans `game_config`, réclamables explicitement.
