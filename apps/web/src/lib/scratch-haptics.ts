@@ -1,9 +1,9 @@
 import { hapticFeedbackMode, hasVibrationApi } from './scratch-cell-state';
 
 /** Fenêtre minimale entre deux retours haptiques pendant un trait continu. */
-export const HAPTIC_INTERVAL_MS = 120;
+const HAPTIC_INTERVAL_MS = 120;
 
-export function pulserLeBadgeHaptique(badge: HTMLSpanElement | null): void {
+function pulserLeBadgeHaptique(badge: HTMLSpanElement | null): void {
   if (!badge) return;
   try {
     badge.classList.remove('scratch-haptic-pulse');

@@ -33,7 +33,7 @@ export interface DebrisStroke {
 }
 
 export const MAX_DEBRIS = 40;
-export const DEBRIS_GRAVITY = 0.35;
+const DEBRIS_GRAVITY = 0.35;
 export const DUST_GOLD = '#c9a227';
 
 /** Générateur pseudo-aléatoire déterministe à 32 bits, pour des gravats rejouables. */
