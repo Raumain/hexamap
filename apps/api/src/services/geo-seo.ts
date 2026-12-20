@@ -99,8 +99,10 @@ async function loadIndex(): Promise<GeoIndex> {
 
 /**
  * L'index des seules communes dotées d'une fiche : l'échantillon est borné par
- * la rareté (quelques dizaines de lignes) et mémorisé dix minutes. Une URL
- * hors échantillon ne touche donc pas la base après le premier chargement.
+ * la rareté `LEGENDAIRE` ou `MYTHIQUE` (mesuré en base de dev : 42 codes INSEE
+ * valides, 33 LÉGENDAIRE et 9 MYTHIQUE ; les 4 lignes de fixtures e2e à code
+ * non INSEE sont écartées) et mémorisé dix minutes. Une URL hors échantillon
+ * ne touche donc pas la base après le premier chargement.
  */
 async function loadCommuneIndex(): Promise<CommuneIndex> {
   if (communeIndex !== null && Date.now() - communeIndex.at < CACHE_TTL_MS) return communeIndex;
@@ -184,9 +186,9 @@ function decodeSegment(segment: string): string | null {
 }
 
 /**
- * Résout une page géographique en distinguant une URL invalide ou absente
- * (`not-found`, à servir en 404) d'une panne de base (`unavailable`, qui laisse
- * la page en `noindex` sans la faire disparaître).
+ * Résout `/communes/:code` dans l'échantillon indexé : une commune hors
+ * échantillon ou mal formée renvoie `not-found` (404 strict), une panne de base
+ * `unavailable`.
  */
 async function resolveCommuneSeoPage(pathname: string): Promise<GeoSeoResolution> {
   const match = /^\/communes\/([^/]+)$/.exec(pathname);
@@ -204,6 +206,11 @@ async function resolveCommuneSeoPage(pathname: string): Promise<GeoSeoResolution
   }
 }
 
+/**
+ * Résout une page géographique en distinguant une URL invalide ou absente
+ * (`not-found`, à servir en 404) d'une panne de base (`unavailable`, qui laisse
+ * la page en `noindex` sans la faire disparaître).
+ */
 export async function resolveGeoSeoPage(pathname: string): Promise<GeoSeoResolution> {
   // `/communes`, `/communes/` et toute forme surnuméraire sont des URL
   // inconnues : 404 strict, jamais une page vide indexable.
