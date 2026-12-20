@@ -15,9 +15,9 @@ import {
   DOUBLE_TAP_DISTANCE,
   DOUBLE_TAP_MS,
   interpolateViewBox,
-  prefersReducedMotion,
   TOUCH_TAP_DEFER_MS,
 } from './atlas-view';
+import { prefersReducedMotion } from './reduced-motion';
 
 export interface AtlasGestureOptions {
   svgRef: RefObject<SVGSVGElement | null>;

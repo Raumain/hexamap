@@ -39,7 +39,6 @@ import {
   type OpenRegion,
   overseasGroupsFor,
   parseViewBox,
-  prefersReducedMotion,
   readCodeParam,
   resolveRegion,
   resolveSelection,
@@ -48,6 +47,7 @@ import {
   statusLineFor,
   targetBoxFor,
 } from '../lib/atlas-view';
+import { prefersReducedMotion } from '../lib/reduced-motion';
 import { useSessionState } from '../lib/session';
 import { useAtlasMapGesture } from '../lib/use-atlas-gesture';
 

@@ -239,10 +239,6 @@ export function entitiesFor(
   return splitByFrame(nationalMapEntities(summary), summary.viewBox).metropole;
 }
 
-export function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 /** Un code d'adresse profonde : une chaîne non vide, ignorée si inconnue plus tard. */
 export function readCodeParam(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;

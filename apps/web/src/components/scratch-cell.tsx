@@ -6,6 +6,7 @@ import {
 } from '@hexamap/shared';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect, useRef } from 'react';
+import { prefersReducedMotion } from '../lib/reduced-motion';
 import { primeScratchAudio, scratchTone, silenceScratch } from '../lib/scratch-audio';
 import {
   creerTamponDePinceau,
@@ -13,7 +14,6 @@ import {
   FOIL_PALETTE_FALLBACK,
   mesurerCouvertureGrattee,
   peindreSurfaceDuTicket,
-  prefersReducedMotion,
   readFoilPalette,
   rendreLesGravats,
   tamponnerLeTrait,

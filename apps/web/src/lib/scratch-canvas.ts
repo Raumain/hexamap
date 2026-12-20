@@ -59,11 +59,6 @@ export function readFoilPalette(): Palette {
   };
 }
 
-export function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 /** Grain 96 × 96 déterministe : un redimensionnement repeint le même motif. */
 function createGrain(seed: number): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
