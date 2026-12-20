@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Le thème de la semaine du Palmarès — le contrat §4.13 de `.docs/02-database.md`.
+ * Le thème de la semaine du Palmarès.
  *
  * **Une table, un libellé de semaine ISO.** `palmares_themes` stocke le thème (tableau JSON de
  * deux contraintes) par `period_label` au format `YYYY-Www` ; une semaine sans ligne n'a pas de

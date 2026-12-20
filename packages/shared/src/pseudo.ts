@@ -1,6 +1,5 @@
 /**
- * Validation du pseudo — identité publique du joueur
- * (`.docs/01-architecture.md` §2.9).
+ * Validation du pseudo — identité publique du joueur.
  *
  * Le pseudo est l'adresse lisible du joueur dans les relations et la vitrine ;
  * la vitrine `/players/:id` se lit par identifiant de compte, jamais par pseudo.

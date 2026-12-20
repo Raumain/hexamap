@@ -1,6 +1,6 @@
 /**
  * Métadonnées de page — le propriétaire unique des titres, descriptions,
- * canoniques et directives d'indexation (I-005, `.docs/09-idees.md`).
+ * canoniques et directives d'indexation.
  *
  * **Pourquoi pas `head()` de TanStack Router.** Le routeur ne monte aucun
  * `<HeadContent />` (`apps/web/src/main.tsx` ne rend que `RouterProvider`), donc

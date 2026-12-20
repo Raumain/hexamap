@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P0.5 — récompenses de complétion département/région (`.docs/02-database.md` §4.20).
+ * P0.5 — récompenses de complétion département/région.
  *
  * Une ligne par joueur, nature et code réclamé porte l'idempotence. Les montants
  * vivent dans `game_config`. Rejouable : `if not exists` et `on conflict do nothing`.

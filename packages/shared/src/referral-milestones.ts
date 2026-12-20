@@ -1,5 +1,5 @@
 /**
- * Parrainage progressif (`.docs/02-database.md` §4.21).
+ * Parrainage progressif.
  *
  * Deux paliers ajoutés après la qualification existante, uniques par filleul :
  * `FIRST_TABLEAU` (écus au parrain) et `STREAK_7` (charge bonus au parrain).

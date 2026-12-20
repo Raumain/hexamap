@@ -24,8 +24,7 @@ function refuse(code: keyof typeof PUSH_ENDPOINT_MESSAGES): HttpError {
 }
 
 /**
- * Valide un point de terminaison **avant tout stockage** (`.docs/02-database.md`
- * §4.12) :
+ * Valide un point de terminaison **avant tout stockage** :
  *
  * 1. `https` obligatoire, hôte absolu, littéral privé refusé — c'est le domaine pur ;
  * 2. un nom est ensuite **résolu**, et refusé s'il ne résout pas ou si l'une de ses

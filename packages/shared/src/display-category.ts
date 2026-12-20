@@ -3,7 +3,7 @@ import type { Category } from './rarity';
 /**
  * Catégorie d'affichage d'une carte possédée.
  *
- * `MONUMENT` (`.docs/02-database.md` §4.27) est une catégorie de collection et
+ * `MONUMENT` est une catégorie de collection et
  * de planche, jamais une catégorie de jeu : `CATEGORY` reste les quatre
  * catégories historiques, et ni le tirage, ni le Tableau, ni le Palmarès, ni
  * l'Atelier ne produisent ou n'acceptent un monument.

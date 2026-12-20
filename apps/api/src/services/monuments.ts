@@ -13,7 +13,7 @@ import type { Executor } from './draw';
 import type { Rng } from './rng';
 
 /**
- * Monuments et Patrimoine (`.docs/02-database.md` §4.27).
+ * Monuments et Patrimoine.
  *
  * Le serveur est seul autoritaire : les fragments viennent de sources
  * idempotentes par jour (`QUESTS`, `CHALLENGE`), le tirage est un choix

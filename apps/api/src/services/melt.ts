@@ -21,7 +21,7 @@ import { readDuplicateMeltConfig } from './config';
 import type { Executor } from './draw';
 
 /**
- * Fonte des doublons (`.docs/02-database.md` §4.26).
+ * Fonte des doublons.
  *
  * Les exemplaires éligibles sont uniquement les exemplaires **libres** : ni
  * verrouillés, ni en annonce ou enchère ouverte, ni en troc en attente, ni

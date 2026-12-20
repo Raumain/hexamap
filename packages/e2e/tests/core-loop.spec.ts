@@ -176,7 +176,7 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     await expect(dialog.getByRole('heading', { level: 2, name: expectedTitle })).toBeVisible();
 
     // Une carte montre son Cartel (l'`article` porte le code de référence) ;
-    // un panneau montre le texte de `.docs/01-architecture.md` §2.6. L'un ou
+    // un panneau montre le texte de la règle. L'un ou
     // l'autre, jamais rien.
     const detail = dialog
       .locator('article')

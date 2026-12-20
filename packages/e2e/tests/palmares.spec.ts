@@ -91,7 +91,7 @@ function weekList(page: Page) {
 }
 
 /**
- * La salle rend **une entrée par joueur** (`.docs/01-architecture.md` §2.5) :
+ * La salle rend **une entrée par joueur** :
  * le meilleur tableau éligible du joueur, pas ses deux soumissions. La ligne
  * témoin est donc l'alignée, et la dispersée ne doit apparaître nulle part.
  */
@@ -338,9 +338,9 @@ test('palmarès — deux tableaux soumis, un classement, un score figé', async 
 
   // 5. La ligne classée lie son propre cartel. Un `href` présent ne prouve rien :
   //    on demande la destination. `/card/$cardId` est une route du SPA, dont le
-  //    repli de navigation répond 200 même quand la carte est illisible
-  //    (`.docs/01-architecture.md` §6.1) ; la seule preuve est
-  //    `/api/v1/cards/:id`, qui refuse `CARD_NOT_VISIBLE` sur la carte d'un tiers.
+  //    repli de navigation répond 200 même quand la carte est illisible ; la
+  //    seule preuve est `/api/v1/cards/:id`, qui refuse `CARD_NOT_VISIBLE` sur la
+  //    carte d'un tiers.
   const rows = weekList(page).locator('ol > li');
   const rendered = await rows.count();
   expect(rendered, 'la salle doit rendre au moins la ligne du joueur').toBeGreaterThan(0);

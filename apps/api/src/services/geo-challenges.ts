@@ -23,8 +23,7 @@ import { grantPatrimoineFragment } from './monuments';
 import { emitNotification } from './notifications';
 
 /**
- * Les Défis du Cadastre : défi quotidien et duels asynchrones
- * (`.docs/02-database.md` §4.23).
+ * Les Défis du Cadastre : défi quotidien et duels asynchrones.
  *
  * Toute la vérité est recalculée serveur à partir du pool `ref_*` et du seed
  * (la date pour le défi du jour, un UUID pour un duel). Les réponses et la

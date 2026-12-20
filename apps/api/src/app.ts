@@ -35,7 +35,6 @@ import { friendRoutes } from './routes/friends';
 import { geoRoutes } from './routes/geo';
 import { challengeRoutes } from './routes/geo-challenges';
 import { guestRoutes } from './routes/guest';
-import { importStatusRoutes } from './routes/import-status';
 import { marketRoutes } from './routes/market';
 import { monumentRoutes } from './routes/monuments';
 import { notificationRoutes } from './routes/notifications';
@@ -121,19 +120,14 @@ function buildSocialRoutes() {
 }
 
 function buildAccountRoutes(provider: PaymentProvider) {
-  return (
-    new Elysia()
-      .use(referralRoutes)
-      .use(questRoutes)
-      .use(welcomeRoutes)
-      .use(wishlistRoutes)
-      .use(completionRewardRoutes)
-      // Suivi d'import : la charge utile expose des erreurs brutes et un journal
-      // qui peut contenir chemins, DSN et URL amont. Réservé aux sessions ouvertes.
-      .use(importStatusRoutes)
-      .use(shopCheckoutRoutes(provider))
-      .use(atlasRoutes)
-  );
+  return new Elysia()
+    .use(referralRoutes)
+    .use(questRoutes)
+    .use(welcomeRoutes)
+    .use(wishlistRoutes)
+    .use(completionRewardRoutes)
+    .use(shopCheckoutRoutes(provider))
+    .use(atlasRoutes);
 }
 
 function buildProtectedRoutes(provider: PaymentProvider) {

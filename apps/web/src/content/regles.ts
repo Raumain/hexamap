@@ -7,8 +7,7 @@ import {
 
 /**
  * Le guide public « Comment jouer ». Chaque affirmation décrit une mécanique
- * réellement implémentée (`.docs/01-architecture.md` §2.5, §2.6, §2.10 ;
- * `.docs/11-atelier.md`) ; le corps prérendu de `packages/shared/src/seo-body.ts`
+ * réellement implémentée ; le corps prérendu de `packages/shared/src/seo-body.ts`
  * reprend exactement ces textes, et la spec de parité le vérifie.
  */
 export const REGLES = {

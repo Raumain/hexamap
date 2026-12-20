@@ -296,8 +296,8 @@ async function findBlasonCell(
     const cell = grid[index];
     const cellCard = cell?.card;
     if (cellCard === undefined) continue;
-    // Une case RENOVATION porte aussi une carte dans la grille, mais la gratter
-    // ne rend aucune carte : seule une case porteuse de carte révèle un blason.
+    // La case RENOVATION n'offre aucune carte (une grille antérieure peut en
+    // porter une résiduelle) : seule une case porteuse de carte révèle un blason.
     if (cell?.kind !== 'CARD' && cell?.kind !== 'TREASURE' && cell?.kind !== 'TWIN') continue;
     if (!BLASON_CATEGORIES.includes(cellCard.category)) continue;
     if (ticket.cells.some((c) => c.index === index && c.revealed)) continue;
@@ -880,9 +880,11 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
       .select('grid')
       .where('id', '=', ticket.id)
       .executeTakeFirstOrThrow();
-    const grid = row.grid as Array<{ kind: string }>;
+    const grid = row.grid as Array<{ kind: string; card?: unknown }>;
     const renovationIndex = grid.findIndex((cell) => cell.kind === 'RENOVATION');
     expect(renovationIndex).toBeGreaterThanOrEqual(0);
+    // La grille neuve ne tire plus de carte pour cette case.
+    expect(grid[renovationIndex]?.card).toBeUndefined();
 
     const cardsBefore = await db
       .selectFrom('user_cards')

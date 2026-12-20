@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * La Sonnette — abonnements de poussée et préférences (`.docs/02-database.md` §4.12).
+ * La Sonnette — abonnements de poussée et préférences.
  *
  * **Deux tables, et la séparation porte le contrat.** Le désabonnement supprime la
  * ligne de `push_subscriptions` : c'est ce qu'exige le service de push quand il répond

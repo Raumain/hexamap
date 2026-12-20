@@ -1,8 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P1 — Défis du Cadastre et duels asynchrones
- * (`.docs/02-database.md` §4.23).
+ * P1 — Défis du Cadastre et duels asynchrones.
  *
  * Deux tables : une tentative quotidienne par joueur et par jour (clé primaire
  * `(user_id, challenge_date)`), et des duels asynchrones qui rejouent les mêmes

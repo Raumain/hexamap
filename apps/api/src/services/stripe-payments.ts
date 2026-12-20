@@ -66,7 +66,7 @@ async function createCheckoutSession(input: CheckoutInput): Promise<CheckoutSess
 
   // Stripe refuse `terms_of_service: 'required'` tant qu'aucune URL de CGV n'est
   // déclarée dans le Dashboard : l'interrupteur existe pour cette raison et
-  // reste éteint par défaut (`.docs/05-deploiement.md` §7).
+  // reste éteint par défaut.
   if (env.SHOP_REQUIRE_TOS_CONSENT === true) {
     params.consent_collection = { terms_of_service: 'required' };
   }

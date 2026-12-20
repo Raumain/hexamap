@@ -1,5 +1,5 @@
 /**
- * Monuments du Patrimoine et éditions limitées (`.docs/02-database.md` §4.27).
+ * Monuments du Patrimoine et éditions limitées.
  *
  * Règles pures uniquement : fenêtre de disponibilité, sources de fragments et
  * coût d'ouverture d'un carnet. Les monuments sont une collection pure : ni

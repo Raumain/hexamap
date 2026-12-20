@@ -1,5 +1,5 @@
 /**
- * Domaine des enchères encadrées (`.docs/02-database.md` §4.25).
+ * Domaine des enchères encadrées.
  *
  * Fonctions pures uniquement : bornes de durée, minimum de mise, fenêtre
  * anti-snipe et libellés. Les montants de configuration viennent de la base ;

@@ -346,7 +346,7 @@ build_prompt() {
 - Migration réservée : \`$migration\` — tu n'en prends aucune autre.
 - Base de test : \`$(db_url "$test_db")\`
 - Worktree : \`$(worktree_path "$phase")\` — tu y es déjà, ne sors pas.
-- Journal, plan, revue : \`.docs/sessions/$slug/\`
+- Journal, plan, revue : dossier de session dédié.
 PARAMS
     if [ "$steps" -gt 1 ]; then
       cat <<PARAMS
@@ -357,7 +357,7 @@ PARAMS
     fi
     cat <<PARAMS
 
-Rappel : \`main\` est en lecture seule, et \`.docs/03-active-task.md\` n'est pas à toi.
+Rappel : \`main\` est en lecture seule.
 PARAMS
   } >"$out"
 }
@@ -643,7 +643,7 @@ report() {
   printf '\n'
   log "Étape suivante, à la main :"
   printf "  1. relire les PR de phase, chacune ciblant la branche de sa vague parente\n"
-  printf "  2. consolider .docs/sessions/*/journal.md dans .docs/03-active-task.md\n"
+  printf "  2. consolider les journaux de session de la campagne\n"
   printf "  3. fusionner la DERNIÈRE branche ${WAVE_PREFIX:-agents/wave}-* dans %s\n" "$BASE"
 }
 
