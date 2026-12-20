@@ -31,7 +31,7 @@ export type TicketCell =
   | { kind: 'TWIN'; card: TicketCardRef }
   | { kind: 'STATION' }
   | { kind: 'BELVEDERE' }
-  | { kind: 'RENOVATION'; card: TicketCardRef };
+  | { kind: 'RENOVATION' };
 
 export type CellKind = TicketCell['kind'];
 
@@ -138,8 +138,10 @@ function hasCardRef(value: unknown): boolean {
 
 /**
  * Valide la grille stockée (anti-corruption) : 16 cases, `kind` connu et, pour
- * les cases porteuses d'une carte, un `card` complet. Retourne `[]` quand la
- * grille est absente ou n'a pas la bonne taille (masquage), mais lève
+ * les cases porteuses d'une carte, un `card` complet. Les cases STATION,
+ * BELVEDERE et RENOVATION n'ont pas de carte — une éventuelle `card` résiduelle
+ * sur une grille RENOVATION antérieure est tolérée et ignorée. Retourne `[]`
+ * quand la grille est absente ou n'a pas la bonne taille (masquage), mais lève
  * `TICKET_CORRUPTED` si son contenu est malformé.
  */
 export function parseGrid(value: unknown): TicketCell[] {
@@ -155,11 +157,18 @@ export function parseGrid(value: unknown): TicketCell[] {
     if (typeof kind !== 'string' || !CELL_KINDS.includes(kind)) {
       throw new HttpError(503, 'TICKET_CORRUPTED', 'Ticket illisible.');
     }
-    if (kind !== 'STATION' && kind !== 'BELVEDERE' && !hasCardRef(record.card)) {
+    const sansCarte = kind === 'STATION' || kind === 'BELVEDERE' || kind === 'RENOVATION';
+    if (!sansCarte && !hasCardRef(record.card)) {
       throw new HttpError(503, 'TICKET_CORRUPTED', 'Ticket illisible.');
     }
   }
-  return value as TicketCell[];
+  // Une grille antérieure peut porter une carte résiduelle sur RENOVATION : on la
+  // retire pour que la case ne l'expose plus.
+  return value.map((cell) =>
+    (cell as { kind: string }).kind === 'RENOVATION'
+      ? ({ kind: 'RENOVATION' } as TicketCell)
+      : (cell as TicketCell),
+  );
 }
 
 /** Insère une carte possédée et renvoie son id. `kind` est posé ici et ne se réécrit jamais. */
@@ -758,16 +767,15 @@ interface GridDrawParts {
   treasure: DrawnCard;
   twinA: TicketCardRef;
   twinB: TicketCardRef;
-  renovationReservation: DrawReservation;
   reservedCards: ReservedCardCell[];
 }
 
 /**
  * Réserve tous les tirages d'une grille (kit du premier ticket ou régime
- * normal) avec le RNG fourni, dans l'ordre historique de consommation : trésor,
- * jumelés, rénovation, kit éventuel, puis boucle des cartes normales. Le flush
- * des cartes COMMUNE/RUE reste à la charge de l'appelant, qui peut regrouper
- * plusieurs grilles dans un même lot de requêtes.
+ * normal) avec le RNG fourni, dans l'ordre de consommation : trésor, jumelés,
+ * kit éventuel, puis boucle des cartes normales. Le flush des cartes
+ * COMMUNE/RUE reste à la charge de l'appelant, qui peut regrouper plusieurs
+ * grilles dans un même lot de requêtes.
  */
 async function reserveGridDraw(
   exec: Executor,
@@ -782,7 +790,6 @@ async function reserveGridDraw(
 
   const twins = await drawTwins(exec, treasure, rng);
 
-  const renovationReservation = await batch.reserve(weightedCategory(rng), undefined, rng);
   const reservedCards = await reserveTicketCardCells(batch, isFirstTicket, rng);
 
   const twinA = twins[0];
@@ -791,13 +798,12 @@ async function reserveGridDraw(
     throw new HttpError(503, 'REFERENCE_DATA_MISSING', 'Données de référence indisponibles.');
   }
 
-  return { treasure, twinA, twinB, renovationReservation, reservedCards };
+  return { treasure, twinA, twinB, reservedCards };
 }
 
 /** Construit la grille mélangée et ses pré-révélations une fois le lot résolu. */
 function finalizeGridDraw(rng: Rng, parts: GridDrawParts, isFirstTicket: boolean): DrawnGrid {
-  const { treasure, twinA, twinB, renovationReservation, reservedCards } = parts;
-  const renovation = resolvedDrawnCard(renovationReservation);
+  const { treasure, twinA, twinB, reservedCards } = parts;
 
   const cardCells: TicketCell[] = [];
   const kitCells = new Set<TicketCell>();
@@ -818,7 +824,7 @@ function finalizeGridDraw(rng: Rng, parts: GridDrawParts, isFirstTicket: boolean
     { kind: 'TWIN', card: twinB },
     { kind: 'STATION' },
     { kind: 'BELVEDERE' },
-    { kind: 'RENOVATION', card: renovation.card },
+    { kind: 'RENOVATION' },
     ...cardCells,
   ];
 
