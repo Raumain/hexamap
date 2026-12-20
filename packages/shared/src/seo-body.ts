@@ -721,7 +721,7 @@ function communeNeighboursSection(neighbours: readonly GeoCommuneInput[]): SeoBo
 }
 
 /**
- * `/communes/:codeInsee` : les faits de la commune, son territoire parent et
+ * `/communes/:code` : les faits de la commune, son territoire parent et
  * ses communes voisines. Les voisines hors échantillon restent du texte pour ne
  * pas promettre une fiche qui n'existe pas.
  */

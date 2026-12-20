@@ -29,7 +29,7 @@ export function isCommunePageRarity(rarity: Rarity): boolean {
 export const COMMUNE_INSEE_CODE = /^(?:[0-9]{5}|2[AB][0-9]{3})$/;
 
 /** Modèle TanStack et chemin public d'une fiche commune. */
-export const COMMUNE_PAGE_PATH = '/communes/:codeInsee';
+export const COMMUNE_PAGE_PATH = '/communes/:code';
 const COMMUNE_PAGE_PATH_PREFIX = '/communes/';
 
 export function communePagePath(code: string): string {
