@@ -2,8 +2,8 @@ import { type Kysely, sql } from 'kysely';
 
 /**
  * P1 — Rattrapage des bases migrées avant l'ajout des colonnes de réponses des
- * duels et du palier des
- * réclamations hebdomadaires des cercles (`0039_circles`, §4.24).
+ * duels et du palier des réclamations hebdomadaires des cercles, ajoutées par
+ * la migration `0039_circles`.
  *
  * `0038` et `0039` portent déjà ces rattrapages dans leur `up`, mais une base
  * où elles sont enregistrées dans `kysely_migration` ne les rejoue pas. Cette
