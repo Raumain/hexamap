@@ -16,6 +16,16 @@ const mailEnvFields = {
 
 const mailEnvSchema = z.object(mailEnvFields);
 
+// Signalements joueurs : création d'issues GitHub. Comme le transport de
+// courriel, la configuration est relue à l'appel par `readGithubEnv()` : poser
+// ou retirer `GITHUB_TOKEN` à chaud suffit à ouvrir ou fermer la route (503).
+const githubEnvFields = {
+  GITHUB_TOKEN: z.string().optional(),
+  GITHUB_REPO: z.string().optional(),
+} as const;
+
+const githubEnvSchema = z.object(githubEnvFields);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -97,6 +107,8 @@ const envSchema = z
     // renseignée pour que la vérification d'adresse et la réinitialisation du
     // mot de passe soient disponibles (sans transport, les routes répondent 503).
     ...mailEnvFields,
+    // Signalements joueurs : jeton et dépôt GitHub cible (facultatifs, lus à l'appel).
+    ...githubEnvFields,
     // La Sonnette — notifications poussées du navigateur. Les deux clés forment une
     // paire VAPID : générée **une fois** par
     // l'exploitant avec `bun run --cwd apps/api vapid:generate`, puis déposée dans
@@ -170,4 +182,25 @@ export type MailEnv = z.infer<typeof mailEnvSchema>;
  */
 export function readMailEnv(): MailEnv {
   return mailEnvSchema.parse(process.env);
+}
+
+export interface GithubEnv {
+  token: string;
+  repo: string;
+}
+
+const DEFAULT_GITHUB_REPO = 'Raumain/hexamap';
+
+/**
+ * Relit la configuration GitHub depuis `process.env` à l'appel. Rend `null`
+ * quand `GITHUB_TOKEN` est absent ou vide : la route de signalement répond
+ * alors `503 FEEDBACK_UNAVAILABLE`. `GITHUB_REPO` vaut `Raumain/hexamap` par
+ * défaut (format `owner/repo`).
+ */
+export function readGithubEnv(): GithubEnv | null {
+  const { GITHUB_TOKEN, GITHUB_REPO } = githubEnvSchema.parse(process.env);
+  const token = GITHUB_TOKEN?.trim();
+  if (!token) return null;
+  const repo = GITHUB_REPO?.trim() || DEFAULT_GITHUB_REPO;
+  return { token, repo };
 }

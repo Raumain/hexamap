@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
+import { useState } from 'react';
+import { FEEDBACK_UI } from '../../content/feedback';
 import { CURRENCY, priceLabel } from '../../content/market';
 import { accountProfileQueryOptions } from '../../lib/account';
 import { signOut } from '../../lib/auth';
 import { useInvalidateSession, useSessionState } from '../../lib/session';
+import { FeedbackDialog } from '../feedback/feedback-dialog';
 import { PlayerName } from '../ui/player-name';
 import { HexSeal } from './hex-seal';
 import {
@@ -53,6 +56,7 @@ export function Sidebar() {
     ...accountProfileQueryOptions(),
     enabled: user !== undefined,
   });
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-veil bg-cabinet-raised pl-[env(safe-area-inset-left)] md:flex">
@@ -73,7 +77,32 @@ export function Sidebar() {
               </span>
             </span>
           </Link>
-          <NotificationBell className="-mr-1.5" />
+          <div className="flex shrink-0 items-center gap-0.5">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                aria-label={FEEDBACK_UI.trigger}
+                title={FEEDBACK_UI.triggerHint}
+                className="press inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-vellum/55 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 8v5m0 3h.01M10.3 3.9 2.6 17.4A2 2 0 0 0 4.3 20.4h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                </svg>
+              </button>
+            ) : null}
+            <NotificationBell className="-mr-1.5" />
+          </div>
         </div>
       </div>
 
@@ -208,6 +237,7 @@ export function Sidebar() {
           </Link>
         )}
       </div>
+      {user ? <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
     </aside>
   );
 }

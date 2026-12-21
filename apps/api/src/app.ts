@@ -31,6 +31,7 @@ import { chargeRoutes } from './routes/charges';
 import { circleRoutes } from './routes/circles';
 import { completionRewardRoutes } from './routes/completion-rewards';
 import { dictionaryRoutes } from './routes/dictionary';
+import { feedbackImageRoutes, feedbackRoutes } from './routes/feedback';
 import { friendRoutes } from './routes/friends';
 import { geoRoutes } from './routes/geo';
 import { challengeRoutes } from './routes/geo-challenges';
@@ -81,7 +82,8 @@ function buildPublicRoutes(provider: PaymentProvider, ogOptions: OgRoutesOptions
     .use(palmaresArchiveRoutes)
     .use(shopWebhookRoutes(provider))
     .use(shareRoutes)
-    .use(ogRoutes(ogOptions));
+    .use(ogRoutes(ogOptions))
+    .use(feedbackImageRoutes);
 }
 
 /**
@@ -105,7 +107,7 @@ function buildCollectionRoutes() {
     .use(monumentRoutes);
 }
 
-function buildSocialRoutes() {
+function buildSocialRoutes(feedbackFetch: typeof fetch) {
   return new Elysia()
     .use(chargeRoutes)
     .use(friendRoutes)
@@ -116,7 +118,8 @@ function buildSocialRoutes() {
     .use(notificationRoutes)
     .use(tradeRoutes)
     .use(palmaresRoutes)
-    .use(pushRoutes);
+    .use(pushRoutes)
+    .use(feedbackRoutes({ fetchImpl: feedbackFetch }));
 }
 
 function buildAccountRoutes(provider: PaymentProvider) {
@@ -130,11 +133,11 @@ function buildAccountRoutes(provider: PaymentProvider) {
     .use(atlasRoutes);
 }
 
-function buildProtectedRoutes(provider: PaymentProvider) {
+function buildProtectedRoutes(provider: PaymentProvider, feedbackFetch: typeof fetch) {
   return new Elysia({ prefix: '/api/v1' })
     .use(authPlugin)
     .use(buildCollectionRoutes())
-    .use(buildSocialRoutes())
+    .use(buildSocialRoutes(feedbackFetch))
     .use(buildAccountRoutes(provider))
     .get('/me', ({ user, status }) => {
       if (!user) {
@@ -168,6 +171,8 @@ export interface CreateAppOptions {
   paymentProvider?: PaymentProvider;
   // Réglages du limiteur `/api/v1` injectables pour les spécifications.
   rateLimit?: RateLimitOptions;
+  // Appel GitHub injectable pour le signalement ; `globalThis.fetch` par défaut.
+  feedbackFetch?: typeof fetch;
 }
 
 /**
@@ -236,6 +241,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const isProduction = options.production ?? env.NODE_ENV === 'production';
   const isDev = !isProduction;
   const provider = options.paymentProvider ?? stripePaymentProvider;
+  const feedbackFetch = options.feedbackFetch ?? globalThis.fetch;
   const authHandler = withAuthSecurityHeaders(auth.handler, isProduction);
   const rateLimitConfig = resolveRateLimitConfig(options.rateLimit);
   const base = new Elysia()
@@ -303,7 +309,7 @@ export function createApp(options: CreateAppOptions = {}) {
         production: isProduction,
       }),
     )
-    .use(buildProtectedRoutes(provider))
+    .use(buildProtectedRoutes(provider, feedbackFetch))
     // `robots.txt` et `sitemap.xml` avant tout service de fichiers : ce sont des
     // routes de contenu, jamais des fichiers de `WEB_DIST_DIR` (le build les
     // écraserait, et un fichier statique serait faux dès la première vitrine).

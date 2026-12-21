@@ -1,9 +1,11 @@
 import { CIRCLES_ENABLED } from '@hexamap/shared';
 import { Link, Navigate, useRouterState } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { FEEDBACK_UI } from '../../content/feedback';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../../content/legal';
 import { CURRENCY, priceLabel } from '../../content/market';
 import { useSessionState } from '../../lib/session';
+import { FeedbackDialog } from '../feedback/feedback-dialog';
 import { ReleaseNotesGate } from '../release-notes/release-notes-gate';
 import { BottomTabBar } from './bottom-tab-bar';
 import { HexSeal } from './hex-seal';
@@ -40,59 +42,86 @@ function MobileHeader() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const session = useSessionState();
   const user = session.status === 'authenticated' && !session.isGuest ? session.user : undefined;
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:hidden">
-      <div className="flex h-14 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-        <Link to="/releve" className="flex min-h-11 min-w-0 items-center gap-2.5 text-brass">
-          <HexSeal size={22} />
-          <span className="truncate font-display text-[17px] font-semibold leading-none text-vellum">
-            {salonForPath(pathname)}
-          </span>
-        </Link>
-        <div className="flex shrink-0 items-center gap-1">
-          <Link
-            to={RULES_NAV.to}
-            viewTransition
-            aria-label={RULES_NAV.label}
-            title={RULES_NAV.label}
-            aria-current={isRulesPath(pathname) ? 'page' : undefined}
-            className={`press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
-              isRulesPath(pathname) ? 'text-brass' : 'text-vellum/70'
-            }`}
-          >
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 6c-2-1.4-4.5-2-7-2v14c2.5 0 5 .6 7 2 2-1.4 4.5-2 7-2V4c-2.5 0-5 .6-7 2zM12 6v14" />
-            </svg>
-          </Link>
-          <NotificationBell />
-          {user ? (
-            <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-brass">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-brass" />
-              {priceLabel(user.currency ?? 0)}
-              <span className="sr-only">{CURRENCY.label}</span>
+    <>
+      <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm md:hidden">
+        <div className="flex h-14 items-center justify-between gap-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+          <Link to="/releve" className="flex min-h-11 min-w-0 items-center gap-2.5 text-brass">
+            <HexSeal size={22} />
+            <span className="truncate font-display text-[17px] font-semibold leading-none text-vellum">
+              {salonForPath(pathname)}
             </span>
-          ) : (
+          </Link>
+          <div className="flex shrink-0 items-center gap-1">
             <Link
-              to="/login"
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
+              to={RULES_NAV.to}
+              viewTransition
+              aria-label={RULES_NAV.label}
+              title={RULES_NAV.label}
+              aria-current={isRulesPath(pathname) ? 'page' : undefined}
+              className={`press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
+                isRulesPath(pathname) ? 'text-brass' : 'text-vellum/70'
+              }`}
             >
-              Entrer
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 6c-2-1.4-4.5-2-7-2v14c2.5 0 5 .6 7 2 2-1.4 4.5-2 7-2V4c-2.5 0-5 .6-7 2zM12 6v14" />
+              </svg>
             </Link>
-          )}
+            {user ? (
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(true)}
+                aria-label={FEEDBACK_UI.trigger}
+                title={FEEDBACK_UI.triggerHint}
+                className="press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] text-vellum/55 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 8v5m0 3h.01M10.3 3.9 2.6 17.4A2 2 0 0 0 4.3 20.4h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                </svg>
+              </button>
+            ) : null}
+            <NotificationBell />
+            {user ? (
+              <span className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums text-brass">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-brass" />
+                {priceLabel(user.currency ?? 0)}
+                <span className="sr-only">{CURRENCY.label}</span>
+              </span>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
+              >
+                Entrer
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+      {user ? <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
+    </>
   );
 }
 

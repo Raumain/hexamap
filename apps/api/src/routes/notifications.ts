@@ -27,6 +27,7 @@ const notificationFamilySchema = t.Union([
   t.Literal('MARKET'),
   t.Literal('TRADE'),
   t.Literal('REWARD'),
+  t.Literal('SYSTEM'),
 ]);
 
 const notificationItemSchema = t.Object(

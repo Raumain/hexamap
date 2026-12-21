@@ -232,13 +232,14 @@ const kindsMatch: KindsMatch = true;
 describe('Phase 39 — Le Guichet (base §4.10)', () => {
   it('0 — le type Kysely et la liste partagée portent exactement les mêmes kind', () => {
     expect(kindsMatch).toBe(true);
-    expect(NOTIFICATION_KINDS).toHaveLength(17);
+    expect(NOTIFICATION_KINDS).toHaveLength(18);
   });
 
-  it('1 — notificationDedupeKey construit <kind>:<référence> pour les dix-sept types', () => {
+  it('1 — notificationDedupeKey construit <kind>:<référence> pour les dix-huit types', () => {
     expect(notificationDedupeKey('ACHIEVEMENT', 'abc')).toBe('ACHIEVEMENT:abc');
     expect(notificationDedupeKey('MARKET_SOLD', 'l-1')).toBe('MARKET_SOLD:l-1');
     expect(notificationDedupeKey('FRIEND_REQUEST', 'u-1')).toBe('FRIEND_REQUEST:u-1');
+    expect(notificationDedupeKey('FEEDBACK_ISSUE', '42')).toBe('FEEDBACK_ISSUE:42');
 
     for (const kind of NOTIFICATION_KINDS) {
       expect(notificationDedupeKey(kind, 'ref')).toBe(`${kind}:ref`);
@@ -549,6 +550,11 @@ describe('Phase 39 — Le Guichet (base §4.10)', () => {
     expect(isNotificationFamily(null)).toBe(false);
     expect(isNotificationFamily(42)).toBe(false);
     expect(isNotificationFamily(undefined)).toBe(false);
+
+    // La famille SYSTEM porte le signalement joueur.
+    expect(NOTIFICATION_FAMILIES).toContain('SYSTEM');
+    expect(NOTIFICATION_FAMILY.FEEDBACK_ISSUE).toBe('SYSTEM');
+    expect(isNotificationFamily('SYSTEM')).toBe(true);
   });
 
   it('11 — un achat enrichit MARKET_SOLD et MARKET_BOUGHT du nom, de la rareté et du pseudo', async () => {
