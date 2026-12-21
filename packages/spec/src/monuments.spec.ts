@@ -581,7 +581,13 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
 
   it('sources QUESTS et CHALLENGE : deux fragments par jour, rappels idempotents', async () => {
     const player = await signUp('grants');
-    // Une carte REGION rend les cinq quêtes disponibles, dont SAVE_ONE_TABLEAU.
+    // Compte établi (au-delà de la première semaine, E44) et carte REGION :
+    // les cinq quêtes sont disponibles, dont SAVE_ONE_TABLEAU.
+    await db
+      .updateTable('user')
+      .set({ createdAt: new Date('2026-11-01T12:00:00Z') })
+      .where('id', '=', player.userId)
+      .execute();
     await insertCard(player.userId, 'REGION', `${prefix}-grants-region`);
 
     for (const key of DAILY_QUEST_KEYS) {
