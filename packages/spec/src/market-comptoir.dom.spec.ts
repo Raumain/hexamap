@@ -160,6 +160,53 @@ describe('E41 — onglet personnel du Comptoir', () => {
     expect(container.querySelector('#market-panel-auctions')).toBeNull();
   });
 
+  it('garde les trois onglets sur une seule ligne sans retour à la ligne', async () => {
+    configureDomAppMocks({ search: { tab: 'mine' } });
+    const container = await renderMarketBody();
+
+    const tablist = container.querySelector('[role="tablist"]');
+    expect(tablist).not.toBeNull();
+    const tablistClass = tablist?.className ?? '';
+    expect(tablistClass).toContain('grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]');
+    expect(tablistClass).not.toContain('flex-wrap');
+
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    expect(tabs).toHaveLength(3);
+    for (const tab of tabs) {
+      expect(tab.className).toContain('whitespace-nowrap');
+      expect(tab.className).not.toContain('flex-wrap');
+    }
+  });
+
+  it('pilote les onglets au clavier (flèches, Home, End)', async () => {
+    configureDomAppMocks({ search: { tab: 'mine' } });
+    const container = await renderMarketBody();
+    const listingsTab = container.querySelector<HTMLButtonElement>('#market-tab-listings');
+    expect(listingsTab).not.toBeNull();
+    if (!listingsTab) return;
+
+    const press = async (key: string) => {
+      await harness.act(() => {
+        listingsTab.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+      });
+    };
+
+    await press('ArrowRight');
+    await press('ArrowLeft');
+    await press('End');
+    await press('Home');
+    await press('Enter');
+
+    expect(domAppMock.navigateCalls).toEqual([
+      { to: '/market', search: {}, replace: true },
+      { to: '/market', search: { tab: 'auctions' }, replace: true },
+      { to: '/market', search: { tab: 'mine' }, replace: true },
+      { to: '/market', search: {}, replace: true },
+    ]);
+  });
+
   it('valide la recherche en n’acceptant que les trois onglets connus', () => {
     const { validateSearch } = harness;
     expect(validateSearch).toBeDefined();

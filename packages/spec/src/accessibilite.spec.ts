@@ -197,7 +197,7 @@ describe('C32 — cibles tactiles du quotidien ≥ 44 px', () => {
       /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
     );
     expect(readWebFile('routes/collection.tsx')).toMatch(/chipClass\s*=\s*[\s\S]*?min-h-11/);
-    expect(readWebFile('routes/market.index.tsx')).toMatch(
+    expect(readWebFile('components/market/market-filters-bar.tsx')).toMatch(
       /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
     );
     expect(readWebFile('routes/market.index.tsx')).toMatch(/buyButtonClass\s*=\s*[\s\S]*?min-h-11/);

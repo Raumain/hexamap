@@ -1,10 +1,10 @@
 import type { Category, Rarity } from '@hexamap/shared';
-import { CATEGORY, RARITY, RARITY_LABELS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { AuctionCard } from '../components/market/auction-card';
 import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
+import { MarketFiltersBar, outlineButtonClass } from '../components/market/market-filters-bar';
 import { MyAuctions } from '../components/market/my-auctions';
 import { MyListings } from '../components/market/sell-form';
 import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
@@ -21,7 +21,7 @@ import {
   listingsCountLabel,
   MARKET,
 } from '../content/market';
-import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
+import { categoryLabelOf } from '../content/tickets';
 import { WISHLIST_ROOM } from '../content/wishlist';
 import { accountProfileQueryKey } from '../lib/account';
 import {
@@ -46,12 +46,6 @@ import { collectionStatsQueryKey } from '../lib/tickets';
 import { isWished, wishlistQueryOptions } from '../lib/wishlist';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
-
-const selectClass =
-  'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
-
-const outlineButtonClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-3 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
 const buyButtonClass =
   'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
@@ -103,7 +97,7 @@ function MarketPage() {
 }
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[2px] px-1.5 font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass sm:px-4 sm:text-xs sm:tracking-[0.16em]';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -164,7 +158,7 @@ export function MarketBody({ userId }: { userId: string }) {
       <div
         role="tablist"
         aria-label={AUCTIONS.tabsLabel}
-        className="flex flex-wrap gap-2 border-b border-veil pb-3"
+        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] gap-1 border-b border-veil pb-3 sm:gap-2"
       >
         {MARKET_TABS.map((entry, index) => {
           const active = tab === entry;
@@ -260,54 +254,24 @@ function AuctionsPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-y border-veil py-3">
-        <div className="flex flex-wrap items-end gap-4">
-          <FilterSelect
-            id="auction-category"
-            label={`${AUCTIONS.tabAuctions} · ${MARKET.categoryLabel}`}
-            value={category}
-            onChange={(value) => {
-              setCategory(CATEGORY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={CATEGORY.map((item) => ({ value: item, label: CATEGORY_LABELS[item] }))}
-          />
-          <FilterSelect
-            id="auction-rarity"
-            label={MARKET.rarityLabel}
-            value={rarity}
-            onChange={(value) => {
-              setRarity(RARITY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={RARITY.map((item) => ({ value: item, label: RARITY_LABELS[item] }))}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-mono text-[11px] text-vellum/60">
-            {auctionsCountLabel(auctions.length, auctions.length >= limit)}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - limit))}
-              className={outlineButtonClass}
-            >
-              {MARKET.previous}
-            </button>
-            <button
-              type="button"
-              disabled={auctions.length < limit}
-              onClick={() => setOffset((current) => current + limit)}
-              className={outlineButtonClass}
-            >
-              {MARKET.next}
-            </button>
-          </div>
-        </div>
-      </div>
+      <MarketFiltersBar
+        idPrefix="auction-"
+        category={category}
+        rarity={rarity}
+        onCategoryChange={(value) => {
+          setCategory(value);
+          setOffset(0);
+        }}
+        onRarityChange={(value) => {
+          setRarity(value);
+          setOffset(0);
+        }}
+        countLabel={auctionsCountLabel(auctions.length, auctions.length >= limit)}
+        canPrevious={offset > 0}
+        canNext={auctions.length >= limit}
+        onPrevious={() => setOffset((current) => Math.max(0, current - limit))}
+        onNext={() => setOffset((current) => current + limit)}
+      />
 
       {auctions.length === 0 ? (
         <div className="border-y border-veil px-4 py-16 text-center">
@@ -445,57 +409,24 @@ function ListingsPanel({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-y border-veil py-3">
-        <div className="flex flex-wrap items-end gap-4">
-          <FilterSelect
-            id="category"
-            label={MARKET.categoryLabel}
-            value={category}
-            onChange={(value) => {
-              setCategory(CATEGORY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={CATEGORY.map((item) => ({ value: item, label: CATEGORY_LABELS[item] }))}
-          />
-          <FilterSelect
-            id="rarity"
-            label={MARKET.rarityLabel}
-            value={rarity}
-            onChange={(value) => {
-              setRarity(RARITY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={RARITY.map((item) => ({ value: item, label: RARITY_LABELS[item] }))}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-mono text-[11px] text-vellum/60">
-            {listingsCountLabel(items.length, total)}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - limit))}
-              className={outlineButtonClass}
-            >
-              {MARKET.previous}
-            </button>
-            <span className="font-mono text-[11px] tabular-nums text-vellum/60">
-              {offset + 1}–{Math.min(offset + limit, total)} / {total}
-            </span>
-            <button
-              type="button"
-              disabled={offset + limit >= total}
-              onClick={() => setOffset((current) => current + limit)}
-              className={outlineButtonClass}
-            >
-              {MARKET.next}
-            </button>
-          </div>
-        </div>
-      </div>
+      <MarketFiltersBar
+        category={category}
+        rarity={rarity}
+        onCategoryChange={(value) => {
+          setCategory(value);
+          setOffset(0);
+        }}
+        onRarityChange={(value) => {
+          setRarity(value);
+          setOffset(0);
+        }}
+        countLabel={listingsCountLabel(items.length, total)}
+        pageLabel={`${offset + 1}–${Math.min(offset + limit, total)} / ${total}`}
+        canPrevious={offset > 0}
+        canNext={offset + limit < total}
+        onPrevious={() => setOffset((current) => Math.max(0, current - limit))}
+        onNext={() => setOffset((current) => current + limit)}
+      />
 
       {buyMutation.error && buyTarget === null ? (
         <div role="alert" className="text-sm text-danger">
@@ -541,37 +472,6 @@ function ListingsPanel({ userId }: { userId: string }) {
       {revealedSecrets.length > 0 ? (
         <SecretRevealModal secrets={revealedSecrets} onClose={() => setRevealedSecrets([])} />
       ) : null}
-    </div>
-  );
-}
-
-interface FilterSelectProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: ReadonlyArray<{ value: string; label: string }>;
-}
-
-function FilterSelect({ id, label, value, onChange, options }: FilterSelectProps) {
-  return (
-    <div className="flex items-center gap-2">
-      <label htmlFor={id} className="font-mono text-xs uppercase tracking-[0.18em] text-vellum/60">
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={selectClass}
-      >
-        <option value="">{MARKET.allValues}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }
