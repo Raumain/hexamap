@@ -1,13 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
 import { CURRENCY, LISTING_STATUS_LABELS, MARKET_MINE } from '../../content/market';
 import { categoryLabelOf } from '../../content/tickets';
-import {
-  collectionErrorMessage,
-  collectionQueryKey,
-  collectionQueryOptions,
-} from '../../lib/collection';
+import { collectionQueryKey } from '../../lib/collection';
 import {
   cancelListing,
   type MarketListing,
@@ -17,14 +11,10 @@ import {
   myListingsQueryOptions,
 } from '../../lib/market';
 import { collectionStatsQueryKey } from '../../lib/tickets';
-import { CardPicker } from '../card-picker';
-import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
+import { outlineButtonClass } from '../ui/button-classes';
 import { Card } from '../ui/Card';
 import { CardLink, cardLinkLabel } from '../ui/card-link';
 import { RarityBadge } from '../ui/rarity-badge';
-import { TableauWarningDialog, TableauWarningNote } from '../ui/tableau-warning-dialog';
-import { marketFieldClass } from './market-form-classes';
-import { sellWarningDialogProps, useSellListingForm } from './sell-listing-form';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const dateFormatter = new Intl.DateTimeFormat('fr-FR');
@@ -34,212 +24,6 @@ const STATUS_CHIP_STYLES: Record<MarketListing['status'], string> = {
   SOLD: 'border-brass/50 text-brass',
   CANCELLED: 'border-veil text-vellum/55',
 };
-
-type CardPickerCards = Parameters<typeof CardPicker>[0]['cards'];
-
-interface SellPriceFieldProps {
-  price: string;
-  priceError: string | null;
-  onPriceChange: (value: string) => void;
-}
-
-function SellPriceField({ price, priceError, onPriceChange }: SellPriceFieldProps) {
-  return (
-    <div className="space-y-1.5">
-      <label
-        htmlFor="sell-price"
-        className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60"
-      >
-        {MARKET_MINE.priceLabel}
-      </label>
-      <input
-        id="sell-price"
-        type="number"
-        min={1}
-        step={1}
-        inputMode="numeric"
-        placeholder={MARKET_MINE.pricePlaceholder}
-        value={price}
-        aria-invalid={priceError ? true : undefined}
-        aria-errormessage={priceError ? 'sell-price-error' : undefined}
-        aria-describedby={priceError ? 'sell-price-error' : undefined}
-        onChange={(event) => onPriceChange(event.target.value)}
-        className={`${marketFieldClass} ${priceError ? 'border-danger' : ''}`}
-      />
-      {priceError ? (
-        <p id="sell-price-error" className="text-sm text-danger">
-          {priceError}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-interface SellFormErrorStateProps {
-  error: unknown;
-  onRetry: () => void;
-}
-
-function SellFormErrorState({ error, onRetry }: SellFormErrorStateProps) {
-  return (
-    <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
-      <div role="alert" className="text-sm text-danger">
-        {collectionErrorMessage(error)}
-      </div>
-      <button type="button" onClick={onRetry} className={outlineButtonClass}>
-        {MARKET_MINE.retry}
-      </button>
-    </section>
-  );
-}
-
-function SellFormEmptyState() {
-  return (
-    <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
-      <p className="text-sm leading-relaxed text-vellum/70">
-        {MARKET_MINE.noUnlockedCards}{' '}
-        <Link
-          to="/collection"
-          className="inline-flex min-h-11 items-center text-brass transition-colors duration-150 hover:text-brass-pale"
-        >
-          {MARKET_MINE.seeCollection}
-        </Link>
-      </p>
-    </section>
-  );
-}
-
-function SellFormLoading() {
-  return <p className="text-sm text-vellum/70">{MARKET_MINE.loading}</p>;
-}
-
-interface SellFormBodyProps {
-  unlocked: CardPickerCards;
-  cardId: string;
-  price: string;
-  priceError: string | null;
-  formValid: boolean;
-  chosenInTableau: boolean;
-  isPending: boolean;
-  error: unknown;
-  onCardChange: (cardId: string) => void;
-  onPriceChange: (price: string) => void;
-  onSubmit: () => void;
-}
-
-function SellFormBody({
-  unlocked,
-  cardId,
-  price,
-  priceError,
-  formValid,
-  chosenInTableau,
-  isPending,
-  error,
-  onCardChange,
-  onPriceChange,
-  onSubmit,
-}: SellFormBodyProps) {
-  return (
-    <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-      <h2 className="font-display text-2xl font-semibold text-vellum">{MARKET_MINE.sellTitle}</h2>
-
-      <div className="space-y-4">
-        <CardPicker cards={unlocked} value={cardId} onChange={onCardChange} />
-
-        <TableauWarningNote show={chosenInTableau} message={MARKET_MINE.tableauWarningInline} />
-
-        <SellPriceField price={price} priceError={priceError} onPriceChange={onPriceChange} />
-
-        {error ? (
-          <div role="alert" className="text-sm text-danger">
-            {marketErrorMessage(error)}
-          </div>
-        ) : null}
-
-        <button
-          type="button"
-          disabled={!formValid || isPending}
-          aria-busy={isPending || undefined}
-          onClick={() => onSubmit()}
-          className={primaryButtonClass}
-        >
-          {MARKET_MINE.sellSubmit}
-        </button>
-      </div>
-    </section>
-  );
-}
-
-export function SellForm() {
-  const collectionQuery = useQuery(collectionQueryOptions);
-  const [cardId, setCardId] = useState('');
-
-  // Les cartes verrouillées sont déjà en vente : le tiroir ne les propose pas.
-  const collectionItems = collectionQuery.data?.items;
-  const unlocked = useMemo(
-    () => (collectionItems ?? []).filter((card) => !card.locked),
-    [collectionItems],
-  );
-  // Une carte peut quitter la liste entre le choix et l'envoi (vente depuis un
-  // autre onglet) : le bouton se ferme alors, plutôt que d'envoyer un `409`.
-  const chosenCard = useMemo(
-    () => unlocked.find((card) => card.id === cardId) ?? null,
-    [unlocked, cardId],
-  );
-
-  const sell = useSellListingForm({
-    selected: chosenCard,
-    onListed: () => setCardId(''),
-  });
-
-  if (collectionQuery.isPending) {
-    return <SellFormLoading />;
-  }
-
-  if (collectionQuery.isError) {
-    return (
-      <SellFormErrorState
-        error={collectionQuery.error}
-        onRetry={() => void collectionQuery.refetch()}
-      />
-    );
-  }
-
-  if (unlocked.length === 0) {
-    return <SellFormEmptyState />;
-  }
-
-  return (
-    <>
-      <SellFormBody
-        unlocked={unlocked}
-        cardId={cardId}
-        price={sell.price}
-        priceError={sell.priceError}
-        formValid={sell.formValid}
-        chosenInTableau={chosenCard?.usedInTableaux === true}
-        isPending={sell.isPending}
-        error={sell.error}
-        onCardChange={setCardId}
-        onPriceChange={sell.onPriceChange}
-        onSubmit={sell.submit}
-      />
-      <TableauWarningDialog
-        {...sellWarningDialogProps(sell, {
-          title: MARKET_MINE.tableauWarningTitle,
-          description: MARKET_MINE.tableauWarningDescription,
-          cardsLabel: MARKET_MINE.tableauWarningCardsLabel,
-          confirmLabel: MARKET_MINE.tableauWarningConfirm,
-          pendingLabel: MARKET_MINE.tableauWarningPending,
-          cancelLabel: MARKET_MINE.tableauWarningCancel,
-        })}
-      />
-    </>
-  );
-}
 
 export function MyListings() {
   const queryClient = useQueryClient();
@@ -281,8 +65,8 @@ export function MyListings() {
   if (items.length === 0) {
     return (
       <div className="border-y border-veil px-4 py-16 text-center">
-        <p className="font-display text-lg italic text-vellum/60">{MARKET_MINE.emptyTitle}</p>
-        <p className="mt-2 font-display text-base italic text-vellum/60">
+        <p className="font-display text-base italic text-vellum/60">{MARKET_MINE.emptyTitle}</p>
+        <p className="mt-2 font-display text-sm italic text-vellum/60">
           {MARKET_MINE.emptyDescription}
         </p>
       </div>
@@ -291,7 +75,7 @@ export function MyListings() {
 
   return (
     <section className="space-y-4">
-      <h2 className="font-display text-2xl font-semibold text-vellum">
+      <h2 className="font-display text-lg font-semibold text-vellum">
         {MARKET_MINE.listingsTitle}
       </h2>
 
@@ -346,7 +130,7 @@ function MyListingCard({ listing, cancelPending, onCancel }: MyListingCardProps)
           </CardLink>
 
           <div className="min-w-0 flex-1">
-            <h3 className="font-display text-lg leading-tight text-vellum">{listing.card.nom}</h3>
+            <h3 className="font-display text-base leading-tight text-vellum">{listing.card.nom}</h3>
             <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {categoryLabelOf(listing.card.category)} · {listing.card.refCode}
             </p>
@@ -364,7 +148,7 @@ function MyListingCard({ listing, cancelPending, onCancel }: MyListingCardProps)
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-veil pt-3">
         <div className="flex items-baseline gap-2">
-          <span className="font-display text-2xl tabular-nums text-brass">
+          <span className="font-display text-lg tabular-nums text-brass">
             {scoreFormatter.format(listing.price)}
           </span>
           <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">

@@ -35,7 +35,7 @@ function AuctionMineItem({ auction, cancelPending = false, onCancel }: AuctionMi
     <li className="flex min-w-0 flex-col rounded-sheet border border-veil bg-cabinet-raised p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="min-w-0 break-words font-display text-lg leading-tight text-vellum">
+          <h4 className="min-w-0 break-words font-display text-base leading-tight text-vellum">
             {auction.card.nom || auction.card.refCode}
           </h4>
           <p className="mt-1 break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
@@ -54,7 +54,7 @@ function AuctionMineItem({ auction, cancelPending = false, onCancel }: AuctionMi
             {priceRole}
           </p>
           <p className="flex items-baseline gap-1.5">
-            <span className="font-display text-2xl tabular-nums text-brass">
+            <span className="font-display text-lg tabular-nums text-brass">
               {scoreFormatter.format(price)}
             </span>
             <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
@@ -118,7 +118,7 @@ export function MyAuctions() {
   if (!data.enabled) {
     return (
       <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-        <h2 className="font-display text-2xl font-semibold text-vellum">
+        <h2 className="font-display text-lg font-semibold text-vellum">
           {AUCTIONS_MINE.sectionTitle}
         </h2>
         <p className="text-sm text-vellum/70">{AUCTIONS_MINE.disabled}</p>
@@ -129,7 +129,7 @@ export function MyAuctions() {
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-display text-2xl font-semibold text-vellum">
+        <h2 className="font-display text-lg font-semibold text-vellum">
           {AUCTIONS_MINE.sectionTitle}
         </h2>
         <p className="font-mono text-[11px] tabular-nums text-vellum/60">
@@ -144,7 +144,7 @@ export function MyAuctions() {
       ) : null}
 
       <div className="space-y-3">
-        <h3 className="font-display text-xl font-semibold text-vellum">
+        <h3 className="font-display text-base font-semibold text-vellum">
           {AUCTIONS_MINE.sellingTitle}
         </h3>
         {data.selling.length === 0 ? (
@@ -167,7 +167,7 @@ export function MyAuctions() {
       </div>
 
       <div className="space-y-3">
-        <h3 className="font-display text-xl font-semibold text-vellum">
+        <h3 className="font-display text-base font-semibold text-vellum">
           {AUCTIONS_MINE.biddingTitle}
         </h3>
         {data.bidding.length === 0 ? (

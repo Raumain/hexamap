@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { AuctionCard } from '../components/market/auction-card';
-import { CreateAuctionForm } from '../components/market/auction-form';
 import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
 import { MyAuctions } from '../components/market/my-auctions';
-import { MyListings, SellForm } from '../components/market/sell-form';
+import { MyListings } from '../components/market/sell-form';
 import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
@@ -93,16 +92,9 @@ function MarketPage() {
         eyebrow="SALLE IV · LE COMPTOIR"
         title={MARKET.title}
         subtitle={MARKET.subtitle}
-      >
-        <Link
-          to="/market"
-          search={{ tab: 'mine' }}
-          className="mt-5 inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
-        >
-          {MARKET.manageMine}
-          <span aria-hidden="true">→</span>
-        </Link>
-      </RoomHeader>
+        titleClassName="text-3xl md:text-4xl"
+        subtitleClassName="text-sm leading-relaxed text-vellum/70"
+      />
       <div className="mt-8">
         <MarketBody userId={session.user.id} />
       </div>
@@ -209,9 +201,7 @@ export function MarketBody({ userId }: { userId: string }) {
       ) : (
         <div role="tabpanel" id="market-panel-mine" aria-labelledby="market-tab-mine">
           <div className="space-y-10">
-            <SellForm />
             <MyListings />
-            <CreateAuctionForm />
             <MyAuctions />
           </div>
         </div>
@@ -260,7 +250,7 @@ function AuctionsPanel() {
   if (!auctionsQuery.data.enabled) {
     return (
       <div className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-6 text-center">
-        <p className="font-display text-lg italic text-vellum/70">{AUCTIONS.disabledTitle}</p>
+        <p className="font-display text-base italic text-vellum/70">{AUCTIONS.disabledTitle}</p>
         <p className="text-sm text-vellum/60">{AUCTIONS.disabledDescription}</p>
       </div>
     );
@@ -321,8 +311,8 @@ function AuctionsPanel() {
 
       {auctions.length === 0 ? (
         <div className="border-y border-veil px-4 py-16 text-center">
-          <p className="font-display text-lg italic text-vellum/60">{AUCTIONS.emptyTitle}</p>
-          <p className="mt-2 font-display text-base italic text-vellum/60">
+          <p className="font-display text-base italic text-vellum/60">{AUCTIONS.emptyTitle}</p>
+          <p className="mt-2 font-display text-sm italic text-vellum/60">
             {AUCTIONS.emptyDescription}
           </p>
           <Link
@@ -440,10 +430,8 @@ function ListingsPanel({ userId }: { userId: string }) {
   if (items.length === 0) {
     return (
       <div className="border-y border-veil px-4 py-16 text-center">
-        <p className="font-display text-lg italic text-vellum/60">{MARKET.emptyTitle}</p>
-        <p className="mt-2 font-display text-base italic text-vellum/60">
-          {MARKET.emptyDescription}
-        </p>
+        <p className="font-display text-base italic text-vellum/60">{MARKET.emptyTitle}</p>
+        <p className="mt-2 font-display text-sm italic text-vellum/60">{MARKET.emptyDescription}</p>
         <Link
           to="/market"
           search={{ tab: 'mine' }}
@@ -620,7 +608,7 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
         </CardLink>
 
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg leading-tight text-vellum">{listing.card.nom}</h2>
+          <h2 className="font-display text-base leading-tight text-vellum">{listing.card.nom}</h2>
           <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {categoryLabelOf(listing.card.category)} · {listing.card.refCode}
           </p>
@@ -647,7 +635,7 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-veil pt-3">
         <p className="flex items-baseline gap-1.5">
-          <span className="font-display text-2xl tabular-nums text-brass">
+          <span className="font-display text-lg tabular-nums text-brass">
             {scoreFormatter.format(listing.price)}
           </span>
           <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">

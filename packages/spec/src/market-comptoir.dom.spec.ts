@@ -5,8 +5,9 @@ import type { Root } from 'react-dom/client';
 import { AUCTIONS } from '../../../apps/web/src/content/market';
 import { configureDomAppMocks, domAppMock, installDomAppMocks } from './helpers/dom-app-mocks';
 
-// E41 — le Comptoir rend l'onglet personnel (`tab=mine`), ses quatre panneaux
-// et la redirection de l'ancienne route `/market/mine`.
+// E41 — le Comptoir rend l'onglet personnel (`tab=mine`) comme une liste de
+// ventes et d'enchères personnelles (sans formulaires de création), ainsi que
+// la redirection de l'ancienne route `/market/mine`.
 
 GlobalRegistrator.register({ url: 'http://localhost/market' });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
@@ -49,36 +50,21 @@ beforeAll(async () => {
 
   await installDomAppMocks({ search: {}, link: 'none' });
 
-  // Les quatre panneaux personnels sont remplacés par des marqueurs pendant le
-  // rendu de ce banc : leur contenu propre dépend de requêtes serveur. Les
-  // enveloppes délèguent aux composants réels hors rendu pour ne pas fuiter
-  // dans les autres specs DOM (Bun conserve `mock.module` entre fichiers).
+  // Les panneaux personnels sont remplacés par des marqueurs pendant le rendu de
+  // ce banc : leur contenu propre dépend de requêtes serveur. Les enveloppes
+  // délèguent aux composants réels hors rendu pour ne pas fuiter dans les autres
+  // specs DOM (Bun conserve `mock.module` entre fichiers).
   const sellForm = { ...(await import('../../../apps/web/src/components/market/sell-form')) };
-  const auctionForm = { ...(await import('../../../apps/web/src/components/market/auction-form')) };
   const myAuctions = { ...(await import('../../../apps/web/src/components/market/my-auctions')) };
-  const actualSellForm = sellForm.SellForm;
   const actualMyListings = sellForm.MyListings;
-  const actualCreateAuctionForm = auctionForm.CreateAuctionForm;
-  const actualAuctionCreationForm = auctionForm.AuctionCreationForm;
   const actualMyAuctions = myAuctions.MyAuctions;
 
   mock.module('../../../apps/web/src/components/market/sell-form', () => ({
     ...sellForm,
-    SellForm: () =>
-      stubPanels ? react.createElement('div', { 'data-testid': 'sell-form' }) : actualSellForm(),
     MyListings: () =>
       stubPanels
         ? react.createElement('div', { 'data-testid': 'my-listings' })
         : actualMyListings(),
-  }));
-  mock.module('../../../apps/web/src/components/market/auction-form', () => ({
-    ...auctionForm,
-    CreateAuctionForm: () =>
-      stubPanels
-        ? react.createElement('div', { 'data-testid': 'create-auction-form' })
-        : actualCreateAuctionForm(),
-    AuctionCreationForm: (props: Parameters<typeof actualAuctionCreationForm>[0]) =>
-      stubPanels ? null : actualAuctionCreationForm(props),
   }));
   mock.module('../../../apps/web/src/components/market/my-auctions', () => ({
     ...myAuctions,
@@ -143,7 +129,7 @@ async function renderMarketBody(): Promise<HTMLElement> {
 }
 
 describe('E41 — onglet personnel du Comptoir', () => {
-  it('sélectionne « Mes ventes et enchères » quand tab=mine et affiche les quatre panneaux', async () => {
+  it('sélectionne « Mes ventes et enchères » quand tab=mine et n’affiche que les listes', async () => {
     configureDomAppMocks({ search: { tab: 'mine' } });
     const container = await renderMarketBody();
 
@@ -165,9 +151,11 @@ describe('E41 — onglet personnel du Comptoir', () => {
     const panel = container.querySelector('#market-panel-mine');
     expect(panel?.getAttribute('role')).toBe('tabpanel');
     expect(panel?.getAttribute('aria-labelledby')).toBe('market-tab-mine');
-    for (const testId of ['sell-form', 'my-listings', 'create-auction-form', 'my-auctions']) {
+    for (const testId of ['my-listings', 'my-auctions']) {
       expect(panel?.querySelector(`[data-testid="${testId}"]`), testId).not.toBeNull();
     }
+    expect(panel?.querySelector('[data-testid="sell-form"]')).toBeNull();
+    expect(panel?.querySelector('[data-testid="create-auction-form"]')).toBeNull();
     expect(container.querySelector('#market-panel-listings')).toBeNull();
     expect(container.querySelector('#market-panel-auctions')).toBeNull();
   });

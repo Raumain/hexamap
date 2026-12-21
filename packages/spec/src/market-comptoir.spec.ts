@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isClientRoute, seoPageForPath } from '@hexamap/shared';
@@ -87,5 +87,16 @@ describe('E41 — le Comptoir regroupe ventes et enchères personnelles', () => 
     expect(CARD_DETAIL.auctionTitle).toBe('Mettre aux enchères');
     expect(CARD_DETAIL.auctionLastCopy).toContain('dernier exemplaire');
     expect(CARD_DETAIL.listedManage).toBe(MARKET.manageMine);
+  });
+
+  it('ne répète pas le lien « Gérer mes ventes et enchères » dans l’en-tête du Comptoir', () => {
+    const source = readFileSync(
+      path.resolve(import.meta.dir, '../../../apps/web/src/routes/market.index.tsx'),
+      'utf8',
+    );
+    const header = source.match(/<RoomHeader[\s\S]*?\/>/)?.[0] ?? '';
+    expect(header).not.toBe('');
+    expect(header).not.toContain('manageMine');
+    expect(header).not.toContain("tab: 'mine'");
   });
 });

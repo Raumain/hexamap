@@ -33,9 +33,9 @@ export interface SellListingFormState {
 }
 
 /**
- * État, validation, mutation et invalidations d'une mise en vente, partagés
- * par le Comptoir et la fiche carte. Le sélecteur d'exemplaire, les libellés et
- * les invalidations propres à la fiche restent chez l'appelant.
+ * État, validation, mutation et invalidations d'une mise en vente depuis la
+ * fiche carte. Le sélecteur d'exemplaire, les libellés et les invalidations
+ * propres à la fiche restent chez l'appelant.
  */
 export function useSellListingForm({
   selected,
@@ -113,7 +113,7 @@ export interface SellWarningDialogLabels {
   cancelLabel: string;
 }
 
-/** Props du dialogue d'avertissement de tableau, communes aux deux ventes. */
+/** Props du dialogue d'avertissement de tableau de la vente. */
 export function sellWarningDialogProps(
   form: SellListingFormState,
   labels: SellWarningDialogLabels,

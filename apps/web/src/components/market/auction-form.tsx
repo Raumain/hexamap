@@ -1,25 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useMemo, useState } from 'react';
-import { AUCTIONS_MINE, MARKET_MINE } from '../../content/market';
-import { categoryLabelOf } from '../../content/tickets';
-import { isAuctionEligibleCard } from '../../lib/auction-eligibility';
+import { type ReactNode, useState } from 'react';
+import { AUCTIONS_MINE } from '../../content/market';
 import {
   auctionErrorMessage,
   type CreateAuctionInput,
   useCreateAuctionMutation,
 } from '../../lib/auctions';
-import {
-  type CollectionCard,
-  collectionErrorMessage,
-  collectionQueryOptions,
-} from '../../lib/collection';
-import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
-import { RarityBadge } from '../ui/rarity-badge';
+import { primaryButtonClass } from '../ui/button-classes';
 import { marketFieldClass } from './market-form-classes';
-
-function auctionRefKey(card: { category: string; refCode: string }): string {
-  return `${card.category}:${card.refCode}`;
-}
 
 function parseIntegerInput(raw: string): number | null {
   if (raw.trim() === '') return null;
@@ -78,59 +65,6 @@ function AuctionNumberField({
         </p>
       ) : null}
     </div>
-  );
-}
-
-interface EligibleCardPickerProps {
-  eligible: readonly CollectionCard[];
-  cardId: string;
-  onSelect: (cardId: string) => void;
-}
-
-function EligibleCardPicker({ eligible, cardId, onSelect }: EligibleCardPickerProps) {
-  const chosen = eligible.find((card) => card.id === cardId) ?? null;
-  return (
-    <fieldset className="space-y-2">
-      <legend className="font-mono text-xs uppercase tracking-[0.18em] text-vellum/60">
-        {AUCTIONS_MINE.eligibleLegend}
-      </legend>
-      <p className="text-sm leading-relaxed text-vellum/70">{AUCTIONS_MINE.eligibleHint}</p>
-      <p className="font-mono text-[11px] text-vellum/60">
-        {AUCTIONS_MINE.eligibleCountLabel(eligible.length)}
-      </p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {eligible.map((card) => {
-          const active = card.id === cardId;
-          return (
-            <button
-              key={card.id}
-              type="button"
-              aria-pressed={active}
-              aria-label={`${card.nom} — ${categoryLabelOf(card.category)} ${card.refCode}`}
-              onClick={() => onSelect(card.id)}
-              className={`flex min-h-11 min-w-0 flex-col items-start gap-1 rounded-[2px] border px-3 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
-                active
-                  ? 'border-brass bg-brass/15 text-brass-pale'
-                  : 'border-veil text-vellum/75 hover:border-brass/40 hover:text-vellum'
-              }`}
-            >
-              <span className="min-w-0 break-words font-display text-base leading-tight">
-                {card.nom || card.refCode}
-              </span>
-              <span className="min-w-0 break-words font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/55">
-                {categoryLabelOf(card.category)} · {card.refCode}
-              </span>
-              {card.rarity === null ? null : <RarityBadge rarity={card.rarity} />}
-            </button>
-          );
-        })}
-      </div>
-      <p aria-live="polite" className="text-sm text-vellum/70">
-        {chosen
-          ? `${AUCTIONS_MINE.eligibleSelectionChosen} : ${chosen.nom || chosen.refCode}`
-          : AUCTIONS_MINE.eligibleSelectionNone}
-      </p>
-    </fieldset>
   );
 }
 
@@ -195,9 +129,9 @@ interface AuctionCreationFormProps {
 }
 
 /**
- * Champs et mutation de création d'enchère, partagés par l'onglet du Comptoir
- * et la fiche carte. Le sélecteur d'exemplaire reste à l'appelant ; les règles
- * de durée, de montant et l'avertissement de tableau sont ici, une seule fois.
+ * Champs et mutation de création d'enchère, utilisés par la fiche carte. Le
+ * sélecteur d'exemplaire reste à l'appelant ; les règles de durée, de montant
+ * et l'avertissement de tableau sont ici, une seule fois.
  */
 export function AuctionCreationForm({
   title,
@@ -227,7 +161,7 @@ export function AuctionCreationForm({
 
   return (
     <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-      <h2 className="font-display text-2xl font-semibold text-vellum">{title}</h2>
+      <h2 className="font-display text-lg font-semibold text-vellum">{title}</h2>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -284,78 +218,5 @@ export function AuctionCreationForm({
         </button>
       </form>
     </section>
-  );
-}
-
-export function CreateAuctionForm() {
-  const collectionQuery = useQuery(collectionQueryOptions);
-  const [cardId, setCardId] = useState('');
-
-  const items = collectionQuery.data?.items;
-  const refCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const card of items ?? []) {
-      const key = auctionRefKey(card);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [items]);
-  const eligible = useMemo(() => {
-    const seen = new Set<string>();
-    const list: CollectionCard[] = [];
-    for (const card of items ?? []) {
-      if (!isAuctionEligibleCard(card)) continue;
-      const key = auctionRefKey(card);
-      if ((refCounts.get(key) ?? 0) < 2 || seen.has(key)) continue;
-      seen.add(key);
-      list.push(card);
-    }
-    return list;
-  }, [items, refCounts]);
-
-  if (collectionQuery.isPending) {
-    return <p className="text-sm text-vellum/70">{MARKET_MINE.loading}</p>;
-  }
-
-  if (collectionQuery.isError) {
-    return (
-      <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-        <h2 className="font-display text-2xl font-semibold text-vellum">
-          {AUCTIONS_MINE.createTitle}
-        </h2>
-        <div role="alert" className="text-sm text-danger">
-          {collectionErrorMessage(collectionQuery.error)}
-        </div>
-        <button
-          type="button"
-          onClick={() => void collectionQuery.refetch()}
-          className={outlineButtonClass}
-        >
-          {AUCTIONS_MINE.retry}
-        </button>
-      </section>
-    );
-  }
-
-  if (eligible.length === 0) {
-    return (
-      <section className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-        <h2 className="font-display text-2xl font-semibold text-vellum">
-          {AUCTIONS_MINE.createTitle}
-        </h2>
-        <p className="text-sm leading-relaxed text-vellum/70">{AUCTIONS_MINE.eligibleEmpty}</p>
-      </section>
-    );
-  }
-
-  const chosen = eligible.find((card) => card.id === cardId) ?? null;
-
-  return (
-    <AuctionCreationForm
-      title={AUCTIONS_MINE.createTitle}
-      selected={chosen}
-      onCreated={() => setCardId('')}
-      selector={<EligibleCardPicker eligible={eligible} cardId={cardId} onSelect={setCardId} />}
-    />
   );
 }

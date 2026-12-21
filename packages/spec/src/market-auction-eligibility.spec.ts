@@ -6,8 +6,10 @@ import {
 
 // E41 — les enchères ne proposent que les cartes que l'API accepte : ni
 // verrouillées, ni utilisées dans un tableau, ni engagées dans un troc, une
-// annonce ou une autre enchère. Le rendu des formulaires et l'avertissement de
-// tableau conservé pour la vente sont couverts par `market-auction-forms.dom.spec.ts`.
+// annonce ou une autre enchère. Le formulaire d'enchère encore affiché par la
+// fiche carte et l'avertissement de tableau conservé pour la vente sont couverts
+// par `market-auction-forms.dom.spec.ts` ; l'état du panneau d'enchères de la
+// fiche carte par `card-auction-form-state.spec.ts`.
 
 const baseCard = {
   category: 'COMMUNE',
