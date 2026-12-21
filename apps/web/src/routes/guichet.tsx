@@ -379,6 +379,8 @@ function NotificationRow({
 }) {
   const unread = item.readAt === null;
   const playerId = stringField(item.payload, 'playerId');
+  const issueUrl =
+    item.kind === 'FEEDBACK_ISSUE' ? safeGithubUrl(stringField(item.payload, 'url')) : null;
 
   return (
     <li
@@ -410,6 +412,11 @@ function NotificationRow({
           <Link to="/market" className={SECONDARY_ACTION}>
             {GUICHIET.actions.viewMarket}
           </Link>
+        ) : null}
+        {issueUrl ? (
+          <a href={issueUrl} target="_blank" rel="noopener noreferrer" className={SECONDARY_ACTION}>
+            {GUICHIET.actions.viewIssue}
+          </a>
         ) : null}
         {playerId ? (
           <Link
@@ -483,6 +490,13 @@ function emptyFilterLabel(filter: Exclude<GuichetFilter, 'all'>): string {
 function stringField(payload: Record<string, unknown>, key: string): string | null {
   const value = payload[key];
   return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+const GITHUB_ISSUE_PREFIX = 'https://github.com/';
+
+/** Seule une URL GitHub d'issue devient un lien cliquable ; tout le reste est ignoré. */
+function safeGithubUrl(url: string | null): string | null {
+  return url?.startsWith(GITHUB_ISSUE_PREFIX) ? url : null;
 }
 
 function numberField(payload: Record<string, unknown>, key: string): number | null {
@@ -603,6 +617,10 @@ function describeNotification(item: NotificationItem): string {
         numberField(payload, 'ecus'),
         numberField(payload, 'bonusCharges'),
       );
+    case 'FEEDBACK_ISSUE': {
+      const url = stringField(payload, 'url');
+      return GUICHIET.descriptions.FEEDBACK_ISSUE(safeGithubUrl(url) !== null);
+    }
     default:
       return GUICHIET.descriptions.unknown;
   }
