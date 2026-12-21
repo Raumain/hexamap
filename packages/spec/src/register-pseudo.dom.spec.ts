@@ -62,9 +62,6 @@ beforeAll(async () => {
     pendingReferralCode: () => null,
     claimPendingReferral: async () => undefined,
   }));
-  mock.module('../../../apps/web/src/lib/release-notes', () => ({
-    markNewAccountSession: () => undefined,
-  }));
 
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');
