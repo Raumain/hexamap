@@ -28,7 +28,7 @@ export interface ReleaseNote {
   cta?: ReleaseNoteCta;
 }
 
-export const CURRENT_RELEASE_ID = '2026-12-15-p1';
+export const CURRENT_RELEASE_ID = '2026-12-21-p0';
 
 const CIRCLE_RELEASE_ITEM: ReleaseNoteItem = {
   title: 'Les Cercles de cartographes',
@@ -38,6 +38,35 @@ const CIRCLE_RELEASE_ITEM: ReleaseNoteItem = {
 export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
+    date: '2026-12-21',
+    title: 'Le cabinet ajuste ses salles et corrige le quotidien',
+    intro:
+      'Un tour de rangement : L’Atlas s’allège, votre collection n’a plus de plafond et plusieurs gestes du quotidien répondent mieux.',
+    items: [
+      {
+        title: 'L’Atlas regroupe l’essentiel au-dessus de la carte',
+        body: 'Les règles de la carte se déplient désormais d’un simple bouton « ? » dans l’en-tête, à côté du partage. Votre objectif, le prochain palier et les récompenses de complétion tiennent dans une seule carte compacte au-dessus de la carte, et le défilement reste en place quand vous changez de niveau.',
+      },
+      {
+        title: 'Votre collection dépasse les 5 000 cartes',
+        body: 'Le plafond de 5 000 cartes est levé : toutes vos trouvailles sont chargées par pages successives, dans un ordre stable. La recherche, les filtres et le tri restent inchangés, et le bouton Filtres est plus facile à viser.',
+      },
+      {
+        title: 'L’Atelier et le Comptoir gagnent en clarté',
+        body: 'L’encadré de règles par défaut disparaît de L’Atelier pour laisser la place à l’essentiel. Au Comptoir, les ventes et les enchères partagent désormais une même barre d’onglets et de filtres, aux textes allégés : vous pouvez aussi mettre une carte aux enchères directement depuis sa fiche.',
+      },
+      {
+        title: 'Tickets et enchères plus justes',
+        body: 'Les enchères ouvertes depuis la fiche d’une carte suivent les mêmes règles que celles du Comptoir, avec un motif clair lorsqu’une carte ne peut pas être proposée. Un ticket terminé n’affiche plus de liens en double, l’aide de la Pépite se replie sur le ticket, et le premier ticket d’un invité offre un kit complet sans dévoiler les cartes à l’avance. À l’inscription, un pseudo refusé explique enfin pourquoi.',
+      },
+    ],
+    cta: {
+      label: 'Ouvrir l’Atlas',
+      href: '/atlas',
+    },
+  },
+  {
+    id: '2026-12-15-p1',
     date: '2026-12-15',
     title: 'Le cabinet s’agrandit et se raconte',
     intro: CIRCLES_ENABLED
