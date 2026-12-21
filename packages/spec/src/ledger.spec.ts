@@ -3,8 +3,7 @@ import { app } from '@hexamap/api/app';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 
 /**
- * `currency_ledger` — idempotence d'un achat et plafond quotidien
- * (`.docs/02-database.md` §4.6, §4.1).
+ * `currency_ledger` — idempotence d'un achat et plafond quotidien.
  *
  * L'unicité d'un webhook ne peut pas être une vérification avant insertion :
  * deux livraisons simultanées du même événement lisent toutes deux « absent »

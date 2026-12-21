@@ -2,7 +2,7 @@ import { type Kysely, sql } from 'kysely';
 
 /**
  * Relations sociales : une seule ligne par paire non ordonnée, et le blocage
- * unilatéral qui la supprime. Contrat : `.docs/02-database.md` §4.9.
+ * unilatéral qui la supprime.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema

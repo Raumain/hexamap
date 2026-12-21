@@ -1,3 +1,5 @@
+import { CIRCLES_ENABLED, MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '@hexamap/shared';
+
 /**
  * Les notes de version du cabinet, versionnées par identifiant stable.
  *
@@ -26,31 +28,59 @@ export interface ReleaseNote {
   cta?: ReleaseNoteCta;
 }
 
-export const CURRENT_RELEASE_ID = '2026-12-15-p1';
+export const CURRENT_RELEASE_ID = '2026-12-21-p0';
+
+const CIRCLE_RELEASE_ITEM: ReleaseNoteItem = {
+  title: 'Les Cercles de cartographes',
+  body: 'Créez un cercle ou rejoignez jusqu’à dix cartographes avec un code. Les cartes distinctes trouvées ensemble font avancer un objectif hebdomadaire et une récompense à réclamer.',
+};
 
 export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
-    date: '2026-12-15',
-    title: 'Le cabinet s’agrandit et se raconte',
+    date: '2026-12-21',
+    title: 'Le cabinet se range et s’ajuste à votre quotidien',
     intro:
-      'Défis, cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
+      'Un tour de rangement pour rendre chaque visite plus fluide : L’Atlas s’allège, votre collection s’affiche en entier et plusieurs gestes du quotidien deviennent plus simples.',
     items: [
       {
-        title: 'Les Défis du Cadastre et les duels entre amis',
-        body: 'Chaque jour, trois questions sur les communes de France rapportent des écus. Défiez un ami en duel asynchrone : vous répondez d’abord, il joue les mêmes questions à son rythme.',
+        title: 'L’Atlas a tout sous la main',
+        body: 'Les règles pour lire la carte se nichent maintenant derrière le bouton « ? », juste à côté de Partager. Votre objectif et vos récompenses sont réunis dans un seul encadré au-dessus de la carte : vous gardez le cap sans avoir à descendre en bas de la page.',
       },
       {
-        title: 'Les Cercles de cartographes',
-        body: 'Créez un cercle ou rejoignez jusqu’à dix cartographes avec un code. Les cartes distinctes trouvées ensemble font avancer un objectif hebdomadaire et une récompense à réclamer.',
+        title: 'Votre collection s’affiche en entier',
+        body: 'Fini la limite de 5 000 cartes : toutes vos trouvailles sont visibles, même si vous en avez davantage. La recherche, les filtres et le tri restent exactement là où vous les connaissez.',
       },
+      {
+        title: 'L’Atelier et le Comptoir respirent',
+        body: 'À L’Atelier, le rappel des règles s’efface pour laisser vos cartes au premier plan. Au Comptoir, ventes et enchères partagent désormais les mêmes filtres, plus simples à parcourir, et vous pouvez proposer une carte aux enchères directement depuis sa fiche.',
+      },
+      {
+        title: 'Moins de contrariétés au quotidien',
+        body: 'Un ticket terminé n’affiche plus de liens en double, l’aide de la Pépite se replie d’un clic et le premier ticket d’un invité offre un kit complet. Si une carte ne peut pas être mise aux enchères ou si un pseudo est refusé à l’inscription, vous savez enfin pourquoi.',
+      },
+    ],
+    cta: {
+      label: 'Ouvrir l’Atlas',
+      href: '/atlas',
+    },
+  },
+  {
+    id: '2026-12-15-p1',
+    date: '2026-12-15',
+    title: 'Le cabinet s’agrandit et se raconte',
+    intro: CIRCLES_ENABLED
+      ? 'Cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.'
+      : 'Enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
+    items: [
+      ...(CIRCLES_ENABLED ? [CIRCLE_RELEASE_ITEM] : []),
       {
         title: 'Enchères et fonte des doublons',
-        body: 'Mettez une carte aux enchères : votre dernier exemplaire reste protégé et une mise de dernière minute prolonge la fin de l’enchère. À L’Atelier, dix doubles d’une même rareté se fondent en une charge bonus.',
+        body: `Mettez une carte aux enchères : votre dernier exemplaire reste protégé et une mise de dernière minute prolonge la fin de l’enchère. À L’Atelier, ${MELT_SIZE} doubles d’une même rareté se fondent en une charge bonus, au plus ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
       },
       {
         title: 'Le Patrimoine',
-        body: 'Les quêtes du jour et le défi réussi 3/3 offrent des fragments : ouvrez un carnet pour découvrir 24 monuments et complétez votre collection personnelle du Patrimoine.',
+        body: 'Les quêtes du jour et la 1re place du Palmarès Thème offrent des fragments : ouvrez un carnet pour découvrir 24 monuments et complétez votre collection personnelle du Patrimoine.',
       },
       {
         title: 'Des révélations animées et un retour sonore optionnel',
@@ -58,8 +88,8 @@ export const RELEASES: readonly ReleaseNote[] = [
       },
     ],
     cta: {
-      label: 'Relever le défi du jour',
-      href: '/defis',
+      label: 'Découvrir le Patrimoine',
+      href: '/patrimoine',
     },
   },
   {
@@ -74,8 +104,8 @@ export const RELEASES: readonly ReleaseNote[] = [
         body: 'Un tableau enregistré garde le score obtenu au moment où il est posé. Plus de variation après coup : votre travail reste celui que vous avez réellement accompli.',
       },
       {
-        title: 'Cinq quêtes quotidiennes et une série récompensée',
-        body: 'Chaque jour vous propose cinq missions à mener. Les réunir toutes débloque un bonus, et la régularité sur plusieurs jours fait monter un palier de série.',
+        title: 'Des quêtes quotidiennes et une série récompensée',
+        body: 'Chaque jour, des missions à mener. Les réunir toutes débloque un bonus, et la régularité sur plusieurs jours fait monter un palier de série.',
       },
       {
         title: 'Un carnet de bienvenue et un ticket d’essai',

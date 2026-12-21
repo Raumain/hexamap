@@ -1,12 +1,15 @@
-import { type BrowserContext, expect, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 
 // I-001 — la carte à vendre se choisit par planches, plus par liste déroulante.
 //
-// Le banc n'avait aucun cas de vente : `mobile.spec.ts` n'atteignait
-// `/market/mine` que par la feuille des salles secondaires, et l'achat était le
+// Le banc n'avait aucun cas de vente : `mobile.spec.ts` n'atteignait la gestion
+// des ventes que par la feuille des salles secondaires, et l'achat était le
 // seul geste couvert. Ce fichier couvre le parcours complet — filtres,
 // sélection, envoi, verrouillage — et le passage étroit.
+//
+// E41 — ventes et enchères personnelles vivent désormais dans l'onglet
+// « Mes ventes et enchères » du Comptoir ; l'ancienne adresse redirige.
 //
 // Le référentiel E2E garantit au compte de démonstration quatre cartes du combo
 // et deux témoins (`packages/e2e/fixtures/tableau-fixture.ts`) : la commune
@@ -15,6 +18,22 @@ import { createDb } from '../../db/src/index';
 const PICKER = 'Cartes disponibles à la vente';
 const SEARCH_LABEL = 'Rechercher une carte';
 const EMPTY_FILTERS = 'Aucune carte ne correspond à ces filtres.';
+const MINE_TAB = 'Mes ventes et enchères';
+
+async function openMineTab(page: Page): Promise<void> {
+  await page.goto('/market?tab=mine');
+  await expect(page.getByRole('heading', { level: 1, name: 'Hôtel des ventes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: MINE_TAB })).toHaveAttribute('aria-selected', 'true');
+}
+
+test('market — l’ancienne adresse /market/mine redirige vers l’onglet du Comptoir', async ({
+  page,
+}) => {
+  await page.goto('/market/mine');
+  await expect(page).toHaveURL(/\/market\?tab=mine$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Hôtel des ventes' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: MINE_TAB })).toHaveAttribute('aria-selected', 'true');
+});
 
 /**
  * Le compte du tiroir, accordé. Le tirage d'un ticket peut redonner la commune
@@ -80,8 +99,7 @@ test('market — mettre une carte en vente depuis le tiroir de planches', async 
     await route.continue();
   });
 
-  await page.goto('/market/mine');
-  await expect(page.getByRole('heading', { level: 1, name: 'Mes ventes' })).toBeVisible();
+  await openMineTab(page);
 
   // (1) La liste déroulante a disparu : plus aucun sélecteur natif sur la salle.
   await expect(page.getByRole('combobox')).toHaveCount(0);
@@ -171,8 +189,7 @@ test('market — une seconde copie de la même commune ne bloque pas la vente', 
   const duplicateId = await seedDuplicateCommune(userId);
 
   try {
-    await page.goto('/market/mine');
-    await expect(page.getByRole('heading', { level: 1, name: 'Mes ventes' })).toBeVisible();
+    await openMineTab(page);
 
     const list = page.getByRole('region', { name: PICKER });
     await expect(list).toBeVisible();
@@ -212,8 +229,7 @@ test.describe('market — le tiroir sur un écran étroit', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('market — 390 px : le tiroir défile, le prix reste atteignable', async ({ page }) => {
-    await page.goto('/market/mine');
-    await expect(page.getByRole('heading', { level: 1, name: 'Mes ventes' })).toBeVisible();
+    await openMineTab(page);
 
     const list = page.getByRole('region', { name: PICKER });
     await expect(list).toBeVisible();
@@ -265,8 +281,7 @@ test.describe('market — le tiroir sur un écran large', () => {
   test('market — 1280 px : le prix et le bouton restent visibles sous la liste', async ({
     page,
   }) => {
-    await page.goto('/market/mine');
-    await expect(page.getByRole('heading', { level: 1, name: 'Mes ventes' })).toBeVisible();
+    await openMineTab(page);
 
     const list = page.getByRole('region', { name: PICKER });
     await expect(list).toBeVisible();

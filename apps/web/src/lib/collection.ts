@@ -4,7 +4,8 @@ import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
 export const collectionQueryKey = ['collection', 'cards'] as const;
-const COLLECTION_CARD_LIMIT = 5000;
+/** Taille d'une page de `GET /cards` lors de la reconstruction de la collection complète. */
+const COLLECTION_PAGE_SIZE = 1000;
 
 class CollectionApiError extends Error {
   readonly code: string | null;
@@ -35,9 +36,9 @@ function throwCollectionError(value: unknown): never {
   throw new CollectionApiError(info.message, info.code);
 }
 
-async function fetchCollectionCards() {
+async function fetchCollectionPage(limit: number, offset: number) {
   const { data, error } = await api.api.v1.cards.get({
-    query: { limit: COLLECTION_CARD_LIMIT },
+    query: { limit, offset },
   });
   if (error) throwCollectionError(error);
   if (data && typeof data === 'object' && 'items' in data) {
@@ -46,8 +47,36 @@ async function fetchCollectionCards() {
   throwCollectionError(data);
 }
 
-type CollectionCardsResult = NonNullable<Awaited<ReturnType<typeof fetchCollectionCards>>>;
-export type CollectionCard = CollectionCardsResult['items'][number];
+type CollectionCardsPage = NonNullable<Awaited<ReturnType<typeof fetchCollectionPage>>>;
+export type CollectionCard = CollectionCardsPage['items'][number];
+
+/**
+ * La collection complète, reconstruite page par page (`limit`/`offset`) jusqu'au
+ * `total` annoncé par le serveur. Le filtrage, la recherche, le tri et le
+ * groupement d'exemplaires restent côté client : ils ont besoin de toutes les
+ * cartes. Les identifiants déjà vus sont écartés pour qu'une écriture concurrente
+ * entre deux pages ne duplique jamais une carte ; une page vide arrête la boucle.
+ */
+async function fetchCollectionCards(): Promise<{ items: CollectionCard[]; total: number }> {
+  const first = await fetchCollectionPage(COLLECTION_PAGE_SIZE, 0);
+  const items: CollectionCard[] = [...first.items];
+  const seen = new Set(first.items.map((card) => card.id));
+  const { total } = first;
+  let offset = first.items.length;
+
+  while (offset < total && offset > 0) {
+    const page = await fetchCollectionPage(COLLECTION_PAGE_SIZE, offset);
+    if (page.items.length === 0) break;
+    for (const card of page.items) {
+      if (seen.has(card.id)) continue;
+      seen.add(card.id);
+      items.push(card);
+    }
+    offset += page.items.length;
+  }
+
+  return { items, total };
+}
 
 export const collectionQueryOptions = queryOptions({
   queryKey: collectionQueryKey,

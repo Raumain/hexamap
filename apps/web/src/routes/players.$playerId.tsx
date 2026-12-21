@@ -1,12 +1,12 @@
+import { playerShowcaseMeta } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useSeoHead } from '../components/seo-head';
 import { outlineButtonClass } from '../components/ui/button-classes';
 import { Card } from '../components/ui/Card';
 import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { ProfileTitle } from '../components/ui/profile-title';
-import { SessionUnavailable } from '../components/ui/session-unavailable';
 import {
   BADGE_METAL_ORDER,
   badgeMetalLabel,
@@ -19,8 +19,7 @@ import {
   playerProfileErrorMessage,
   playerProfileQueryOptions,
 } from '../lib/player-profile';
-import { BRAND_DESCRIPTION, currentOrigin, noindexHead, publicHead } from '../lib/seo';
-import { useSessionState } from '../lib/session';
+import { currentOrigin, noindexHead, publicHead } from '../lib/seo';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const multiplierFormatter = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
@@ -39,24 +38,6 @@ export const Route = createFileRoute('/players/$playerId')({
 
 function PlayerProfilePage() {
   const { playerId } = Route.useParams();
-  const session = useSessionState();
-
-  if (session.status === 'loading') {
-    return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
-        {PLAYER_PROFILE.loadingSession}
-      </p>
-    );
-  }
-
-  if (session.status === 'unavailable') {
-    return <SessionUnavailable onRetry={session.retry} />;
-  }
-
-  if (session.status === 'anonymous') {
-    return <Navigate to="/login" />;
-  }
-
   return <PlayerProfileView playerId={playerId} />;
 }
 
@@ -69,27 +50,31 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
   // l'adresse électronique, le solde, les cartes verrouillées ou une vitrine
   // privée — le titre n'en porte donc aucun.
   const pseudo = profileQuery.data?.pseudo ?? null;
-  // Une vitrine chargée est publique : canonique **auto-référente absolue** et
-  // `index, follow`. Une vitrine introuvable ou privée répond `404` côté API
-  // (§2.9) : le document ne s'indexe pas et ne désigne aucune originale, dans
-  // le même vocabulaire que `RouteSeoHead` pour un chemin inconnu.
+  // Le titre et la description viennent du helper partagé avec le prérendu
+  // serveur (`playerShowcaseMeta`) : les deux documents ne divergent jamais.
+  // Pendant le chargement, `null` laisse intact le `<head>` déjà prérendu ;
+  // une vitrine introuvable ou privée répond `404` côté API (§2.9) : le
+  // document ne s'indexe pas et ne désigne aucune originale, dans le même
+  // vocabulaire que `RouteSeoHead` pour un chemin inconnu.
+  const showcaseMeta = pseudo === null ? null : playerShowcaseMeta(pseudo, playerId);
   useSeoHead(
     profileQuery.isError
       ? noindexHead({ title: 'La Vitrine — Hexamap' })
-      : publicHead({
-          title: pseudo === null ? 'La Vitrine — Hexamap' : `La collection de ${pseudo} — Hexamap`,
-          description:
-            pseudo === null
-              ? BRAND_DESCRIPTION
-              : `La collection de ${pseudo} sur Hexamap : cartes, tableaux et médailles.`,
-          path: `/players/${playerId}`,
-          origin: currentOrigin(),
-        }),
+      : showcaseMeta === null
+        ? null
+        : publicHead({
+            title: showcaseMeta.title,
+            description: showcaseMeta.description,
+            path: `/players/${playerId}`,
+            origin: currentOrigin(),
+            ogImage: showcaseMeta.ogImage,
+            ogImageAlt: showcaseMeta.ogImageAlt,
+          }),
   );
 
   if (profileQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {PLAYER_PROFILE.loading}
       </p>
     );
@@ -123,7 +108,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           <button
             type="button"
             onClick={() => router.history.back()}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             <span aria-hidden="true">←</span> {PLAYER_PROFILE.back}
           </button>
@@ -136,7 +121,7 @@ function PlayerProfileView({ playerId }: { playerId: string }) {
           {player.title ? <ProfileTitle title={player.title} /> : null}
         </div>
         <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 font-mono text-[10px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
+        <p className="mt-4 font-mono text-[11px] tabular-nums uppercase tracking-[0.18em] text-vellum/70">
           {PLAYER_PROFILE.memberSinceLabel} {memberSinceLabel(player.memberSince)}
         </p>
       </header>
@@ -182,7 +167,7 @@ function Sheet({ title, children }: { title: string; children: ReactNode }) {
 function Counter({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-sheet border border-veil bg-cabinet-raised p-4 md:p-5">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">{label}</p>
       <p className="mt-2 font-display text-3xl tabular-nums text-vellum">
         {scoreFormatter.format(value)}
       </p>
@@ -202,19 +187,19 @@ function CountersSheet({ player }: { player: PlayerProfile }) {
 function CompletenessSheet({ player }: { player: PlayerProfile }) {
   return (
     <Sheet title={PLAYER_PROFILE.completenessTitle}>
-      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+      <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
         {PLAYER_PROFILE.cardsLabel} · {scoreFormatter.format(player.cardsOwned)}
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {player.completeness.map((entry) => (
           <div key={entry.category} className="rounded-[2px] border border-veil-strong/60 p-3">
-            <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {CATEGORY_LABELS[entry.category]}
             </p>
             <p className="mt-1 font-display text-lg tabular-nums text-vellum">
               {scoreFormatter.format(entry.owned)}
-              <span className="text-vellum/45"> / {scoreFormatter.format(entry.total)}</span>
+              <span className="text-vellum/65"> / {scoreFormatter.format(entry.total)}</span>
             </p>
           </div>
         ))}
@@ -238,19 +223,19 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
               <span className="font-display text-3xl tabular-nums text-brass">
                 {scoreFormatter.format(best.score)}
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                 {PLAYER_PROFILE.pts}
               </span>
               <span className="font-mono text-[12px] tabular-nums text-vellum/70">
                 ×{multiplierFormatter.format(best.multiplier)}
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                 {bestTableauLinksLabel(best.links)}
               </span>
             </p>
           </div>
 
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {PLAYER_PROFILE.bestTableauCardsLabel}
           </p>
 
@@ -261,10 +246,10 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
                 <li key={category}>
                   {slot === null ? (
                     <div className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed border-veil-strong/70 bg-cabinet-sunk/30 p-3 text-center">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                         {CATEGORY_LABELS[category]}
                       </span>
-                      <span className="font-display text-[11px] italic leading-snug text-vellum/45">
+                      <span className="font-display text-[11px] italic leading-snug text-vellum/65">
                         {PLAYER_PROFILE.bestTableauSlotEmpty}
                       </span>
                     </div>
@@ -313,7 +298,7 @@ function MedalsSheet({ player }: { player: PlayerProfile }) {
 }
 
 /**
- * Les badges sont publics par contrat (`.docs/02-database.md` §4.13) : la salle
+ * Les badges sont publics par contrat : la salle
  * les nomme, et n'ajoute jamais une adresse, un solde ou un état de verrou.
  */
 function BadgesSheet({ player }: { player: PlayerProfile }) {
@@ -329,7 +314,7 @@ function BadgesSheet({ player }: { player: PlayerProfile }) {
 
             return (
               <div key={metal} className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
                   {badgeMetalLabel(metal)} · {badges.length}
                 </p>
                 <ul className="space-y-2">

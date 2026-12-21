@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { CIRCLES_ENABLED } from '@hexamap/shared';
 import { formatReleaseDate, RELEASE_NOTES_UI } from '../../../apps/web/src/content/release-notes';
 import {
   CURRENT_RELEASE_ID,
@@ -44,19 +45,29 @@ const BASE_INPUT = {
   authenticated: true,
   isNewAccount: false,
   welcomePending: false,
-  now: new Date('2026-12-15T12:00:00Z'),
+  now: new Date('2026-12-21T12:00:00Z'),
 };
 
 describe('notes de version — contenu', () => {
-  it('publie une entrée P1 datée et bornée à cinq points', () => {
+  it('publie une entrée datée et bornée à quatre points au plus', () => {
     const release = currentRelease();
-    expect(release.id).toBe('2026-12-15-p1');
+    expect(release.id).toBe('2026-12-21-p0');
     expect(release.id).toBe(CURRENT_RELEASE_ID);
-    expect(release.date).toBe('2026-12-15');
-    expect(release.items.length).toBe(5);
+    expect(release.date).toBe('2026-12-21');
+    expect(release.items.length).toBe(4);
     expect(release.items.every((item) => item.title.length > 0 && item.body.length > 0)).toBe(true);
-    expect(release.cta?.href).toBe('/defis');
+    expect(new Set(release.items.map((item) => item.title)).size).toBe(release.items.length);
+    if (!CIRCLES_ENABLED) {
+      expect(JSON.stringify(release)).not.toContain('Cercles');
+    }
+    expect(release.cta?.href).toBe('/atlas');
+    expect(RELEASES[0]?.id).toBe(CURRENT_RELEASE_ID);
     expect(RELEASES.some((entry) => entry.id === CURRENT_RELEASE_ID)).toBe(true);
+    const previous = releaseById('2026-12-15-p1');
+    expect(previous?.title).toBe('Le cabinet s’agrandit et se raconte');
+    expect(previous?.items.some((item) => item.title === 'Enchères et fonte des doublons')).toBe(
+      true,
+    );
     expect(releaseById('2026-12-15-p0')?.title).toBe('Le cabinet récompense vos gestes');
     expect(releaseById('inconnue')).toBeUndefined();
   });

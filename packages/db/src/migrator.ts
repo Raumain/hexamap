@@ -44,6 +44,11 @@ import * as duplicateMelt from '../migrations/0041_duplicate_melt';
 import * as monuments from '../migrations/0042_monuments';
 import * as p1SchemaCatchup from '../migrations/0043_p1_schema_catchup';
 import * as monumentsCollection from '../migrations/0044_monuments_collection';
+import * as ticketSeed from '../migrations/0045_ticket_seed';
+import * as equilibrageAtelier from '../migrations/0046_equilibrage_atelier';
+import * as completionTiers from '../migrations/0047_completion_tiers';
+import * as ticketBatchIndex from '../migrations/0048_ticket_batch_index';
+import * as patrimoineTheme from '../migrations/0049_patrimoine_theme';
 import type { Database } from './schema';
 
 /**
@@ -97,6 +102,11 @@ const migrations: Record<string, Migration> = {
   '0042_monuments': monuments,
   '0043_p1_schema_catchup': p1SchemaCatchup,
   '0044_monuments_collection': monumentsCollection,
+  '0045_ticket_seed': ticketSeed,
+  '0046_equilibrage_atelier': equilibrageAtelier,
+  '0047_completion_tiers': completionTiers,
+  '0048_ticket_batch_index': ticketBatchIndex,
+  '0049_patrimoine_theme': patrimoineTheme,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

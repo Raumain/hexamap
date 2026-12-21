@@ -2,6 +2,8 @@
 // porte son propre en-tête, son `<main>` et son pied. Aucune donnée serveur n'y
 // est lue, seuls des exemples figés de planches.
 
+import { FRANCE_COMMUNE_COUNT_LABEL } from '@hexamap/shared';
+
 export const HOME_PAGE = {
   brand: 'Hexamap',
   brandTagline: 'Cabinet de cartographie',
@@ -55,11 +57,11 @@ export const HOME_PAGE = {
   gestureSteps: [
     {
       title: 'Quatre coups de grattoir',
-      body: 'La grille est un carré de 4 × 4, seize cases sans aucun trou. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
+      body: 'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket. Le premier ticket de la découverte sans compte garantit une carte de chaque catégorie, sans case pré-révélée. Les cases non ouvertes sont abandonnées à la fin du ticket.',
     },
     {
       title: 'La Pépite et son contenu',
-      body: 'Sous la grille : une Pépite garantie Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix Routes communales. Chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| qui reste jusqu’à la Pépite.',
+      body: 'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux). Chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| qui reste jusqu’à la Pépite.',
     },
     {
       title: 'Les Panneaux',
@@ -88,7 +90,7 @@ export const HOME_PAGE = {
     },
     {
       type: 'COMMUNE',
-      title: 'Les 34 869 communes',
+      title: `Les ${FRANCE_COMMUNE_COUNT_LABEL} communes`,
       body: 'La rareté et le score suivent la population municipale de l’INSEE.',
       detail: 'Environ 100 à 3 600 points selon la population',
     },
@@ -111,13 +113,13 @@ export const HOME_PAGE = {
   atlasLevels: [
     { label: 'Régions', value: '18' },
     { label: 'Départements', value: '101' },
-    { label: 'Communes', value: '34 869' },
+    { label: 'Communes', value: FRANCE_COMMUNE_COUNT_LABEL },
   ],
 
   synergyEyebrow: 'Salle III · La Planche',
   synergyTitle: 'Quatre cartes, un seul territoire',
   synergyBody:
-    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez. Chaque lien géographique réel est vérifié, puis multiplie le total.',
+    'Un tableau expose quatre emplacements : une région, un département, une commune et une rue. Une carte n’occupe que l’emplacement de sa catégorie ; en revanche, une même carte peut servir dans autant de tableaux que vous le souhaitez, sans limite de tableaux ni de soumissions. Chaque lien géographique réel est vérifié, puis multiplie le total.',
   synergyLinks: [
     'La région contient le département',
     'Le département contient la commune',
@@ -139,12 +141,12 @@ export const HOME_PAGE = {
     {
       name: 'Le Jour',
       period: 'Journée',
-      body: 'Chaque joueur est classé avec sa meilleure carte grattée de la journée. La journée se remet à zéro chaque nuit à 1 h du matin. Les ex æquo du sommet reçoivent 10 écus chacun et le badge OR.',
+      body: 'Chaque joueur est classé avec sa meilleure carte grattée de la journée. La journée se remet à zéro chaque nuit à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris). Les ex æquo du sommet reçoivent 10 écus chacun et le badge OR.',
     },
     {
       name: 'La Semaine',
       period: 'Semaine, du lundi au dimanche',
-      body: 'Une entrée par joueur : son meilleur tableau éligible. La semaine se remet à zéro le lundi à 1 h du matin. Le podium est récompensé à partir de trois joueurs distincts — 60, 30 et 10 écus ; 3, 1 et 0 charges bonus ; badges OR, ARGENT et BRONZE.',
+      body: 'Une entrée par joueur : son meilleur tableau éligible. La semaine se remet à zéro le lundi à minuit UTC (1 h du matin en hiver, 2 h en été, heure de Paris). Le podium est récompensé à partir de trois joueurs distincts — 60, 30 et 10 écus ; 3, 1 et 0 charges bonus ; badges OR, ARGENT et BRONZE.',
     },
     {
       name: 'Le Thème',
@@ -153,19 +155,19 @@ export const HOME_PAGE = {
     },
   ],
   palmaresRules: [
-    'Dans les deux classements hebdomadaires, une composition couronnée la semaine S reste inéligible la semaine suivante et revient en lice en S+2.',
+    'Dans les deux classements hebdomadaires, une composition couronnée en S reste inéligible en S et S+1 ; elle redevient éligible la troisième semaine, en S+2.',
     'La couronne est personnelle : elle suit le joueur, pas la carte.',
     'Les podiums des semaines passées sont archivés et consultables.',
   ],
 
   atelierEyebrow: 'Salle X · L’Atelier',
-  atelierTitle: 'La fonte des doublons',
+  atelierTitle: 'La fusion des copies',
   atelierBody:
-    'Trois copies identiques — même catégorie, même lieu, même rareté — peuvent être fondues ensemble. Les trois copies sont consommées exactement, et l’Atelier en produit une seule carte, d’un palier de rareté supérieur, sans jamais dépasser Légendaire : une Mythique ne s’obtient pas par la fonte.',
+    'Trois copies identiques — même catégorie, même lieu, même rareté — peuvent être fusionnées ensemble. Les trois copies sont consommées exactement, et l’Atelier en produit une seule carte, d’un palier de rareté supérieur, sans jamais dépasser Légendaire : une Mythique ne s’obtient pas par la fusion.',
   atelierSteps: [
-    'La fonte est gratuite, instantanée et déterministe : les mêmes trois copies donnent toujours la même carte, marquée du sceau de fonte.',
+    'La fusion est gratuite, instantanée et déterministe : les mêmes trois copies donnent toujours la même carte, marquée du sceau de fusion.',
     'Le score de la carte produite vaut le score d’édition du palier visé, augmenté de 60 % de la moyenne des trois scores consommés.',
-    'Une copie engagée dans un tableau peut être fondue : la carte produite reprend sa place et le score du tableau est réécrit. Une semaine déjà close est réglée avant cette réécriture.',
+    'Une copie engagée dans un tableau peut être fusionnée : la carte produite reprend sa place et le score du tableau est réécrit. Une semaine déjà close est réglée avant cette réécriture.',
   ],
   atelierCta: 'Ouvrir le cabinet',
 
@@ -190,7 +192,8 @@ export const HOME_PAGE = {
 
   metalsEyebrow: 'Le barème · Les six métaux',
   metalsTitle: 'Six métaux, six raretés',
-  metalsBody: 'Ces six poids se partagent le tirage.',
+  metalsBody:
+    'Ces six poids de base sont renormalisés selon le type de case : une Pépite tire parmi Rare ou mieux, un Lieu jumelé parmi Peu commune ou Rare, une carte commune ou rue parmi Commune ou Peu commune.',
   metalsLink: 'Le barème complet des raretés',
   rulesLink: 'Les règles du jeu',
 

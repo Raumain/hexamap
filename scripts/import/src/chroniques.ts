@@ -331,7 +331,7 @@ function sparqlStringLiteral(value: string): string {
  * Requête de résolution des articles pour un **lot de codes déjà connus**.
  *
  * Aucun tri, aucune pagination : `values ?code` borne le travail à 500 codes,
- * donc le service n'a jamais à ordonner l'ensemble du référentiel (~34 900
+ * donc le service n'a jamais à ordonner l'ensemble du référentiel (~34 869
  * communes) — c'est ce tri, et non le volume, qui frôlait le plafond de 60 s.
  * `?item` reste projeté : il porte l'identifiant Wikidata de la fiche, dont
  * dépendent les repères chiffrés.

@@ -9,9 +9,9 @@ const multiplierFormatter = new Intl.NumberFormat('fr-FR', {
 
 export const TABLEAU = {
   eyebrow: 'Tableau',
-  title: 'Constructeur de combos',
+  title: 'La Planche d’alignement',
   subtitle:
-    'Assemblez une région, un département, une commune et une rue pour débloquer un multiplicateur de score.',
+    'Assemblez une région, un département, une commune et une rue pour mesurer votre alignement. Une même carte peut servir dans plusieurs tableaux, sans limite de soumissions.',
   loadingSession: SESSION.loading,
   loading: 'Chargement de votre collection…',
   retry: 'Réessayer',
@@ -37,7 +37,7 @@ export const TABLEAU = {
   totalLine: 'Total',
   incompleteHint: 'Complétez les 4 emplacements pour connaître le score final.',
   nameLabel: 'Nom du tableau (optionnel)',
-  namePlaceholder: 'Mon combo régional…',
+  namePlaceholder: 'Mon tableau régional…',
   save: 'Enregistrer le tableau',
   update: 'Enregistrer les modifications',
   recalculating: 'Recalcul…',
@@ -77,8 +77,8 @@ export const MULTIPLIER_TIERS: readonly [
     hint: 'Deux connexions validées, le multiplicateur grimpe.',
   },
   {
-    title: 'Combo géographique complet',
-    hint: 'Les quatre cartes forment un ensemble parfait.',
+    title: 'Alignement complet',
+    hint: 'Les quatre cartes forment une chaîne géographique complète.',
   },
 ];
 
@@ -134,12 +134,12 @@ export function removeCardAria(cardName: string): string {
 export const TABLEAUX_LIST = {
   title: 'Mes tableaux',
   subtitle:
-    'Retrouvez tous vos combos régionaux et comparez leurs scores, multiplicateurs et dates.',
+    'Retrouvez tous vos tableaux et comparez leurs scores, multiplicateurs et dates. Une même carte peut figurer dans plusieurs tableaux.',
   loadingSession: SESSION.loading,
   loading: 'Chargement de vos tableaux…',
   retry: 'Réessayer',
   emptyTitle: 'Aucun tableau.',
-  emptyDescription: 'Assemblez votre premier combo.',
+  emptyDescription: 'Assemblez votre premier tableau.',
   create: 'Créer un tableau',
   viewBuilder: 'Voir le constructeur',
   viewList: 'Voir mes tableaux',

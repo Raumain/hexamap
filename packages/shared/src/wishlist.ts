@@ -1,7 +1,7 @@
 import type { Category, Rarity } from './rarity';
 
 /**
- * Les souhaits (`.docs/02-database.md` §4.19).
+ * Les souhaits.
  *
  * Le plafond est un réglage de jeu (`WISHLIST_MAX`) dont `20` est la valeur par
  * défaut ; aucun montant ni limite ne vit hors de `game_config` en runtime.

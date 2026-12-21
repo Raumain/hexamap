@@ -1,28 +1,22 @@
 # VCS
 
-Les conventions de versionnement du projet : branches, commits et plateforme.
+## Configuration
 
-## Setup
-
-- Main branch: `main` (la branche `v2` n'est qu'un jalon historique, sans remote).
-- Platform: GitHub ; l'agent accède au dépôt via la CLI `gh`.
-- Tickets: aucun tracker d'issues nulle part ; les demandes viennent directement de l'utilisateur par prompt.
-- Hooks: aucun hook Git versionné ni outil de hooks installé dans le dépôt ; la gate qualité est lancée manuellement ou par la CI.
+- Branche principale : `main`
+- Plateforme : GitHub (`origin git@github.com:Raumain/hexamap.git`)
+- Tickets : aucun tracker (GitHub Issues/Projects non utilisés) ; backlog local dans `scripts/{agents,idees,retours}/*.tsv` et `audits/ROADMAP.md` (voir `backlog.md`)
+- Hooks : aucun hook git ; le plugin `.opencode/plugin/gate.ts` lance Biome après édition et rappelle `bun run gate`
 
 ## Branches
 
-- Format: `feat/…` ; une phase se livre sur une branche dédiée, jamais sur sa branche de base.
-- Types in use: `feat`, `fix`, `chore` (préfixes conventionnels).
+- Format observé : `type/slug` (`feat/...`, `fix/...`, `chore/...`, `docs/...`).
+- Phases de campagne : préfixe `feat/phase-` suivi du numéro et du slug (voir `scripts/agents/phases.tsv`).
 
 ## Commits
 
-- Convention: commits atomiques, format conventionnel propre au projet.
-- Format: `type(scope): impératif en français`.
-- Rules: message à l'impératif en français, un commit par intention cohérente.
+- Convention : Conventional Commits en français, `type(scope): description` (souvent sans scope, ex. `docs: ...`).
+- Historique avec merges de PR GitHub (`Merge pull request #...`).
 
 ## Commit Strategy
 
-AI should auto commit: `never`
-
-- Ne jamais commiter sans demande explicite ; la livraison (branche, push, PR draft vers `main`) ne se fait que lorsqu'elle est demandée.
-- Une fusion dans `main` fait office de release ; elle se demande explicitement, jamais automatiquement. Ne pas fusionner une PR sans demande.
+AI should auto commit: `never` (sans demande explicite).

@@ -172,6 +172,13 @@ export interface TableauEvaluation {
   total: number;
 }
 
+/** Vrai si au moins une carte est référencée par un tableau du joueur. */
+export function requiresTableauWarning(
+  cards: ReadonlyArray<{ usedInTableaux?: boolean }>,
+): boolean {
+  return cards.some((card) => card.usedInTableaux === true);
+}
+
 /** total = round((region+departement+commune+rue) * multiplier) via tableauScore. */
 export function evaluateTableau(
   scores: TableauScores,

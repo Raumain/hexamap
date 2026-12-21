@@ -58,25 +58,25 @@ function ReglesPage() {
         >
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             {REGLES.footer.discovery}
           </Link>
           <Link
             to="/decouverte"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             {REGLES.footer.discoveryWithoutAccount}
           </Link>
           <Link
             to="/rarete"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             {REGLES.footer.rarete}
           </Link>
           <Link
             to="/register"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
           >
             {REGLES.footer.register}
           </Link>
@@ -85,7 +85,7 @@ function ReglesPage() {
                 <Link
                   key={link.to}
                   to={link.to}
-                  className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
                 >
                   {link.label}
                 </Link>

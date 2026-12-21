@@ -147,6 +147,15 @@ const listQuerySchema = t.Object({
   offset: t.Optional(t.Integer({ minimum: 0 })),
 });
 
+function isInvalidBigintInput(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error.code === '22P02' || error.code === '22003')
+  );
+}
+
 function failure(error: unknown): { status: number; body: { code: string; message: string } } {
   if (error instanceof HttpError) {
     return { status: error.status, body: { code: error.code, message: error.message } };
@@ -154,8 +163,15 @@ function failure(error: unknown): { status: number; body: { code: string; messag
   throw error;
 }
 
+function idFailure(error: unknown): { status: number; body: { code: string; message: string } } {
+  if (isInvalidBigintInput(error)) {
+    return { status: 404, body: { code: 'AUCTION_NOT_FOUND', message: 'Enchère introuvable.' } };
+  }
+  return failure(error);
+}
+
 /**
- * Enchères encadrées (`.docs/02-database.md` §4.25).
+ * Enchères encadrées.
  *
  * Le règlement est déclenché paresseusement en tête de chaque requête : une
  * lecture constate les enchères échues avant de répondre. `GET /mine` est
@@ -264,13 +280,13 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       try {
         return await getAuction(db, params.id, user.id, new Date());
       } catch (error) {
-        const { status, body } = failure(error);
+        const { status, body } = idFailure(error);
         set.status = status;
         return body;
       }
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: t.Object({ id: t.String({ pattern: '^[0-9]+$' }) }),
       response: {
         200: detailResponseSchema,
         401: errorSchema,
@@ -294,13 +310,13 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
           .execute((trx) => placeBid(trx, params.id, user.id, body.amount, now));
         return result;
       } catch (error) {
-        const { status, body: payload } = failure(error);
+        const { status, body: payload } = idFailure(error);
         set.status = status;
         return payload;
       }
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: t.Object({ id: t.String({ pattern: '^[0-9]+$' }) }),
       body: bidBodySchema,
       response: {
         200: bidResponseSchema,
@@ -324,13 +340,13 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
         await settleDueAuctions(db, now);
         return await db.transaction().execute((trx) => cancelAuction(trx, params.id, user.id, now));
       } catch (error) {
-        const { status, body } = failure(error);
+        const { status, body } = idFailure(error);
         set.status = status;
         return body;
       }
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: t.Object({ id: t.String({ pattern: '^[0-9]+$' }) }),
       response: {
         200: cancelResponseSchema,
         401: errorSchema,

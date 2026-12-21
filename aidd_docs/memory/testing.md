@@ -1,41 +1,32 @@
-# Testing
+# Tests
 
-Comment le projet est testé : les couches, les outils et les conventions. Où vivent les tests et comment les lancer.
+## Stratégie
 
-## Strategy
+- Specs Bun dans `packages/spec/src/*.spec.ts` : domaine, API via `app.handle`, DB/référentiel, intégration ; base PostgreSQL de test via `TEST_DATABASE_URL`.
+- Perf : `packages/spec/perf/`, lancé seul en dernier.
+- E2E Playwright dans `packages/e2e/tests/` : pile Docker dédiée (`docker-compose.e2e.yml`), `workers: 1`, projets chromium, pwa, mobile (Pixel 7, iPhone 13).
 
-- `packages/spec/src` : spécifications issues du GDD, unitaires (formules, rareté, normalisation, distance, multiplicateurs) et intégration contre un vrai PostgreSQL avec un schéma isolé par worker.
-- `packages/spec/perf` : mesure de charge (Atlas) exécutée seule, sans contention.
-- `packages/e2e` : parcours Playwright sur le banc Docker dédié en HTTPS, projets bureau, PWA et mobile.
-- La gate et `ci:check` rejouent la suite dans Docker ; la suite de spécifications ne tourne jamais sur la base de développement.
+## Outils
 
-## Tools
-
-- `bun:test` pour les spécifications et la mesure de charge.
-- PostgreSQL réel pour l'intégration, avec `TEST_DATABASE_URL` imposée par le garde-fou.
-- RNG seedé (`createRng(seed)`) pour les tests statistiques déterministes.
-- Playwright pour l'E2E, avec sélecteurs par rôle et libellés français (`getByRole`, `getByLabel`).
-- Couverture activée sur `packages/spec/src` dans la gate.
+- Bun test (`bun:test`), coverage `--coverage` (aucun seuil chiffré dans `gate.sh`), Playwright.
+- Faux provider Stripe signé HMAC : `packages/spec/src/helpers/fake-payment-provider.ts`.
+- Gate : semgrep, madge, knip.
 
 ## Conventions
 
-- `packages/spec` est la source de vérité exécutable ; une PR d'implémentation ne modifie pas une spec pour la faire passer.
-- Chaque test nomme sa source GDD (`GDD §…`) ; les tests de formules sont table-driven et reprennent les exemples chiffrés.
-- Les specs non implémentées peuvent être marquées `skip`, mais restent la cible.
-- Toute évolution de comportement commence par la PR de spec dédiée.
-- Les fixtures E2E sont idempotentes (suppression ciblée puis insertion) et vivent dans `packages/e2e/fixtures`.
-- Aucun test ignoré ni échec laissé derrière : la suite complète est jouée à chaque session.
+- Un fichier `*.spec.ts` par concern ; les tests API importent `app` de `@hexamap/api/app` et migrent la base (`runMigrations`).
+- E2E : `global-setup.ts` crée un compte par l'UI, réclame le carnet de bienvenue, gratte des tickets pour couvrir 4 catégories, pose une combinaison de tableau et stocke `storageState` dans `.auth/state.json`.
+- `fixtures/auth.ts` partage `E2E_PASSWORD` et retente les 429 via `X-Retry-After`.
+- Ne jamais lancer `bun test` nu à la racine (ramasse les specs Playwright).
 
-## Run
+## Exécution
 
-- Spécifications et charge (dans Docker) : `docker compose --profile tools run --rm dev bun run test`.
-- Spécifications seules : `docker compose --profile tools run --rm dev bun test packages/spec/src`.
-- Typecheck spécifications : `docker compose --profile tools run --rm dev bun run --cwd packages/spec typecheck`.
-- Gate complète : `bun run gate` ; garde-fou CI : `docker compose --profile tools run --rm dev bun run ci:check`.
-- E2E : `docker compose -f docker-compose.e2e.yml up -d --build db api proxy`, puis `docker compose -f docker-compose.e2e.yml run --rm seed`, puis `docker compose -f docker-compose.e2e.yml run --rm playwright`, puis `docker compose -f docker-compose.e2e.yml down -v`.
+- `bun run test` : `packages/spec/src` puis `perf`.
+- `bun run gate` : gate complète.
+- `bun run --cwd packages/e2e test` : E2E (pile e2e requise, `E2E_BASE_URL` par défaut `http://localhost:8080`).
 
-## Browser QA
+## QA navigateur
 
-- Entry: développement via `./scripts/bootstrap.sh` — web `http://localhost:5174`, API `http://localhost:3000`, OpenAPI `http://localhost:3000/api/docs` ; build de production local sur `http://localhost:8080` ; banc E2E sur `https://hexamap.test` derrière Caddy.
-- Auth: le `global-setup.ts` E2E inscrit un compte de démonstration par l'UI, gratte des tickets et enregistre le `storageState` Playwright ; un second compte est créé par la vraie API. Aucun secret n'est consigné ici.
-- State: le banc E2E utilise sa propre base (`hexamap_e2e`, volume dédié) ; le service `seed` remplit le référentiel et les fixtures idempotentes ; `docker compose -f docker-compose.e2e.yml down -v` remet le banc à zéro. En développement, `./scripts/bootstrap.sh` lance un import Open Data `--lite --if-empty` qui ne réimporte rien si le référentiel est déjà complet.
+- Entrée : `./dev.sh` (web `http://localhost:5174`, API `http://localhost:3000`) ou banc e2e `https://hexamap.test` (Caddy).
+- Auth : cookie de session Better Auth ; le setup e2e inscrit un joueur neuf par l'UI.
+- État : base isolée `hexamap_e2e` et seed `bun run --cwd scripts/import e2e:seed` (service `seed` du compose e2e) ; relancer le setup ou la pile pour repartir propre.

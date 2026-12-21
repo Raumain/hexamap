@@ -4,6 +4,7 @@ import type { Transaction } from 'kysely';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import {
   type CardAssets,
   cardNomKey,
@@ -15,6 +16,7 @@ import { pairCondition } from './friends';
 import { emitNotification } from './notifications';
 import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, secretTitle } from './secrets';
+import { detachCardsFromTableaux, loadUsedInTableaux } from './tableaux';
 
 /** Carte telle qu'une offre la rend : assez pour dessiner une planche, rien de plus. */
 export interface TradeCardView {
@@ -26,6 +28,7 @@ export interface TradeCardView {
   blasonCredit: string | null;
   rarity: Rarity;
   score: number;
+  usedInTableaux: boolean;
 }
 
 /** Une offre complète : les deux camps, les deux cartes, les deux horodatages. */
@@ -106,6 +109,7 @@ function toCard(
   refCode: string,
   rarity: Rarity,
   score: number,
+  usedInTableaux: boolean,
   noms: Map<string, string>,
   assets: Map<string, CardAssets>,
 ): TradeCardView {
@@ -120,6 +124,7 @@ function toCard(
     blasonCredit: asset?.blasonCredit ?? null,
     rarity,
     score,
+    usedInTableaux,
   };
 }
 
@@ -130,8 +135,14 @@ async function toOffers(exec: Executor, rows: TradeRow[]): Promise<TradeOfferVie
     { category: row.offeredCategory, ref_code: row.offeredRefCode },
     { category: row.requestedCategory, ref_code: row.requestedRefCode },
   ]);
-  const noms = await resolveCardNoms(exec, entries);
-  const assets = await resolveCardAssets(exec, entries);
+  const [noms, assets, usedInTableaux] = await Promise.all([
+    resolveCardNoms(exec, entries),
+    resolveCardAssets(exec, entries),
+    loadUsedInTableaux(
+      exec,
+      rows.flatMap((row) => [row.offeredId, row.requestedId]),
+    ),
+  ]);
 
   return rows.map((row) => {
     assertTradeStatus(row.status);
@@ -157,6 +168,7 @@ async function toOffers(exec: Executor, rows: TradeRow[]): Promise<TradeOfferVie
         row.offeredRefCode,
         requireRarity(row.offeredRarity),
         requireScore(row.offeredScore),
+        usedInTableaux.has(row.offeredId),
         noms,
         assets,
       ),
@@ -166,6 +178,7 @@ async function toOffers(exec: Executor, rows: TradeRow[]): Promise<TradeOfferVie
         row.requestedRefCode,
         requireRarity(row.requestedRarity),
         requireScore(row.requestedScore),
+        usedInTableaux.has(row.requestedId),
         noms,
         assets,
       ),
@@ -206,9 +219,10 @@ export async function loadOffer(exec: Executor, offerId: string): Promise<TradeO
 export type FriendTradeCard = TradeCardView;
 
 /**
- * Plafond de sécurité de la collection d'un ami — le même que `GET /cards`.
- * La route rend toujours le **vrai** total de cartes libres, donc l'interface
- * peut dire honnêtement qu'elle n'affiche que les 5 000 premières.
+ * Plafond de sécurité propre à la collection exposée d'un ami dans le troc
+ * (`GET /cards` n'est plus plafonné). La route rend toujours le **vrai** total
+ * de cartes libres, donc l'interface peut dire honnêtement qu'elle n'affiche
+ * que les 5 000 premières.
  */
 export const FRIEND_TRADE_CARD_CAP = 5000;
 
@@ -225,9 +239,8 @@ export interface FriendTradeCardsPage {
  * **Aucun plafond de cinquante cartes.** La sélection propose toute la
  * collection libre, et l'exclusion `PENDING` est un anti-join SQL : elle
  * s'applique à l'ensemble des candidates, jamais à une page déjà tronquée. Le
- * seul plafond restant est `FRIEND_TRADE_CARD_CAP` (5 000, la limite de
- * `GET /cards`), appliqué après le filtre, et `total` porte le compte vrai
- * d'avant ce plafond.
+ * seul plafond restant est `FRIEND_TRADE_CARD_CAP` (5 000, propre au troc),
+ * appliqué après le filtre, et `total` porte le compte vrai d'avant ce plafond.
  *
  * L'expiration paresseuse n'est pas rejouée ici : la liste lit `PENDING` comme
  * les index partiels qui portent l'exclusivité, et le balayage appartient aux
@@ -305,8 +318,14 @@ export async function loadFriendTradeCards(
   if (rows.length === 0) return { cards: [], total };
 
   const entries = rows.map((row) => ({ category: row.category, ref_code: row.ref_code }));
-  const noms = await resolveCardNoms(exec, entries);
-  const assets = await resolveCardAssets(exec, entries);
+  const [noms, assets, usedInTableaux] = await Promise.all([
+    resolveCardNoms(exec, entries),
+    resolveCardAssets(exec, entries),
+    loadUsedInTableaux(
+      exec,
+      rows.map((row) => row.id),
+    ),
+  ]);
 
   const cards = rows.map((row) =>
     toCard(
@@ -315,6 +334,7 @@ export async function loadFriendTradeCards(
       row.ref_code,
       requireRarity(row.rarity),
       requireScore(row.score),
+      usedInTableaux.has(row.id),
       noms,
       assets,
     ),
@@ -622,6 +642,10 @@ export async function acceptTrade(userId: string, offerId: string): Promise<Trad
       .where('id', '=', requested.id)
       .execute();
 
+    // Les deux cartes cédées quittent les tableaux de leurs anciens
+    // propriétaires (dans les deux sens), scores recalculés dans la transaction.
+    await detachCardsFromTableaux(trx, [offered.id, requested.id]);
+
     await recordCardRarityQuest(trx, offer.receiver_id, requireRarity(offered.rarity));
     await recordCardRarityQuest(trx, offer.proposer_id, requireRarity(requested.rarity));
 
@@ -644,6 +668,10 @@ export async function acceptTrade(userId: string, offerId: string): Promise<Trad
       });
     }
   });
+
+  // Les deux cartes viennent de changer de propriétaire : les pages partagées
+  // et les visuels OG mis en cache ne doivent plus nommer les anciens joueurs.
+  invalidatePlayerSeoCache();
 
   const offer = await loadOffer(db, offerId);
   if (!offer) throw new HttpError(404, 'TRADE_OFFER_NOT_FOUND', "Offre d'échange introuvable.");

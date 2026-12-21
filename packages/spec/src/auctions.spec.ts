@@ -1216,6 +1216,52 @@ describe('Enchères — API (base §4.25)', () => {
     expect(auctions).toHaveLength(0);
   });
 
+  it('edge : un id d’enchère non numérique est refusé sans 500 sur toutes les routes', async () => {
+    const player = await newPlayer('id-guard', 500);
+    const invalidId = 'not-a-number';
+    const allowed = new Set([400, 404, 422]);
+
+    const detail = await authFetch(`/api/v1/market/auctions/${invalidId}`, {}, player.cookie);
+    expect(allowed.has(detail.status)).toBe(true);
+    expect(detail.status).not.toBe(500);
+
+    const bid = await bidApi(player, invalidId, 10);
+    expect(allowed.has(bid.status)).toBe(true);
+    expect(bid.status).not.toBe(500);
+
+    const remove = await authFetch(
+      `/api/v1/market/auctions/${invalidId}`,
+      { method: 'DELETE' },
+      player.cookie,
+    );
+    expect(allowed.has(remove.status)).toBe(true);
+    expect(remove.status).not.toBe(500);
+
+    const missingId = '999999999';
+    const missing = await authFetch(`/api/v1/market/auctions/${missingId}`, {}, player.cookie);
+    await expectError(missing, 404, 'AUCTION_NOT_FOUND');
+    const missingBid = await bidApi(player, missingId, 10);
+    await expectError(missingBid, 404, 'AUCTION_NOT_FOUND');
+    const missingRemove = await authFetch(
+      `/api/v1/market/auctions/${missingId}`,
+      { method: 'DELETE' },
+      player.cookie,
+    );
+    await expectError(missingRemove, 404, 'AUCTION_NOT_FOUND');
+
+    const overflowId = '99999999999999999999999999999';
+    const overflow = await authFetch(`/api/v1/market/auctions/${overflowId}`, {}, player.cookie);
+    await expectError(overflow, 404, 'AUCTION_NOT_FOUND');
+    const overflowBid = await bidApi(player, overflowId, 10);
+    await expectError(overflowBid, 404, 'AUCTION_NOT_FOUND');
+    const overflowRemove = await authFetch(
+      `/api/v1/market/auctions/${overflowId}`,
+      { method: 'DELETE' },
+      player.cookie,
+    );
+    await expectError(overflowRemove, 404, 'AUCTION_NOT_FOUND');
+  });
+
   it('scheduler des enchères démarre, balaie et s’arrête proprement', async () => {
     const sweep = await runAuctionSweep({ db, now: new Date('2020-01-01T00:00:00Z') });
     expect(sweep.locked).toBe(true);

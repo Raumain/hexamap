@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Le Guichet (`.docs/02-database.md` §4.10).
+ * Le Guichet.
  *
  * `kind` reste `text` : la liste fermée vit dans
  * `packages/shared/src/notifications.ts`, pas dans un `CHECK`, pour que la

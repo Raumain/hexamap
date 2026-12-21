@@ -1,5 +1,5 @@
 /**
- * Constantes du compte (`.docs/01-architecture.md` §4.4).
+ * Constantes du compte.
  *
  * La longueur minimale du mot de passe est une seule décision : Better Auth la
  * tolère absente, la route la refuse et l'interface l'affiche. Une seule copie

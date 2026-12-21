@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Le parrainage — le schéma du contrat §4.14 de `.docs/02-database.md`.
+ * Le parrainage — le schéma.
  *
  * **Un code par joueur, jamais deux.** `user_referral_codes` est clé par `user_id` et `code` est
  * `unique` : un code désigne exactement un parrain. Le `CHECK` fige l'alphabet du §4.14, trente-deux

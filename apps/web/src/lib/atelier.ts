@@ -72,7 +72,7 @@ export async function craftCards(input: CraftInput) {
 }
 
 /**
- * La seule autorité sur un refus de fonte est le serveur : son message est rendu
+ * La seule autorité sur un refus de fusion est le serveur : son message est rendu
  * tel quel (`CARD_ENGAGED` compris, qui dit combien de copies sont retenues et
  * pourquoi). Seuls les cas génériques — réseau coupé, échec sans corps — sont
  * réécrits ici.
@@ -116,7 +116,7 @@ async function meltDuplicates(input: MeltInput) {
   throwAtelierError(data);
 }
 
-/** Traduit les codes stables de la fonte en libellés français de `content/atelier`. */
+/** Traduit les refus de la fonte : le message serveur (chiffres réels) prime, sinon repli sur `content/atelier`. */
 export function meltErrorMessage(error: unknown): string {
   if (error instanceof AtelierApiError) return meltErrorText(error.code, error.message);
   if (error instanceof Error) return UNREACHABLE_MESSAGE;

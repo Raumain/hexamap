@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".docs/sessions/**", "packages/spec/fixtures/**"],
-  "ignoreFiles": ["apps/web/src/lib/import-status.ts"],
+  "ignore": ["packages/spec/fixtures/**"],
   "ignoreDependencies": ["madge"],
   "workspaces": {
     "apps/web": {

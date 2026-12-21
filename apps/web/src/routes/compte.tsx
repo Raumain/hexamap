@@ -2,7 +2,7 @@ import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useId, useState } from 'react';
-import { AccountSection, RevealSoundToggle } from '../components/account/account-section';
+import { AccountSection, SoundPreferenceToggle } from '../components/account/account-section';
 import { ReferralSection } from '../components/account/referral-section';
 import { ReleaseNotesSection } from '../components/account/release-notes-section';
 import { SecretsSection } from '../components/account/secrets-section';
@@ -79,6 +79,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
   const capabilities = useQuery(accountCapabilitiesQueryOptions());
   const profileQuery = useQuery(accountProfileQueryOptions());
   const deletionOpen = capabilities.data?.deletion === true;
+  const emailVerificationEnabled = capabilities.data?.emailVerification === true;
 
   return (
     <section>
@@ -95,14 +96,14 @@ function AccountRoom({ user }: { user: SessionUser }) {
 
       <div className="mt-8 space-y-6">
         <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
-        <EmailSection user={user} />
+        <EmailSection user={user} emailVerificationEnabled={emailVerificationEnabled} />
         <PasswordSection />
         <ProfileSection />
         <AccountSection
           title={ACCOUNT_ROOM.preferences.title}
           description={ACCOUNT_ROOM.preferences.description}
         >
-          <RevealSoundToggle />
+          <SoundPreferenceToggle />
         </AccountSection>
         <BadgesSection userId={user.id} />
         <SecretsSection userId={user.id} />
@@ -127,7 +128,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
 function CurrentValue({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">{label}</p>
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">{label}</p>
       <p className="mt-1 break-words text-[15px] text-vellum">{value}</p>
     </div>
   );
@@ -145,7 +146,7 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris"
+      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>
@@ -222,7 +223,13 @@ function IdentitySection({
   );
 }
 
-function EmailSection({ user }: { user: SessionUser }) {
+function EmailSection({
+  user,
+  emailVerificationEnabled,
+}: {
+  user: SessionUser;
+  emailVerificationEnabled: boolean;
+}) {
   const [value, setValue] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const invalidateSession = useInvalidateSession();
@@ -248,33 +255,37 @@ function EmailSection({ user }: { user: SessionUser }) {
     <AccountSection title={ACCOUNT_ROOM.email.title} description={ACCOUNT_ROOM.email.description}>
       <CurrentValue label={ACCOUNT_ROOM.email.currentLabel} value={user.email} />
 
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          setNotice(null);
-          if (!canSubmit) return;
-          mutation.mutate(trimmed);
-        }}
-        className="space-y-4"
-      >
-        <TextField
-          tone="dark"
-          type="email"
-          label={ACCOUNT_ROOM.email.label}
-          placeholder={ACCOUNT_ROOM.email.placeholder}
-          autoComplete="email"
-          value={value}
-          error={liveError}
-          onChange={(event) => setValue(event.target.value)}
-        />
+      {emailVerificationEnabled ? (
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            setNotice(null);
+            if (!canSubmit) return;
+            mutation.mutate(trimmed);
+          }}
+          className="space-y-4"
+        >
+          <TextField
+            tone="dark"
+            type="email"
+            label={ACCOUNT_ROOM.email.label}
+            placeholder={ACCOUNT_ROOM.email.placeholder}
+            autoComplete="email"
+            value={value}
+            error={liveError}
+            onChange={(event) => setValue(event.target.value)}
+          />
 
-        <NoticeLine notice={notice} />
+          <NoticeLine notice={notice} />
 
-        <Button type="submit" size="sm" isPending={mutation.isPending} disabled={!canSubmit}>
-          {ACCOUNT_ROOM.email.submit}
-        </Button>
-      </form>
+          <Button type="submit" size="sm" isPending={mutation.isPending} disabled={!canSubmit}>
+            {ACCOUNT_ROOM.email.submit}
+          </Button>
+        </form>
+      ) : (
+        <p className="text-sm leading-relaxed text-vellum/60">{ACCOUNT_ROOM.email.unavailable}</p>
+      )}
     </AccountSection>
   );
 }
@@ -429,7 +440,7 @@ function BadgesSection({ userId }: { userId: string }) {
 
             return (
               <div key={metal} className="space-y-2">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
                   {badgeMetalLabel(metal)} · {badges.length}
                 </p>
                 <ul className="space-y-2">
@@ -446,7 +457,7 @@ function BadgesSection({ userId }: { userId: string }) {
                       <span className="min-w-0 flex-1 truncate text-[14px] text-vellum">
                         {badgeMetalLabel(badge.key)} · {badge.label}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                      <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                         {badgeKindLabel(badge.periodKind)}
                       </span>
                     </li>
@@ -494,7 +505,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
       <div>
         <label
           htmlFor={bioFieldId}
-          className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65"
+          className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/65"
         >
           {ACCOUNT_ROOM.profile.bioLabel}
         </label>
@@ -505,9 +516,9 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           value={value}
           placeholder={ACCOUNT_ROOM.profile.bioPlaceholder}
           onChange={(event) => setValue(event.target.value)}
-          className="mt-1.5 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-[15px] leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
+          className="mt-1.5 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
         />
-        <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-[10px] tabular-nums text-vellum/55">
+        <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-[11px] tabular-nums text-vellum/55">
           <span>{ACCOUNT_ROOM.profile.bioHint}</span>
           <span>
             {value.length} / {ACCOUNT_BIO_MAX_LENGTH}
@@ -520,10 +531,10 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           type="checkbox"
           checked={isPublic}
           onChange={(event) => setIsPublic(event.target.checked)}
-          className="mt-1 h-4 w-4 shrink-0 accent-brass"
+          className="mt-1 h-4 w-4 shrink-0 text-base accent-brass"
         />
         <span className="min-w-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+          <span className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/65">
             {ACCOUNT_ROOM.profile.publicLabel}
           </span>
           <span className="mt-1 block text-sm leading-relaxed text-vellum/60">
@@ -582,7 +593,7 @@ function DangerSection({ pseudo }: { pseudo: string }) {
     >
       <p
         role="note"
-        className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide"
+        className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
       >
         {ACCOUNT_ROOM.danger.warning}
       </p>

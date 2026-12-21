@@ -10,7 +10,9 @@ import {
   resolveCardNoms,
   resolveCardPostalCodes,
 } from '../services/draw';
+import { loadEngagedCardIds } from '../services/engagement';
 import { secretTitle } from '../services/secrets';
+import { loadUsedInTableaux } from '../services/tableaux';
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
@@ -68,6 +70,8 @@ const cardSchema = t.Object(
     ]),
     kind: kindSchema,
     locked: t.Boolean(),
+    usedInTableaux: t.Boolean(),
+    engaged: t.Boolean(),
     badge: t.Union([badgeSchema, t.Null()]),
   },
   { additionalProperties: false },
@@ -106,6 +110,18 @@ const ownerSchema = t.Object(
   { additionalProperties: false },
 );
 
+const rueCommuneSchema = t.Object(
+  {
+    codeInsee: t.String(),
+    nom: t.String(),
+    codeDepartement: t.String(),
+    nomDepartement: t.String(),
+    codeRegion: t.String(),
+    nomRegion: t.String(),
+  },
+  { additionalProperties: false },
+);
+
 const detailSchema = t.Object(
   {
     population: t.Union([t.Integer(), t.Null()]),
@@ -116,6 +132,7 @@ const detailSchema = t.Object(
     nomDepartement: t.Union([t.String(), t.Null()]),
     codeRegion: t.Union([t.String(), t.Null()]),
     nomRegion: t.Union([t.String(), t.Null()]),
+    communes: t.Union([t.Array(rueCommuneSchema), t.Null()]),
     description: t.Optional(t.Union([t.String(), t.Null()])),
     edition: t.Optional(t.Union([t.String(), t.Null()])),
     imageUrl: t.Optional(t.Union([t.String(), t.Null()])),
@@ -173,6 +190,8 @@ const cardDetailSchema = t.Object(
         ]),
         kind: kindSchema,
         locked: t.Boolean(),
+        usedInTableaux: t.Boolean(),
+        engaged: t.Boolean(),
         blasonUrl: t.Union([t.String(), t.Null()]),
         blasonCredit: t.Union([t.String(), t.Null()]),
         owner: ownerSchema,
@@ -200,7 +219,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
         return unauthorized;
       }
 
-      const limit = Math.min(Math.max(query.limit ?? 20, 1), 5000);
+      const limit = Math.max(query.limit ?? 20, 1);
       const offset = query.offset ?? 0;
 
       let builder = db.selectFrom('user_cards').where('user_id', '=', user.id);
@@ -227,6 +246,9 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           'locked',
         ])
         .orderBy('acquired_at', 'desc')
+        // Départage stable : deux cartes acquises au même instant gardent un ordre
+        // déterministe d'une page à l'autre, donc `offset` ne saute ni ne duplique.
+        .orderBy('id', 'desc')
         .limit(limit)
         .offset(offset)
         .execute();
@@ -240,6 +262,11 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
         db,
         rows.map((r) => r.id),
       );
+      const cardIds = rows.map((r) => r.id);
+      const [usedInTableaux, engagedInOperations] = await Promise.all([
+        loadUsedInTableaux(db, cardIds),
+        loadEngagedCardIds(db, user.id, cardIds),
+      ]);
 
       const items = rows.map((r) => {
         const asset = assets.get(cardNomKey(r.category, r.ref_code));
@@ -260,6 +287,8 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           source: r.source,
           kind: r.kind,
           locked: r.locked,
+          usedInTableaux: usedInTableaux.has(r.id),
+          engaged: usedInTableaux.has(r.id) || engagedInOperations.has(r.id),
           badge: badges.get(r.id) ?? null,
         };
       });
@@ -270,7 +299,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       query: t.Object({
         category: t.Optional(categorySchema),
         rarity: t.Optional(raritySchema),
-        limit: t.Optional(t.Integer({ minimum: 1, maximum: 5000 })),
+        limit: t.Optional(t.Integer({ minimum: 1 })),
         offset: t.Optional(t.Integer({ minimum: 0 })),
       }),
       response: {
@@ -376,6 +405,9 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
 
       const refs = [{ category: card.category, ref_code: card.ref_code }];
       const key = cardNomKey(card.category, card.ref_code);
+      const usedInTableaux = (await loadUsedInTableaux(db, [card.id])).has(card.id);
+      const engaged =
+        usedInTableaux || (await loadEngagedCardIds(db, card.user_id, [card.id])).has(card.id);
 
       const [owner, detail, noms, assets, badges, chronique] = await Promise.all([
         db
@@ -405,6 +437,8 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           source: card.source,
           kind: card.kind,
           locked: card.locked,
+          usedInTableaux,
+          engaged,
           blasonUrl: asset?.blasonUrl ?? null,
           blasonCredit: asset?.blasonCredit ?? null,
           owner: {

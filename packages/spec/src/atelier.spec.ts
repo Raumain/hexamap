@@ -83,7 +83,7 @@ describe('Atelier §3 — le bonus des copies consommées', () => {
   });
 });
 
-describe('Atelier §3 — une fonte rapporte toujours plus, et jamais plus de 3 500', () => {
+describe('Atelier §3 — une fusion rapporte toujours plus, et jamais plus de 3 500', () => {
   const BANDS: Record<'COMMUNE' | 'INHABITUELLE' | 'RARE' | 'EPIQUE', [number, number]> = {
     COMMUNE: [100, 900],
     INHABITUELLE: [800, 1400],
@@ -92,7 +92,7 @@ describe('Atelier §3 — une fonte rapporte toujours plus, et jamais plus de 3 
   };
 
   for (const source of Object.keys(BANDS) as Array<keyof typeof BANDS>) {
-    it(`la fonte depuis ${source} rend plus que la base, sous le plafond Mythique`, () => {
+    it(`la fusion depuis ${source} rend plus que la base, sous le plafond Mythique`, () => {
       const target = nextCraftRarity(source);
       if (target === null) throw new Error(`le palier ${source} doit être fondable`);
       const [min, max] = BANDS[source];

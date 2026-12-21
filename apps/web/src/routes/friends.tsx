@@ -20,13 +20,13 @@ import {
 import { useSessionState } from '../lib/session';
 
 const PRIMARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const SECONDARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const DANGER_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-oxide/40 px-3 font-mono text-[9px] uppercase tracking-[0.14em] text-oxide/80 transition-colors duration-150 hover:border-oxide hover:text-oxide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oxide/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-oxide/40 px-3 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide hover:text-oxide-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oxide/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 interface Notice {
   tone: 'success' | 'error';
@@ -52,7 +52,7 @@ function FriendsPage() {
       </header>
 
       {session.status === 'loading' ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {FRIENDS.loadingSession}
         </p>
       ) : session.status === 'unavailable' ? (
@@ -127,7 +127,7 @@ function FriendsBody() {
 
   if (friendsQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {FRIENDS.loading}
       </p>
     );
@@ -166,7 +166,7 @@ function FriendsBody() {
       <div className="space-y-3">
         <label
           htmlFor="friends-pseudo"
-          className="block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
+          className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60"
         >
           {FRIENDS.search.label}
         </label>
@@ -190,7 +190,7 @@ function FriendsBody() {
             onChange={(event) => setPseudo(event.target.value)}
             maxLength={24}
             autoComplete="off"
-            className="h-11 w-full flex-1 rounded-[2px] border border-veil bg-cabinet-sunk/60 px-3 font-display text-[15px] text-vellum placeholder:text-vellum/40 focus-visible:border-brass/60 focus-visible:outline-none"
+            className="h-11 w-full flex-1 rounded-[2px] border border-veil bg-cabinet-sunk/60 px-3 font-display text-base text-vellum placeholder:text-vellum/65 focus-visible:border-brass/60 focus-visible:outline-none"
           />
           <button type="submit" disabled={busy} className={PRIMARY_ACTION}>
             {FRIENDS.search.submit}
@@ -198,8 +198,8 @@ function FriendsBody() {
         </form>
         <p
           aria-live="polite"
-          className={`min-h-[18px] font-mono text-[10px] uppercase tracking-[0.14em] ${
-            notice?.tone === 'error' ? 'text-oxide' : 'text-brass'
+          className={`min-h-[18px] font-mono text-[11px] uppercase tracking-[0.14em] ${
+            notice?.tone === 'error' ? 'text-oxide-text' : 'text-brass'
           }`}
         >
           {notice?.message ?? ''}
@@ -335,7 +335,7 @@ function Panel({ title, count, empty, children }: PanelProps) {
     <section className="rounded-sheet border border-veil bg-cabinet-raised p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-lg text-vellum">{title}</h2>
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {FRIENDS.countLabel(count)}
         </span>
       </div>

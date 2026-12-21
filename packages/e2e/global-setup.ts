@@ -57,12 +57,12 @@ export default async function globalSetup(): Promise<void> {
 
     const userId = await sessionUserId(page);
 
-    // Premier appel, avant le grattage : il donne à `collectCards` la géographie
-    // qu'il chercherait sinon dans les tickets — une région tombe à 8 % et un
-    // département à 17 % —, et le compte ne dispose que de six charges. Sans ce
-    // raccourci, la boucle épuiserait le carnet et la septième tentative
-    // d'« Obtenir un ticket » attendrait un bouton dont le nom accessible a
-    // changé.
+    // Premier appel, avant le grattage : il garantit au compte la géographie
+    // complète (région, département, commune et rue) que `collectCards`
+    // chercherait sinon dans les tickets, sans dépendre du hasard des tirages
+    // ni des charges restantes. Sans ce raccourci, la boucle pourrait épuiser
+    // le carnet et la prochaine tentative d'« Obtenir un ticket » attendrait un
+    // bouton dont le nom accessible a changé.
     await ensureComboCards(userId);
 
     const { categories, tickets } = await collectCards(page);
@@ -260,7 +260,7 @@ async function scratchTicket(page: Page): Promise<void> {
   }
 
   await page
-    .getByText(/Ce bordereau est soldé|Aucun ticket actif/)
+    .getByText(/Ticket terminé|Aucun ticket actif/)
     .waitFor({ state: 'visible', timeout: STACK_TIMEOUT });
 }
 

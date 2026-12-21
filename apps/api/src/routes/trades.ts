@@ -59,6 +59,7 @@ const tradeCardSchema = t.Object(
     blasonCredit: t.Union([t.String(), t.Null()]),
     rarity: raritySchema,
     score: t.Integer(),
+    usedInTableaux: t.Boolean(),
   },
   { additionalProperties: false },
 );

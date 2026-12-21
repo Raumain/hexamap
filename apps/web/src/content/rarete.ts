@@ -5,6 +5,7 @@ const decimalFr = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+const shareFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 
 /** La rareté inversée des rues, en une phrase : une seule source pour le repli et le paragraphe chiffré. */
 const INVERTED_RULE =
@@ -19,9 +20,19 @@ export const RARETE = {
   tiers: {
     heading: 'Les six paliers',
     intro:
-      'Chaque case grattée tire d’abord une catégorie, puis un palier de rareté, puis une carte au hasard dans ce palier. Les six poids se partagent le tirage.',
-    columns: { rarity: 'Palier', weight: 'Poids de tirage' },
-    total: 'Total',
+      'Chaque case grattée tire d’abord une catégorie, puis un palier de rareté, puis une carte au hasard dans ce palier. Les six poids de base sont renormalisés dans le sous-ensemble propre à chaque type de case : la répartition réelle est détaillée ci-dessous.',
+    columns: { rarity: 'Palier', weight: 'Poids de base' },
+    total: 'Total des poids',
+    distributions: {
+      heading: 'La répartition réelle par type de case',
+      labels: {
+        treasure: 'Pépite (Rare ou mieux)',
+        twin: 'Lieux jumelés',
+        card: 'Cartes communes ou rues',
+      },
+      columns: { type: 'Type de case', rarity: 'Palier', share: 'Part' },
+      note: 'Les parts sont arrondies à deux décimales au plus ; la somme de chaque ligne peut donc s’écarter légèrement de 100 %.',
+    },
   },
   commune: {
     heading: 'Une commune : sa population',
@@ -77,7 +88,11 @@ export const RARETE = {
 } as const;
 
 export function weightLabel(weight: number): string {
-  return `${decimalFr.format(weight)} %`;
+  return decimalFr.format(weight);
+}
+
+export function shareLabel(percent: number): string {
+  return `${shareFr.format(percent)} %`;
 }
 
 /** « Édition mythique » : le vocabulaire des régions et des départements. */
@@ -122,7 +137,7 @@ export function communesRangeLabel(min: number | null, max: number | null): stri
 }
 
 /**
- * Le paragraphe de `.docs/01-architecture.md` §2.7. Les deux scores sont lus
+ * Le paragraphe du barème inversé. Les deux scores sont lus
  * dans `RUE_SCORE_EXAMPLES`, jamais écrits à la main.
  */
 export function rueInvertedParagraph(singleCommuneScore: number, widespreadScore: number): string {

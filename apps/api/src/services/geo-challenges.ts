@@ -18,12 +18,10 @@ import { readGeoChallengesConfig } from './config';
 import type { Executor } from './draw';
 import { blockCondition, pairCondition } from './friends';
 import { loadChallengeCommunes } from './geo';
-import { grantPatrimoineFragment } from './monuments';
 import { emitNotification } from './notifications';
 
 /**
- * Les Défis du Cadastre : défi quotidien et duels asynchrones
- * (`.docs/02-database.md` §4.23).
+ * Les Défis du Cadastre : défi quotidien et duels asynchrones.
  *
  * Toute la vérité est recalculée serveur à partir du pool `ref_*` et du seed
  * (la date pour le défi du jour, un UUID pour un duel). Les réponses et la
@@ -555,15 +553,8 @@ export async function submitDailyChallenge(
     await creditEcusIdempotent(exec, userId, rewardEcus, `GEO_CHALLENGE:${day}`);
   }
 
-  // Un sans-faute au défi du jour donne un fragment de patrimoine, une seule
-  // fois par jour (l'essai unique est déjà garanti par la clé primaire).
-  if (validation.correctCount === 3) {
-    try {
-      await grantPatrimoineFragment(exec, userId, 'CHALLENGE', now);
-    } catch {
-      // no-op volontaire : le défi reste réussi même si le crédit annexe échoue.
-    }
-  }
+  // Le défi quotidien ne crédite plus de fragment de patrimoine : les seules
+  // sources sont les quêtes complètes et la 1re place du Palmarès Thème.
 
   return {
     score: validation.correctCount,

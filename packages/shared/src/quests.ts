@@ -1,5 +1,7 @@
+import type { Category } from './rarity';
+
 /**
- * Les quêtes quotidiennes et la série (`.docs/02-database.md` §4.17).
+ * Les quêtes quotidiennes et la série.
  *
  * Le catalogue est fermé et versionné ; les montants vivent dans `game_config`
  * et jamais ici. Aucune dépendance à la base : les règles pures se testent seules.
@@ -31,6 +33,13 @@ export interface DailyQuestDefinition {
   maxTarget: number;
   label: string;
   description: string;
+  /** Catégorie de carte requise pour que la quête soit disponible, si besoin. */
+  requiresCategory?: Category;
+  /**
+   * Ancienneté minimale du compte, en jours civils Europe/Paris, pour que la
+   * quête soit disponible (`0` le jour de l'inscription, `7` à J+7).
+   */
+  minAccountDays?: number;
 }
 
 export const DAILY_QUESTS: readonly DailyQuestDefinition[] = [
@@ -61,18 +70,59 @@ export const DAILY_QUESTS: readonly DailyQuestDefinition[] = [
     maxTarget: 1,
     label: 'Enregistrer un tableau',
     description: 'Enregistrez un tableau aujourd’hui.',
+    requiresCategory: 'REGION',
   },
   {
     key: 'CRAFT_CARDS',
     minTarget: 1,
     maxTarget: 3,
-    label: 'Fondre des cartes',
-    description: 'Fondez des cartes à L’Atelier aujourd’hui.',
+    label: 'Fusionner des cartes',
+    description: 'Fusionnez des cartes à L’Atelier aujourd’hui.',
+    // Optionnelle la première semaine : masquée jusqu’au 8e jour civil (J+7).
+    minAccountDays: 7,
   },
 ];
 
 export function dailyQuestDefinition(key: string): DailyQuestDefinition | null {
   return DAILY_QUESTS.find((quest) => quest.key === key) ?? null;
+}
+
+export interface DailyQuestAvailabilityContext {
+  /** Date d'inscription du compte, pour l'ancienneté exigée par la quête. */
+  createdAt: Date;
+  /** Instant de référence, comparé en jours civils Europe/Paris. */
+  now: Date;
+}
+
+/**
+ * Vrai si l'ancienneté du compte satisfait la condition de la quête. Une quête
+ * sans ancienneté minimale est toujours éligible.
+ */
+export function dailyQuestAgeAvailable(
+  definition: DailyQuestDefinition,
+  createdAt: Date,
+  now: Date,
+): boolean {
+  if (definition.minAccountDays === undefined) return true;
+  return parisDayDifference(createdAt, now) >= definition.minAccountDays;
+}
+
+/**
+ * Vrai si le joueur possède la catégorie éventuellement exigée par la quête et
+ * si son compte a l'ancienneté requise. Sans contexte d'ancienneté, une quête
+ * qui en exige une reste indisponible (refus par défaut).
+ */
+export function dailyQuestAvailable(
+  definition: DailyQuestDefinition,
+  ownedCategories: ReadonlySet<Category>,
+  context?: DailyQuestAvailabilityContext,
+): boolean {
+  if (definition.requiresCategory && !ownedCategories.has(definition.requiresCategory)) {
+    return false;
+  }
+  if (definition.minAccountDays === undefined) return true;
+  if (!context) return false;
+  return dailyQuestAgeAvailable(definition, context.createdAt, context.now);
 }
 
 export const STREAK_MILESTONE_DAY = 7;
@@ -96,6 +146,20 @@ export function parisDayKey(date: Date): string {
     else if (part.type === 'day') day = part.value;
   }
   return `${year}-${month}-${day}`;
+}
+
+/**
+ * Écart en jours civils Europe/Paris entre deux instants : `0` le même jour,
+ * `7` à J+7 après le changement de journée de Paris. Le passage à l'heure
+ * d'été ou d'hiver ne décale jamais le compte.
+ */
+export function parisDayDifference(from: Date, to: Date): number {
+  const fromNumber = dayNumber(parisDayKey(from));
+  const toNumber = dayNumber(parisDayKey(to));
+  if (fromNumber === null || toNumber === null) {
+    throw new RangeError('Date invalide pour le calcul de l’ancienneté.');
+  }
+  return toNumber - fromNumber;
 }
 
 export interface StreakState {

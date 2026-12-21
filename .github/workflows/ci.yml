@@ -50,9 +50,31 @@ jobs:
       - name: Installer les dépendances
         run: bun install --frozen-lockfile
 
+      # Le build et le contrôle routeTree.gen.ts sont faits ici, explicitement
+      # sur le runner (git disponible), puis la gate les saute via GATE_BUILD_DONE.
+      - name: Construire l'API et la SPA
+        run: bun run build
+
+      - name: Vérifier routeTree.gen.ts après build
+        run: git diff --exit-code -- apps/web/src/routeTree.gen.ts
+
+      - name: Vérifier qu'aucun artefact de build n'est suivi
+        run: |
+          fichiers=$(git ls-files apps/web/dist apps/api/dist)
+          if [ -n "$fichiers" ]; then
+            echo 'gate: des artefacts de build sont suivis par git :' >&2
+            echo "$fichiers" >&2
+            exit 1
+          fi
+
       # Gate unique, la même qu'en local : docs, biome, typecheck, cycles,
-      # code mort, secrets (Semgrep), base, spécifications, mesure de charge.
+      # code mort, build et contrôle de routeTree.gen.ts, secrets (Semgrep),
+      # base, spécifications, mesure de charge.
+      # Le build et le contrôle routeTree.gen.ts ont déjà tourné ci-dessus :
+      # GATE_BUILD_DONE=1 évite de les rejouer.
       # Semgrep n'est pas installé ici : le service Docker `semgrep` de
       # compose.yml prend le relais, à version épinglée.
       - name: Quality gate
         run: bun run gate
+        env:
+          GATE_BUILD_DONE: "1"

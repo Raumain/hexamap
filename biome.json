@@ -14,7 +14,6 @@
       "!**/.blob-report",
       "!packages/e2e/.auth",
       "!packages/spec/fixtures/web-dist",
-      "!**/.docs/sessions",
       "!**/*.md",
       "!apps/web/src/routeTree.gen.ts",
       "!packages/db/src/types.generated.ts"

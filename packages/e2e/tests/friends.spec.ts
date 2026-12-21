@@ -7,10 +7,10 @@ import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
 // La vitrine publique existe (`/players/:id`) et l'identifiant du joueur était déjà
 // dans la charge utile de `/friends`, mais le pseudo restait du texte mort. Le lien
 // n'est offert que lorsque `profile_public` est vrai : une vitrine privée répond
-// `404` par dessein (`.docs/01-architecture.md` §2.9), et la même section interdit
-// de proposer un lien mort. Les deux états sont donc éprouvés sur le **même** ami :
-// public d'abord, puis fermé — ce qui prouve que le drapeau est bien lu, et non
-// qu'un ami public et un ami privé se ressemblent par accident.
+// `404` par dessein, si bien qu'offrir le lien mènerait à une page morte. Les deux
+// états sont donc éprouvés sur le **même** ami : public d'abord, puis fermé — ce qui
+// prouve que le drapeau est bien lu, et non qu'un ami public et un ami privé se
+// ressemblent par accident.
 
 const INCOMING = 'Demandes reçues';
 const ACCEPT = 'Accepter';

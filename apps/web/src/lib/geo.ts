@@ -15,7 +15,7 @@ interface GeoRarityCount {
   count: number;
 }
 
-interface GeoCommune {
+export interface GeoCommune {
   code: string;
   nom: string;
   population: number;
@@ -59,6 +59,17 @@ export interface GeoDepartmentDetail {
   stats: GeoStats | null;
 }
 
+export interface GeoCommuneDetail {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+  departement: { code: string; nom: string };
+  region: { code: string; nom: string };
+  neighbours: GeoCommune[];
+}
+
 function messageOf(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'value' in error) {
     const body = (error as { value: unknown }).value;
@@ -89,6 +100,13 @@ async function fetchDepartement(code: string): Promise<GeoDepartmentDetail> {
   throw new Error(FALLBACK_MESSAGE);
 }
 
+async function fetchCommune(code: string): Promise<GeoCommuneDetail> {
+  const { data, error } = await api.api.v1.geo.communes({ code }).get();
+  if (error) throw new Error(messageOf(error));
+  if (data && typeof data === 'object' && 'departement' in data) return data;
+  throw new Error(FALLBACK_MESSAGE);
+}
+
 export function regionsQueryOptions() {
   return queryOptions({
     queryKey: ['geo', 'regions'] as const,
@@ -111,6 +129,15 @@ export function departementQueryOptions(code: string) {
   return queryOptions({
     queryKey: ['geo', 'departement', code] as const,
     queryFn: () => fetchDepartement(code),
+    staleTime: 300_000,
+    retry: false,
+  });
+}
+
+export function communeQueryOptions(code: string) {
+  return queryOptions({
+    queryKey: ['geo', 'commune', code] as const,
+    queryFn: () => fetchCommune(code),
     staleTime: 300_000,
     retry: false,
   });

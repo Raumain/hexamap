@@ -10,28 +10,67 @@
  * `localStorage` (navigation privée de Safari, quota épuisé) rend la valeur par
  * défaut au lieu de faire échouer l'écran.
  */
+import {
+  LEGACY_SCRATCH_SOUND_KEY,
+  REVEAL_SOUND_STORAGE_KEY,
+  resolveSoundPreference,
+  SOUND_PREFERENCE_KEY,
+} from '@hexamap/shared';
 
-/** Clé unique de la préférence de son du grattoir. */
-export const SOUND_PREFERENCE_KEY = 'hexamap.scratch.sound';
+/** Surface minimale du stockage local, remplaçable dans les tests. */
+export interface PreferenceStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
 
-/** Lit un drapeau stocké. Seuls `'true'` et `'false'` sont reconnus. */
-export function readStoredFlag(key: string, fallback: boolean): boolean {
-  if (typeof window === 'undefined') return fallback;
+/** Accès défensif à `localStorage` ; `null` hors navigateur ou refusé. */
+function defaultStorage(): PreferenceStorage | null {
+  if (typeof window === 'undefined') return null;
   try {
-    const stored = window.localStorage.getItem(key);
-    if (stored === 'true') return true;
-    if (stored === 'false') return false;
-    return fallback;
+    return window.localStorage;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-/** Écrit un drapeau stocké. Un stockage refusé laisse la préférence locale. */
-export function writeStoredFlag(key: string, value: boolean): void {
-  if (typeof window === 'undefined') return;
+/**
+ * Lit la préférence « Retours sonores », migre silencieusement les deux
+ * anciennes clés vers la clé unifiée, et ne touche à rien quand aucune clé
+ * n'existe. Une lecture impossible rend `false` (silence par défaut).
+ */
+export function readSoundPreference(storage: PreferenceStorage | null = defaultStorage()): boolean {
+  if (!storage) return false;
   try {
-    window.localStorage.setItem(key, value ? 'true' : 'false');
+    const unified = storage.getItem(SOUND_PREFERENCE_KEY);
+    const scratch = storage.getItem(LEGACY_SCRATCH_SOUND_KEY);
+    const reveal = storage.getItem(REVEAL_SOUND_STORAGE_KEY);
+    const { enabled, migrate } = resolveSoundPreference({ unified, scratch, reveal });
+    if (migrate) {
+      try {
+        storage.setItem(SOUND_PREFERENCE_KEY, enabled ? 'true' : 'false');
+        storage.removeItem(LEGACY_SCRATCH_SOUND_KEY);
+        storage.removeItem(REVEAL_SOUND_STORAGE_KEY);
+      } catch {
+        // Une écriture refusée n'invalide pas la lecture qui vient d'aboutir.
+      }
+    }
+    return enabled;
+  } catch {
+    return false;
+  }
+}
+
+/** Écrit la clé unifiée et efface les deux anciennes clés, sans jamais lever. */
+export function writeSoundPreference(
+  value: boolean,
+  storage: PreferenceStorage | null = defaultStorage(),
+): void {
+  if (!storage) return;
+  try {
+    storage.setItem(SOUND_PREFERENCE_KEY, value ? 'true' : 'false');
+    storage.removeItem(LEGACY_SCRATCH_SOUND_KEY);
+    storage.removeItem(REVEAL_SOUND_STORAGE_KEY);
   } catch {
     // Stockage indisponible : la préférence ne survit pas à la visite.
   }

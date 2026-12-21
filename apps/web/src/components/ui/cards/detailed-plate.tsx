@@ -149,7 +149,7 @@ function SceauDePlanche({
             className="h-full w-full object-contain"
           />
         ) : (
-          <span className="font-mono text-[clamp(10px,3cqi,12px)] tabular-nums tracking-[0.1em] text-ink-faint">
+          <span className="font-mono text-[clamp(11px,3cqi,12px)] tabular-nums tracking-[0.1em] text-ink-faint">
             {label}
           </span>
         )}
@@ -208,7 +208,7 @@ function PlateFooter({
     <footer className="mt-auto flex items-end justify-between border-t border-ink/20 pt-[3%]">
       <span className="font-display text-[clamp(18px,6.4cqi,30px)] font-semibold leading-none tabular-nums text-ink">
         {formatNumber(score)}
-        <span className="ml-1 font-sans text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
+        <span className="ml-1 font-sans text-[clamp(11px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
           pts
         </span>
       </span>
@@ -223,7 +223,7 @@ function PlateFooter({
           />
         ) : null}
         <RaritySeal rarity={rarity} />
-        <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
+        <span className="font-mono text-[clamp(11px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
           {theme.label}
         </span>
       </span>
@@ -309,10 +309,10 @@ export function DetailedPlate({
     <article {...shell} title={credit ?? undefined}>
       <div className="cartel-plate plate-field relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[6.5%] pb-[5%] pt-[5.5%] text-ink">
         <div className="flex items-start justify-between gap-[3%]">
-          <span className="font-mono text-[clamp(10px,2.4cqi,11px)] uppercase tracking-[0.16em] text-ink-faint">
+          <span className="font-mono text-[clamp(11px,2.4cqi,11px)] uppercase tracking-[0.16em] text-ink-faint">
             {meta.label}
           </span>
-          <span className="font-mono text-[clamp(10px,2.4cqi,11px)] tabular-nums tracking-[0.1em] text-ink-soft">
+          <span className="font-mono text-[clamp(11px,2.4cqi,11px)] tabular-nums tracking-[0.1em] text-ink-soft">
             {label}
           </span>
         </div>
@@ -337,13 +337,13 @@ export function DetailedPlate({
             {dataLines.map((line) => (
               <p
                 key={line}
-                className="mt-[3%] font-mono text-[clamp(10px,3.1cqi,12px)] tabular-nums text-ink-soft break-words"
+                className="mt-[3%] font-mono text-[clamp(11px,3.1cqi,12px)] tabular-nums text-ink-soft break-words"
               >
                 {line}
               </p>
             ))}
             {description ? (
-              <p className="mt-[3%] line-clamp-3 text-[clamp(10px,3cqi,12px)] leading-snug text-ink-soft break-words">
+              <p className="mt-[3%] line-clamp-3 text-[clamp(11px,3cqi,12px)] leading-snug text-ink-soft break-words">
                 {description}
               </p>
             ) : null}

@@ -300,7 +300,7 @@ function scoreTableau(
 
 /**
  * Lit les scores des tableaux d'un joueur. Le total vient de `tableaux.score`,
- * figé à l'écriture (`.docs/01-architecture.md` §2.5) ; seul le multiplicateur
+ * figé à l'écriture ; seul le multiplicateur
  * d'alignement est recalculé depuis les références des quatre cartes.
  */
 export async function loadTableauScores(exec: Executor, userId: string): Promise<TableauScore[]> {
@@ -335,6 +335,151 @@ export async function loadTableauScores(exec: Executor, userId: string): Promise
   const refs = await loadGeographyReferences(exec, cardRows);
 
   return tableaux.map((tableau) => scoreTableau(tableau, cardsById, refs));
+}
+
+/** Identifiants, parmi `cardIds`, référencés par au moins un tableau (tous joueurs). */
+export async function loadUsedInTableaux(
+  exec: Executor,
+  cardIds: readonly string[],
+): Promise<Set<string>> {
+  const ids = [...new Set(cardIds)];
+  if (ids.length === 0) {
+    return new Set();
+  }
+  const rows = await exec
+    .selectFrom('tableaux')
+    .select(['region_card_id', 'departement_card_id', 'commune_card_id', 'rue_card_id'])
+    .where((eb) =>
+      eb.or([
+        eb('region_card_id', 'in', ids),
+        eb('departement_card_id', 'in', ids),
+        eb('commune_card_id', 'in', ids),
+        eb('rue_card_id', 'in', ids),
+      ]),
+    )
+    .execute();
+
+  const wanted = new Set(ids);
+  const used = new Set<string>();
+  for (const row of rows) {
+    const slots = [
+      row.region_card_id,
+      row.departement_card_id,
+      row.commune_card_id,
+      row.rue_card_id,
+    ];
+    for (const id of slots) {
+      if (id !== null && wanted.has(id)) {
+        used.add(id);
+      }
+    }
+  }
+  return used;
+}
+
+type TableauSlots = {
+  region_card_id: string | null;
+  departement_card_id: string | null;
+  commune_card_id: string | null;
+  rue_card_id: string | null;
+};
+
+/** Colonnes d'emplacement d'un tableau, chacune libérée si sa carte est cédée. */
+function detachedSlots(row: TableauSlots, detached: ReadonlySet<string>): TableauSlots {
+  const keep = (id: string | null): string | null => (id !== null && detached.has(id) ? null : id);
+  return {
+    region_card_id: keep(row.region_card_id),
+    departement_card_id: keep(row.departement_card_id),
+    commune_card_id: keep(row.commune_card_id),
+    rue_card_id: keep(row.rue_card_id),
+  };
+}
+
+/**
+ * Détache les cartes cédées de tous les tableaux qui les référencent, puis
+ * recalcule le score figé de chaque tableau affecté, dans la transaction de
+ * l'appelant. Les lignes `tableaux` sont verrouillées par identifiant croissant
+ * pour éviter tout interblocage. Rend les identifiants des tableaux touchés.
+ */
+export async function detachCardsFromTableaux(
+  exec: Executor,
+  cardIds: readonly string[],
+): Promise<string[]> {
+  const detached = new Set(cardIds);
+  if (detached.size === 0) {
+    return [];
+  }
+  const ids = [...detached];
+
+  const affected = await exec
+    .selectFrom('tableaux')
+    .select(['id', 'region_card_id', 'departement_card_id', 'commune_card_id', 'rue_card_id'])
+    .where((eb) =>
+      eb.or([
+        eb('region_card_id', 'in', ids),
+        eb('departement_card_id', 'in', ids),
+        eb('commune_card_id', 'in', ids),
+        eb('rue_card_id', 'in', ids),
+      ]),
+    )
+    .orderBy('id')
+    .forUpdate()
+    .execute();
+
+  if (affected.length === 0) {
+    return [];
+  }
+
+  const slotRows = affected.map((row) => ({ id: row.id, slots: detachedSlots(row, detached) }));
+  const remainingIds = [
+    ...new Set(
+      slotRows
+        .flatMap(({ slots }) => [
+          slots.region_card_id,
+          slots.departement_card_id,
+          slots.commune_card_id,
+          slots.rue_card_id,
+        ])
+        .filter((id): id is string => id !== null),
+    ),
+  ];
+
+  const remainingRows =
+    remainingIds.length === 0
+      ? []
+      : await exec
+          .selectFrom('user_cards')
+          .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+          .where('id', 'in', remainingIds)
+          .execute();
+  const cardRows: CardRow[] = remainingRows.map(requireGameCardFields);
+  const cardsById = new Map(cardRows.map((row) => [row.id, row]));
+
+  for (const { id, slots } of slotRows) {
+    const cards: SelectedCards = {
+      region: cardById(cardsById, slots.region_card_id),
+      departement: cardById(cardsById, slots.departement_card_id),
+      commune: cardById(cardsById, slots.commune_card_id),
+      rue: cardById(cardsById, slots.rue_card_id),
+    };
+    const geography = await resolveGeography(exec, cards);
+    const evaluation = evaluateTableau(
+      {
+        region: cards.region?.score ?? 0,
+        departement: cards.departement?.score ?? 0,
+        commune: cards.commune?.score ?? 0,
+        rue: cards.rue?.score ?? 0,
+      },
+      geography,
+    );
+    await exec
+      .updateTable('tableaux')
+      .set({ ...slots, score: evaluation.total })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  return affected.map((row) => row.id);
 }
 
 /** Éligibilité d'une composition pour la semaine courante. */

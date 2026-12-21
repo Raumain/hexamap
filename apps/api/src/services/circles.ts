@@ -26,9 +26,10 @@ import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
 import { readCirclesConfig } from './config';
 import type { Executor } from './draw';
+import { type Rng, secureRng } from './rng';
 
 /**
- * Les Cercles de cartographes (`.docs/02-database.md` §4.24).
+ * Les Cercles de cartographes.
  *
  * Toutes les mutations critiques verrouillent `"user"` puis le cercle
  * (`FOR UPDATE`), ce qui sérialise création, adhésion, départ et réclamation
@@ -429,6 +430,7 @@ export async function createCircle(
   userId: string,
   input: { name: string; emblem: string },
   now: Date = challengeNow(),
+  rng: Rng = secureRng,
 ): Promise<{ circle: CircleState }> {
   const config = await readCirclesConfig(exec);
   if (!config.enabled) throw circlesDisabled();
@@ -445,7 +447,7 @@ export async function createCircle(
     | { id: string; name: string; emblem: string; invite_code: string; owner_id: string }
     | undefined;
   for (let attempt = 0; attempt < 16 && !circle; attempt += 1) {
-    const inviteCode = generateCircleCode();
+    const inviteCode = generateCircleCode(rng);
     circle = await exec
       .insertInto('circles')
       .values({

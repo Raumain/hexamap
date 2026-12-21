@@ -1,12 +1,17 @@
 /**
  * Métadonnées SEO — l'unique propriétaire de la table des pages.
  *
- * Module **pur** : aucun import, aucun `process.env`, aucun accès réseau (même
- * modèle que `packs.ts`). Le web (`apps/web/src/lib/seo.ts`) et l'API
+ * Module **pur** : aucune entrée-sortie — ni base, ni réseau, ni `process.env`
+ * (même modèle que `packs.ts`). Le web (`apps/web/src/lib/seo.ts`) et l'API
  * (`apps/api/src/routes/seo.ts`, par `sitemapPaths`) le consomment, et le banc
  * de spécifications le lit sans base. Aucune URL absolue n'y est écrite : une
  * origine se concatène au rendu, jamais ici.
  */
+
+import { CIRCLES_ENABLED } from './circles';
+import { COMMUNE_PAGE_PATH } from './geo';
+import { PALMARES_ARCHIVES_PATH, palmaresArchiveKind } from './palmares-archive';
+import { RARITY_LABELS, type Rarity } from './rarity';
 
 export const SITE_NAME = 'Hexamap';
 
@@ -17,12 +22,57 @@ export const BRAND_DESCRIPTION =
 
 export const DEFAULT_OG_IMAGE_PATH = '/og/hexamap-1200x630.jpg';
 
+/** Préfixe des pages publiques partageables d'une carte gagnée. */
+export const SHARE_CARD_PATH_PREFIX = '/partage/carte/';
+
+/** Modèle de la route partageable d'une carte gagnée. */
+export const SHARE_CARD_PAGE_PATH = '/partage/carte/:id';
+
+export function regionOgImagePath(code: string): string {
+  return `/api/v1/og/regions/${encodeURIComponent(code)}`;
+}
+
+export function departementOgImagePath(code: string): string {
+  return `/api/v1/og/departements/${encodeURIComponent(code)}`;
+}
+
+export function cardOgImagePath(cardId: string): string {
+  return `/api/v1/og/cartes/${encodeURIComponent(cardId)}`;
+}
+
+export function playerOgImagePath(playerId: string): string {
+  return `/api/v1/og/joueurs/${encodeURIComponent(playerId)}`;
+}
+
 export interface SeoPageMeta {
   /** Chemin exact (`/rarete`), préfixe terminé par `/` (`/card/`), ou modèle (`/players/:id`). */
   path: string;
   title: string;
   description: string;
   indexable: boolean;
+  /**
+   * Libellé humain court de la page pour le fil d'Ariane, quand le titre est
+   * plus long (ex. « Finistère » pour une page départementale).
+   */
+  breadcrumb?: string;
+  /**
+   * Chemin relatif de l'image Open Graph dédiée à la page. Absent, l'image de
+   * marque (`DEFAULT_OG_IMAGE_PATH`) reste utilisée.
+   */
+  ogImage?: string;
+  /** Texte alternatif de l'image Open Graph dédiée. */
+  ogImageAlt?: string;
+  /**
+   * Étapes intermédiaires du fil d'Ariane pour une page à paramètre (une commune
+   * descend d'une région puis d'un département). Les chemins sont relatifs à
+   * l'origine ; le `BreadcrumbList` les résout au rendu.
+   */
+  breadcrumbTrail?: readonly { name: string; path: string }[];
+  /**
+   * Émet une URL canonique même quand la page reste `noindex` : c'est le cas
+   * d'une page partageable non listée, qui désigne son propre original.
+   */
+  canonical?: boolean;
 }
 
 /**
@@ -111,6 +161,20 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
     indexable: false,
   },
   {
+    path: '/mot-de-passe-oublie',
+    title: 'Mot de passe oublié — Hexamap',
+    description:
+      'Recevez un lien de réinitialisation pour retrouver l’accès à votre cabinet de cartographie.',
+    indexable: false,
+  },
+  {
+    path: '/reinitialisation',
+    title: 'Réinitialiser le mot de passe — Hexamap',
+    description:
+      'Choisissez un nouveau mot de passe pour reprendre votre relevé et votre collection.',
+    indexable: false,
+  },
+  {
     path: '/collection',
     title: 'Le Cadastre — Hexamap',
     description: 'Votre collection de cartes, filtrable par catégorie, rareté et recherche.',
@@ -143,13 +207,13 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   {
     path: '/market',
     title: 'Le Comptoir — Hexamap',
-    description: 'Les annonces ouvertes du marché.',
+    description: 'Les annonces et les enchères ouvertes du marché.',
     indexable: false,
   },
   {
     path: '/market/mine',
-    title: 'Mes Offres — Hexamap',
-    description: 'Vos annonces et vos ventes.',
+    title: 'Mes ventes et enchères — Hexamap',
+    description: 'Vos ventes et vos enchères au Comptoir.',
     indexable: false,
   },
   {
@@ -197,6 +261,45 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
       'Ancienne salle de L’Atlas : la redirection mène à la carte de France de votre collection.',
     indexable: false,
   },
+  {
+    path: '/atelier',
+    title: 'L’Atelier — Hexamap',
+    description:
+      'Fusionnez trois exemplaires identiques en une édition supérieure : le barème paie le palier, la fusion paie ce qui a été détruit.',
+    indexable: false,
+  },
+  {
+    path: '/quetes',
+    title: 'Les Quêtes — Hexamap',
+    description:
+      'Vos missions quotidiennes : chaque quête terminée verse sa récompense, et la série récompense la constance.',
+    indexable: false,
+  },
+  ...(CIRCLES_ENABLED
+    ? [
+        {
+          path: '/cercles',
+          title: 'Les Cercles — Hexamap',
+          description:
+            'Réunissez jusqu’à dix cartographes et franchissez ensemble les paliers hebdomadaires du cercle.',
+          indexable: false,
+        },
+      ]
+    : []),
+  {
+    path: '/patrimoine',
+    title: 'Le Patrimoine — Hexamap',
+    description:
+      'Réunissez les fragments du Cadastre pour ouvrir des carnets et découvrir les monuments de France.',
+    indexable: false,
+  },
+  {
+    path: '/souhaits',
+    title: 'Mes Souhaits — Hexamap',
+    description:
+      'Listez les cartes que vous cherchez : le Comptoir vous prévient quand l’une d’elles est mise en vente.',
+    indexable: false,
+  },
 
   // Préfixes : les routes à paramètre n'ont pas de clé exacte.
   {
@@ -213,21 +316,32 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   },
 ];
 
-/** Le descripteur générique d'une vitrine : le joueur écrit son titre après chargement. */
 /**
  * Le descripteur générique d'une archive. Le titre exact (« semaine 49 de 2026 »)
- * est posé par le web une fois la période connue ; l'API sert un titre de repli
- * indexable et la canonique du chemin. Le chemin est écrit ici en clair pour que
- * ce module reste sans import : `palmares-archive.spec.ts` vérifie qu'il ne
- * diverge pas de `PALMARES_ARCHIVES_PATH`.
+ * est dérivé du libellé par `seo-html.ts` ; cette entrée ne sert que lorsque la
+ * forme du libellé est valide, l'existence de la période étant vérifiée par
+ * l'API (`services/palmares-archive.ts`) avant de servir la page.
  */
 const PALMARES_ARCHIVE_PAGE: SeoPageMeta = {
-  path: '/archives/palmares/:label',
+  path: `${PALMARES_ARCHIVES_PATH}/:label`,
   title: 'Le Palmarès — archives',
   description:
     'Le podium d’une semaine close : les meilleurs tableaux, leur score et leurs quatre lieux.',
   indexable: true,
 };
+
+/**
+ * Le descripteur d'une archive absente, mal formée ou indisponible. Aucune
+ * indexation et aucune canonique : la page ne désigne aucune période réglée.
+ */
+export function palmaresArchiveUnavailableMeta(): SeoPageMeta {
+  return {
+    path: `${PALMARES_ARCHIVES_PATH}/:label`,
+    title: 'Archive introuvable — Hexamap',
+    description: 'Cette période du Palmarès n’a pas été réglée.',
+    indexable: false,
+  };
+}
 
 /**
  * Les descripteurs génériques des pages géographiques. L'API les remplace par le
@@ -240,7 +354,7 @@ const REGION_PAGE: SeoPageMeta = {
   title: 'Une région — Hexamap',
   description:
     'Les communes d’une région de France, ses départements, et la rareté que le barème leur donne.',
-  indexable: true,
+  indexable: false,
 };
 
 const DEPARTEMENT_PAGE: SeoPageMeta = {
@@ -248,33 +362,199 @@ const DEPARTEMENT_PAGE: SeoPageMeta = {
   title: 'Un département — Hexamap',
   description:
     'Les communes d’un département de France, classées par rareté, et ses départements voisins.',
-  indexable: true,
+  indexable: false,
 };
 
+/**
+ * Le descripteur générique d'une fiche commune : la fiche réelle est nommée
+ * après lecture du référentiel (`communePageMeta`) ; ce repli ne s'indexe jamais
+ * seul (commune inconnue, hors échantillon ou panne de base).
+ */
+const COMMUNE_PAGE: SeoPageMeta = {
+  path: COMMUNE_PAGE_PATH,
+  title: 'Une commune — Hexamap',
+  description: 'Une commune de France : sa population, sa rareté, son score et son département.',
+  indexable: false,
+};
+
+export interface CommunePageMetaInput {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+  departement: { code: string; nom: string };
+  region: { code: string; nom: string };
+}
+
+const COMMUNE_NUMBER_FORMAT = new Intl.NumberFormat('fr-FR');
+const COMMUNE_DESCRIPTION_MAX_LENGTH = 160;
+
+function clipCommuneDescription(text: string): string {
+  if (text.length <= COMMUNE_DESCRIPTION_MAX_LENGTH) return text;
+  return `${text.slice(0, COMMUNE_DESCRIPTION_MAX_LENGTH - 1).trimEnd()}…`;
+}
+
+/**
+ * Le descripteur d'une fiche commune de l'échantillon public, partagé entre
+ * l'API (prérendu, sitemap) et le web (titre client). Il nomme la commune, son
+ * département et sa rareté pour ne jamais produire deux fiches au même titre.
+ */
+export function communePageMeta(input: CommunePageMetaInput): SeoPageMeta {
+  const rarityLabel = RARITY_LABELS[input.rarity];
+  const population = COMMUNE_NUMBER_FORMAT.format(input.population);
+  const score = COMMUNE_NUMBER_FORMAT.format(input.score);
+  return {
+    path: COMMUNE_PAGE_PATH,
+    title: `${input.nom} (${input.departement.code}) — commune ${rarityLabel} — Hexamap`,
+    description: clipCommuneDescription(
+      `${input.nom} (${input.departement.code}) : commune ${rarityLabel} de ${population} habitants, ${score} pts, dans le département ${input.departement.nom} (${input.region.nom}).`,
+    ),
+    indexable: true,
+    breadcrumb: input.nom,
+    breadcrumbTrail: [
+      { name: 'Régions', path: '/regions' },
+      { name: input.region.nom, path: `/regions/${input.region.code}` },
+      { name: input.departement.nom, path: `/departements/${input.departement.code}` },
+    ],
+  };
+}
+
+/** Le descripteur d'une fiche commune absente, hors échantillon ou indisponible. */
+export function communeUnavailableMeta(): SeoPageMeta {
+  return {
+    path: COMMUNE_PAGE_PATH,
+    title: 'Commune introuvable — Hexamap',
+    description: 'Cette commune n’a pas de fiche publique dans le référentiel Hexamap.',
+    indexable: false,
+  };
+}
+
+/**
+ * Le descripteur générique d'une vitrine : la vitrine publique nomme le joueur
+ * via `playerShowcaseMeta` ; ce descripteur ne sert qu'au repli (`noindex`) —
+ * `/players` sans identifiant, chemin invalide, vitrine privée ou inconnue.
+ */
 const PLAYER_PAGE: SeoPageMeta = {
   path: '/players/:id',
   title: 'La Vitrine — Hexamap',
   description:
     'La vitrine publique d’un joueur : ses cartes, son meilleur tableau et ses médailles.',
-  indexable: true,
+  indexable: false,
 };
 
 /**
+ * Le descripteur d'une vitrine publique, indexable et nommant le joueur par
+ * son pseudo. Le titre et la description sont partagés par l'API (prérendu) et
+ * le web (titre client) pour que les deux documents ne divergent jamais.
+ */
+export function playerShowcaseMeta(pseudo: string, playerId?: string): SeoPageMeta {
+  return {
+    path: '/players/:id',
+    title: `La collection de ${pseudo} — Hexamap`,
+    description: `La collection de ${pseudo} sur Hexamap : bio, cartes, compteurs et meilleur tableau.`,
+    indexable: true,
+    ...(playerId === undefined
+      ? {}
+      : {
+          ogImage: playerOgImagePath(playerId),
+          ogImageAlt: `La vitrine publique de ${pseudo} sur Hexamap`,
+        }),
+  };
+}
+
+/**
+ * Le descripteur générique d'une page de gain partageable : le titre et la
+ * description nomment la carte dès que le serveur ou le client l'ont résolue.
+ */
+const SHARE_CARD_PAGE: SeoPageMeta = {
+  path: SHARE_CARD_PAGE_PATH,
+  title: 'Carte partagée — Hexamap',
+  description:
+    'Une carte gagnée sur Hexamap, partagée depuis la collection d’un joueur du cabinet de cartographie.',
+  indexable: false,
+};
+
+const SHARE_POINTS_FORMATTER = new Intl.NumberFormat('fr-FR');
+
+export interface ShareCardMetaInput {
+  /** Identifiant opaque de la carte possédée (`user_cards.id`). */
+  cardId: string;
+  nom: string;
+  categoryLabel: string;
+  rarityLabel: string | null;
+  score: number | null;
+  /** Pseudo du propriétaire, ou `null` si sa vitrine est privée. */
+  pseudo: string | null;
+}
+
+/**
+ * Le descripteur d'une carte gagnée partageable. La page reste `noindex` et
+ * absente du sitemap (URL non listée, UUID non énumérable), mais elle désigne
+ * son propre original et porte une image Open Graph dédiée à la carte.
+ */
+export function shareCardMeta(input: ShareCardMetaInput): SeoPageMeta {
+  const details = [
+    input.categoryLabel,
+    input.rarityLabel,
+    input.score === null ? null : `${SHARE_POINTS_FORMATTER.format(input.score)} pts`,
+  ].filter((value): value is string => value !== null && value.length > 0);
+  const owner = input.pseudo
+    ? `Carte de la collection de ${input.pseudo} sur Hexamap.`
+    : 'Carte partagée depuis la collection d’un joueur Hexamap.';
+  return {
+    path: SHARE_CARD_PAGE_PATH,
+    title: `${input.nom} — carte partagée sur Hexamap`,
+    description: `« ${input.nom} » — ${details.join(' · ')}. ${owner}`,
+    indexable: false,
+    canonical: true,
+    ogImage: cardOgImagePath(input.cardId),
+    ogImageAlt: `Carte Hexamap « ${input.nom} »`,
+  };
+}
+
+/** Le descripteur d'une carte partagée introuvable, sans canonique ni corps. */
+export function shareCardUnavailableMeta(): SeoPageMeta {
+  return {
+    path: SHARE_CARD_PAGE_PATH,
+    title: 'Carte partagée introuvable — Hexamap',
+    description: 'Cette carte partagée n’existe pas ou n’est plus disponible.',
+    indexable: false,
+  };
+}
+
+/**
+ * Le descripteur d'une vitrine indisponible — privée, inconnue ou erreur de
+ * lecture. Aucune indexation et aucune canonique : la page ne désigne aucune
+ * originale.
+ */
+export function playerUnavailableMeta(): SeoPageMeta {
+  return { ...PLAYER_PAGE, indexable: false };
+}
+
+/**
  * Le descripteur d'un chemin : correspondance exacte, puis préfixe terminé par
- * `/`. `/players/<id>` rend un descripteur générique et indexable ; un chemin
- * inconnu rend `null`, au web de décider du repli.
+ * `/`. `/players/<id>` rend le repli générique, non indexable : une vitrine
+ * publique n'est nommée qu'après résolution par joueur (`playerShowcaseMeta`).
+ * Un chemin inconnu rend `null`, au web de décider du repli.
  */
 export function seoPageForPath(pathname: string): SeoPageMeta | null {
   if (pathname === '/players' || pathname.startsWith('/players/')) {
     return PLAYER_PAGE;
   }
 
-  if (pathname.startsWith('/archives/palmares/')) {
-    return PALMARES_ARCHIVE_PAGE;
+  if (pathname.startsWith(SHARE_CARD_PATH_PREFIX)) {
+    return SHARE_CARD_PAGE;
+  }
+
+  if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {
+    const label = pathname.slice(PALMARES_ARCHIVES_PATH.length + 1);
+    return palmaresArchiveKind(label) === null ? null : PALMARES_ARCHIVE_PAGE;
   }
 
   if (pathname.startsWith('/regions/')) return REGION_PAGE;
   if (pathname.startsWith('/departements/')) return DEPARTEMENT_PAGE;
+  if (pathname.startsWith('/communes/')) return COMMUNE_PAGE;
 
   const exact = SEO_PAGES.find((page) => page.path === pathname);
   if (exact !== undefined) {

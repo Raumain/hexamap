@@ -437,7 +437,7 @@ test('palmarès compétitif — le jour classe tous les joueurs, les ex æquo re
     }),
   );
   expect(counts.length).toBeGreaterThanOrEqual(2);
-  // Budget §4.9 : ≤ 18 ordinaire, ≤ 19 badgée, ≤ 20 badgée + marque de fonte.
+  // Budget §4.9 : ≤ 18 ordinaire, ≤ 19 badgée, ≤ 20 badgée + marque de fusion.
   for (const plate of counts) {
     const limit = plate.badged ? (plate.crafted ? 20 : 19) : 18;
     expect(
@@ -828,11 +828,11 @@ test('palmarès compétitif — le seau bonus est distinct et se consomme avant'
   expect(restored.bonusCharges, 'le carnet est rendu à son état de repos').toBe(0);
 });
 
-test('palmarès compétitif — une planche Rue fondue et badgée tient dans le budget', async ({
+test('palmarès compétitif — une planche Rue fusionnée et badgée tient dans le budget', async ({
   page,
 }) => {
   // Le cas le plus serré du produit : la Rue est la planche la plus dense, et
-  // elle porte ici **deux** distinctions (le sceau de fonte de L'Atelier et le
+  // elle porte ici **deux** distinctions (le sceau de fusion de L'Atelier et le
   // badge du Palmarès). On mesure les trois états côte à côte sur la même rue,
   // plutôt que de supposer l'écart : ≤ 18 ordinaire, ≤ 19 badgée, ≤ 20 les deux.
   const userId = await currentUserId(page);
@@ -912,7 +912,7 @@ test('palmarès compétitif — une planche Rue fondue et badgée tient dans le 
   await page.goto(`/collection?q=${encodeURIComponent(odonyme.nom_affichage)}`);
 
   // Le Cadastre charge sa table après le rendu de la route : attendre la planche
-  // fondue évite de compter une page encore vide.
+  // fusionnée évite de compter une page encore vide.
   const craftPlate = page.locator('article.exhibit[data-source="CRAFT"]').first();
   await expect(craftPlate).toBeVisible();
 
@@ -936,12 +936,12 @@ test('palmarès compétitif — une planche Rue fondue et badgée tient dans le 
 
   expect(plainPlate, 'la planche de référence doit être rendue').toBeDefined();
   expect(badgedPlate, 'la planche badgée doit être rendue').toBeDefined();
-  expect(craftedPlate, 'la planche fondue doit être rendue').toBeDefined();
-  expect(craftedPlate?.badged, 'la planche fondue porte aussi son badge').toBe(true);
+  expect(craftedPlate, 'la planche fusionnée doit être rendue').toBeDefined();
+  expect(craftedPlate?.badged, 'la planche fusionnée porte aussi son badge').toBe(true);
 
   console.log(
     `[e2e] nœuds Rue — ordinaire ${plainPlate?.nodes}, badgée ${badgedPlate?.nodes}, ` +
-      `fondue+badgée ${craftedPlate?.nodes}`,
+      `fusionnée+badgée ${craftedPlate?.nodes}`,
   );
 
   await expect(craftPlate.locator('.craft-seal')).toHaveCount(1);
@@ -957,7 +957,7 @@ test('palmarès compétitif — une planche Rue fondue et badgée tient dans le 
   expect(badgedPlate?.nodes ?? 99, 'une planche badgée tient en 19 nœuds').toBeLessThanOrEqual(19);
   expect(
     craftedPlate?.nodes ?? 99,
-    'une planche fondue et badgée tient en 20 nœuds',
+    'une planche fusionnée et badgée tient en 20 nœuds',
   ).toBeLessThanOrEqual(20);
 
   // Nettoyage : les cartes et badges de mesure ne survivent pas au cas.

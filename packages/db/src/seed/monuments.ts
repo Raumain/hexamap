@@ -12,7 +12,7 @@ export interface MonumentSeedEntry {
 }
 
 /**
- * Semis des 24 monuments du Patrimoine (`.docs/02-database.md` §4.27).
+ * Semis des 24 monuments du Patrimoine.
  *
  * Les codes département et région sont les codes INSEE officiels : les 18
  * régions (métropole et cinq DROM) sont representées exactement une fois ou

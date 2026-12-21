@@ -1,37 +1,33 @@
-# Database
+# Base de données
 
-Le magasin de données : son type, les entités principales et les conventions. Le modèle macro, pas le schéma complet.
+## Configuration
 
-## Setup
+- PostgreSQL + Kysely (`kysely-postgres-js`/`postgres`) ; client `packages/db/src/index.ts` ; schéma typé `packages/db/src/schema.ts`.
+- Types générés `src/types.generated.ts` par `bun run db:types` (kysely-codegen, jamais éditer) ; `DATABASE_URL` via env.
 
-- PostgreSQL ; accès par Kysely via le driver `postgres` (`kysely-postgres-js`), client créé dans `packages/db/src/index.ts` (`createDb`) à partir de `DATABASE_URL`.
-- Contrat de données absolu : `.docs/02-database.md` §4 (et §5 pour les référentiels). Aucune table ni colonne ne s'invente : toute évolution commence par ce document, puis une migration.
-- Types : `packages/db/src/schema.ts` est le miroir typé du SQL documenté ; `packages/db/src/types.generated.ts` est produit par `kysely-codegen` et ne s'édite pas à la main.
-- Migrations versionnées dans `packages/db/migrations/`, enregistrées dans `packages/db/src/migrator.ts` ; les migrations appliquées sont immuables.
-
-## Main entities
-
-Les racines d'agrégat et les regroupements de domaine ; le détail des colonnes et clés vit dans le schéma et `.docs/02-database.md`.
+## Entités principales
 
 ```mermaid
 flowchart LR
-    Joueur[Joueur et compte] --> Charges[Carnet de charges et grand-livre]
-    Joueur --> Cartes[Cartes possédées]
-    Joueur --> Progression[Succès, quêtes, bienvenue, souhaits, parrainage]
-    Joueur --> Social[Amis, blocages, notifications, push]
-    Joueur --> Invite[Découverte invité]
-    Cartes --> Tableaux[Tableaux]
-    Cartes --> Marche[Annonces du marché]
-    Cartes --> Troc[Offres de troc]
-    Referentiel[Référentiels géographiques] --> Cartes
-    Tableaux --> Palmares[Palmarès, thèmes et badges]
-    Joueur --> Palmares
+    Auth["Auth · tables Better Auth"]
+    Collection["Jeu / collection · user_cards, tickets, ticket_reveals, tableaux, game_config, currency_ledger"]
+    Geo["Référentiel géo · ref_regions, ref_departements, ref_communes, ref_odonymes, commune_odonymes, ref_chroniques, ref_monuments"]
+    Social["Social · friendships, blocks, profiles, notifications, trades, push, charges, achievements, secrets"]
+    Palmares["Compétition / palmarès · tableau_compositions, palmares_settlements, themes, badges"]
+    Retention["Rétention / quotidien · quests, bonus, streaks, welcome, wishlist, completion_rewards, referral*"]
+    Market["Marché / enchères · listings, auctions, bids, duplicate_melt_events"]
+    Circles["Cercles"]
+    Duels["Défis géo"]
+    Patrimoine["Patrimoine"]
+    Guest["Découverte invité"]
+    RateLimit["Rate limit"]
 ```
+
+Colonnes et clés : voir `packages/db/src/schema.ts`.
 
 ## Conventions
 
-- Tables de jeu en `snake_case` ; tables Better Auth générées par Better Auth en `camelCase`, non écrites à la main.
-- Clés étrangères utilisateur en `text` vers `"user"("id")` ; `bigserial` typé `Generated<string>` côté Kysely.
-- Migrations idempotentes autant que possible et sûres sur base vide ; `bun run db:migrate` en développement, `db:prepare` applique les migrations une seule fois et sérialement sur la base de test, sous verrou consultatif PostgreSQL dans le migrateur.
-- Référentiels Open Data remplis par un import batch idempotent (`scripts/import`), jamais par l'API au runtime ; le contrat d'intégrité vit dans `packages/db/src/reference-integrity.ts`.
-- Après migration, mettre à jour le statut de la table dans `.docs/02-database.md` ; après changement de schéma, régénérer les types avec `bun run db:types`.
+- Toute évolution de schéma = nouvelle migration Kysely `packages/db/migrations/NNNN_snake_name.ts` (up/down), puis `bun run db:types`.
+- Migrations appliquées par `bun run db:migrate` (production : entrypoint si `RUN_MIGRATIONS=1`) ; base de test préparée par `bun run --cwd packages/db db:prepare` avec `DATABASE_URL=TEST_DATABASE_URL`.
+- Structure de référence protégée par `reference-integrity.ts` ; `shm_size: 1gb` requis pour le prune `--merge` de PostgreSQL (`compose.yml`).
+- Multi-réplicas / blue-green : `RUN_MIGRATIONS=0` (lock Kysely).

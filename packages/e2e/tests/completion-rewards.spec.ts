@@ -2,12 +2,13 @@ import { expect, type Page, test } from '@playwright/test';
 import { COMPLETION_REWARDS } from '../../../apps/web/src/content/completion';
 import { cleanupCompletionFixture, prepareCompletionFixture } from '../fixtures/completion-fixture';
 
-// Phase P0.5 — les récompenses de complétion département/région dans L'Atlas.
+// Phase P0.5 / B18 — les récompenses de complétion département/région dans L'Atlas.
 //
 // La fixture rend un département du référentiel E2E entièrement possédé par le
-// compte du banc. La section liste alors la récompense, le bouton « Réclamer »
-// appelle l'API, le succès annonce le total crédité et l'historique replié
-// recueille la ligne réclamée — sans rechargement de la page.
+// compte du banc. La section liste alors les paliers 10/25/50/75/100 %, le
+// bouton « Réclamer » appelle l'API, le succès annonce le total crédité et
+// l'historique replié recueille les lignes réclamées — sans rechargement de la
+// page.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -51,10 +52,13 @@ test('récompenses de complétion — réclamer met à jour l’écran et la bou
     await expect(section).toBeVisible();
     await expect(section.getByText(COMPLETION_REWARDS.title)).toBeVisible();
 
-    const row = section.getByRole('listitem').filter({ hasText: fixture.nom });
+    const row = section
+      .getByRole('listitem')
+      .filter({ hasText: fixture.code })
+      .filter({ hasText: 'palier 100 %' });
     await expect(row).toBeVisible();
-    await expect(row).toContainText(fixture.code);
-    await expect(row).toContainText('50 écus');
+    await expect(row).toContainText(fixture.nom);
+    await expect(row).toContainText('20 écus');
 
     const claimButton = row.getByRole('button', {
       name: COMPLETION_REWARDS.claim,
@@ -79,11 +83,22 @@ test('récompenses de complétion — réclamer met à jour l’écran et la bou
     const response = await responsePromise;
     expect(response.ok()).toBe(true);
     const claim = (await response.json()) as {
-      claimed: Array<{ kind: string; code: string; nom: string; rewardEcus: number }>;
+      claimed: Array<{
+        kind: string;
+        code: string;
+        nom: string;
+        tier: number;
+        rewardEcus: number;
+      }>;
       totalEcus: number;
     };
     expect(
-      claim.claimed.some((reward) => reward.kind === 'DEPARTEMENT' && reward.code === fixture.code),
+      claim.claimed.some(
+        (reward) =>
+          reward.kind === 'DEPARTEMENT' &&
+          reward.code === `${fixture.code}:100` &&
+          reward.tier === 100,
+      ),
     ).toBe(true);
     expect(claim.totalEcus).toBeGreaterThanOrEqual(50);
 
@@ -105,7 +120,7 @@ test('récompenses de complétion — réclamer met à jour l’écran et la bou
     );
     await summary.click();
     expect(await history.evaluate((node) => (node as HTMLDetailsElement).open)).toBe(true);
-    await expect(history.getByText(fixture.nom)).toBeVisible();
+    await expect(history.getByText(fixture.nom).first()).toBeVisible();
     await expect(history.getByText(/^Obtenue le /).first()).toBeVisible();
 
     expect(await page.evaluate(() => document.documentElement.dataset.completionMarker)).toBe(
@@ -137,9 +152,12 @@ test.describe('mobile — 390 px', () => {
 
       const section = completionSection(page);
       await expect(section).toBeVisible();
-      const row = section.getByRole('listitem').filter({ hasText: fixture.nom });
+      const row = section
+        .getByRole('listitem')
+        .filter({ hasText: fixture.code })
+        .filter({ hasText: 'palier 100 %' });
       await expect(row).toBeVisible();
-      await expect(row).toContainText('50 écus');
+      await expect(row).toContainText('20 écus');
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

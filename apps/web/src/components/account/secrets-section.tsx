@@ -31,7 +31,7 @@ function SecretNotice({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris"
+      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>
@@ -105,7 +105,7 @@ export function SecretsSection({ userId }: SecretsSectionProps) {
         <div>
           <label
             htmlFor={selectId}
-            className="block font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65"
+            className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/65"
           >
             {SECRETS_ROOM.activeTitleLabel}
           </label>
@@ -114,7 +114,7 @@ export function SecretsSection({ userId }: SecretsSectionProps) {
             value={selected}
             disabled={mutation.isPending}
             onChange={(event) => choose(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-display text-[15px] text-vellum outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25 disabled:opacity-60"
+            className="mt-1.5 min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-display text-base text-vellum outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25 disabled:opacity-60"
           >
             <option value="">{SECRETS_ROOM.activeTitleNone}</option>
             {titled.map((secret) => (
@@ -143,7 +143,7 @@ export function SecretsSection({ userId }: SecretsSectionProps) {
             <p className="mt-1.5 text-sm leading-relaxed text-vellum/70">{secret.description}</p>
             {secret.title ? (
               <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                   {SECRETS_ROOM.titleLabel} ·
                 </span>
                 <span className="font-display text-[15px] italic text-brass">{secret.title}</span>

@@ -1,4 +1,8 @@
-import type { CompletionRewardEligible, CompletionRewardKind } from '@hexamap/shared';
+import {
+  type CompletionRewardEligible,
+  type CompletionRewardKind,
+  completionRewardCodeParts,
+} from '@hexamap/shared';
 import { FALLBACK_MESSAGE } from './messages';
 import { SESSION } from './session';
 
@@ -38,9 +42,10 @@ function ecusLabel(count: number): string {
 }
 
 export function completionRewardLabel(
-  reward: Pick<CompletionRewardEligible, 'kind' | 'code' | 'nom' | 'rewardEcus'>,
+  reward: Pick<CompletionRewardEligible, 'kind' | 'code' | 'nom' | 'tier' | 'rewardEcus'>,
 ): string {
-  return `${COMPLETION_REWARD_KIND_LABELS[reward.kind]} ${reward.code} · ${reward.nom} — ${ecusLabel(reward.rewardEcus)}`;
+  const { entityCode } = completionRewardCodeParts(reward.code);
+  return `${COMPLETION_REWARD_KIND_LABELS[reward.kind]} ${entityCode} · ${reward.nom} — palier ${reward.tier} % — ${ecusLabel(reward.rewardEcus)}`;
 }
 
 export function completionClaimedAtLabel(claimedAt: string): string {
@@ -52,13 +57,13 @@ export function completionClaimedAtLabel(claimedAt: string): string {
 export const COMPLETION_REWARDS = {
   title: 'Récompenses de complétion',
   description:
-    'Complétez toutes les communes d’un département ou d’une région pour recevoir des écus. Une réclamation crédite d’un coup toutes les récompenses éligibles.',
+    'Atteignez 10, 25, 50, 75 puis 100 % des communes d’un département ou d’une région pour recevoir des écus à chaque palier. Une réclamation crédite d’un coup toutes les récompenses éligibles.',
   kinds: COMPLETION_REWARD_KIND_LABELS,
   loading: 'Chargement des récompenses de complétion…',
   errorTitle: 'Impossible de charger les récompenses de complétion.',
   retry: 'Réessayer',
   disabled: 'Les récompenses de complétion sont désactivées pour le moment.',
-  empty: 'Aucune récompense de complétion à réclamer.',
+  empty: 'Aucun palier de complétion à réclamer.',
   claim: 'Réclamer',
   claiming: 'Réclamation en cours…',
   success(total: number): string {

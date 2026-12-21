@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { noindexHead, publicHead, seoForPath } from '../../../apps/web/src/lib/seo';
 
-// Phase 54 « Le fond SEO » — I-005 de `.docs/09-idees.md`.
+// Phase 54 « Le fond SEO ».
 //
 // Trois choses se voient dans un vrai navigateur, et une quatrième se vérifie
 // sans lui : le titre est propre à la page, la canonique désigne l'origine
@@ -71,7 +71,8 @@ test('I-005 — la table des métadonnées ne fige aucune origine', () => {
   expect(privatePage?.robots).toContain('noindex');
   expect(privatePage?.canonical).toBeNull();
 
-  // La vitrine nomme le joueur : sa route ne fixe donc rien elle-même.
+  // La vitrine nomme le joueur via `playerShowcaseMeta` (partagé avec le
+  // prérendu serveur) : sa route ne fixe donc rien elle-même.
   expect(seoForPath('/players/quelquun', TEST_ORIGIN)).toBeNull();
 
   // Un chemin inconnu ne s'indexe pas — une page introuvable n'a rien à vendre.
@@ -112,15 +113,14 @@ test('I-005 — le sitemap est servi par l’API de production, sur l’origine 
   expect(await robots.text()).toContain('Sitemap: https://hexamap.test/sitemap.xml');
 });
 
-test('I-005 — index.html porte le JSON-LD de la marque', async ({ page }) => {
+test('I-005 — le HTML servi porte le JSON-LD de la marque', async ({ page }) => {
   await page.goto('/mentions-legales');
 
-  // Deux graphes cohabitent : le fichier statique d'`index.html` (marque) et le
-  // bloc injecté par le repli SPA selon le chemin (`seo-html.ts`). Le parseur du
-  // moteur lit les deux avant toute exécution, et le navigateur les garde dans
-  // le DOM. On agrège donc leurs types au lieu d'en attendre un seul.
+  // Un seul graphe est injecté côté serveur selon le chemin (`seo-html.ts`) :
+  // `index.html` ne porte plus de JSON-LD statique, et le DOM navigateur n'en
+  // garde donc qu'un.
   const scripts = page.locator('script[type="application/ld+json"]');
-  await expect(scripts.first()).toBeAttached();
+  await expect(scripts).toHaveCount(1);
 
   const raws = await scripts.allTextContents();
   const types = raws.flatMap((raw) => {

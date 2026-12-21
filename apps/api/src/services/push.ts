@@ -38,7 +38,7 @@ export interface PushPreferences {
 /**
  * Enregistre un abonnement. L'`endpoint` est validé **avant** l'écriture : un hôte
  * privé, un protocole non `https` ou un nom qui ne résout pas lèvent un `400` et
- * ne laissent aucune ligne (`.docs/02-database.md` §4.12).
+ * ne laissent aucune ligne.
  *
  * `endpoint` est unique globalement : se réabonner depuis le même navigateur avec
  * un autre compte **réassigne** la ligne. Les colonnes de quota ne sont pas

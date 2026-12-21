@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
 import { buildSeoHead } from '@hexamap/api/lib/seo-html';
-import { DEFAULT_OG_IMAGE_PATH } from '@hexamap/shared';
+import { CIRCLES_ENABLED, DEFAULT_OG_IMAGE_PATH } from '@hexamap/shared';
 
 // L'application est construite une seule fois pour toute la suite : les fixtures
 // `web-dist` reproduisent la sortie d'un build Vite minimal.
@@ -13,6 +13,30 @@ const app = createApp({
 });
 
 const request = (path: string) => app.handle(new Request(`http://localhost${path}`));
+
+const JSON_LD_RE = /<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+
+type JsonLdNode = Record<string, unknown>;
+
+interface JsonLdGraph {
+  '@context'?: string;
+  '@graph'?: JsonLdNode[];
+}
+
+/** Extrait le JSON-LD du HTML servi, en exigeant qu'il y ait exactement un bloc. */
+function jsonLdOf(html: string): JsonLdGraph {
+  const scripts = [...html.matchAll(JSON_LD_RE)].map((match) => match[1] ?? '');
+  expect(scripts.length, 'Un seul script JSON-LD doit être servi').toBe(1);
+  return JSON.parse(scripts[0] ?? 'null') as JsonLdGraph;
+}
+
+function nodesOf(html: string): JsonLdNode[] {
+  return jsonLdOf(html)['@graph'] ?? [];
+}
+
+function breadcrumbOf(html: string): JsonLdNode | undefined {
+  return nodesOf(html).find((node) => node['@type'] === 'BreadcrumbList');
+}
 
 describe('Archi §6.1 — service du front construit par l’API', () => {
   it('sert index.html sur la racine', async () => {
@@ -25,13 +49,23 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(response.headers.get('etag')).toBeTruthy();
   });
 
-  it('sert index.html sur une route cliente inconnue', async () => {
+  it('sert index.html sur une route cliente valide', async () => {
     const response = await request('/collection');
     const body = await response.text();
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toStartWith('text/html');
     expect(body).toContain('id="root"');
+  });
+
+  // `/index.html` servait auparavant un document nu en 200, sans canonical ni
+  // prérendu : c'est un doublon de la racine, désormais redirigé vers `/`.
+  it('redirige /index.html vers / en 301', async () => {
+    const response = await request('/index.html');
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe('/');
+    expect(response.headers.get('cache-control')).toContain('public');
   });
 
   // Une image de partage déclarée dans le `<head>` mais refusée par la liste
@@ -55,6 +89,19 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(response.status, 'La vitrine publique doit répondre 200, jamais 404').toBe(200);
     expect(response.headers.get('content-type')).toStartWith('text/html');
     expect(body, 'Le repli SPA doit rendre index.html').toContain('id="root"');
+  });
+
+  // C34 — les routes de récupération de mot de passe sont des routes clientes
+  // déclarées par le routeur : elles doivent traverser le repli SPA, jamais 404.
+  it('C34 — les routes de mot de passe oublié et de réinitialisation répondent 200', async () => {
+    for (const path of ['/mot-de-passe-oublie', '/reinitialisation']) {
+      const response = await request(path);
+      const body = await response.text();
+
+      expect(response.status, `${path} doit répondre 200, jamais 404`).toBe(200);
+      expect(response.headers.get('content-type')).toStartWith('text/html');
+      expect(body, `${path} doit rendre index.html`).toContain('id="root"');
+    }
   });
 
   it('sert les assets avec un cache immuable', async () => {
@@ -239,13 +286,58 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(body).not.toContain('rel="canonical"');
   });
 
-  it('Archi §6.1 — un chemin inconnu est noindex et porte le titre de marque', async () => {
+  it('Archi §6.1 — un chemin inconnu répond 404, noindex et sans canonique', async () => {
     const response = await request('/route-inconnue');
     const body = await response.text();
 
-    expect(response.status).toBe(200);
+    expect(response.status, 'Une route inconnue ne doit plus être un soft 404').toBe(404);
+    expect(response.headers.get('content-type')).toStartWith('text/html');
+    // La coquille reste servie pour que le routeur affiche sa page introuvable.
+    expect(body).toContain('id="root"');
     expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
     expect(body).not.toContain('rel="canonical"');
+    expect(body).toContain('<title>Hexamap — Cabinet de cartographie</title>');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('E43 — /cercles suit le commutateur de visibilité', async () => {
+    const response = await request('/cercles');
+    const body = await response.text();
+
+    if (CIRCLES_ENABLED) {
+      expect(response.status).toBe(200);
+      expect(body).toContain('<title>Les Cercles — Hexamap</title>');
+      expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+      return;
+    }
+
+    expect(response.status, 'Une route masquée ne doit pas être un soft 404').toBe(404);
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).not.toContain('<title>Les Cercles — Hexamap</title>');
+  });
+
+  it('C29 — un code géographique invalide répond 404, noindex et sans canonique', async () => {
+    const response = await request('/regions/ZZ');
+    const body = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toStartWith('text/html');
+    expect(body).toContain('id="root"');
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).not.toContain('<main data-seo-body>');
+  });
+
+  it('C29 — une archive au libellé invalide répond 404, noindex et sans canonique', async () => {
+    const response = await request('/archives/palmares/libelle-invalide');
+    const body = await response.text();
+
+    expect(response.status).toBe(404);
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).toContain('<title>Archive introuvable — Hexamap</title>');
+    expect(body).not.toContain('<main data-seo-body>');
   });
 
   // L'origine canonique vient de `PUBLIC_ORIGIN`, jamais de l'en-tête `Host` :
@@ -282,5 +374,185 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
 
     expect(head).toContain('<meta name="google-site-verification" content="jeton-google">');
     expect(head).toContain('<meta name="msvalidate.01" content="jeton-bing">');
+  });
+
+  // ROADMAP A10 — les salles derrière session (hors `/defis`, retirée par
+  // E42, et `/cercles`, masquée par E43). Le serveur et le client lisent la
+  // même table (`seoPageForPath`) : le `<head>` servi doit porter le bon titre,
+  // rester noindex et ne déclarer aucune canonique.
+  it('A10 — les salles privées portent leur titre en noindex, sans canonique', () => {
+    const rooms: readonly (readonly [string, string])[] = [
+      ['/atelier', 'L’Atelier — Hexamap'],
+      ['/quetes', 'Les Quêtes — Hexamap'],
+      ...(CIRCLES_ENABLED ? ([['/cercles', 'Les Cercles — Hexamap']] as const) : []),
+      ['/patrimoine', 'Le Patrimoine — Hexamap'],
+      ['/souhaits', 'Mes Souhaits — Hexamap'],
+    ];
+    const origin = 'https://hexamap.example.com';
+
+    for (const [path, title] of rooms) {
+      const head = buildSeoHead(path, { origin });
+      expect(head, `${path} : titre servi`).toContain(`<title>${title}</title>`);
+      expect(head, `${path} : robots`).toContain(
+        '<meta name="robots" content="noindex, nofollow">',
+      );
+      expect(head, `${path} : aucune canonique`).not.toContain('rel="canonical"');
+      expect(head, `${path} : pas le repli de marque`).not.toContain(
+        '<title>Hexamap — Cabinet de cartographie</title>',
+      );
+    }
+  });
+});
+
+describe('C30 — graphe JSON-LD unique et pages de collection', () => {
+  const origin = env.PUBLIC_ORIGIN;
+
+  it('sert un seul WebSite et l’Organization complète sur /', async () => {
+    const response = await request('/');
+    const graph = jsonLdOf(await response.text());
+    expect(graph['@context']).toBe('https://schema.org');
+
+    const nodes = graph['@graph'] ?? [];
+    expect(nodes.filter((node) => node['@type'] === 'WebSite')).toHaveLength(1);
+    const organizations = nodes.filter((node) => node['@type'] === 'Organization');
+    expect(organizations).toHaveLength(1);
+    expect(organizations[0]).toMatchObject({
+      '@id': `${origin}/#organization`,
+      name: 'Hexamap',
+      url: `${origin}/`,
+      logo: `${origin}/icons/pwa-512x512.png`,
+    });
+    expect(nodes.some((node) => node['@type'] === 'VideoGame')).toBe(true);
+  });
+
+  it('émet le fil d’Ariane de /rarete', async () => {
+    const response = await request('/rarete');
+    const breadcrumb = breadcrumbOf(await response.text());
+    expect(breadcrumb).toBeDefined();
+    expect(breadcrumb?.['@id']).toBe(`${origin}/rarete#breadcrumb`);
+    expect(breadcrumb?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Rareté', item: `${origin}/rarete` },
+    ]);
+  });
+
+  it('émet le fil d’Ariane d’une région et d’un département', () => {
+    const region = breadcrumbOf(
+      buildSeoHead('/regions/84', {
+        origin,
+        page: {
+          path: '/regions/:code',
+          title: 'Région test — Hexamap',
+          description: 'Description de la région.',
+          indexable: true,
+          breadcrumb: 'Finistère',
+        },
+      }),
+    );
+    expect(region?.['@id']).toBe(`${origin}/regions/84#breadcrumb`);
+    expect(region?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Régions', item: `${origin}/regions` },
+      { '@type': 'ListItem', position: 3, name: 'Finistère', item: `${origin}/regions/84` },
+    ]);
+
+    const departement = breadcrumbOf(
+      buildSeoHead('/departements/29', {
+        origin,
+        page: {
+          path: '/departements/:code',
+          title: 'Département test — Hexamap',
+          description: 'Description du département.',
+          indexable: true,
+          breadcrumb: 'Finistère',
+        },
+      }),
+    );
+    expect(departement?.['@id']).toBe(`${origin}/departements/29#breadcrumb`);
+    expect(departement?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Finistère',
+        item: `${origin}/departements/29`,
+      },
+    ]);
+  });
+
+  it('émet le fil d’Ariane des archives du Palmarès', () => {
+    const index = breadcrumbOf(buildSeoHead('/archives/palmares', { origin }));
+    expect(index?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Archives du Palmarès',
+        item: `${origin}/archives/palmares`,
+      },
+    ]);
+
+    const week = breadcrumbOf(buildSeoHead('/archives/palmares/2026-W49', { origin }));
+    expect(week?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Accueil', item: `${origin}/` },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: 'Archives du Palmarès',
+        item: `${origin}/archives/palmares`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: 'semaine 49 de 2026',
+        item: `${origin}/archives/palmares/2026-W49`,
+      },
+    ]);
+  });
+
+  it('sert une CollectionPage et un ItemList sur /regions et /archives/palmares', async () => {
+    for (const path of ['/regions', '/archives/palmares']) {
+      const response = await request(path);
+      const nodes = nodesOf(await response.text());
+      const collection = nodes.find((node) => node['@type'] === 'CollectionPage');
+      expect(collection, `${path} doit porter une CollectionPage`).toBeDefined();
+      const mainEntity = collection?.mainEntity as JsonLdNode | undefined;
+      expect(mainEntity?.['@type'], `${path} : ItemList attendu`).toBe('ItemList');
+    }
+  });
+
+  it('remplit l’ItemList depuis collectionItems', () => {
+    const head = buildSeoHead('/regions', {
+      origin,
+      collectionItems: [{ name: 'Bretagne', path: '/regions/53' }],
+    });
+    const collection = nodesOf(head).find((node) => node['@type'] === 'CollectionPage');
+    expect(collection?.['@id']).toBe(`${origin}/regions#collection`);
+    expect(collection?.url).toBe(`${origin}/regions`);
+
+    const list = collection?.mainEntity as JsonLdNode | undefined;
+    expect(list?.['@type']).toBe('ItemList');
+    expect(list?.['@id']).toBe(`${origin}/regions#list`);
+    expect(list?.numberOfItems).toBe(1);
+    expect(list?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Bretagne', url: `${origin}/regions/53` },
+    ]);
+  });
+
+  it('échappe un </script> dans le JSON-LD injecté', () => {
+    const head = buildSeoHead('/regions', {
+      origin,
+      page: {
+        path: '/regions',
+        title: 'Titre',
+        description: '</script><script>alert(1)</script>',
+        indexable: true,
+      },
+    });
+
+    expect(head.split('</script>').length - 1, 'Un seul </script> doit fermer le JSON-LD').toBe(1);
+    expect(head).toContain('\\u003c/script\\u003e');
+    const graph = jsonLdOf(head);
+    expect(graph['@context']).toBe('https://schema.org');
   });
 });

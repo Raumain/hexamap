@@ -3,6 +3,7 @@ import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { drawMonument, getMonumentsState } from '../services/monuments';
+import { secureRng } from '../services/rng';
 
 const errorSchema = t.Object(
   { code: t.String(), message: t.String() },
@@ -90,7 +91,7 @@ export const monumentRoutes = new Elysia({ name: 'routes.monuments', prefix: '/m
         return unauthorized;
       }
       try {
-        return await drawMonument(db, user.id);
+        return await drawMonument(db, user.id, secureRng);
       } catch (error) {
         const { status, body } = failure(error);
         set.status = status;

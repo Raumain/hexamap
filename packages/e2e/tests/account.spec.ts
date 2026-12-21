@@ -384,12 +384,12 @@ test.describe('Les comptes', () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.locator('a[href="/compte"]')).toHaveCount(0);
 
-    // …ni la vitrine d’un joueur. La route d’API `/players/:id` est publique,
-    // la page ne l’est pas : `players.$playerId.tsx` rend `<Navigate
-    // to="/login" />` tant que la session est anonyme, donc le lien du rail —
-    // réservé aux joueurs connectés — n’est jamais offert ici.
+    // …ni la vitrine d’un joueur. Depuis la phase C28, elle est publique et se
+    // rend sans session : l’URL reste `/players/…`, le pseudo s’affiche, et le
+    // lien du rail — réservé aux joueurs connectés — n’est jamais offert ici.
     await page.goto(`/players/${witness.userId}`, { waitUntil: 'domcontentloaded' });
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page).toHaveURL((url) => url.pathname === `/players/${witness.userId}`);
+    await expect(page.getByRole('heading', { level: 1, name: witness.pseudo })).toBeVisible();
     await expect(page.locator('a[href="/compte"]')).toHaveCount(0);
   });
 });

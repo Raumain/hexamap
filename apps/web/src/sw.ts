@@ -9,8 +9,8 @@ import { NetworkOnly, StaleWhileRevalidate } from 'workbox-strategies';
  *
  * `generateSW` produisait un worker aveugle : il ne savait pas recevoir une
  * poussée. `injectManifest` laisse Workbox injecter le manifeste de précache dans
- * ce fichier, et **les règles de cache du §4.10 de `.docs/01-architecture.md` sont
- * recopiées à l'identique**, pas réinventées :
+ * ce fichier, et **les règles de cache ci-dessous sont recopiées à
+ * l'identique**, pas réinventées :
  *
  * - cinq routes `NetworkOnly` sur `/api/`, une par méthode — une entrée Workbox ne
  *   s'applique qu'à une seule méthode, et `POST` porte toutes les mutations Eden ;

@@ -57,7 +57,7 @@ export function ChargesMeter({ charges, bonusCharges, cap, nextChargeAt }: Charg
 
   return (
     <div className="space-y-2">
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {CHARGES.title}
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

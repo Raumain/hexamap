@@ -63,7 +63,7 @@ export const QUETES_ROOM = {
   eyebrow: 'Le registre du jour',
   title: 'Les Quêtes',
   subtitle:
-    'Cinq missions quotidiennes à accomplir : chaque quête terminée verse sa récompense, et la série récompense la constance.',
+    'Vos missions quotidiennes à accomplir : chaque quête terminée verse sa récompense, et la série récompense la constance.',
   loadingSession: SESSION.loading,
   loading: 'Chargement des quêtes du jour…',
   retry: 'Réessayer',
@@ -109,11 +109,11 @@ export const QUETES_ROOM = {
     },
     CRAFT_CARDS: {
       label: (target: number) =>
-        target === 1 ? 'Fondre 1 fois' : `Fondre ${COUNT_FORMATTER.format(target)} fois`,
+        target === 1 ? 'Fusionner 1 fois' : `Fusionner ${COUNT_FORMATTER.format(target)} fois`,
       description: (target: number) => {
         const cards = COUNT_FORMATTER.format(target * 3);
         const crafted = COUNT_FORMATTER.format(target);
-        return `Fondez ${COUNT_FORMATTER.format(target)} fois (${cards} cartes fondues pour ${crafted} carte${target > 1 ? 's' : ''}).`;
+        return `Fusionnez ${COUNT_FORMATTER.format(target)} fois (${cards} cartes fusionnées pour ${crafted} carte${target > 1 ? 's' : ''}).`;
       },
     },
   } satisfies Record<

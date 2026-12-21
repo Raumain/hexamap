@@ -1,50 +1,18 @@
 import {
-  CRAFT_BONUS_RATIO,
   CRAFT_THRESHOLD,
-  EDITION_SCORE,
   MELT_DAILY_CAP_DEFAULT,
   MELT_SIZE,
-  nextCraftRarity,
-  RARITY,
   RARITY_LABELS,
   type Rarity,
 } from '@hexamap/shared';
 import { SESSION } from './session';
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
-const percentFormatter = new Intl.NumberFormat('fr-FR', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-});
-
-const FIRST_RARITY: Rarity = RARITY[0];
-
-/** La chaîne des paliers de `COMMUNE` jusqu'à ce que `CRAFT_TRANSITIONS` s'arrête. */
-const CRAFT_CHAIN: readonly Rarity[] = (() => {
-  const chain: Rarity[] = [FIRST_RARITY];
-  let next = nextCraftRarity(FIRST_RARITY);
-  while (next !== null) {
-    chain.push(next);
-    next = nextCraftRarity(next);
-  }
-  return chain;
-})();
-
-function lastOf(rarities: readonly Rarity[]): Rarity {
-  return rarities[rarities.length - 1] ?? FIRST_RARITY;
-}
-
-/** Le dernier palier produit par une fonte. */
-const CRAFT_CEILING: Rarity = lastOf(CRAFT_CHAIN);
-
-/** Le palier que la fonte ne produit jamais. */
-const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
 
 export const ATELIER = {
   eyebrow: "SALLE X · L'ATELIER",
   title: "L'Atelier",
-  subtitle:
-    'Trois exemplaires identiques fondent en une édition supérieure. Le barème paie le palier, la fonte paie ce qui a été détruit.',
+  subtitle: `${CRAFT_THRESHOLD} exemplaires identiques fusionnent en une édition supérieure. Le barème paie le palier, la fusion paie ce qui a été détruit.`,
   loadingSession: SESSION.loading,
   loading: 'Chargement des grappes…',
   errorTitle: 'Impossible de lire vos grappes.',
@@ -53,21 +21,10 @@ export const ATELIER = {
   previewLabel: 'Carte produite',
 } as const;
 
-export const ATELIER_RULE = {
-  title: 'La règle',
-  threshold: `${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même référence, même rareté — donnent une édition supérieure. Chaque fonte en consomme exactement ${CRAFT_THRESHOLD}.`,
-  ladder: CRAFT_CHAIN.map(
-    (rarity) => `${RARITY_LABELS[rarity]} ${numberFormatter.format(EDITION_SCORE[rarity])}`,
-  ).join(' → '),
-  bonus: `La carte produite vaut le barème de son palier plus ${percentFormatter.format(CRAFT_BONUS_RATIO)} de la moyenne des scores détruits.`,
-  ceiling: `${RARITY_LABELS[CRAFT_CEILING]} est le plafond : ${RARITY_LABELS[CRAFT_PROTECTED]} n’est jamais produit.`,
-  free: 'Seules les copies libres sont fondues : une carte en vente ou engagée dans un troc est écartée.',
-} as const;
-
 export type CraftStatus = 'READY' | 'NEAR' | 'BLOCKED';
 
 export const CRAFT_STATUS_LABELS: Record<CraftStatus, string> = {
-  READY: 'Prête à fondre',
+  READY: 'Prête à fusionner',
   NEAR: 'Incomplète',
   BLOCKED: 'Retenue',
 };
@@ -80,7 +37,7 @@ export interface CraftHoldCounts {
 
 /** Ce qui retient une copie, la salle qui le tient, et le lien pour y aller. */
 export const CRAFT_HOLDS = {
-  listed: { label: 'en vente', room: 'Mes Offres', to: '/market/mine' },
+  listed: { label: 'en vente', room: 'Le Comptoir', to: '/market', search: { tab: 'mine' } },
   traded: { label: 'dans un troc', room: 'Les Amis', to: '/friends' },
   tabled: { label: 'dans un tableau', room: 'La Planche', to: '/tableau' },
 } as const;
@@ -88,8 +45,8 @@ export const CRAFT_HOLDS = {
 export type CraftHoldKey = keyof typeof CRAFT_HOLDS;
 
 /**
- * Les seules copies qui retiennent réellement la fonte. Une copie posée dans un
- * tableau est consommable : la fonte l'élève, elle ne l'écarte pas.
+ * Les seules copies qui retiennent réellement la fusion. Une copie posée dans un
+ * tableau est consommable : la fusion l'élève, elle ne l'écarte pas.
  */
 export const CRAFT_HOLD_KEYS: readonly CraftHoldKey[] = ['listed', 'traded'];
 
@@ -108,16 +65,16 @@ export function blockedReasonLabel(blocked: CraftHoldCounts, missing: number): s
   const required = `Il faut ${CRAFT_THRESHOLD} copies libres.`;
   const gap = missing > 0 ? ` ${missingLabel(missing)}` : '';
   return held.length > 0
-    ? `Aucune fonte possible : ${held}. ${required}${gap}`
-    : `Aucune fonte possible. ${required}${gap}`;
+    ? `Aucune fusion possible : ${held}. ${required}${gap}`
+    : `Aucune fusion possible. ${required}${gap}`;
 }
 
-/** Une copie posée dans un tableau ne bloque pas la fonte : elle en sort élevée. */
+/** Une copie posée dans un tableau ne bloque pas la fusion : elle en sort élevée. */
 export function elevatedLabel(tabled: number): string {
   if (tabled === 1) {
-    return 'Une copie posée dans un tableau sera élevée par la fonte.';
+    return 'Une copie posée dans un tableau sera élevée par la fusion.';
   }
-  return `${tabled} copies posées dans un tableau seront élevées par la fonte.`;
+  return `${tabled} copies posées dans un tableau seront élevées par la fusion.`;
 }
 
 export interface CraftedTableauUpdate {
@@ -137,7 +94,7 @@ function isCraftedTableauUpdate(value: unknown): value is CraftedTableauUpdate {
 }
 
 /**
- * Lit le champ `tableaux` du résultat de fonte sans dépendre de la version du
+ * Lit le champ `tableaux` du résultat de fusion sans dépendre de la version du
  * contrat : si le serveur ne le rend pas encore, la garde rend un tableau vide.
  */
 export function readCraftedTableaux(result: unknown): readonly CraftedTableauUpdate[] {
@@ -161,18 +118,18 @@ export function tableauxUpdateMessage(updates: readonly CraftedTableauUpdate[]):
 }
 
 export const ATELIER_ACTIONS = {
-  craft: 'Fondre',
+  craft: 'Fusionner',
   confirm: 'Confirmer',
   cancel: 'Annuler',
-  crafting: 'Fonte en cours…',
+  crafting: 'Fusion en cours…',
 } as const;
 
 export function craftActionLabel(nom: string): string {
-  return `Fondre ${CRAFT_THRESHOLD} exemplaires de ${nom}`;
+  return `Fusionner ${CRAFT_THRESHOLD} exemplaires de ${nom}`;
 }
 
 export function confirmActionLabel(nom: string, targetLabel: string): string {
-  return `Confirmer la fonte de ${nom} en ${targetLabel}`;
+  return `Confirmer la fusion de ${nom} en ${targetLabel}`;
 }
 
 export function craftSuccessMessage(crafted: {
@@ -181,13 +138,13 @@ export function craftSuccessMessage(crafted: {
   readonly score: number;
   readonly bonus: number;
 }): string {
-  return `Fusion réussie : une carte ${RARITY_LABELS[crafted.rarity]} de ${crafted.nom}, ${numberFormatter.format(crafted.score)} pts dont ${numberFormatter.format(crafted.bonus)} de fonte.`;
+  return `Fusion réussie : une carte ${RARITY_LABELS[crafted.rarity]} de ${crafted.nom}, ${numberFormatter.format(crafted.score)} pts dont ${numberFormatter.format(crafted.bonus)} de fusion.`;
 }
 
 export const ATELIER_EMPTY = {
-  title: 'Aucune grappe à fondre.',
+  title: 'Aucune grappe à fusionner.',
   description: 'Aucune de vos cartes n’a de jumeau.',
-  hint: 'Un second exemplaire suffit à faire apparaître la grappe, avec ce qu’il manque pour la fondre.',
+  hint: 'Un second exemplaire suffit à faire apparaître la grappe, avec ce qu’il manque pour la fusionner.',
   action: 'Ouvrir Le Cadastre',
 } as const;
 
@@ -195,7 +152,7 @@ export const ATELIER_EMPTY = {
 
 export const ATELIER_MELT = {
   title: 'Fondre les doublons',
-  rule: `${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque référence — se fondent en une charge bonus.`,
+  rule: `${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque référence — se fondent en une charge bonus, dans la limite de ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
   exclusions:
     'Sont ignorées : les cartes verrouillées, posées dans un tableau, en vente, en troc ou aux enchères. Le premier exemplaire libre de chaque référence est protégé.',
   loading: 'Chargement de la fonte des doublons…',
@@ -204,8 +161,7 @@ export const ATELIER_MELT = {
   disabledTitle: 'La fonte des doublons est désactivée.',
   disabledDescription: 'Cette opération n’est pas ouverte pour le moment. Revenez plus tard.',
   capReached: 'Limite du jour atteinte : revenez demain.',
-  confirmNote:
-    'Les 10 exemplaires éligibles les plus anciens seront détruits. Cette action est irréversible.',
+  confirmNote: `Les ${MELT_SIZE} exemplaires éligibles les plus anciens seront détruits. Cette action est irréversible.`,
   confirm: 'Confirmer',
   cancel: 'Annuler',
   melting: 'Fonte en cours…',
@@ -260,6 +216,9 @@ const MELT_ERRORS = {
 } as const;
 
 export function meltErrorText(code: string | null, fallback: string): string {
+  // Le message du serveur porte les chiffres réels (seuil et plafond lus en base) :
+  // il prime sur les libellés statiques, qui ne servent qu'en l'absence de message.
+  if (fallback.trim().length > 0) return fallback;
   if (code !== null && code in MELT_ERRORS) {
     return MELT_ERRORS[code as keyof typeof MELT_ERRORS];
   }

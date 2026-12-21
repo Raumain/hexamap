@@ -1,19 +1,18 @@
-import { palmaresArchivePath, sitemapPaths } from '@hexamap/shared';
+import { communePagePath, palmaresArchivePath, sitemapPaths } from '@hexamap/shared';
 import { Elysia } from 'elysia';
 import { db } from '../db';
 import { env } from '../env';
-import { listGeoIndex } from '../services/geo';
+import { listCommunePageCodes, listGeoIndex } from '../services/geo';
 import { loadArchiveWeeks } from '../services/palmares-archive';
 
 /**
- * `robots.txt` et `sitemap.xml` sont deux **routes**, pas deux fichiers de
- * `WEB_DIST_DIR`. Un fichier statique serait faux dès la première nouvelle
- * vitrine, et le build l'écraserait : `static.ts` refuse d'ailleurs toute
- * extension hors de sa liste blanche, où `xml` ne figure pas.
+ * `robots.txt`, `sitemap.xml`, `sitemap-index.xml` et les partitions sont des
+ * **routes**, pas des fichiers de `WEB_DIST_DIR`. Un fichier statique serait
+ * faux dès la première nouvelle vitrine ou commune, et le build l'écraserait :
+ * `static.ts` refuse d'ailleurs toute extension hors de sa liste blanche, où
+ * `xml` ne figure pas.
  *
- * Aucune URL absolue n'est écrite en dur : l'origine vient de `PUBLIC_ORIGIN`
- * (I-005, `.docs/01-architecture.md` §2.9 pour ce qu'une vitrine ne montre
- * jamais).
+ * Aucune URL absolue n'est écrite en dur : l'origine vient de `PUBLIC_ORIGIN`.
  */
 
 /**
@@ -23,11 +22,17 @@ import { loadArchiveWeeks } from '../services/palmares-archive';
  */
 
 /**
- * Borne du sitemap. Un sitemap de protocole accepte 50 000 URL par fichier ;
- * la borne basse garde la réponse légère et rend le tri déterministe. Au-delà,
- * il faudra un index de sitemaps — hors périmètre de cette phase.
+ * Limites du protocole sitemaps : 50 000 URL par fichier. Les vitrines et les
+ * communes sont en plus découpées par lots plus petits pour que chaque réponse
+ * reste légère et qu'aucune borne ne tronque le plan en silence. L'index
+ * (`/sitemap-index.xml`) énumère toutes les partitions ; `/sitemap.xml` reste
+ * l'alias historique, plafonné à la limite du protocole.
  */
-const PUBLIC_SHOWCASES_LIMIT = 5000;
+const MAX_URLS_PER_SITEMAP = 50_000;
+const PUBLIC_SHOWCASES_PARTITION_SIZE = 5_000;
+const COMMUNES_PARTITION_SIZE = 5_000;
+
+const SITEMAP_PARTITION_PREFIX = '/sitemaps/';
 
 const CACHE_CONTROL = 'public, max-age=3600';
 
@@ -35,8 +40,8 @@ const CACHE_CONTROL = 'public, max-age=3600';
  * Les salles derrière session ne sont **pas** listées en `Disallow` : un moteur
  * qui ne peut pas lire une page ne peut pas non plus lire son `noindex`, et la
  * page resterait indexable par ses liens entrants. Le refus d'indexation est
- * donc porté par la balise `robots` des routes (`.docs/sessions/seo-fond`),
- * pas par ce fichier. Seules les ressources qui ne sont pas des pages sont
+ * donc porté par la balise `robots` des routes, pas par ce fichier. Seules les
+ * ressources qui ne sont pas des pages sont
  * écartées ici.
  *
  * `/api/` reste **explorable** : Googlebot doit pouvoir lire les réponses JSON
@@ -52,6 +57,7 @@ function robotsTxt(origin: string): string {
     'Disallow: /blasons/',
     '',
     `Sitemap: ${origin}/sitemap.xml`,
+    `Sitemap: ${origin}/sitemap-index.xml`,
     '',
   ].join('\n');
 }
@@ -102,23 +108,17 @@ interface SitemapEntry {
  *
  * Le `exists` se résout en sonde d'index, pas en parcours complet : mesuré sur
  * 400 000 cartes, le plan rend `Index Only Scan using user_cards_owner_idx` avec
- * `Index Cond: (user_id = u.id)` (`user_id, category`, `.docs/02-database.md`
- * §4.2). PostgreSQL ne peut pas en faire un nœud de semi-jointure ici, le
- * prédicat vivant dans un `OR` : il en fait un `SubPlan` corrélé, ce qui est
+ * `Index Cond: (user_id = u.id)`. PostgreSQL ne peut pas en faire un nœud de
+ * semi-jointure ici, le prédicat vivant dans un `OR` : il en fait un `SubPlan`
+ * corrélé, ce qui est
  * exactement la sonde voulue — une lecture d'index par candidat, jamais un
  * balayage de `user_cards`.
  */
-async function loadPublicShowcases(origin: string): Promise<SitemapEntry[]> {
-  const rows = await db
+function publishedShowcases() {
+  return db
     .selectFrom('user')
     .leftJoin('user_profiles', 'user_profiles.user_id', 'user.id')
-    .select(['user.id as id', 'user_profiles.updated_at as updated_at'])
-    // `is not false` couvre les deux états publics — `true` et `null` — en une
-    // seule expression, et n'exclut que le refus explicite.
     .where('user_profiles.profile_public', 'is not', false)
-    // « A du contenu » : une carte, ou une bio qui n'est pas que des espaces.
-    // `btrim` est indispensable — une bio de trois espaces n'affiche rien et ne
-    // doit donc pas suffire à annoncer une page.
     .where((eb) =>
       eb.or([
         eb.exists(
@@ -132,20 +132,124 @@ async function loadPublicShowcases(origin: string): Promise<SitemapEntry[]> {
           eb(eb.fn('btrim', [eb.ref('user_profiles.bio')]), '!=', ''),
         ]),
       ]),
-    )
+    );
+}
+
+/**
+ * Le compte des vitrines publiques est mémorisé brièvement côté processus :
+ * `/sitemap-index.xml` et chaque partition `showcases-*` l'interrogent, et un
+ * `COUNT` avec `EXISTS` corrélé coûte cher à chaque requête. Un écart de
+ * quelques dizaines de secondes sur la naissance d'une partition est sans
+ * conséquence — le plan reste valide et se complète au rafraîchissement suivant.
+ */
+const PUBLIC_SHOWCASE_COUNT_TTL_MS = 30_000;
+
+let publicShowcaseCountCache: { value: number; expiresAt: number } | null = null;
+
+async function countPublicShowcases(): Promise<number> {
+  const cached = publicShowcaseCountCache;
+  if (cached !== null && Date.now() < cached.expiresAt) {
+    return cached.value;
+  }
+  const row = await publishedShowcases()
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .executeTakeFirstOrThrow();
+  const count = Number(row.count);
+  publicShowcaseCountCache = {
+    value: count,
+    expiresAt: Date.now() + PUBLIC_SHOWCASE_COUNT_TTL_MS,
+  };
+  return count;
+}
+
+async function loadPublicShowcases(
+  origin: string,
+  offset: number,
+  limit: number,
+): Promise<SitemapEntry[]> {
+  const rows = await publishedShowcases()
+    .select(['user.id as id', 'user_profiles.updated_at as updated_at'])
     // Les vitrines réglées récemment d'abord, puis l'identifiant : le tri est
     // total, donc la borne garde toujours le même sous-ensemble. Un compte sans
     // ligne de réglages n'a pas de date — il vient en tête du tri descendant, ce
     // qui est stable et suffisant.
     .orderBy('user_profiles.updated_at', 'desc')
     .orderBy('user.id', 'asc')
-    .limit(PUBLIC_SHOWCASES_LIMIT)
+    .offset(offset)
+    .limit(limit)
     .execute();
 
   return rows.map((row) => ({
     loc: `${origin}/players/${row.id}`,
     lastmod: row.updated_at ? dateOnly(row.updated_at) : null,
   }));
+}
+
+function fixedEntries(origin: string): SitemapEntry[] {
+  return sitemapPaths().map((path) => ({ loc: `${origin}${path}`, lastmod: null }));
+}
+
+/**
+ * Les pages géographiques : 18 régions et 101 départements. `lastmod` est omis
+ * — `ref_*` ne porte aucun horodatage, et on n'invente pas une date.
+ */
+async function geoEntries(origin: string): Promise<SitemapEntry[]> {
+  try {
+    const { regions, departements } = await listGeoIndex();
+    return [
+      ...regions.map((row) => ({ loc: `${origin}/regions/${row.code}`, lastmod: null })),
+      ...departements.map((row) => ({
+        loc: `${origin}/departements/${row.code}`,
+        lastmod: null,
+      })),
+    ];
+  } catch (error) {
+    console.warn('[seo] sitemap sans les pages géographiques', error);
+    return [];
+  }
+}
+
+/** Les fiches communes de l'échantillon : `lastmod` omis, aucune date en base. */
+async function communeCodes(): Promise<string[]> {
+  try {
+    return await listCommunePageCodes();
+  } catch (error) {
+    console.warn('[seo] sitemap sans les pages communes', error);
+    return [];
+  }
+}
+
+function communeEntries(origin: string, codes: readonly string[]): SitemapEntry[] {
+  return codes.map((code) => ({
+    loc: `${origin}${communePagePath(code)}`,
+    lastmod: null,
+  }));
+}
+
+/** Les archives du Palmarès : une URL par semaine **réglée**, jamais la semaine en cours. */
+async function archiveEntries(origin: string): Promise<SitemapEntry[]> {
+  try {
+    return (await loadArchiveWeeks()).map((week) => ({
+      loc: `${origin}${palmaresArchivePath(week.label)}`,
+      lastmod: dateOnly(week.settledAt),
+    }));
+  } catch (error) {
+    console.warn('[seo] sitemap sans les archives du Palmarès', error);
+    return [];
+  }
+}
+
+async function showcaseEntries(
+  origin: string,
+  offset: number,
+  limit: number,
+): Promise<SitemapEntry[]> {
+  try {
+    return await loadPublicShowcases(origin, offset, limit);
+  } catch (error) {
+    console.warn('[seo] sitemap sans les vitrines publiques', error);
+    return [];
+  }
 }
 
 function renderSitemap(entries: SitemapEntry[]): string {
@@ -163,6 +267,141 @@ function renderSitemap(entries: SitemapEntry[]): string {
   ].join('\n');
 }
 
+function renderSitemapIndex(children: Array<{ loc: string; lastmod: string }>): string {
+  const entries = children.map(
+    (child) =>
+      `  <sitemap><loc>${escapeXml(child.loc)}</loc><lastmod>${child.lastmod}</lastmod></sitemap>`,
+  );
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...entries,
+    '</sitemapindex>',
+    '',
+  ].join('\n');
+}
+
+function partitionCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(total / size));
+}
+
+/**
+ * Les enfants de l'index : pages fixes et géo, communes (lots de 5 000),
+ * archives, vitrines (lots de 5 000). Le `lastmod` d'un sitemap enfant est la
+ * date de génération du fichier en UTC ; les dates réelles restent portées par
+ * les entrées qui en ont une (archives, vitrines).
+ */
+async function sitemapIndexChildren(
+  origin: string,
+): Promise<Array<{ loc: string; lastmod: string }>> {
+  const today = dateOnly(new Date());
+  const codes = await communeCodes();
+  let showcaseCount = 0;
+  try {
+    showcaseCount = await countPublicShowcases();
+  } catch (error) {
+    console.warn('[seo] index des sitemaps sans le compte des vitrines', error);
+  }
+
+  const children: Array<{ loc: string; lastmod: string }> = [
+    { loc: `${origin}${SITEMAP_PARTITION_PREFIX}pages.xml`, lastmod: today },
+  ];
+  for (let page = 1; page <= partitionCount(codes.length, COMMUNES_PARTITION_SIZE); page += 1) {
+    children.push({
+      loc: `${origin}${SITEMAP_PARTITION_PREFIX}communes-${page}.xml`,
+      lastmod: today,
+    });
+  }
+  children.push({ loc: `${origin}${SITEMAP_PARTITION_PREFIX}archives.xml`, lastmod: today });
+  for (
+    let page = 1;
+    page <= partitionCount(showcaseCount, PUBLIC_SHOWCASES_PARTITION_SIZE);
+    page += 1
+  ) {
+    children.push({
+      loc: `${origin}${SITEMAP_PARTITION_PREFIX}showcases-${page}.xml`,
+      lastmod: today,
+    });
+  }
+  return children;
+}
+
+/**
+ * `/sitemap.xml` : l'alias historique, un seul `<urlset>` complet tant qu'il
+ * tient sous la limite du protocole. Au-delà, l'index et ses partitions sont
+ * la source complète ; l'alias ne dépasse jamais 50 000 URL. Si les URL hors
+ * vitrines atteignaient un jour cette borne, la troncature est journalisée
+ * plutôt que silencieuse.
+ */
+async function legacySitemap(origin: string): Promise<string> {
+  const codes = await communeCodes();
+  const base = [
+    ...fixedEntries(origin),
+    ...(await geoEntries(origin)),
+    ...communeEntries(origin, codes),
+    ...(await archiveEntries(origin)),
+  ];
+  const boundedBase = base.slice(0, MAX_URLS_PER_SITEMAP);
+  if (base.length > MAX_URLS_PER_SITEMAP) {
+    console.warn(
+      `[seo] /sitemap.xml tronqué à ${MAX_URLS_PER_SITEMAP} URL : ` +
+        `${base.length} URL hors vitrines dépassent la limite ; ` +
+        '/sitemap-index.xml porte le plan complet',
+    );
+  }
+  const remaining = MAX_URLS_PER_SITEMAP - boundedBase.length;
+  const showcases = remaining > 0 ? await showcaseEntries(origin, 0, remaining) : [];
+  return renderSitemap([...boundedBase, ...showcases]);
+}
+
+type PartitionResult = { kind: 'found'; entries: SitemapEntry[] } | { kind: 'not-found' };
+
+async function partitionEntries(origin: string, file: string): Promise<PartitionResult> {
+  if (file === 'pages.xml') {
+    return {
+      kind: 'found',
+      entries: [...fixedEntries(origin), ...(await geoEntries(origin))],
+    };
+  }
+  if (file === 'archives.xml') {
+    return { kind: 'found', entries: await archiveEntries(origin) };
+  }
+
+  const communes = /^communes-([1-9]\d*)\.xml$/.exec(file);
+  if (communes !== null) {
+    const page = Number(communes[1]);
+    const codes = await communeCodes();
+    if (page > partitionCount(codes.length, COMMUNES_PARTITION_SIZE)) {
+      return { kind: 'not-found' };
+    }
+    const start = (page - 1) * COMMUNES_PARTITION_SIZE;
+    return {
+      kind: 'found',
+      entries: communeEntries(origin, codes.slice(start, start + COMMUNES_PARTITION_SIZE)),
+    };
+  }
+
+  const showcases = /^showcases-([1-9]\d*)\.xml$/.exec(file);
+  if (showcases !== null) {
+    const page = Number(showcases[1]);
+    let total = 0;
+    try {
+      total = await countPublicShowcases();
+    } catch (error) {
+      console.warn('[seo] partition des vitrines indisponible', error);
+    }
+    const pages = partitionCount(total, PUBLIC_SHOWCASES_PARTITION_SIZE);
+    if (page > pages) return { kind: 'not-found' };
+    const offset = (page - 1) * PUBLIC_SHOWCASES_PARTITION_SIZE;
+    return {
+      kind: 'found',
+      entries: await showcaseEntries(origin, offset, PUBLIC_SHOWCASES_PARTITION_SIZE),
+    };
+  }
+
+  return { kind: 'not-found' };
+}
+
 export const seoRoutes = (origin: string = env.PUBLIC_ORIGIN) =>
   new Elysia({ name: 'routes.seo' })
     .get('/robots.txt', ({ set }) => {
@@ -171,51 +410,24 @@ export const seoRoutes = (origin: string = env.PUBLIC_ORIGIN) =>
       return robotsTxt(origin);
     })
     .get('/sitemap.xml', async ({ set }) => {
-      const fixed: SitemapEntry[] = sitemapPaths().map((path) => ({
-        loc: `${origin}${path}`,
-        lastmod: null,
-      }));
-
       // Une panne de lecture ne casse pas la route : un sitemap réduit aux pages
-      // fixes reste valide, et un moteur préfère un plan partiel à un `500`. Une
-      // vitrine manquante sera retrouvée au passage suivant — la réponse est
-      // mise en cache une heure, pas un an.
-      let showcases: SitemapEntry[] = [];
-      try {
-        showcases = await loadPublicShowcases(origin);
-      } catch (error) {
-        console.warn('[seo] sitemap réduit aux pages fixes', error);
-      }
-
-      // Les archives du Palmarès : une URL par semaine **réglée**, jamais la
-      // semaine en cours — elle n'a pas de gagnant, donc pas de page.
-      let archives: SitemapEntry[] = [];
-      try {
-        archives = (await loadArchiveWeeks()).map((week) => ({
-          loc: `${origin}${palmaresArchivePath(week.label)}`,
-          lastmod: dateOnly(week.settledAt),
-        }));
-      } catch (error) {
-        console.warn('[seo] sitemap sans les archives du Palmarès', error);
-      }
-
-      // Les pages géographiques : 18 régions et 101 départements. `lastmod` est
-      // omis — `ref_*` ne porte aucun horodatage, et on n'invente pas une date.
-      let geo: SitemapEntry[] = [];
-      try {
-        const { regions, departements } = await listGeoIndex();
-        geo = [
-          ...regions.map((row) => ({ loc: `${origin}/regions/${row.code}`, lastmod: null })),
-          ...departements.map((row) => ({
-            loc: `${origin}/departements/${row.code}`,
-            lastmod: null,
-          })),
-        ];
-      } catch (error) {
-        console.warn('[seo] sitemap sans les pages géographiques', error);
-      }
-
+      // fixes reste valide, et un moteur préfère un plan partiel à un `500`.
       set.headers['Content-Type'] = 'application/xml; charset=utf-8';
       set.headers['Cache-Control'] = CACHE_CONTROL;
-      return renderSitemap([...fixed, ...geo, ...archives, ...showcases]);
+      return legacySitemap(origin);
+    })
+    .get('/sitemap-index.xml', async ({ set }) => {
+      set.headers['Content-Type'] = 'application/xml; charset=utf-8';
+      set.headers['Cache-Control'] = CACHE_CONTROL;
+      return renderSitemapIndex(await sitemapIndexChildren(origin));
+    })
+    .get('/sitemaps/:file', async ({ params, set }) => {
+      const result = await partitionEntries(origin, params.file);
+      if (result.kind === 'not-found') {
+        set.status = 404;
+        return { code: 'ROUTE_NOT_FOUND', message: 'Ressource introuvable.' };
+      }
+      set.headers['Content-Type'] = 'application/xml; charset=utf-8';
+      set.headers['Cache-Control'] = CACHE_CONTROL;
+      return renderSitemap(result.entries);
     });

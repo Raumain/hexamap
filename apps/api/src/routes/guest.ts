@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import {
   claimGuest,
@@ -157,6 +158,9 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
         const result = await db
           .transaction()
           .execute((trx) => claimGuest(trx, verified.guestUserId, user.id));
+        // Invalidation après le commit : une résolution concurrente ne peut plus
+        // relire l'ancien propriétaire et recacher sa page partagée.
+        if (result.claimed) invalidatePlayerSeoCache();
         set.headers['set-cookie'] = clearGuestClaimCookieHeader();
         return result;
       } catch (error) {

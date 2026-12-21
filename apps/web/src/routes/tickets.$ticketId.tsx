@@ -1,18 +1,21 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useRef, useState } from 'react';
+import { AideDistances } from '../components/aide-distances';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { RevealedCell } from '../components/revealed-cell';
 import { RevealedCellModal } from '../components/revealed-cell-modal';
 import { ScratchCell } from '../components/scratch-cell';
+import { SoundToggle } from '../components/sound-toggle';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { Sheet } from '../components/ui/sheet';
-import { COLLECTION } from '../content/collection';
 import {
+  bilanPepiteLabel,
   CATEGORY_LABELS,
   lockedCellLabel,
+  missedTreasureCellLabel,
   PANEL_CONTENT,
   revealAnnouncement,
   STATUS_LABELS,
@@ -20,10 +23,10 @@ import {
   TICKET,
 } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
-import { readStoredFlag, SOUND_PREFERENCE_KEY, writeStoredFlag } from '../lib/preferences';
 import { playRevealFeedback } from '../lib/reveal-feedback';
-import { setScratchAudioEnabled } from '../lib/scratch-audio';
+import { type CellResetSignals, incrementCellResetSignal } from '../lib/scratch-cell-state';
 import { useSessionState } from '../lib/session';
+import { useSoundPreference } from '../lib/sound-preference';
 import {
   collectionStatsQueryKey,
   createTicket,
@@ -51,30 +54,13 @@ function TicketPage() {
   const ticketQuery = useQuery(currentTicketQueryOptions);
   const firedCells = useRef(new Set<number>());
   const gridRef = useRef<HTMLFieldSetElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<TicketCell | null>(null);
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
+  const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const closeCell = useCallback(() => setOpenCell(null), []);
-  const [sound, setSound] = useState(() => readStoredFlag(SOUND_PREFERENCE_KEY, false));
+  const { enabled: sound, setEnabled: setSound } = useSoundPreference();
   const celebrationOpen = celebration !== null;
-
-  // Le commutateur du son n'a qu'un propriétaire : cette route. Une case qui se
-  // démonte ne doit jamais l'éteindre pour tout le ticket. C'est aussi le seul
-  // endroit qui réconcilie la préférence stockée avec le graphe audio.
-  useEffect(() => {
-    setScratchAudioEnabled(sound);
-    writeStoredFlag(SOUND_PREFERENCE_KEY, sound);
-    return () => setScratchAudioEnabled(false);
-  }, [sound]);
-
-  useEffect(() => {
-    if (!celebrationOpen) return;
-    closeButtonRef.current?.focus();
-    return () => {
-      gridRef.current?.focus();
-    };
-  }, [celebrationOpen]);
 
   const mutation = useMutation({
     mutationFn: (variables: { ticketId: string; cellIndex: number }) =>
@@ -96,6 +82,7 @@ function TicketPage() {
     },
     onError: (_error, variables) => {
       firedCells.current.delete(variables.cellIndex);
+      setResetSignals((previous) => incrementCellResetSignal(previous, variables.cellIndex));
     },
   });
 
@@ -162,13 +149,20 @@ function TicketPage() {
   const treasure = ticket.cells.find((cell) => cell.revealed && cell.kind === 'TREASURE');
   const treasureCard = cartePepite(treasure);
   const celebratedCard = cartePepite(celebration);
+  const bilanPepite =
+    ticket.status === 'EXHAUSTED'
+      ? bilanPepiteLabel(ticket.treasureFound, ticket.treasureIndex)
+      : null;
+  const missedTreasureIndex =
+    ticket.status === 'EXHAUSTED' && !ticket.treasureFound ? ticket.treasureIndex : null;
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-4 sm:space-y-6">
       <EnteteReleve sousTitre={TICKET.subtitle} />
 
       <PanneauSolde
         visible={ticket.status === 'EXHAUSTED'}
+        bilan={bilanPepite}
         error={createMutation.error}
         isPending={createMutation.isPending}
         onCreate={() => createMutation.mutate()}
@@ -180,18 +174,17 @@ function TicketPage() {
 
       <div className="mx-auto w-full max-w-2xl rounded-sheet border border-veil bg-cabinet-raised p-4 shadow-lifted md:p-6">
         <div className="vellum rounded-sheet p-4 md:p-5">
-          <EnteteGrille
-            status={ticket.status}
-            son={sound}
-            onBasculerSon={() => setSound((value) => !value)}
-          />
+          <EnteteGrille status={ticket.status} son={sound} onBasculerSon={() => setSound(!sound)} />
+          <AideDistances />
           <GrilleGratte
             gridRef={gridRef}
             cells={ticket.cells}
             grattable={isScratchable}
+            treasureIndex={missedTreasureIndex}
             son={sound}
             enAttente={mutation.isPending}
             indexEnAttente={mutation.variables?.cellIndex}
+            resetSignals={resetSignals}
             onReveal={handleReveal}
             onOpen={setOpenCell}
           />
@@ -213,7 +206,7 @@ function TicketPage() {
       <CelebrationPepite
         card={celebratedCard}
         onClose={() => setCelebration(null)}
-        closeButtonRef={closeButtonRef}
+        fallbackFocusRef={gridRef}
       />
 
       {openCell ? <RevealedCellModal cell={openCell} onClose={closeCell} /> : null}
@@ -330,7 +323,7 @@ function BordereauNonCourant({ ticketId }: { ticketId: string }) {
       <Link
         to="/tickets/$ticketId"
         params={{ ticketId }}
-        className="inline-flex items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+        className="inline-flex items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
       >
         {TICKET.goToCurrent}
       </Link>
@@ -340,11 +333,13 @@ function BordereauNonCourant({ ticketId }: { ticketId: string }) {
 
 function PanneauSolde({
   visible,
+  bilan,
   error,
   isPending,
   onCreate,
 }: {
   visible: boolean;
+  bilan: string | null;
   error: Error | null;
   isPending: boolean;
   onCreate: () => void;
@@ -352,8 +347,9 @@ function PanneauSolde({
   if (!visible) return null;
   return (
     <div className="vellum mx-auto w-full max-w-2xl rounded-sheet p-6">
-      <h2 className="font-display text-2xl text-ink">Ce bordereau est soldé.</h2>
+      <h2 className="font-display text-2xl text-ink">{TICKET.exhaustedTitle}</h2>
       <p className="mt-2 text-sm text-ink-soft">{TICKET.exhaustedDescription}</p>
+      {bilan ? <p className="mt-3 text-sm font-medium text-ink">{bilan}</p> : null}
       <FormError message={messageErreur(error)} />
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <Button
@@ -363,19 +359,6 @@ function PanneauSolde({
         >
           {TICKET.newTicket}
         </Button>
-        <Link
-          to="/collection"
-          className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-        >
-          {COLLECTION.title}
-        </Link>
-        <Link
-          to="/atlas"
-          search={{}}
-          className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-        >
-          {TICKET.atlasLink}
-        </Link>
       </div>
     </div>
   );
@@ -383,8 +366,8 @@ function PanneauSolde({
 
 function IndicateurCoups({ remaining, label }: { remaining: number; label: string }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl items-center justify-end gap-3">
-      <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
+    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mx-auto flex w-full max-w-2xl items-center justify-end gap-3 rounded-[2px] bg-cabinet/95 py-1.5 backdrop-blur-sm md:static md:bg-transparent md:py-0 md:backdrop-blur-none">
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
       <span aria-hidden="true" className="flex items-center gap-2">
         {[0, 1, 2, 3].map((pin) => (
           <span
@@ -411,42 +394,19 @@ function EnteteGrille({
 }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-faint">
         Grille topographique
       </p>
       <div className="flex items-center gap-2">
         <StatusBadge status={status} />
-        <BoutonSon son={son} onBasculer={onBasculerSon} />
+        <SoundToggle
+          enabled={son}
+          onToggle={onBasculerSon}
+          labelOn={TICKET.soundOn}
+          labelOff={TICKET.soundOff}
+        />
       </div>
     </div>
-  );
-}
-
-function BoutonSon({ son, onBasculer }: { son: boolean; onBasculer: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={son}
-      aria-label={son ? TICKET.soundOff : TICKET.soundOn}
-      onClick={onBasculer}
-      className={[
-        'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
-        son ? 'border-brass text-brass' : 'border-brass/35 text-ink-faint hover:border-brass/70',
-      ].join(' ')}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        aria-hidden="true"
-        className="h-4 w-4"
-      >
-        <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" />
-        {son ? <path d="M15.5 9.2a3.6 3.6 0 0 1 0 5.6" /> : <path d="M18 6 6 18" />}
-      </svg>
-    </button>
   );
 }
 
@@ -454,18 +414,22 @@ function GrilleGratte({
   gridRef,
   cells,
   grattable,
+  treasureIndex,
   son,
   enAttente,
   indexEnAttente,
+  resetSignals,
   onReveal,
   onOpen,
 }: {
   gridRef: RefObject<HTMLFieldSetElement | null>;
   cells: readonly TicketCell[];
   grattable: boolean;
+  treasureIndex: number | null;
   son: boolean;
   enAttente: boolean;
   indexEnAttente: number | undefined;
+  resetSignals: CellResetSignals;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -481,9 +445,11 @@ function GrilleGratte({
           key={cell.index}
           cell={cell}
           grattable={grattable}
+          treasureIndex={treasureIndex}
           son={son}
           enAttente={enAttente}
           indexEnAttente={indexEnAttente}
+          resetSignal={resetSignals[cell.index] ?? 0}
           onReveal={onReveal}
           onOpen={onOpen}
         />
@@ -495,17 +461,21 @@ function GrilleGratte({
 function CelluleGrille({
   cell,
   grattable,
+  treasureIndex,
   son,
   enAttente,
   indexEnAttente,
+  resetSignal,
   onReveal,
   onOpen,
 }: {
   cell: TicketCell;
   grattable: boolean;
+  treasureIndex: number | null;
   son: boolean;
   enAttente: boolean;
   indexEnAttente: number | undefined;
+  resetSignal: number;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -518,9 +488,13 @@ function CelluleGrille({
         index={cell.index}
         sound={son}
         pending={enAttente && indexEnAttente === cell.index}
+        resetSignal={resetSignal}
         onReveal={onReveal}
       />
     );
+  }
+  if (treasureIndex !== null && cell.index === treasureIndex) {
+    return <MissedTreasureCell index={cell.index} />;
   }
   return <LockedCell index={cell.index} />;
 }
@@ -528,7 +502,7 @@ function CelluleGrille({
 function NoteRenovation({ enCours }: { enCours: boolean }) {
   if (!enCours) return null;
   return (
-    <p className="mt-4 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass/80">
+    <p className="mt-4 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-brass/80">
       {TICKET.renovationPending}
     </p>
   );
@@ -537,18 +511,18 @@ function NoteRenovation({ enCours }: { enCours: boolean }) {
 function LiensPepite({ card, masque }: { card: CartePepite; masque: boolean }) {
   if (!card || masque) return null;
   return (
-    <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.2em] text-brass">
+    <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs uppercase tracking-[0.2em] text-brass">
       <span>{TICKET.treasureFound}</span>
       <Link
         to="/collection"
-        className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+        className="inline-flex min-h-11 items-center underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
       >
         {TICKET.treasureFoundLink}
       </Link>
       <Link
         to="/atlas"
         search={atlasSearchForCard(card)}
-        className="underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
+        className="inline-flex min-h-11 items-center underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-vellum"
       >
         {TICKET.atlasLink}
       </Link>
@@ -588,11 +562,11 @@ function CarnetBord({ cells }: { cells: readonly TicketCell[] }) {
 function CelebrationPepite({
   card,
   onClose,
-  closeButtonRef,
+  fallbackFocusRef,
 }: {
   card: CartePepite;
   onClose: () => void;
-  closeButtonRef: RefObject<HTMLButtonElement | null>;
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
 }) {
   if (!card) return null;
   return (
@@ -600,11 +574,12 @@ function CelebrationPepite({
       motion="fade"
       labelledBy={TREASURE_HEADING_ID}
       onClose={onClose}
+      fallbackFocusRef={fallbackFocusRef}
       containerClassName="fixed inset-0 z-50 grid place-items-center p-6"
       veilClassName="bg-cabinet/85"
       panelClassName="w-full max-w-sm text-center"
       header={() => (
-        <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
+        <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-brass">
           {TICKET.treasureEyebrow}
         </p>
       )}
@@ -623,7 +598,7 @@ function CelebrationPepite({
         <Link
           to="/collection"
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-[11px] uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border-2 border-brass bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TICKET.treasureModalLink}
         </Link>
@@ -631,15 +606,14 @@ function CelebrationPepite({
           to="/atlas"
           search={atlasSearchForCard(card)}
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
         >
           {TICKET.atlasLink}
         </Link>
         <button
-          ref={closeButtonRef}
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
         >
           {TICKET.closeModal}
         </button>
@@ -675,7 +649,7 @@ function StatusBadge({ status }: { status: Ticket['status'] }) {
   return (
     <span
       className={[
-        'shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.2em]',
+        'shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.2em]',
         active
           ? 'border-brass/50 bg-brass/10 text-brass-deep'
           : 'border-ink/20 bg-ink/5 text-ink-faint',
@@ -683,6 +657,34 @@ function StatusBadge({ status }: { status: Ticket['status'] }) {
     >
       {STATUS_LABELS[status]}
     </span>
+  );
+}
+
+function MissedTreasureCell({ index }: { index: number }) {
+  return (
+    <div
+      role="img"
+      aria-label={missedTreasureCellLabel(index)}
+      className="relative flex aspect-[3/5] flex-col items-center justify-center gap-1 rounded-[2px] border-2 border-brass bg-brass/15 p-1 text-center"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className="h-5 w-5 text-brass-deep"
+      >
+        <circle cx="12" cy="12" r="7" />
+        <circle cx="12" cy="12" r="2.5" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+      </svg>
+      <span className="text-[11px] font-medium leading-tight text-ink">
+        {TICKET.missedTreasureBadge}
+      </span>
+    </div>
   );
 }
 

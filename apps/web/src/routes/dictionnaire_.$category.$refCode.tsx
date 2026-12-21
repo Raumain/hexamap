@@ -25,7 +25,7 @@ const PAGE_SIZE = 25;
 
 const CARD = 'rounded-sheet border border-veil bg-cabinet-raised px-4 py-5';
 const HEADING = 'font-display text-lg font-semibold text-vellum';
-const CELL_HEAD = 'pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50';
+const CELL_HEAD = 'pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65';
 const CELL = 'border-t border-veil/50 py-2 align-middle';
 const CELL_END = `${CELL} text-right font-mono text-[12px] tabular-nums text-brass-pale`;
 const CELL_TEXT = `${CELL} text-right font-mono text-[12px] text-vellum/70`;
@@ -74,7 +74,7 @@ function DetailBody({ category, refCode }: { category: DictionaryCategory; refCo
 
   if (detail.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {DICTIONNAIRE.loadingDetail}
       </p>
     );
@@ -89,14 +89,14 @@ function DetailBody({ category, refCode }: { category: DictionaryCategory; refCo
           <button
             type="button"
             onClick={() => void detail.refetch()}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
           >
             {DICTIONNAIRE.retry}
           </button>
           <Link
             to="/dictionnaire"
             search={DEFAULT_DICTIONNAIRE_SEARCH}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
           >
             {DICTIONNAIRE.backToIndex}
           </Link>
@@ -115,10 +115,10 @@ function DetailBody({ category, refCode }: { category: DictionaryCategory; refCo
           {entity.nom}
         </h1>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass">
+          <span className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass">
             {DICTIONNAIRE.categorySingular[entity.category]}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/50">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
             {entity.refCode}
           </span>
         </div>
@@ -169,7 +169,7 @@ function DetailBody({ category, refCode }: { category: DictionaryCategory; refCo
       <Link
         to="/dictionnaire"
         search={DEFAULT_DICTIONNAIRE_SEARCH}
-        className="inline-flex font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+        className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
       >
         {DICTIONNAIRE.backToIndex}
       </Link>
@@ -257,7 +257,7 @@ function Breadcrumb({ entity }: { entity: DictionaryEntity }) {
 
   return (
     <nav aria-label={DICTIONNAIRE.breadcrumbAriaLabel}>
-      <ol className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+      <ol className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
         {parents.map((parent) => (
           <li key={`${parent.category}:${parent.refCode}`} className="flex items-center gap-2">
             <Link
@@ -309,7 +309,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
       <div className="mt-3">
         <label
           htmlFor="dictionnaire-liens-recherche"
-          className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
         >
           {DICTIONNAIRE.linksSearch.label}
         </label>
@@ -320,12 +320,12 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
           placeholder={DICTIONNAIRE.linksSearch.placeholder[category]}
           aria-label={DICTIONNAIRE.linksSearch.ariaLabel}
           onChange={(event) => setPending(event.target.value)}
-          className="mt-2 w-full rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-[14px] text-vellum placeholder:text-vellum/40 focus:border-brass focus:outline-none"
+          className="mt-2 w-full rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none"
         />
       </div>
 
       {links.isPending ? (
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {DICTIONNAIRE.loading}
         </p>
       ) : links.isError ? (
@@ -334,7 +334,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
           <button
             type="button"
             onClick={() => void links.refetch()}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass"
           >
             {DICTIONNAIRE.retry}
           </button>
@@ -362,7 +362,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
                     {item.nom}
                   </Link>
                   {linkContext(item) === null ? null : (
-                    <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/45">
+                    <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
                       {linkContext(item)}
                     </p>
                   )}
@@ -383,7 +383,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
             aria-label={DICTIONNAIRE.pagination.ariaLabel}
             className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-veil/50 pt-3"
           >
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {pageLabel(offset, PAGE_SIZE, total)}
             </p>
             <div className="flex items-center gap-2">
@@ -391,7 +391,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
-                className="rounded-[2px] border border-veil px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.previous}
               </button>
@@ -399,7 +399,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
                 type="button"
                 disabled={offset + PAGE_SIZE >= total}
                 onClick={() => setOffset((current) => current + PAGE_SIZE)}
-                className="rounded-[2px] border border-veil px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.next}
               </button>

@@ -8,9 +8,7 @@ import { ensureTradeCards, FRIEND_TRADE_CARDS } from '../fixtures/trade-fixture'
 import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
 
 /** Dossier des preuves visuelles, relatif à la racine du dépôt (montée sous `/app`). */
-const CAPTURES_DIR = fileURLToPath(
-  new URL('../../../.docs/sessions/troc-collection-complete/captures/', import.meta.url),
-);
+const CAPTURES_DIR = fileURLToPath(new URL('../test-results/trade-captures/', import.meta.url));
 
 const COLLECTION_TABLE = 'Liste des cartes de votre collection';
 const REGISTRATION_TIMEOUT = 30_000;

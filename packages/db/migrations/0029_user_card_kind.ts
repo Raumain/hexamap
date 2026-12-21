@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * L'origine du score d'une carte possédée — le contrat §4.2 de `.docs/02-database.md`.
+ * L'origine du score d'une carte possédée.
  *
  * `source` dit par quel canal la carte est arrivée ; `kind` dit d'où vient son
  * score. Les deux sont orthogonaux : une carte rénovée achetée au marché garde
@@ -14,7 +14,7 @@ import { type Kysely, sql } from 'kysely';
  * - une commune ou une rue dont la rareté dépasse celle de la référence a été
  *   rénovée (`RENOVATED`) si elle vient du grattage ou d'une récompense ;
  * - la même carte venue du marché est indémontrable (`UNKNOWN`) : elle peut
- *   avoir été fondue ou rénovée avant sa revente ;
+ *   avoir été fusionnée ou rénovée avant sa revente ;
  * - une référence introuvable est indémontrable (`UNKNOWN`).
  *
  * Rejouable : `add column if not exists` puis `drop constraint if exists` avant

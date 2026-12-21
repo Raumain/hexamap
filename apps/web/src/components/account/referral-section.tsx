@@ -25,7 +25,7 @@ function CopyStatus({ state }: { state: CopyState }) {
     <p
       role="status"
       aria-live="polite"
-      className={`text-xs leading-relaxed ${state === 'copied' ? 'text-verdigris' : 'text-oxide'}`}
+      className={`text-xs leading-relaxed ${state === 'copied' ? 'text-verdigris-text' : 'text-oxide-text'}`}
     >
       {state === 'copied' ? REFERRAL_ROOM.copied : REFERRAL_ROOM.copyFailed}
     </p>
@@ -35,7 +35,7 @@ function CopyStatus({ state }: { state: CopyState }) {
 function ReferralCounter({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
-      <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">{label}</dt>
+      <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">{label}</dt>
       <dd className="mt-1 text-[15px] text-vellum">{value}</dd>
     </div>
   );
@@ -102,7 +102,7 @@ function ReferralContent({ link, copyState, onCopy, summary }: ReferralContentPr
   return (
     <div className="space-y-5">
       <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/65">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/65">
           {REFERRAL_ROOM.linkLabel}
         </p>
         <code className="mt-1.5 block break-all rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-mono text-[12px] leading-relaxed text-brass">
@@ -134,14 +134,14 @@ function ReferralContent({ link, copyState, onCopy, summary }: ReferralContentPr
       {!summary.payoutsEnabled ? (
         <p
           role="note"
-          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide"
+          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
         >
           {REFERRAL_ROOM.payoutsPaused}
         </p>
       ) : null}
 
       <div>
-        <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+        <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
           {REFERRAL_ROOM.rulesTitle}
         </h3>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-vellum/70">
@@ -176,7 +176,7 @@ function ReferralMilestones() {
   return (
     <div className="space-y-3 border-t border-veil/70 pt-5">
       <div>
-        <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65">
+        <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/65">
           {REFERRAL_ROOM.milestones.title}
         </h3>
         <p className="mt-1.5 max-w-prose text-sm leading-relaxed text-vellum/70">
@@ -206,7 +206,7 @@ function ReferralMilestonesContent({ view }: { view: ReferralMilestonesView }) {
       {!view.enabled ? (
         <p
           role="note"
-          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide"
+          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
         >
           {REFERRAL_ROOM.milestones.disabled}
         </p>
@@ -249,7 +249,10 @@ function FollowerProgression({ follower, definitions }: FollowerProgressionProps
 
           return (
             <li key={definition.key} className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
-              <span aria-hidden="true" className={reached ? 'text-verdigris' : 'text-vellum/45'}>
+              <span
+                aria-hidden="true"
+                className={reached ? 'text-verdigris-text' : 'text-vellum/65'}
+              >
                 {reached ? '✓' : '○'}
               </span>
               <span className={reached ? 'text-vellum' : 'text-vellum/65'}>{label}</span>
@@ -260,7 +263,7 @@ function FollowerProgression({ follower, definitions }: FollowerProgressionProps
                 {reached ? REFERRAL_ROOM.milestones.reached : REFERRAL_ROOM.milestones.upcoming}
               </span>
               {awarded ? (
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/45">
+                <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
                   {REFERRAL_ROOM.milestones.awardedOn(awarded)}
                 </span>
               ) : null}

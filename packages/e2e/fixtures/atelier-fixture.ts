@@ -2,18 +2,18 @@
  * Cartes dédiées à L'Atelier E2E.
  *
  * Le banc partage son compte principal : il porte le combo de La Planche, les
- * cartes du marché et du troc. Une fonte **consomme** des cartes, donc elle ne
+ * cartes du marché et du troc. Une fusion **consomme** des cartes, donc elle ne
  * peut pas toucher ces fixtures — chaque cas reçoit sa propre référence, et
  * aucune d'elles n'est utilisée ailleurs dans le banc.
  *
  * Cinq références, une par sujet :
  *
- * - `E2E-C-RARE-1` : trois copies identiques, la grappe qui fond.
+ * - `E2E-C-RARE-1` : trois copies identiques, la grappe qui fusionne.
  * - `E2E-C-RARE-2` : deux copies, l'état `NEAR` (« il manque 1 exemplaire »).
  * - `E2E-C-RARE-3` : quatre copies, dont deux seront mises en vente par la vraie
  *   route du marché — la grappe reste listée, bloquée.
  * - `E2E-C-RARE-4` : trois copies laissées **intactes**, le contrôle négatif de
- *   la marque de fonte.
+ *   la marque de fusion.
  * - `E2E-C-RARE-5` : trois copies consommées par le banc de design system, qui
  *   est ainsi jouable seul, sans dépendre de l'ordre des fichiers.
  *
@@ -51,7 +51,7 @@ export type AtelierRef = (typeof ATELIER_REFS)[keyof typeof ATELIER_REFS];
  * fixture** : le nettoyage le retrouve par son nom, et un tableau validé par un
  * cas précédent ne reste jamais en base.
  */
-export const ATELIER_TABLEAU_NAME = 'E2E — fonte élève';
+export const ATELIER_TABLEAU_NAME = 'E2E — fusion élève';
 
 export const ATELIER_TABLEAU_NAMES = [ATELIER_TABLEAU_NAME] as const;
 
@@ -71,9 +71,9 @@ function databaseUrl(): string {
 /**
  * Sème `count` copies strictement identiques sur `refCode`, de façon
  * **idempotente** : toute carte portant cette référence est supprimée avant
- * l'insertion, y compris une carte `CRAFT` laissée par une fonte précédente.
+ * l'insertion, y compris une carte `CRAFT` laissée par une fusion précédente.
  *
- * Les `acquired_at` sont échelonnés pour que la fonte consomme toujours les
+ * Les `acquired_at` sont échelonnés pour que la fusion consomme toujours les
  * mêmes copies — celles dont la salle annonce le score.
  */
 export async function seedAtelierGroup(
@@ -120,7 +120,7 @@ export async function seedAtelierGroup(
  * tableau égal au score de cette seule carte.
  *
  * Idempotent : le tableau du même nom est supprimé avant l'insertion. Le score
- * est lu sur la carte, jamais recopié — la fonte doit pouvoir prouver qu'elle
+ * est lu sur la carte, jamais recopié — la fusion doit pouvoir prouver qu'elle
  * l'a fait monter, pas qu'il valait déjà ce qu'elle écrit.
  */
 export async function seedAtelierTableau(

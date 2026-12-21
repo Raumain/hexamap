@@ -1,12 +1,13 @@
 import { pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 import { betterAuth } from 'better-auth';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { anonymous } from 'better-auth/plugins/anonymous';
 import { sql } from 'kysely';
 import { db } from './db';
 import { env } from './env';
 import { accountDeletionEnabled } from './lib/account-switch';
-import { sendVerificationMail } from './lib/mailer';
+import { mailTransportConfigured, sendPasswordResetMail, sendVerificationMail } from './lib/mailer';
+import { invalidatePlayerSeoCache } from './lib/seo-body';
 import { recordSessionActivity } from './services/secrets';
 
 // Accès dev depuis le LAN : le web est servi sur 5174 et joint via l'IP de la
@@ -59,7 +60,7 @@ if (env.NODE_ENV === 'production' && env.TRUSTED_PROXIES.trim() === '') {
   );
 }
 
-// Le pseudo est l'identité publique (`.docs/01-architecture.md` §2.9) : il sert
+// Le pseudo est l'identité publique : il sert
 // d'URL dans `/players/:id`, donc il est validé en forme et unique sans tenir
 // compte de la casse. La forme est décidée une seule fois, par
 // `packages/shared/src/pseudo.ts` ; l'unicité reste ici parce que Better Auth
@@ -72,8 +73,16 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins,
+  // Parcours « mot de passe oublié » : demande générique (200 même pour un
+  // courriel inconnu), jeton à usage unique valable 1 h, lien envoyé par le
+  // transport configuré. Sans transport, le hook `before` ci-dessous ferme la
+  // demande par un 503 nommé.
   emailAndPassword: {
     enabled: true,
+    resetPasswordTokenExpiresIn: 3600,
+    sendResetPassword: async ({ user, url }) => {
+      await sendPasswordResetMail({ to: user.email, url });
+    },
   },
   // P0.5 : la découverte sans compte repose sur une vraie session Better Auth
   // anonyme. La suppression automatique au lien de compte est désactivée : les
@@ -86,17 +95,38 @@ export const auth = betterAuth({
       disableDeleteAnonymousUser: true,
     }),
   ],
+  // Sans transport de courriel, la demande de réinitialisation ne doit pas
+  // produire un 500 ni tenter d'envoyer un lien : elle répond 503 avec un code
+  // stable, sans révéler si le compte existe. Les endpoints Better Auth qui
+  // envoient un courriel de vérification (`/change-email` et
+  // `/send-verification-email`) sont fermés de la même façon : sans cela, leur
+  // `sendVerificationMail` lèverait une `Error` ordinaire et produirait un 500
+  // générique au lieu du 503 `EMAIL_VERIFICATION_DISABLED` déjà servi par
+  // `/api/v1/account/email`.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/request-password-reset') {
+        if (mailTransportConfigured()) return;
+        throw new APIError('SERVICE_UNAVAILABLE', {
+          message: 'La réinitialisation du mot de passe est momentanément indisponible.',
+          code: 'PASSWORD_RESET_DISABLED',
+        });
+      }
+
+      if (ctx.path === '/change-email' || ctx.path === '/send-verification-email') {
+        if (mailTransportConfigured()) return;
+        throw new APIError('SERVICE_UNAVAILABLE', {
+          message: 'La vérification de l’adresse électronique est momentanément indisponible.',
+          code: 'EMAIL_VERIFICATION_DISABLED',
+        });
+      }
+    }),
+  },
   // Le changement de courriel passe par un lien signé : aucune colonne
   // `pendingEmail` n'existe, c'est l'ouverture du lien qui écrit. L'inscription
   // n'envoie rien (`sendOnSignUp: false`) : elle garde son comportement actuel.
-  //
-  // Ce rappel reste branché après R-001, et c'est un constat, pas un oubli : son
-  // unique consommateur est le flux `changeEmail` de Better Auth. La
-  // réinitialisation de mot de passe ne l'utilise pas — `sendResetPassword`
-  // n'existe nulle part dans le dépôt, aucune route de réinitialisation n'est
-  // montée — et `sendChangeEmailVerification` non plus. Le débrancher laisserait
-  // donc `POST /api/v1/account/email` sans aucun chemin d'application, alors que
-  // `packages/spec/src/account.spec.ts` gèle encore ce flux.
+  // Le même transport sert la vérification d'adresse et la réinitialisation du
+  // mot de passe (voir `emailAndPassword.sendResetPassword`).
   emailVerification: {
     expiresIn: 3600,
     sendOnSignUp: false,
@@ -188,6 +218,16 @@ export const auth = betterAuth({
           }
 
           return { data: { ...user, pseudo } };
+        },
+      },
+      delete: {
+        // Toute suppression de compte passe par l'adaptateur Better Auth, que ce
+        // soit la route métier `DELETE /api/v1/account` ou le chemin direct
+        // `POST /api/auth/delete-user`. Brancher l'invalidation ici couvre les
+        // deux : sans elle, les caches de vitrine et de page partagée (TTL 10
+        // min) continueraient de servir le profil supprimé.
+        after: async () => {
+          invalidatePlayerSeoCache();
         },
       },
     },

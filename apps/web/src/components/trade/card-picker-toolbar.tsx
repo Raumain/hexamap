@@ -27,12 +27,12 @@ interface CardPickerToolbarProps {
  */
 const FRIEND_TRADE_CARD_CAP = 5000;
 
-const labelClass = 'font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/60';
+const labelClass = 'font-mono text-xs uppercase tracking-[0.18em] text-vellum/60';
 const fieldClass =
-  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-[13px] text-vellum placeholder:text-vellum/40 focus-visible:ring-2 focus-visible:ring-brass focus-visible:outline-none';
+  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/65 focus-visible:ring-2 focus-visible:ring-brass focus-visible:outline-none';
 const fieldsetClass = 'm-0 border-0 p-0';
 const chipClass =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150';
 
 function chipStateClass(active: boolean): string {
   return active
@@ -130,7 +130,7 @@ export function CardPickerToolbar({
           <button
             type="button"
             onClick={() => onChange({ q: '', categorie: [], rarete: [], sort: state.sort })}
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
           >
             {TROC.picker.reset}
           </button>
@@ -203,11 +203,11 @@ export function CardPickerToolbar({
         </fieldset>
       </div>
 
-      <p aria-live="polite" className="font-mono text-[10px] text-vellum/60">
+      <p aria-live="polite" className="font-mono text-[11px] text-vellum/60">
         {TROC.picker.count(shown, total)}
       </p>
       {total > FRIEND_TRADE_CARD_CAP ? (
-        <p className="font-mono text-[10px] text-vellum/45">
+        <p className="font-mono text-[11px] text-vellum/65">
           {TROC.picker.capped(FRIEND_TRADE_CARD_CAP)}
         </p>
       ) : null}

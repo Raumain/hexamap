@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Le Palmarès compétitif — le schéma du contrat §4.13 de `.docs/02-database.md`.
+ * Le Palmarès compétitif — le schéma.
  *
  * **Trois tables, deux index, un second seau.** `tableau_compositions` référence `"user"` et
  * **jamais** `tableaux` : supprimer un tableau ne libère donc pas sa couronne. Sa clé primaire

@@ -503,9 +503,11 @@ test('planches — la planche Monument tient dans 18 nœuds, un texte de 10 px, 
   expect(smallTexts, 'Aucun texte sous 10 px dans une planche Monument').toEqual([]);
 });
 
-/* ── 4 bis. La marque de fonte ───────────────────────────────────────────── */
+/* ── 4 bis. La marque de fusion ───────────────────────────────────────────── */
 
-test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément', async ({ page }) => {
+test('planche fusionnée — le sceau est un nœud, son hexagone un pseudo-élément', async ({
+  page,
+}) => {
   // Le sujet est forgié par la vraie route : ce fichier reste jouable seul, sans
   // dépendre de l'ordre des specs (chaque invocation réinscrit un compte).
   const session = await page.request.get('/api/auth/get-session');
@@ -527,7 +529,7 @@ test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément
   await expect(plate).toBeVisible();
 
   // §7.6 : le sceau est une pastille unique, nommée.
-  const sealLabel = 'Fondue à l’Atelier';
+  const sealLabel = 'Fusionnée à l’Atelier';
   const seal = plate.locator(`[role="img"][aria-label="${sealLabel}"]`);
   await expect(seal).toBeVisible();
 
@@ -541,7 +543,7 @@ test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément
   expect(shape.content, 'L’hexagone du sceau est un `::before`').not.toBe('none');
   expect(shape.clipPath, 'L’hexagone est découpé par `clip-path`').not.toBe('none');
 
-  // Budget sur la planche **fondue** : même calcul que le cas voisin, aucune
+  // Budget sur la planche **fusionnée** : même calcul que le cas voisin, aucune
   // assertion existante relâchée. La Rue était déjà à 18 sans le sceau.
   const nodes = await plate.evaluate((element) => {
     const descendants = element.querySelectorAll('*').length;
@@ -549,7 +551,7 @@ test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément
     return descendants + 1 - svgInternals;
   });
 
-  expect(nodes, `Planche fondue : ${nodes} nœuds rendus`).toBeLessThanOrEqual(18);
+  expect(nodes, `Planche fusionnée : ${nodes} nœuds rendus`).toBeLessThanOrEqual(18);
 
   // Contrôle négatif : une planche ordinaire n'en porte aucun.
   await page.goto('/collection');
@@ -558,7 +560,7 @@ test('planche fondue — le sceau est un nœud, son hexagone un pseudo-élément
   await expect(ordinary).toBeVisible();
   await expect(
     ordinary.locator(`[role="img"][aria-label="${sealLabel}"]`),
-    'Une planche ordinaire n’a pas de sceau de fonte',
+    'Une planche ordinaire n’a pas de sceau de fusion',
   ).toHaveCount(0);
 });
 

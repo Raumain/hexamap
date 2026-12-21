@@ -11,7 +11,6 @@ import {
   ATELIER_ACTIONS,
   ATELIER_EMPTY,
   ATELIER_MELT,
-  ATELIER_RULE,
   blockedReasonLabel,
   CRAFT_HOLD_KEYS,
   CRAFT_HOLDS,
@@ -53,9 +52,9 @@ import { collectionStatsQueryKey } from '../lib/tickets';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
-const labelClass = 'font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60';
+const labelClass = 'font-mono text-xs uppercase tracking-[0.16em] text-vellum/60';
 const linkClass =
-  'inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
+  'inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
 
 interface Notice {
   tone: 'success' | 'error';
@@ -100,27 +99,6 @@ function AtelierPage() {
           <AtelierBody />
         )}
       </div>
-    </section>
-  );
-}
-
-function RulePanel() {
-  return (
-    <section
-      aria-labelledby="atelier-rule"
-      className="rounded-sheet border border-veil bg-cabinet-raised p-5"
-    >
-      <h2 id="atelier-rule" className="font-display text-lg tracking-tight text-vellum">
-        {ATELIER_RULE.title}
-      </h2>
-      <div className="brass-rule mt-3 w-16" />
-      <p className="mt-3 text-[15px] leading-relaxed text-vellum/75">{ATELIER_RULE.threshold}</p>
-      <p className="mt-2 font-mono text-[11px] tabular-nums leading-relaxed text-brass">
-        {ATELIER_RULE.ladder}
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-vellum/70">{ATELIER_RULE.bonus}</p>
-      <p className="mt-2 text-sm leading-relaxed text-vellum/70">{ATELIER_RULE.ceiling}</p>
-      <p className="mt-2 text-sm leading-relaxed text-vellum/60">{ATELIER_RULE.free}</p>
     </section>
   );
 }
@@ -175,7 +153,6 @@ function AtelierBody() {
 
   return (
     <div className="space-y-8">
-      <RulePanel />
       <CraftNotice notice={notice} />
       <AtelierGroups
         groups={groups}
@@ -205,7 +182,7 @@ function CraftNotice({ notice }: CraftNoticeProps) {
     return (
       <p
         role="alert"
-        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide"
+        className="rounded-sheet border border-oxide/50 bg-cabinet-raised px-4 py-3 text-sm leading-relaxed text-oxide-text"
       >
         {notice.message}
       </p>
@@ -234,13 +211,22 @@ function CraftHoldLinks({ blocked }: CraftHoldLinksProps) {
 
   return (
     <ul className="flex flex-wrap gap-x-4">
-      {keys.map((key) => (
-        <li key={key}>
-          <Link to={CRAFT_HOLDS[key].to} className={linkClass}>
-            Voir {CRAFT_HOLDS[key].room}
-          </Link>
-        </li>
-      ))}
+      {keys.map((key) => {
+        const hold = CRAFT_HOLDS[key];
+        return (
+          <li key={key}>
+            {'search' in hold ? (
+              <Link to={hold.to} search={hold.search} className={linkClass}>
+                Voir {hold.room}
+              </Link>
+            ) : (
+              <Link to={hold.to} className={linkClass}>
+                Voir {hold.room}
+              </Link>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -441,10 +427,10 @@ function CraftGroupCard({
             <p className="mt-2 font-mono text-[11px] tabular-nums text-brass">
               {scoreFormatter.format(group.targetScore)} pts
             </p>
-            <p className="font-mono text-[10px] tabular-nums text-vellum/60">
-              dont {scoreFormatter.format(group.bonus)} de fonte
+            <p className="font-mono text-[11px] tabular-nums text-vellum/60">
+              dont {scoreFormatter.format(group.bonus)} de fusion
             </p>
-            <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {RARITY_LABELS[group.targetRarity]}
             </p>
           </div>
@@ -584,7 +570,7 @@ function MeltRarityRow({
             </p>
           </div>
           {!insufficient && !capReached ? null : (
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {capReached
                 ? ATELIER_MELT.capReached
                 : meltMissingLabel(entry.eligible, entry.required)}

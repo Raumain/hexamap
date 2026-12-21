@@ -1,36 +1,54 @@
 import {
-  badgePeriodLabel,
-  type Category,
   type CommuneOdonymeRef,
   currentWeekLabel,
   evaluateTableau,
   hasConstrainingSelection,
-  isTableauCategory,
-  slotMatchesCategory,
-  TABLEAU_SLOTS,
   type TableauGeography,
   type TableauSlot,
 } from '@hexamap/shared';
 import { tableauSecrets } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
-import { requireGameCardFields } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import {
+  badgesByTableau,
+  type CardReferences,
+  geographyOf,
+  listedCards,
+  refCodesOf,
+  writtenCards,
+} from '../lib/tableau-projection';
+import {
+  assertDistinctCards,
+  assertPatchChanges,
+  assertSlotsMatch,
+  filledSlots,
+  indexCards,
+  intersectCodes,
+  isComplete,
+  ownsAll,
+  patchedCardIds,
+  patchKeepsSlots,
+  requestedSlots,
+  requireSlotCard,
+  type SlotIds,
+  scoresOf,
+  selectionOf,
+  singleCode,
+} from '../lib/tableau-validation';
 import { authPlugin } from '../middleware/auth';
-import { type CardBadge, loadCardBadges } from '../services/card-detail';
+import { loadCardBadges } from '../services/card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from '../services/config';
-import { cardNomKey, type Executor, resolveCardNoms } from '../services/draw';
+import { type Executor, resolveCardNoms } from '../services/draw';
 import { recordQuestEvent } from '../services/quests';
 import { awardReferralMilestone } from '../services/referral';
 import { unlockSecrets } from '../services/secrets';
 import {
-  buildTableauGeography,
   type CardRow,
   eligibilityOf,
   loadCompositionCrowns,
   registerComposition,
   resolveGeography,
-  type SelectedCards,
   signatureOfSelected,
 } from '../services/tableaux';
 import { badgeSchema } from './cards';
@@ -160,80 +178,6 @@ const cardNotOwned = {
   message: 'Carte introuvable dans votre collection.',
 };
 
-/** Une carte chargée pour un emplacement : un monument est un refus métier, pas une erreur. */
-function requireSlotCard(row: {
-  id: string;
-  category: CardRow['category'];
-  ref_code: string;
-  rarity: CardRow['rarity'] | null;
-  score: CardRow['score'] | null;
-  locked: boolean;
-}): CardRow {
-  if (!isTableauCategory(row.category)) {
-    throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
-  }
-  return requireGameCardFields(row) as CardRow;
-}
-
-/** La catégorie d'une carte de slot : un monument n'a jamais sa place ici. */
-function slotCardCategory(card: CardRow): Category {
-  if (!isTableauCategory(card.category)) {
-    throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
-  }
-  return card.category;
-}
-
-/** Projette une carte résolue en carte de slot (nom via la map des noms). */
-function toSlotCard(noms: Map<string, string>, slot: TableauSlot, card: CardRow) {
-  return {
-    id: card.id,
-    category: slotCardCategory(card),
-    refCode: card.ref_code,
-    nom: noms.get(cardNomKey(card.category, card.ref_code)) ?? '',
-    rarity: card.rarity,
-    score: card.score,
-    locked: card.locked,
-    slot,
-  };
-}
-
-/** Une carte de tableau listé : la planche et son badge, jamais un tableau de badges. */
-function toListedSlotCard(
-  noms: Map<string, string>,
-  slot: TableauSlot,
-  card: CardRow,
-  badge: CardBadge | null,
-) {
-  return { ...toSlotCard(noms, slot, card), badge };
-}
-
-/** Vérifie que chaque carte non nulle correspond à la catégorie de son slot. */
-function assertSlotsMatch(cards: SelectedCards): void {
-  const checks: Array<[TableauSlot, CardRow | null]> = [
-    ['REGION', cards.region],
-    ['DEPARTEMENT', cards.departement],
-    ['COMMUNE', cards.commune],
-    ['RUE', cards.rue],
-  ];
-  for (const [slot, card] of checks) {
-    if (card !== null && !slotMatchesCategory(slot, card.category)) {
-      throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
-    }
-  }
-}
-
-/** Identifiants demandés par emplacement : la requête les nomme un par un. */
-type SlotIds = Record<TableauSlot, string | undefined>;
-
-/** Couples (emplacement, identifiant) renseignés, dans l'ordre région → rue. Une
- *  chaîne vide (`?regionCardId=`) vaut absent, comme avant le refactor. */
-function requestedSlots(ids: SlotIds): Array<[TableauSlot, string]> {
-  return TABLEAU_SLOTS.flatMap((slot) => {
-    const id = ids[slot];
-    return id ? [[slot, id] as [TableauSlot, string]] : [];
-  });
-}
-
 /** Cartes possédées parmi `ids`, bornées au joueur. */
 async function loadOwnedCardRows(
   exec: Executor,
@@ -250,59 +194,6 @@ async function loadOwnedCardRows(
     .where('user_id', '=', userId)
     .execute();
   return rows.map(requireSlotCard);
-}
-
-/** Index des cartes par identifiant. */
-function indexCards(rows: CardRow[]): Map<string, CardRow> {
-  return new Map(rows.map((row) => [row.id, row]));
-}
-
-/** Vrai si chacune des cartes demandées a été trouvée dans la collection. */
-function ownsAll(ids: string[], byId: Map<string, CardRow>): boolean {
-  return ids.every((id) => byId.has(id));
-}
-
-/** Sélection lue par identifiant ; un emplacement absent ou inconnu reste vide. */
-function selectionOf(byId: Map<string, CardRow>, ids: SlotIds): SelectedCards {
-  const pick = (id: string | undefined): CardRow | null => (id ? (byId.get(id) ?? null) : null);
-  return {
-    region: pick(ids.REGION),
-    departement: pick(ids.DEPARTEMENT),
-    commune: pick(ids.COMMUNE),
-    rue: pick(ids.RUE),
-  };
-}
-
-const SLOT_FIELDS: Record<TableauSlot, keyof SelectedCards> = {
-  REGION: 'region',
-  DEPARTEMENT: 'departement',
-  COMMUNE: 'commune',
-  RUE: 'rue',
-};
-
-/** Emplacements effectivement occupés par une sélection. */
-function filledSlots(cards: SelectedCards): Set<TableauSlot> {
-  return new Set(TABLEAU_SLOTS.filter((slot) => cards[SLOT_FIELDS[slot]] !== null));
-}
-
-/** Les quatre scores d'une sélection ; 0 pour un emplacement vide. */
-function scoresOf(cards: SelectedCards) {
-  return {
-    region: cards.region?.score ?? 0,
-    departement: cards.departement?.score ?? 0,
-    commune: cards.commune?.score ?? 0,
-    rue: cards.rue?.score ?? 0,
-  };
-}
-
-/** Vrai quand les quatre emplacements sont occupés. */
-function isComplete(cards: SelectedCards): boolean {
-  return filledSlots(cards).size === TABLEAU_SLOTS.length;
-}
-
-/** Ensemble à un seul code, ou vide quand la valeur géographique manque. */
-function singleCode(value: string | null): Set<string> {
-  return value === null ? new Set<string>() : new Set<string>([value]);
 }
 
 /** Départements d'une région ; ensemble vide si la région est inconnue. */
@@ -418,25 +309,6 @@ async function candidateConstraints(
   return rueConstraints(filled, geography);
 }
 
-/** Rétrécit l'ensemble autorisé par chaque contrainte ; `null` si aucune. */
-function intersectCodes(constraints: ReadonlyArray<ReadonlySet<string>>): Set<string> | null {
-  let allowed: Set<string> | null = null;
-  for (const constraint of constraints) {
-    if (allowed === null) {
-      allowed = new Set(constraint);
-      continue;
-    }
-    const narrowed = new Set<string>();
-    for (const code of allowed) {
-      if (constraint.has(code)) {
-        narrowed.add(code);
-      }
-    }
-    allowed = narrowed;
-  }
-  return allowed;
-}
-
 /** Les 200 dernières écritures du joueur, score figé inclus. */
 function listUserTableaux(userId: string) {
   return db
@@ -471,24 +343,6 @@ function loadWeekBadges(userId: string, tableauIds: string[]) {
     .execute();
 }
 
-type WeekBadgeRow = Awaited<ReturnType<typeof loadWeekBadges>>[number];
-
-/** Premier badge de semaine par tableau : l'ordre décroissant d'obtention fait foi. */
-function badgesByTableau(rows: WeekBadgeRow[]): Map<string, CardBadge> {
-  const badges = new Map<string, CardBadge>();
-  for (const row of rows) {
-    if (row.source_tableau_id !== null && !badges.has(row.source_tableau_id)) {
-      badges.set(row.source_tableau_id, {
-        key: row.badge_key,
-        periodKind: row.period_kind,
-        periodLabel: row.period_label,
-        label: badgePeriodLabel(row.period_kind, row.period_label),
-      });
-    }
-  }
-  return badges;
-}
-
 /** Identifiants de toutes les cartes référencées par une liste d'écritures. */
 function referencedCardIds(tableaux: ListedTableau[]): string[] {
   return tableaux
@@ -499,19 +353,6 @@ function referencedCardIds(tableaux: ListedTableau[]): string[] {
       tableau.rue_card_id,
     ])
     .filter((id) => id !== null);
-}
-
-/** Référentiels d'une liste de cartes, indexés pour la géographie. */
-type CardReferences = {
-  regionByCode: Map<string, { code: string }>;
-  departementByCode: Map<string, { code: string; code_region: string | null }>;
-  communeByInsee: Map<string, { code_insee: string; code_departement: string | null }>;
-  odonymeByCommune: Map<string, CommuneOdonymeRef[]>;
-};
-
-/** `ref_code` des cartes d'une catégorie. */
-function refCodesOf(cards: CardRow[], category: CardRow['category']): string[] {
-  return cards.filter((card) => card.category === category).map((card) => card.ref_code);
 }
 
 /** Charge les référentiels des cartes listées en 4 requêtes au plus, puis les indexe. */
@@ -564,18 +405,6 @@ async function loadCardReferences(cards: CardRow[]): Promise<CardReferences> {
   };
 }
 
-/** Géographie d'une sélection à partir des référentiels indexés. */
-function geographyOf(cards: SelectedCards, refs: CardReferences): TableauGeography {
-  return buildTableauGeography(cards, {
-    region: cards.region ? (refs.regionByCode.get(cards.region.ref_code) ?? null) : null,
-    departement: cards.departement
-      ? (refs.departementByCode.get(cards.departement.ref_code) ?? null)
-      : null,
-    commune: cards.commune ? (refs.communeByInsee.get(cards.commune.ref_code) ?? null) : null,
-    odonymes: cards.commune ? (refs.odonymeByCommune.get(cards.commune.ref_code) ?? []) : [],
-  });
-}
-
 /** Contexte partagé par toutes les écritures d'une liste : une seule lecture. */
 interface EnrichContext {
   cardsById: Map<string, CardRow>;
@@ -605,30 +434,26 @@ function enrichTableau(tableau: ListedTableau, context: EnrichContext) {
   return { tableau, cards, evaluation, complete, eligibility };
 }
 
-/** Planches d'une écriture listée, chacune avec son badge de concours. */
-function listedCards(
-  cards: SelectedCards,
-  noms: Map<string, string>,
-  cardBadges: Map<string, CardBadge>,
-) {
-  const listed = (slot: TableauSlot, card: CardRow | null) =>
-    card === null ? null : toListedSlotCard(noms, slot, card, cardBadges.get(card.id) ?? null);
-  return {
-    region: listed('REGION', cards.region),
-    departement: listed('DEPARTEMENT', cards.departement),
-    commune: listed('COMMUNE', cards.commune),
-    rue: listed('RUE', cards.rue),
-  };
+/** Écriture du joueur, verrouillée pour la modification. */
+function findTableauForUpdate(exec: Executor, userId: string, tableauId: string) {
+  return exec
+    .selectFrom('tableaux')
+    .select([
+      'id',
+      'name',
+      'score',
+      'region_card_id',
+      'departement_card_id',
+      'commune_card_id',
+      'rue_card_id',
+    ])
+    .where('id', '=', tableauId)
+    .where('user_id', '=', userId)
+    .forUpdate()
+    .executeTakeFirst();
 }
 
-/** Refuse une composition qui répète une carte. */
-function assertDistinctCards(cardIds: readonly string[]): void {
-  if (new Set(cardIds).size !== 4) {
-    throw new HttpError(400, 'INVALID_CARD_SET', 'Les quatre cartes doivent être distinctes.');
-  }
-}
-
-/** Cartes possédées et non verrouillées, verrouillées le temps de l'écriture. */
+/** Cartes possédées et non verrouillées, verrouillées pour modification. */
 async function lockWritableCards(
   exec: Executor,
   userId: string,
@@ -650,82 +475,6 @@ async function lockWritableCards(
     );
   }
   return rows.map(requireSlotCard);
-}
-
-/** Planches d'une écriture : les quatre emplacements sont garantis occupés. */
-function writtenCards(noms: Map<string, string>, cards: SelectedCards) {
-  return {
-    region: toSlotCard(noms, 'REGION', cards.region as CardRow),
-    departement: toSlotCard(noms, 'DEPARTEMENT', cards.departement as CardRow),
-    commune: toSlotCard(noms, 'COMMUNE', cards.commune as CardRow),
-    rue: toSlotCard(noms, 'RUE', cards.rue as CardRow),
-  };
-}
-
-/** Corps d'une modification : tout champ absent vaut « inchangé ». */
-type PatchBody = {
-  name?: string;
-  regionCardId?: string;
-  departementCardId?: string;
-  communeCardId?: string;
-  rueCardId?: string;
-};
-
-/** Refuse une modification qui ne fournit aucun champ. */
-function assertPatchChanges(body: PatchBody): void {
-  if (
-    body.name !== undefined ||
-    body.regionCardId !== undefined ||
-    body.departementCardId !== undefined ||
-    body.communeCardId !== undefined ||
-    body.rueCardId !== undefined
-  ) {
-    return;
-  }
-  throw new HttpError(400, 'INVALID_CARD_SET', 'Aucune modification fournie.');
-}
-
-/** Les quatre cartes à écrire : celles du corps, à défaut celles déjà posées. */
-function patchedCardIds(
-  body: PatchBody,
-  existing: {
-    region_card_id: string | null;
-    departement_card_id: string | null;
-    commune_card_id: string | null;
-    rue_card_id: string | null;
-  },
-): [string, string, string, string] {
-  const regionCardId = body.regionCardId ?? existing.region_card_id;
-  const departementCardId = body.departementCardId ?? existing.departement_card_id;
-  const communeCardId = body.communeCardId ?? existing.commune_card_id;
-  const rueCardId = body.rueCardId ?? existing.rue_card_id;
-  if (
-    regionCardId === null ||
-    departementCardId === null ||
-    communeCardId === null ||
-    rueCardId === null
-  ) {
-    throw new HttpError(400, 'INVALID_CARD_SET', 'Les quatre cartes doivent être fournies.');
-  }
-  return [regionCardId, departementCardId, communeCardId, rueCardId];
-}
-
-/** Écriture du joueur, verrouillée pour la modification. */
-function findTableauForUpdate(exec: Executor, userId: string, tableauId: string) {
-  return exec
-    .selectFrom('tableaux')
-    .select([
-      'id',
-      'name',
-      'region_card_id',
-      'departement_card_id',
-      'commune_card_id',
-      'rue_card_id',
-    ])
-    .where('id', '=', tableauId)
-    .where('user_id', '=', userId)
-    .forUpdate()
-    .executeTakeFirst();
 }
 
 export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tableaux' })
@@ -1069,11 +818,17 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         });
 
         // Palier de parrainage hors transaction : un échec ne bloque jamais
-        // l'enregistrement du tableau du filleul.
+        // l'enregistrement du tableau du filleul, mais il est journalisé.
         await db
           .transaction()
           .execute((trx) => awardReferralMilestone(trx, user.id, 'FIRST_TABLEAU'))
-          .catch(() => {});
+          .catch((error) => {
+            console.warn(
+              '[hexamap] palier de parrainage FIRST_TABLEAU non attribué',
+              { userId: user.id },
+              error,
+            );
+          });
 
         set.status = 201;
         return { tableau: result };
@@ -1119,6 +874,77 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           }
 
           assertPatchChanges(body);
+
+          // Emplacements inchangés : renommer ne doit ni exiger des cartes
+          // déverrouillées ni recalculer le score figé.
+          if (patchKeepsSlots(body, existing)) {
+            const [regionCardId, departementCardId, communeCardId, rueCardId] = [
+              existing.region_card_id,
+              existing.departement_card_id,
+              existing.commune_card_id,
+              existing.rue_card_id,
+            ];
+            if (
+              regionCardId === null ||
+              departementCardId === null ||
+              communeCardId === null ||
+              rueCardId === null
+            ) {
+              throw new HttpError(
+                400,
+                'INVALID_CARD_SET',
+                'Les quatre cartes doivent être fournies.',
+              );
+            }
+            const cardIds = [regionCardId, departementCardId, communeCardId, rueCardId];
+            assertDistinctCards(cardIds);
+
+            const owned = await loadOwnedCardRows(trx, user.id, cardIds);
+            const byId = indexCards(owned);
+            if (!ownsAll(cardIds, byId)) {
+              throw new HttpError(
+                403,
+                'CARD_NOT_OWNED',
+                'Vous ne possédez pas toutes ces cartes ou elles sont verrouillées.',
+              );
+            }
+            const cards = selectionOf(byId, {
+              REGION: regionCardId,
+              DEPARTEMENT: departementCardId,
+              COMMUNE: communeCardId,
+              RUE: rueCardId,
+            });
+            assertSlotsMatch(cards);
+
+            const geography = await resolveGeography(trx, cards);
+            const evaluation = evaluateTableau(scoresOf(cards), geography);
+
+            const updated = await trx
+              .updateTable('tableaux')
+              .set({ name: body.name?.trim() || existing.name })
+              .where('id', '=', existing.id)
+              .returning(['id', 'name', 'created_at'])
+              .executeTakeFirstOrThrow();
+
+            const noms = await resolveCardNoms(trx, owned);
+            const eligibility = await registerComposition(trx, user.id, cards);
+            const secretKeys = tableauSecrets({
+              rarities: owned.map((row) => row.rarity),
+              multiplier: evaluation.alignment.multiplier,
+            });
+            const unlocked = await unlockSecrets(trx, user.id, secretKeys);
+
+            return {
+              id: updated.id,
+              name: updated.name,
+              createdAt: updated.created_at.toISOString(),
+              cards: writtenCards(noms, cards),
+              alignment: evaluation.alignment,
+              total: existing.score,
+              eligibility,
+              unlocked,
+            };
+          }
 
           const [regionCardId, departementCardId, communeCardId, rueCardId] = patchedCardIds(
             body,

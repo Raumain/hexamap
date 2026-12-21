@@ -1,26 +1,21 @@
-# Ecosystem
+# Écosystème
 
 ```mermaid
 flowchart LR
   Human([Human])
   Agent([Agent])
   App([App])
-  GitHub["GitHub · vcs.md"]
-  Docker["Docker / Compose · deployment.md"]
-  PostgreSQL["PostgreSQL · database.md"]
+  Github["GitHub (VCS + Actions CI) · vcs.md"]
   Stripe["Stripe · integration.md"]
-  WebPush["Web Push VAPID (optionnel, sortant uniquement) · integration.md"]
-  Umami["Umami · integration.md"]
-  Dokploy["Dokploy · deployment.md"]
+  Push["Web Push · integration.md"]
+  Dokploy["Dokploy + Traefik · deployment.md · human only"]
+  OpenData["Open Data · data.md"]
 
-  Agent -- "cli (gh)" --> GitHub
-  Human -- cli --> Docker
-  Agent -- "cli (bun run gate)" --> Docker
-  App -- http --> PostgreSQL
+  Agent -- cli --> Github
+  Agent -- cli --> OpenData
+  Human -- web --> Dokploy
   App -- http --> Stripe
-  App -- "http (optionnel, sortant uniquement)" --> WebPush
-  App -- http --> Umami
-  Human -- "web (human only)" --> Dokploy
-
-  GitHub -- "push sur main / merge de PR sur main" --> Dokploy
+  App -- http --> Push
+  Github -- "push main → déploiement auto" --> Dokploy
+  Stripe -- "webhook /api/v1/shop/webhook → crédite les écus" --> App
 ```

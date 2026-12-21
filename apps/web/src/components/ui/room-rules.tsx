@@ -6,8 +6,11 @@ interface RoomHeaderProps {
   readonly room: RoomRuleKey;
   readonly eyebrow: string;
   readonly title: string;
+  readonly titleClassName?: string;
   readonly subtitle: string;
   readonly subtitleClassName?: string;
+  /** Actions de la salle, placées à droite du titre et du bouton « ? ». */
+  readonly actions?: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;
 }
@@ -26,8 +29,10 @@ export function RoomHeader({
   room,
   eyebrow,
   title,
+  titleClassName = 'text-4xl md:text-5xl',
   subtitle,
   subtitleClassName = 'text-[15px] leading-relaxed text-vellum/70',
+  actions,
   children,
   className = '',
 }: RoomHeaderProps) {
@@ -48,31 +53,50 @@ export function RoomHeader({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  const heading = (
+    <h1
+      className={`min-w-0 font-display ${titleClassName} font-semibold tracking-tight text-vellum`}
+    >
+      {title}
+    </h1>
+  );
+  const rulesButton = (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-label={ROOM_RULES_UI.buttonLabel(title)}
+      aria-expanded={open}
+      aria-controls={panelId}
+      title={ROOM_RULES_UI.summary}
+      onClick={() => setOpen((current) => !current)}
+      className="group inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center rounded-full text-brass/70 transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+    >
+      <span
+        aria-hidden="true"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-brass/30 font-mono text-[12px] leading-none transition-colors duration-150 group-hover:border-brass/60"
+      >
+        ?
+      </span>
+    </button>
+  );
+
   return (
     <header className={className}>
       <p className="salon-eyebrow">{eyebrow}</p>
-      <div className="mt-3 flex items-start justify-between gap-3">
-        <h1 className="min-w-0 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-          {title}
-        </h1>
-        <button
-          ref={buttonRef}
-          type="button"
-          aria-label={ROOM_RULES_UI.buttonLabel(title)}
-          aria-expanded={open}
-          aria-controls={panelId}
-          title={ROOM_RULES_UI.summary}
-          onClick={() => setOpen((current) => !current)}
-          className="group inline-flex min-h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center rounded-full text-brass/70 transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
-        >
-          <span
-            aria-hidden="true"
-            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-brass/30 font-mono text-[12px] leading-none transition-colors duration-150 group-hover:border-brass/60"
-          >
-            ?
-          </span>
-        </button>
-      </div>
+      {actions === undefined ? (
+        <div className="mt-3 flex items-start justify-between gap-3">
+          {heading}
+          {rulesButton}
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1">
+            {heading}
+            {rulesButton}
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+        </div>
+      )}
       <div className="brass-rule mt-5 w-24" />
       <p className={`mt-4 ${subtitleClassName}`}>{subtitle}</p>
       {children}
@@ -99,7 +123,7 @@ export function RoomHeader({
 
           <Link
             to="/regles"
-            className="mt-3 inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+            className="mt-3 inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
           >
             {ROOM_RULES_UI.homeLink}
           </Link>

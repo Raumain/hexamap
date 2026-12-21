@@ -40,7 +40,7 @@ const playerNameClass =
   'inline-flex min-h-11 items-center font-display text-lg text-brass transition-colors duration-150 hover:text-brass-pale';
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 /** L'onglet actif porte le laiton ; les autres restent à l'encre de la salle. */
 function tabStateClass(active: boolean): string {
@@ -93,7 +93,7 @@ function PalmaresPage() {
       </header>
 
       {session.status === 'loading' ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {PALMARES.loadingSession}
         </p>
       ) : session.status === 'unavailable' ? (
@@ -201,7 +201,7 @@ function PalmaresPeriodPanel({ period }: { period: PalmaresPeriod }) {
 
   if (palmaresQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
         {PALMARES.loading}
       </p>
     );
@@ -255,16 +255,16 @@ function WeekBoard({
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {palmaresWeekLabel(palmares.week, palmares.current)}
         </p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
           {countLabel}
         </p>
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {PALMARES.podiumTitle}
         </h2>
         <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -280,7 +280,7 @@ function WeekBoard({
                   periodLabel={palmares.week}
                   size={22}
                 />
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
                   {PALMARES.rankPrefix} {entry.rank}
                 </p>
               </div>
@@ -297,7 +297,7 @@ function WeekBoard({
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {PALMARES.weekListTitle}
         </h2>
         {/* L'ordre du DOM est le rang : aucun tri n'est appliqué côté navigateur. */}
@@ -401,14 +401,14 @@ function PalmaresWeekRow({
 
       <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <p className="min-w-0 font-display text-[15px] text-vellum/85">{entry.name}</p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/50">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
           {entryDateLabel(entry.createdAt)}
         </p>
       </div>
 
       {entry.cards.length > 0 ? (
         <div className="mt-3 border-t border-veil-strong/50 pt-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
             {PALMARES.cardsLabel}
           </p>
           <div className="mt-2 flex flex-wrap gap-3">
@@ -436,16 +436,16 @@ function DayBoard({ palmares }: { palmares: Palmares }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {palmaresDayLabel(day)}
         </p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
           {palmaresDayCountLabel(palmares.total)}
         </p>
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {PALMARES.dayListTitle}
         </h2>
         {/* Tous les joueurs du jour sont rendus, dans l'ordre du serveur. Seul le
@@ -503,7 +503,7 @@ function PlayerName({ player, className }: { player: PalmaresEntry['player']; cl
       {player.pseudo}
     </Link>
   ) : (
-    // Une vitrine privée répond 404 par dessein (`.docs/01-architecture.md` §2.9).
+    // Une vitrine privée répond 404 par dessein.
     <span className={className}>{player.pseudo}</span>
   );
 
@@ -560,7 +560,7 @@ function PalmaresPlate({ card, linked }: { card: PalmaresCard; linked: boolean }
 
   // Le Cartel est la salle du propriétaire : `/cards/:id` répond CARD_NOT_VISIBLE
   // sur la carte d'un autre joueur, donc seules nos cartes sont liées. Une carte
-  // fondue n'a plus d'identifiant : elle s'affiche sans lien.
+  // fusionnée n'a plus d'identifiant : elle s'affiche sans lien.
   if (linked && card.cardId !== null) {
     return (
       <CardLink cardId={card.cardId} label={cardLinkLabel(card.nom)} className={PLATE_WIDTH}>

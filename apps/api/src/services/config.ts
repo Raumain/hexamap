@@ -1,3 +1,4 @@
+import type { CompletionRewardTier } from '@hexamap/shared';
 import { HttpError } from '../lib/http-error';
 import type { Executor } from './draw';
 
@@ -64,7 +65,7 @@ export async function readShopConfig(exec: Executor): Promise<ShopConfig> {
 }
 
 /**
- * Le barème du Palmarès (`.docs/02-database.md` §4.1). Les onze clés sont
+ * Le barème du Palmarès. Les onze clés sont
  * exigées : un montant absent est une erreur explicite, jamais un défaut
  * silencieux dans le code. Les montants vivent en base parce qu'un concours se
  * règle sans migration.
@@ -123,7 +124,7 @@ export async function readPalmaresConfig(exec: Executor): Promise<PalmaresConfig
 }
 
 /**
- * Le barème du parrainage (`.docs/02-database.md` §4.1). Les six clés sont
+ * Le barème du parrainage. Les six clés sont
  * exigées : un montant absent est une erreur explicite, jamais un défaut
  * silencieux dans le code. Les montants vivent en base parce qu'un plafond
  * mensuel se règle sans migration.
@@ -165,7 +166,7 @@ export async function readReferralConfig(exec: Executor): Promise<ReferralConfig
   };
 }
 
-/** Le barème des quêtes quotidiennes (`.docs/02-database.md` §4.17). */
+/** Le barème des quêtes quotidiennes. */
 export interface DailyQuestsConfig {
   questsEnabled: boolean;
   rewardEcus: number;
@@ -200,7 +201,7 @@ export async function readDailyQuestsConfig(exec: Executor): Promise<DailyQuests
   };
 }
 
-/** Le carnet de bienvenue (`.docs/02-database.md` §4.18). */
+/** Le carnet de bienvenue. */
 export interface WelcomeConfig {
   enabled: boolean;
   ecus: number;
@@ -225,7 +226,7 @@ export async function readWelcomeConfig(exec: Executor): Promise<WelcomeConfig> 
   };
 }
 
-/** Les souhaits et leurs alertes (`.docs/02-database.md` §4.19). */
+/** Les souhaits et leurs alertes. */
 export interface WishlistConfig {
   max: number;
   alertsEnabled: boolean;
@@ -248,20 +249,28 @@ export async function readWishlistConfig(exec: Executor): Promise<WishlistConfig
   };
 }
 
-/** Récompenses de complétion département/région (`.docs/02-database.md` §4.20). */
+/** Récompenses de complétion département/région par paliers. */
 export interface CompletionRewardsConfig {
   enabled: boolean;
-  departmentEcus: number;
-  regionEcus: number;
+  departmentEcusByTier: Record<CompletionRewardTier, number>;
+  regionEcusByTier: Record<CompletionRewardTier, number>;
 }
 
 const COMPLETION_KEYS = [
   'COMPLETION_REWARDS_ENABLED',
-  'COMPLETION_DEPARTMENT_ECUS',
-  'COMPLETION_REGION_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_10_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_25_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_50_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_75_ECUS',
+  'COMPLETION_DEPARTMENT_TIER_100_ECUS',
+  'COMPLETION_REGION_TIER_10_ECUS',
+  'COMPLETION_REGION_TIER_25_ECUS',
+  'COMPLETION_REGION_TIER_50_ECUS',
+  'COMPLETION_REGION_TIER_75_ECUS',
+  'COMPLETION_REGION_TIER_100_ECUS',
 ];
 
-/** Lit l'interrupteur et les montants de complétion. Aucune valeur par défaut. */
+/** Lit l'interrupteur et les montants de complétion par palier. Aucune valeur par défaut. */
 export async function readCompletionRewardsConfig(
   exec: Executor,
 ): Promise<CompletionRewardsConfig> {
@@ -274,12 +283,24 @@ export async function readCompletionRewardsConfig(
 
   return {
     enabled: requireBoolean(values.get('COMPLETION_REWARDS_ENABLED')),
-    departmentEcus: requireNumber(values.get('COMPLETION_DEPARTMENT_ECUS')),
-    regionEcus: requireNumber(values.get('COMPLETION_REGION_ECUS')),
+    departmentEcusByTier: {
+      10: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_10_ECUS')),
+      25: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_25_ECUS')),
+      50: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_50_ECUS')),
+      75: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_75_ECUS')),
+      100: requireNumber(values.get('COMPLETION_DEPARTMENT_TIER_100_ECUS')),
+    },
+    regionEcusByTier: {
+      10: requireNumber(values.get('COMPLETION_REGION_TIER_10_ECUS')),
+      25: requireNumber(values.get('COMPLETION_REGION_TIER_25_ECUS')),
+      50: requireNumber(values.get('COMPLETION_REGION_TIER_50_ECUS')),
+      75: requireNumber(values.get('COMPLETION_REGION_TIER_75_ECUS')),
+      100: requireNumber(values.get('COMPLETION_REGION_TIER_100_ECUS')),
+    },
   };
 }
 
-/** Découverte sans compte (`.docs/02-database.md` §4.22). */
+/** Découverte sans compte. */
 export interface GuestDiscoveryConfig {
   enabled: boolean;
   tickets: number;
@@ -308,7 +329,7 @@ export async function readGuestDiscoveryConfig(exec: Executor): Promise<GuestDis
   };
 }
 
-/** Parrainage progressif (`.docs/02-database.md` §4.21). */
+/** Parrainage progressif. */
 export interface ReferralMilestonesConfig {
   enabled: boolean;
   tableauEcus: number;
@@ -339,7 +360,7 @@ export async function readReferralMilestonesConfig(
   };
 }
 
-/** Défis du Cadastre et duels asynchrones (`.docs/02-database.md` §4.23). */
+/** Défis du Cadastre et duels asynchrones. */
 export interface GeoChallengesConfig {
   enabled: boolean;
   rewardPartialEcus: number;
@@ -377,7 +398,7 @@ export async function readGeoChallengesConfig(exec: Executor): Promise<GeoChalle
   };
 }
 
-/** Enchères encadrées (`.docs/02-database.md` §4.25). */
+/** Enchères encadrées. */
 export interface AuctionsConfig {
   enabled: boolean;
   maxActivePerSeller: number;
@@ -412,7 +433,7 @@ export async function readAuctionsConfig(exec: Executor): Promise<AuctionsConfig
   };
 }
 
-/** Fonte des doublons (`.docs/02-database.md` §4.26). */
+/** Fonte des doublons. */
 export interface DuplicateMeltConfig {
   enabled: boolean;
   dailyCap: number;
@@ -441,7 +462,7 @@ export async function readDuplicateMeltConfig(exec: Executor): Promise<Duplicate
   };
 }
 
-/** Monuments et Patrimoine (`.docs/02-database.md` §4.27). */
+/** Monuments et Patrimoine. */
 export interface MonumentsConfig {
   enabled: boolean;
   drawFragments: number;
@@ -464,7 +485,7 @@ export async function readMonumentsConfig(exec: Executor): Promise<MonumentsConf
   };
 }
 
-/** Cercles de cartographes (`.docs/02-database.md` §4.24). */
+/** Cercles de cartographes. */
 export interface CirclesConfig {
   enabled: boolean;
   weeklyTarget: number;

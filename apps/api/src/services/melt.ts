@@ -15,12 +15,13 @@ import { Kysely, sql, type Transaction } from 'kysely';
 import { requireRarity } from '../lib/card-fields';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { creditBonusCharges } from './charges';
 import { readDuplicateMeltConfig } from './config';
 import type { Executor } from './draw';
 
 /**
- * Fonte des doublons (`.docs/02-database.md` §4.26).
+ * Fonte des doublons.
  *
  * Les exemplaires éligibles sont uniquement les exemplaires **libres** : ni
  * verrouillés, ni en annonce ou enchère ouverte, ni en troc en attente, ni
@@ -313,8 +314,10 @@ async function meltInside(
 
 /**
  * Fonte `config.size` exemplaires éligibles d'une rareté en une charge bonus.
- * Ouvre sa propre transaction sur l'instance Kysely ; peut aussi rejoindre une
- * transaction déjà ouverte. Aucune écriture si la fonte est refusée.
+ * Ouvre sa propre transaction sur l'instance Kysely et vide le cache SEO après
+ * le commit ; peut aussi rejoindre une transaction déjà ouverte, auquel cas
+ * c'est à l'appelant de vider le cache SEO après le commit. Aucune écriture si
+ * la fonte est refusée.
  */
 export async function meltDuplicates(
   exec: Executor,
@@ -323,7 +326,14 @@ export async function meltDuplicates(
   now: Date = challengeNow(),
 ): Promise<MeltResult> {
   if (exec instanceof Kysely) {
-    return exec.transaction().execute((trx) => meltInside(trx, userId, rarity, now));
+    const result = await exec.transaction().execute((trx) => meltInside(trx, userId, rarity, now));
+    // Les exemplaires fondus ne doivent plus être servis par la page partagée
+    // ni par son image OG : on vide le cache une fois la transaction validée.
+    invalidatePlayerSeoCache();
+    return result;
   }
+  // Transaction appelante : l'invalidation est déléguée à l'appelant, qui doit
+  // appeler `invalidatePlayerSeoCache()` après le commit. Vider ici exposerait
+  // une page pré-commit qu'une résolution concurrente recacherait 10 min.
   return meltInside(exec, userId, rarity, now);
 }
