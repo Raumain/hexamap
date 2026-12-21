@@ -3,6 +3,7 @@ import { nextMinimumBid, shouldExtendAuction, validateAuctionDuration } from '@h
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { type AuctionsConfig, readAuctionsConfig } from './config';
 import { cardNomKey, type Executor, resolveCardNoms } from './draw';
 import { emitNotification } from './notifications';
@@ -10,7 +11,7 @@ import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, evaluateMecene } from './secrets';
 
 /**
- * Enchères encadrées (`.docs/02-database.md` §4.25).
+ * Enchères encadrées.
  *
  * Une mise est débitée immédiatement et la mise précédente est remboursée dans
  * la même transaction ; le vendeur n'est crédité qu'au règlement. Toutes les
@@ -656,8 +657,12 @@ export async function settleDueAuctions(
     });
 
     if (outcome === null) break;
-    if (outcome === 'sold') sold += 1;
-    else expired += 1;
+    if (outcome === 'sold') {
+      sold += 1;
+      // Une carte adjugée a changé de propriétaire : la page partagée et son
+      // image OG en cache ne doivent plus afficher le vendeur.
+      invalidatePlayerSeoCache();
+    } else expired += 1;
   }
 
   return { sold, expired };

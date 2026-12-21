@@ -402,7 +402,7 @@ describe('Cercles — règles pures', () => {
     expect(first).toMatch(/^[A-Z2-9]{6}$/);
 
     for (let attempt = 0; attempt < 500; attempt += 1) {
-      const code = generateCircleCode();
+      const code = generateCircleCode(makeRng());
       expect(code).toMatch(/^[A-Z2-9]{6}$/);
       for (const char of code) expect(CIRCLE_CODE_ALPHABET).toContain(char);
     }

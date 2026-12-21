@@ -506,6 +506,29 @@ describe('Défis du Cadastre — le défi du jour', () => {
     expect(await readCurrency(player.userId)).toBe(10);
   });
 
+  it('un sans-faute ne crédite plus de fragment de patrimoine', async () => {
+    const player = await signUp('daily-no-fragment');
+    const answers = answersFrom(await dailyQuestions(), 3);
+    const submit = await enterDaily(player, answers);
+    expect(submit.status).toBe(200);
+    const result = (await submit.json()) as DailyResultBody;
+    expect(result.score).toBe(3);
+    expect(result.rewardEcus).toBe(10);
+
+    const grants = await db
+      .selectFrom('user_patrimoine_grants')
+      .select('source')
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(grants).toHaveLength(0);
+    const patrimoine = await db
+      .selectFrom('user_patrimoine')
+      .select('fragments')
+      .where('user_id', '=', player.userId)
+      .executeTakeFirst();
+    expect(patrimoine?.fragments ?? 0).toBe(0);
+  });
+
   it('paie 5 écus pour 2/3 et 0 écu pour 1/3 ou moins, toujours avec un essai', async () => {
     const partial = await signUp('daily-partial');
     const zero = await signUp('daily-zero');

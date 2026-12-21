@@ -8,8 +8,48 @@ import type { Rarity } from './rarity';
  * jouer ou non le retour sonore.
  */
 
-/** Clé locale de la préférence « Retour sonore des révélations ». */
+/** Clé unifiée de la préférence « Retours sonores » (grattoir et révélations). */
+export const SOUND_PREFERENCE_KEY = 'hexamap.sound';
+
+/** Ancienne clé du son du grattoir, conservée pour la migration transparente. */
+export const LEGACY_SCRATCH_SOUND_KEY = 'hexamap.scratch.sound';
+
+/** Ancienne clé du retour sonore des révélations, conservée pour la migration. */
 export const REVEAL_SOUND_STORAGE_KEY = 'hexamap.reveal-sound';
+
+/** Ne reconnaît que les deux chaînes écrites par le stockage local. */
+export function parseStoredBoolean(value: string | null | undefined): boolean | null {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return null;
+}
+
+/** Valeurs brutes lues pour la clé unifiée et les deux anciennes clés. */
+export interface SoundPreferenceValues {
+  unified: string | null;
+  scratch: string | null;
+  reveal: string | null;
+}
+
+/**
+ * Résout la préférence sonore unifiée à partir du stockage : la clé unifiée
+ * prime toujours ; sinon un `true` ancien est conservé et les anciennes clés
+ * sont migrées vers la clé unifiée. Un `false` par défaut n'écrase jamais un
+ * opt-in explicite.
+ */
+export function resolveSoundPreference(values: SoundPreferenceValues): {
+  enabled: boolean;
+  migrate: boolean;
+} {
+  const unified = parseStoredBoolean(values.unified);
+  if (unified !== null) return { enabled: unified, migrate: false };
+  if (values.scratch === null && values.reveal === null) {
+    return { enabled: false, migrate: false };
+  }
+  const scratch = parseStoredBoolean(values.scratch);
+  const reveal = parseStoredBoolean(values.reveal);
+  return { enabled: scratch === true || reveal === true, migrate: true };
+}
 
 /** Classe commune à toute entrée de case révélée. */
 export const REVEAL_ANIMATION_BASE_CLASS = 'reveal-plate';

@@ -228,7 +228,7 @@ test("cadastre — le parcours depuis L'Atlas", async ({ page }) => {
   await expect(collectionTable(page)).toBeVisible();
 });
 
-// Code postal — I-002 de `.docs/09-idees.md`. Le tri vit dans l'état local du
+// Code postal : le tri vit dans l'état local du
 // tableau, pas dans l'URL : il ne s'assert donc pas par une adresse, mais par
 // l'ordre réellement rendu.
 

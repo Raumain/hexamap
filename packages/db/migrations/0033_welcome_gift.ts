@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P0.3 — carnet de bienvenue (`.docs/02-database.md` §4.18).
+ * P0.3 — carnet de bienvenue.
  *
  * Une ligne `user_welcome_grants` par compte porte l'unicité de la réclamation.
  * Les montants vivent dans `game_config`. Rejouable : `if not exists` et

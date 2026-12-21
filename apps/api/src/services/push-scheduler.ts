@@ -9,7 +9,7 @@ export interface PushScheduler {
 }
 
 /**
- * Le battement de La Sonnette (`.docs/01-architecture.md` §4.10).
+ * Le battement de La Sonnette.
  *
  * - **60 s**, réglable par `PUSH_SWEEP_INTERVAL_MS` ;
  * - **un seul détenteur** : `pg_try_advisory_lock` dans `runPushSweep` exclut les

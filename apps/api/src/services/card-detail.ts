@@ -2,6 +2,16 @@ import type { BadgeKey, CardCategory, PalmaresPeriodKind } from '@hexamap/db';
 import { badgePeriodLabel } from '@hexamap/shared';
 import type { Executor } from './draw';
 
+/** Une commune où une rue est présente, avec ses parents administratifs. */
+interface RueCommune {
+  codeInsee: string;
+  nom: string;
+  codeDepartement: string;
+  nomDepartement: string;
+  codeRegion: string;
+  nomRegion: string;
+}
+
 /** Fiche détaillée d'une carte : tout ce que la page de détail affiche en plus de la carte. */
 export interface CardDetail {
   population: number | null;
@@ -12,6 +22,8 @@ export interface CardDetail {
   nomDepartement: string | null;
   codeRegion: string | null;
   nomRegion: string | null;
+  /** Échantillon borné des communes d'une rue ; `null` pour les autres catégories. */
+  communes: RueCommune[] | null;
   /*
    * Champs propres au monument (`§4.27`), optionnels pour que la fiche d'une
    * carte géographique garde exactement sa forme historique.
@@ -31,7 +43,11 @@ export const EMPTY_CARD_DETAIL: CardDetail = {
   nomDepartement: null,
   codeRegion: null,
   nomRegion: null,
+  communes: null,
 };
+
+/** Nombre maximal de communes rendues pour une fiche de rue. */
+const RUE_COMMUNES_SAMPLE = 6;
 
 /**
  * Résout la fiche d'une carte depuis son référentiel. Ne lève jamais : une
@@ -111,7 +127,32 @@ export async function resolveCardDetail(
         if (!row) {
           return { ...EMPTY_CARD_DETAIL };
         }
-        return { ...EMPTY_CARD_DETAIL, nbCommunes: row.nb_communes };
+        const rows = await exec
+          .selectFrom('commune_odonymes')
+          .innerJoin('ref_communes', 'ref_communes.code_insee', 'commune_odonymes.code_insee')
+          .innerJoin('ref_departements', 'ref_departements.code', 'ref_communes.code_departement')
+          .innerJoin('ref_regions', 'ref_regions.code', 'ref_communes.code_region')
+          .select([
+            'ref_communes.code_insee as code_insee',
+            'ref_communes.nom as nom',
+            'ref_departements.code as code_departement',
+            'ref_departements.nom as nom_departement',
+            'ref_regions.code as code_region',
+            'ref_regions.nom as nom_region',
+          ])
+          .where('commune_odonymes.odonyme_id', '=', refCode)
+          .orderBy('ref_communes.code_insee', 'asc')
+          .limit(RUE_COMMUNES_SAMPLE)
+          .execute();
+        const communes: RueCommune[] = rows.map((commune) => ({
+          codeInsee: commune.code_insee,
+          nom: commune.nom,
+          codeDepartement: commune.code_departement,
+          nomDepartement: commune.nom_departement,
+          codeRegion: commune.code_region,
+          nomRegion: commune.nom_region,
+        }));
+        return { ...EMPTY_CARD_DETAIL, nbCommunes: row.nb_communes, communes };
       }
       case 'MONUMENT': {
         const row = await exec

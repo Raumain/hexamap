@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P1.4 — Fonte des doublons (`.docs/02-database.md` §4.26).
+ * P1.4 — Fonte des doublons.
  *
  * Une table de journal : chaque fonte consomme un lot d'exemplaires du joueur
  * et crédite une charge bonus ; le plafond quotidien se lit sur ce journal dans

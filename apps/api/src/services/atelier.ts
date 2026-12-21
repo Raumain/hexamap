@@ -16,6 +16,7 @@ import type { Transaction } from 'kysely';
 import { db } from '../db';
 import { requireGameCardFields, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
 import { settleWeek } from './palmares-settlement';
 import { recordCardRarityQuest, recordQuestEvent } from './quests';
@@ -403,10 +404,22 @@ async function lockCraftCopies(trx: Exec, userId: string, input: CraftInput): Pr
     .execute();
 
   if (copies.length < CRAFT_THRESHOLD) {
+    const ids = copies.map((copy) => copy.id);
+    const lockedIds = copies.filter((copy) => copy.locked).map((copy) => copy.id);
+    let freeCount = 0;
+    if (ids.length > 0) {
+      const engagements = await loadEngagements(trx, ids, lockedIds);
+      freeCount = copies.filter(
+        (copy) => !engagements.listed.has(copy.id) && !engagements.traded.has(copy.id),
+      ).length;
+    }
     throw new HttpError(
       409,
       'CRAFT_NOT_ENOUGH',
-      `Il faut ${CRAFT_THRESHOLD} exemplaires identiques pour fusionner une carte.`,
+      `Fusion impossible : il faut ${CRAFT_THRESHOLD} exemplaires libres identiques ` +
+        `(même catégorie, même référence et même rareté) ; ${freeCount} disponible${
+          freeCount === 1 ? '' : 's'
+        } pour ce groupe (${input.category}, ${input.refCode}, ${input.rarity}).`,
     );
   }
   return copies.map((copy) => ({ ...copy, score: requireScore(copy.score) }));
@@ -427,11 +440,12 @@ async function requireFreeCopies(trx: Exec, copies: CraftCopy[]): Promise<CraftC
 
   if (free.length < CRAFT_THRESHOLD) {
     const count = (set: Set<string>) => ids.filter((id) => set.has(id)).length;
+    const missing = CRAFT_THRESHOLD - free.length;
     throw new HttpError(
       409,
       'CARD_ENGAGED',
-      `Il faut ${CRAFT_THRESHOLD} exemplaires libres : ${count(engagements.listed)} en vente, ` +
-        `${count(engagements.traded)} en troc.`,
+      `Il faut ${CRAFT_THRESHOLD} exemplaires libres : il en manque ${missing} ` +
+        `(${count(engagements.listed)} en vente, ${count(engagements.traded)} en troc).`,
     );
   }
   return free;
@@ -659,17 +673,18 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
     throw new HttpError(
       409,
       'MONUMENT_NOT_CRAFTABLE',
-      'Un monument ne peut pas être fusionné à L’Atelier.',
+      'Un monument ne peut pas être fusionné à L’Atelier : seules les cartes Région, ' +
+        'Département, Commune ou Rue sont éligibles.',
     );
   }
 
   const target = nextCraftRarity(input.rarity);
   if (target === null) {
-    throw new HttpError(
-      409,
-      'CRAFT_CEILING',
-      'Ce palier est le plus haut : il n’existe pas de rareté supérieure à produire.',
-    );
+    const message =
+      input.rarity === 'MYTHIQUE'
+        ? 'Fusion impossible : Mythique n’est jamais produit par une fusion ; Légendaire est le dernier palier qui peut être produit.'
+        : 'Fusion impossible : Légendaire est le dernier palier produit et Mythique n’est jamais produit par une fusion.';
+    throw new HttpError(409, 'CRAFT_CEILING', message);
   }
 
   const crafted = await db.transaction().execute(async (trx) => {
@@ -734,6 +749,10 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
 
     return { created, remaining: free.length - CRAFT_THRESHOLD, tableaux };
   });
+
+  // Les copies consommées ont disparu : leurs pages partagées en cache ne
+  // doivent plus répondre, et la carte produite n'était peut-être pas encore là.
+  invalidatePlayerSeoCache();
 
   const row = crafted.created;
   const key = cardNomKey(row.category, row.ref_code);

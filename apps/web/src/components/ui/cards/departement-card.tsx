@@ -50,7 +50,7 @@ export function DepartementCard({
             className="flex h-[62%] w-[62%] items-center justify-center border border-ink/70 bg-vellum-2"
             style={{ clipPath: SHIELD }}
           >
-            <span className="whitespace-nowrap font-display text-[10px] font-semibold leading-none tabular-nums text-ink">
+            <span className="whitespace-nowrap font-display text-[11px] font-semibold leading-none tabular-nums text-ink">
               {refCode}
             </span>
           </div>
@@ -76,7 +76,7 @@ export function DepartementCard({
         <DepartementEngraving />
 
         <header className="relative flex items-start justify-between gap-[3%]">
-          <span className="plate-optional font-mono text-[clamp(7px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
+          <span className="plate-optional font-mono text-[clamp(11px,3.1cqi,11px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.DEPARTEMENT.label}
           </span>
           <CardBlason url={blasonUrl} credit={blasonCredit} />
@@ -91,15 +91,15 @@ export function DepartementCard({
         </div>
 
         <div className="relative text-center">
-          <h3 className="font-display text-[clamp(10px,6.6cqi,16px)] font-semibold leading-[1.1] tracking-tight text-ink break-words line-clamp-2">
+          <h3 className="font-display text-[clamp(11px,6.6cqi,16px)] font-semibold leading-[1.1] tracking-tight text-ink break-words line-clamp-2">
             {name}
           </h3>
         </div>
 
         <footer className="relative mt-[3.5%] flex items-end justify-between gap-1.5 border-t border-ink/20 pt-[3%]">
-          <span className="font-display text-[clamp(10px,5.6cqi,15px)] font-semibold leading-none tabular-nums text-ink">
+          <span className="font-display text-[clamp(11px,5.6cqi,15px)] font-semibold leading-none tabular-nums text-ink">
             {formatNumber(score)}
-            <span className="plate-optional ml-0.5 font-sans text-[clamp(7px,2.6cqi,8px)] uppercase tracking-[0.1em] text-ink-soft">
+            <span className="plate-optional ml-0.5 font-sans text-[clamp(11px,2.6cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
               pts
             </span>
           </span>

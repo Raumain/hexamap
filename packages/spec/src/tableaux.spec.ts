@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
 import { alignmentMultiplier, type Category, tableauScore } from '@hexamap/shared';
+import { installFailOnInsertTrigger } from './helpers/sql-failure-trigger';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -336,6 +337,10 @@ beforeAll(async () => {
   await seedReferenceB();
 });
 
+afterEach(() => {
+  mock.restore();
+});
+
 afterAll(async () => {
   if (seeded.odonymeId !== '') {
     await db.deleteFrom('commune_odonymes').where('odonyme_id', '=', seeded.odonymeId).execute();
@@ -476,6 +481,65 @@ describe('Phase 8 — tableaux (GDD §3.C / architecture §2.5)', () => {
     expect(row.departement_card_id).toBe(set.departement);
     expect(row.commune_card_id).toBe(set.commune);
     expect(row.rue_card_id).toBe(set.rue);
+  });
+
+  it('crée le tableau 201, journalise l’échec du palier de parrainage et reste idempotent', async () => {
+    const follower = await signUp();
+    const referrer = await signUp();
+    await db
+      .insertInto('referrals')
+      .values({
+        referred_id: follower.userId,
+        referrer_id: referrer.userId,
+        code: `${prefix}parr`,
+        qualified_at: new Date('2026-12-01T12:00:00Z'),
+        rewarded_at: new Date('2026-12-01T12:00:00Z'),
+      })
+      .execute();
+    const set = await insertCardSet(follower.userId);
+
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `tableaux_milestone_${prefix}`,
+      table: 'referral_milestones',
+      column: 'referred_id',
+      value: follower.userId,
+    });
+    try {
+      const res = await postTableau(follower.cookie, set, 'Tableau parrainage');
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { tableau: CreatedTableau };
+      expect(body.tableau.name).toBe('Tableau parrainage');
+      expect(await countTableaux(follower.userId)).toBe(1);
+
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+
+      const milestonesBefore = await db
+        .selectFrom('referral_milestones')
+        .select('milestone')
+        .where('referred_id', '=', follower.userId)
+        .execute();
+      expect(milestonesBefore).toHaveLength(0);
+
+      // Une fois le trigger retiré, le palier est attribué au tableau suivant
+      // puis reste unique malgré les POST suivants.
+      await cleanup();
+      const second = await postTableau(follower.cookie, set);
+      expect(second.status).toBe(201);
+      const third = await postTableau(follower.cookie, set);
+      expect(third.status).toBe(201);
+      const milestones = await db
+        .selectFrom('referral_milestones')
+        .select('milestone')
+        .where('referred_id', '=', follower.userId)
+        .execute();
+      expect(milestones).toEqual([{ milestone: 'FIRST_TABLEAU' }]);
+      expect(await countTableaux(follower.userId)).toBe(3);
+    } finally {
+      await cleanup();
+    }
   });
 
   it('Archi §2.5 — une carte peut appartenir à plusieurs tableaux : rejouer le même POST crée un second tableau', async () => {
@@ -980,5 +1044,118 @@ describe('Archi §2.5 — tiroir de sélection trié par compatibilité', () => 
     expect(body.cardIds).toEqual([ownerDepartementA]);
     expect(body.cardIds).not.toContain(otherDepartementA);
     expect(body.cardIds).toHaveLength(1);
+  });
+});
+
+describe('B11 — renommage d’un tableau avec une carte verrouillée', () => {
+  it('PATCH nom seul réussit sans recalculer le score', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+    const createdRes = await postTableau(cookie, set, 'Nom initial');
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tableau: CreatedTableau };
+
+    await db.updateTable('user_cards').set({ locked: true }).where('id', '=', set.rue).execute();
+
+    const renameRes = await authFetch(
+      `/api/v1/tableaux/${created.tableau.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Nom renommé' }),
+      },
+      cookie,
+    );
+    expect(renameRes.status).toBe(200);
+    const renamed = (await renameRes.json()) as { tableau: CreatedTableau };
+    expect(renamed.tableau.name).toBe('Nom renommé');
+    expect(renamed.tableau.total).toBe(created.tableau.total);
+
+    const row = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.name).toBe('Nom renommé');
+    expect(row.score).toBe(created.tableau.total);
+    expect(row.region_card_id).toBe(set.region);
+    expect(row.departement_card_id).toBe(set.departement);
+    expect(row.commune_card_id).toBe(set.commune);
+    expect(row.rue_card_id).toBe(set.rue);
+  });
+
+  it('PATCH formulaire complet avec les mêmes cartes réussit aussi malgré le verrou', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+    const createdRes = await postTableau(cookie, set, 'Nom initial');
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tableau: CreatedTableau };
+
+    await db.updateTable('user_cards').set({ locked: true }).where('id', '=', set.rue).execute();
+
+    const patchRes = await authFetch(
+      `/api/v1/tableaux/${created.tableau.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Nom formulaire',
+          regionCardId: set.region,
+          departementCardId: set.departement,
+          communeCardId: set.commune,
+          rueCardId: set.rue,
+        }),
+      },
+      cookie,
+    );
+    expect(patchRes.status).toBe(200);
+    const patched = (await patchRes.json()) as { tableau: CreatedTableau };
+    expect(patched.tableau.name).toBe('Nom formulaire');
+    expect(patched.tableau.total).toBe(created.tableau.total);
+
+    const row = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.name).toBe('Nom formulaire');
+    expect(row.score).toBe(created.tableau.total);
+  });
+
+  it('changer un emplacement avec une carte verrouillée reste refusé en 403', async () => {
+    const { cookie, userId } = await signUp();
+    const set = await insertCardSet(userId);
+    const createdRes = await postTableau(cookie, set, 'Nom initial');
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { tableau: CreatedTableau };
+
+    await db.updateTable('user_cards').set({ locked: true }).where('id', '=', set.rue).execute();
+    const newDepartement = await insertCard(userId, 'DEPARTEMENT', SCORES.departement);
+
+    const patchRes = await authFetch(
+      `/api/v1/tableaux/${created.tableau.id}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          regionCardId: set.region,
+          departementCardId: newDepartement,
+          communeCardId: set.commune,
+          rueCardId: set.rue,
+        }),
+      },
+      cookie,
+    );
+    expect(patchRes.status).toBe(403);
+    const body = (await patchRes.json()) as { code: string };
+    expect(body.code).toBe('CARD_NOT_OWNED');
+
+    const row = await db
+      .selectFrom('tableaux')
+      .select(['departement_card_id', 'score'])
+      .where('id', '=', created.tableau.id)
+      .executeTakeFirstOrThrow();
+    expect(row.departement_card_id).toBe(set.departement);
+    expect(row.score).toBe(created.tableau.total);
   });
 });

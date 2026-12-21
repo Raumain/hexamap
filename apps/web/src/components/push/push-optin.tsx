@@ -116,7 +116,7 @@ function HeuresCalmes({
         <div className="flex flex-col gap-1">
           <label
             htmlFor={quietStartId}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+            className="font-mono text-xs uppercase tracking-[0.16em] text-vellum/55"
           >
             {PUSH_ROOM.quiet.from}
           </label>
@@ -137,7 +137,7 @@ function HeuresCalmes({
         <div className="flex flex-col gap-1">
           <label
             htmlFor={quietEndId}
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+            className="font-mono text-xs uppercase tracking-[0.16em] text-vellum/55"
           >
             {PUSH_ROOM.quiet.to}
           </label>
@@ -182,7 +182,7 @@ function BandeauDeNotice({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris"
+      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>

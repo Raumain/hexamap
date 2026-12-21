@@ -14,7 +14,9 @@ import {
   type Rarity,
   selectMeltCards,
 } from '@hexamap/shared';
+import { meltErrorText } from '../../../apps/web/src/content/atelier';
 import * as migration0041 from '../../db/migrations/0041_duplicate_melt';
+import * as migration0046 from '../../db/migrations/0046_equilibrage_atelier';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -29,6 +31,13 @@ const MELT_CONFIG: {
   DUPLICATE_MELT_DAILY_CAP: number;
   DUPLICATE_MELT_SIZE: number;
 } = {
+  DUPLICATE_MELT_ENABLED: true,
+  DUPLICATE_MELT_DAILY_CAP: 4,
+  DUPLICATE_MELT_SIZE: 5,
+};
+
+/** Valeurs semées par la migration `0041`, avant l'équilibrage `0046`. */
+const MELT_CONFIG_0041: typeof MELT_CONFIG = {
   DUPLICATE_MELT_ENABLED: true,
   DUPLICATE_MELT_DAILY_CAP: 2,
   DUPLICATE_MELT_SIZE: 10,
@@ -301,8 +310,8 @@ afterAll(async () => {
 
 describe('Fonte des doublons — domaine pur (base §4.26)', () => {
   it('expose les constantes et les six raretés fondables', () => {
-    expect(MELT_SIZE).toBe(10);
-    expect(MELT_DAILY_CAP_DEFAULT).toBe(2);
+    expect(MELT_SIZE).toBe(5);
+    expect(MELT_DAILY_CAP_DEFAULT).toBe(4);
     expect(MELT_RARITIES).toEqual(RARITY);
     expect(MELT_RARITIES).toHaveLength(6);
 
@@ -363,34 +372,34 @@ describe('Fonte des doublons — domaine pur (base §4.26)', () => {
 });
 
 describe('Fonte des doublons — API (base §4.26)', () => {
-  it('Setup : GET /melt rend les six raretés, RARE éligible 8 sur 10 requis', async () => {
+  it('Setup : GET /melt rend les six raretés, RARE éligible 8 sur 5 requis', async () => {
     const player = await signUp('melt-setup');
     await seedTwelve(player, 'SETUP');
 
     const body = await meltState(player);
     expect(body.enabled).toBe(true);
-    expect(body.dailyCap).toBe(2);
+    expect(body.dailyCap).toBe(4);
     expect(body.usedToday).toBe(0);
-    expect(body.remainingToday).toBe(2);
+    expect(body.remainingToday).toBe(4);
     expect(body.rarities).toHaveLength(6);
     expect(body.rarities.map((entry) => entry.rarity)).toEqual([...RARITY]);
     expect(body.rarities).toEqual(
       RARITY.map((rarity) => ({
         rarity,
         eligible: rarity === 'RARE' ? 8 : 0,
-        required: 10,
-        canMelt: false,
+        required: 5,
+        canMelt: rarity === 'RARE',
       })),
     );
     expect(body.rarities.find((entry) => entry.rarity === 'RARE')).toEqual({
       rarity: 'RARE',
       eligible: 8,
-      required: 10,
-      canMelt: false,
+      required: 5,
+      canMelt: true,
     });
   });
 
-  it('Happy path : 10 éligibles fondent en 1 charge, sans toucher aux engagées', async () => {
+  it('Happy path : 5 éligibles fondent en 1 charge, sans toucher aux engagées', async () => {
     const player = await signUp('melt-happy');
     const fixture = await seedTwelve(player, 'HAPPY');
     await addTwoEligible(player, fixture);
@@ -416,11 +425,11 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     const response = await melt(player, 'RARE');
     expect(response.status).toBe(200);
     expect((await response.json()) as MeltResultBody).toEqual({
-      melted: 10,
+      melted: 5,
       rarity: 'RARE',
       chargesGranted: 1,
-      remainingEligible: 0,
-      remainingToday: 1,
+      remainingEligible: 5,
+      remainingToday: 3,
     });
 
     const remaining = await db
@@ -434,8 +443,15 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     for (const protectedId of fixture.protectedIds) {
       expect(remainingIds.has(protectedId)).toBe(true);
     }
-    for (const eligibleId of fixture.eligibleIds) {
+    const consumedIds = fixture.eligibleIds.slice(0, 5);
+    const keptEligibleIds = fixture.eligibleIds.slice(5);
+    expect(consumedIds).toHaveLength(5);
+    expect(keptEligibleIds).toHaveLength(5);
+    for (const eligibleId of consumedIds) {
       expect(remainingIds.has(eligibleId)).toBe(false);
+    }
+    for (const eligibleId of keptEligibleIds) {
+      expect(remainingIds.has(eligibleId)).toBe(true);
     }
     for (const entry of engaged) {
       expect(remainingIds.has(entry.id)).toBe(true);
@@ -483,7 +499,7 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toEqual({
       rarity: 'RARE',
-      cards_consumed: 10,
+      cards_consumed: 5,
       charges_granted: 1,
     });
 
@@ -521,24 +537,30 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     expect(row.bonus_charges).toBe(3);
   });
 
-  it('Edge case : moins de 10 éligibles répond 409 MELT_NOT_ENOUGH avec compteurs', async () => {
+  it('Edge case : moins de 5 éligibles répond 409 MELT_NOT_ENOUGH avec compteurs', async () => {
     const player = await signUp('melt-not-enough');
-    await seedTwelve(player, 'NE');
+    const refA = `${prefix}-NE-A`;
+    const refB = `${prefix}-NE-B`;
+    for (let index = 0; index < 3; index += 1) {
+      await createCard(player.userId, refA, new Date(BASE_TIME + index * 60_000));
+      await createCard(player.userId, refB, new Date(BASE_TIME + (index + 3) * 60_000));
+    }
 
     const response = await melt(player, 'RARE');
     expect(response.status).toBe(409);
     const body = (await response.json()) as ErrorBody;
     expect(body.code).toBe('MELT_NOT_ENOUGH');
-    expect(body.eligible).toBe(8);
-    expect(body.required).toBe(10);
-    expect(typeof body.message).toBe('string');
+    expect(body.eligible).toBe(4);
+    expect(body.required).toBe(5);
+    expect(body.message).toContain('5');
+    expect(body.message).toContain('4');
 
     const cards = await db
       .selectFrom('user_cards')
       .select('id')
       .where('user_id', '=', player.userId)
       .execute();
-    expect(cards).toHaveLength(12);
+    expect(cards).toHaveLength(6);
     const events = await db
       .selectFrom('duplicate_melt_events')
       .select('id')
@@ -588,67 +610,91 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     });
   }
 
-  it('Edge case : 3e fonte le même jour Paris refusée, autorisée après minuit', async () => {
+  it('Edge case : 5e fonte le même jour Paris refusée, autorisée après minuit', async () => {
     const beforeMidnight = new Date('2026-12-15T22:30:00Z'); // 23:30 Europe/Paris
     setChallengeClock(() => beforeMidnight);
     const player = await signUp('melt-cap');
-    await createManyCopies(player.userId, `${prefix}-CAP`, 33);
+    // 28 copies : 1 protégée et 27 éligibles, soit 4 fontes puis 7 éligibles restants.
+    await createManyCopies(player.userId, `${prefix}-CAP`, 28);
 
-    const first = await melt(player, 'RARE');
-    expect(first.status).toBe(200);
-    expect((await first.json()) as MeltResultBody).toEqual({
-      melted: 10,
-      rarity: 'RARE',
-      chargesGranted: 1,
-      remainingEligible: 22,
-      remainingToday: 1,
-    });
+    for (let index = 0; index < 4; index += 1) {
+      const response = await melt(player, 'RARE');
+      expect(response.status).toBe(200);
+      expect((await response.json()) as MeltResultBody).toEqual({
+        melted: 5,
+        rarity: 'RARE',
+        chargesGranted: 1,
+        remainingEligible: 27 - (index + 1) * 5,
+        remainingToday: 3 - index,
+      });
+    }
 
-    const second = await melt(player, 'RARE');
-    expect(second.status).toBe(200);
-    expect((await second.json()) as MeltResultBody).toEqual({
-      melted: 10,
-      rarity: 'RARE',
-      chargesGranted: 1,
-      remainingEligible: 12,
-      remainingToday: 0,
-    });
+    const eventsAfterFour = await db
+      .selectFrom('duplicate_melt_events')
+      .select(['rarity', 'cards_consumed', 'charges_granted'])
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(eventsAfterFour).toHaveLength(4);
+    for (const event of eventsAfterFour) {
+      expect(event).toEqual({
+        rarity: 'RARE',
+        cards_consumed: 5,
+        charges_granted: 1,
+      });
+    }
 
     const stateBefore = await meltState(player);
-    expect(stateBefore.usedToday).toBe(2);
+    expect(stateBefore.usedToday).toBe(4);
     expect(stateBefore.remainingToday).toBe(0);
     expect(stateBefore.rarities.find((entry) => entry.rarity === 'RARE')).toEqual({
       rarity: 'RARE',
-      eligible: 12,
-      required: 10,
+      eligible: 7,
+      required: 5,
       canMelt: false,
     });
 
-    const third = await melt(player, 'RARE');
-    expect(third.status).toBe(409);
-    expect(((await third.json()) as ErrorBody).code).toBe('MELT_DAILY_CAP');
+    const fifth = await melt(player, 'RARE');
+    expect(fifth.status).toBe(409);
+    expect(((await fifth.json()) as ErrorBody).code).toBe('MELT_DAILY_CAP');
+
+    const eventsAfterRefusal = await db
+      .selectFrom('duplicate_melt_events')
+      .select('id')
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(eventsAfterRefusal).toHaveLength(4);
 
     // Juste après minuit à Paris (16 décembre 00:05 = 15 décembre 23:05 UTC).
     setChallengeClock(() => new Date('2026-12-15T23:05:00Z'));
     const stateAfterMidnight = await meltState(player);
     expect(stateAfterMidnight.usedToday).toBe(0);
-    expect(stateAfterMidnight.remainingToday).toBe(2);
+    expect(stateAfterMidnight.remainingToday).toBe(4);
     expect(stateAfterMidnight.rarities.find((entry) => entry.rarity === 'RARE')).toEqual({
       rarity: 'RARE',
-      eligible: 12,
-      required: 10,
+      eligible: 7,
+      required: 5,
       canMelt: true,
     });
 
     const afterMidnight = await melt(player, 'RARE');
     expect(afterMidnight.status).toBe(200);
     expect((await afterMidnight.json()) as MeltResultBody).toEqual({
-      melted: 10,
+      melted: 5,
       rarity: 'RARE',
       chargesGranted: 1,
       remainingEligible: 2,
-      remainingToday: 1,
+      remainingToday: 3,
     });
+
+    const eventsAfterMidnight = await db
+      .selectFrom('duplicate_melt_events')
+      .select(['cards_consumed', 'charges_granted'])
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(eventsAfterMidnight).toHaveLength(5);
+    for (const event of eventsAfterMidnight) {
+      expect(event).toEqual({ cards_consumed: 5, charges_granted: 1 });
+    }
   });
 
   it('Edge case : désactivée, GET vide, POST 503, aucune écriture', async () => {
@@ -660,7 +706,7 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     const body = await meltState(player);
     expect(body).toEqual({
       enabled: false,
-      dailyCap: 2,
+      dailyCap: 4,
       usedToday: 0,
       remainingToday: 0,
       rarities: [],
@@ -731,10 +777,10 @@ describe('Fonte des doublons — API (base §4.26)', () => {
     expect(guestEvents).toHaveLength(0);
   });
 
-  it('Edge case : deux fontes concurrentes avec 10 éligibles, une seule réussit', async () => {
+  it('Edge case : deux fontes concurrentes avec 5 éligibles, une seule réussit', async () => {
     const player = await signUp('melt-race-one');
     const ref = `${prefix}-RACE1`;
-    const ids = await createManyCopies(player.userId, ref, 11);
+    const ids = await createManyCopies(player.userId, ref, 6);
 
     const responses = await Promise.all([melt(player, 'RARE'), melt(player, 'RARE')]);
     const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
@@ -757,6 +803,7 @@ describe('Fonte des doublons — API (base §4.26)', () => {
       .where('user_id', '=', player.userId)
       .execute();
     expect(events).toHaveLength(1);
+    expect(events[0]?.cards_consumed).toBe(5);
     const charges = await db
       .selectFrom('user_scratch_charges')
       .select('bonus_charges')
@@ -768,15 +815,17 @@ describe('Fonte des doublons — API (base §4.26)', () => {
   it('Edge case : concurrence bornée par le plafond du jour, jamais de dépassement', async () => {
     const player = await signUp('melt-race-cap');
     const ref = `${prefix}-RACE2`;
-    await createManyCopies(player.userId, ref, 31);
+    await createManyCopies(player.userId, ref, 25);
 
     const responses = await Promise.all([
       melt(player, 'RARE'),
       melt(player, 'RARE'),
       melt(player, 'RARE'),
+      melt(player, 'RARE'),
+      melt(player, 'RARE'),
     ]);
     const statuses = responses.map((response) => response.status).sort((a, b) => a - b);
-    expect(statuses).toEqual([200, 200, 409]);
+    expect(statuses).toEqual([200, 200, 200, 200, 409]);
     const failed = responses.find((response) => response.status === 409);
     if (!failed) throw new Error('Aucune fonte concurrente refusée par le plafond.');
     expect(((await failed.json()) as ErrorBody).code).toBe('MELT_DAILY_CAP');
@@ -786,20 +835,20 @@ describe('Fonte des doublons — API (base §4.26)', () => {
       .select('id')
       .where('user_id', '=', player.userId)
       .execute();
-    expect(remaining).toHaveLength(11);
+    expect(remaining).toHaveLength(5);
 
     const events = await db
       .selectFrom('duplicate_melt_events')
       .select('id')
       .where('user_id', '=', player.userId)
       .execute();
-    expect(events).toHaveLength(2);
+    expect(events).toHaveLength(4);
     const charges = await db
       .selectFrom('user_scratch_charges')
       .select('bonus_charges')
       .where('user_id', '=', player.userId)
       .executeTakeFirstOrThrow();
-    expect(charges.bonus_charges).toBe(2);
+    expect(charges.bonus_charges).toBe(4);
   });
 });
 
@@ -809,6 +858,7 @@ describe('Fonte des doublons — migration 0041', () => {
     const rollback = migration0041.down as unknown as (exec: typeof db) => Promise<void>;
     const keys = Object.keys(MELT_CONFIG);
 
+    await setConfig(MELT_CONFIG_0041);
     await replay(db);
     await replay(db);
 
@@ -819,7 +869,7 @@ describe('Fonte des doublons — migration 0041', () => {
       .execute();
     expect(rows).toHaveLength(3);
     for (const row of rows) {
-      expect(row.value).toBe(MELT_CONFIG[row.key as keyof typeof MELT_CONFIG]);
+      expect(row.value).toBe(MELT_CONFIG_0041[row.key as keyof typeof MELT_CONFIG_0041]);
     }
     expect(await db.selectFrom('duplicate_melt_events').select('id').limit(0).execute()).toEqual(
       [],
@@ -840,8 +890,131 @@ describe('Fonte des doublons — migration 0041', () => {
       .where('key', 'in', keys)
       .execute();
     expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.value).toBe(MELT_CONFIG_0041[row.key as keyof typeof MELT_CONFIG_0041]);
+    }
     expect(await db.selectFrom('duplicate_melt_events').select('id').limit(0).execute()).toEqual(
       [],
     );
+  });
+});
+
+describe('Fonte des doublons — migration 0046', () => {
+  it('passe 10/2 à 5/4, restaure 10/2 au down, rejoue et garde le journal', async () => {
+    const replay = migration0046.up as unknown as (exec: typeof db) => Promise<void>;
+    const rollback = migration0046.down as unknown as (exec: typeof db) => Promise<void>;
+    const keys = Object.keys(MELT_CONFIG);
+
+    // Base issue de `0041` : 10/2 semés et une ligne de journal existante.
+    await setConfig(MELT_CONFIG_0041);
+    const player = await signUp('melt-mig-0046');
+    await db
+      .insertInto('duplicate_melt_events')
+      .values({
+        user_id: player.userId,
+        rarity: 'RARE',
+        cards_consumed: 10,
+        charges_granted: 1,
+      })
+      .execute();
+    const eventsBefore = await db
+      .selectFrom('duplicate_melt_events')
+      .select(['rarity', 'cards_consumed', 'charges_granted'])
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(eventsBefore).toHaveLength(1);
+
+    await replay(db);
+    await replay(db);
+
+    let rows = await db
+      .selectFrom('game_config')
+      .select(['key', 'value'])
+      .where('key', 'in', keys)
+      .execute();
+    expect(rows).toHaveLength(3);
+    let byKey = new Map(rows.map((row) => [row.key, row.value]));
+    expect(byKey.get('DUPLICATE_MELT_SIZE')).toBe(5);
+    expect(byKey.get('DUPLICATE_MELT_DAILY_CAP')).toBe(4);
+    expect(byKey.get('DUPLICATE_MELT_ENABLED')).toBe(true);
+    let events = await db
+      .selectFrom('duplicate_melt_events')
+      .select(['rarity', 'cards_consumed', 'charges_granted'])
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(events).toEqual(eventsBefore);
+
+    await rollback(db);
+    rows = await db
+      .selectFrom('game_config')
+      .select(['key', 'value'])
+      .where('key', 'in', keys)
+      .execute();
+    expect(rows).toHaveLength(3);
+    byKey = new Map(rows.map((row) => [row.key, row.value]));
+    expect(byKey.get('DUPLICATE_MELT_SIZE')).toBe(10);
+    expect(byKey.get('DUPLICATE_MELT_DAILY_CAP')).toBe(2);
+    expect(byKey.get('DUPLICATE_MELT_ENABLED')).toBe(true);
+    events = await db
+      .selectFrom('duplicate_melt_events')
+      .select(['rarity', 'cards_consumed', 'charges_granted'])
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(events).toEqual(eventsBefore);
+
+    await replay(db);
+    rows = await db
+      .selectFrom('game_config')
+      .select(['key', 'value'])
+      .where('key', 'in', keys)
+      .execute();
+    expect(rows).toHaveLength(3);
+    byKey = new Map(rows.map((row) => [row.key, row.value]));
+    expect(byKey.get('DUPLICATE_MELT_SIZE')).toBe(5);
+    expect(byKey.get('DUPLICATE_MELT_DAILY_CAP')).toBe(4);
+    events = await db
+      .selectFrom('duplicate_melt_events')
+      .select(['rarity', 'cards_consumed', 'charges_granted'])
+      .where('user_id', '=', player.userId)
+      .execute();
+    expect(events).toEqual(eventsBefore);
+  });
+
+  it('crée les clés absentes au up sans toucher à la table du journal', async () => {
+    const replay = migration0046.up as unknown as (exec: typeof db) => Promise<void>;
+    await db
+      .deleteFrom('game_config')
+      .where('key', 'in', ['DUPLICATE_MELT_SIZE', 'DUPLICATE_MELT_DAILY_CAP'])
+      .execute();
+
+    await replay(db);
+
+    const rows = await db
+      .selectFrom('game_config')
+      .select(['key', 'value'])
+      .where('key', 'in', ['DUPLICATE_MELT_SIZE', 'DUPLICATE_MELT_DAILY_CAP'])
+      .execute();
+    const byKey = new Map(rows.map((row) => [row.key, row.value]));
+    expect(byKey.get('DUPLICATE_MELT_SIZE')).toBe(5);
+    expect(byKey.get('DUPLICATE_MELT_DAILY_CAP')).toBe(4);
+    expect(await db.selectFrom('duplicate_melt_events').select('id').limit(0).execute()).toEqual(
+      [],
+    );
+  });
+});
+
+describe('Fonte des doublons — libellés web', () => {
+  it('privilégie le message serveur chiffré puis retombe sur le libellé du code', () => {
+    const serverMessage = `Vous avez atteint la limite de ${MELT_DAILY_CAP_DEFAULT + 3} fontes pour aujourd’hui.`;
+    expect(meltErrorText('MELT_DAILY_CAP', serverMessage)).toBe(serverMessage);
+    expect(meltErrorText('MELT_NOT_ENOUGH', '')).toBe(
+      `Il faut ${MELT_SIZE} exemplaires éligibles pour fondre des doublons.`,
+    );
+    expect(meltErrorText('MELT_INVALID_RARITY', '')).toBe('Cette rareté ne peut pas être fondue.');
+    expect(meltErrorText('DUPLICATE_MELT_DISABLED', '')).toBe(
+      'La fonte des doublons est désactivée.',
+    );
+    expect(meltErrorText('CODE_INCONNU', '')).toBe('');
+    expect(meltErrorText(null, '')).toBe('');
   });
 });

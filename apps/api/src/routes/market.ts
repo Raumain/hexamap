@@ -3,6 +3,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import {
@@ -15,6 +16,7 @@ import {
 import { emitNotification } from '../services/notifications';
 import { recordCardRarityQuest } from '../services/quests';
 import { evaluateCadastre, evaluateMecene, secretTitle } from '../services/secrets';
+import { detachCardsFromTableaux, loadUsedInTableaux } from '../services/tableaux';
 import { expireOffersForUser, findOpenOfferForCard } from '../services/trade';
 import { notifyWishlistMatchesForListing } from '../services/wishlist';
 import { badgeSchema } from './cards';
@@ -59,6 +61,7 @@ const marketCardSchema = t.Object(
     blasonCredit: t.Union([t.String(), t.Null()]),
     rarity: raritySchema,
     score: t.Integer(),
+    usedInTableaux: t.Boolean(),
     badge: t.Union([badgeSchema, t.Null()]),
   },
   { additionalProperties: false },
@@ -126,6 +129,7 @@ function toListing(
   nom: string,
   assets: Map<string, CardAssets>,
   badge: CardBadge | null,
+  usedInTableaux: boolean,
 ) {
   const asset = assets.get(cardNomKey(row.cardCategory, row.cardRefCode));
   return {
@@ -149,6 +153,7 @@ function toListing(
       blasonCredit: asset?.blasonCredit ?? null,
       rarity: requireRarity(row.cardRarity),
       score: requireScore(row.cardScore),
+      usedInTableaux,
       badge,
     },
   };
@@ -171,12 +176,14 @@ async function fetchListing(exec: Executor, listingId: string) {
   const noms = await resolveCardNoms(exec, entries);
   const assets = await resolveCardAssets(exec, entries);
   const badges = await loadCardBadges(exec, [row.cardId]);
+  const usedInTableaux = await loadUsedInTableaux(exec, [row.cardId]);
 
   return toListing(
     row,
     noms.get(cardNomKey(row.cardCategory, row.cardRefCode)) ?? '',
     assets,
     badges.get(row.cardId) ?? null,
+    usedInTableaux.has(row.cardId),
   );
 }
 
@@ -235,6 +242,10 @@ async function queryListings(exec: Executor, filters: ListFilters) {
     exec,
     rows.map((r) => r.cardId),
   );
+  const usedInTableaux = await loadUsedInTableaux(
+    exec,
+    rows.map((r) => r.cardId),
+  );
 
   return {
     items: rows.map((r) =>
@@ -243,6 +254,7 @@ async function queryListings(exec: Executor, filters: ListFilters) {
         noms.get(cardNomKey(r.cardCategory, r.cardRefCode)) ?? '',
         assets,
         badges.get(r.cardId) ?? null,
+        usedInTableaux.has(r.cardId),
       ),
     ),
     total: Number(countRow.total),
@@ -590,6 +602,9 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             .set({ user_id: buyer.id, locked: false, source: 'MARKET' })
             .where('id', '=', card.id)
             .execute();
+          // La carte cédée quitte les tableaux de l'ancien propriétaire, dont le
+          // score figé est recalculé dans la même transaction.
+          await detachCardsFromTableaux(trx, [card.id]);
           await recordCardRarityQuest(trx, buyer.id, card.rarity);
 
           // L'acheteur acquiert une carte : le Cadastre se réévalue dans la
@@ -615,6 +630,10 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             unlocked,
           };
         });
+
+        // La carte vendue appartient désormais à l'acheteur : la page partagée
+        // et son image OG en cache ne doivent plus nommer le vendeur.
+        invalidatePlayerSeoCache();
 
         const listing = await fetchListing(db, params.id);
         if (!listing) {

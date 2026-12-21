@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P0.2 — quêtes quotidiennes et série encadrées (`.docs/02-database.md` §4.17).
+ * P0.2 — quêtes quotidiennes et série encadrées.
  *
  * Trois tables : progression par jour et par joueur, traces des bonus
  * (`ALL_QUESTS`, `STREAK_7`) et série courante/record. Le barème vit dans

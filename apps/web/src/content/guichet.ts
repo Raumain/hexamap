@@ -70,7 +70,6 @@ export const GUICHIET = {
     markRead: 'Marquer comme lu',
     viewPlayer: 'Voir le joueur',
     viewMarket: 'Voir le Comptoir',
-    viewDefis: 'Voir Les Défis',
   },
   descriptions: {
     FRIEND_REQUEST: (pseudo: string) => `${pseudo} vous demande en ami.`,
@@ -116,7 +115,7 @@ export const GUICHIET = {
     TRADE_DECLINED: 'Votre échange a été refusé.',
     TRADE_WITHDRAWN: 'L’auteur a retiré sa proposition d’échange.',
     TRADE_EXPIRED: 'Votre échange a expiré sans réponse.',
-    DUEL_RECEIVED: (pseudo: string) => `${pseudo} vous a défié sur Les Défis.`,
+    DUEL_RECEIVED: (pseudo: string) => `${pseudo} vous a lancé un duel géographique.`,
     REFERRAL_REWARDED: (pseudo: string, ecus: number, bonusCharges: number) =>
       `${pseudo} a qualifié votre invitation : ${ecus} écus et ${bonusCharges} charge${
         bonusCharges === 1 ? '' : 's'
@@ -138,18 +137,23 @@ export const GUICHIET = {
       }
       return 'Récompense quotidienne reçue.';
     },
-    COMPLETION_REWARD: (kind: string | null, nom: string | null, ecus: number | null): string => {
+    COMPLETION_REWARD: (
+      kind: string | null,
+      nom: string | null,
+      ecus: number | null,
+      palier: number | null,
+    ): string => {
+      const territory =
+        kind === 'REGION' ? 'Région' : kind === 'DEPARTEMENT' ? 'Département' : 'Territoire';
+      const subject = nom === null ? territory : `${territory} : ${nom}`;
       const heading =
-        kind === 'REGION'
-          ? 'Région complétée'
-          : kind === 'DEPARTEMENT'
-            ? 'Département complété'
-            : 'Territoire complété';
-      const subject = nom === null ? heading : `${heading} : ${nom}`;
+        palier === null
+          ? `Récompense de complétion — ${subject}`
+          : `Palier ${palier} % atteint — ${subject}`;
       if (ecus === null || ecus <= 0) {
-        return `${subject}.`;
+        return `${heading}.`;
       }
-      return `${subject} — ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
+      return `${heading} — ${ecusCount(ecus)} versé${ecus > 1 ? 's' : ''}.`;
     },
     REFERRAL_MILESTONE: (
       pseudo: string,

@@ -62,7 +62,7 @@ function BoutiquePage() {
       </header>
 
       <div className="mt-8 flex flex-wrap items-baseline justify-between gap-3 rounded-sheet border border-veil bg-cabinet-sunk px-4 py-3">
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
           {BOUTIQUE.balanceLabel}
         </span>
         <span className="font-display text-xl tabular-nums text-brass">{priceLabel(balance)}</span>
@@ -88,7 +88,7 @@ function BoutiquePage() {
           </p>
         ) : null}
         {checkout.isPending ? (
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {BOUTIQUE.redirecting}
           </p>
         ) : null}

@@ -1,4 +1,11 @@
-import { formatShareCount, type ShareCounts } from '@hexamap/shared';
+import {
+  type CompletionRewardTier,
+  completionHighestReachedTier,
+  completionNextTier,
+  completionTierTarget,
+  formatShareCount,
+  type ShareCounts,
+} from '@hexamap/shared';
 import { SESSION } from './session';
 
 const PERCENT_FORMAT = new Intl.NumberFormat('fr-FR', {
@@ -80,9 +87,10 @@ export function regionSummary(nom: string, departements: number, owned: number):
 }
 
 /**
- * Les libellés du panneau d'objectif de L'Atlas : le département incomplet le
- * plus proche d'être complet, et les deux compteurs de complétude.
- * Aucune requête : tout se déduit de `summary.departements` et `summary.regions`.
+ * Les libellés du panneau d'objectif de L'Atlas : le prochain palier de
+ * complétion à atteindre, le palier déjà atteint et les deux compteurs de
+ * complétude. Aucune requête : tout se déduit de `summary.departements` et
+ * `summary.regions`.
  *
  * `startTitle` et `start` sont le cas du compte neuf : aucun département
  * n'accueille encore une commune possédée, donc l'objectif ne peut pas se lire
@@ -90,22 +98,95 @@ export function regionSummary(nom: string, departements: number, owned: number):
  * départ, et la phrase le dit.
  */
 export const ATLAS_OBJECTIVE = {
-  title: 'Prochain objectif',
+  title: 'Prochain palier',
   startTitle: 'Point de départ',
-  missing: (nom: string, owned: number, total: number) => {
-    const missing = total - owned;
-    const communeLabel = missing > 1 ? 'communes' : 'commune';
-    return `Il vous manque ${missing} ${communeLabel} dans ${nom} (${owned} / ${total}).`;
-  },
+  nextTier: (tier: CompletionRewardTier, nom: string, owned: number, total: number) =>
+    `Prochain palier : ${tier} % de ${nom} — ${owned} / ${total} communes.`,
   start: (nom: string, total: number) =>
-    `Vous n’avez encore aucune commune : le plus petit département, ${nom} (${total} ${total > 1 ? 'communes' : 'commune'}), est un point de départ.`,
+    `Vous n’avez encore aucune commune. Prochain palier : 10 % de ${nom} — 0 / ${total} ${total > 1 ? 'communes' : 'commune'}.`,
+  reachedTier: (tier: CompletionRewardTier | null) =>
+    tier === null ? 'Aucun palier atteint.' : `Palier atteint : ${tier} %.`,
   complete:
-    'Tous vos départements chargés sont complets : aucune commune ne vous manque, la France est couverte.',
+    'Tous vos départements chargés sont complets : le palier 100 % est atteint partout, la France est couverte.',
   departements: (done: number, total: number) => `${done} / ${total} départements complets`,
   regions: (done: number, total: number) => `${done} / ${total} régions complètes`,
   openMissing: 'Voir les communes manquantes',
   releveLink: 'Aller au Relevé',
 } as const;
+
+export interface AtlasObjectiveDepartment {
+  nom: string;
+  communesOwned: number;
+  communesTotal: number;
+}
+
+export interface AtlasObjective<T extends AtlasObjectiveDepartment> {
+  departement: T;
+  started: boolean;
+  reachedTier: CompletionRewardTier | null;
+  nextTier: CompletionRewardTier;
+}
+
+interface TierCandidate<T extends AtlasObjectiveDepartment> {
+  departement: T;
+  started: boolean;
+  nextTier: CompletionRewardTier;
+  remaining: number;
+  total: number;
+}
+
+function tierCandidate<T extends AtlasObjectiveDepartment>(
+  departement: T,
+): TierCandidate<T> | null {
+  if (departement.communesTotal <= 0) return null;
+  const nextTier = completionNextTier(departement.communesOwned, departement.communesTotal);
+  if (nextTier === null) return null;
+  return {
+    departement,
+    started: departement.communesOwned > 0,
+    nextTier,
+    remaining:
+      completionTierTarget(departement.communesTotal, nextTier) - departement.communesOwned,
+    total: departement.communesTotal,
+  };
+}
+
+/** Le département à viser pour progresser vers le prochain palier, ou `null`
+ *  quand tous les départements chargés sont complets. Un département où le
+ *  joueur a déjà commencé (`communesOwned > 0`) passe devant : parmi eux, on
+ *  choisit celui dont il reste le moins de communes pour atteindre le prochain
+ *  palier. S'il n'a commencé nulle part, le plus petit département sert de point
+ *  de départ. À égalité, le premier rencontré gagne. Aucune requête : la réponse
+ *  est déjà dans `summary.departements`. */
+export function nextObjective<T extends AtlasObjectiveDepartment>(
+  departements: readonly T[],
+): AtlasObjective<T> | null {
+  let started: TierCandidate<T> | null = null;
+  let fallback: TierCandidate<T> | null = null;
+
+  for (const departement of departements) {
+    const candidate = tierCandidate(departement);
+    if (candidate === null) continue;
+
+    if (candidate.started) {
+      if (started === null || candidate.remaining < started.remaining) started = candidate;
+    } else if (fallback === null || candidate.total < fallback.total) {
+      fallback = candidate;
+    }
+  }
+
+  const chosen = started ?? fallback;
+  if (chosen === null) return null;
+  return {
+    departement: chosen.departement,
+    started: chosen.started,
+    reachedTier: completionHighestReachedTier(
+      chosen.departement.communesOwned,
+      chosen.departement.communesTotal,
+    ),
+    nextTier: chosen.nextTier,
+  };
+}
 
 /** Un compteur de partage : sa clé, son libellé de tuile et ses deux noms. */
 interface ShareTileCopy {

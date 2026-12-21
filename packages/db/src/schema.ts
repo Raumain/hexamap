@@ -98,6 +98,8 @@ export interface TicketTable {
   renovation_pending: Generated<boolean>;
   created_at: Generated<Date>;
   expires_at: Date | null;
+  seed: string | null;
+  rng_version: string | null;
 }
 
 export interface TicketRevealTable {
@@ -585,7 +587,8 @@ export interface UserPatrimoineTable {
   updated_at: Generated<Date>;
 }
 
-export type PatrimoineFragmentSource = 'QUESTS' | 'CHALLENGE';
+/** Contrat `0049` — `CHALLENGE` n'est conservé que pour les lignes historiques. */
+export type PatrimoineFragmentSource = 'QUESTS' | 'THEME' | 'CHALLENGE';
 
 /** Contrat `0042` — un fragment unique par joueur, jour et source. */
 export interface UserPatrimoineGrantTable {

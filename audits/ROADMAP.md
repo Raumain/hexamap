@@ -19,8 +19,9 @@
 | **B — règles, argent, récupération du joueur** | B11–B23 | 13 | 10 S + 3 M | Vente/troc d'une carte présente dans un tableau refusés par test dédié (ou libération explicite testée) ; case réarmée au clavier et au pointeur après échec API ; `/decouverte` ne crée plus de session avant un clic explicite, grille avant les encarts, « Se connecter » sur `/` et liens légaux visibles ; `Sheet` a focus initial + piège de tabulation + restitution + verrou de scroll ; build frais : `Card-*.js` (art monuments) n'est plus dans le `modulepreload` initial ; Atelier rééquilibré et testé ; écus ont un exutoire ou ne sont plus promis ; complétion par paliers testée ; CI exécute `bun run build`, vérifie `routeTree.gen.ts` et un smoke e2e ; RNG CSPRNG + seed persisté + Belvédère injecté ; aucun `catch` silencieux en transaction ; rate limiting effectif (test 429) ; en-têtes CSP/HSTS/frame-ancestors et `/api/docs` protégé en prod. |
 | **C — game design profond & acquisition** | C24–C34 | 11 | 3 S + 8 M | Un seul réglage « retours sonores » disponible sur ticket et `/decouverte` + repli visuel au vibreur ; grille 8/16 assumée dans la copy/état « Épuisé » (ou fin de ticket ajoutée) ; Planche avec contrainte réelle + couronne non contournable par variante ; carte RUE enrichie de lieux consultables ; vitrines joueurs soit publiques + prérendues, soit `noindex` + retirées du sitemap ; `/index.html` injecté ou redirigé, routes inconnues/codes géo/archives invalides en 404 ou `noindex` cohérent, archives prérendues ; un seul `WebSite` JSON-LD + Breadcrumb/Collection ; OG dynamiques + page partageable d'un gain ; contrastes ≥ 4,5:1, cibles ≥ 44 px, plancher typo ≥ 11 px ; génération de ticket mesurée avant/après avec requêtes groupées ; récupération de compte opérationnelle ou action retirée/masquée. |
 | **D — plus tard** | D35–D36 | 2 | 2 L | Pages communes (échantillon) prérendues, liées depuis régions/départements, ajoutées à un sitemap partitionné avec index ; références `.docs` résolues ou documentation restaurée, `knip` sans `ignoreFiles`, monolithes cibles découpés (moteur canvas/audio hors `scratch-cell`, helpers de `routes/tableaux.ts` extraits, `atlas.tsx` découpé) et code mort `import-status` supprimé ou câblé. |
+| **E — retours d'usage (inscription, découverte, mobile, salles)** | E37–E44 | 8 | 3 XS + 2 S + 3 M | Pseudo invalide expliqué clairement côté client et serveur ; kit 4 catégories sur le premier ticket de la découverte avant inscription, avec toutes les cases masquées à gratter ; aide de la Pépite repliée par défaut ; clic Atlas mobile sans remontée de page ; « Mes Offres » supprimée au profit d'un onglet ventes/enchères du Comptoir et des enchères depuis la fiche carte ; « Défis » retirés et fragment de patrimoine pour la 1re place du Palmarès Thème ; Cercles masqués sans suppression ; quête « Fusionner » optionnelle la première semaine après inscription. |
 
-*Ordre de priorité conservé par défaut : A → B → C → D. Les dépendances réelles sont dans la section 3.*
+*Ordre de priorité conservé par défaut : A → B → C → D → E. Les dépendances réelles sont dans la section 3.*
 
 ---
 
@@ -173,7 +174,7 @@
 - **Dépendances** : aucune (précède C26)
 - **Impact** : protège l'appartenance des collections, l'intégrité des scores et la confiance dans le marché/les classements.
 - **Risque / régression possible** : données existantes déjà incohérentes à auditer en prod (requête proposée dans l'audit technique §6) ; impact sur la liquidité du marché ; décider le comportement exact (refus vs libération).
-- **Décision requise ?** OUI — interdire vente/troc d'une carte de tableau (409) ou libérer l'emplacement à la vente ?
+- **Décision requise ?** OUI — interdire vente/troc d'une carte de tableau (409) ou libérer l'emplacement à la vente ? -> On autorise mais on avertit avant que la carte est utilisé dans un tableau
 - **Impact joueur existant** : OUI — règle de possession/vente des cartes modifiée.
 
 #### B12 — Réarmer la case et réautoriser le clavier après échec de grattage
@@ -198,7 +199,7 @@
 - **Dépendances** : aucune
 - **Impact** : réduit le temps avant le premier geste et supprime la création de compte silencieuse ; raccourcit le retour des joueurs existants.
 - **Risque / régression possible** : les tests e2e/spec peuvent supposer l'auto-start ; le texte est prérendu et annonce deux tickets ; la vitrine longue fait l'objet d'une contradiction d'audit (§5).
-- **Décision requise ?** OUI — confirmer le passage en essai explicite (vs auto-start actuel) et le sort de la vitrine longue.
+- **Décision requise ?** OUI — confirmer le passage en essai explicite (vs auto-start actuel) et le sort de la vitrine longue. -> Oui confirmer le passage et remonter la grille
 - **Copie publiée/prérendue** : OUI — `content/decouverte.ts` et le corps prérendu `/decouverte` (`packages/shared/src/seo-body.ts:190-218`) sont servis aux robots.
 
 #### B14 — Focus trap + focus initial + verrou de scroll dans `Sheet`
@@ -236,7 +237,7 @@
 - **Dépendances** : aucune (à coordonner avec A6 sur les noms fusion/fonte)
 - **Impact** : rend une salle entière utile au lieu d'un musée ; redonne un usage aux doublons.
 - **Risque / régression possible** : économie des charges et des cartes modifiée ; migration des événements de fonte ; abus si ratio trop généreux ; tests d'atelier/melt.
-- **Décision requise ?** OUI — nouveaux seuils de fonte/fusion et plafond journalier ?
+- **Décision requise ?** OUI — nouveaux seuils de fonte/fusion et plafond journalier ? -> la salle n'est pas morte en prod, les joueurs s'en servent pour fusionner leur carte, propose moi un équilibrage 
 - **Impact joueur existant** : OUI — règles de fusion et de fonte modifiées.
 
 #### B17 — Exutoire aux écus ou retirer la monnaie trompeuse
@@ -249,7 +250,7 @@
 - **Dépendances** : A9 (décision boutique fermée/ouverte)
 - **Impact** : reconnecte la récompense monétaire à un usage concret et supprime une promesse vide.
 - **Risque / régression possible** : équilibre économique (création de valeur, inflation), migration des soldes existants, tests de médailles/quetes.
-- **Décision requise ?** OUI — puits PvE à créer ou retirer la monnaie des récompenses ? (si Boutique rouverte, ce puits peut être la Boutique)
+- **Décision requise ?** OUI — puits PvE à créer ou retirer la monnaie des récompenses ? (si Boutique rouverte, ce puits peut être la Boutique) -> La boutique servait à acheter des écus donc je ne vois pas le rapport. Les joueurs dépenses leurs écus en achetant des cartes à d'autres joueurs et en gagne grâce aux quetes, médailles, ventes. On laisse comme ça
 - **Impact joueur existant** : OUI — économie/récompenses modifiées.
 
 #### B18 — Complétion par paliers (1/5/10/25 communes)
@@ -262,7 +263,7 @@
 - **Dépendances** : A3 (logique de quête/onboarding liée) ; A6 pour la copie
 - **Impact** : donne une vraie courbe de progression géographique au lieu d'un objectif mort.
 - **Risque / régression possible** : récompenses déjà versées (idempotence), équilibre des écus (lié à B17), migration des paliers, snapshots Atlas.
-- **Décision requise ?** OUI — quels paliers/seuils et quels montants, et que faire de la complétion totale ?
+- **Décision requise ?** OUI — quels paliers/seuils et quels montants, et que faire de la complétion totale ? -> fait des palliers de pourcentage de complétion
 - **Impact joueur existant** : OUI — barème de récompenses de complétion modifié.
 
 #### B19 — CI : `bun run build` + diff `routeTree.gen.ts` + smoke e2e
@@ -275,7 +276,7 @@
 - **Dépendances** : aucune (B15 utilisera ce build pour vérifier le chunk)
 - **Impact** : empêche les régressions de bundling/routage/E2E et garantit que le dist testé correspond aux sources.
 - **Risque / régression possible** : temps de CI et coût Docker/Playwright ; flakiness e2e ; secrets/DB de test ; ne pas rendre la gate inutilisable localement.
-- **Décision requise ?** OUI — accepte-t-on le coût CI d'un smoke Playwright (et quelle profondeur de stack) ?
+- **Décision requise ?** OUI — accepte-t-on le coût CI d'un smoke Playwright (et quelle profondeur de stack) ? -> non rajoute pas les tests playwright
 - **Copie publiée/prérendue** : NON (infrastructure).
 
 #### B20 — RNG cryptographique + seed persisté + RNG injecté dans Belvédère
@@ -488,7 +489,7 @@
 - **Dépendances** : C29 (infrastructure de prérendu/soft404), C27 (définition de la rue si pages rues), C28 pour le partitionnement des vitrines
 - **Impact** : seul levier long-tail significatif à l'échelle du référentiel ; transforme les 119 pages en vraie couverture géographique.
 - **Risque / régression possible** : explosion du crawl/charge DB, contenu mince/dupliqué, coût de génération, indexation incontrôlée ; prévoir échantillon et seuils de qualité.
-- **Décision requise ?** OUI — périmètre initial (quelles communes/seuil) et inclusion ou non des rues ?
+- **Décision requise ?** OUI — périmètre initial (quelles communes/seuil) et inclusion ou non des rues ? -> Décision : pas de pages rues ; périmètre initial limité aux villes légendaires et mythiques.
 - **Copie publiée/prérendue** : OUI — les pages et le sitemap sont servis aux robots.
 
 #### D36 — Refacto des monolithes, références `.docs` orphelines, code mort
@@ -503,6 +504,117 @@
 - **Risque / régression possible** : refactor large sans filet immédiat, tests de rendu/geste à préserver, changement de format de grille pour Rénovation (migration/parseGrid) ; découper en PR séparées à l'exécution.
 - **Décision requise ?** OUI pour `import-status` (écran admin ou suppression) et pour Rénovation (retirer la carte morte ou l'octroyer) ; NON pour le nettoyage mécanique `.docs`.
 - **Impact joueur existant** : OUI si l'on choisit d'octroyer la carte Rénovation (changement de règle/récompense).
+
+### Vague E — retours d'usage (inscription, découverte, mobile, salles)
+
+#### E37 — Expliquer clairement le refus d'un pseudo invalide à l'inscription
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; `audits/02-ui-ux.md` P2-13 (messages génériques) ; règle unique `packages/shared/src/pseudo.ts`.
+- **Preuve re-vérifiée** : `apps/web/src/routes/register.tsx:60-73` ne mappe que le statut 422/`USER_ALREADY_EXISTS` et affiche « L'inscription a échoué. Veuillez réessayer. » pour toute autre erreur ; le validateur client `:170-180` ne vérifie que la longueur 3–20 sans contrôler les caractères ; `packages/shared/src/pseudo.ts:18-19,38-41,45-53` interdit les espaces et fournit déjà `validatePseudo`/`pseudoErrorMessage` ; `apps/api/src/auth.ts:199-205` renvoie ce message serveur.
+- **Ce qui est cassé** : un pseudo contenant un espace passe la validation client puis l'API renvoie une erreur `BAD_REQUEST` que le formulaire remplace par un message générique, sans expliquer que seuls lettres, chiffres, tirets et traits de soulignement sont acceptés (et la borne client 20 diverge de `PSEUDO_MAX_LENGTH = 24`).
+- **Correction attendue** : brancher le champ pseudo sur `validatePseudo`/`pseudoErrorMessage` (au changement et à la soumission) et afficher le message serveur réel pour `BAD_REQUEST`/`PSEUDO_INVALID` ; supprimer la borne locale dupliquée au profit de `PSEUDO_MAX_LENGTH` ; appliquer le même contrôle au changement de pseudo si concerné.
+- **Critère d'acceptation** : saisir « Jean Dupont » affiche sous le champ un message explicite (espaces interdits + caractères autorisés) avant tout appel réseau, le serveur restant autoritaire ; tests de validation partagée et d'inscription refusée avec message lisible ; aucun pseudo valide (accents compris) n'est régressé.
+- **Effort** : XS
+- **Dépendances** : aucune
+- **Impact** : supprime un blocage silencieux au premier écran du tunnel d'inscription.
+- **Risque / régression possible** : duplication de règles si la validation n'est pas centralisée sur `packages/shared/src/pseudo.ts` ; caractères Unicode/accents ; tests Better Auth.
+- **Décision requise ?** NON — règle existante : lettres Unicode, chiffres, `-`, `_`, 3 à 24 caractères, aucun espace.
+- **Copie publiée/prérendue** : NON
+
+#### E38 — Premier ticket de la découverte avant inscription : kit 4 catégories et cases non pré-révélées
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; ajuste A3 (kit du premier ticket) et le tunnel `/decouverte`.
+- **Preuve re-vérifiée** : `apps/api/src/services/ticket.ts:94-110,934` réserve le kit `FIRST_TICKET_CATEGORIES` uniquement quand `!isGuest && existingTicket === undefined` ; `:1075-1077` et `:860-862` pré-révèlent d'emblée les quatre cases du kit (`initialRevealCount` = 4) ; `apps/api/src/routes/tickets.ts:609-618` et `apps/api/src/services/guest-discovery.ts:232` créent le ticket invité via le même `generateTicket` sans kit ; `apps/web/src/routes/decouverte.tsx` affiche la grille de la découverte.
+- **Ce qui est cassé** : le « premier ticket » garanti avec une carte de chaque catégorie est celui créé après inscription, pas le premier gratouillé pendant la découverte ; ses cases sont déjà dévoilées, donc le joueur ne découvre pas lui-même les cartes pourtant tirées à l'avance.
+- **Correction attendue** : porter le kit de 4 catégories (RÉGION, DÉPARTEMENT, COMMUNE, RUE) sur le premier ticket de la découverte (invité, avant création de compte) ; ne pré-révéler aucune case de ce premier ticket (cartes générées à l'avance mais masquées, grattage obligatoire pour les révéler) ; ne pas offrir un second kit au premier ticket d'un compte enregistré ; préserver la conservation/réclamation des cartes de la découverte lors de l'inscription.
+- **Critère d'acceptation** : test d'intégration : le premier ticket créé par un invité contient au moins une carte de chaque catégorie dans ses 10 cases CARD, avec zéro case `revealed` à la création ; chaque carte est révélée par `scratch` par le joueur ; le premier ticket d'un compte enregistré ne redonne pas de kit ; les cartes découvertes sont conservées après inscription ; aucune fuite de grille dans les charges utiles avant grattage.
+- **Effort** : M
+- **Dépendances** : aucune (touche `services/ticket.ts`, `services/guest-discovery.ts`, `routes/tickets.ts`, `routes/guest.ts`, `packages/spec/src/ticket-first-kit.spec.ts`)
+- **Impact** : rend le premier ticket de découverte réellement conforme à la promesse et au geste de découverte personnel.
+- **Risque / régression possible** : invariants de première révélation (`initialRevealCount`, comptage `SCRATCH_TICKETS`, quêtes, réclamation invité), déterminisme/grid seed (B20/C33), tests A3 ; comptes existants ayant déjà consommé leur premier ticket.
+- **Décision requise ?** NON sur le principe (précisé par l'humain : kit au ticket de découverte, aucune case déjà dévoilée) ; à confirmer à l'implémentation : suppression de toute pré-révélation sur ce ticket (pas seulement des 4 cases du kit).
+- **Impact joueur existant** : OUI pour les nouveaux invités/comptes ; pas de rétroaction sur les comptes existants sauf décision contraire.
+- **Copie publiée/prérendue** : NON (vérifier `content/decouverte.ts`/`content/tickets.ts` si la promesse y est citée)
+
+#### E39 — Ticket : replier l'aide de la Pépite par défaut (collapsible) pour garder grille et coups visibles sur mobile
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; `audits/02-ui-ux.md` P1-2 (action centrale enterrée sous le contenu sur mobile) et A4.
+- **Preuve re-vérifiée** : `apps/web/src/routes/tickets.$ticketId.tsx:171-179` place `IndicateurCoups` puis `AideDistances` avant `GrilleGratte` ; `AideDistances` `:437-475` rend en permanence le titre, le texte explicatif et l'exemple 4×4 ; `IndicateurCoups` `:380-399` n'est pas collant et défile hors écran quand la grille est visible.
+- **Ce qui est cassé** : sur mobile, l'explication de la Pépite occupe tout le haut de l'écran, oblige à scroller pour voir la grille, puis à re-scroller pour revoir le nombre de coups de grattoir restants.
+- **Correction attendue** : transformer `AideDistances` en bloc repliable fermé par défaut (`<details>` ou bouton `aria-expanded`/`aria-controls` + résumé « Repérer la Pépite »), accessible clavier/lecteur d'écran ; conserver l'exemple et le texte dans le panneau ouvert ; garantir qu'à l'ouverture du ticket sur un écran mobile étroit (ex. 375×667), la grille et l'indicateur de coups restants sont visibles sans scroller.
+- **Critère d'acceptation** : l'aide est fermée par défaut ; un clic/touche/clavier l'ouvre et la referme ; l'état ouvert/fermé est annoncé (aria-expanded) ; test DOM du repli et vérification mobile 375 px que grille + coups restants tiennent sans défilement initial.
+- **Effort** : S
+- **Dépendances** : aucune
+- **Impact** : supprime un aller-retour de scroll pénible à chaque ticket sur mobile et remet le geste au premier plan.
+- **Risque / régression possible** : accessibilité du disclosure, tests DOM existants de `tickets.$ticketId.tsx`, hauteur de la grille sur petits écrans ; ne pas masquer l'information nécessaire à la déduction une fois ouverte.
+- **Décision requise ?** NON
+- **Copie publiée/prérendue** : NON
+
+#### E40 — Atlas mobile : ne plus remonter en haut au clic sur une région, un département ou une commune
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; `audits/02-ui-ux.md` (parcours mobile Atlas).
+- **Preuve re-vérifiée** : `apps/web/src/routes/atlas.tsx:144-148` appelle `levelTitleRef.current?.focus()` à chaque changement de niveau ; le titre focusable est en haut de page (`apps/web/src/components/atlas-level.tsx:37-61`), ce qui déclenche un défilement vers le haut sur mobile ; les navigations `openRegion`/`openDepartement`/`toggleCommune` (`atlas.tsx:275-321`) passent déjà `resetScroll: false`.
+- **Ce qui est cassé** : sur mobile, ouvrir une région, un département ou sélectionner une commune remonte la page tout en haut, alors que la carte et la table sont plus bas.
+- **Correction attendue** : conserver le focus clavier sur le titre sans déplacement du viewport (`focus({ preventScroll: true })`) ou préserver explicitement la position de scroll avant/après descente et remontée de niveau ; couvrir aussi le retour parent ; ne pas casser la navigation clavier/lecteur d'écran.
+- **Critère d'acceptation** : test DOM/vérifiable : changement de niveau ne change pas `window.scrollY` (ou `focus` appelé avec `preventScroll: true`) ; parcours tactile mobile région → département → commune → retour conserve la position de lecture ; focus clavier toujours restitué sur le titre de niveau.
+- **Effort** : XS
+- **Dépendances** : aucune
+- **Impact** : rend l'exploration de l'Atlas au pouce enfin utilisable sans perdre sa place.
+- **Risque / régression possible** : accessibilité du focus, tests `atlas-view.spec.ts`/e2e mobile, comportement Safari iOS sur `preventScroll`.
+- **Décision requise ?** NON
+- **Copie publiée/prérendue** : NON
+
+#### E41 — Supprimer « Mes Offres », activer les enchères depuis la fiche carte et regrouper ventes/enchères perso dans un onglet du Comptoir
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; `audits/02-ui-ux.md` P2-8 (cibles/comptoir/mes offres).
+- **Preuve re-vérifiée** : `apps/web/src/routes/market.mine.tsx:69-104` porte la page « Mes Offres » avec `SellForm`, `MyListings`, `CreateAuctionForm` et `MyAuctions` ; `apps/web/src/components/layout/nav-items.ts:18,129-130,202,228` expose `/market/mine` ; le Comptoir `apps/web/src/routes/market.index.tsx:99-160` n'a que deux onglets (`listings`, `auctions`) ; la fiche carte `apps/web/src/routes/card.$cardId.tsx:1020-1165` permet la vente mais renvoie vers `/market/mine` pour gérer (`:1175-1198`) et n'a aucun formulaire d'enchère alors que `apps/web/src/lib/auctions.ts:179` expose déjà `useCreateAuctionMutation`.
+- **Ce qui est cassé** : la page « Mes Offres » est redondante avec la vente depuis le Cadastre et la fiche carte, la mise aux enchères n'est pas possible depuis la fiche détail d'une carte, et les ventes/enchères personnelles sont isolées du Comptoir.
+- **Correction attendue** : supprimer la page/route/nav/salon `/market/mine` (ou rediriger selon décision) ; ajouter un onglet supplémentaire dans le Comptoir regroupant les ventes et enchères personnelles (listes + annulation/gestion) ; ajouter l'action/formulaire de mise aux enchères depuis la fiche détail d'une carte pour les exemplaires éligibles (mêmes règles que l'API : dernier exemplaire protégé, avertissement tableau, durée/limite) ; corriger les liens `listedManage` et les CTA du Comptoir qui pointent vers `/market/mine`.
+- **Critère d'acceptation** : plus d'entrée de navigation ni de page « Mes Offres » accessible (hors redirection décidée) ; le Comptoir possède un onglet « Mes ventes et enchères » fonctionnel avec gestion/annulation ; la fiche carte permet vente ET mise aux enchères d'une carte éligible avec les mêmes validations que l'API ; tests UI/API et non-régression marché/tableaux.
+- **Effort** : M
+- **Dépendances** : aucune (à coordonner avec E42/E43 sur `nav-items.ts`, `content/rules.ts` et `content/guichet.ts`)
+- **Impact** : simplifie la navigation et met les enchères au même niveau que la vente là où l'on consulte la carte.
+- **Risque / régression possible** : anciens favoris `/market/mine`, doublons de formulaires vente/enchère, règles d'éligibilité et avertissements tableaux, tests `market.spec.ts`/`auctions.spec.ts`, copies `content/market.ts`/`content/card-detail.ts`.
+- **Décision requise ?** OUI pour la modalité de retrait de `/market/mine` (page supprimée → 404 ou redirection vers l'onglet du Comptoir) et le libellé exact de l'onglet ; NON sur le principe.
+- **Impact joueur existant** : OUI (emplacement des actions ventes/enchères déplacé).
+- **Copie publiée/prérendue** : NON (vérifier `content/rules.ts`/`content/home.ts` si la vente y est décrite)
+
+#### E42 — Supprimer « Les Défis » et remplacer le fragment de patrimoine par la 1re place du Palmarès Thème
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; `audits/03-game-design.md` (bruit de navigation / complexité) ; `audits/02-ui-ux.md` (salles secondaires).
+- **Preuve re-vérifiée** : `apps/web/src/routes/defis.tsx:35,59` porte la page (onglets défi quotidien/duels) ; `apps/web/src/components/layout/nav-items.ts:84-85,197`, `content/rules.ts:83-93,208-215`, `content/guichet.ts:73,119` et `content/releases.ts:64` la référencent ; l'API `apps/api/src/routes/geo-challenges.ts`/`services/geo-challenges.ts` accorde un fragment de patrimoine pour un sans-faute au défi quotidien (`services/geo-challenges.ts:558-566`, source `CHALLENGE`) ; `packages/shared/src/monuments.ts:11` ne liste que `['QUESTS', 'CHALLENGE']` et `packages/db/migrations/0042_monuments.ts:45-47` contraint `source in ('QUESTS', 'CHALLENGE')` ; `apps/api/src/services/palmares-settlement.ts:194-262` (`settleThemeInside`) récompense le podium thématique (écus, charges, badges, couronne) sans fragment de patrimoine.
+- **Ce qui est cassé** : la page « Les Défis » ajoute du bruit et des questions trop dures pour un usage secondaire, tandis que le second moyen d'obtenir un fragment de patrimoine dépend justement de ce défi quotidien.
+- **Correction attendue** : retirer la page `/defis`, son entrée de navigation, ses liens de règles/guichet/notifications (et décider du sort de l'API/des duels/des données/des achievements liés) ; conserver exactement deux sources de fragments : quêtes complètes (`QUESTS`) et **1re place du Palmarès par thème** (nouvelle source `THEME`, créditée une seule fois par règlement thématique, en traitant les ex æquo du sommet comme le règlement actuel) ; ajouter la migration de contrainte `user_patrimoine_grants` et adapter `grantPatrimoineFragment`, `settleThemeInside`, les copies du Patrimoine et les tests.
+- **Critère d'acceptation** : `/defis` n'est plus accessible ni référencée (nav/règles/guichet) ; plus aucun fragment `CHALLENGE` n'est émis ; `settleTheme` crédite un fragment au(x) premier(s) du classement Thème, idempotent au rejeu, sans double crédit ; les quêtes complètes créditent toujours `QUESTS` ; la contrainte de base et les tests de règlement/copies sont à jour ; `knip` ne signale plus de code mort.
+- **Effort** : M
+- **Dépendances** : aucune (touche `services/palmares-settlement.ts`, `services/monuments.ts`, `packages/shared/src/monuments.ts`, migration ; coordonner les retraits de nav/copies avec E41/E43)
+- **Impact** : allège l'application et remplace une source de fragments trop exigeante par une récompense de compétition lisible.
+- **Risque / régression possible** : joueurs ayant des fragments `CHALLENGE`/quêtes en cours, historique/notifications de duels, contrainte SQL de migration, équité des ex æquo du thème, tests palmarès/quêtes/monuments.
+- **Décision requise ?** OUI — retirer uniquement la page Défis (garder API/duels suspendus) ou supprimer toute la fonctionnalité (API, duels, données, achievements) ? Et confirmer qu'un fragment est bien crédité à chaque ex æquo de la 1re place du thème.
+- **Impact joueur existant** : OUI (retrait des Défis, seconde source de fragments déplacée vers le Palmarès Thème).
+- **Copie publiée/prérendue** : NON (vérifier `content/regles.ts`/`content/releases.ts` si les Défis y sont décrits aux robots)
+
+#### E43 — Masquer la page Les Cercles (fonctionnalité conservée)
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; `audits/01-technique.md` P3-4 / complexité produit.
+- **Preuve re-vérifiée** : `apps/web/src/routes/cercles.tsx:66` expose `/cercles` ; `apps/web/src/components/layout/nav-items.ts:91-93,198` l'affiche dans la navigation ; `content/rules.ts:96-105,215`, `content/releases.ts:46` et `content/guichet.ts` la citent ; l'API/les tables des cercles restent présentes (`apps/api/src/routes/circles.ts`, migration `0039_circles`).
+- **Ce qui est cassé** : la fonctionnalité Cercles est trop en avance pour le nombre de joueurs actifs et n'a pas d'intérêt immédiat, mais elle ne doit pas être supprimée.
+- **Correction attendue** : masquer l'entrée de navigation, les liens de règles et les renvois de guichet/notifications vers `/cercles`, et rendre la route inaccessible (404 ou redirection selon décision) ou derrière un feature flag désactivé par défaut ; conserver intactes API, services, tables, migrations et écrans pour une réactivation ultérieure simple ; vérifier qu'aucun lien mort ne subsiste.
+- **Critère d'acceptation** : `/cercles` n'est plus atteignable depuis l'UI ni ne figure dans la navigation/les règles ; aucun lien mort vers Cercles ; API/tables/migrations conservées et tests backend inchangés ; réactivation possible par un seul commutateur ou un revert ciblé.
+- **Effort** : XS
+- **Dépendances** : aucune (coordonner `nav-items.ts`/`content/rules.ts` avec E41/E42)
+- **Impact** : retire du bruit et une promesse sociale prématurée sans perdre le travail déjà fait.
+- **Risque / régression possible** : liens morts dans notifications `CIRCLE_*`/guichet, références SEO/règles, tests de navigation ; ne pas supprimer de données.
+- **Décision requise ?** OUI pour la modalité de masquage (route 404/redirection ou feature flag côté UI/API) ; NON sur le principe de conservation.
+- **Impact joueur existant** : OUI (les cercles existants deviennent inaccessibles pendant le masquage).
+- **Copie publiée/prérendue** : NON (vérifier `content/rules.ts` et `seo-body` si les Cercles y sont décrits)
+
+#### E44 — Quête « Fusionner x fois » optionnelle la première semaine après l'inscription
+- **Réf. audit** : retour d'usage humain (2026-12-20) ; A3/C26 et `packages/shared/src/quests.ts`.
+- **Preuve re-vérifiée** : `packages/shared/src/quests.ts:12-17,71-77` définit `CRAFT_CARDS` (« Fusionner des cartes ») sans condition d'ancienneté ; `:84-89` `dailyQuestAvailable` ne filtre que sur `requiresCategory` ; `apps/api/src/services/quests.ts:158-159,310-311,439` filtre les quêtes et le bonus « toutes les quêtes » uniquement par catégories possédées ; `user.createdAt` existe dans `packages/db/src/schema.ts:22-27`.
+- **Ce qui est cassé** : un nouveau joueur qui n'a pas encore de quoi fusionner dès la première semaine est bloqué par la quête quotidienne `CRAFT_CARDS` et ne peut pas valider toute sa journée de quêtes (ni le bonus associé).
+- **Correction attendue** : rendre `CRAFT_CARDS` indisponible (non affichée, non exigée pour le bonus « toutes les quêtes », non réclamable) pendant les 7 premiers jours suivant `user.createdAt`, puis la réintroduire automatiquement ; centraliser la règle dans `packages/shared/src/quests.ts` (prédicat d'ancienneté) et faire passer la date d'inscription/âge aux filtres serveur (`getDailyQuests`, progression, `applyDailyBonuses`, réclamation).
+- **Critère d'acceptation** : tests de quêtes : pour un compte de moins de 7 jours, `CRAFT_CARDS` est absente des quêtes du jour et le bonus toutes quêtes peut être obtenu sans elle ; à partir du 8e jour (ou borne décidée), elle réapparaît ; aucun contournement possible en réclamant `CRAFT_CARDS` manuellement ; comptes existants de plus de 7 jours inchangés.
+- **Effort** : S
+- **Dépendances** : aucune
+- **Impact** : rend la première semaine jouable sans blocage artificiel sur les quêtes quotidiennes.
+- **Risque / régression possible** : bord de fenêtre (fuseau Europe/Paris, date de création modifiée/import), bonus toutes quêtes et séries, tests de quêtes existants, copies `content/quetes.ts`.
+- **Décision requise ?** NON — fenêtre de 7 jours après la création du compte (préciser jours calendaires Europe/Paris ou 7×24 h à l'implémentation).
+- **Impact joueur existant** : OUI pour les comptes de moins de 7 jours.
+- **Copie publiée/prérendue** : NON
 
 ---
 
@@ -527,7 +639,14 @@
 - D35 ← **C29** (infrastructure prérendu/soft404) + **C27** (identité rue si pages rues) + **C28** (partitionnement vitrines).
 - D36 ← recommandé en dernier, après B12/C24 (`scratch-cell`), B11/C26 (tableaux), A4/C25 (tickets), pour ne pas refactorer des fichiers en cours de modification.
 
-**Chaînes critiques** : A2 → B23 ; A9 → B17 ; A5 → A3 → B18 ; B11 → C26 ; B20 → C33 ; C29 → C30 → C31 → D35 ; B19 → B15 (recommandé).
+**Vague E** :
+- E37, E38, E39, E40, E44 : parallélisables entre eux (fichiers distincts : inscription, ticket/découverte, page ticket, Atlas, quêtes).
+- E41 ↔ E42 ↔ E43 : touches UI/API distinctes mais fichiers partagés `nav-items.ts`, `content/rules.ts`, `content/guichet.ts` → retirer/regrouper les entrées de navigation et copies ensemble, ou sérialiser ces trois phases.
+- E42 ← aucune dépendance fonctionnelle, mais ajoute une migration/contrainte pour la source `THEME` du fragment de patrimoine et suppose acté le sort des Défis (page seule ou feature complète).
+- E38 ajuste A3 et touche les mêmes tests/génération de ticket que B20/C33 ; à relire avec les specs de tirage.
+- Aucune dépendance bloquante vers les vagues A–D : la vague E peut être exécutée en priorité sur A/B/C/D selon l'arbitrage produit.
+
+**Chaînes critiques** : A2 → B23 ; A9 → B17 ; A5 → A3 → B18 ; B11 → C26 ; B20 → C33 ; C29 → C30 → C31 → D35 ; B19 → B15 (recommandé) ; E38 → (specs A3/B20/C33).
 
 ---
 
@@ -617,6 +736,13 @@
 - `import-status` : créer un écran admin protégé ou supprimer helper + route API ?
 - Rénovation : retirer la carte morte de la case ou l'octroyer au joueur (changement de règle) ?
 
+**Retours d'usage (vague E)**
+- E38 : confirmer que le premier ticket de la découverte ne montre **aucune** case pré-révélée (pas même la pré-révélation normale à une case) ; le kit est-il réservé au premier ticket invité, sans second kit au premier ticket inscrit ?
+- E41 : suppression de `/market/mine` (404) ou redirection vers le nouvel onglet du Comptoir, et libellé de l'onglet ventes + enchères ?
+- E42 : retirer uniquement la page Défis (API/duels suspendus) ou supprimer toute la fonctionnalité et ses données/achievements ? Un fragment de patrimoine est-il crédité à chaque ex æquo de la 1re place du thème ?
+- E43 : masquage des Cercles par retrait/redirection de route ou par feature flag désactivé par défaut ?
+- E44 : fenêtre de 7 jours calendaires (Europe/Paris) ou 7×24 h après l'inscription ?
+
 ---
 
 ## 7. Checklist de suivi
@@ -664,3 +790,13 @@
 ### Vague D — plus tard
 - [ ] **D35** — Pages communes long-tail + sitemap partitionné
 - [ ] **D36** — Refacto des monolithes, références `.docs` orphelines, code mort
+
+### Vague E — retours d'usage (inscription, découverte, mobile, salles)
+- [ ] **E37** — Expliquer clairement le refus d'un pseudo invalide à l'inscription
+- [ ] **E38** — Premier ticket de la découverte avant inscription : kit 4 catégories et cases non pré-révélées
+- [ ] **E39** — Ticket : replier l'aide de la Pépite par défaut (collapsible) pour garder grille et coups visibles sur mobile
+- [ ] **E40** — Atlas mobile : ne plus remonter en haut au clic sur une région, un département ou une commune
+- [ ] **E41** — Supprimer « Mes Offres », enchères depuis la fiche carte, onglet ventes/enchères perso dans le Comptoir
+- [ ] **E42** — Supprimer « Les Défis » et remplacer le fragment de patrimoine par la 1re place du Palmarès Thème
+- [ ] **E43** — Masquer la page Les Cercles (fonctionnalité conservée)
+- [ ] **E44** — Quête « Fusionner x fois » optionnelle la première semaine après l'inscription

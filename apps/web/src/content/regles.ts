@@ -1,7 +1,13 @@
+import {
+  CRAFT_BONUS_RATIO,
+  CRAFT_THRESHOLD,
+  MELT_DAILY_CAP_DEFAULT,
+  MELT_SIZE,
+} from '@hexamap/shared';
+
 /**
  * Le guide public « Comment jouer ». Chaque affirmation décrit une mécanique
- * réellement implémentée (`.docs/01-architecture.md` §2.5, §2.6, §2.10 ;
- * `.docs/11-atelier.md`) ; le corps prérendu de `packages/shared/src/seo-body.ts`
+ * réellement implémentée ; le corps prérendu de `packages/shared/src/seo-body.ts`
  * reprend exactement ces textes, et la spec de parité le vérifie.
  */
 export const REGLES = {
@@ -14,7 +20,7 @@ export const REGLES = {
       id: 'ticket',
       title: 'Le ticket à gratter',
       paragraphs: [
-        'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4) sans case vide. Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement.',
+        'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket. Le premier ticket de la découverte sans compte garantit une carte de chaque catégorie, sans case pré-révélée. Les cases non ouvertes sont abandonnées à la fin du ticket.',
         'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
       ],
       items: [
@@ -43,7 +49,7 @@ export const REGLES = {
       id: 'tableau',
       title: 'Les tableaux et l’alignement',
       paragraphs: [
-        'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez.',
+        'Un tableau, ou une Planche, expose quatre emplacements : une Région, un Département, une Commune et une Rue. Chaque carte n’occupe que l’emplacement de sa catégorie, et une même carte peut servir dans autant de tableaux que vous le souhaitez, sans limite de tableaux ni de soumissions.',
         'Le serveur vérifie trois liens géographiques : la région contient le département, le département contient la commune, la rue existe réellement dans la commune.',
         'Chaque lien valide élève le multiplicateur : 0 lien ×1,0 ; 1 lien ×1,5 ; 2 liens ×2,5 ; 3 liens ×5,0. Le score du tableau, somme des quatre cartes multipliée, est figé à chaque écriture.',
       ],
@@ -52,9 +58,11 @@ export const REGLES = {
       id: 'atelier',
       title: 'L’Atelier : la fusion des copies',
       paragraphs: [
-        'Trois exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fusionne que jusqu’à Légendaire : Légendaire et Mythique ne se fusionnent pas, et Mythique n’est jamais produit.',
-        'La fusion est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de 60 % de la moyenne des trois scores consommés.',
+        `${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même lieu, même rareté — sont consommés exactement pour produire une carte du palier supérieur. On ne fusionne que jusqu’à Légendaire : Légendaire et Mythique ne se fusionnent pas, et Mythique n’est jamais produit.`,
+        `La fusion est gratuite, instantanée et déterministe. La carte produite vaut le score d’édition de son palier augmenté de ${Math.round(CRAFT_BONUS_RATIO * 100)} % de la moyenne des ${CRAFT_THRESHOLD} scores consommés.`,
         'Seules les copies en vente ou engagées dans un troc sont écartées. Une copie posée dans un tableau est consommée et élevée : la carte produite reprend sa place et le score du tableau est réécrit, une semaine déjà close étant réglée au préalable.',
+        'Un refus de fusion indique toujours son motif chiffré : nombre d’exemplaires libres manquants, copies retenues en vente ou en troc, palier au plafond ou monument non fusionnable.',
+        `La fonte des doublons est distincte de la fusion : ${MELT_SIZE} exemplaires libres d’une même rareté — au-delà du premier exemplaire de chaque carte — sont détruits pour une charge bonus, dans la limite de ${MELT_DAILY_CAP_DEFAULT} fontes par jour. Ne sont pas utilisées pour la fonte : les cartes verrouillées, posées dans un tableau, en vente, en troc ou aux enchères, ainsi que les monuments.`,
       ],
     },
     {
@@ -70,7 +78,7 @@ export const REGLES = {
       id: 'decouverte',
       title: 'La découverte sans compte',
       paragraphs: [
-        'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge.',
+        'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
         'Chaque carte grattée est conservée : créez un compte ou connectez-vous pour la retrouver dans votre cabinet.',
       ],
     },

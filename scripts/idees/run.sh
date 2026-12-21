@@ -3,7 +3,7 @@ set -Eeuo pipefail
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(cd -- "$SCRIPT_DIR/../.." && pwd)
 
-# Une session par idée de `.docs/09-idees.md`, une vague par lot d'idées disjointes,
+# Une session par idée, une vague par lot d'idées disjointes,
 # empilées dans l'ordre des dépendances (voir `scripts/idees/README.md`).
 # `--parallel 2` joue les deux phases de la vague 1 et de la vague 3 en parallèle ;
 # les vagues 2 et 4 n'en portent qu'une.

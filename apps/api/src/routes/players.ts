@@ -120,7 +120,7 @@ const playerNotFound = {
 };
 
 /**
- * Vitrine publique (`.docs/01-architecture.md` §2.9). La session est lue sans
+ * Vitrine publique. La session est lue sans
  * `authPlugin` : la route est publique, la session ne sert qu'à distinguer le
  * propriétaire, les amis et un éventuel blocage.
  */

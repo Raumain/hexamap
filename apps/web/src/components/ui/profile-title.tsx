@@ -14,7 +14,7 @@ interface ProfileTitleProps {
 export function ProfileTitle({ title, className = '' }: ProfileTitleProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-[2px] border border-brass/20 bg-brass/5 px-1.5 py-px font-mono text-[9px] leading-none font-normal uppercase not-italic tracking-[0.12em] text-brass/70 ${className}`}
+      className={`inline-flex items-center rounded-[2px] border border-brass/20 bg-brass/5 px-1.5 py-px font-mono text-[11px] leading-none font-normal uppercase not-italic tracking-[0.12em] text-brass/85 ${className}`}
     >
       <span className="sr-only">Titre : </span>
       {title}

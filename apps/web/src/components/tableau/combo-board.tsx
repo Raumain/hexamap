@@ -111,7 +111,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
             >
               <path d={meta.glyph} />
             </svg>
-            <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+            <span className="font-mono text-xs uppercase tracking-[0.18em] text-vellum/55">
               Emplacement libre
             </span>
           </span>
@@ -119,7 +119,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
       </button>
 
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
           {TABLEAU_SLOT_LABELS[slot]}
         </span>
         {card ? (
@@ -127,7 +127,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
             type="button"
             onClick={onRemove}
             aria-label={removeCardAria(card.nom)}
-            className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide-text"
           >
             Retirer
           </button>

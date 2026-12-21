@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { SEO_PAGES, seoPageForPath, sitemapPaths } from '@hexamap/shared';
+import {
+  CIRCLES_ENABLED,
+  isClientRoute,
+  palmaresArchiveUnavailableMeta,
+  playerShowcaseMeta,
+  playerUnavailableMeta,
+  SEO_PAGES,
+  seoPageForPath,
+  sitemapPaths,
+} from '@hexamap/shared';
 
 // I-005 — la table des métadonnées partagée (`packages/shared/src/seo-meta.ts`).
 // Module pur : aucune base, aucun `process.env`. Elle verrouille la forme des
@@ -39,25 +48,97 @@ describe('I-005 — la table SEO partagée', () => {
     expect(new Set(descriptions).size).toBe(descriptions.length);
   });
 
-  it('une vitrine rend un descripteur générique et indexable', () => {
+  it('une vitrine non résolue rend un descripteur générique et non indexable', () => {
     const page = seoPageForPath('/players/abc123');
     expect(page).not.toBeNull();
-    expect(page?.indexable).toBe(true);
+    expect(page?.indexable).toBe(false);
     expect(page?.path).toBe('/players/:id');
+  });
+
+  it('une vitrine publique nomme le joueur et reste indexable', () => {
+    const page = playerShowcaseMeta('Camille');
+    expect(page.path).toBe('/players/:id');
+    expect(page.indexable).toBe(true);
+    expect(page.title).toBe('La collection de Camille — Hexamap');
+    expect(page.title).toContain('Camille');
+    expect(page.title.length).toBeLessThanOrEqual(60);
+    expect(page.description).toContain('Camille');
+    expect(page.description.length).toBeGreaterThanOrEqual(50);
+    expect(page.description.length).toBeLessThanOrEqual(160);
+  });
+
+  it('une vitrine indisponible ne s’indexe jamais', () => {
+    const page = playerUnavailableMeta();
+    expect(page.path).toBe('/players/:id');
+    expect(page.indexable).toBe(false);
+    expect(page.title).toBe('La Vitrine — Hexamap');
+    expect(page.description.trim().length).toBeGreaterThan(0);
   });
 
   it('un chemin inconnu ne rend aucun descripteur', () => {
     expect(seoPageForPath('/inexistant')).toBeNull();
   });
 
-  // ROADMAP A10 — les six salles derrière session ajoutées à la table. Sans
+  it('C31 — une page partagée de carte est reconnue, non indexable et routée côté client', () => {
+    const page = seoPageForPath('/partage/carte/abc');
+    expect(page).not.toBeNull();
+    expect(page?.indexable).toBe(false);
+    expect(isClientRoute('/partage/carte/abc')).toBe(true);
+  });
+
+  it('C29 — une archive à libellé valide est indexable, sinon aucun descripteur', () => {
+    const archive = seoPageForPath('/archives/palmares/2026-W49');
+    expect(archive?.indexable).toBe(true);
+    expect(seoPageForPath('/archives/palmares/2026-W54')).toBeNull();
+    expect(seoPageForPath('/archives/palmares/libelle-invalide')).toBeNull();
+
+    const unavailable = palmaresArchiveUnavailableMeta();
+    expect(unavailable.indexable).toBe(false);
+    expect(unavailable.title).toBe('Archive introuvable — Hexamap');
+  });
+
+  it('C29 — la liste des routes clientes couvre les salles et paramètres du routeur', () => {
+    for (const path of [
+      '/',
+      '/collection',
+      '/rarete',
+      '/archives/palmares',
+      '/archives/palmares/2026-W49',
+      '/regions',
+      '/regions/84',
+      '/departements/2A',
+      '/players/abc',
+      '/card/xyz',
+      '/tickets/xyz',
+      '/dictionnaire/REGION/84',
+      '/market/mine',
+      '/boutique/succes',
+      '/mot-de-passe-oublie',
+      '/reinitialisation',
+    ]) {
+      expect(isClientRoute(path), path).toBe(true);
+    }
+    const hiddenPaths = [
+      '/route-inconnue',
+      '/regions/a/b',
+      '/archives/palmares/a/b',
+      '/inconnu',
+      '/defis',
+    ];
+    if (!CIRCLES_ENABLED) hiddenPaths.push('/cercles');
+    for (const path of hiddenPaths) {
+      expect(isClientRoute(path), path).toBe(false);
+    }
+  });
+
+  // ROADMAP A10 — les salles derrière session ajoutées à la table (hors
+  // `/defis`, retirée par E42, et `/cercles`, masquée par E43). Sans
   // descripteur, le client et le serveur retombaient sur « Page introuvable ».
   it('A10 — chaque salle privée porte un descripteur noindex avec son titre', () => {
     const rooms: readonly (readonly [string, string])[] = [
       ['/atelier', 'L’Atelier — Hexamap'],
       ['/quetes', 'Les Quêtes — Hexamap'],
-      ['/defis', 'Les Défis — Hexamap'],
-      ['/cercles', 'Les Cercles — Hexamap'],
+      ...(CIRCLES_ENABLED ? ([['/cercles', 'Les Cercles — Hexamap']] as const) : []),
       ['/patrimoine', 'Le Patrimoine — Hexamap'],
       ['/souhaits', 'Mes Souhaits — Hexamap'],
     ];
@@ -72,7 +153,7 @@ describe('I-005 — la table SEO partagée', () => {
     }
   });
 
-  it('A10 — les six salles privées n’entrent jamais dans le sitemap', () => {
+  it('A10 — les salles privées n’entrent jamais dans le sitemap', () => {
     const paths = sitemapPaths();
 
     for (const forbidden of [

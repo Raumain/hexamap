@@ -127,12 +127,20 @@ export async function prepareCompletionFixture(
     }
 
     // Le département redevient réclamable ; sa région l'est aussi dès que toutes
-    // ses communes sont possédées, on retire donc les deux lignes éventuelles.
+    // ses communes sont possédées. Depuis les paliers B18, on retire les codes
+    // de paliers `<entité>:<tier>` comme les anciennes lignes historiques sans
+    // suffixe, pour le département et pour sa région.
     await db
       .deleteFrom('completion_rewards')
       .where('user_id', '=', userId)
       .where('kind', 'in', ['DEPARTEMENT', 'REGION'])
-      .where('code', 'in', [departement.code, departement.code_region])
+      .where((eb) =>
+        eb.or([
+          eb('code', 'in', [departement.code, departement.code_region]),
+          eb('code', 'like', `${departement.code}:%`),
+          eb('code', 'like', `${departement.code_region}:%`),
+        ]),
+      )
       .execute();
 
     console.log(

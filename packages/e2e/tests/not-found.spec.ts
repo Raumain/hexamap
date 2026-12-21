@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { CIRCLES_ENABLED } from '../../shared/src/circles';
 
 // Le routeur n'avait aucun composant de repli : `throw notFound()` rendait la
 // page par défaut de TanStack Router, en anglais. Ce cas couvre les **deux**
@@ -42,6 +43,17 @@ test.describe('La salle introuvable', () => {
     // appariée qui lève `notFound()`), la page n'est rendue dans aucun `<main>`,
     // alors qu'une URL inconnue en rend un. Le repère principal manque donc, et
     // l'asserter ici reviendrait à figer le défaut. Voir « Ce qui reste à faire ».
+  });
+
+  test('salle introuvable — Les Cercles masqués ne sont plus atteignables', async ({ page }) => {
+    test.skip(CIRCLES_ENABLED, 'Les Cercles sont visibles quand le commutateur est actif.');
+
+    await page.goto('/cercles', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Les Cercles' })).toHaveCount(0);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('a[href="/cercles"]')).toHaveCount(0);
   });
 
   test('conditions générales — la page n’est plus publiée', async ({ page }) => {

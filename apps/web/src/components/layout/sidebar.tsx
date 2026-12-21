@@ -58,10 +58,14 @@ export function Sidebar() {
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-veil bg-cabinet-raised pl-[env(safe-area-inset-left)] md:flex">
       <div className="pt-[env(safe-area-inset-top)]">
         <div className="flex items-start justify-between gap-2 px-5 pb-5 pt-6">
-          <Link to="/releve" viewTransition className="flex min-w-0 items-center gap-3 text-brass">
+          <Link
+            to="/releve"
+            viewTransition
+            className="flex min-h-11 min-w-0 items-center gap-3 text-brass"
+          >
             <HexSeal size={30} />
             <span className="flex flex-col">
-              <span className="font-mono text-[11px] uppercase tracking-[0.3em] text-vellum">
+              <span className="font-mono text-xs uppercase tracking-[0.3em] text-vellum">
                 Hexamap
               </span>
               <span className="font-display text-[11px] italic leading-tight text-vellum/70">
@@ -140,7 +144,7 @@ export function Sidebar() {
                   to={RULES_NAV.to}
                   viewTransition
                   aria-current={isRulesPath(pathname) ? 'page' : undefined}
-                  className="press active:bg-cabinet-sunk flex items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px] text-brass hover:text-brass-pale"
+                  className="press active:bg-cabinet-sunk flex min-h-11 items-center gap-3 rounded-[3px] px-3 py-2 text-[12.5px] text-brass hover:text-brass-pale"
                 >
                   <NavGlyph path="M12 6c-2-1.4-4.5-2-7-2v14c2.5 0 5 .6 7 2 2-1.4 4.5-2 7-2V4c-2.5 0-5 .6-7 2zM12 6v14" />
                   <span>{RULES_NAV.label}</span>
@@ -159,7 +163,7 @@ export function Sidebar() {
         {user ? (
           <>
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60">
+              <span className="font-mono text-xs uppercase tracking-[0.18em] text-vellum/60">
                 {CURRENCY.label}
               </span>
               <span className="flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-brass">
@@ -180,7 +184,7 @@ export function Sidebar() {
                   invalidateSession();
                   await router.navigate({ to: '/login' });
                 }}
-                className="press font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55 hover:text-oxide"
+                className="press inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 hover:text-oxide-text"
               >
                 Sortir
               </button>
@@ -188,7 +192,7 @@ export function Sidebar() {
             <Link
               to={ACCOUNT_NAV.to}
               aria-current={pathname === ACCOUNT_NAV.to ? 'page' : undefined}
-              className={`press mt-2 inline-flex font-mono text-[9px] uppercase tracking-[0.14em] focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
+              className={`press mt-2 inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
                 pathname === ACCOUNT_NAV.to ? 'text-brass' : 'text-vellum/55 hover:text-brass'
               }`}
             >
@@ -198,7 +202,7 @@ export function Sidebar() {
         ) : (
           <Link
             to="/login"
-            className="press active:bg-brass/10 flex items-center justify-center rounded-[2px] border border-brass/50 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
+            className="press active:bg-brass/10 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-3 py-2 font-mono text-xs uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
           >
             Entrer
           </Link>

@@ -22,8 +22,7 @@ export interface FriendEntry {
   /**
    * `profile_public` accompagne le pseudo parce que `/friends` est le seul écran qui
    * doive décider d'un lien vers la vitrine : une vitrine privée répond `404` par
-   * dessein, et proposer le lien quand même produirait un lien mort
-   * (`.docs/01-architecture.md` §2.9, retour R-003).
+   * dessein, et proposer le lien quand même produirait un lien mort.
    */
   player: { id: string; pseudo: string | null; profile_public: boolean; title: string | null };
 }
@@ -41,7 +40,7 @@ export interface PlayerRef {
   pseudo: string | null;
   /**
    * `user_profiles.profile_public`, `true` quand aucune ligne de profil n'existe —
-   * exactement le défaut SQL (`.docs/02-database.md` §4.9).
+   * exactement le défaut SQL.
    */
   profile_public: boolean;
   /** Le titre actif du joueur, déjà résolu en libellé — jamais la clé. */

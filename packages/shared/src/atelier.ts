@@ -19,7 +19,7 @@ export const CRAFT_THRESHOLD = 3;
  * une fusion `COMMUNE → INHABITUELLE` d'une commune de 999 hab. (900 pts) rendrait moins que
  * chacune des copies détruites ; au-dessus de 0,600, une fusion `ÉPIQUE → LÉGENDAIRE` d'une
  * commune de 99 999 hab. (2 500 pts) dépasserait le barème Mythique (3 500). 0,6 est la seule
- * valeur ronde de l'intervalle. Voir `.docs/11-atelier.md` §3.
+ * valeur ronde de l'intervalle.
  */
 export const CRAFT_BONUS_RATIO = 0.6;
 

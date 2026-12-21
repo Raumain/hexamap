@@ -72,13 +72,20 @@ function watchClaimRequests(page: Page): string[] {
   return calls;
 }
 
+async function sessionCookies(page: Page) {
+  const cookies = await page.context().cookies();
+  return cookies.filter((cookie) => cookie.name.includes('session_token'));
+}
+
 async function startGuest(page: Page): Promise<void> {
   await page.goto('/decouverte', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
-  // La session anonyme et le premier ticket s'ouvrent automatiquement.
-  await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
-    timeout: TIMEOUT,
-  });
+  const grid = page.getByRole('group', { name: 'Grille du ticket' });
+  // Aucune session anonyme n'est ouverte au rendu : le visiteur doit cliquer.
+  await expect(grid).toHaveCount(0);
+  expect(await sessionCookies(page)).toEqual([]);
+  await page.getByRole('button', { name: 'Essayer gratuitement' }).click();
+  await expect(grid).toBeVisible({ timeout: TIMEOUT });
 }
 
 async function createNextGuestTicket(page: Page): Promise<void> {
@@ -297,20 +304,53 @@ test.describe('la découverte sans compte', () => {
     try {
       await fresh.goto('/decouverte', { waitUntil: 'domcontentloaded' });
       await expect(fresh.getByRole('heading', { name: 'Découverte sans compte' })).toBeVisible();
-      await expect(fresh.getByRole('group', { name: 'Grille du ticket' })).toBeVisible({
-        timeout: TIMEOUT,
+      const grid = fresh.getByRole('group', { name: 'Grille du ticket' });
+      await expect(grid).toHaveCount(0);
+      expect(await sessionCookies(fresh)).toEqual([]);
+
+      const legalNav = fresh.getByRole('navigation', { name: 'Informations légales' });
+      await expect(legalNav).toBeVisible();
+      await expect(legalNav.getByRole('link', { name: 'Mentions légales' })).toHaveAttribute(
+        'href',
+        '/mentions-legales',
+      );
+      await expect(legalNav.getByRole('link', { name: 'Confidentialité' })).toHaveAttribute(
+        'href',
+        '/confidentialite',
+      );
+
+      await fresh.getByRole('button', { name: 'Essayer gratuitement' }).click();
+      await expect(grid).toBeVisible({ timeout: TIMEOUT });
+
+      const gridBeforeHighlights = await fresh.evaluate(() => {
+        const board = document.querySelector('fieldset[aria-label="Grille du ticket"]');
+        const highlight = Array.from(document.querySelectorAll('main li')).find((node) =>
+          node.textContent?.includes('Deux tickets offerts'),
+        );
+        if (!board || !highlight) return false;
+        return (board.compareDocumentPosition(highlight) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
       });
+      expect(gridBeforeHighlights).toBe(true);
+
       const fits = await fresh.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth + 1,
       );
       expect(fits).toBe(true);
 
+      // Le premier ticket invité ne pré-révèle aucune case : on gratte jusqu'à
+      // ce qu'au moins une carte soit obtenue (une case peut être un panneau).
       const scratchable = fresh.getByRole('button', { name: /^Case \d+, non révélée$/ });
-      const before = await scratchable.count();
-      const firstCell = scratchable.first();
-      await firstCell.focus();
-      await fresh.keyboard.press('Enter');
-      await expect.poll(() => scratchable.count(), { timeout: 15_000 }).toBeLessThan(before);
+      const cardsList = fresh.locator('section[aria-labelledby="cartes-obtenues-title"] li');
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const before = await scratchable.count();
+        if (before === 0) break;
+        const firstCell = scratchable.first();
+        await firstCell.focus();
+        await fresh.keyboard.press('Enter');
+        await expect.poll(() => scratchable.count(), { timeout: 15_000 }).toBeLessThan(before);
+        if ((await cardsList.count()) > 0) break;
+      }
+      await expect.poll(() => cardsList.count(), { timeout: 15_000 }).toBeGreaterThan(0);
 
       const expectedCards = await cardsToRecover(fresh);
       expect(expectedCards).toBeGreaterThan(0);

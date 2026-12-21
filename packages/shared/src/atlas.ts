@@ -3,8 +3,7 @@
  *
  * Module pur : aucune dépendance, aucun accès à `process.env`, aucun accès
  * réseau. Le `viewBox` est une chaîne SVG, partagée par l'API et la salle pour
- * qu'aucun des deux ne redéclare la projection décrite par `.docs/02-database.md`
- * §5.
+ * qu'aucun des deux ne redéclare la projection.
  */
 export const ATLAS_VIEWBOX = '0 0 1000 1000';
 

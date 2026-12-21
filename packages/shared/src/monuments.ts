@@ -1,5 +1,5 @@
 /**
- * Monuments du Patrimoine et éditions limitées (`.docs/02-database.md` §4.27).
+ * Monuments du Patrimoine et éditions limitées.
  *
  * Règles pures uniquement : fenêtre de disponibilité, sources de fragments et
  * coût d'ouverture d'un carnet. Les monuments sont une collection pure : ni
@@ -7,8 +7,11 @@
  * système (la date est toujours fournie).
  */
 
-/** Sources d'un fragment de patrimoine, uniques par jour et par source. */
-export const PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'CHALLENGE'] as const;
+/**
+ * Sources émettrices d'un fragment de patrimoine : les quêtes complètes (une
+ * fois par jour) et la 1re place du Palmarès Thème (une fois par règlement).
+ */
+export const PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'THEME'] as const;
 
 export type PatrimoineFragmentSource = (typeof PATRIMOINE_FRAGMENT_SOURCES)[number];
 

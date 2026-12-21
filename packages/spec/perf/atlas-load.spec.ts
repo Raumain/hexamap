@@ -4,10 +4,10 @@ import type { AtlasDepartementDetail } from '@hexamap/shared';
 import { createAtlasHarness } from '../src/atlas-fixture';
 
 // Mesure isolée : ce fichier vit hors de `packages/spec/src` et se joue seul,
-// après la suite de spécifications (`.docs/01-architecture.md` §4.8). Les 28
+// après la suite de spécifications. Les 28
 // fichiers de `src` partagent une base et re-sèment `ref_*` ; mesurée au milieu
 // d'eux, la latence de `/atlas/summary` attend des verrous et ne mesure plus
-// ce qu'elle prétend mesurer (`.docs/03-active-task.md`, « Ce qui reste » §5).
+// ce qu'elle prétend mesurer.
 const databaseUrl = process.env.DATABASE_URL ?? '';
 const db = createDb(databaseUrl);
 
@@ -34,7 +34,7 @@ describe('Roadmap v2 §4 — tenue en charge', () => {
   let perfCookie = '';
 
   // Le semis est hors mesure : 5 s ne suffisaient pas à semis + 20 appels sous contention,
-  // `packages/spec` étant parallèle (`.docs/03-active-task.md`, « Ce qui reste » §5).
+  // `packages/spec` étant parallèle.
   beforeAll(async () => {
     const { cookie, userId } = await signUp();
     perfCookie = cookie;

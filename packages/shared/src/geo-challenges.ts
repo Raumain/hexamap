@@ -1,6 +1,5 @@
 /**
- * Les Défis du Cadastre — questions déterministes et barème purs
- * (`.docs/02-database.md` §4.23).
+ * Les Défis du Cadastre — questions déterministes et barème purs.
  *
  * Le tirage ne dépend que du seed (la date civile pour le défi du jour, un
  * identifiant aléatoire pour un duel) et du pool de communes. Aucune dépendance

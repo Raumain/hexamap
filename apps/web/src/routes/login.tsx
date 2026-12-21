@@ -7,6 +7,7 @@ import { FormError } from '../components/form-error';
 import { HexSeal } from '../components/layout/hex-seal';
 import { TextField } from '../components/text-field';
 import { DECOUVERTE } from '../content/decouverte';
+import { PASSWORD_RESET } from '../content/password-reset';
 import { signIn } from '../lib/auth';
 import { claimPendingGuestDiscovery } from '../lib/guest';
 import { isGuestUser, useInvalidateSession, useSession } from '../lib/session';
@@ -86,7 +87,7 @@ function LoginPage() {
       </div>
 
       <div className="vellum rounded-sheet p-6 md:p-8">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass-deep">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brass-deep">
           SALLE XI · LE SEUIL
         </p>
         <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">
@@ -125,7 +126,7 @@ function LoginPage() {
                 </Button>
                 <Link
                   to="/releve"
-                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
                 >
                   {DECOUVERTE.continueToCabinet}
                 </Link>
@@ -191,6 +192,15 @@ function LoginPage() {
               )}
             </form.Field>
 
+            <div className="flex justify-end">
+              <Link
+                to="/mot-de-passe-oublie"
+                className="inline-flex min-h-11 items-center text-sm text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
+              >
+                {PASSWORD_RESET.forgot.linkLabel}
+              </Link>
+            </div>
+
             <form.Subscribe
               selector={(s) => ({ isSubmitting: s.isSubmitting, canSubmit: s.canSubmit })}
             >
@@ -211,7 +221,7 @@ function LoginPage() {
             Pas encore de compte ?{' '}
             <Link
               to="/register"
-              className="text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
+              className="inline-flex min-h-11 items-center text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
             >
               Créer un compte
             </Link>

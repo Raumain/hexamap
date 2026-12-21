@@ -9,7 +9,7 @@ export const DECOUVERTE = {
   eyebrow: 'La découverte',
   title: 'Découverte sans compte',
   intro:
-    'Deux tickets d’essai vous attendent, sans charge ni inscription. Chaque carte grattée vous est réservée : créez votre compte pour la retrouver dans votre cabinet.',
+    'Deux tickets d’essai vous attendent, sans charge ni inscription. Aucune session n’est créée avant votre clic sur « Essayer gratuitement » : chaque carte grattée vous est alors réservée, et créer votre compte vous permet de la retrouver dans votre cabinet.',
   startCta: 'Essayer gratuitement',
   starting: 'Ouverture de votre essai…',
   startError: 'La session d’essai n’a pas pu s’ouvrir. Réessayez.',
@@ -25,6 +25,8 @@ export const DECOUVERTE = {
   quotaReached:
     'Vous avez utilisé vos deux tickets d’essai. Créez un compte pour continuer la découverte.',
   ticketExpired: 'Votre ticket d’essai a expiré.',
+  soundOn: 'Activer les retours sonores',
+  soundOff: 'Couper les retours sonores',
   ticketHeading: 'Votre ticket d’essai',
   ticketEmpty: 'Votre ticket d’essai est prêt à être gratté.',
   getTicket: 'Obtenir un ticket',
@@ -61,6 +63,7 @@ export const DECOUVERTE = {
   registeredCta: 'Ouvrir mon relevé',
   gridLabel: 'Grille du ticket',
   footer: 'Hexamap · Découverte sans compte',
+  footerLegalLabel: 'Informations légales',
   retryClaim: 'Réessayer la récupération',
   continueToCabinet: 'Continuer vers Le Relevé',
   footerSources: 'Sources : Etalab (Licence Ouverte 2.0), Base Adresse Nationale, INSEE, IGN.',
@@ -69,7 +72,7 @@ export const DECOUVERTE = {
   entryHighlights: [
     {
       title: 'Deux tickets offerts',
-      body: 'Deux tickets d’essai à gratter, sans consommer de charge.',
+      body: 'Deux tickets d’essai à gratter, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
     },
     {
       title: 'Sans inscription au départ',

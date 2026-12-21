@@ -7,9 +7,11 @@ import { HexSeal } from '../components/layout/hex-seal';
 import { RevealedCell } from '../components/revealed-cell';
 import { RevealedCellModal } from '../components/revealed-cell-modal';
 import { ScratchCell } from '../components/scratch-cell';
+import { SoundToggle } from '../components/sound-toggle';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { DECOUVERTE } from '../content/decouverte';
+import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../content/legal';
 import { lockedCellLabel, STATUS_LABELS, scrapesLabel, TICKET } from '../content/tickets';
 import { type CollectionCard, collectionQueryKey, collectionQueryOptions } from '../lib/collection';
 import {
@@ -20,7 +22,10 @@ import {
   markGuestClaimPending,
   startGuestDiscovery,
 } from '../lib/guest';
+import { playRevealFeedback } from '../lib/reveal-feedback';
+import { type CellResetSignals, incrementCellResetSignal } from '../lib/scratch-cell-state';
 import { type SessionState, sessionQueryKey, useSessionState } from '../lib/session';
+import { useSoundPreference } from '../lib/sound-preference';
 import {
   createTicket,
   guestTicketQueryKey,
@@ -37,14 +42,14 @@ export const Route = createFileRoute('/decouverte')({
 });
 
 const primaryLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 text-center font-mono text-[11px] uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 text-center font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function DecouverteShell({ children, registered }: { children: ReactNode; registered: boolean }) {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-veil bg-cabinet/90 pt-[env(safe-area-inset-top)] backdrop-blur-sm">
         <div className="gutter-safe mx-auto flex h-16 w-full max-w-5xl items-center justify-between gap-4">
-          <Link to="/" className="flex min-w-0 items-center gap-2.5">
+          <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2.5">
             <HexSeal size={26} className="text-brass" />
             <span className="truncate font-display text-lg font-semibold leading-none text-vellum">
               {DECOUVERTE.headerBrand}
@@ -59,7 +64,7 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
               <>
                 <Link
                   to="/login"
-                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/70 transition-colors duration-150 hover:text-brass"
                 >
                   {DECOUVERTE.loginLink}
                 </Link>
@@ -78,15 +83,33 @@ function DecouverteShell({ children, registered }: { children: ReactNode; regist
 
       <footer className="border-t border-veil">
         <div className="gutter-safe mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 py-8">
-          <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
             {DECOUVERTE.footer}
           </p>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
-          >
-            {DECOUVERTE.backHome}
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            {LEGAL_PAGES_ENABLED ? (
+              <nav
+                className="flex flex-wrap items-center gap-x-4 gap-y-1"
+                aria-label={DECOUVERTE.footerLegalLabel}
+              >
+                {LEGAL_LINKS.map((link) => (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/60 transition-colors duration-150 hover:text-brass focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+            >
+              {DECOUVERTE.backHome}
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
@@ -148,15 +171,13 @@ function AnonymousLanding({
       </h1>
       <div className="brass-rule w-24" />
       <p className="text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
-      <DiscoveryHighlights />
       <FormError message={startError} />
-      {pending || !startError ? (
-        <LoadingLine label={DECOUVERTE.starting} />
-      ) : (
-        <div>
-          <Button onClick={onStart}>{DECOUVERTE.startCta}</Button>
-        </div>
-      )}
+      <div>
+        <Button isPending={pending} pendingLabel={DECOUVERTE.starting} onClick={onStart}>
+          {DECOUVERTE.startCta}
+        </Button>
+      </div>
+      <DiscoveryHighlights />
     </section>
   );
 }
@@ -212,12 +233,16 @@ function TicketBoard({
   ticket,
   pending,
   pendingIndex,
+  resetSignals,
+  sound,
   onReveal,
   onOpen,
 }: {
   ticket: Ticket;
   pending: boolean;
   pendingIndex: number | undefined;
+  resetSignals: CellResetSignals;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -227,10 +252,10 @@ function TicketBoard({
     <div className="rounded-sheet border border-veil bg-cabinet-raised p-4 shadow-lifted md:p-6">
       <div className="vellum rounded-sheet p-4 md:p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-faint">
             Grille topographique
           </p>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
             {STATUS_LABELS[ticket.status]}
           </span>
         </div>
@@ -245,12 +270,14 @@ function TicketBoard({
               scratchable={scratchable}
               pending={pending}
               pendingIndex={pendingIndex}
+              resetSignal={resetSignals[cell.index] ?? 0}
+              sound={sound}
               onReveal={onReveal}
               onOpen={onOpen}
             />
           ))}
         </fieldset>
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
           {scrapesLabel(ticket.scrapesRemaining)}
         </p>
       </div>
@@ -263,6 +290,8 @@ function TicketBoardCell({
   scratchable,
   pending,
   pendingIndex,
+  resetSignal,
+  sound,
   onReveal,
   onOpen,
 }: {
@@ -270,6 +299,8 @@ function TicketBoardCell({
   scratchable: boolean;
   pending: boolean;
   pendingIndex: number | undefined;
+  resetSignal: number;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }) {
@@ -280,7 +311,9 @@ function TicketBoardCell({
     return (
       <ScratchCell
         index={cell.index}
+        sound={sound}
         pending={pending && pendingIndex === cell.index}
+        resetSignal={resetSignal}
         onReveal={onReveal}
       />
     );
@@ -379,6 +412,8 @@ function ActiveTicketBody({
   ticket,
   pending,
   pendingIndex,
+  resetSignals,
+  sound,
   onReveal,
   onOpen,
   scratchError,
@@ -389,6 +424,8 @@ function ActiveTicketBody({
   ticket: Ticket;
   pending: boolean;
   pendingIndex: number | undefined;
+  resetSignals: CellResetSignals;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
   scratchError: unknown;
@@ -402,6 +439,8 @@ function ActiveTicketBody({
         ticket={ticket}
         pending={pending}
         pendingIndex={pendingIndex}
+        resetSignals={resetSignals}
+        sound={sound}
         onReveal={onReveal}
         onOpen={onOpen}
       />
@@ -430,6 +469,8 @@ interface TicketSectionProps {
   scratchPending: boolean;
   scratchIndex: number | undefined;
   scratchError: unknown;
+  resetSignals: CellResetSignals;
+  sound: boolean;
   onReveal: (cellIndex: number) => void;
   onOpen: (cell: TicketCell) => void;
 }
@@ -447,6 +488,8 @@ function TicketSection({
   scratchPending,
   scratchIndex,
   scratchError,
+  resetSignals,
+  sound,
   onReveal,
   onOpen,
 }: TicketSectionProps) {
@@ -466,6 +509,8 @@ function TicketSection({
         ticket={ticket}
         pending={scratchPending}
         pendingIndex={scratchIndex}
+        resetSignals={resetSignals}
+        sound={sound}
         onReveal={onReveal}
         onOpen={onOpen}
         scratchError={scratchError}
@@ -542,7 +587,7 @@ function CardsList({
             blasonCredit={card.blasonCredit}
             className="w-full"
           />
-          <p className="font-mono text-[10px] leading-relaxed text-vellum/65">{card.nom}</p>
+          <p className="font-mono text-[11px] leading-relaxed text-vellum/65">{card.nom}</p>
         </li>
       ))}
     </ul>
@@ -606,6 +651,9 @@ function GuestDiscoveryView({
   scratchPending,
   scratchIndex,
   scratchError,
+  resetSignals,
+  sound,
+  onToggleSound,
   onReveal,
 }: {
   state: GuestState;
@@ -628,6 +676,9 @@ function GuestDiscoveryView({
   scratchPending: boolean;
   scratchIndex: number | undefined;
   scratchError: unknown;
+  resetSignals: CellResetSignals;
+  sound: boolean;
+  onToggleSound: () => void;
   onReveal: (cellIndex: number) => void;
 }) {
   return (
@@ -639,15 +690,21 @@ function GuestDiscoveryView({
         </h1>
         <div className="brass-rule w-24" />
         <p className="max-w-2xl text-[15px] leading-relaxed text-vellum/70">{DECOUVERTE.intro}</p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-brass/80">
-          {DECOUVERTE.ticketsLeft(
-            state.ticketsRemaining,
-            state.ticketsRemaining + state.ticketsCreated,
-          )}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
+            {DECOUVERTE.ticketsLeft(
+              state.ticketsRemaining,
+              state.ticketsRemaining + state.ticketsCreated,
+            )}
+          </p>
+          <SoundToggle
+            enabled={sound}
+            onToggle={() => onToggleSound()}
+            labelOn={DECOUVERTE.soundOn}
+            labelOff={DECOUVERTE.soundOff}
+          />
+        </div>
       </header>
-
-      <DiscoveryHighlights />
 
       <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
         <TicketSection
@@ -663,6 +720,8 @@ function GuestDiscoveryView({
           scratchPending={scratchPending}
           scratchIndex={scratchIndex}
           scratchError={scratchError}
+          resetSignals={resetSignals}
+          sound={sound}
           onReveal={onReveal}
           onOpen={onOpen}
         />
@@ -673,6 +732,8 @@ function GuestDiscoveryView({
           cards={cards}
         />
       </div>
+
+      <DiscoveryHighlights />
 
       <div aria-live="polite" className="sr-only">
         {announcement}
@@ -711,6 +772,9 @@ interface DecouverteContentProps {
   scratchPending: boolean;
   scratchIndex: number | undefined;
   scratchError: unknown;
+  resetSignals: CellResetSignals;
+  sound: boolean;
+  onToggleSound: () => void;
   onReveal: (cellIndex: number) => void;
 }
 
@@ -776,6 +840,9 @@ function DecouverteContent(props: DecouverteContentProps) {
       scratchPending={rest.scratchPending}
       scratchIndex={rest.scratchIndex}
       scratchError={rest.scratchError}
+      resetSignals={rest.resetSignals}
+      sound={rest.sound}
+      onToggleSound={rest.onToggleSound}
       onReveal={rest.onReveal}
     />
   );
@@ -788,9 +855,10 @@ function DecouvertePage() {
   const [expiredNotice, setExpiredNotice] = useState(false);
   const [announcement, setAnnouncement] = useState<string | null>(null);
   const [openCell, setOpenCell] = useState<TicketCell | null>(null);
+  const [resetSignals, setResetSignals] = useState<CellResetSignals>({});
   const firedCells = useRef(new Set<number>());
-  const autoStartRef = useRef(false);
   const autoTicketRef = useRef(false);
+  const { enabled: sound, setEnabled: setSound } = useSoundPreference();
 
   const isGuest = session.status === 'authenticated' && session.isGuest;
   const isRegistered = session.status === 'authenticated' && !session.isGuest;
@@ -846,12 +914,15 @@ function DecouvertePage() {
       queryClient.setQueryData(guestTicketQueryKey, data.ticket);
       void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
       void queryClient.invalidateQueries({ queryKey: guestStateQueryKey });
+      const primaire = data.revealed.find((cell) => cell.index === variables.cellIndex);
+      if (primaire?.card) playRevealFeedback(primaire.card.rarity);
       if (data.revealed.some((cell) => cell.index === variables.cellIndex)) {
         setAnnouncement(DECOUVERTE.cardRevealed(variables.cellIndex));
       }
     },
     onError: (error, variables) => {
       firedCells.current.delete(variables.cellIndex);
+      setResetSignals((previous) => incrementCellResetSignal(previous, variables.cellIndex));
       if (error instanceof TicketApiError && error.code === 'TICKET_EXPIRED') {
         setExpiredNotice(true);
         void queryClient.invalidateQueries({ queryKey: guestTicketQueryKey });
@@ -862,14 +933,9 @@ function DecouvertePage() {
     },
   });
 
-  // Arriver sur /decouverte suffit : la session anonyme s'ouvre d'elle-même,
-  // puis le premier ticket d'essai est créé sans second clic.
-  useEffect(() => {
-    if (session.status !== 'anonymous' || autoStartRef.current) return;
-    autoStartRef.current = true;
-    startMutation.mutate();
-  }, [session.status, startMutation]);
-
+  // La session anonyme n'est ouverte que par un clic explicite sur « Essayer
+  // gratuitement ». Une fois la session créée, le premier ticket d'essai est
+  // créé sans second clic.
   useEffect(() => {
     if (!isGuest || autoTicketRef.current || !guestStateQuery.data) return;
     const state = guestStateQuery.data;
@@ -917,6 +983,9 @@ function DecouvertePage() {
         scratchPending={scratchMutation.isPending}
         scratchIndex={scratchMutation.variables?.cellIndex}
         scratchError={scratchMutation.error}
+        resetSignals={resetSignals}
+        sound={sound}
+        onToggleSound={() => setSound(!sound)}
         onReveal={(cellIndex) => handleReveal(ticket, cellIndex)}
       />
     </DecouverteShell>

@@ -32,7 +32,7 @@ export const Route = createFileRoute('/releve')({
 });
 
 const plateLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-[11px] uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
 
 interface PlatePreview {
   type: Category;
@@ -163,20 +163,20 @@ function DashboardPage() {
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <Link
               to="/collection"
-              className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+              className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
               {COLLECTION.title}
             </Link>
             <Link
               to="/atlas"
               search={{}}
-              className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+              className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
               {TICKET.atlasLink}
             </Link>
             <Link
               to="/quetes"
-              className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+              className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
               {claimableQuests > 0
                 ? QUETES_ROOM.releveLink.withCount(claimableQuests)
@@ -206,7 +206,7 @@ function DashboardPage() {
       <dl className="grid divide-y divide-veil overflow-hidden rounded-sheet border border-veil bg-cabinet-raised sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {CABINET_FACTS.map((fact) => (
           <div key={fact.label} className="p-6">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
               {fact.label}
             </dt>
             <dd className="mt-2 font-display text-3xl font-semibold tabular-nums text-vellum">
@@ -318,7 +318,7 @@ function NoActiveTicketPanel({
         {TICKET.getTicket}
       </Button>
       {noCharge ? (
-        <p className="font-mono text-[11px] text-oxide">{CHARGES.disabledReason}</p>
+        <p className="font-mono text-[11px] text-oxide-text">{CHARGES.disabledReason}</p>
       ) : null}
     </div>
   );

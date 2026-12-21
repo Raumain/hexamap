@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { app } from '@hexamap/api/app';
+import { drainCapturedMail } from '@hexamap/api/lib/mailer';
 import { createDb, runMigrations } from '@hexamap/db';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
@@ -185,5 +189,137 @@ describe('Phase 4 — authentification (archi §4.4)', () => {
     const body = (await me.json()) as { user: MeUser };
     expect(body.user.email).toBe(email);
     expect(body.user.pseudo).toBe(pseudo);
+  });
+
+  it('sans transport, POST /api/auth/change-email répond 503 EMAIL_VERIFICATION_DISABLED', async () => {
+    delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
+
+    const email = `spec-${crypto.randomUUID()}@hexamap.test`;
+    const pseudo = `spec-pseudo-${crypto.randomUUID().slice(0, 6)}`;
+    const newEmail = `spec-cible-${crypto.randomUUID()}@hexamap.test`;
+
+    const signUp = await app.handle(
+      new Request(`${baseUrl}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: signUpBody(email, pseudo),
+      }),
+    );
+    expect(signUp.status).toBeGreaterThanOrEqual(200);
+    expect(signUp.status).toBeLessThan(300);
+    const cookie = extractSessionCookie(signUp);
+    expect(cookie.length).toBeGreaterThan(0);
+
+    const res = await app.handle(
+      new Request(`${baseUrl}/api/auth/change-email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin, cookie },
+        body: JSON.stringify({ newEmail }),
+      }),
+    );
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code?: string; message?: string };
+    expect(body.code).toBe('EMAIL_VERIFICATION_DISABLED');
+    expect(body.message).toContain('momentanément indisponible');
+
+    // Rien n'a bougé en base : le changement n'a pas été appliqué.
+    const row = await db
+      .selectFrom('user')
+      .select('email')
+      .where('email', '=', email)
+      .executeTakeFirstOrThrow();
+    expect(row.email).toBe(email);
+  });
+
+  it('sans transport, POST /api/auth/send-verification-email répond 503 EMAIL_VERIFICATION_DISABLED', async () => {
+    delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
+
+    const email = `spec-${crypto.randomUUID()}@hexamap.test`;
+    const pseudo = `spec-pseudo-${crypto.randomUUID().slice(0, 6)}`;
+
+    const signUp = await app.handle(
+      new Request(`${baseUrl}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: signUpBody(email, pseudo),
+      }),
+    );
+    expect(signUp.status).toBeGreaterThanOrEqual(200);
+    expect(signUp.status).toBeLessThan(300);
+    const cookie = extractSessionCookie(signUp);
+    expect(cookie.length).toBeGreaterThan(0);
+
+    const res = await app.handle(
+      new Request(`${baseUrl}/api/auth/send-verification-email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin, cookie },
+        body: JSON.stringify({ email }),
+      }),
+    );
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code?: string };
+    expect(body.code).toBe('EMAIL_VERIFICATION_DISABLED');
+  });
+
+  it('sans transport, POST /api/auth/request-password-reset répond toujours 503 PASSWORD_RESET_DISABLED', async () => {
+    delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
+
+    const res = await app.handle(
+      new Request(`${baseUrl}/api/auth/request-password-reset`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: JSON.stringify({ email: `spec-${crypto.randomUUID()}@hexamap.test` }),
+      }),
+    );
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { code?: string };
+    expect(body.code).toBe('PASSWORD_RESET_DISABLED');
+  });
+
+  it('avec un transport configuré, POST /api/auth/change-email n’est pas bloqué', async () => {
+    const dir = join(tmpdir(), `hexamap-auth-mail-${crypto.randomUUID()}`);
+    process.env.MAIL_OUTBOX_DIR = dir;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
+
+    try {
+      const email = `spec-${crypto.randomUUID()}@hexamap.test`;
+      const pseudo = `spec-pseudo-${crypto.randomUUID().slice(0, 6)}`;
+      const newEmail = `spec-cible-${crypto.randomUUID()}@hexamap.test`;
+
+      const signUp = await app.handle(
+        new Request(`${baseUrl}/api/auth/sign-up/email`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin },
+          body: signUpBody(email, pseudo),
+        }),
+      );
+      expect(signUp.status).toBeGreaterThanOrEqual(200);
+      expect(signUp.status).toBeLessThan(300);
+      const cookie = extractSessionCookie(signUp);
+      drainCapturedMail();
+
+      const res = await app.handle(
+        new Request(`${baseUrl}/api/auth/change-email`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin, cookie },
+          body: JSON.stringify({ newEmail }),
+        }),
+      );
+      expect(res.status).toBe(200);
+
+      const captured = drainCapturedMail();
+      expect(captured).toHaveLength(1);
+      expect(captured[0]?.to).toBe(newEmail);
+    } finally {
+      delete process.env.MAIL_OUTBOX_DIR;
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, mock, spyOn } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { HttpError } from '@hexamap/api/lib/http-error';
 import { claimDailyQuest, getDailyQuests, recordQuestEvent } from '@hexamap/api/services/quests';
@@ -11,6 +11,7 @@ import {
   dailyQuestTarget,
   parisDayKey,
 } from '@hexamap/shared';
+import { installFailOnInsertTrigger } from './helpers/sql-failure-trigger';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -93,6 +94,14 @@ async function seedRegionCard(userId: string): Promise<void> {
     200,
     'BASE',
   );
+}
+
+/** Date d'inscription antérieure à la fenêtre E44 : compte établi, cinq quêtes. */
+const ESTABLISHED_SIGNUP = new Date('2026-11-01T12:00:00Z');
+
+/** Fixe la date d'inscription du compte pour tester l'ancienneté des quêtes. */
+async function setSignupDate(userId: string, createdAt: Date): Promise<void> {
+  await db.updateTable('user').set({ createdAt }).where('id', '=', userId).execute();
 }
 
 async function readCurrency(userId: string): Promise<number> {
@@ -184,6 +193,10 @@ beforeAll(async () => {
   await runMigrations(db);
 });
 
+afterEach(() => {
+  mock.restore();
+});
+
 afterAll(async () => {
   await setConfig('DAILY_QUESTS_ENABLED', true);
   await setConfig('DAILY_STREAK_ENABLED', true);
@@ -199,7 +212,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     expect(res.status).toBe(401);
   });
 
-  it('rend la journée de Paris avec les quatre quêtes disponibles sans carte REGION', async () => {
+  it('rend la journée de Paris avec les trois quêtes disponibles sans carte REGION le premier jour', async () => {
     const player = await signUp('initial');
     const res = await authFetch('/api/v1/quests/daily', {}, player.cookie);
     expect(res.status).toBe(200);
@@ -210,7 +223,6 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
       'SCRATCH_TICKETS',
       'FIND_LEGENDAIRE',
       'FIND_EPIQUES',
-      'CRAFT_CARDS',
     ]);
     for (const quest of body.quests) {
       const definition = DAILY_QUESTS.find((entry) => entry.key === quest.key);
@@ -229,6 +241,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
 
   it('progresse, réclame, crédite le bonus complet et reste idempotent', async () => {
     const player = await signUp('claim');
+    await setSignupDate(player.userId, ESTABLISHED_SIGNUP);
     await seedRegionCard(player.userId);
     const now = new Date('2026-12-14T23:30:00Z'); // 15 décembre à Paris
     const day = '2026-12-15';
@@ -311,6 +324,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
 
   it('calcule le bonus complet sur les quatre quêtes disponibles sans carte REGION', async () => {
     const player = await signUp('noregion');
+    await setSignupDate(player.userId, ESTABLISHED_SIGNUP);
     const now = new Date('2026-12-14T23:30:00Z');
     const day = '2026-12-15';
     const targets = targetsFor(now);
@@ -367,8 +381,158 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     expect(after.allBonusClaimed).toBe(true);
   });
 
+  it('isole dans un SAVEPOINT l’échec du fragment de patrimoine des quêtes et le journalise', async () => {
+    const player = await signUp('fragfail');
+    await setSignupDate(player.userId, ESTABLISHED_SIGNUP);
+    const now = new Date('2026-12-14T23:30:00Z');
+    const targets = targetsFor(now);
+    const availableKeys: DailyQuestKey[] = [
+      'SCRATCH_TICKETS',
+      'FIND_LEGENDAIRE',
+      'FIND_EPIQUES',
+      'CRAFT_CARDS',
+    ];
+    for (const key of availableKeys) {
+      await recordQuestEvent(db, player.userId, key, targets.get(key) ?? 1, now);
+    }
+
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `quests_patrimoine_${prefix}`,
+      table: 'user_patrimoine_grants',
+      column: 'user_id',
+      value: player.userId,
+    });
+    try {
+      const claims = await claimAllQuests(player.userId, now, availableKeys);
+      expect(claims.at(-1)?.allBonusGranted).toBe(true);
+      expect(claims.at(-1)?.allBonusEcus).toBe(10);
+
+      // L’action principale est commitée : quêtes réclamées, bonus complet et
+      // écus, malgré l’échec annexe.
+      const claimed = await db
+        .selectFrom('user_daily_quests')
+        .select('quest_key')
+        .where('user_id', '=', player.userId)
+        .where('day', '=', '2026-12-15')
+        .where('claimed_at', 'is not', null)
+        .execute();
+      expect(claimed).toHaveLength(4);
+      expect(await readCurrency(player.userId)).toBe(30);
+      const bonus = await db
+        .selectFrom('user_daily_bonuses')
+        .select('bonus_kind')
+        .where('user_id', '=', player.userId)
+        .where('bonus_kind', '=', 'ALL_QUESTS')
+        .execute();
+      expect(bonus).toHaveLength(1);
+
+      const grantsBefore = await db
+        .selectFrom('user_patrimoine_grants')
+        .select('source')
+        .where('user_id', '=', player.userId)
+        .execute();
+      expect(grantsBefore).toHaveLength(0);
+
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+
+      // Une fois l’échec disparu, un rejeu du calcul crédite le fragment une
+      // seule fois (idempotence de `user_patrimoine_grants`).
+      await cleanup();
+      await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
+      await recordQuestEvent(db, player.userId, 'SAVE_ONE_TABLEAU', 1, now);
+      const grantsAfter = await db
+        .selectFrom('user_patrimoine_grants')
+        .select('source')
+        .where('user_id', '=', player.userId)
+        .where('source', '=', 'QUESTS')
+        .execute();
+      expect(grantsAfter).toHaveLength(1);
+      const patrimoine = await db
+        .selectFrom('user_patrimoine')
+        .select('fragments')
+        .where('user_id', '=', player.userId)
+        .executeTakeFirst();
+      expect(patrimoine?.fragments).toBe(1);
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('isole dans un SAVEPOINT l’échec du palier de parrainage STREAK_7 et le journalise', async () => {
+    const referrer = await signUp('mref');
+    const follower = await signUp('mfoll');
+    await db
+      .insertInto('referrals')
+      .values({
+        referred_id: follower.userId,
+        referrer_id: referrer.userId,
+        code: `${prefix}ref`,
+        qualified_at: new Date('2026-12-01T12:00:00Z'),
+        rewarded_at: new Date('2026-12-01T12:00:00Z'),
+      })
+      .execute();
+    for (const day of [
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+      '2026-12-06',
+    ]) {
+      await recordQuestEvent(db, follower.userId, 'SAVE_ONE_TABLEAU', 1, parisNoon(day));
+    }
+
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `quests_milestone_${prefix}`,
+      table: 'referral_milestones',
+      column: 'referred_id',
+      value: follower.userId,
+    });
+    try {
+      await db
+        .transaction()
+        .execute((trx) =>
+          recordQuestEvent(trx, follower.userId, 'SAVE_ONE_TABLEAU', 1, parisNoon('2026-12-07')),
+        );
+
+      // La série du septième jour est commitée malgré l’échec du palier annexe.
+      const streak = await db
+        .selectFrom('user_daily_streaks')
+        .select(['current_streak', sql<string | null>`last_active_day::text`.as('last_active_day')])
+        .where('user_id', '=', follower.userId)
+        .executeTakeFirst();
+      expect(streak?.current_streak).toBe(7);
+      expect(streak?.last_active_day).toBe('2026-12-07');
+      const bonuses = await db
+        .selectFrom('user_daily_bonuses')
+        .select('bonus_kind')
+        .where('user_id', '=', follower.userId)
+        .where('bonus_kind', '=', 'STREAK_7')
+        .execute();
+      expect(bonuses).toHaveLength(1);
+      expect(await readBonusCharges(follower.userId)).toBe(1);
+
+      const milestones = await db
+        .selectFrom('referral_milestones')
+        .select('milestone')
+        .where('referred_id', '=', follower.userId)
+        .execute();
+      expect(milestones).toHaveLength(0);
+      const logged = warn.mock.calls.find((call) => String(call[0]).includes('[hexamap]'));
+      expect(logged).toBeDefined();
+      expect(logged?.some((arg) => arg instanceof Error)).toBe(true);
+    } finally {
+      await cleanup();
+    }
+  });
+
   it('expose et rend réclamable SAVE_ONE_TABLEAU dès que le joueur possède une REGION', async () => {
     const player = await signUp('region');
+    await setSignupDate(player.userId, ESTABLISHED_SIGNUP);
     await seedRegionCard(player.userId);
     const now = new Date();
 
@@ -489,6 +653,7 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
 
   it('compte une fusion et la carte obtenue à L’Atelier', async () => {
     const player = await signUp('craft');
+    await setSignupDate(player.userId, ESTABLISHED_SIGNUP);
     const communeCode = `${prefix}-CRAFT`;
     const regionCode = `${prefix}-CRAFT-R`;
     const departementCode = `${prefix}-CRAFT-D`;
@@ -647,5 +812,125 @@ describe('P0.2 — API des quêtes quotidiennes', () => {
     };
     expect(body.quests.find((quest) => quest.key === 'SAVE_ONE_TABLEAU')?.progress).toBe(0);
     expect(body.quests.every((quest) => !quest.claimed)).toBe(true);
+  });
+});
+
+describe('E44 — la quête CRAFT_CARDS est optionnelle la première semaine', () => {
+  it('masque CRAFT_CARDS jusqu’à J+6, refuse le contournement et accorde le bonus sans elle', async () => {
+    const player = await signUp('e44week');
+    // Inscription le 9 décembre 2026 à Paris ; le 15 décembre à Paris = J+6.
+    await setSignupDate(player.userId, new Date('2026-12-09T10:00:00Z'));
+    const now = new Date('2026-12-14T23:30:00Z'); // 15 décembre à Paris
+    const day = parisDayKey(now);
+    expect(day).toBe('2026-12-15');
+    const targets = targetsFor(now);
+    const availableKeys: DailyQuestKey[] = ['SCRATCH_TICKETS', 'FIND_LEGENDAIRE', 'FIND_EPIQUES'];
+
+    const view = await getDailyQuests(db, player.userId, now);
+    expect(view.enabled).toBe(true);
+    if (!view.enabled) throw new Error('quêtes attendues activées');
+    expect(view.quests.map((quest) => quest.key)).toEqual(availableKeys);
+
+    // La progression CRAFT_CARDS n'est pas enregistrée pendant la fenêtre.
+    await recordQuestEvent(db, player.userId, 'CRAFT_CARDS', targets.get('CRAFT_CARDS') ?? 1, now);
+    const hiddenProgress = await db
+      .selectFrom('user_daily_quests')
+      .select('quest_key')
+      .where('user_id', '=', player.userId)
+      .where('day', '=', day)
+      .where('quest_key', '=', 'CRAFT_CARDS')
+      .execute();
+    expect(hiddenProgress).toHaveLength(0);
+
+    // Même avec une ligne complète insérée de force, la réclamation est refusée.
+    await db
+      .insertInto('user_daily_quests')
+      .values({
+        user_id: player.userId,
+        day,
+        quest_key: 'CRAFT_CARDS',
+        progress: dailyQuestTarget('CRAFT_CARDS', day),
+        claimed_at: null,
+      })
+      .execute();
+    await expectHttpError(
+      db.transaction().execute((trx) => claimDailyQuest(trx, player.userId, 'CRAFT_CARDS', now)),
+      405,
+      'QUEST_UNKNOWN',
+    );
+    expect(await readCurrency(player.userId)).toBe(0);
+
+    // La route HTTP refuse aussi la réclamation manuelle pour un compte neuf.
+    const fresh = await signUp('e44route');
+    const routeClaim = await authFetch(
+      '/api/v1/quests/daily/CRAFT_CARDS/claim',
+      { method: 'POST' },
+      fresh.cookie,
+    );
+    expect(routeClaim.status).toBe(405);
+    expect(((await routeClaim.json()) as { code: string }).code).toBe('QUEST_UNKNOWN');
+    expect(await readCurrency(fresh.userId)).toBe(0);
+
+    for (const key of availableKeys) {
+      await recordQuestEvent(db, player.userId, key, targets.get(key) ?? 1, now);
+    }
+    const claims = await claimAllQuests(player.userId, now, availableKeys);
+    expect(claims).toHaveLength(3);
+    expect(claims.slice(0, -1).every((claim) => !claim.allBonusGranted)).toBe(true);
+    expect(claims.at(-1)?.allBonusGranted).toBe(true);
+    expect(claims.at(-1)?.allBonusEcus).toBe(10);
+    // 3 × 5 écus de quêtes + 10 écus de bonus complet.
+    expect(await readCurrency(player.userId)).toBe(25);
+
+    const bonus = await db
+      .selectFrom('user_daily_bonuses')
+      .select('bonus_kind')
+      .where('user_id', '=', player.userId)
+      .where('day', '=', day)
+      .where('bonus_kind', '=', 'ALL_QUESTS')
+      .execute();
+    expect(bonus).toHaveLength(1);
+
+    const after = await getDailyQuests(db, player.userId, now);
+    if (!after.enabled) throw new Error('quêtes attendues activées');
+    expect(after.allBonusClaimed).toBe(true);
+    expect(after.quests.map((quest) => quest.key)).toEqual(availableKeys);
+  });
+
+  it('réintroduit CRAFT_CARDS le 8e jour au changement de journée de Paris', async () => {
+    const player = await signUp('e44bord');
+    // Inscription le 1er décembre 2026 à 11:00 à Paris.
+    await setSignupDate(player.userId, new Date('2026-12-01T10:00:00Z'));
+
+    const j6 = new Date('2026-12-07T22:59:59Z'); // 7 décembre 23:59:59 à Paris
+    const j7 = new Date('2026-12-07T23:00:00Z'); // 8 décembre 00:00 à Paris
+    const j6View = await getDailyQuests(db, player.userId, j6);
+    if (!j6View.enabled) throw new Error('quêtes attendues activées');
+    expect(j6View.quests.map((quest) => quest.key)).not.toContain('CRAFT_CARDS');
+
+    const j7View = await getDailyQuests(db, player.userId, j7);
+    if (!j7View.enabled) throw new Error('quêtes attendues activées');
+    expect(j7View.quests.map((quest) => quest.key)).toEqual([
+      'SCRATCH_TICKETS',
+      'FIND_LEGENDAIRE',
+      'FIND_EPIQUES',
+      'CRAFT_CARDS',
+    ]);
+
+    const target = dailyQuestTarget('CRAFT_CARDS', '2026-12-08');
+    await recordQuestEvent(db, player.userId, 'CRAFT_CARDS', target, j7);
+    const record = await db
+      .selectFrom('user_daily_quests')
+      .select(['progress', 'claimed_at'])
+      .where('user_id', '=', player.userId)
+      .where('day', '=', '2026-12-08')
+      .where('quest_key', '=', 'CRAFT_CARDS')
+      .executeTakeFirst();
+    expect(record?.progress).toBe(target);
+    const claim = await db
+      .transaction()
+      .execute((trx) => claimDailyQuest(trx, player.userId, 'CRAFT_CARDS', j7));
+    expect(claim.claimed).toBe(true);
+    expect(claim.rewardEcus).toBe(5);
   });
 });

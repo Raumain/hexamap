@@ -77,7 +77,7 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     // sont frères dans le même JSX : ne vérifier que le panneau laisserait
     // passer exactement la régression qu'on veut interdire — un bordereau qui
     // détruit ses cases au moment où le joueur veut les regarder.
-    await expect(page.getByRole('heading', { name: 'Ce bordereau est soldé.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ticket terminé' })).toBeVisible();
     await expect(
       page.getByText(/(Pépite trouvée en case|Pépite manquée : elle se cachait en case)/),
     ).toBeVisible();
@@ -137,6 +137,24 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 
+    // Le focus est piégé dans le dialogue et le corps ne défile plus.
+    await expect
+      .poll(() => dialog.evaluate((node) => node.contains(document.activeElement)))
+      .toBe(true);
+    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+    for (let step = 0; step < 12; step += 1) {
+      await page.keyboard.press('Tab');
+      expect(
+        await dialog.evaluate((node) => node.contains(document.activeElement)),
+        `Tab ${step + 1} hors du dialogue`,
+      ).toBe(true);
+    }
+    await page.keyboard.press('Shift+Tab');
+    expect(
+      await dialog.evaluate((node) => node.contains(document.activeElement)),
+      'Shift+Tab hors du dialogue',
+    ).toBe(true);
+
     // Le dialogue appartient à <body>, jamais à <main> (§4.9, BUG-007). Le châssis
     // `Sheet` l'enveloppe dans un conteneur `[role="presentation"]` — lui-même
     // porté par `document.body` : c'est ce conteneur qui doit être hors de `main`.
@@ -158,7 +176,7 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
     await expect(dialog.getByRole('heading', { level: 2, name: expectedTitle })).toBeVisible();
 
     // Une carte montre son Cartel (l'`article` porte le code de référence) ;
-    // un panneau montre le texte de `.docs/01-architecture.md` §2.6. L'un ou
+    // un panneau montre le texte de la règle. L'un ou
     // l'autre, jamais rien.
     const detail = dialog
       .locator('article')
@@ -167,6 +185,8 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // Le verrou de défilement est relâché à la fermeture.
+    await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
 
     // Le focus revient à la case d'origine. On réutilise le localisateur du
     // bouton ouvert : deux cases peuvent porter le même nom (deux exemplaires de
@@ -196,8 +216,11 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
 
     await expect(page.getByRole('heading', { name: 'Hôtel des ventes' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Gérer mes ventes' }).first().click();
-    await expect(page.getByRole('heading', { name: 'Mes ventes' })).toBeVisible();
+    await page.getByRole('link', { name: 'Gérer mes ventes et enchères' }).first().click();
+    await expect(page.getByRole('tab', { name: 'Mes ventes et enchères' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(page.getByRole('heading', { name: 'Mettre une carte en vente' })).toBeVisible();
   });
 });

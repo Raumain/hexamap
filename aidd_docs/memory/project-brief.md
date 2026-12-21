@@ -24,9 +24,9 @@
 | `palmarès` | Compétition par périodes clôturées, archives figées (`palmares_settlements`), semaine ISO UTC sans dépendance locale (`packages/shared/src/palmares.ts`, `palmares-archive.ts`). |
 | `blasons` | SVG de blasons importés de Wikidata/Commons, nettoyés puis servis sous `/blasons`. |
 | `chroniques` | Contenus de référence (`ref_chroniques`) importés de Wikipédia/Wikidata. |
-| `patrimoine` | Collection de fragments obtenus par quêtes et défis (`UserPatrimoine*`, `PatrimoineFragmentSource`). |
-| `défis` | Duels géographiques (`GeoDuel`, `GeoChallengeAttempt`). |
-| `cercles` | Groupes de joueurs avec rôles OWNER/MEMBER et récompense hebdomadaire (`packages/shared/src/circles.ts`). |
+| `patrimoine` | Collection de fragments obtenus par quêtes complètes (`QUESTS`) et 1re place du Palmarès Thème (`THEME`) (`UserPatrimoine*`, `PatrimoineFragmentSource`). |
+| `défis` | Duels géographiques (`GeoDuel`, `GeoChallengeAttempt`) ; route web `/defis` retirée, API conservée. |
+| `cercles` | Groupes de joueurs avec rôles OWNER/MEMBER et récompense hebdomadaire (`packages/shared/src/circles.ts`) ; masqués de la navigation par défaut (`CIRCLES_ENABLED=false`), API et écran conservés. |
 | `souhaits` | Cartes recherchées, plafond `WISHLIST_MAX` en `game_config` (`packages/shared/src/wishlist.ts`). |
 | `marché` / « Le Comptoir » | Annonces et enchères encadrées (`MarketListing`, `MarketAuction`, `MarketBid`). |
 | `parrainage` | Code unique sans caractères ambigus, mois UTC et borne mensuelle (`packages/shared/src/referral.ts`). |
@@ -41,7 +41,7 @@
 - La Planche (tableau) et L'Atlas.
 - Marché et enchères.
 - Troc et amis.
-- Quêtes, défis, cercles et patrimoine.
+- Quêtes et patrimoine ; défis (API conservée) et cercles (masqués par défaut, `CIRCLES_ENABLED=false`).
 - Palmarès.
 - Boutique d'écus via Stripe.
 - Parrainage.

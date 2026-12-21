@@ -260,7 +260,7 @@ async function scratchTicket(page: Page): Promise<void> {
   }
 
   await page
-    .getByText(/Ce bordereau est soldé|Aucun ticket actif/)
+    .getByText(/Ticket terminé|Aucun ticket actif/)
     .waitFor({ state: 'visible', timeout: STACK_TIMEOUT });
 }
 

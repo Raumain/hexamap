@@ -43,7 +43,7 @@ function MoonIcon() {
 }
 
 const segmentBase =
-  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[1px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-[1px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass disabled:cursor-not-allowed disabled:opacity-50';
 
 function segmentClass(active: boolean): string {
   return `${segmentBase} ${
@@ -94,7 +94,7 @@ export function MonumentModeToggle({
 
   return (
     <fieldset className={`m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0 ${className}`}>
-      <legend className="p-0 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+      <legend className="p-0 font-mono text-xs uppercase tracking-[0.16em] text-vellum/60">
         {PATRIMOINE.mode.groupLabel}
       </legend>
       <div className="inline-flex w-fit items-center gap-1 rounded-[2px] border border-veil bg-cabinet-sunk/70 p-1">

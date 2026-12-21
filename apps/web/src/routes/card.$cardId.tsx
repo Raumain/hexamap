@@ -1,9 +1,16 @@
-import { badgePeriodLabel, PALMARES_BADGE_LABELS, RARITY_LABELS } from '@hexamap/shared';
+import {
+  badgePeriodLabel,
+  PALMARES_BADGE_LABELS,
+  RARITY_LABELS,
+  requiresTableauWarning,
+} from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
 import { type ReactNode, useMemo, useState } from 'react';
 import { CardShareButton } from '../components/card-share-button';
 import { FormError } from '../components/form-error';
+import { AuctionCreationForm } from '../components/market/auction-form';
+import { sellWarningDialogProps, useSellListingForm } from '../components/market/sell-listing-form';
 import { TextField } from '../components/text-field';
 import { ProposeTrade } from '../components/trade/propose-trade';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
@@ -14,18 +21,22 @@ import { PalmaresBadge } from '../components/ui/palmares-badge';
 import { PlayerName } from '../components/ui/player-name';
 import { RaritySeal } from '../components/ui/rarity-seal';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
+import { TableauWarningDialog, TableauWarningNote } from '../components/ui/tableau-warning-dialog';
 import {
   CARD_DETAIL,
   CARD_KIND_LABELS,
   CARD_SOURCE_LABELS,
   CARD_SOURCE_SHORT,
   editionNote,
+  rueCommunesSample,
   stateLabel,
 } from '../content/card-detail';
 import { exemplairesCountLabel } from '../content/collection';
 import { CURRENCY } from '../content/market';
 import { categoryLabelOf } from '../content/tickets';
 import { WISHLIST_ROOM } from '../content/wishlist';
+import { isAuctionEligibleCard } from '../lib/auction-eligibility';
+import { resolveAuctionFormState } from '../lib/auction-form-state';
 import {
   type CardDetail,
   cardDetailErrorMessage,
@@ -35,7 +46,6 @@ import {
 import { type CollectionCard, collectionQueryKey, collectionQueryOptions } from '../lib/collection';
 import {
   buyListing,
-  createListing,
   marketErrorMessage,
   marketListingsQueryKey,
   myListingsQueryKey,
@@ -93,7 +103,7 @@ function CardDetailPage() {
 
   if (session.status === 'loading') {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {CARD_DETAIL.loadingSession}
       </p>
     );
@@ -138,7 +148,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
 
   if (detailQuery.isPending) {
     return (
-      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
+      <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/70">
         {CARD_DETAIL.loading}
       </p>
     );
@@ -183,13 +193,14 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
                   blasonUrl: card.blasonUrl,
                   ownerPseudo: card.owner.pseudo,
                 }}
+                sharePath={`/partage/carte/${card.id}`}
                 onStatus={setShareNotice}
               />
             )}
             <button
               type="button"
               onClick={() => router.history.back()}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/65 transition-colors duration-150 hover:text-brass"
             >
               <span aria-hidden="true">←</span> {CARD_DETAIL.back}
             </button>
@@ -208,7 +219,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
           {card.nom}
         </h1>
         <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/70">
+        <p className="mt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/70">
           {cardSubtitle(card)}
         </p>
         {wishlistCategory === null ? null : (
@@ -235,7 +246,7 @@ function CardDetailView({ cardId, viewerId }: CardDetailViewProps) {
       <div>
         <Link
           to="/collection"
-          className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.18em] text-brass transition-colors duration-150 hover:text-brass-pale"
+          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.18em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {CARD_DETAIL.goCollection}
         </Link>
@@ -302,7 +313,7 @@ function CardWishlistButton({
       <p
         aria-live="polite"
         className={`mt-2 min-h-[1.25rem] break-words text-xs ${
-          notice?.tone === 'error' ? 'text-oxide' : 'text-brass'
+          notice?.tone === 'error' ? 'text-oxide-text' : 'text-brass'
         }`}
       >
         {notice?.message ?? ''}
@@ -348,11 +359,13 @@ function CardMount({ card, isOwn }: { card: CardDetail; isOwn: boolean }) {
       ) : null}
       <div className="relative mt-6 flex items-center justify-center gap-3">
         <div aria-hidden="true" className="brass-rule w-10 opacity-60" />
-        <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-brass">{card.refCode}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass">
+          {card.refCode}
+        </p>
         <div aria-hidden="true" className="brass-rule w-10 opacity-60" />
       </div>
       {card.blasonCredit ? (
-        <p className="relative mt-3 break-words text-center font-mono text-[9px] leading-relaxed text-vellum/55">
+        <p className="relative mt-3 break-words text-center font-mono text-[11px] leading-relaxed text-vellum/55">
           {card.blasonCredit}
         </p>
       ) : null}
@@ -363,7 +376,7 @@ function CardMount({ card, isOwn }: { card: CardDetail; isOwn: boolean }) {
 function CartelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-3">
-      <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-faint">{label}</dt>
+      <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">{label}</dt>
       <dd className="min-w-0 text-right">{children}</dd>
     </div>
   );
@@ -381,7 +394,7 @@ function CardKindBadge({
     tone === 'light' ? 'border-ink/25 text-ink-soft' : 'border-brass/40 text-brass/80';
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] ${palette}`}
+      className={`inline-flex w-fit items-center rounded-full border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] ${palette}`}
     >
       {CARD_KIND_LABELS[kind]}
     </span>
@@ -441,7 +454,7 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
   return (
     <section className="vellum rounded-sheet p-6 md:p-8">
-      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass-deep">
         {CARD_DETAIL.cartelTitle}
       </p>
 
@@ -494,7 +507,7 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
       {card.category === 'MONUMENT' && card.detail.description ? (
         <div className="mt-4 border-t border-ink/12 pt-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
             {CARD_DETAIL.descriptionLabel}
           </p>
           <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
@@ -505,10 +518,10 @@ function CartelSheet({ card, exemplaireCount }: { card: CardDetail; exemplaireCo
 
       {card.category === 'MONUMENT' && card.detail.imageCredit ? (
         <div className="mt-4 border-t border-ink/12 pt-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-faint">
             {CARD_DETAIL.creditLabel}
           </p>
-          <p className="mt-2 font-mono text-[10px] leading-relaxed text-ink-soft">
+          <p className="mt-2 font-mono text-[11px] leading-relaxed text-ink-soft">
             {card.detail.imageCredit}
           </p>
         </div>
@@ -535,7 +548,7 @@ function ChroniqueSheet({ chronique }: { chronique: NonNullable<CardDetail['chro
         <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
           {chronique.faits.map((fait) => (
             <div key={fait.label} className="min-w-0">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+              <dt className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass">
                 {fait.label}
               </dt>
               <dd className="mt-1 font-mono text-[13px] tabular-nums text-vellum">{fait.valeur}</dd>
@@ -569,7 +582,7 @@ function DistinctionsSheet({ badges }: { badges: CardDetail['badges'] }) {
 
   return (
     <section className="vellum rounded-sheet p-6 md:p-8">
-      <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-brass-deep">
+      <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-brass-deep">
         {CARD_DETAIL.distinctionsTitle}
       </h2>
       <ul className="mt-4 space-y-3">
@@ -672,26 +685,95 @@ function placeBlocks(card: CardDetail): PlaceBlock[] {
   return blocs.filter((bloc): bloc is PlaceBlock => bloc !== null);
 }
 
+const rueCommuneLinkClass =
+  'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[1px] border border-brass/50 px-3 font-mono text-xs uppercase tracking-[0.12em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+
+function RueCommunesList({ card }: { card: CardDetail }) {
+  if (card.category !== 'RUE') {
+    return null;
+  }
+  const communes = card.detail.communes;
+  if (communes === null || communes.length === 0) {
+    return null;
+  }
+  const total = card.detail.nbCommunes;
+
+  return (
+    <div className="mt-5 border-t border-veil pt-5">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
+        {CARD_DETAIL.rueCommunesTitle}
+      </h3>
+      {total !== null && total > communes.length ? (
+        <p className="mt-2 font-mono text-[11px] text-vellum/60">
+          {rueCommunesSample(communes.length, total)}
+        </p>
+      ) : null}
+      <ul className="mt-3 space-y-3">
+        {communes.map((commune) => (
+          <li
+            key={commune.codeInsee}
+            className="flex flex-col gap-2 rounded-[2px] border border-veil/70 bg-cabinet/40 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="min-w-0 break-words text-[13px] text-vellum">
+              {commune.nom}
+              <span className="text-vellum/65">
+                {' '}
+                · {commune.nomDepartement} ({commune.codeDepartement}) · {commune.nomRegion}
+              </span>
+            </p>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                to="/atlas"
+                search={{ departement: commune.codeDepartement, commune: commune.codeInsee }}
+                className={rueCommuneLinkClass}
+              >
+                {CARD_DETAIL.rueCommuneAtlasLink}
+                <span className="sr-only"> — {commune.nom}</span>
+              </Link>
+              <Link
+                to="/collection"
+                search={{ commune: commune.codeInsee }}
+                className={rueCommuneLinkClass}
+              >
+                {CARD_DETAIL.rueCommuneCadastreLink}
+                <span className="sr-only"> — {commune.nom}</span>
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function PlaceSheet({ card }: { card: CardDetail }) {
   const blocks = placeBlocks(card);
+  const hasCommunes = card.category === 'RUE' && (card.detail.communes?.length ?? 0) > 0;
 
   return (
     <section className="rounded-sheet border border-veil bg-cabinet-raised p-6 md:p-7">
       <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.placeTitle}</h2>
 
-      {blocks.length === 0 ? (
+      {blocks.length === 0 && !hasCommunes ? (
         <p className="mt-4 font-display italic text-vellum/60">{CARD_DETAIL.placeEmpty}</p>
       ) : (
-        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {blocks.map((block) => (
-            <div key={block.label} className="min-w-0">
-              <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-vellum/60">
-                {block.label}
-              </p>
-              <p className="mt-1 font-mono text-[13px] tabular-nums text-vellum">{block.value}</p>
+        <>
+          {blocks.length > 0 ? (
+            <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+              {blocks.map((block) => (
+                <div key={block.label} className="min-w-0">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
+                    {block.label}
+                  </p>
+                  <p className="mt-1 font-mono text-[13px] tabular-nums text-vellum">
+                    {block.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : null}
+          <RueCommunesList card={card} />
+        </>
       )}
     </section>
   );
@@ -711,7 +793,7 @@ function ReservesSheet() {
             className="flex flex-col justify-between gap-3 rounded-[2px] border border-dashed border-veil-strong/60 p-4"
           >
             <p className="font-display text-[15px] text-vellum/75">{label}</p>
-            <span className="inline-flex w-fit items-center rounded-full border border-brass/30 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass/70">
+            <span className="inline-flex w-fit items-center rounded-full border border-brass/30 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/85">
               {CARD_DETAIL.reservePending}
             </span>
           </div>
@@ -726,6 +808,9 @@ type SellCandidate = {
   score: number;
   source: keyof typeof CARD_SOURCE_SHORT;
   acquiredAt?: string | null;
+  usedInTableaux: boolean;
+  locked: boolean;
+  engaged: boolean;
 };
 
 /** Une date manquante ou invalide rend une chaîne vide, jamais une exception. */
@@ -769,12 +854,12 @@ function ExemplairesSheet({
       </h2>
 
       {partial ? (
-        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+        <p className="mt-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
           {CARD_DETAIL.exemplairesPartial}
         </p>
       ) : null}
 
-      <div className="mt-5 grid grid-cols-[auto_1fr_auto] gap-x-4 border-b border-veil/40 pb-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+      <div className="mt-5 grid grid-cols-[auto_1fr_auto] gap-x-4 border-b border-veil/40 pb-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
         <span>{CARD_DETAIL.exemplaireScoreHeader}</span>
         <span>{CARD_DETAIL.exemplaireSourceHeader}</span>
         <span className="text-right">{CARD_DETAIL.exemplaireDateHeader}</span>
@@ -792,7 +877,7 @@ function ExemplairesSheet({
               ) : (
                 <>
                   {scoreFormatter.format(exemplaire.score)}
-                  <span className="ml-1 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/50">
+                  <span className="ml-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
                     {CARD_DETAIL.scoreUnit}
                   </span>
                 </>
@@ -806,7 +891,7 @@ function ExemplairesSheet({
               {formatAcquiredAt(exemplaire.acquiredAt)}
             </span>
             {exemplaire.locked ? (
-              <span className="col-span-3 font-mono text-[9px] uppercase tracking-[0.14em] text-brass/70">
+              <span className="col-span-3 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/85">
                 {CARD_DETAIL.exemplaireListed}
               </span>
             ) : null}
@@ -823,39 +908,50 @@ interface OfferSheetProps {
   exemplaires: CollectionCard[];
 }
 
+function OwnOfferSheet({ card, exemplaires }: { card: CardDetail; exemplaires: CollectionCard[] }) {
+  const [notice, setNotice] = useState<'listed' | 'auctioned' | null>(null);
+  const listing = card.listing;
+
+  return (
+    <div className="space-y-4">
+      {notice !== null ? (
+        <p
+          role="status"
+          className="font-mono text-[11px] uppercase tracking-[0.16em] text-verdigris-text"
+        >
+          {notice === 'listed' ? CARD_DETAIL.marketSuccess : CARD_DETAIL.auctionSuccess}
+        </p>
+      ) : null}
+
+      {listing && listing.status === 'OPEN' ? (
+        <ListedPanel card={card} listing={listing} />
+      ) : card.locked ? (
+        <LockedPanel />
+      ) : (
+        <div className="space-y-4">
+          <SellForm
+            card={card}
+            exemplaires={exemplaires.filter((exemplaire) => !exemplaire.locked)}
+            onListed={() => setNotice('listed')}
+          />
+          <CardAuctionForm
+            card={card}
+            exemplaires={exemplaires}
+            onAuctioned={() => setNotice('auctioned')}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
-  const [justListed, setJustListed] = useState(false);
   const listing = card.listing;
 
   // Marché et troc sont des flux de jeu : un monument n'y entre jamais.
   if (card.category === 'MONUMENT') return null;
 
-  if (isOwn) {
-    return (
-      <div className="space-y-4">
-        {justListed ? (
-          <p
-            role="status"
-            className="font-mono text-[10px] uppercase tracking-[0.16em] text-verdigris"
-          >
-            {CARD_DETAIL.marketSuccess}
-          </p>
-        ) : null}
-
-        {listing && listing.status === 'OPEN' ? (
-          <ListedPanel card={card} listing={listing} />
-        ) : card.locked ? (
-          <LockedPanel />
-        ) : (
-          <SellForm
-            card={card}
-            exemplaires={exemplaires.filter((exemplaire) => !exemplaire.locked)}
-            onListed={() => setJustListed(true)}
-          />
-        )}
-      </div>
-    );
-  }
+  if (isOwn) return <OwnOfferSheet card={card} exemplaires={exemplaires} />;
 
   if (listing && listing.status === 'OPEN') {
     return <BuyPanel card={card} listing={listing} />;
@@ -866,7 +962,87 @@ function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
   // qu'une offre ouverte engage le visiteur : il peut contre-proposer.
   if (card.locked) return null;
 
-  return <ProposeTrade requestedCardId={card.id} requestedCardName={card.nom} />;
+  return (
+    <ProposeTrade
+      requestedCardId={card.id}
+      requestedCardName={card.nom}
+      requestedCardUsedInTableaux={card.usedInTableaux}
+    />
+  );
+}
+
+/**
+ * La carte consultée est toujours candidate : elle est possédée et non
+ * verrouillée (sinon le formulaire n'est pas rendu), même quand la collection
+ * est vide, en chargement ou en erreur. Les exemplaires du groupe complètent la
+ * liste, dédoublonnés par id. Marché exclut les monuments et les lignes sans
+ * score : rien n'est inventé.
+ */
+function buildSellCandidates(
+  card: CardDetail,
+  exemplaires: readonly CollectionCard[],
+): SellCandidate[] {
+  const byId = new Map<string, SellCandidate>();
+  if (card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null) {
+    byId.set(card.id, {
+      id: card.id,
+      score: card.score,
+      source: card.source,
+      acquiredAt: card.acquiredAt,
+      usedInTableaux: card.usedInTableaux,
+      locked: card.locked,
+      engaged: card.engaged,
+    });
+  }
+  for (const exemplaire of exemplaires) {
+    if (exemplaire.locked) continue;
+    if (
+      exemplaire.category === 'MONUMENT' ||
+      exemplaire.rarity === null ||
+      exemplaire.score === null
+    ) {
+      continue;
+    }
+    if (!byId.has(exemplaire.id)) {
+      byId.set(exemplaire.id, {
+        id: exemplaire.id,
+        score: exemplaire.score,
+        source: exemplaire.source,
+        acquiredAt: exemplaire.acquiredAt,
+        usedInTableaux: exemplaire.usedInTableaux,
+        locked: exemplaire.locked,
+        engaged: exemplaire.engaged,
+      });
+    }
+  }
+  return [...byId.values()];
+}
+
+interface ExemplaireSelectProps {
+  label: string;
+  candidates: readonly SellCandidate[];
+  selectedId: string;
+  onChange: (cardId: string) => void;
+}
+
+function ExemplaireSelect({ label, candidates, selectedId, onChange }: ExemplaireSelectProps) {
+  if (candidates.length <= 1) return null;
+  return (
+    <label className="block space-y-2">
+      <span className="font-mono text-xs uppercase tracking-[0.16em] text-vellum/70">{label}</span>
+      <select
+        value={selectedId}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
+      >
+        {candidates.map((exemplaire) => (
+          <option key={exemplaire.id} value={exemplaire.id}>
+            {exemplaireOptionLabel(exemplaire)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 }
 
 function SellForm({
@@ -878,47 +1054,9 @@ function SellForm({
   exemplaires: CollectionCard[];
   onListed: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const [price, setPrice] = useState('');
   const [selectedId, setSelectedId] = useState('');
 
-  // La carte consultée est toujours candidate : elle est possédée et non
-  // verrouillée (sinon SellForm n'est pas rendu), même quand la collection est
-  // vide, en chargement ou en erreur. Les exemplaires du groupe complètent la
-  // liste, dédoublonnés par id.
-  const candidates = useMemo<SellCandidate[]>(() => {
-    // La carte consultée d'abord : son détail est la source la plus fraîche pour
-    // son libellé. Les exemplaires du groupe complètent, dédoublonnés par id.
-    // Marché exclut les monuments et les lignes sans score : rien n'est inventé.
-    const byId = new Map<string, SellCandidate>();
-    if (card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null) {
-      byId.set(card.id, {
-        id: card.id,
-        score: card.score,
-        source: card.source,
-        acquiredAt: card.acquiredAt,
-      });
-    }
-    for (const exemplaire of exemplaires) {
-      if (exemplaire.locked) continue;
-      if (
-        exemplaire.category === 'MONUMENT' ||
-        exemplaire.rarity === null ||
-        exemplaire.score === null
-      ) {
-        continue;
-      }
-      if (!byId.has(exemplaire.id)) {
-        byId.set(exemplaire.id, {
-          id: exemplaire.id,
-          score: exemplaire.score,
-          source: exemplaire.source,
-          acquiredAt: exemplaire.acquiredAt,
-        });
-      }
-    }
-    return [...byId.values()];
-  }, [exemplaires, card]);
+  const candidates = useMemo(() => buildSellCandidates(card, exemplaires), [exemplaires, card]);
 
   // Aucun repli implicite sur un autre exemplaire : le choix explicite, sinon
   // la carte consultée, sinon rien (la vente reste alors impossible).
@@ -927,95 +1065,251 @@ function SellForm({
     candidates.find((candidate) => candidate.id === card.id) ??
     null;
 
-  const parsedPrice = price === '' ? Number.NaN : Number.parseInt(price, 10);
-  const priceValid = Number.isInteger(parsedPrice) && parsedPrice >= 1 && parsedPrice <= 1_000_000;
-  const priceError = price !== '' && !priceValid ? CARD_DETAIL.marketPriceInvalid : null;
-  const canSubmit = priceValid && selected !== null;
-
-  const createMutation = useMutation({
-    mutationFn: createListing,
-    onSuccess: () => {
-      setPrice('');
-      onListed();
-      void queryClient.invalidateQueries({ queryKey: myListingsQueryKey });
-      void queryClient.invalidateQueries({ queryKey: marketListingsQueryKey });
-      void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
-      void queryClient.invalidateQueries({ queryKey: collectionStatsQueryKey });
+  const sell = useSellListingForm({
+    selected: selected === null ? null : { ...selected, nom: card.nom },
+    onListed,
+    invalidateExtra: (queryClient, listedCardId) => {
       void queryClient.invalidateQueries({ queryKey: tableauxListQueryKey });
       void queryClient.invalidateQueries({ queryKey: cardDetailQueryKey(card.id) });
-      if (selected !== null && selected.id !== card.id) {
-        void queryClient.invalidateQueries({ queryKey: cardDetailQueryKey(selected.id) });
+      if (listedCardId !== card.id) {
+        void queryClient.invalidateQueries({ queryKey: cardDetailQueryKey(listedCardId) });
       }
     },
   });
 
+  const selectedInTableau = selected !== null && requiresTableauWarning([selected]);
+
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (selected === null || !canSubmit) return;
-        createMutation.mutate({ userCardId: selected.id, price: parsedPrice });
-      }}
-      className="space-y-5 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7"
-    >
-      <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.marketTitle}</h2>
-
-      {candidates.length > 1 ? (
-        <label className="block space-y-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70">
-            {CARD_DETAIL.exemplaireChooseLabel}
-          </span>
-          <select
-            value={selected?.id ?? ''}
-            onChange={(event) => setSelectedId(event.target.value)}
-            className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
-          >
-            {candidates.map((exemplaire) => (
-              <option key={exemplaire.id} value={exemplaire.id}>
-                {exemplaireOptionLabel(exemplaire)}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-
-      {selected !== null ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
-          {CARD_DETAIL.sellingExemplaire} · {exemplaireSellingLabel(selected)}
-        </p>
-      ) : (
-        <p
-          role="status"
-          className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass/80"
-        >
-          {CARD_DETAIL.sellingUnavailable}
-        </p>
-      )}
-
-      <TextField
-        tone="dark"
-        label={CARD_DETAIL.marketPriceLabel}
-        inputMode="numeric"
-        type="number"
-        min={1}
-        step={1}
-        placeholder={CARD_DETAIL.marketPricePlaceholder}
-        value={price}
-        error={priceError ?? undefined}
-        onChange={(event) => setPrice(event.target.value)}
-      />
-
-      <FormError message={createMutation.error ? marketErrorMessage(createMutation.error) : null} />
-
-      <button
-        type="submit"
-        disabled={!canSubmit || createMutation.isPending}
-        aria-busy={createMutation.isPending || undefined}
-        className={primaryButtonClass}
+    <>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          sell.submit();
+        }}
+        className="space-y-5 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7"
       >
-        {createMutation.isPending ? CARD_DETAIL.marketPending : CARD_DETAIL.marketSubmit}
-      </button>
-    </form>
+        <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.marketTitle}</h2>
+
+        <ExemplaireSelect
+          label={CARD_DETAIL.exemplaireChooseLabel}
+          candidates={candidates}
+          selectedId={selected?.id ?? ''}
+          onChange={setSelectedId}
+        />
+
+        {selected !== null ? (
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
+            {CARD_DETAIL.sellingExemplaire} · {exemplaireSellingLabel(selected)}
+          </p>
+        ) : (
+          <p
+            role="status"
+            className="font-mono text-[11px] uppercase tracking-[0.14em] text-brass/80"
+          >
+            {CARD_DETAIL.sellingUnavailable}
+          </p>
+        )}
+
+        <TableauWarningNote
+          show={selectedInTableau}
+          message={CARD_DETAIL.marketTableauWarningInline}
+        />
+
+        <TextField
+          tone="dark"
+          label={CARD_DETAIL.marketPriceLabel}
+          inputMode="numeric"
+          type="number"
+          min={1}
+          step={1}
+          placeholder={CARD_DETAIL.marketPricePlaceholder}
+          value={sell.price}
+          error={sell.priceError ?? undefined}
+          onChange={(event) => sell.onPriceChange(event.target.value)}
+        />
+
+        <FormError message={sell.dialogError} />
+
+        <button
+          type="submit"
+          disabled={!sell.formValid || sell.isPending}
+          aria-busy={sell.isPending || undefined}
+          className={primaryButtonClass}
+        >
+          {sell.isPending ? CARD_DETAIL.marketPending : CARD_DETAIL.marketSubmit}
+        </button>
+      </form>
+      <TableauWarningDialog
+        {...sellWarningDialogProps(sell, {
+          title: CARD_DETAIL.marketTableauWarningTitle,
+          description: CARD_DETAIL.marketTableauWarningDescription,
+          cardsLabel: CARD_DETAIL.marketTableauWarningCardsLabel,
+          confirmLabel: CARD_DETAIL.marketTableauWarningConfirm,
+          pendingLabel: CARD_DETAIL.marketTableauWarningPending,
+          cancelLabel: CARD_DETAIL.marketTableauWarningCancel,
+        })}
+      />
+    </>
+  );
+}
+
+function AuctionNotice({ children }: { children: ReactNode }) {
+  return (
+    <section className="space-y-3 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7">
+      <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.auctionTitle}</h2>
+      {children}
+    </section>
+  );
+}
+
+function CardAuctionForm({
+  card,
+  exemplaires,
+  onAuctioned,
+}: {
+  card: CardDetail;
+  exemplaires: CollectionCard[];
+  onAuctioned: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const collectionQuery = useQuery(collectionQueryOptions);
+  const [selectedId, setSelectedId] = useState('');
+
+  // Comme pour l'API, une carte verrouillée, utilisée dans un tableau ou
+  // engagée dans une annonce, un troc ou une enchère n'est pas proposée.
+  const baseCandidates = useMemo(() => buildSellCandidates(card, exemplaires), [exemplaires, card]);
+  const candidates = useMemo(
+    () => baseCandidates.filter((candidate) => isAuctionEligibleCard(candidate)),
+    [baseCandidates],
+  );
+
+  // L'API protège le dernier exemplaire d'une référence (catégorie + code) :
+  // la collection complète compte les copies, même verrouillées.
+  const refCopies = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of collectionQuery.data?.items ?? []) {
+      if (item.category === card.category && item.refCode === card.refCode) ids.add(item.id);
+    }
+    if (card.category !== 'MONUMENT') ids.add(card.id);
+    for (const exemplaire of exemplaires) {
+      if (exemplaire.category === card.category && exemplaire.refCode === card.refCode) {
+        ids.add(exemplaire.id);
+      }
+    }
+    return ids.size;
+  }, [collectionQuery.data, exemplaires, card.category, card.refCode, card.id]);
+
+  const selected =
+    candidates.find((candidate) => candidate.id === selectedId) ??
+    candidates.find((candidate) => candidate.id === card.id) ??
+    candidates[0] ??
+    null;
+
+  const state = resolveAuctionFormState({
+    collectionPending: collectionQuery.isPending,
+    collectionError: collectionQuery.isError,
+    refCopies,
+    baseCandidateCount: baseCandidates.length,
+    eligibleCandidateCount: candidates.length,
+    hasSelected: selected !== null,
+    cardUsedInTableaux: card.usedInTableaux,
+  });
+
+  if (state === 'loading') {
+    return (
+      <AuctionNotice>
+        <p role="status" className="text-[13px] leading-relaxed text-vellum/65">
+          {CARD_DETAIL.auctionCollectionLoading}
+        </p>
+      </AuctionNotice>
+    );
+  }
+
+  if (state === 'error') {
+    return (
+      <AuctionNotice>
+        <p role="alert" className="text-[13px] leading-relaxed text-vellum/65">
+          {CARD_DETAIL.auctionCollectionError}
+        </p>
+        <button
+          type="button"
+          onClick={() => void collectionQuery.refetch()}
+          className={outlineButtonClass}
+        >
+          {CARD_DETAIL.retry}
+        </button>
+      </AuctionNotice>
+    );
+  }
+
+  if (state === 'last-copy') {
+    return (
+      <AuctionNotice>
+        <p className="text-[13px] leading-relaxed text-vellum/65">{CARD_DETAIL.auctionLastCopy}</p>
+      </AuctionNotice>
+    );
+  }
+
+  if (state === 'ineligible') {
+    return (
+      <AuctionNotice>
+        <p className="text-[13px] leading-relaxed text-vellum/65">
+          {CARD_DETAIL.auctionIneligible}
+        </p>
+      </AuctionNotice>
+    );
+  }
+
+  if (state === 'tableau-unavailable' || state === 'unavailable') {
+    return (
+      <AuctionNotice>
+        <p className="text-[13px] leading-relaxed text-vellum/65">
+          {state === 'tableau-unavailable'
+            ? CARD_DETAIL.auctionTableauUnavailable
+            : CARD_DETAIL.auctionUnavailable}
+        </p>
+      </AuctionNotice>
+    );
+  }
+
+  if (selected === null) {
+    return (
+      <AuctionNotice>
+        <p className="text-[13px] leading-relaxed text-vellum/65">
+          {CARD_DETAIL.auctionIneligible}
+        </p>
+      </AuctionNotice>
+    );
+  }
+
+  function handleCreated(): void {
+    setSelectedId('');
+    onAuctioned();
+    void queryClient.invalidateQueries({ queryKey: ['cards', 'detail'] });
+  }
+
+  return (
+    <AuctionCreationForm
+      title={CARD_DETAIL.auctionTitle}
+      selected={{
+        id: selected.id,
+        nom: card.nom || card.refCode,
+      }}
+      onCreated={handleCreated}
+      selector={
+        <>
+          <ExemplaireSelect
+            label={CARD_DETAIL.auctionExemplaireLabel}
+            candidates={candidates}
+            selectedId={selected.id}
+            onChange={setSelectedId}
+          />
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
+            {CARD_DETAIL.auctionExemplaireStatus} · {exemplaireSellingLabel(selected)}
+          </p>
+        </>
+      }
+    />
   );
 }
 
@@ -1034,17 +1328,18 @@ function ListedPanel({
         <span className="font-display text-3xl tabular-nums text-brass">
           {scoreFormatter.format(listing.price)}
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CURRENCY.unit}
         </span>
       </p>
 
-      <p className="font-mono text-[10px] tabular-nums text-vellum/55">
+      <p className="font-mono text-[11px] tabular-nums text-vellum/55">
         {dateFormatter.format(new Date(listing.createdAt))}
       </p>
 
       <Link
-        to="/market/mine"
+        to="/market"
+        search={{ tab: 'mine' }}
         aria-label={`${CARD_DETAIL.listedManage} — ${card.nom}`}
         className={outlineButtonClass}
       >
@@ -1090,7 +1385,7 @@ function BuyPanel({
     <section className="space-y-4 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.listedTitle}</h2>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CARD_DETAIL.sellerLabel} ·{' '}
           {viewerId && card.owner.id !== viewerId ? (
             <PlayerName
@@ -1119,7 +1414,7 @@ function BuyPanel({
         <span className="font-display text-3xl tabular-nums text-brass">
           {scoreFormatter.format(listing.price)}
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {CURRENCY.unit}
         </span>
       </p>

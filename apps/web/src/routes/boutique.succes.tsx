@@ -7,7 +7,7 @@ import { sessionQueryOptions } from '../lib/session';
 import { checkoutErrorMessage, shopOrderQueryOptions } from '../lib/shop';
 
 const outlineButtonClass =
-  'mt-4 inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
+  'mt-4 inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
 const REDIRECT_SECONDS = 5;
 
@@ -162,11 +162,11 @@ interface CreditedOrderPanelProps {
 function CreditedOrderPanel({ ecus, account, remaining }: CreditedOrderPanelProps) {
   return (
     <>
-      <p role="status" className="font-mono text-[10px] uppercase tracking-[0.16em] text-ok">
+      <p role="status" className="font-mono text-[11px] uppercase tracking-[0.16em] text-ok">
         {BOUTIQUE_SUCCESS.credited}
       </p>
       <p className="mt-2 font-display text-3xl tabular-nums text-brass">{priceLabel(ecus ?? 0)}</p>
-      <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55">
+      <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">
         {BOUTIQUE_SUCCESS.newBalance}
       </p>
       {account ? (
@@ -181,7 +181,7 @@ function CreditedOrderPanel({ ecus, account, remaining }: CreditedOrderPanelProp
       <p
         role="status"
         aria-live="polite"
-        className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/55"
+        className="mt-6 font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55"
       >
         {BOUTIQUE_SUCCESS.redirectIn(remaining)}
       </p>

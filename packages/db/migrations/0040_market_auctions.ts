@@ -1,8 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P1.3 — Enchères encadrées et protection du dernier exemplaire
- * (`.docs/02-database.md` §4.25).
+ * P1.3 — Enchères encadrées et protection du dernier exemplaire.
  *
  * Deux tables : l'enchère (une carte engagée, un prix courant, un gagnant) et
  * ses mises. Le portefeuille est saisi à la mise et rendu au miseur précédent

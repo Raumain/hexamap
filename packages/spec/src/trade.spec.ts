@@ -31,13 +31,30 @@ interface OfferBody {
     status: string;
     proposer: { id: string; pseudo: string | null };
     receiver: { id: string; pseudo: string | null };
-    offeredCard: { id: string; category: string; nom: string; score: number };
-    requestedCard: { id: string; category: string; nom: string; score: number };
+    offeredCard: {
+      id: string;
+      category: string;
+      nom: string;
+      score: number;
+      usedInTableaux: boolean;
+    };
+    requestedCard: {
+      id: string;
+      category: string;
+      nom: string;
+      score: number;
+      usedInTableaux: boolean;
+    };
   };
 }
 
 interface OfferListBody {
-  offers: Array<{ id: string; status: string }>;
+  offers: Array<{
+    id: string;
+    status: string;
+    offeredCard: { usedInTableaux: boolean };
+    requestedCard: { usedInTableaux: boolean };
+  }>;
 }
 
 interface ErrorBody {
@@ -128,6 +145,7 @@ interface FriendCardsBody {
     nom: string;
     blasonUrl: string | null;
     blasonCredit: string | null;
+    usedInTableaux: boolean;
   }>;
   // Contrat de la phase « collection complète » : la route porte le vrai total
   // de cartes libres, avant son plafond de sécurité de 5 000.
@@ -147,6 +165,35 @@ async function befriend(
 
 async function friendCards(viewer: Player, friendId: string): Promise<Response> {
   return authFetch(`/api/v1/trades/friends/${friendId}/cards`, {}, viewer.cookie);
+}
+
+interface TradedTableau {
+  id: string;
+  total: number;
+}
+
+async function postTableau(
+  player: Player,
+  cards: { region: string; departement: string; commune: string; rue: string },
+): Promise<TradedTableau> {
+  const res = await authFetch(
+    '/api/v1/tableaux',
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: `${prefix}-tableau`,
+        regionCardId: cards.region,
+        departementCardId: cards.departement,
+        communeCardId: cards.commune,
+        rueCardId: cards.rue,
+      }),
+    },
+    player.cookie,
+  );
+  expect(res.status).toBe(201);
+  const body = (await res.json()) as { tableau: TradedTableau };
+  return body.tableau;
 }
 
 async function cardOwner(cardId: string): Promise<string | null> {
@@ -678,5 +725,123 @@ describe('Troc — cartes d’un ami', () => {
     // L'ordre serveur reste `score desc, acquired_at desc, id asc`.
     const scores = body.cards.map((card) => card.score);
     expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  });
+});
+
+describe('B11 — troc d’une carte engagée dans un tableau', () => {
+  it('proposition et acceptation nettoient les deux tableaux et recalculent leurs scores', async () => {
+    const alice = await signUp('alice');
+    const bob = await signUp('bob');
+    await befriend(bob, alice, 'ACCEPTED');
+
+    const aliceCards = {
+      region: await createCard(alice.userId, 'REGION', `${prefix}-B11R1`, { score: 100 }),
+      departement: await createCard(alice.userId, 'DEPARTEMENT', `${prefix}-B11D1`, {
+        score: 200,
+      }),
+      commune: await createCard(alice.userId, 'COMMUNE', `${prefix}-B11C1`, { score: 300 }),
+      // `commune_odonymes.odonyme_id` est un bigint : un ref_code de rue doit être numérique.
+      rue: await createCard(alice.userId, 'RUE', '910001', { score: 400 }),
+    };
+    const bobCards = {
+      region: await createCard(bob.userId, 'REGION', `${prefix}-B11R2`, { score: 500 }),
+      departement: await createCard(bob.userId, 'DEPARTEMENT', `${prefix}-B11D2`, {
+        score: 600,
+      }),
+      commune: await createCard(bob.userId, 'COMMUNE', `${prefix}-B11C2`, { score: 700 }),
+      rue: await createCard(bob.userId, 'RUE', '910002', { score: 800 }),
+    };
+    const bobFree = await createCard(bob.userId, 'COMMUNE', `${prefix}-B11C3`, { score: 60 });
+
+    const aliceTableau = await postTableau(alice, aliceCards);
+    const bobTableau = await postTableau(bob, bobCards);
+
+    // Cartes d'un ami : booléen seul, aucune donnée de tableau d'un autre joueur.
+    const friendRes = await friendCards(alice, bob.userId);
+    expect(friendRes.status).toBe(200);
+    const friendBody = (await friendRes.json()) as FriendCardsBody;
+    const shown = friendBody.cards.find((card) => card.id === bobCards.commune);
+    expect(shown?.usedInTableaux).toBe(true);
+    expect(friendBody.cards.find((card) => card.id === bobFree)?.usedInTableaux).toBe(false);
+    expect(Object.keys(shown ?? {}).sort()).toEqual([
+      'blasonCredit',
+      'blasonUrl',
+      'category',
+      'id',
+      'nom',
+      'rarity',
+      'refCode',
+      'score',
+      'usedInTableaux',
+    ]);
+
+    // Proposition autorisée bien que les deux cartes soient dans des tableaux.
+    const propRes = await propose(alice, aliceCards.region, bobCards.commune);
+    expect(propRes.status).toBe(201);
+    const propBody = (await propRes.json()) as OfferBody;
+    expect(propBody.offer.offeredCard.usedInTableaux).toBe(true);
+    expect(propBody.offer.requestedCard.usedInTableaux).toBe(true);
+    const offerId = propBody.offer.id;
+
+    const sentRes = await authFetch('/api/v1/trades?box=sent', {}, alice.cookie);
+    expect(sentRes.status).toBe(200);
+    const sentBody = (await sentRes.json()) as OfferListBody;
+    const sentOffer = sentBody.offers.find((offer) => offer.id === offerId);
+    expect(sentOffer?.offeredCard.usedInTableaux).toBe(true);
+    expect(sentOffer?.requestedCard.usedInTableaux).toBe(true);
+
+    const receivedRes = await authFetch('/api/v1/trades?box=received', {}, bob.cookie);
+    expect(receivedRes.status).toBe(200);
+    const receivedBody = (await receivedRes.json()) as OfferListBody;
+    const receivedOffer = receivedBody.offers.find((offer) => offer.id === offerId);
+    expect(receivedOffer?.offeredCard.usedInTableaux).toBe(true);
+    expect(receivedOffer?.requestedCard.usedInTableaux).toBe(true);
+
+    const acceptRes = await accept(bob, offerId);
+    expect(acceptRes.status).toBe(200);
+    const acceptBody = (await acceptRes.json()) as OfferBody;
+    expect(acceptBody.offer.offeredCard.usedInTableaux).toBe(false);
+    expect(acceptBody.offer.requestedCard.usedInTableaux).toBe(false);
+
+    expect(await cardOwner(aliceCards.region)).toBe(bob.userId);
+    expect(await cardOwner(bobCards.commune)).toBe(alice.userId);
+
+    // Sans référentiels semés, tous les liens sont invalides : multiplicateur 1.
+    const aliceRow = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', aliceTableau.id)
+      .executeTakeFirstOrThrow();
+    expect(aliceRow.region_card_id).toBeNull();
+    expect(aliceRow.departement_card_id).toBe(aliceCards.departement);
+    expect(aliceRow.commune_card_id).toBe(aliceCards.commune);
+    expect(aliceRow.rue_card_id).toBe(aliceCards.rue);
+    expect(aliceRow.score).toBe(900);
+
+    const bobRow = await db
+      .selectFrom('tableaux')
+      .selectAll()
+      .where('id', '=', bobTableau.id)
+      .executeTakeFirstOrThrow();
+    expect(bobRow.commune_card_id).toBeNull();
+    expect(bobRow.region_card_id).toBe(bobCards.region);
+    expect(bobRow.departement_card_id).toBe(bobCards.departement);
+    expect(bobRow.rue_card_id).toBe(bobCards.rue);
+    expect(bobRow.score).toBe(1900);
+
+    const aliceListRes = await authFetch('/api/v1/tableaux', {}, alice.cookie);
+    expect(aliceListRes.status).toBe(200);
+    const aliceList = (await aliceListRes.json()) as {
+      items: Array<{
+        id: string;
+        complete: boolean;
+        total: number;
+        cards: { region: { id: string } | null };
+      }>;
+    };
+    const aliceItem = aliceList.items.find((item) => item.id === aliceTableau.id);
+    expect(aliceItem?.complete).toBe(false);
+    expect(aliceItem?.total).toBe(900);
+    expect(aliceItem?.cards.region).toBeNull();
   });
 });

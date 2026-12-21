@@ -11,6 +11,7 @@ import {
   negotiateEncoding,
 } from '../lib/compression';
 import { cachedCompression, compressionCacheKey } from '../lib/compression-cache';
+import { applySecurityHeaders, securityHeaders } from '../lib/security-headers';
 
 // Racine du volume Docker `blasons`, monté sur /data/blasons. Les fichiers SVG
 // y sont produits hors ligne par le pipeline d'import : l'API ne fait que les
@@ -98,6 +99,8 @@ function compressedBlasonResponse(input: {
   etag: string;
   encoding: Encoding;
   currentVary: string | null;
+  request: Request;
+  production: boolean;
 }): Response {
   // CORS reflète l'origine et pose `Vary: Origin` dans son propre
   // onAfterHandle, qui n'atteint pas une Response construite ici : la
@@ -114,6 +117,7 @@ function compressedBlasonResponse(input: {
   return new Response(body, {
     status: 200,
     headers: {
+      ...securityHeaders(input.request, { production: input.production }),
       'Content-Type': input.contentType,
       'Cache-Control': CACHE_CONTROL,
       ETag: input.etag,
@@ -124,12 +128,16 @@ function compressedBlasonResponse(input: {
   });
 }
 
-export const blasonRoutes = (root: string = env.BLASONS_DIR) => {
+export const blasonRoutes = (
+  root: string = env.BLASONS_DIR,
+  production = env.NODE_ENV === 'production',
+) => {
   const blasonsRoot = resolve(root);
 
   return new Elysia({ name: 'routes.blasons' }).get(
     '/blasons/*',
     async ({ params, set, headers, request }) => {
+      applySecurityHeaders(set.headers, request, { production });
       const found = await loadBlasonAsset(blasonsRoot, params['*'] ?? '');
       if (!found) {
         set.status = 404;
@@ -146,7 +154,14 @@ export const blasonRoutes = (root: string = env.BLASONS_DIR) => {
       const vary = appendVary(currentVary, 'accept-encoding');
 
       if (headers['if-none-match'] === etag) {
-        return new Response(null, { status: 304, headers: { ETag: etag, Vary: vary } });
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ...securityHeaders(request, { production }),
+            ETag: etag,
+            Vary: vary,
+          },
+        });
       }
 
       // Une réponse HEAD n'a pas de corps à encoder, et la branche compressée
@@ -165,6 +180,8 @@ export const blasonRoutes = (root: string = env.BLASONS_DIR) => {
           etag,
           encoding,
           currentVary,
+          request,
+          production,
         });
       }
 
