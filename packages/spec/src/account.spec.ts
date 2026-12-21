@@ -7,7 +7,7 @@ import { auth } from '@hexamap/api/auth';
 import { drainCapturedMail } from '@hexamap/api/lib/mailer';
 import { assertAccountPurged } from '@hexamap/api/services/account';
 import { createDb, runMigrations } from '@hexamap/db';
-import { validatePseudo } from '@hexamap/shared';
+import { pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -219,7 +219,7 @@ afterAll(async () => {
 
 describe('Comptes §2.9 — la forme du pseudo', () => {
   it('accepte les lettres accentuées, les chiffres, les tirets et le souligné', () => {
-    for (const pseudo of ['Élodie-2', 'rue_des_écoles', 'abc', 'a'.repeat(24)]) {
+    for (const pseudo of ['Élodie-2', 'rue_des_écoles', 'abc', 'a'.repeat(24), 'a-b_c']) {
       expect(validatePseudo(pseudo)).toEqual({ ok: true, pseudo });
     }
   });
@@ -231,12 +231,41 @@ describe('Comptes §2.9 — la forme du pseudo', () => {
 
   it('refuse les espaces et les caractères interdits', () => {
     expect(validatePseudo('deux mots')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
+    expect(validatePseudo('Jean Dupont')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
     expect(validatePseudo('pseudo@exemple')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
     expect(validatePseudo('pseudo!')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
   });
 
   it('retire les espaces de bord avant de mesurer', () => {
     expect(validatePseudo('  abc  ')).toEqual({ ok: true, pseudo: 'abc' });
+  });
+
+  it('rend un message lisible pour chaque refus', () => {
+    expect(pseudoErrorMessage('TOO_SHORT')).toContain('3');
+    expect(pseudoErrorMessage('TOO_LONG')).toContain('24');
+    expect(pseudoErrorMessage('INVALID_CHARACTERS')).toContain('sans espace');
+  });
+
+  it('refuse une inscription au pseudo mal formé avec le message serveur', async () => {
+    const email = `spec-${prefix}-${crypto.randomUUID()}@hexamap.test`;
+    const res = await app.handle(
+      new Request(`${baseUrl}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: JSON.stringify({
+          email,
+          password: DEFAULT_PASSWORD,
+          name: 'Spec',
+          pseudo: 'Jean Dupont',
+        }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { message: string };
+    expect(body.message).toBe(pseudoErrorMessage('INVALID_CHARACTERS'));
+
+    const created = await db.selectFrom('user').select('id').where('email', '=', email).execute();
+    expect(created).toHaveLength(0);
   });
 });
 
