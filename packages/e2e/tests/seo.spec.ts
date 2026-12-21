@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { noindexHead, publicHead, seoForPath } from '../../../apps/web/src/lib/seo';
 
-// Phase 54 « Le fond SEO » — I-005 de `.docs/09-idees.md`.
+// Phase 54 « Le fond SEO ».
 //
 // Trois choses se voient dans un vrai navigateur, et une quatrième se vérifie
 // sans lui : le titre est propre à la page, la canonique désigne l'origine

@@ -9,7 +9,7 @@ import { type Kysely, sql } from 'kysely';
  * absent de la table ne fait rien, jamais échouer.
  *
  * **Rejouable.** Rejouer l'`UPDATE` donne le même état : c'est l'idempotence
- * exigée par `.docs/02-database.md` §1.8.
+ * exigée.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`

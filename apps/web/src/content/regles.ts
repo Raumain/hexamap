@@ -7,8 +7,7 @@ import {
 
 /**
  * Le guide public « Comment jouer ». Chaque affirmation décrit une mécanique
- * réellement implémentée (`.docs/01-architecture.md` §2.5, §2.6, §2.10 ;
- * `.docs/11-atelier.md`) ; le corps prérendu de `packages/shared/src/seo-body.ts`
+ * réellement implémentée ; le corps prérendu de `packages/shared/src/seo-body.ts`
  * reprend exactement ces textes, et la spec de parité le vérifie.
  */
 export const REGLES = {
@@ -21,7 +20,7 @@ export const REGLES = {
       id: 'ticket',
       title: 'Le ticket à gratter',
       paragraphs: [
-        'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket.',
+        'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket. Le premier ticket de la découverte sans compte garantit une carte de chaque catégorie, sans case pré-révélée. Les cases non ouvertes sont abandonnées à la fin du ticket.',
         'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
       ],
       items: [
@@ -79,7 +78,7 @@ export const REGLES = {
       id: 'decouverte',
       title: 'La découverte sans compte',
       paragraphs: [
-        'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge.',
+        'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
         'Chaque carte grattée est conservée : créez un compte ou connectez-vous pour la retrouver dans votre cabinet.',
       ],
     },

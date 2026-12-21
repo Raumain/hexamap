@@ -149,6 +149,34 @@ async function countUserCards(userId: string): Promise<number> {
   return Number(row.total);
 }
 
+async function scratchUntilCards(
+  guest: GuestSession,
+  ticket: { id: string; cells: Array<{ index: number; revealed: boolean }> },
+  minCards: number,
+): Promise<{ id: string; cells: Array<{ index: number; revealed: boolean }> }> {
+  let held: { id: string; cells: Array<{ index: number; revealed: boolean }> } = ticket;
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    if ((await countUserCards(guest.userId)) >= minCards) return held;
+    const hidden = held.cells.find((cell) => !cell.revealed);
+    if (!hidden) break;
+    const res = await authFetch(
+      `/api/v1/tickets/${held.id}/scratch`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ cellIndex: hidden.index }),
+      },
+      guest.cookie,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ticket: { id: string; cells: Array<{ index: number; revealed: boolean }> };
+    };
+    held = body.ticket;
+  }
+  return held;
+}
+
 async function setGuestConfig(key: string, value: unknown): Promise<void> {
   await db
     .updateTable('game_config')
@@ -423,7 +451,7 @@ describe('P0.5 — tickets invités, quota et absence de charges', () => {
     expect(await state.json()).toMatchObject({
       ticketsCreated: 2,
       ticketsRemaining: 0,
-      cardsCount: 2,
+      cardsCount: 1,
     });
 
     const chargesAfterSecond = await db
@@ -449,7 +477,7 @@ describe('P0.5 — tickets invités, quota et absence de charges', () => {
   it('gratte un ticket invité et range les cartes sans quête ni notification', async () => {
     const guest = await signInGuest();
     const ticket = await createGuestTicket(guest);
-    expect(await countUserCards(guest.userId)).toBe(1);
+    expect(await countUserCards(guest.userId)).toBe(0);
 
     let held = ticket;
     let cardAdded = false;
@@ -479,7 +507,8 @@ describe('P0.5 — tickets invités, quota et absence de charges', () => {
     }
 
     expect(cardAdded).toBe(true);
-    expect(await countUserCards(guest.userId)).toBeGreaterThan(1);
+    const ownedCards = await countUserCards(guest.userId);
+    expect(ownedCards).toBeGreaterThan(0);
 
     const quests = await db
       .selectFrom('user_daily_quests')
@@ -503,8 +532,8 @@ describe('P0.5 — tickets invités, quota et absence de charges', () => {
     const cards = await authFetch('/api/v1/cards', {}, guest.cookie);
     expect(cards.status).toBe(200);
     const body = (await cards.json()) as { items: unknown[]; total: number };
-    expect(body.total).toBeGreaterThan(1);
-    expect(body.items.length).toBeGreaterThan(1);
+    expect(body.total).toBe(ownedCards);
+    expect(body.items.length).toBe(ownedCards);
   });
 
   it('expire un ticket invité dépassé et refuse son grattage', async () => {
@@ -610,19 +639,9 @@ describe('P0.5 — réclamation des cartes', () => {
     const ticket = await createGuestTicket(guest);
     const claimCookie = await guestClaimCookie(guest);
 
-    // Un second grattage pour avoir au moins deux cartes.
-    const hidden = ticket.cells.find((cell) => !cell.revealed);
-    if (hidden) {
-      await authFetch(
-        `/api/v1/tickets/${ticket.id}/scratch`,
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ cellIndex: hidden.index }),
-        },
-        guest.cookie,
-      );
-    }
+    // Le premier ticket invité ne pré-révèle aucune case : on gratte jusqu'à
+    // obtenir au moins deux cartes.
+    await scratchUntilCards(guest, ticket, 2);
     const before = await db
       .selectFrom('user_cards')
       .select('id')
@@ -707,7 +726,8 @@ describe('P0.5 — réclamation des cartes', () => {
 
   it('reste idempotent et refuse sans cookie, expiré, invité ou déjà réclamé', async () => {
     const guest = await signInGuest();
-    await createGuestTicket(guest);
+    const ticket = await createGuestTicket(guest);
+    await scratchUntilCards(guest, ticket, 1);
     const claimCookie = await guestClaimCookie(guest);
     const before = await countUserCards(guest.userId);
 
@@ -776,7 +796,8 @@ describe('P0.5 — réclamation des cartes', () => {
 
   it('est idempotent sous deux réclamations concurrentes', async () => {
     const guest = await signInGuest();
-    await createGuestTicket(guest);
+    const ticket = await createGuestTicket(guest);
+    await scratchUntilCards(guest, ticket, 1);
     const claimCookie = await guestClaimCookie(guest);
     const before = await countUserCards(guest.userId);
     const target = await signUp('race');

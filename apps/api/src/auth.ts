@@ -60,7 +60,7 @@ if (env.NODE_ENV === 'production' && env.TRUSTED_PROXIES.trim() === '') {
   );
 }
 
-// Le pseudo est l'identité publique (`.docs/01-architecture.md` §2.9) : il sert
+// Le pseudo est l'identité publique : il sert
 // d'URL dans `/players/:id`, donc il est validé en forme et unique sans tenir
 // compte de la casse. La forme est décidée une seule fois, par
 // `packages/shared/src/pseudo.ts` ; l'unicité reste ici parce que Better Auth

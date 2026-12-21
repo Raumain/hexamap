@@ -1,5 +1,5 @@
 /**
- * La « Chronique du lieu » — le contrat §4.16 de `.docs/02-database.md`.
+ * La « Chronique du lieu ».
  *
  * Le résumé vient d'un article Wikipédia FR (CC BY-SA 4.0, attribution et lien
  * obligatoires) ; les repères chiffrés viennent de Wikidata (CC0). Ce module ne

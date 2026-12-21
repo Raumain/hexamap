@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P1.2 — Cercles de cartographes (`.docs/02-database.md` §4.24).
+ * P1.2 — Cercles de cartographes.
  *
  * Trois tables : un cercle, ses membres (un seul cercle par joueur via
  * `circle_members.user_id unique`) et les réclamations hebdomadaires uniques

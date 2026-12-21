@@ -85,9 +85,9 @@ COPY --from=build --chown=bun:bun /app/apps/api/assets ./assets
 COPY --from=build --chown=bun:bun /app/apps/web/dist ./public
 COPY --chown=bun:bun scripts/prod-entrypoint.sh ./prod-entrypoint.sh
 
-# Volumes : `blasons` en lecture seule côté API, `importstatus` en lecture.
-RUN mkdir -p /data/blasons /data/import-status \
-  && chown -R bun:bun /app /data/blasons /data/import-status \
+# Volume `blasons` en lecture seule côté API.
+RUN mkdir -p /data/blasons \
+  && chown -R bun:bun /app /data/blasons \
   && chmod +x /app/prod-entrypoint.sh
 
 USER bun

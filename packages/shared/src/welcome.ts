@@ -1,5 +1,5 @@
 /**
- * Le carnet de bienvenue (`.docs/02-database.md` §4.18).
+ * Le carnet de bienvenue.
  *
  * Réclamation explicite et idempotente : une seule fois par compte, derrière
  * l'interrupteur `WELCOME_GIFT_ENABLED`. Les montants vivent en `game_config`.

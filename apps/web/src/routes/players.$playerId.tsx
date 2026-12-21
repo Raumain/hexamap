@@ -298,7 +298,7 @@ function MedalsSheet({ player }: { player: PlayerProfile }) {
 }
 
 /**
- * Les badges sont publics par contrat (`.docs/02-database.md` §4.13) : la salle
+ * Les badges sont publics par contrat : la salle
  * les nomme, et n'ajoute jamais une adresse, un solde ou un état de verrou.
  */
 function BadgesSheet({ player }: { player: PlayerProfile }) {

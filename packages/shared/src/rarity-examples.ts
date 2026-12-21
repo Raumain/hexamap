@@ -1,7 +1,7 @@
 import type { Rarity } from './rarity';
 
 /**
- * Exemples normatifs de `.docs/01-architecture.md` §2.4, figés pour la salle
+ * Exemples normatifs, figés pour la salle
  * « Les Raretés ». `packages/spec/src/rarity-examples.spec.ts` assert que
  * chaque score reste celui de `communeScore` / `rueScore` : le jour où une
  * formule change, la page ne peut pas continuer à annoncer l'ancienne.

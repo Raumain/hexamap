@@ -55,7 +55,7 @@ export function playerProfileQueryOptions(playerId: string) {
 }
 
 // Une vitrine privée, un compte bloqué et un compte inconnu partagent le même
-// 404 : un 403 confirmerait l'existence du compte (`.docs/01-architecture.md` §2.9).
+// 404 : un 403 confirmerait l'existence du compte.
 export function playerProfileErrorMessage(error: unknown): string {
   if (error instanceof PlayerProfileApiError && error.code === 'PLAYER_NOT_FOUND') {
     return "Cette vitrine n'est pas publique.";

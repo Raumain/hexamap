@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P0.4 — souhaits et alertes marché (`.docs/02-database.md` §4.19).
+ * P0.4 — souhaits et alertes marché.
  *
  * Une ligne par joueur et par référence, index sur la référence pour joindre
  * les annonces créées. Le plafond et l'interrupteur vivent dans `game_config`.

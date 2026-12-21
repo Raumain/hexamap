@@ -19,7 +19,6 @@ import { Route as CollectionRouteImport } from './routes/collection'
 import { Route as CompteRouteImport } from './routes/compte'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as DecouverteRouteImport } from './routes/decouverte'
-import { Route as DefisRouteImport } from './routes/defis'
 import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as GuichetRouteImport } from './routes/guichet'
 import { Route as HomeRouteImport } from './routes/home'
@@ -42,6 +41,7 @@ import { Route as ArchivesPalmaresRouteImport } from './routes/archives.palmares
 import { Route as BoutiqueIndexRouteImport } from './routes/boutique.index'
 import { Route as BoutiqueSuccesRouteImport } from './routes/boutique.succes'
 import { Route as CardCardIdRouteImport } from './routes/card.$cardId'
+import { Route as CommunesCodeRouteImport } from './routes/communes_.$code'
 import { Route as DepartementsCodeRouteImport } from './routes/departements_.$code'
 import { Route as DictionnaireIndexRouteImport } from './routes/dictionnaire.index'
 import { Route as MarketIndexRouteImport } from './routes/market.index'
@@ -101,11 +101,6 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
 const DecouverteRoute = DecouverteRouteImport.update({
   id: '/decouverte',
   path: '/decouverte',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DefisRoute = DefisRouteImport.update({
-  id: '/defis',
-  path: '/defis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FriendsRoute = FriendsRouteImport.update({
@@ -218,6 +213,11 @@ const CardCardIdRoute = CardCardIdRouteImport.update({
   path: '/card/$cardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CommunesCodeRoute = CommunesCodeRouteImport.update({
+  id: '/communes_/$code',
+  path: '/communes/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DepartementsCodeRoute = DepartementsCodeRouteImport.update({
   id: '/departements_/$code',
   path: '/departements/$code',
@@ -281,7 +281,6 @@ export interface FileRoutesByFullPath {
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
-  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
@@ -303,6 +302,7 @@ export interface FileRoutesByFullPath {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/communes/$code': typeof CommunesCodeRoute
   '/departements/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
@@ -326,7 +326,6 @@ export interface FileRoutesByTo {
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
-  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
@@ -348,6 +347,7 @@ export interface FileRoutesByTo {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/communes/$code': typeof CommunesCodeRoute
   '/departements/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
@@ -372,7 +372,6 @@ export interface FileRoutesById {
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
-  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
@@ -394,6 +393,7 @@ export interface FileRoutesById {
   '/archives/palmares': typeof ArchivesPalmaresRoute
   '/boutique/succes': typeof BoutiqueSuccesRoute
   '/card/$cardId': typeof CardCardIdRoute
+  '/communes_/$code': typeof CommunesCodeRoute
   '/departements_/$code': typeof DepartementsCodeRoute
   '/market/mine': typeof MarketMineRoute
   '/players/$playerId': typeof PlayersPlayerIdRoute
@@ -419,7 +419,6 @@ export interface FileRouteTypes {
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
-    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
@@ -441,6 +440,7 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/communes/$code'
     | '/departements/$code'
     | '/market/mine'
     | '/players/$playerId'
@@ -464,7 +464,6 @@ export interface FileRouteTypes {
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
-    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
@@ -486,6 +485,7 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/communes/$code'
     | '/departements/$code'
     | '/market/mine'
     | '/players/$playerId'
@@ -509,7 +509,6 @@ export interface FileRouteTypes {
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
-    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
@@ -531,6 +530,7 @@ export interface FileRouteTypes {
     | '/archives/palmares'
     | '/boutique/succes'
     | '/card/$cardId'
+    | '/communes_/$code'
     | '/departements_/$code'
     | '/market/mine'
     | '/players/$playerId'
@@ -555,7 +555,6 @@ export interface RootRouteChildren {
   CompteRoute: typeof CompteRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   DecouverteRoute: typeof DecouverteRoute
-  DefisRoute: typeof DefisRoute
   FriendsRoute: typeof FriendsRoute
   GuichetRoute: typeof GuichetRoute
   HomeRoute: typeof HomeRoute
@@ -577,6 +576,7 @@ export interface RootRouteChildren {
   ArchivesPalmaresRoute: typeof ArchivesPalmaresRoute
   BoutiqueSuccesRoute: typeof BoutiqueSuccesRoute
   CardCardIdRoute: typeof CardCardIdRoute
+  CommunesCodeRoute: typeof CommunesCodeRoute
   DepartementsCodeRoute: typeof DepartementsCodeRoute
   MarketMineRoute: typeof MarketMineRoute
   PlayersPlayerIdRoute: typeof PlayersPlayerIdRoute
@@ -660,13 +660,6 @@ declare module '@tanstack/react-router' {
       path: '/decouverte'
       fullPath: '/decouverte'
       preLoaderRoute: typeof DecouverteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/defis': {
-      id: '/defis'
-      path: '/defis'
-      fullPath: '/defis'
-      preLoaderRoute: typeof DefisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/friends': {
@@ -823,6 +816,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CardCardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/communes_/$code': {
+      id: '/communes_/$code'
+      path: '/communes/$code'
+      fullPath: '/communes/$code'
+      preLoaderRoute: typeof CommunesCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/departements_/$code': {
       id: '/departements_/$code'
       path: '/departements/$code'
@@ -907,7 +907,6 @@ const rootRouteChildren: RootRouteChildren = {
   CompteRoute: CompteRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   DecouverteRoute: DecouverteRoute,
-  DefisRoute: DefisRoute,
   FriendsRoute: FriendsRoute,
   GuichetRoute: GuichetRoute,
   HomeRoute: HomeRoute,
@@ -929,6 +928,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArchivesPalmaresRoute: ArchivesPalmaresRoute,
   BoutiqueSuccesRoute: BoutiqueSuccesRoute,
   CardCardIdRoute: CardCardIdRoute,
+  CommunesCodeRoute: CommunesCodeRoute,
   DepartementsCodeRoute: DepartementsCodeRoute,
   MarketMineRoute: MarketMineRoute,
   PlayersPlayerIdRoute: PlayersPlayerIdRoute,

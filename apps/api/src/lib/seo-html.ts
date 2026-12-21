@@ -69,6 +69,7 @@ export interface SeoHeadOptions {
 }
 
 const GEO_DETAIL_PATH = /^\/(?:regions|departements)\/[^/]+$/;
+const COMMUNE_DETAIL_PATH = /^\/communes\/[^/]+$/;
 
 /** Les éléments du fil d'Ariane d'une archive datée, ou `null` si non indexable. */
 function archiveDetailBreadcrumb(
@@ -105,6 +106,22 @@ function geoDetailBreadcrumb(
   return [home, { name: 'Régions', url: `${origin}/regions` }, current];
 }
 
+/** Les étapes après l'accueil pour une fiche commune (régions → région → département → commune). */
+function communeDetailBreadcrumb(
+  pathname: string,
+  origin: string,
+  page: SeoPageMeta | null,
+): { name: string; url: string }[] | null {
+  if (page === null || page.indexable !== true) return null;
+  return [
+    ...(page.breadcrumbTrail ?? []).map((step) => ({
+      name: step.name,
+      url: `${origin}${step.path}`,
+    })),
+    { name: page.breadcrumb ?? page.title, url: `${origin}${pathname}` },
+  ];
+}
+
 /** Le fil d'Ariane d'un chemin, ou `null` s'il n'en a pas (ou page non indexable). */
 function breadcrumbFor(
   pathname: string,
@@ -123,6 +140,10 @@ function breadcrumbFor(
     const geoItems = geoDetailBreadcrumb(pathname, origin, page);
     if (geoItems === null) return null;
     items = geoItems;
+  } else if (COMMUNE_DETAIL_PATH.test(pathname)) {
+    const communeItems = communeDetailBreadcrumb(pathname, origin, page);
+    if (communeItems === null) return null;
+    items = [home, ...communeItems];
   } else if (pathname === PALMARES_ARCHIVES_PATH) {
     items = [home, archives];
   } else if (pathname.startsWith(`${PALMARES_ARCHIVES_PATH}/`)) {

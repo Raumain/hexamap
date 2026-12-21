@@ -1,4 +1,4 @@
-# Campagne « idées » — une ligne par idée de `.docs/09-idees.md`.
+# Campagne « idées » — une ligne par idée.
 # Colonnes : wave<TAB>phase<TAB>slug<TAB>branche<TAB>migration<TAB>statut
 #
 # Le lanceur lit SIX champs exactement : une septième colonne décalerait `statut`.

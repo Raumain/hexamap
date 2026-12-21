@@ -1,6 +1,6 @@
 /**
  * Métadonnées de page — le propriétaire unique des titres, descriptions,
- * canoniques et directives d'indexation (I-005, `.docs/09-idees.md`).
+ * canoniques et directives d'indexation.
  *
  * **Pourquoi pas `head()` de TanStack Router.** Le routeur ne monte aucun
  * `<HeadContent />` (`apps/web/src/main.tsx` ne rend que `RouterProvider`), donc
@@ -141,9 +141,13 @@ export function seoForPath(pathname: string, origin: string): SeoDescriptor | nu
     return null;
   }
 
-  // Une page géographique nomme sa région ou son département : seule la page
-  // chargée peut écrire ce titre, une fois la donnée là.
-  if (pathname.startsWith('/regions/') || pathname.startsWith('/departements/')) {
+  // Une page géographique nomme sa région, son département ou sa commune :
+  // seule la page chargée peut écrire ce titre, une fois la donnée là.
+  if (
+    pathname.startsWith('/regions/') ||
+    pathname.startsWith('/departements/') ||
+    pathname.startsWith('/communes/')
+  ) {
     return null;
   }
 

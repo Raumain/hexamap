@@ -1,7 +1,7 @@
 /**
  * Les deux boutons du cabinet, partagés par Le Cartel et La Vitrine.
  *
- * Le Cadastre, Le Comptoir et Mes Offres gardent leurs variantes locales : leurs
+ * Le Cadastre et Le Comptoir gardent leurs variantes locales : leurs
  * lignes de registre et de lot mesurent leur hauteur, et les aligner sur la cible
  * tactile de 44 px est un travail de mise en page qui n'appartient pas à cette
  * salle. Ce module existe pour qu'une salle neuve n'ajoute pas une cinquième

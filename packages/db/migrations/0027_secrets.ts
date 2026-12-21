@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Les succès secrets — le schéma du contrat §4.15 de `.docs/02-database.md`.
+ * Les succès secrets — le schéma.
  *
  * **L'idempotence vient de la clé, pas du grand-livre.** `user_secrets` est clé par
  * `(user_id, secret_key)` : la révélation d'un secret est un

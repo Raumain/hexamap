@@ -31,7 +31,7 @@
 #   BLASONS_VOLUME           défaut : hexamap_prod_blasons
 #   IMPORT_STATUS_VOLUME     défaut : hexamap_prod_importstatus
 #
-# Restauration : voir `.docs/05-deploiement.md` §3.
+# Restauration : pg_restore pour la base, tar pour les volumes sauvegardés.
 
 set -eu
 
@@ -76,7 +76,7 @@ Variables : COMPOSE_FILE, COMPOSE_PROJECT_NAME (repli de -p), BACKUP_DIR,
 BACKUP_RETENTION_DAYS, POSTGRES_USER, POSTGRES_DB, BLASONS_VOLUME,
 IMPORT_STATUS_VOLUME. Voir l'en-tête du script.
 
-Restauration : .docs/05-deploiement.md §3.
+Restauration : pg_restore pour la base, tar pour les volumes sauvegardés.
 EOF
 }
 

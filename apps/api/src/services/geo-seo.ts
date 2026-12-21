@@ -1,4 +1,13 @@
-import { departementOgImagePath, regionOgImagePath, type SeoPageMeta } from '@hexamap/shared';
+import {
+  COMMUNE_INSEE_CODE,
+  COMMUNE_PAGE_RARITIES,
+  communePageMeta,
+  departementOgImagePath,
+  isCommunePage,
+  type Rarity,
+  regionOgImagePath,
+  type SeoPageMeta,
+} from '@hexamap/shared';
 import { db } from '../db';
 
 /**
@@ -27,11 +36,28 @@ interface GeoIndex {
   departements: Map<string, GeoName>;
 }
 
+interface CommuneSeoInfo {
+  code: string;
+  nom: string;
+  population: number;
+  rarity: Rarity;
+  score: number;
+  departement: { code: string; nom: string };
+  region: { code: string; nom: string };
+}
+
+interface CommuneIndex {
+  at: number;
+  byCode: Map<string, CommuneSeoInfo>;
+}
+
 let index: GeoIndex | null = null;
+let communeIndex: CommuneIndex | null = null;
 
 /** Vide l'index géographique mémorisé (déploiement, specs qui sèment le référentiel). */
 export function resetGeoSeoCache(): void {
   index = null;
+  communeIndex = null;
 }
 
 async function loadIndex(): Promise<GeoIndex> {
@@ -70,6 +96,54 @@ async function loadIndex(): Promise<GeoIndex> {
   };
 
   return index;
+}
+
+/**
+ * L'index des seules communes dotées d'une fiche : l'échantillon est borné par
+ * `isCommunePage` (rareté `LEGENDAIRE` ou `MYTHIQUE` et code INSEE valide —
+ * mesuré en base de dev : 42 codes INSEE valides, 33 LÉGENDAIRE et 9 MYTHIQUE ;
+ * les 4 lignes de fixtures e2e à code non INSEE sont écartées) et mémorisé dix
+ * minutes. Une URL hors échantillon ne touche donc pas la base après le premier
+ * chargement.
+ */
+async function loadCommuneIndex(): Promise<CommuneIndex> {
+  if (communeIndex !== null && Date.now() - communeIndex.at < CACHE_TTL_MS) return communeIndex;
+
+  const rows = await db
+    .selectFrom('ref_communes as c')
+    .innerJoin('ref_departements as d', 'd.code', 'c.code_departement')
+    .innerJoin('ref_regions as r', 'r.code', 'c.code_region')
+    .select([
+      'c.code_insee',
+      'c.nom',
+      'c.population',
+      'c.rarete',
+      'c.score_base',
+      'd.code as departement_code',
+      'd.nom as departement_nom',
+      'r.code as region_code',
+      'r.nom as region_nom',
+    ])
+    .where('c.rarete', 'in', [...COMMUNE_PAGE_RARITIES])
+    .orderBy('c.code_insee', 'asc')
+    .execute();
+
+  const byCode = new Map<string, CommuneSeoInfo>();
+  for (const row of rows) {
+    if (!isCommunePage(row.code_insee, row.rarete)) continue;
+    byCode.set(row.code_insee, {
+      code: row.code_insee,
+      nom: row.nom,
+      population: row.population,
+      rarity: row.rarete,
+      score: row.score_base,
+      departement: { code: row.departement_code, nom: row.departement_nom },
+      region: { code: row.region_code, nom: row.region_nom },
+    });
+  }
+
+  communeIndex = { at: Date.now(), byCode };
+  return communeIndex;
 }
 
 function regionPage(code: string, name: GeoName): SeoPageMeta {
@@ -114,11 +188,38 @@ function decodeSegment(segment: string): string | null {
 }
 
 /**
+ * Résout `/communes/:code` dans l'échantillon indexé : une commune hors
+ * échantillon ou mal formée renvoie `not-found` (404 strict), une panne de base
+ * `unavailable`.
+ */
+async function resolveCommuneSeoPage(pathname: string): Promise<GeoSeoResolution> {
+  const match = /^\/communes\/([^/]+)$/.exec(pathname);
+  const code = match === null ? null : decodeSegment(match[1] ?? '');
+  if (code === null || !COMMUNE_INSEE_CODE.test(code)) return { kind: 'not-found' };
+
+  try {
+    const current = await loadCommuneIndex();
+    const info = current.byCode.get(code);
+    if (info === undefined) return { kind: 'not-found' };
+    return { kind: 'found', page: communePageMeta(info) };
+  } catch (error) {
+    console.warn('[seo] index des communes indisponible', error);
+    return { kind: 'unavailable' };
+  }
+}
+
+/**
  * Résout une page géographique en distinguant une URL invalide ou absente
  * (`not-found`, à servir en 404) d'une panne de base (`unavailable`, qui laisse
  * la page en `noindex` sans la faire disparaître).
  */
 export async function resolveGeoSeoPage(pathname: string): Promise<GeoSeoResolution> {
+  // `/communes`, `/communes/` et toute forme surnuméraire sont des URL
+  // inconnues : 404 strict, jamais une page vide indexable.
+  if (pathname === '/communes' || pathname.startsWith('/communes/')) {
+    return resolveCommuneSeoPage(pathname);
+  }
+
   const region = /^\/regions\/([^/]+)$/.exec(pathname);
   const departement = /^\/departements\/([^/]+)$/.exec(pathname);
 

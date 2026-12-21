@@ -9,7 +9,7 @@ import {
   TicketDrawBatch,
 } from '@hexamap/api/services/draw';
 import { createRng, RNG_VERSION } from '@hexamap/api/services/rng';
-import { generateTicket, type TicketCell } from '@hexamap/api/services/ticket';
+import { generateTicket, insertUserCard, type TicketCell } from '@hexamap/api/services/ticket';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CATEGORY,
@@ -296,8 +296,8 @@ async function findBlasonCell(
     const cell = grid[index];
     const cellCard = cell?.card;
     if (cellCard === undefined) continue;
-    // Une case RENOVATION porte aussi une carte dans la grille, mais la gratter
-    // ne rend aucune carte : seule une case porteuse de carte révèle un blason.
+    // La case RENOVATION n'offre aucune carte (une grille antérieure peut en
+    // porter une résiduelle) : seule une case porteuse de carte révèle un blason.
     if (cell?.kind !== 'CARD' && cell?.kind !== 'TREASURE' && cell?.kind !== 'TWIN') continue;
     if (!BLASON_CATEGORIES.includes(cellCard.category)) continue;
     if (ticket.cells.some((c) => c.index === index && c.revealed)) continue;
@@ -604,7 +604,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(await status('/api/v1/ref/regions')).toBe(401);
   });
 
-  it('A3 — le premier ticket d’un compte enregistré pré-révèle une carte de chaque catégorie', async () => {
+  it('A3 — le premier ticket d’un compte enregistré reste au régime normal : une case pré-révélée, sans kit', async () => {
     const { cookie, userId } = await signUp();
     const ticket = await createTicket(cookie);
 
@@ -614,39 +614,52 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(ticket.treasureFound).toBe(false);
 
     const revealed = ticket.cells.filter((c) => c.revealed);
-    expect(revealed.length).toBe(4);
-    for (const cell of revealed) {
-      expect(cell.kind).toBe('CARD');
-      expect(cell.card).not.toBeNull();
-      expect(cell.distance).not.toBeNull();
-    }
-    expect(revealed.map((cell) => cell.card?.category).sort()).toEqual([...CATEGORY].sort());
+    expect(revealed.length).toBe(1);
+    expect(revealed[0]?.kind).toBe('CARD');
+    expect(revealed[0]?.card).not.toBeNull();
+    expect(revealed[0]?.distance).not.toBeNull();
+    expect(['COMMUNE', 'RUE']).toContain(revealed[0]?.card?.category ?? '');
 
     const owned = await db
       .selectFrom('user_cards')
       .select('category')
       .where('user_id', '=', userId)
       .execute();
-    expect(owned).toHaveLength(4);
-    expect(owned.map((row) => row.category).sort()).toEqual([...CATEGORY].sort());
+    expect(owned).toHaveLength(1);
+    expect(['COMMUNE', 'RUE']).toContain(owned[0]?.category ?? '');
+
+    const row = await db
+      .selectFrom('tickets')
+      .select('grid')
+      .where('id', '=', ticket.id)
+      .executeTakeFirstOrThrow();
+    const grid = parseGrid(row.grid);
+    const cards = grid.flatMap((cell) =>
+      cell.kind === 'CARD' && cell.card ? [cell.card.category] : [],
+    );
+    expect(cards).toHaveLength(10);
+    expect(cards.every((category) => category === 'COMMUNE' || category === 'RUE')).toBe(true);
   });
 
-  it('A3 — le premier ticket permet de composer et enregistrer un tableau', async () => {
+  it('A3 — un compte disposant des quatre catégories peut composer et enregistrer un tableau', async () => {
     const { cookie, userId } = await signUp();
-    await createTicket(cookie);
-
-    const cards = await db
-      .selectFrom('user_cards')
-      .select(['id', 'category'])
-      .where('user_id', '=', userId)
-      .execute();
-    const byCategory = new Map(cards.map((card) => [card.category, card.id]));
+    const cards = [
+      { category: 'REGION' as const, ref_code: seeded.regionCodes[0] ?? '' },
+      { category: 'DEPARTEMENT' as const, ref_code: seeded.deptCodes[0] ?? '' },
+      { category: 'COMMUNE' as const, ref_code: seeded.communeCodes[0] ?? '' },
+      { category: 'RUE' as const, ref_code: seeded.odonymeIds[0] ?? '' },
+    ];
+    const byCategory = new Map<string, string>();
+    for (const card of cards) {
+      const id = await insertUserCard(db, userId, { ...card, rarity: 'COMMUNE' }, 100, 'BASE');
+      byCategory.set(card.category, id);
+    }
     const regionCardId = byCategory.get('REGION');
     const departementCardId = byCategory.get('DEPARTEMENT');
     const communeCardId = byCategory.get('COMMUNE');
     const rueCardId = byCategory.get('RUE');
     if (!regionCardId || !departementCardId || !communeCardId || !rueCardId) {
-      throw new Error('le kit du premier ticket doit fournir les quatre catégories');
+      throw new Error('les quatre catégories doivent être présentes');
     }
 
     const res = await authFetch(
@@ -655,7 +668,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          name: 'Tableau du kit',
+          name: 'Tableau des quatre catégories',
           regionCardId,
           departementCardId,
           communeCardId,
@@ -687,14 +700,14 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
       .select(db.fn.countAll().as('total'))
       .where('user_id', '=', userId)
       .executeTakeFirstOrThrow();
-    expect(Number(cardCount.total)).toBe(5);
+    expect(Number(cardCount.total)).toBe(2);
   });
 
-  it('A3 — le premier grattage d’un premier ticket à kit compte une seule fois pour SCRATCH_TICKETS', async () => {
+  it('A3 — le premier grattage d’un ticket compte une seule fois pour SCRATCH_TICKETS', async () => {
     const { cookie, userId } = await signUp();
     const ticket = await createTicket(cookie);
     const revealed = ticket.cells.filter((c) => c.revealed);
-    expect(revealed).toHaveLength(4);
+    expect(revealed).toHaveLength(1);
 
     const firstHidden = ticket.cells.find((c) => !c.revealed);
     if (!firstHidden) throw new Error('case voilée attendue');
@@ -756,7 +769,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
         expect(cell.distance).toBeNull();
       }
     }
-    expect(revealedCount).toBe(4);
+    expect(revealedCount).toBe(1);
   });
 
   it('GDD §2.6 — grid et treasure_index existent côté serveur (masquage, pas absence)', async () => {
@@ -880,9 +893,11 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
       .select('grid')
       .where('id', '=', ticket.id)
       .executeTakeFirstOrThrow();
-    const grid = row.grid as Array<{ kind: string }>;
+    const grid = row.grid as Array<{ kind: string; card?: unknown }>;
     const renovationIndex = grid.findIndex((cell) => cell.kind === 'RENOVATION');
     expect(renovationIndex).toBeGreaterThanOrEqual(0);
+    // La grille neuve ne tire plus de carte pour cette case.
+    expect(grid[renovationIndex]?.card).toBeUndefined();
 
     const cardsBefore = await db
       .selectFrom('user_cards')
@@ -920,8 +935,8 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
 
   it('GDD §2.6 — une case BELVEDERE ne porte aucune carte et ne crédite que le voisin révélé', async () => {
     const { cookie, userId } = await signUp();
-    // Le kit du premier ticket pré-révèle quatre cases, qui peuvent couvrir tous
-    // les voisins d'un Belvédère au coin : on éprouve le cas sur un ticket normal.
+    // Une case pré-révélée peut couvrir le seul voisin d'un Belvédère au coin :
+    // on éprouve le cas sur un ticket ultérieur.
     const first = await createTicket(cookie);
     await db
       .updateTable('tickets')

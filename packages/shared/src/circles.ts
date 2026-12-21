@@ -1,6 +1,5 @@
 /**
- * Les Cercles de cartographes — règles pures
- * (`.docs/02-database.md` §4.24).
+ * Les Cercles de cartographes — règles pures.
  *
  * Limites, alphabet de code d'invitation, validations de nom et d'emblème,
  * début de semaine Europe/Paris et formes de réponse. Aucune dépendance à la
@@ -8,6 +7,16 @@
  * fonctions.
  */
 import { parisDayKey } from './quests';
+
+/**
+ * Interrupteur de visibilité des Cercles (E43).
+ *
+ * Désactivé par défaut : la route `/cercles`, l'entrée de navigation, la carte
+ * de règles, les notes de version et les tables SEO/clientes sont masquées. La
+ * fonctionnalité reste intacte côté API, services, tables, migration et écran :
+ * repasser cette constante à `true` suffit à la rouvrir.
+ */
+export const CIRCLES_ENABLED: boolean = false;
 
 export const CIRCLE_MAX_MEMBERS = 10;
 
@@ -26,7 +35,7 @@ export interface CircleTierDefinition {
 }
 
 /**
- * Trois paliers hebdomadaires collectifs (`.docs/01-architecture.md` §2.13).
+ * Trois paliers hebdomadaires collectifs.
  * Les cartes différentes comptent une seule fois par `(category, ref_code)` ;
  * les raretés comptent chaque exemplaire acquis dans la semaine. Les monuments
  * sont exclus des deux comptages.
