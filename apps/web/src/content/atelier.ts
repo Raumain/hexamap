@@ -1,44 +1,13 @@
 import {
-  CRAFT_BONUS_RATIO,
   CRAFT_THRESHOLD,
-  EDITION_SCORE,
   MELT_DAILY_CAP_DEFAULT,
   MELT_SIZE,
-  nextCraftRarity,
-  RARITY,
   RARITY_LABELS,
   type Rarity,
 } from '@hexamap/shared';
 import { SESSION } from './session';
 
 const numberFormatter = new Intl.NumberFormat('fr-FR');
-const percentFormatter = new Intl.NumberFormat('fr-FR', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-});
-
-const FIRST_RARITY: Rarity = RARITY[0];
-
-/** La chaîne des paliers de `COMMUNE` jusqu'à ce que `CRAFT_TRANSITIONS` s'arrête. */
-const CRAFT_CHAIN: readonly Rarity[] = (() => {
-  const chain: Rarity[] = [FIRST_RARITY];
-  let next = nextCraftRarity(FIRST_RARITY);
-  while (next !== null) {
-    chain.push(next);
-    next = nextCraftRarity(next);
-  }
-  return chain;
-})();
-
-function lastOf(rarities: readonly Rarity[]): Rarity {
-  return rarities[rarities.length - 1] ?? FIRST_RARITY;
-}
-
-/** Le dernier palier produit par une fusion. */
-const CRAFT_CEILING: Rarity = lastOf(CRAFT_CHAIN);
-
-/** Le palier que la fusion ne produit jamais. */
-const CRAFT_PROTECTED: Rarity = lastOf(RARITY);
 
 export const ATELIER = {
   eyebrow: "SALLE X · L'ATELIER",
@@ -50,17 +19,6 @@ export const ATELIER = {
   retry: 'Réessayer',
   groupsTitle: 'Vos grappes',
   previewLabel: 'Carte produite',
-} as const;
-
-export const ATELIER_RULE = {
-  title: 'La règle',
-  threshold: `${CRAFT_THRESHOLD} exemplaires identiques — même catégorie, même référence, même rareté — donnent une édition supérieure. Chaque fusion en consomme exactement ${CRAFT_THRESHOLD}.`,
-  ladder: CRAFT_CHAIN.map(
-    (rarity) => `${RARITY_LABELS[rarity]} ${numberFormatter.format(EDITION_SCORE[rarity])}`,
-  ).join(' → '),
-  bonus: `La carte produite vaut le barème de son palier plus ${percentFormatter.format(CRAFT_BONUS_RATIO)} de la moyenne des scores détruits.`,
-  ceiling: `${RARITY_LABELS[CRAFT_CEILING]} est le plafond : ${RARITY_LABELS[CRAFT_PROTECTED]} n’est jamais produit.`,
-  free: 'Seules les copies libres sont fusionnées : une carte en vente ou engagée dans un troc est écartée.',
 } as const;
 
 export type CraftStatus = 'READY' | 'NEAR' | 'BLOCKED';

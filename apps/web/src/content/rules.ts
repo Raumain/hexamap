@@ -7,10 +7,16 @@ import {
   CIRCLE_MAX_MEMBERS,
   CIRCLE_WEEKLY_TIERS,
   CIRCLES_ENABLED,
+  CRAFT_BONUS_RATIO,
   CRAFT_THRESHOLD,
+  EDITION_SCORE,
   MELT_DAILY_CAP_DEFAULT,
   MELT_SIZE,
   MONUMENTS_DRAW_FRAGMENTS_DEFAULT,
+  nextCraftRarity,
+  RARITY,
+  RARITY_LABELS,
+  type Rarity,
   STREAK_MILESTONE_DAY,
   WISHLIST_DEFAULT_MAX,
 } from '@hexamap/shared';
@@ -53,6 +59,23 @@ interface RulesHomeCard {
 }
 
 const ANTI_SNIPE_MINUTES = AUCTION_DEFAULT_ANTISNIPE_SECONDS / 60;
+
+const numberFormatter = new Intl.NumberFormat('fr-FR');
+const percentFormatter = new Intl.NumberFormat('fr-FR', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
+
+/** Le barème de fusion, de `COMMUNE` jusqu'au palier que la fusion produit. */
+const CRAFT_LADDER = (() => {
+  const parts: string[] = [];
+  let rarity: Rarity | null = RARITY[0];
+  while (rarity !== null) {
+    parts.push(`${RARITY_LABELS[rarity]} ${numberFormatter.format(EDITION_SCORE[rarity])}`);
+    rarity = nextCraftRarity(rarity);
+  }
+  return parts.join(' → ');
+})();
 
 const CIRCLE_TIER_POINTS = CIRCLE_WEEKLY_TIERS.map((tier) => {
   const rarityParts: string[] = [];
@@ -218,6 +241,8 @@ export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
   atelier: {
     points: [
       `Fusion : ${CRAFT_THRESHOLD} exemplaires identiques (même catégorie, même référence, même rareté) donnent une carte du palier supérieur, jusqu’à Légendaire au plus ; Mythique n’est jamais produit.`,
+      `La carte produite vaut le barème de son palier (${CRAFT_LADDER}) plus ${percentFormatter.format(CRAFT_BONUS_RATIO)} de la moyenne des scores détruits.`,
+      `Seules les copies libres sont fusionnées : une carte en vente ou engagée dans un troc est écartée.`,
       `Fonte des doublons : ${MELT_SIZE} cartes en double d’une même rareté donnent une charge bonus, dans la limite de ${MELT_DAILY_CAP_DEFAULT} fontes par jour. Votre premier exemplaire de chaque carte est toujours gardé.`,
       `Pour la fonte, les cartes verrouillées, en vente, en troc, aux enchères, posées dans un tableau ou monuments ne sont pas utilisées ; l’opération est définitive. Pour la fusion, une copie posée dans un tableau reste libre : elle est consommée et son emplacement est élevé.`,
       `Un refus de fusion indique son motif chiffré : exemplaires libres manquants, copies en vente ou en troc, palier au plafond ou monument non fusionnable.`,

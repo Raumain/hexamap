@@ -11,7 +11,6 @@ import {
   ATELIER_ACTIONS,
   ATELIER_EMPTY,
   ATELIER_MELT,
-  ATELIER_RULE,
   blockedReasonLabel,
   CRAFT_HOLD_KEYS,
   CRAFT_HOLDS,
@@ -104,27 +103,6 @@ function AtelierPage() {
   );
 }
 
-function RulePanel() {
-  return (
-    <section
-      aria-labelledby="atelier-rule"
-      className="rounded-sheet border border-veil bg-cabinet-raised p-5"
-    >
-      <h2 id="atelier-rule" className="font-display text-lg tracking-tight text-vellum">
-        {ATELIER_RULE.title}
-      </h2>
-      <div className="brass-rule mt-3 w-16" />
-      <p className="mt-3 text-[15px] leading-relaxed text-vellum/75">{ATELIER_RULE.threshold}</p>
-      <p className="mt-2 font-mono text-[11px] tabular-nums leading-relaxed text-brass">
-        {ATELIER_RULE.ladder}
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-vellum/70">{ATELIER_RULE.bonus}</p>
-      <p className="mt-2 text-sm leading-relaxed text-vellum/70">{ATELIER_RULE.ceiling}</p>
-      <p className="mt-2 text-sm leading-relaxed text-vellum/60">{ATELIER_RULE.free}</p>
-    </section>
-  );
-}
-
 function AtelierBody() {
   const queryClient = useQueryClient();
   const atelierQuery = useQuery(atelierQueryOptions);
@@ -175,7 +153,6 @@ function AtelierBody() {
 
   return (
     <div className="space-y-8">
-      <RulePanel />
       <CraftNotice notice={notice} />
       <AtelierGroups
         groups={groups}

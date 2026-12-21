@@ -1114,8 +1114,10 @@ test("mobile — la salle de L'Atelier s'ouvre depuis la feuille", async ({ page
 
   await expect(page).toHaveURL(/\/atelier$/);
   await expect(page.getByRole('heading', { level: 1, name: /^L.Atelier$/ })).toBeVisible();
-  // La règle est rendue à toute largeur, et le titre de salle nomme la fonte.
-  await expect(page.getByRole('region', { name: 'La règle' })).toContainText(
+  // L'encadré de règle par défaut a disparu : le « ? » de l'en-tête ouvre les règles.
+  await expect(page.getByRole('region', { name: 'La règle' })).toHaveCount(0);
+  await page.getByRole('button', { name: "Règles : L'Atelier" }).click();
+  await expect(page.getByRole('region', { name: "Règles de la salle L'Atelier" })).toContainText(
     'exemplaires identiques',
   );
 

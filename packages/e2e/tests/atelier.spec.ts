@@ -315,7 +315,7 @@ test.describe("L'Atelier", () => {
     }
   });
 
-  test('une grappe incomplète dit ce qu’il manque, et la règle reste à l’écran', async ({
+  test('une grappe incomplète dit ce qu’il manque, et les règles restent accessibles', async ({
     page,
   }) => {
     const userId = await sessionUserId(page.context());
@@ -323,9 +323,10 @@ test.describe("L'Atelier", () => {
 
     await page.goto('/atelier', { waitUntil: 'domcontentloaded' });
 
-    // La règle est toujours rendue, même sans grappe fusible : elle est calculée
-    // depuis `CRAFT_TRANSITIONS`, donc elle ne peut pas mentir sur le seuil.
-    const rule = page.getByRole('region', { name: 'La règle' });
+    // Plus d'encadré de règle par défaut : le « ? » de l'en-tête ouvre les règles.
+    await expect(page.getByRole('region', { name: 'La règle' })).toHaveCount(0);
+    await page.getByRole('button', { name: "Règles : L'Atelier" }).click();
+    const rule = page.getByRole('region', { name: "Règles de la salle L'Atelier" });
     await expect(rule).toBeVisible();
     await expect(rule).toContainText('3 exemplaires identiques');
     await expect(rule).toContainText('moyenne des scores détruits');
@@ -356,7 +357,9 @@ test.describe("L'Atelier d'un compte sans doublon", () => {
     await page.goto('/atelier', { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByRole('heading', { level: 1, name: /^L.Atelier$/ })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'La règle' })).toContainText(
+    await expect(page.getByRole('region', { name: 'La règle' })).toHaveCount(0);
+    await page.getByRole('button', { name: "Règles : L'Atelier" }).click();
+    await expect(page.getByRole('region', { name: "Règles de la salle L'Atelier" })).toContainText(
       '3 exemplaires identiques',
     );
     await expect(page.getByText('Aucune grappe à fusionner.')).toBeVisible();
