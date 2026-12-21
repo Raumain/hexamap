@@ -129,7 +129,7 @@ const RULES_HOME_CARDS = [
     title: 'Les Quêtes',
     body: 'Des missions vous attendent chaque jour, avec un bonus quand toutes sont réclamées et une récompense pour la régularité.',
     points: [
-      `Les missions du jour : gratter des tickets, obtenir une légendaire, obtenir des épiques et fusionner des cartes à L’Atelier ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région.`,
+      `Les missions du jour : gratter des tickets, obtenir une légendaire et obtenir des épiques ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région. Fusionner des cartes à L’Atelier n’est proposée qu’à partir du 8e jour après votre inscription.`,
       `Chaque mission terminée rapporte des écus à réclamer.`,
       `Quand toutes les missions disponibles sont réclamées, vous recevez un bonus en écus et un fragment de patrimoine.`,
       `Revenez chaque jour : ${STREAK_MILESTONE_DAY} jours consécutifs d’activité rapportent une charge bonus.`,
@@ -203,7 +203,7 @@ export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
   },
   quetes: {
     points: [
-      `Chaque jour, des missions à accomplir : gratter des tickets, obtenir une légendaire, obtenir des épiques et fusionner des cartes à L’Atelier ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région.`,
+      `Chaque jour, des missions à accomplir : gratter des tickets, obtenir une légendaire et obtenir des épiques ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région. Fusionner des cartes à L’Atelier n’est proposée qu’à partir du 8e jour après votre inscription.`,
       `Chaque mission terminée rapporte des écus à réclamer. Toutes les missions disponibles réclamées donnent un bonus en écus et un fragment de patrimoine.`,
       `${STREAK_MILESTONE_DAY} jours consécutifs d’activité rapportent une charge bonus.`,
     ],

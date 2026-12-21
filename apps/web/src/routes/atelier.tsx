@@ -234,13 +234,22 @@ function CraftHoldLinks({ blocked }: CraftHoldLinksProps) {
 
   return (
     <ul className="flex flex-wrap gap-x-4">
-      {keys.map((key) => (
-        <li key={key}>
-          <Link to={CRAFT_HOLDS[key].to} className={linkClass}>
-            Voir {CRAFT_HOLDS[key].room}
-          </Link>
-        </li>
-      ))}
+      {keys.map((key) => {
+        const hold = CRAFT_HOLDS[key];
+        return (
+          <li key={key}>
+            {'search' in hold ? (
+              <Link to={hold.to} search={hold.search} className={linkClass}>
+                Voir {hold.room}
+              </Link>
+            ) : (
+              <Link to={hold.to} className={linkClass}>
+                Voir {hold.room}
+              </Link>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
