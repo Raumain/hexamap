@@ -1,6 +1,5 @@
 import { TABLEAU_SLOTS, tableauSignature, utcDay } from '@hexamap/shared';
 import { Kysely, sql } from 'kysely';
-import { runInSavepoint } from '../lib/savepoint';
 import { creditBonusCharges } from './charges';
 import { readPalmaresConfig } from './config';
 import type { Executor } from './draw';
@@ -194,7 +193,6 @@ async function settleWeekInside(
  */
 async function grantThemeFragments(
   exec: Executor,
-  label: string,
   entries: readonly WeekEntry[],
   rangeStart: Date,
   now: Date,
@@ -203,19 +201,14 @@ async function grantThemeFragments(
   if (topScore === undefined) return;
   const day = utcDay(rangeStart);
 
+  // Un échec de crédit doit annuler tout le règlement, insertion dans
+  // `palmares_settlements` comprise : l'ordonnanceur retentera la période au
+  // battement suivant, et l'idempotence par `(user_id, day, source)` évite tout
+  // double crédit. Pas de SAVEPOINT ni d'échec avalé ici, sinon le leader
+  // perdrait définitivement son fragment.
   for (const leader of entries) {
     if (leader.score !== topScore) continue;
-    try {
-      await runInSavepoint(exec, 'grant_patrimoine_theme', () =>
-        grantPatrimoineFragment(exec, leader.userId, 'THEME', now, day),
-      );
-    } catch (error) {
-      console.warn(
-        '[hexamap] fragment de patrimoine du Palmarès Thème non crédité',
-        { userId: leader.userId, label },
-        error,
-      );
-    }
+    await grantPatrimoineFragment(exec, leader.userId, 'THEME', now, day);
   }
 }
 
@@ -297,7 +290,7 @@ async function settleThemeInside(
   }
 
   if (qualifies) {
-    await grantThemeFragments(exec, label, collection.entries, collection.range.start, now);
+    await grantThemeFragments(exec, collection.entries, collection.range.start, now);
   }
 
   return { settled: true, kind: 'THEME', label, winners: winners.length };

@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import {
   initialRevealCount,
+  isInitialRevealSet,
   parseGrid,
+  pasDistance,
   persistTicket,
   prepareTicket,
 } from '@hexamap/api/services/ticket';
@@ -622,5 +624,94 @@ describe('A3 — kit de la découverte revérifié sous la transaction', () => {
     const { grid: secondGrid } = await storedTicket(persistedSecond.ticketId);
     expect(gridCardCategories(secondGrid)).toHaveLength(10);
     expect(initialRevealCount(secondGrid)).toBe(1);
+  });
+});
+
+describe('A3 — anciens tickets kit pré-révélés (comptes enregistrés)', () => {
+  const seed = 'c3300000000000000000000000000003';
+  const kitCategories = new Set<string>(['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE']);
+
+  function legacyKitIndices(grid: ReturnType<typeof parseGrid>): number[] {
+    const indices: number[] = [];
+    const seen = new Set<string>();
+    for (const [index, cell] of grid.entries()) {
+      if (
+        cell.kind === 'CARD' &&
+        kitCategories.has(cell.card.category) &&
+        !seen.has(cell.card.category)
+      ) {
+        seen.add(cell.card.category);
+        indices.push(index);
+      }
+    }
+    return indices;
+  }
+
+  it('crédite SCRATCH_TICKETS au premier grattage d’un ancien kit à 4 pré-révélations', async () => {
+    const { cookie, userId } = await signUp();
+    // Grille kit préparée pour un invité, puis persistée comme l'ancien premier
+    // ticket d'un compte enregistré (avant E38) avec ses 4 pré-révélations.
+    const donor = await signInGuest();
+    const kit = await prepareTicket(db, donor.userId, { seed });
+    expect(kit.isFirstDiscoveryTicket).toBe(true);
+    expect(initialRevealCount(kit.shuffled)).toBe(0);
+
+    const legacyIndices = legacyKitIndices(kit.shuffled);
+    expect(legacyIndices).toHaveLength(4);
+    const legacyReveals = legacyIndices.map((cellIndex) => {
+      const cell = kit.shuffled[cellIndex];
+      if (cell?.kind !== 'CARD') throw new Error('case kit attendue');
+      return {
+        cellIndex,
+        card: cell.card,
+        score: 100,
+        kind: 'BASE' as const,
+        distance: pasDistance(cellIndex, kit.treasureIndex),
+      };
+    });
+
+    const { ticketId } = await db.transaction().execute((trx) =>
+      persistTicket(trx, userId, {
+        ...kit,
+        reveals: legacyReveals,
+        isFirstDiscoveryTicket: false,
+        isGuest: false,
+      }),
+    );
+    expect(await countReveals(ticketId)).toBe(4);
+
+    const hiddenIndex = kit.shuffled.findIndex((_, index) => !legacyIndices.includes(index));
+    expect(hiddenIndex).toBeGreaterThanOrEqual(0);
+    const res = await scratchKitCell(cookie, ticketId, hiddenIndex);
+    expect(res.status).toBe(200);
+
+    const progress = await db
+      .selectFrom('user_daily_quests')
+      .select(['progress'])
+      .where('user_id', '=', userId)
+      .where('quest_key', '=', 'SCRATCH_TICKETS')
+      .executeTakeFirst();
+    expect(progress?.progress).toBe(1);
+  });
+
+  it('isInitialRevealSet distingue kit découverte, kit historique et régime normal', async () => {
+    const guest = await signInGuest();
+    const kit = await prepareTicket(db, guest.userId, { seed });
+    const legacyIndices = legacyKitIndices(kit.shuffled);
+    expect(isInitialRevealSet(kit.shuffled, new Set())).toBe(true);
+    expect(isInitialRevealSet(kit.shuffled, new Set(legacyIndices))).toBe(true);
+    expect(isInitialRevealSet(kit.shuffled, new Set(legacyIndices.slice(0, 1)))).toBe(false);
+
+    const { userId } = await signUp();
+    const normal = await prepareTicket(db, userId, { seed });
+    expect(initialRevealCount(normal.shuffled)).toBe(1);
+    const normalIndices = normal.reveals.map((reveal) => reveal.cellIndex);
+    expect(normalIndices).toHaveLength(1);
+    expect(isInitialRevealSet(normal.shuffled, new Set())).toBe(true);
+    expect(isInitialRevealSet(normal.shuffled, new Set(normalIndices))).toBe(true);
+    const extraIndex = normal.shuffled.findIndex((_, index) => !normalIndices.includes(index));
+    expect(isInitialRevealSet(normal.shuffled, new Set([...normalIndices, extraIndex]))).toBe(
+      false,
+    );
   });
 });

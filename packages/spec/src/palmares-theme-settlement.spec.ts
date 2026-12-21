@@ -10,6 +10,7 @@ import {
   isoWeekRange,
   tableauSignature,
 } from '@hexamap/shared';
+import { installFailOnInsertTrigger } from './helpers/sql-failure-trigger';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 const baseUrl = 'http://localhost:3000';
@@ -507,6 +508,77 @@ describe('Phase 3 — règlement THEME', () => {
       expect(await themeGrantsOf(leader.userId)).toHaveLength(1);
     }
     expect(await readFragments(runnerUp.userId)).toBe(0);
+  });
+
+  it('échec de crédit d’un fragment : le règlement est annulé puis retenté sans perte ni double crédit', async () => {
+    const label = '2096-W16';
+    settlementLabels.add(label);
+    await insertTheme(label);
+
+    const topScores: Scores = { region: 400, departement: 600, commune: 800, rue: 1000 };
+    const leaders = await Promise.all([
+      playerInWeek(label, topScores),
+      playerInWeek(label, topScores),
+      playerInWeek(label, topScores),
+    ]);
+    const weekDay = rangeOf(label).start.toISOString().slice(0, 10);
+    const barred = leaders[1];
+    if (!barred) throw new Error('leader attendu');
+
+    const cleanup = await installFailOnInsertTrigger(db, {
+      name: `palmares_theme_patrimoine_${prefix}`,
+      table: 'user_patrimoine_grants',
+      column: 'user_id',
+      value: barred.userId,
+    });
+    try {
+      let caught: unknown;
+      try {
+        await settleTheme(db, label);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(Error);
+
+      // Tout le règlement est annulé : aucun leader n'a de fragment, de solde
+      // ni de badge tant que la période n'est pas reprise en entier.
+      expect(await themeSettlements(label)).toHaveLength(0);
+      for (const leader of leaders) {
+        expect(await readFragments(leader.userId)).toBe(0);
+        expect(await themeGrantsOf(leader.userId)).toHaveLength(0);
+        expect(
+          (await ledgerOf(leader.userId)).filter((entry) => entry.reason.startsWith('PALMARES')),
+        ).toHaveLength(0);
+        expect(await badgesOf(leader.userId)).toHaveLength(0);
+        expect(await readCrown(leader.userId)).toBeNull();
+      }
+    } finally {
+      await cleanup();
+    }
+
+    const retry = await settleTheme(db, label);
+    expect(retry).toEqual({ settled: true, kind: 'THEME', label, winners: 3 });
+    expect(await themeSettlements(label)).toHaveLength(1);
+    const balances = await Promise.all(leaders.map((leader) => readCurrency(leader.userId)));
+    for (const leader of leaders) {
+      expect(await readFragments(leader.userId)).toBe(1);
+      expect(await themeGrantsOf(leader.userId)).toEqual([{ day: weekDay, source: 'THEME' }]);
+      expect(
+        (await ledgerOf(leader.userId)).filter(
+          (entry) => entry.reason === `PALMARES_THEME:${label}`,
+        ),
+      ).toHaveLength(1);
+      expect(await badgesOf(leader.userId)).toHaveLength(1);
+      expect(await readCrown(leader.userId)).toBe(label);
+    }
+
+    const replay = await settleTheme(db, label);
+    expect(replay).toEqual({ settled: false, kind: 'THEME', label, winners: 0 });
+    for (const [index, leader] of leaders.entries()) {
+      expect(await readFragments(leader.userId)).toBe(1);
+      expect(await themeGrantsOf(leader.userId)).toHaveLength(1);
+      expect(await readCurrency(leader.userId)).toBe(balances[index] ?? 0);
+    }
   });
 
   it('est idempotent : un second appel ne double ni le solde ni les lignes', async () => {

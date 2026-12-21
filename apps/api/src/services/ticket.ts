@@ -113,6 +113,31 @@ export function initialRevealCount(grid: TicketCell[]): number {
   return hasDiscoveryKit(grid) ? 0 : 1;
 }
 
+/**
+ * Vrai si `revealed` ne contient que les cases pré-révélées à la création du
+ * ticket. Le kit historique (antérieur à E38) pré-révélait ses quatre cases
+ * CARD, une par catégorie du kit ; le kit de la découverte n'en pré-révèle
+ * aucune et le régime normal une seule.
+ */
+export function isInitialRevealSet(grid: TicketCell[], revealed: ReadonlySet<number>): boolean {
+  if (revealed.size <= initialRevealCount(grid)) {
+    return true;
+  }
+  // Ancien kit pré-révélé : exactement une CARD de chaque catégorie du kit.
+  if (!hasDiscoveryKit(grid) || revealed.size !== DISCOVERY_KIT_CATEGORIES.length) {
+    return false;
+  }
+  const categories = new Set<Category>();
+  for (const index of revealed) {
+    const cell = grid[index];
+    if (cell?.kind !== 'CARD' || !DISCOVERY_KIT_CATEGORIES.includes(cell.card.category)) {
+      return false;
+    }
+    categories.add(cell.card.category);
+  }
+  return categories.size === DISCOVERY_KIT_CATEGORIES.length;
+}
+
 /** Distance de pas entre deux indices d'une grille 4×4. */
 export function pasDistance(a: number, b: number): number {
   return Math.abs(Math.floor(a / 4) - Math.floor(b / 4)) + Math.abs((a % 4) - (b % 4));
