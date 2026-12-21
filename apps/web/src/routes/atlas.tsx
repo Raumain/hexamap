@@ -430,14 +430,9 @@ function AtlasBoard() {
   return (
     <div className="mt-8 space-y-6">
       <AtlasLevelHeader
-        hasHistory={history.length > 0}
-        backLabel={backLabelFor(parent)}
         levelTitle={levelTitle}
         levelTitleRef={levelTitleRef}
         statusLine={statusLine}
-        mapDisplaced={mapDisplaced}
-        onRecenter={recenterMap}
-        onBack={goBack}
       />
 
       {summaryQuery.isPending ? <AtlasSummaryLoading /> : null}
@@ -476,6 +471,11 @@ function AtlasBoard() {
             onOpenRegion: openRegion,
             onSelectCommune: toggleCommune,
             onRetryDetail: () => void detailQuery.refetch(),
+            hasHistory: history.length > 0,
+            backLabel: backLabelFor(parent),
+            onBack: goBack,
+            mapDisplaced,
+            onRecenter: recenterMap,
           }}
         />
       ) : null}

@@ -20,50 +20,21 @@ import type {
   OverseasGroup,
 } from '../lib/atlas-view';
 import { FRANCE_VIEWBOX } from '../lib/france-outline';
-import { backButtonClass, linkClass, retryButtonClass } from './atlas-classes';
+import { linkClass, retryButtonClass } from './atlas-classes';
 import { AtlasMap, OverseasInsets } from './atlas-map';
 import { ObjectivePanel } from './atlas-objective';
 import { DepartementTable, NationalTable, RegionTable } from './atlas-tables';
 
 interface AtlasLevelHeaderProps {
-  hasHistory: boolean;
-  backLabel: string;
   levelTitle: string;
   levelTitleRef: Ref<HTMLHeadingElement>;
   statusLine: string;
-  mapDisplaced?: boolean;
-  onRecenter?: () => void;
-  onBack: () => void;
 }
 
-/** L'en-tête du niveau : le retour et le recentrage alignés, le titre, l'état. */
-export function AtlasLevelHeader({
-  hasHistory,
-  backLabel,
-  levelTitle,
-  levelTitleRef,
-  statusLine,
-  mapDisplaced = false,
-  onRecenter,
-  onBack,
-}: AtlasLevelHeaderProps) {
-  const showRecenter = mapDisplaced && onRecenter !== undefined;
+/** L'en-tête du niveau : le titre et l'état. Les contrôles de carte vivent avec la carte. */
+export function AtlasLevelHeader({ levelTitle, levelTitleRef, statusLine }: AtlasLevelHeaderProps) {
   return (
     <div className="space-y-3">
-      {hasHistory || showRecenter ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {hasHistory ? (
-            <button type="button" onClick={onBack} className={backButtonClass}>
-              {backLabel}
-            </button>
-          ) : null}
-          {showRecenter ? (
-            <button type="button" onClick={onRecenter} className={`${retryButtonClass} ml-auto`}>
-              {ATLAS_ROOM.recenterMap}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
       <h2
         ref={levelTitleRef}
         tabIndex={-1}
@@ -127,6 +98,11 @@ export interface AtlasLevelActions {
   onOpenRegion: (region: OpenRegion) => void;
   onSelectCommune: (code: string) => void;
   onRetryDetail: () => void;
+  hasHistory: boolean;
+  backLabel: string;
+  onBack: () => void;
+  mapDisplaced: boolean;
+  onRecenter: () => void;
 }
 
 /** Le niveau chargé : la carte, ses encarts, et la table du niveau. */
@@ -156,6 +132,11 @@ export function AtlasLoadedLevel({
         onOpenRegion={actions.onOpenRegion}
         onSelectCommune={level.kind === 'departement' ? actions.onSelectCommune : undefined}
         selectedCommune={level.kind === 'departement' ? view.selectedCommune : null}
+        hasHistory={actions.hasHistory}
+        backLabel={actions.backLabel}
+        onBack={actions.onBack}
+        mapDisplaced={actions.mapDisplaced}
+        onRecenter={actions.onRecenter}
       />
 
       {view.overseasGroups.length > 0 ? (

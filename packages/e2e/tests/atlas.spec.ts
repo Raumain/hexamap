@@ -98,8 +98,15 @@ test('atlas — la descente région → département → commune', async ({ page
   expect(codes).toHaveLength(6);
   expect(codes.every((code) => code?.startsWith('E2E-C-'))).toBe(true);
 
-  // Remontée : le niveau national et ses lignes reviennent.
-  await page.getByRole('button', { name: 'Revenir à la France entière' }).click();
+  // Remontée : le bouton de retour vit dans la figure de la carte, au même
+  // niveau qu'elle, jamais dans l'en-tête au-dessus du titre.
+  const backButton = page
+    .locator('figure')
+    .getByRole('button', { name: 'Revenir à la France entière' });
+  await expect(backButton).toBeVisible();
+  const nationalBack = page.getByRole('button', { name: 'Revenir à la France entière' });
+  await expect(nationalBack).toHaveCount(1);
+  nationalBack.click();
   await expect(levelTitle(page)).toHaveText('La France entière');
   await expect(table.getByRole('row', { name: /Région E2E A/ })).toBeVisible();
   await expect(table.getByRole('row', { name: /Département E2E A/ })).toBeVisible();
@@ -313,7 +320,7 @@ test('atlas — changer de niveau ne remonte pas la page sur mobile', async ({ p
   const afterCommune = await scrollBefore();
   expectScroll(beforeCommune, afterCommune, 'commune');
 
-  // Le bouton de retour est en haut du tableau de bord : on déclenche son clic
+  // Le bouton de retour vit dans la figure de la carte : on déclenche son clic
   // sans le ramener dans le champ, pour ne mesurer que le focus du titre.
   const backToRegion = page.getByRole('button', { name: 'Revenir à la région Région E2E A' });
   await backToRegion.evaluate((node) => (node as HTMLElement).click());
@@ -942,8 +949,11 @@ test.describe('atlas — le doigt pilote la carte', () => {
     await expect(levelTitle(page)).toHaveText('La France entière');
     await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
 
-    const recenter = page.getByRole('button', { name: 'Recentrer la carte' });
+    const recenter = page.locator('figure').getByRole('button', { name: 'Recentrer la carte' });
     await expect(recenter).toBeVisible();
+    await expect(
+      page.locator('figure').getByRole('button', { name: 'Recentrer la carte' }),
+    ).toHaveCount(1);
     await recenter.click();
     await expect(svg).toHaveAttribute('viewBox', '0 0 1000 1000');
     await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toHaveCount(0);

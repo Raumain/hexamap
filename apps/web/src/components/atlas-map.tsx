@@ -12,6 +12,7 @@ import {
   type OverseasGroup,
 } from '../lib/atlas-view';
 import { FRANCE_CORSICA_PATH, FRANCE_MAINLAND_PATH } from '../lib/france-outline';
+import { mapControlButtonClass } from './atlas-classes';
 
 interface MapSurfaceProps {
   viewBox: string;
@@ -200,6 +201,14 @@ interface AtlasMapProps {
   ghosts?: readonly MapEntity[];
   ghostOutline?: MapOutline | null;
   svgRef?: Ref<SVGSVGElement>;
+  /** Un niveau parent existe : le bouton de retour est proposé avec la carte. */
+  hasHistory?: boolean;
+  /** Libellé du bouton de retour (« Revenir à la France entière », « Revenir à … »). */
+  backLabel?: string;
+  onBack?: () => void;
+  /** La carte a été déplacée : « Recentrer la carte » revient au cadre du niveau. */
+  mapDisplaced?: boolean;
+  onRecenter?: () => void;
 }
 
 export function AtlasMap({
@@ -214,9 +223,29 @@ export function AtlasMap({
   ghosts = [],
   ghostOutline = null,
   svgRef,
+  hasHistory = false,
+  backLabel = '',
+  onBack,
+  mapDisplaced = false,
+  onRecenter,
 }: AtlasMapProps) {
+  const showRecenter = mapDisplaced && onRecenter !== undefined;
   return (
     <figure className="rounded-[2px] border border-veil bg-cabinet-sunk p-3 md:p-6">
+      {hasHistory || showRecenter ? (
+        <div className="mb-3 flex flex-nowrap items-center gap-2">
+          {hasHistory && onBack !== undefined ? (
+            <button type="button" onClick={onBack} className={mapControlButtonClass}>
+              {backLabel}
+            </button>
+          ) : null}
+          {showRecenter ? (
+            <button type="button" onClick={onRecenter} className={mapControlButtonClass}>
+              {ATLAS_ROOM.recenterMap}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <MapSurface
         svgRef={svgRef}
         viewBox={viewBox}
