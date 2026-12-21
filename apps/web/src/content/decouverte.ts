@@ -72,7 +72,7 @@ export const DECOUVERTE = {
   entryHighlights: [
     {
       title: 'Deux tickets offerts',
-      body: 'Deux tickets d’essai à gratter, sans consommer de charge.',
+      body: 'Deux tickets d’essai à gratter, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
     },
     {
       title: 'Sans inscription au départ',
