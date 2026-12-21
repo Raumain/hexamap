@@ -2,8 +2,8 @@
 //
 // Bun partage `mock.module` entre les fichiers d'une même exécution : le premier
 // fichier qui mocke `lib/auth` impose son objet à tous les suivants. Ce module
-// fournit un mock complet (signUp, resetPassword, requestPasswordReset) dont
-// chaque spec pilote les implémentations et remet l'état à zéro après son test.
+// fournit un mock complet du client (tous ses exports) dont chaque spec pilote
+// les implémentations et remet l'état à zéro après son test.
 
 interface DomAuthError {
   status?: number;
@@ -48,14 +48,21 @@ export const domAuthMock: {
 };
 
 export const domAuthModule = {
+  signIn: {
+    email: async (): Promise<DomAuthResult> => ({ error: null }),
+    social: async (): Promise<DomAuthResult> => ({ error: null }),
+  },
   signUp: {
     email: (input: DomSignUpInput): Promise<DomAuthResult> => {
       domAuthMock.signUpCalls.push(input);
       return domAuthMock.signUpImpl(input);
     },
   },
-  resetPassword: (input: DomResetPasswordInput): Promise<DomAuthResult> =>
-    domAuthMock.resetPasswordImpl(input),
+  signOut: async (): Promise<DomAuthResult> => ({ error: null }),
+  getSession: async (): Promise<{ data: null; error: null }> => ({ data: null, error: null }),
   requestPasswordReset: (input: DomRequestPasswordResetInput): Promise<DomAuthResult> =>
     domAuthMock.requestPasswordResetImpl(input),
+  resetPassword: (input: DomResetPasswordInput): Promise<DomAuthResult> =>
+    domAuthMock.resetPasswordImpl(input),
+  signInAnonymously: async (): Promise<DomAuthResult> => ({ error: null }),
 };

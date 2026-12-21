@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
-import { domAuthMock, domAuthModule } from './helpers/dom-auth-mock';
+import { installDomAppMocks } from './helpers/dom-app-mocks';
+import { domAuthMock } from './helpers/dom-auth-mock';
 
 // Un rejet du client d’authentification (panne réseau qui lève au lieu de
 // renvoyer `{ error }`) ne doit ni laisser le bouton bloqué en attente, ni
@@ -33,16 +34,7 @@ const roots: Root[] = [];
 const containers: HTMLElement[] = [];
 
 beforeAll(async () => {
-  mock.module('@tanstack/react-router', () => ({
-    createFileRoute: () => (options: { component: () => unknown }) => ({
-      options,
-      useSearch: () => ({ token: 'jeton-valide' }),
-    }),
-    Link: () => null,
-    Navigate: () => null,
-    useRouter: () => ({ navigate: async () => undefined }),
-  }));
-  mock.module('../../../apps/web/src/lib/auth', () => domAuthModule);
+  await installDomAppMocks({ search: { token: 'jeton-valide' } });
 
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');

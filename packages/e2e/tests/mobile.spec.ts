@@ -365,6 +365,54 @@ test('mobile — gratter ne fait pas défiler la page', async ({ page }) => {
   expect(after).toBe(before);
 });
 
+/* ── 4 ter. Aide de la Pépite repliée sur mobile (E39) ─────────────────── */
+
+test.describe('mobile — aide de la Pépite repliée', () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test('mobile — l’aide reste fermée, la grille et les coups restent visibles, le clavier bascule le panneau', async ({
+    page,
+  }) => {
+    await openTicket(page);
+
+    const aide = page.getByRole('complementary', { name: 'Aide pour repérer la Pépite' });
+    const bouton = aide.getByRole('button', { name: 'Repérer la Pépite' });
+    await expect(bouton).toHaveAttribute('aria-expanded', 'false');
+
+    const panneauId = await bouton.getAttribute('aria-controls');
+    expect(panneauId).toBeTruthy();
+    const panneau = page.locator(`[id="${panneauId}"]`);
+    await expect(panneau).toBeHidden();
+
+    // Aucun défilement nécessaire : sans l'aide ouverte, l'indicateur de coups
+    // et la grille sont déjà dans le viewport à l'arrivée sur le bordereau.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    const coups = page.getByText(/^\d+ grattages? restants?$/);
+    await expect(coups).toBeVisible();
+    await expect(coups).toBeInViewport({ ratio: 1 });
+
+    const grille = page.getByRole('group', { name: 'Grille du ticket' });
+    await expect(grille).toBeVisible();
+    await expect(grille).toBeInViewport();
+    const premiereCase = page.getByRole('button', { name: /^Case \d+, non révélée$/ }).first();
+    await expect(premiereCase).toBeInViewport({ ratio: 1 });
+
+    const boutonBox = requireBox(await bouton.boundingBox(), 'le bouton de l’aide');
+    expect(boutonBox.height).toBeGreaterThanOrEqual(44);
+
+    // Activation clavier réelle : Entrée ouvre, Espace referme.
+    await bouton.focus();
+    await page.keyboard.press('Enter');
+    await expect(bouton).toHaveAttribute('aria-expanded', 'true');
+    await expect(panneau).toBeVisible();
+    await expect(page.getByText('Exemple : 0 = Pépite')).toBeVisible();
+
+    await page.keyboard.press('Space');
+    await expect(bouton).toHaveAttribute('aria-expanded', 'false');
+    await expect(panneau).toBeHidden();
+  });
+});
+
 /* ── 4 bis. Case révélée : le cartel reste lisible (BUG-006) ─────────────── */
 
 test('mobile — une case révélée affiche nom, rareté et score sans chevauchement', async ({

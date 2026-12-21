@@ -1,13 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { Root } from 'react-dom/client';
 import { TICKET } from '../../../apps/web/src/content/tickets';
 
-// E39 — l'aide de la Pépite reste repliée par défaut et s'ouvre au clic, au
-// toucher ou au clavier via un bouton natif ; l'indicateur de coups reste
-// visible au-dessus de la grille sur mobile.
+// E39 — l'aide de la Pépite reste repliée par défaut, ce qui laisse la grille
+// visible sur mobile. Ces tests de rendu couvrent l'état replié, le contenu
+// conservé dans le DOM, l'ouverture au clic et le focus du contrôle natif ;
+// l'activation clavier réelle (Entrée/Espace) et la visibilité mobile sont
+// vérifiées dans `packages/e2e/tests/mobile.spec.ts`.
 
 GlobalRegistrator.register({ url: 'http://localhost/tickets/current' });
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
@@ -25,7 +25,6 @@ interface AideHarness {
 let harness: AideHarness;
 const roots: Root[] = [];
 const containers: HTMLElement[] = [];
-const repoRoot = path.resolve(import.meta.dir, '..', '..', '..');
 
 beforeAll(async () => {
   const react = await import('react');
@@ -90,89 +89,58 @@ describe('E39 — aide de la Pépite repliable', () => {
     expect(button.type).toBe('button');
     expect(button.textContent?.trim()).toBe(TICKET.distanceHelpTitle);
     expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.getAttribute('aria-controls')).toBe(panel.id);
     expect(panel.hidden).toBe(true);
 
     const aside = container.querySelector('aside');
     expect(aside?.getAttribute('aria-label')).toBe(TICKET.distanceHelpAriaLabel);
   });
 
-  it('conserve toute l’explication et l’exemple 4 × 4 dans le panneau', async () => {
+  it('garde toute l’explication et l’exemple 4 × 4 dans le DOM bien que le panneau soit masqué', async () => {
     const container = await renderAide();
+    const button = boutonAide(container);
     const panel = panneauAide(container);
 
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
     expect(panel.textContent).toContain(TICKET.distanceHelpBody);
     expect(panel.textContent).toContain(TICKET.distanceHelpExampleCaption);
     expect(panel.querySelector('figure')?.getAttribute('aria-label')).toBe(
       TICKET.distanceHelpExampleLabel,
     );
-    expect(panel.querySelectorAll('.grid-cols-4 > span')).toHaveLength(16);
+    const cells = panel.querySelectorAll('.grid-cols-4 > span');
+    expect(cells).toHaveLength(16);
+    expect(Array.from(cells, (cell) => cell.textContent)).toContain('0');
   });
 
-  it('s’ouvre et se referme au clic ou au toucher, en annonçant l’état', async () => {
+  it('s’ouvre et se referme au clic en annonçant l’état', async () => {
     const container = await renderAide();
     const button = boutonAide(container);
     const panel = panneauAide(container);
 
     await harness.act(() => {
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      button.click();
     });
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(panel.hidden).toBe(false);
 
     await harness.act(() => {
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      button.click();
     });
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(panel.hidden).toBe(true);
   });
 
-  it('reste activable au clavier car le contrôle est un bouton natif focalisable', async () => {
+  it('expose un bouton natif focalisable, de type button', async () => {
     const container = await renderAide();
     const button = boutonAide(container);
 
+    expect(button.tagName).toBe('BUTTON');
+    expect(button.type).toBe('button');
     expect(button.disabled).toBe(false);
+    expect(button.tabIndex).toBe(0);
+
     button.focus();
     expect(document.activeElement).toBe(button);
-
-    // L'activation clavier d'un `<button>` natif passe par un clic synthétique
-    // (Entrée/Espace) ; on vérifie que ce chemin bascule bien l'état.
-    await harness.act(() => {
-      button.click();
-    });
-    expect(button.getAttribute('aria-expanded')).toBe('true');
-
-    await harness.act(() => {
-      button.click();
-    });
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-  });
-});
-
-describe('E39 — visibilité mobile de la grille et des coups restants', () => {
-  const routeSource = readFileSync(
-    path.join(repoRoot, 'apps/web/src/routes/tickets.$ticketId.tsx'),
-    'utf8',
-  );
-  const aideSource = readFileSync(
-    path.join(repoRoot, 'apps/web/src/components/aide-distances.tsx'),
-    'utf8',
-  );
-
-  it('replie l’aide avant la grille et rend l’indicateur collant sous l’en-tête mobile', () => {
-    const aideIndex = routeSource.indexOf('<AideDistances />');
-    const grilleIndex = routeSource.indexOf('<GrilleGratte');
-    expect(aideIndex).toBeGreaterThan(-1);
-    expect(grilleIndex).toBeGreaterThan(aideIndex);
-
-    expect(routeSource).toContain('sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20');
-    expect(routeSource).toContain('md:static');
-  });
-
-  it('garde une cible tactile de 44 px et un panneau masqué par défaut', () => {
-    expect(aideSource).toContain('useState(false)');
-    expect(aideSource).toContain('min-h-11');
-    expect(aideSource).toContain('aria-expanded={ouverte}');
-    expect(aideSource).toContain('aria-controls={panneauId}');
-    expect(aideSource).toContain('hidden={!ouverte}');
   });
 });

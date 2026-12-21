@@ -1,9 +1,10 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { PSEUDO_MAX_LENGTH, pseudoErrorMessage } from '@hexamap/shared';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
-import { domAuthMock, domAuthModule } from './helpers/dom-auth-mock';
+import { installDomAppMocks } from './helpers/dom-app-mocks';
+import { domAuthMock } from './helpers/dom-auth-mock';
 
 // Le formulaire d'inscription valide le pseudo avec les règles partagées et
 // affiche le refus réel du serveur, sans attendre un aller-retour pour les cas
@@ -33,35 +34,7 @@ const roots: Root[] = [];
 const containers: HTMLElement[] = [];
 
 beforeAll(async () => {
-  mock.module('@tanstack/react-router', () => ({
-    createFileRoute: () => (options: { component: () => unknown }) => ({
-      options,
-      useSearch: () => ({}),
-    }),
-    Link: () => null,
-    Navigate: () => null,
-    useRouter: () => ({ navigate: async () => undefined }),
-  }));
-  mock.module('@tanstack/react-query', () => ({
-    useQueryClient: () => ({}),
-  }));
-  mock.module('../../../apps/web/src/lib/auth', () => domAuthModule);
-  mock.module('../../../apps/web/src/lib/session', () => ({
-    useSession: () => ({ data: null }),
-    useInvalidateSession: () => () => undefined,
-    isGuestUser: () => false,
-  }));
-  mock.module('../../../apps/web/src/lib/analytics', () => ({
-    track: () => undefined,
-  }));
-  mock.module('../../../apps/web/src/lib/guest', () => ({
-    claimPendingGuestDiscovery: async () => ({ kind: 'none' }),
-  }));
-  mock.module('../../../apps/web/src/lib/referral', () => ({
-    rememberReferralCode: () => null,
-    pendingReferralCode: () => null,
-    claimPendingReferral: async () => undefined,
-  }));
+  await installDomAppMocks({ search: {} });
 
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');
