@@ -5,35 +5,35 @@
 // fournit un mock complet (signUp, resetPassword, requestPasswordReset) dont
 // chaque spec pilote les implémentations et remet l'état à zéro après son test.
 
-export interface DomAuthError {
+interface DomAuthError {
   status?: number;
   statusText?: string;
   code?: string;
   message?: string;
 }
 
-export interface DomAuthResult {
+interface DomAuthResult {
   error?: DomAuthError | null;
 }
 
-export interface DomSignUpInput {
+interface DomSignUpInput {
   email: string;
   password: string;
   name: string;
   pseudo: string;
 }
 
-export interface DomResetPasswordInput {
+interface DomResetPasswordInput {
   newPassword: string;
   token: string;
 }
 
-export interface DomRequestPasswordResetInput {
+interface DomRequestPasswordResetInput {
   email: string;
   redirectTo: string;
 }
 
-export type DomAuthHandler<T> = (input: T) => Promise<DomAuthResult>;
+type DomAuthHandler<T> = (input: T) => Promise<DomAuthResult>;
 
 export const domAuthMock: {
   signUpImpl: DomAuthHandler<DomSignUpInput>;
