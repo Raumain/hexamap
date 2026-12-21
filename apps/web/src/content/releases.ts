@@ -39,25 +39,25 @@ export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
     date: '2026-12-21',
-    title: 'Le cabinet ajuste ses salles et corrige le quotidien',
+    title: 'Le cabinet se range et s’ajuste à votre quotidien',
     intro:
-      'Un tour de rangement : L’Atlas s’allège, votre collection n’a plus de plafond et plusieurs gestes du quotidien répondent mieux.',
+      'Un tour de rangement pour rendre chaque visite plus fluide : L’Atlas s’allège, votre collection s’affiche en entier et plusieurs gestes du quotidien deviennent plus simples.',
     items: [
       {
-        title: 'L’Atlas regroupe l’essentiel au-dessus de la carte',
-        body: 'Les règles de la carte se déplient désormais d’un simple bouton « ? » dans l’en-tête, à côté du partage. Votre objectif, le prochain palier et les récompenses de complétion tiennent dans une seule carte compacte au-dessus de la carte, et le défilement reste en place quand vous changez de niveau.',
+        title: 'L’Atlas a tout sous la main',
+        body: 'Les règles pour lire la carte se nichent maintenant derrière le bouton « ? », juste à côté de Partager. Votre objectif et vos récompenses sont réunis dans un seul encadré au-dessus de la carte : vous gardez le cap sans avoir à descendre en bas de la page.',
       },
       {
-        title: 'Votre collection dépasse les 5 000 cartes',
-        body: 'Le plafond de 5 000 cartes est levé : toutes vos trouvailles sont chargées par pages successives, dans un ordre stable. La recherche, les filtres et le tri restent inchangés, et le bouton Filtres est plus facile à viser.',
+        title: 'Votre collection s’affiche en entier',
+        body: 'Fini la limite de 5 000 cartes : toutes vos trouvailles sont visibles, même si vous en avez davantage. La recherche, les filtres et le tri restent exactement là où vous les connaissez.',
       },
       {
-        title: 'L’Atelier et le Comptoir gagnent en clarté',
-        body: 'L’encadré de règles par défaut disparaît de L’Atelier pour laisser la place à l’essentiel. Au Comptoir, les ventes et les enchères partagent désormais une même barre d’onglets et de filtres, aux textes allégés : vous pouvez aussi mettre une carte aux enchères directement depuis sa fiche.',
+        title: 'L’Atelier et le Comptoir respirent',
+        body: 'À L’Atelier, le rappel des règles s’efface pour laisser vos cartes au premier plan. Au Comptoir, ventes et enchères partagent désormais les mêmes filtres, plus simples à parcourir, et vous pouvez proposer une carte aux enchères directement depuis sa fiche.',
       },
       {
-        title: 'Tickets et enchères plus justes',
-        body: 'Les enchères ouvertes depuis la fiche d’une carte suivent les mêmes règles que celles du Comptoir, avec un motif clair lorsqu’une carte ne peut pas être proposée. Un ticket terminé n’affiche plus de liens en double, l’aide de la Pépite se replie sur le ticket, et le premier ticket d’un invité offre un kit complet sans dévoiler les cartes à l’avance. À l’inscription, un pseudo refusé explique enfin pourquoi.',
+        title: 'Moins de contrariétés au quotidien',
+        body: 'Un ticket terminé n’affiche plus de liens en double, l’aide de la Pépite se replie d’un clic et le premier ticket d’un invité offre un kit complet. Si une carte ne peut pas être mise aux enchères ou si un pseudo est refusé à l’inscription, vous savez enfin pourquoi.',
       },
     ],
     cta: {
