@@ -176,7 +176,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le Relevé Topographique',
             paragraphs: [
-              'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket. Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux) ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
+              'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket. Le premier ticket de la découverte sans compte garantit une carte de chaque catégorie, sans case pré-révélée. Les cases non ouvertes sont abandonnées à la fin du ticket. Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux) ; chaque case révélée annonce la distance de pas |L1 - L2| + |C1 - C2| jusqu’à la Pépite.',
               'Les panneaux : Station-Service rend deux coups de grattoir, Belvédère révèle gratuitement une case voisine, Rénovation élève d’un palier la prochaine carte révélée, quelle que soit sa catégorie, jusqu’à Mythique au plus ; une Commune ou une Rue gagne le différentiel du barème d’édition.',
               'Le carnet compte six charges au départ comme au plafond ; une charge revient toutes les vingt minutes, puis la régénération s’arrête au plafond. Les charges bonus — Palmarès, parrainage, cadeau d’accueil et série de jours — s’ajoutent hors plafond, ne se régénèrent pas et se consomment avant les charges normales.',
             ],
@@ -243,7 +243,9 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
         sections: [
           {
             title: 'Deux tickets offerts',
-            paragraphs: ['Deux tickets d’essai à gratter, sans consommer de charge.'],
+            paragraphs: [
+              'Deux tickets d’essai à gratter, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
+            ],
           },
           {
             title: 'Sans inscription au départ',
@@ -273,7 +275,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'Le ticket à gratter',
             paragraphs: [
-              'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket.',
+              'Chaque ticket, le Relevé Topographique, est une grille de 16 cases (4 × 4). Il s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket. Le premier ticket de la découverte sans compte garantit une carte de chaque catégorie, sans case pré-révélée. Les cases non ouvertes sont abandonnées à la fin du ticket.',
               'Sous la grille : une Pépite Rare ou mieux, deux Lieux jumelés, trois Panneaux et dix cartes communes ou rues (Peu commune au mieux).',
             ],
             items: [
@@ -325,7 +327,7 @@ export function staticSeoBody(pathname: string): SeoBodyModel | null {
           {
             title: 'La découverte sans compte',
             paragraphs: [
-              'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge.',
+              'Un visiteur peut essayer Hexamap sans s’inscrire : il dispose de deux tickets d’essai, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
               'Chaque carte grattée est conservée : créez un compte ou connectez-vous pour la retrouver dans votre cabinet.',
             ],
           },

@@ -53,6 +53,146 @@ async function signUp(): Promise<{ cookie: string; userId: string }> {
   return { cookie, userId: body.user.id };
 }
 
+async function signInGuest(): Promise<{ cookie: string; userId: string }> {
+  const res = await app.handle(
+    new Request(`${baseUrl}/api/auth/sign-in/anonymous`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: '{}',
+    }),
+  );
+  expect(res.status).toBeGreaterThanOrEqual(200);
+  expect(res.status).toBeLessThan(300);
+  const body = (await res.json()) as { user: { id: string } };
+  const cookie = extractSessionCookie(res);
+  createdUserIds.push(body.user.id);
+  return { cookie, userId: body.user.id };
+}
+
+function authFetch(path: string, init: RequestInit = {}, cookie?: string): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (!headers.has('origin')) headers.set('origin', origin);
+  if (cookie) headers.set('cookie', cookie);
+  return app.handle(new Request(`${baseUrl}${path}`, { ...init, headers }));
+}
+
+interface KitCard {
+  category: string;
+  refCode: string;
+  rarity: string;
+  score: number;
+  nom: string;
+}
+
+interface KitCell {
+  index: number;
+  revealed: boolean;
+  distance: number | null;
+  kind: string | null;
+  nom: string | null;
+  card: KitCard | null;
+}
+
+interface KitTicket {
+  id: string;
+  status: string;
+  scrapesRemaining: number;
+  cells: KitCell[];
+}
+
+interface ScratchKitBody {
+  ticket: KitTicket;
+  revealed: KitCell[];
+  effects: string[];
+}
+
+async function createTicketFor(cookie: string): Promise<{ ticket: KitTicket; raw: string }> {
+  const res = await authFetch('/api/v1/tickets', { method: 'POST' }, cookie);
+  expect(res.status).toBe(201);
+  const raw = await res.text();
+  const body = JSON.parse(raw) as { ticket: KitTicket };
+  return { ticket: body.ticket, raw };
+}
+
+async function scratchKitCell(
+  cookie: string,
+  ticketId: string,
+  cellIndex: number,
+): Promise<{ status: number; body: ScratchKitBody }> {
+  const res = await authFetch(
+    `/api/v1/tickets/${ticketId}/scratch`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cellIndex }),
+    },
+    cookie,
+  );
+  const body = (await res.json()) as ScratchKitBody;
+  return { status: res.status, body };
+}
+
+async function guestClaimCookie(cookie: string): Promise<string> {
+  const res = await authFetch('/api/v1/guest/state', {}, cookie);
+  expect(res.status).toBe(200);
+  const raw = res.headers.getSetCookie().find((item) => item.startsWith('hexamap_guest_claim='));
+  if (!raw) throw new Error('Cookie de réclamation invité absent.');
+  return raw.split(';')[0] ?? '';
+}
+
+async function countUserCards(userId: string): Promise<number> {
+  const row = await db
+    .selectFrom('user_cards')
+    .select(db.fn.countAll().as('total'))
+    .where('user_id', '=', userId)
+    .executeTakeFirstOrThrow();
+  return Number(row.total);
+}
+
+async function scratchGuestUntilCards(
+  guest: { cookie: string; userId: string },
+  ticket: KitTicket,
+  minCards: number,
+): Promise<KitTicket> {
+  let held = ticket;
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    if ((await countUserCards(guest.userId)) >= minCards) return held;
+    const hidden = held.cells.find((cell) => !cell.revealed);
+    if (!hidden) break;
+    const res = await scratchKitCell(guest.cookie, held.id, hidden.index);
+    expect(res.status).toBe(200);
+    held = res.body.ticket;
+  }
+  return held;
+}
+
+async function scratchEveryCell(
+  guest: { cookie: string },
+  ticket: KitTicket,
+): Promise<{ held: KitTicket; revealedCards: Map<number, KitCard> }> {
+  let held = ticket;
+  const revealedCards = new Map<number, KitCard>();
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const hidden = held.cells.find((cell) => !cell.revealed);
+    if (!hidden) break;
+    const res = await scratchKitCell(guest.cookie, held.id, hidden.index);
+    expect(res.status).toBe(200);
+    held = res.body.ticket;
+    for (const cell of res.body.revealed) {
+      if (cell.card) revealedCards.set(cell.index, cell.card);
+    }
+  }
+  return { held, revealedCards };
+}
+
+function expectNoGridLeak(raw: string): void {
+  expect(raw).not.toContain('treasure_index');
+  expect(raw).not.toContain('"grid"');
+  expect(raw).not.toContain('grid:');
+  expect(raw).not.toContain('"seed"');
+  expect(raw).not.toContain('rng_version');
+}
+
 /** Jeu de référence minimal cohérent, préfixé, suffisant pour tous les tirages. */
 async function seedReference(): Promise<void> {
   const region1 = `${prefix}-R1`;
@@ -214,21 +354,183 @@ afterAll(async () => {
   await db.destroy();
 });
 
-describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
+describe('A3 — kit du premier ticket de la découverte invité', () => {
+  it('offre le kit 4 catégories sans aucune case pré-révélée ni fuite de grille', async () => {
+    const guest = await signInGuest();
+    const { ticket, raw } = await createTicketFor(guest.cookie);
+    expectNoGridLeak(raw);
+
+    expect(ticket.cells).toHaveLength(16);
+    for (const cell of ticket.cells) {
+      expect(cell.revealed).toBe(false);
+      expect(cell.kind).toBeNull();
+      expect(cell.nom).toBeNull();
+      expect(cell.card).toBeNull();
+      expect(cell.distance).toBeNull();
+    }
+
+    const current = await authFetch('/api/v1/guest/ticket', {}, guest.cookie);
+    expect(current.status).toBe(200);
+    expectNoGridLeak(await current.text());
+
+    expect(await countReveals(ticket.id)).toBe(0);
+    expect(await ownedCategories(guest.userId)).toEqual([]);
+    expect(await countUserCards(guest.userId)).toBe(0);
+
+    const { grid } = await storedTicket(ticket.id);
+    const categories = gridCardCategories(grid);
+    expect(categories).toHaveLength(10);
+    expect(categories.filter((category) => category === 'REGION')).toHaveLength(1);
+    expect(categories.filter((category) => category === 'DEPARTEMENT')).toHaveLength(1);
+    expect(categories.filter((category) => category === 'COMMUNE').length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(categories.filter((category) => category === 'RUE').length).toBeGreaterThanOrEqual(1);
+    expect(initialRevealCount(grid)).toBe(0);
+  });
+
+  it('ne révèle les cartes du kit que par le grattage du joueur', async () => {
+    const guest = await signInGuest();
+    const { ticket } = await createTicketFor(guest.cookie);
+    const { grid } = await storedTicket(ticket.id);
+    expect(await countReveals(ticket.id)).toBe(0);
+
+    // Le test autorise assez de coups pour parcourir les seize cases.
+    await db
+      .updateTable('tickets')
+      .set({ scrapes_remaining: 20 })
+      .where('id', '=', ticket.id)
+      .execute();
+
+    const { held, revealedCards } = await scratchEveryCell(guest, ticket);
+    expect(held.cells.every((cell) => cell.revealed)).toBe(true);
+    expect(await countReveals(ticket.id)).toBe(16);
+
+    const cardCategories = new Set<string>();
+    for (const [index, cell] of grid.entries()) {
+      if (cell.kind !== 'CARD') continue;
+      const revealed = revealedCards.get(index);
+      expect(revealed).toBeDefined();
+      expect(revealed?.category).toBe(cell.card.category);
+      expect(revealed?.refCode).toBe(cell.card.ref_code);
+      cardCategories.add(cell.card.category);
+    }
+    expect([...cardCategories].sort()).toEqual([...CATEGORY].sort());
+  });
+
+  it('le second ticket invité reste au régime normal avec une seule case pré-révélée', async () => {
+    const guest = await signInGuest();
+    const first = await createTicketFor(guest.cookie);
+    await db
+      .updateTable('tickets')
+      .set({ expires_at: new Date(Date.now() - 60_000) })
+      .where('id', '=', first.ticket.id)
+      .execute();
+
+    const { ticket: second } = await createTicketFor(guest.cookie);
+    expect(second.id).not.toBe(first.ticket.id);
+    const revealed = second.cells.filter((cell) => cell.revealed);
+    expect(revealed).toHaveLength(1);
+    expect(revealed[0]?.kind).toBe('CARD');
+    expect(['COMMUNE', 'RUE']).toContain(revealed[0]?.card?.category ?? '');
+
+    const { grid } = await storedTicket(second.id);
+    const categories = gridCardCategories(grid);
+    expect(categories).toHaveLength(10);
+    expect(categories.every((category) => category === 'COMMUNE' || category === 'RUE')).toBe(true);
+    expect(initialRevealCount(grid)).toBe(1);
+    expect(await countReveals(second.id)).toBe(1);
+  });
+
+  it('le premier ticket d’un compte enregistré reste au régime normal, sans kit', async () => {
+    const { cookie, userId } = await signUp();
+    const { ticket } = await createTicketFor(cookie);
+
+    const revealed = ticket.cells.filter((cell) => cell.revealed);
+    expect(revealed).toHaveLength(1);
+    expect(revealed[0]?.kind).toBe('CARD');
+    expect(['COMMUNE', 'RUE']).toContain(revealed[0]?.card?.category ?? '');
+
+    const { grid } = await storedTicket(ticket.id);
+    const categories = gridCardCategories(grid);
+    expect(categories).toHaveLength(10);
+    expect(categories.every((category) => category === 'COMMUNE' || category === 'RUE')).toBe(true);
+    expect(categories).not.toContain('REGION');
+    expect(categories).not.toContain('DEPARTEMENT');
+    expect(initialRevealCount(grid)).toBe(1);
+    expect(await countReveals(ticket.id)).toBe(1);
+    expect(await ownedCategories(userId)).toHaveLength(1);
+  });
+
+  it('conserve les cartes découvertes après inscription, sans second kit', async () => {
+    const guest = await signInGuest();
+    const { ticket } = await createTicketFor(guest.cookie);
+    const claimCookie = await guestClaimCookie(guest.cookie);
+    await scratchGuestUntilCards(guest, ticket, 2);
+
+    const guestCards = await db
+      .selectFrom('user_cards')
+      .select(['id', 'category', 'ref_code', 'rarity', 'score'])
+      .where('user_id', '=', guest.userId)
+      .execute();
+    expect(guestCards.length).toBeGreaterThanOrEqual(2);
+
+    const target = await signUp();
+    const claim = await authFetch(
+      '/api/v1/guest/claim',
+      { method: 'POST' },
+      `${target.cookie}; ${claimCookie}`,
+    );
+    expect(claim.status).toBe(200);
+    expect(await claim.json()).toEqual({
+      claimed: true,
+      alreadyClaimed: false,
+      cardsTransferred: guestCards.length,
+    });
+
+    const transferred = await db
+      .selectFrom('user_cards')
+      .select(['id', 'category', 'ref_code', 'rarity', 'score'])
+      .where(
+        'id',
+        'in',
+        guestCards.map((card) => card.id),
+      )
+      .where('user_id', '=', target.userId)
+      .execute();
+    expect(transferred).toHaveLength(guestCards.length);
+    expect(transferred.map((card) => card.category).sort()).toEqual(
+      guestCards.map((card) => card.category).sort(),
+    );
+
+    // Le premier ticket du compte enregistré, juste après la réclamation, ne
+    // redonne pas de kit : régime normal, une seule pré-révélation.
+    const { ticket: registeredTicket } = await createTicketFor(target.cookie);
+    expect(registeredTicket.cells.filter((cell) => cell.revealed)).toHaveLength(1);
+    const { grid } = await storedTicket(registeredTicket.id);
+    expect(
+      gridCardCategories(grid).every((category) => category === 'COMMUNE' || category === 'RUE'),
+    ).toBe(true);
+    expect(initialRevealCount(grid)).toBe(1);
+    expect(await countUserCards(target.userId)).toBe(guestCards.length + 1);
+  });
+});
+
+describe('A3 — kit de la découverte revérifié sous la transaction', () => {
   const seed = 'c3300000000000000000000000000002';
 
-  it('un véritable premier ticket conserve le kit 4 catégories', async () => {
-    const { userId } = await signUp();
+  it('un véritable premier ticket invité conserve le kit 4 catégories sans pré-révélation', async () => {
+    const { userId } = await signInGuest();
     const prepared = await prepareTicket(db, userId, { seed });
-    expect(prepared.isFirstTicket).toBe(true);
-    expect(prepared.reveals).toHaveLength(4);
+    expect(prepared.isFirstDiscoveryTicket).toBe(true);
+    expect(prepared.reveals).toHaveLength(0);
 
     const { ticketId } = await db
       .transaction()
       .execute((trx) => persistTicket(trx, userId, prepared));
 
-    expect(await countReveals(ticketId)).toBe(4);
-    expect(await ownedCategories(userId)).toEqual([...CATEGORY].sort());
+    expect(await countReveals(ticketId)).toBe(0);
+    expect(await ownedCategories(userId)).toEqual([]);
 
     const { grid } = await storedTicket(ticketId);
     const categories = gridCardCategories(grid);
@@ -239,15 +541,15 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
       1,
     );
     expect(categories.filter((category) => category === 'RUE').length).toBeGreaterThanOrEqual(1);
-    expect(initialRevealCount(grid)).toBe(4);
+    expect(initialRevealCount(grid)).toBe(0);
   });
 
-  it('un premier ticket devenu non ACTIVE entre préparation et persistance ne donne pas le kit', async () => {
-    const { userId } = await signUp();
-    // Les deux créations concurrentes préparent le kit avant qu'aucune n'ait inséré.
+  it('un ticket invité créé entre préparation et persistance ne donne pas le kit', async () => {
+    const { userId } = await signInGuest();
+    // Deux créations concurrentes préparent le kit avant qu'aucune n'ait inséré.
     const prepared = await prepareTicket(db, userId, { seed });
-    expect(prepared.isFirstTicket).toBe(true);
-    expect(prepared.reveals).toHaveLength(4);
+    expect(prepared.isFirstDiscoveryTicket).toBe(true);
+    expect(prepared.reveals).toHaveLength(0);
 
     // Le premier ticket concurrent a été créé puis clos avant la persistance du second.
     await db
@@ -271,7 +573,7 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
     expect(await countReveals(ticketId)).toBe(1);
     expect(await ownedCategories(userId)).toHaveLength(1);
 
-    // La grille insérée est une grille normale, pas le kit du premier ticket.
+    // La grille insérée est une grille normale, pas le kit de la découverte.
     const { grid, seed: persistedSeed, rngVersion } = await storedTicket(ticketId);
     const categories = gridCardCategories(grid);
     expect(categories).toHaveLength(10);
@@ -285,26 +587,26 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
     expect(rngVersion).not.toBeNull();
     if (persistedSeed !== null) {
       const replayed = await prepareTicket(db, userId, { seed: persistedSeed });
-      expect(replayed.isFirstTicket).toBe(false);
+      expect(replayed.isFirstDiscoveryTicket).toBe(false);
       expect(replayed.shuffled).toEqual(grid);
       expect(replayed.reveals).toHaveLength(1);
     }
   });
 
   it('deux préparations concurrentes : une seule obtient le kit 4 catégories', async () => {
-    const { userId } = await signUp();
+    const { userId } = await signInGuest();
     const [first, second] = await Promise.all([
       prepareTicket(db, userId, { seed }),
       prepareTicket(db, userId, { seed }),
     ]);
-    expect(first.isFirstTicket).toBe(true);
-    expect(second.isFirstTicket).toBe(true);
+    expect(first.isFirstDiscoveryTicket).toBe(true);
+    expect(second.isFirstDiscoveryTicket).toBe(true);
 
     // La première persistance obtient le kit, puis le ticket est clos avant la seconde.
     const persistedFirst = await db
       .transaction()
       .execute((trx) => persistTicket(trx, userId, first));
-    expect(await countReveals(persistedFirst.ticketId)).toBe(4);
+    expect(await countReveals(persistedFirst.ticketId)).toBe(0);
     await db
       .updateTable('tickets')
       .set({ status: 'EXHAUSTED', scrapes_remaining: 0 })
@@ -315,7 +617,7 @@ describe('A3 — kit du premier ticket revérifié sous la transaction', () => {
       .transaction()
       .execute((trx) => persistTicket(trx, userId, second));
     expect(await countReveals(persistedSecond.ticketId)).toBe(1);
-    expect(await ownedCategories(userId)).toHaveLength(5);
+    expect(await ownedCategories(userId)).toHaveLength(1);
 
     const { grid: secondGrid } = await storedTicket(persistedSecond.ticketId);
     expect(gridCardCategories(secondGrid)).toHaveLength(10);
