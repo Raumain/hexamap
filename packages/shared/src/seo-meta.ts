@@ -206,13 +206,13 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   {
     path: '/market',
     title: 'Le Comptoir — Hexamap',
-    description: 'Les annonces ouvertes du marché.',
+    description: 'Les annonces et les enchères ouvertes du marché.',
     indexable: false,
   },
   {
     path: '/market/mine',
-    title: 'Mes Offres — Hexamap',
-    description: 'Vos annonces et vos ventes.',
+    title: 'Mes ventes et enchères — Hexamap',
+    description: 'Vos ventes et vos enchères au Comptoir.',
     indexable: false,
   },
   {

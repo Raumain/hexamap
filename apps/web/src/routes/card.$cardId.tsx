@@ -9,6 +9,7 @@ import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-rout
 import { type ReactNode, useMemo, useState } from 'react';
 import { CardShareButton } from '../components/card-share-button';
 import { FormError } from '../components/form-error';
+import { AuctionCreationForm } from '../components/market/auction-form';
 import { TextField } from '../components/text-field';
 import { ProposeTrade } from '../components/trade/propose-trade';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
@@ -912,39 +913,50 @@ interface OfferSheetProps {
   exemplaires: CollectionCard[];
 }
 
+function OwnOfferSheet({ card, exemplaires }: { card: CardDetail; exemplaires: CollectionCard[] }) {
+  const [notice, setNotice] = useState<'listed' | 'auctioned' | null>(null);
+  const listing = card.listing;
+
+  return (
+    <div className="space-y-4">
+      {notice !== null ? (
+        <p
+          role="status"
+          className="font-mono text-[11px] uppercase tracking-[0.16em] text-verdigris-text"
+        >
+          {notice === 'listed' ? CARD_DETAIL.marketSuccess : CARD_DETAIL.auctionSuccess}
+        </p>
+      ) : null}
+
+      {listing && listing.status === 'OPEN' ? (
+        <ListedPanel card={card} listing={listing} />
+      ) : card.locked ? (
+        <LockedPanel />
+      ) : (
+        <div className="space-y-4">
+          <SellForm
+            card={card}
+            exemplaires={exemplaires.filter((exemplaire) => !exemplaire.locked)}
+            onListed={() => setNotice('listed')}
+          />
+          <CardAuctionForm
+            card={card}
+            exemplaires={exemplaires}
+            onAuctioned={() => setNotice('auctioned')}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
-  const [justListed, setJustListed] = useState(false);
   const listing = card.listing;
 
   // Marché et troc sont des flux de jeu : un monument n'y entre jamais.
   if (card.category === 'MONUMENT') return null;
 
-  if (isOwn) {
-    return (
-      <div className="space-y-4">
-        {justListed ? (
-          <p
-            role="status"
-            className="font-mono text-[11px] uppercase tracking-[0.16em] text-verdigris-text"
-          >
-            {CARD_DETAIL.marketSuccess}
-          </p>
-        ) : null}
-
-        {listing && listing.status === 'OPEN' ? (
-          <ListedPanel card={card} listing={listing} />
-        ) : card.locked ? (
-          <LockedPanel />
-        ) : (
-          <SellForm
-            card={card}
-            exemplaires={exemplaires.filter((exemplaire) => !exemplaire.locked)}
-            onListed={() => setJustListed(true)}
-          />
-        )}
-      </div>
-    );
-  }
+  if (isOwn) return <OwnOfferSheet card={card} exemplaires={exemplaires} />;
 
   if (listing && listing.status === 'OPEN') {
     return <BuyPanel card={card} listing={listing} />;
@@ -964,6 +976,76 @@ function OfferSheet({ card, isOwn, exemplaires }: OfferSheetProps) {
   );
 }
 
+/**
+ * La carte consultée est toujours candidate : elle est possédée et non
+ * verrouillée (sinon le formulaire n'est pas rendu), même quand la collection
+ * est vide, en chargement ou en erreur. Les exemplaires du groupe complètent la
+ * liste, dédoublonnés par id. Marché exclut les monuments et les lignes sans
+ * score : rien n'est inventé.
+ */
+function buildSellCandidates(
+  card: CardDetail,
+  exemplaires: readonly CollectionCard[],
+): SellCandidate[] {
+  const byId = new Map<string, SellCandidate>();
+  if (card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null) {
+    byId.set(card.id, {
+      id: card.id,
+      score: card.score,
+      source: card.source,
+      acquiredAt: card.acquiredAt,
+      usedInTableaux: card.usedInTableaux,
+    });
+  }
+  for (const exemplaire of exemplaires) {
+    if (exemplaire.locked) continue;
+    if (
+      exemplaire.category === 'MONUMENT' ||
+      exemplaire.rarity === null ||
+      exemplaire.score === null
+    ) {
+      continue;
+    }
+    if (!byId.has(exemplaire.id)) {
+      byId.set(exemplaire.id, {
+        id: exemplaire.id,
+        score: exemplaire.score,
+        source: exemplaire.source,
+        acquiredAt: exemplaire.acquiredAt,
+        usedInTableaux: exemplaire.usedInTableaux,
+      });
+    }
+  }
+  return [...byId.values()];
+}
+
+interface ExemplaireSelectProps {
+  label: string;
+  candidates: readonly SellCandidate[];
+  selectedId: string;
+  onChange: (cardId: string) => void;
+}
+
+function ExemplaireSelect({ label, candidates, selectedId, onChange }: ExemplaireSelectProps) {
+  if (candidates.length <= 1) return null;
+  return (
+    <label className="block space-y-2">
+      <span className="font-mono text-xs uppercase tracking-[0.16em] text-vellum/70">{label}</span>
+      <select
+        value={selectedId}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
+      >
+        {candidates.map((exemplaire) => (
+          <option key={exemplaire.id} value={exemplaire.id}>
+            {exemplaireOptionLabel(exemplaire)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function SellForm({
   card,
   exemplaires,
@@ -978,45 +1060,7 @@ function SellForm({
   const [selectedId, setSelectedId] = useState('');
   const [warningOpen, setWarningOpen] = useState(false);
 
-  // La carte consultée est toujours candidate : elle est possédée et non
-  // verrouillée (sinon SellForm n'est pas rendu), même quand la collection est
-  // vide, en chargement ou en erreur. Les exemplaires du groupe complètent la
-  // liste, dédoublonnés par id.
-  const candidates = useMemo<SellCandidate[]>(() => {
-    // La carte consultée d'abord : son détail est la source la plus fraîche pour
-    // son libellé. Les exemplaires du groupe complètent, dédoublonnés par id.
-    // Marché exclut les monuments et les lignes sans score : rien n'est inventé.
-    const byId = new Map<string, SellCandidate>();
-    if (card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null) {
-      byId.set(card.id, {
-        id: card.id,
-        score: card.score,
-        source: card.source,
-        acquiredAt: card.acquiredAt,
-        usedInTableaux: card.usedInTableaux,
-      });
-    }
-    for (const exemplaire of exemplaires) {
-      if (exemplaire.locked) continue;
-      if (
-        exemplaire.category === 'MONUMENT' ||
-        exemplaire.rarity === null ||
-        exemplaire.score === null
-      ) {
-        continue;
-      }
-      if (!byId.has(exemplaire.id)) {
-        byId.set(exemplaire.id, {
-          id: exemplaire.id,
-          score: exemplaire.score,
-          source: exemplaire.source,
-          acquiredAt: exemplaire.acquiredAt,
-          usedInTableaux: exemplaire.usedInTableaux,
-        });
-      }
-    }
-    return [...byId.values()];
-  }, [exemplaires, card]);
+  const candidates = useMemo(() => buildSellCandidates(card, exemplaires), [exemplaires, card]);
 
   // Aucun repli implicite sur un autre exemplaire : le choix explicite, sinon
   // la carte consultée, sinon rien (la vente reste alors impossible).
@@ -1082,24 +1126,12 @@ function SellForm({
       >
         <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.marketTitle}</h2>
 
-        {candidates.length > 1 ? (
-          <label className="block space-y-2">
-            <span className="font-mono text-xs uppercase tracking-[0.16em] text-vellum/70">
-              {CARD_DETAIL.exemplaireChooseLabel}
-            </span>
-            <select
-              value={selected?.id ?? ''}
-              onChange={(event) => setSelectedId(event.target.value)}
-              className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
-            >
-              {candidates.map((exemplaire) => (
-                <option key={exemplaire.id} value={exemplaire.id}>
-                  {exemplaireOptionLabel(exemplaire)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <ExemplaireSelect
+          label={CARD_DETAIL.exemplaireChooseLabel}
+          candidates={candidates}
+          selectedId={selected?.id ?? ''}
+          onChange={setSelectedId}
+        />
 
         {selected !== null ? (
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
@@ -1163,6 +1195,87 @@ function SellForm({
   );
 }
 
+function CardAuctionForm({
+  card,
+  exemplaires,
+  onAuctioned,
+}: {
+  card: CardDetail;
+  exemplaires: CollectionCard[];
+  onAuctioned: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const collectionQuery = useQuery(collectionQueryOptions);
+  const [selectedId, setSelectedId] = useState('');
+
+  const candidates = useMemo(() => buildSellCandidates(card, exemplaires), [exemplaires, card]);
+
+  // L'API protège le dernier exemplaire d'une référence (catégorie + code) :
+  // la collection complète compte les copies, même verrouillées.
+  const refCopies = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of collectionQuery.data?.items ?? []) {
+      if (item.category === card.category && item.refCode === card.refCode) ids.add(item.id);
+    }
+    if (card.category !== 'MONUMENT') ids.add(card.id);
+    for (const exemplaire of exemplaires) {
+      if (exemplaire.category === card.category && exemplaire.refCode === card.refCode) {
+        ids.add(exemplaire.id);
+      }
+    }
+    return ids.size;
+  }, [collectionQuery.data, exemplaires, card.category, card.refCode, card.id]);
+
+  const selected =
+    candidates.find((candidate) => candidate.id === selectedId) ??
+    candidates.find((candidate) => candidate.id === card.id) ??
+    null;
+
+  if (refCopies < 2 || selected === null) {
+    return (
+      <section className="space-y-3 rounded-sheet border border-brass/30 bg-cabinet-raised p-6 md:p-7">
+        <h2 className="font-display text-xl text-vellum">{CARD_DETAIL.auctionTitle}</h2>
+        <p className="text-[13px] leading-relaxed text-vellum/65">{CARD_DETAIL.auctionLastCopy}</p>
+      </section>
+    );
+  }
+
+  function handleCreated(): void {
+    setSelectedId('');
+    onAuctioned();
+    void queryClient.invalidateQueries({ queryKey: ['cards', 'detail'] });
+  }
+
+  return (
+    <AuctionCreationForm
+      title={CARD_DETAIL.auctionTitle}
+      selected={{
+        id: selected.id,
+        nom: card.nom || card.refCode,
+        usedInTableaux: selected.usedInTableaux,
+      }}
+      onCreated={handleCreated}
+      selector={
+        <>
+          <ExemplaireSelect
+            label={CARD_DETAIL.auctionExemplaireLabel}
+            candidates={candidates}
+            selectedId={selected.id}
+            onChange={setSelectedId}
+          />
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
+            {CARD_DETAIL.auctionExemplaireStatus} · {exemplaireSellingLabel(selected)}
+          </p>
+          <TableauWarningNote
+            show={selected.usedInTableaux === true}
+            message={CARD_DETAIL.marketTableauWarningInline}
+          />
+        </>
+      }
+    />
+  );
+}
+
 function ListedPanel({
   card,
   listing,
@@ -1188,7 +1301,8 @@ function ListedPanel({
       </p>
 
       <Link
-        to="/market/mine"
+        to="/market"
+        search={{ tab: 'mine' }}
         aria-label={`${CARD_DETAIL.listedManage} — ${card.nom}`}
         className={outlineButtonClass}
       >

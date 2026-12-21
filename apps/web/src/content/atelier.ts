@@ -79,7 +79,7 @@ export interface CraftHoldCounts {
 
 /** Ce qui retient une copie, la salle qui le tient, et le lien pour y aller. */
 export const CRAFT_HOLDS = {
-  listed: { label: 'en vente', room: 'Mes Offres', to: '/market/mine' },
+  listed: { label: 'en vente', room: 'Le Comptoir', to: '/market' },
   traded: { label: 'dans un troc', room: 'Les Amis', to: '/friends' },
   tabled: { label: 'dans un tableau', room: 'La Planche', to: '/tableau' },
 } as const;

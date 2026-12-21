@@ -963,10 +963,9 @@ test.describe('mobile — les lignes du tiroir contiennent leur planche', () => 
 const SECONDARY_ROOMS: ReadonlyArray<readonly [string, string]> = [
   ['Le Comptoir', '/market'],
   ['Les Planches', '/tableaux'],
-  ['Mes Offres', '/market/mine'],
 ];
 
-const SECONDARY_LABELS: readonly string[] = ['Le Comptoir', 'Les Planches', 'Mes Offres'];
+const SECONDARY_LABELS: readonly string[] = ['Le Comptoir', 'Les Planches'];
 
 /** La seule affordance mobile vers `/compte` : le pied de la feuille, hors des salles. */
 const ACCOUNT_LINK = 'Mon compte';
