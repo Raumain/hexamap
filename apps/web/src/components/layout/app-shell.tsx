@@ -21,7 +21,6 @@ function isClassicCabinetPath(pathname: string): boolean {
     '/friends',
     '/guichet',
     '/quetes',
-    '/defis',
     '/cercles',
     '/patrimoine',
     '/souhaits',

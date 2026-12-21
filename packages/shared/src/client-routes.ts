@@ -24,7 +24,6 @@ const EXACT_CLIENT_ROUTES: ReadonlySet<string> = new Set([
   '/compte',
   '/confidentialite',
   '/decouverte',
-  '/defis',
   '/dictionnaire',
   '/dictionnaire/',
   '/friends',

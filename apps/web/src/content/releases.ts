@@ -36,12 +36,8 @@ export const RELEASES: readonly ReleaseNote[] = [
     date: '2026-12-15',
     title: 'Le cabinet s’agrandit et se raconte',
     intro:
-      'Défis, cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
+      'Cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
     items: [
-      {
-        title: 'Les Défis du Cadastre et les duels entre amis',
-        body: 'Chaque jour, trois questions sur les communes de France rapportent des écus. Défiez un ami en duel asynchrone : vous répondez d’abord, il joue les mêmes questions à son rythme.',
-      },
       {
         title: 'Les Cercles de cartographes',
         body: 'Créez un cercle ou rejoignez jusqu’à dix cartographes avec un code. Les cartes distinctes trouvées ensemble font avancer un objectif hebdomadaire et une récompense à réclamer.',
@@ -52,7 +48,7 @@ export const RELEASES: readonly ReleaseNote[] = [
       },
       {
         title: 'Le Patrimoine',
-        body: 'Les quêtes du jour et le défi réussi 3/3 offrent des fragments : ouvrez un carnet pour découvrir 24 monuments et complétez votre collection personnelle du Patrimoine.',
+        body: 'Les quêtes du jour et la 1re place du Palmarès Thème offrent des fragments : ouvrez un carnet pour découvrir 24 monuments et complétez votre collection personnelle du Patrimoine.',
       },
       {
         title: 'Des révélations animées et un retour sonore optionnel',
@@ -60,8 +56,8 @@ export const RELEASES: readonly ReleaseNote[] = [
       },
     ],
     cta: {
-      label: 'Relever le défi du jour',
-      href: '/defis',
+      label: 'Découvrir le Patrimoine',
+      href: '/patrimoine',
     },
   },
   {

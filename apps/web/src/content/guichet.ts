@@ -70,7 +70,6 @@ export const GUICHIET = {
     markRead: 'Marquer comme lu',
     viewPlayer: 'Voir le joueur',
     viewMarket: 'Voir le Comptoir',
-    viewDefis: 'Voir Les Défis',
   },
   descriptions: {
     FRIEND_REQUEST: (pseudo: string) => `${pseudo} vous demande en ami.`,
@@ -116,7 +115,7 @@ export const GUICHIET = {
     TRADE_DECLINED: 'Votre échange a été refusé.',
     TRADE_WITHDRAWN: 'L’auteur a retiré sa proposition d’échange.',
     TRADE_EXPIRED: 'Votre échange a expiré sans réponse.',
-    DUEL_RECEIVED: (pseudo: string) => `${pseudo} vous a défié sur Les Défis.`,
+    DUEL_RECEIVED: (pseudo: string) => `${pseudo} vous a défié sur les défis du Cadastre.`,
     REFERRAL_REWARDED: (pseudo: string, ecus: number, bonusCharges: number) =>
       `${pseudo} a qualifié votre invitation : ${ecus} écus et ${bonusCharges} charge${
         bonusCharges === 1 ? '' : 's'

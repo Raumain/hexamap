@@ -359,14 +359,14 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(head).toContain('<meta name="msvalidate.01" content="jeton-bing">');
   });
 
-  // ROADMAP A10 — les six salles derrière session. Le serveur et le client
-  // lisent la même table (`seoPageForPath`) : le `<head>` servi doit porter le
-  // bon titre, rester noindex et ne déclarer aucune canonique.
+  // ROADMAP A10 — les salles derrière session (hors `/defis`, retirée par
+  // E42). Le serveur et le client lisent la même table (`seoPageForPath`) : le
+  // `<head>` servi doit porter le bon titre, rester noindex et ne déclarer
+  // aucune canonique.
   it('A10 — les salles privées portent leur titre en noindex, sans canonique', () => {
     const rooms: readonly (readonly [string, string])[] = [
       ['/atelier', 'L’Atelier — Hexamap'],
       ['/quetes', 'Les Quêtes — Hexamap'],
-      ['/defis', 'Les Défis — Hexamap'],
       ['/cercles', 'Les Cercles — Hexamap'],
       ['/patrimoine', 'Le Patrimoine — Hexamap'],
       ['/souhaits', 'Mes Souhaits — Hexamap'],

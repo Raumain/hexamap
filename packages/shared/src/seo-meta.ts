@@ -275,13 +275,6 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
     indexable: false,
   },
   {
-    path: '/defis',
-    title: 'Les Défis — Hexamap',
-    description:
-      'Trois questions de géographie sur les communes de France : le défi du jour et les duels entre amis.',
-    indexable: false,
-  },
-  {
     path: '/cercles',
     title: 'Les Cercles — Hexamap',
     description:

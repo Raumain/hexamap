@@ -19,7 +19,6 @@ import { Route as CollectionRouteImport } from './routes/collection'
 import { Route as CompteRouteImport } from './routes/compte'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as DecouverteRouteImport } from './routes/decouverte'
-import { Route as DefisRouteImport } from './routes/defis'
 import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as GuichetRouteImport } from './routes/guichet'
 import { Route as HomeRouteImport } from './routes/home'
@@ -102,11 +101,6 @@ const ConfidentialiteRoute = ConfidentialiteRouteImport.update({
 const DecouverteRoute = DecouverteRouteImport.update({
   id: '/decouverte',
   path: '/decouverte',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DefisRoute = DefisRouteImport.update({
-  id: '/defis',
-  path: '/defis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FriendsRoute = FriendsRouteImport.update({
@@ -287,7 +281,6 @@ export interface FileRoutesByFullPath {
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
-  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
@@ -333,7 +326,6 @@ export interface FileRoutesByTo {
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
-  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
@@ -380,7 +372,6 @@ export interface FileRoutesById {
   '/compte': typeof CompteRoute
   '/confidentialite': typeof ConfidentialiteRoute
   '/decouverte': typeof DecouverteRoute
-  '/defis': typeof DefisRoute
   '/friends': typeof FriendsRoute
   '/guichet': typeof GuichetRoute
   '/home': typeof HomeRoute
@@ -428,7 +419,6 @@ export interface FileRouteTypes {
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
-    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
@@ -474,7 +464,6 @@ export interface FileRouteTypes {
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
-    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
@@ -520,7 +509,6 @@ export interface FileRouteTypes {
     | '/compte'
     | '/confidentialite'
     | '/decouverte'
-    | '/defis'
     | '/friends'
     | '/guichet'
     | '/home'
@@ -567,7 +555,6 @@ export interface RootRouteChildren {
   CompteRoute: typeof CompteRoute
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   DecouverteRoute: typeof DecouverteRoute
-  DefisRoute: typeof DefisRoute
   FriendsRoute: typeof FriendsRoute
   GuichetRoute: typeof GuichetRoute
   HomeRoute: typeof HomeRoute
@@ -673,13 +660,6 @@ declare module '@tanstack/react-router' {
       path: '/decouverte'
       fullPath: '/decouverte'
       preLoaderRoute: typeof DecouverteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/defis': {
-      id: '/defis'
-      path: '/defis'
-      fullPath: '/defis'
-      preLoaderRoute: typeof DefisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/friends': {
@@ -927,7 +907,6 @@ const rootRouteChildren: RootRouteChildren = {
   CompteRoute: CompteRoute,
   ConfidentialiteRoute: ConfidentialiteRoute,
   DecouverteRoute: DecouverteRoute,
-  DefisRoute: DefisRoute,
   FriendsRoute: FriendsRoute,
   GuichetRoute: GuichetRoute,
   HomeRoute: HomeRoute,
