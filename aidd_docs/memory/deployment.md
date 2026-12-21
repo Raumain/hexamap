@@ -17,7 +17,7 @@ flowchart LR
 
 - Dev : `./dev.sh` / `compose.yml` (API `:3000`, web `:5174`, PostgreSQL en loopback uniquement ; profils `tools` pour la gate et les commandes DB, `admin` pour pgAdmin).
 - E2E : `docker-compose.e2e.yml` isolé (base `hexamap_e2e`, API cible prod, Caddy `https://hexamap.test`, seed).
-- Production : conteneur unique API + SPA derrière Traefik (port conteneur 3000, `PUBLIC_ORIGIN` canonique, volumes `hexamap_prod_*`).
+- Production : conteneur unique API + SPA derrière Traefik (port conteneur 3000, `PUBLIC_ORIGIN` canonique, volumes `hexamap_prod_*`) ; signalements joueurs via `GITHUB_TOKEN` (facultatif, `503 FEEDBACK_UNAVAILABLE` sans) et `GITHUB_REPO` (défaut `Raumain/hexamap`), transmis par `docker-compose.prod.yml`.
 
 ## Publication
 

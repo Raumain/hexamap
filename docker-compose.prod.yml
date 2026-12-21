@@ -109,6 +109,10 @@ services:
       # `MAIL_OUTBOX_DIR` est réservé au développement et aux tests.
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      # Signalements joueurs : dépôt GitHub public des issues. Facultatives à
+      # dessein : sans jeton, la route répond `503 FEEDBACK_UNAVAILABLE`.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO: ${GITHUB_REPO:-Raumain/hexamap}
       BLASONS_DIR: /data/blasons
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
       # Boutique : ouverte au lancement, donc les six variables sont **exigées**.

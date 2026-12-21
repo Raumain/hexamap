@@ -274,7 +274,8 @@ export type NotificationKind =
   | 'REFERRAL_MILESTONE'
   | 'AUCTION_WON'
   | 'AUCTION_SOLD'
-  | 'DUEL_RECEIVED';
+  | 'DUEL_RECEIVED'
+  | 'FEEDBACK_ISSUE';
 
 export interface NotificationTable {
   id: Generated<string>;
@@ -598,6 +599,14 @@ export interface UserPatrimoineGrantTable {
   created_at: Generated<Date>;
 }
 
+/** Contrat `0050` — capture d'écran d'un signalement, identifiant aléatoire. */
+export interface FeedbackImageTable {
+  id: string;
+  mime_type: string;
+  data: Buffer;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   user: UserTable;
   session: SessionTable;
@@ -653,4 +662,5 @@ export interface Database {
   ref_monuments: RefMonumentTable;
   user_patrimoine: UserPatrimoineTable;
   user_patrimoine_grants: UserPatrimoineGrantTable;
+  feedback_images: FeedbackImageTable;
 }

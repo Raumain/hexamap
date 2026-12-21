@@ -50,6 +50,7 @@ export const GUICHIET = {
     MARKET: 'Comptoir',
     TRADE: 'Échanges',
     REWARD: 'Récompenses',
+    SYSTEM: 'Signalements',
   } satisfies Record<NotificationFamily, string>,
   filters: {
     label: 'Filtrer les avis',
@@ -70,6 +71,7 @@ export const GUICHIET = {
     markRead: 'Marquer comme lu',
     viewPlayer: 'Voir le joueur',
     viewMarket: 'Voir le Comptoir',
+    viewIssue: 'Voir l’issue',
   },
   descriptions: {
     FRIEND_REQUEST: (pseudo: string) => `${pseudo} vous demande en ami.`,
@@ -170,6 +172,10 @@ export const GUICHIET = {
       }
       return `${reached}.`;
     },
+    FEEDBACK_ISSUE: (hasLink: boolean) =>
+      hasLink
+        ? 'Votre signalement a été transmis. Retrouvez l’issue sur GitHub.'
+        : 'Votre signalement a été transmis.',
     unknown: 'Un avis est arrivé au guichet.',
   },
   when: {

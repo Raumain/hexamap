@@ -49,6 +49,7 @@ import * as equilibrageAtelier from '../migrations/0046_equilibrage_atelier';
 import * as completionTiers from '../migrations/0047_completion_tiers';
 import * as ticketBatchIndex from '../migrations/0048_ticket_batch_index';
 import * as patrimoineTheme from '../migrations/0049_patrimoine_theme';
+import * as feedbackImages from '../migrations/0050_feedback_images';
 import type { Database } from './schema';
 
 /**
@@ -107,6 +108,7 @@ const migrations: Record<string, Migration> = {
   '0047_completion_tiers': completionTiers,
   '0048_ticket_batch_index': ticketBatchIndex,
   '0049_patrimoine_theme': patrimoineTheme,
+  '0050_feedback_images': feedbackImages,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

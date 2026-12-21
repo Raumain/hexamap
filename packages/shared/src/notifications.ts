@@ -24,6 +24,7 @@ export const NOTIFICATION_KINDS = [
   'AUCTION_WON',
   'AUCTION_SOLD',
   'DUEL_RECEIVED',
+  'FEEDBACK_ISSUE',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -35,7 +36,7 @@ export function isNotificationKind(value: unknown): value is NotificationKind {
 }
 
 /** Familles de rangement du Guichet : la salle filtre par famille, jamais par `kind`. */
-export const NOTIFICATION_FAMILIES = ['SOCIAL', 'MARKET', 'TRADE', 'REWARD'] as const;
+export const NOTIFICATION_FAMILIES = ['SOCIAL', 'MARKET', 'TRADE', 'REWARD', 'SYSTEM'] as const;
 
 export type NotificationFamily = (typeof NOTIFICATION_FAMILIES)[number];
 
@@ -57,6 +58,7 @@ export const NOTIFICATION_FAMILY: Record<NotificationKind, NotificationFamily> =
   AUCTION_WON: 'MARKET',
   AUCTION_SOLD: 'MARKET',
   DUEL_RECEIVED: 'SOCIAL',
+  FEEDBACK_ISSUE: 'SYSTEM',
 };
 
 const NOTIFICATION_FAMILY_SET: ReadonlySet<string> = new Set(NOTIFICATION_FAMILIES);
