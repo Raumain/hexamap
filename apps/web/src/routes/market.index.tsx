@@ -4,7 +4,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { AuctionCard } from '../components/market/auction-card';
+import { CreateAuctionForm } from '../components/market/auction-form';
 import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
+import { MyAuctions } from '../components/market/my-auctions';
+import { MyListings, SellForm } from '../components/market/sell-form';
 import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
@@ -54,7 +57,17 @@ const outlineButtonClass =
 const buyButtonClass =
   'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
 
+const MARKET_TABS = ['listings', 'auctions', 'mine'] as const;
+type MarketTab = (typeof MARKET_TABS)[number];
+
+type MarketSearch = { tab?: MarketTab };
+
 export const Route = createFileRoute('/market/')({
+  validateSearch: (search: Record<string, unknown>): MarketSearch => {
+    const tab = search.tab;
+    if (tab === 'listings' || tab === 'auctions' || tab === 'mine') return { tab };
+    return {};
+  },
   component: MarketPage,
 });
 
@@ -82,7 +95,8 @@ function MarketPage() {
         subtitle={MARKET.subtitle}
       >
         <Link
-          to="/market/mine"
+          to="/market"
+          search={{ tab: 'mine' }}
           className="mt-5 inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
         >
           {MARKET.manageMine}
@@ -96,9 +110,6 @@ function MarketPage() {
   );
 }
 
-const MARKET_TABS = ['listings', 'auctions'] as const;
-type MarketTab = (typeof MARKET_TABS)[number];
-
 const tabBaseClass =
   'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
@@ -106,29 +117,52 @@ function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
 }
 
+function marketTabLabel(tab: MarketTab): string {
+  switch (tab) {
+    case 'listings':
+      return AUCTIONS.tabListings;
+    case 'auctions':
+      return AUCTIONS.tabAuctions;
+    case 'mine':
+      return AUCTIONS.tabMine;
+  }
+}
+
 function nextTabFor(key: string, current: MarketTab): MarketTab | null {
+  const index = MARKET_TABS.indexOf(current);
   switch (key) {
     case 'ArrowRight':
+      return MARKET_TABS[(index + 1) % MARKET_TABS.length] ?? current;
     case 'ArrowLeft':
-      return current === 'listings' ? 'auctions' : 'listings';
+      return MARKET_TABS[(index - 1 + MARKET_TABS.length) % MARKET_TABS.length] ?? current;
     case 'Home':
       return 'listings';
     case 'End':
-      return 'auctions';
+      return 'mine';
     default:
       return null;
   }
 }
 
 function MarketBody({ userId }: { userId: string }) {
-  const [tab, setTab] = useState<MarketTab>('listings');
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const tab: MarketTab = search.tab ?? 'listings';
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function selectTab(next: MarketTab): void {
+    void navigate({
+      to: '/market',
+      search: next === 'listings' ? {} : { tab: next },
+      replace: true,
+    });
+  }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     const next = nextTabFor(event.key, tab);
     if (!next) return;
     event.preventDefault();
-    setTab(next);
+    selectTab(next);
     const index = MARKET_TABS.indexOf(next);
     tabRefs.current[index]?.focus();
   }
@@ -142,7 +176,6 @@ function MarketBody({ userId }: { userId: string }) {
       >
         {MARKET_TABS.map((entry, index) => {
           const active = tab === entry;
-          const label = entry === 'listings' ? AUCTIONS.tabListings : AUCTIONS.tabAuctions;
           return (
             <button
               key={entry}
@@ -155,11 +188,11 @@ function MarketBody({ userId }: { userId: string }) {
               aria-selected={active}
               aria-controls={`market-panel-${entry}`}
               tabIndex={active ? 0 : -1}
-              onClick={() => setTab(entry)}
+              onClick={() => selectTab(entry)}
               onKeyDown={onTabKeyDown}
               className={`${tabBaseClass} ${tabStateClass(active)}`}
             >
-              {label}
+              {marketTabLabel(entry)}
             </button>
           );
         })}
@@ -169,9 +202,18 @@ function MarketBody({ userId }: { userId: string }) {
         <div role="tabpanel" id="market-panel-listings" aria-labelledby="market-tab-listings">
           <ListingsPanel userId={userId} />
         </div>
-      ) : (
+      ) : tab === 'auctions' ? (
         <div role="tabpanel" id="market-panel-auctions" aria-labelledby="market-tab-auctions">
           <AuctionsPanel />
+        </div>
+      ) : (
+        <div role="tabpanel" id="market-panel-mine" aria-labelledby="market-tab-mine">
+          <div className="space-y-10">
+            <SellForm />
+            <MyListings />
+            <CreateAuctionForm />
+            <MyAuctions />
+          </div>
         </div>
       )}
     </div>
@@ -284,7 +326,8 @@ function AuctionsPanel() {
             {AUCTIONS.emptyDescription}
           </p>
           <Link
-            to="/market/mine"
+            to="/market"
+            search={{ tab: 'mine' }}
             className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {AUCTIONS.manageMine}
@@ -312,7 +355,8 @@ function AuctionsPanel() {
       )}
 
       <Link
-        to="/market/mine"
+        to="/market"
+        search={{ tab: 'mine' }}
         className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
       >
         {AUCTIONS.manageMine}
@@ -401,7 +445,8 @@ function ListingsPanel({ userId }: { userId: string }) {
           {MARKET.emptyDescription}
         </p>
         <Link
-          to="/market/mine"
+          to="/market"
+          search={{ tab: 'mine' }}
           className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
         >
           {MARKET.manageMine}
@@ -616,7 +661,8 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
               {MARKET.ownListing}
             </span>
             <Link
-              to="/market/mine"
+              to="/market"
+              search={{ tab: 'mine' }}
               className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
             >
               {MARKET.manageMine}

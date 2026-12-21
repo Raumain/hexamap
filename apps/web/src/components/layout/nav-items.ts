@@ -15,7 +15,6 @@ type SalonPath =
   | '/patrimoine'
   | '/souhaits'
   | '/market'
-  | '/market/mine'
   | '/achievements'
   | '/atlas'
   | '/palmares'
@@ -126,12 +125,6 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
       'M9 11a3.5 3.5 0 0 1 0-7 3.5 3.5 0 0 1 0 7M2 20c0-3 3.1-5 7-5s7 2 7 5M16.5 5.2a3 3 0 0 1 0 5.6M19.5 20c-.2-2.3-1.2-3.9-3-4.5',
   },
   {
-    to: '/market/mine',
-    label: 'Mes Offres',
-    short: 'Offres',
-    glyph: 'M3 12l9-9 9 9-9 9zM8 12h8M12 8v8',
-  },
-  {
     to: '/achievements',
     label: 'Les Médailles',
     short: 'Médailles',
@@ -199,7 +192,6 @@ const SALON_TITLES: Record<string, string> = {
   '/patrimoine': 'Le Patrimoine',
   '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',
-  '/market/mine': 'Mes Offres',
   '/achievements': 'Les Médailles',
   '/atlas': "L'Atlas",
   '/palmares': 'Le Palmarès',
@@ -223,10 +215,7 @@ export function salonForPath(pathname: string): string {
 
 export function isNavItemActive(item: NavItem, pathname: string): boolean {
   if (item.to === '/releve') return pathname === '/releve' || pathname.startsWith('/tickets/');
-  if (item.to === '/market')
-    return (
-      pathname === '/market' || (pathname.startsWith('/market/') && pathname !== '/market/mine')
-    );
+  if (item.to === '/market') return pathname === '/market' || pathname.startsWith('/market/');
   if (item.to === '/boutique') return pathname === '/boutique' || pathname.startsWith('/boutique/');
   return pathname === item.to;
 }

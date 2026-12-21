@@ -28,7 +28,8 @@ export function listingsCountLabel(shown: number, total: number): string {
 export const MARKET = {
   eyebrow: 'Marché',
   title: 'Hôtel des ventes',
-  subtitle: 'Achetez et vendez des cartes à prix fixe pour compléter votre collection.',
+  subtitle:
+    'Achetez et vendez des cartes à prix fixe ou aux enchères pour compléter votre collection.',
   loadingSession: SESSION.loading,
   loading: 'Chargement des annonces…',
   retry: 'Réessayer',
@@ -51,13 +52,10 @@ export const MARKET = {
   sellerLabel: 'Vendeur',
   sellerAnonymous: 'Anonyme',
   scoreLabel: 'Score',
-  manageMine: 'Gérer mes ventes',
+  manageMine: 'Gérer mes ventes et enchères',
 } as const;
 
 export const MARKET_MINE = {
-  title: 'Mes ventes',
-  subtitle: 'Déposer une carte, suivre son annonce.',
-  loadingSession: SESSION.loading,
   loading: 'Chargement de vos annonces…',
   retry: 'Réessayer',
   emptyTitle: 'Aucune annonce.',
@@ -125,9 +123,10 @@ export function auctionBidCountLabel(count: number): string {
 }
 
 export const AUCTIONS = {
-  tabsLabel: 'Annonces et enchères',
+  tabsLabel: 'Annonces, enchères et ventes personnelles',
   tabListings: 'Annonces',
   tabAuctions: 'Enchères',
+  tabMine: 'Mes ventes et enchères',
   loading: 'Chargement des enchères…',
   retry: 'Réessayer',
   emptyTitle: 'Aucune enchère ouverte.',
@@ -159,7 +158,7 @@ export const AUCTIONS = {
   historyEmpty: 'Aucune mise pour le moment.',
   historyLoading: 'Chargement de l’historique…',
   historyViewer: 'Vous',
-  manageMine: 'Gérer mes enchères',
+  manageMine: 'Gérer mes ventes et enchères',
 } as const;
 
 export function auctionBidInvalidLabel(minimum: number): string {
@@ -198,6 +197,8 @@ export const AUCTIONS_MINE = {
   durationInvalid: 'Entrez une durée entière entre 1 et 48 heures.',
   createSubmit: 'Créer l’enchère',
   creating: 'Création…',
+  tableauWarningConfirm: 'Mettre aux enchères',
+  tableauWarningPending: 'Mise aux enchères…',
   scoreLabel: 'Score',
   endLabel: 'Fin',
   currentPriceLabel: 'Prix courant',

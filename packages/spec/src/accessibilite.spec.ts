@@ -203,12 +203,13 @@ describe('C32 — cibles tactiles du quotidien ≥ 44 px', () => {
       /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
     );
     expect(readWebFile('routes/market.index.tsx')).toMatch(/buyButtonClass\s*=\s*[\s\S]*?min-h-11/);
-    expect(readWebFile('routes/market.mine.tsx')).toMatch(
-      /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
-    );
-    expect(readWebFile('routes/market.mine.tsx')).toMatch(
-      /primaryButtonClass\s*=\s*[\s\S]*?min-h-11/,
-    );
+    expect(readWebFile('components/ui/button-classes.ts')).toMatch(/min-h-11/);
+    expect(readWebFile('components/market/market-form-classes.ts')).toMatch(/min-h-11/);
+    expect(readWebFile('components/market/sell-form.tsx')).toContain('outlineButtonClass');
+    expect(readWebFile('components/market/sell-form.tsx')).toContain('primaryButtonClass');
+    expect(readWebFile('components/market/auction-form.tsx')).toContain('outlineButtonClass');
+    expect(readWebFile('components/market/auction-form.tsx')).toContain('primaryButtonClass');
+    expect(readWebFile('components/market/my-auctions.tsx')).toContain('outlineButtonClass');
     expect(readWebFile('components/layout/app-shell.tsx')).toMatch(/to="\/login"[\s\S]*?min-h-11/);
     expect(readWebFile('routes/decouverte.tsx')).toMatch(/to="\/login"[\s\S]*?min-h-11/);
     expect(readWebFile('routes/releve.tsx')).toMatch(/to="\/collection"[\s\S]*?min-h-11/);

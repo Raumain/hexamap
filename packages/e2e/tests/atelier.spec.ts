@@ -306,7 +306,7 @@ test.describe("L'Atelier", () => {
       );
       // Une grappe retenue n'offre aucune action, et dit où aller la débloquer.
       await expect(held.getByRole('button', { name: /^Fusionner/ })).toHaveCount(0);
-      await expect(held.getByRole('link', { name: 'Voir Mes Offres' })).toBeVisible();
+      await expect(held.getByRole('link', { name: 'Voir Le Comptoir' })).toBeVisible();
     } finally {
       for (const id of listings) {
         const cancelled = await page.request.delete(`/api/v1/market/listings/${id}`);

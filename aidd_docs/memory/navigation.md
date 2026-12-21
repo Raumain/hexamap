@@ -15,7 +15,7 @@ flowchart LR
     Shell --> Cadastre["Le Cadastre · /collection"]
     Shell --> Planche["La Planche · /tableau"]
     Shell --> Atlas["L'Atlas · /atlas"]
-    Shell --> Comptoir["Le Comptoir · /market · /market/mine"]
+    Shell --> Comptoir["Le Comptoir · /market · annonces, enchères et mes ventes et enchères"]
     Shell --> Guichet["Le Guichet · /guichet"]
     Shell --> Quetes["Quêtes · /quetes"]
     Shell --> Defis["Défis · /defis"]
