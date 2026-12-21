@@ -3,6 +3,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import {
@@ -629,6 +630,10 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
             unlocked,
           };
         });
+
+        // La carte vendue appartient désormais à l'acheteur : la page partagée
+        // et son image OG en cache ne doivent plus nommer le vendeur.
+        invalidatePlayerSeoCache();
 
         const listing = await fetchListing(db, params.id);
         if (!listing) {

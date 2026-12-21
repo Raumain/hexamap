@@ -1,8 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Patrimoine — les monuments sont une collection pure (`.docs/02-database.md`
- * §4.2 et §4.27).
+ * Patrimoine — les monuments sont une collection pure.
  *
  * `ref_monuments` perd `rarete` et `score_base` ; sur `user_cards`, `rarity` et
  * `score` deviennent nullables pour la seule catégorie `MONUMENT`, et les

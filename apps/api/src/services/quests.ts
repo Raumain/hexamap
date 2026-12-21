@@ -3,6 +3,7 @@ import {
   type Category,
   DAILY_QUESTS,
   type DailyQuestKey,
+  dailyQuestAgeAvailable,
   dailyQuestAvailable,
   dailyQuestDefinition,
   dailyQuestTarget,
@@ -99,6 +100,16 @@ function nextMilestoneIn(current: number): number {
   return mod === 0 ? STREAK_MILESTONE_DAY : STREAK_MILESTONE_DAY - mod;
 }
 
+/** Date d'inscription du compte ; un compte introuvable est traité comme neuf. */
+async function loadAccountCreatedAt(exec: Executor, userId: string, now: Date): Promise<Date> {
+  const row = await exec
+    .selectFrom('user')
+    .select('createdAt')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  return row?.createdAt ?? now;
+}
+
 /** Catégories de cartes possédées par le joueur (hors monuments). */
 async function loadOwnedCategories(exec: Executor, userId: string): Promise<Set<Category>> {
   const rows = await exec
@@ -127,7 +138,7 @@ export async function getDailyQuests(
 
   const day = parisDayKey(now);
 
-  const [questRows, allBonus, streakRow, ownedCategories] = await Promise.all([
+  const [questRows, allBonus, streakRow, ownedCategories, createdAt] = await Promise.all([
     exec
       .selectFrom('user_daily_quests')
       .select(['quest_key', 'progress', 'claimed_at'])
@@ -151,12 +162,14 @@ export async function getDailyQuests(
       .where('user_id', '=', userId)
       .executeTakeFirst(),
     loadOwnedCategories(exec, userId),
+    loadAccountCreatedAt(exec, userId, now),
   ]);
 
   const byKey = new Map(questRows.map((row) => [row.quest_key, row] as const));
+  const availability = { createdAt, now };
 
   const quests: DailyQuestState[] = DAILY_QUESTS.filter((definition) =>
-    dailyQuestAvailable(definition, ownedCategories),
+    dailyQuestAvailable(definition, ownedCategories, availability),
   ).map((definition) => {
     const row = byKey.get(definition.key);
     const target = dailyQuestTarget(definition.key, day);
@@ -286,6 +299,7 @@ export async function applyDailyBonuses(
   userId: string,
   day: string,
   now: Date = new Date(),
+  createdAt?: Date,
 ): Promise<DailyBonusResult> {
   const config = await readDailyQuestsConfig(exec);
   const result: DailyBonusResult = {
@@ -296,7 +310,7 @@ export async function applyDailyBonuses(
   };
   if (!config.questsEnabled) return result;
 
-  const [claimedRow, ownedCategories] = await Promise.all([
+  const [claimedRow, ownedCategories, accountCreatedAt] = await Promise.all([
     exec
       .selectFrom('user_daily_quests')
       .select('quest_key')
@@ -305,10 +319,11 @@ export async function applyDailyBonuses(
       .where('claimed_at', 'is not', null)
       .execute(),
     loadOwnedCategories(exec, userId),
+    createdAt ?? loadAccountCreatedAt(exec, userId, now),
   ]);
   const claimedKeys = new Set(claimedRow.map((row) => row.quest_key));
   const availableKeys = DAILY_QUESTS.filter((definition) =>
-    dailyQuestAvailable(definition, ownedCategories),
+    dailyQuestAvailable(definition, ownedCategories, { createdAt: accountCreatedAt, now }),
   ).map((definition) => definition.key);
   const allClaimed = availableKeys.length > 0 && availableKeys.every((key) => claimedKeys.has(key));
 
@@ -380,6 +395,14 @@ export async function recordQuestEvent(
   const safeAmount = Math.max(0, Math.trunc(amount));
   if (safeAmount === 0) return;
 
+  const createdAt = await loadAccountCreatedAt(exec, userId, now);
+  if (!dailyQuestAgeAvailable(definition, createdAt, now)) {
+    // La quête reste masquée : aucune progression n'est écrite, mais la série
+    // quotidienne tient compte de l'action comme de toute activité du jour.
+    await applyDailyBonuses(exec, userId, day, now, createdAt);
+    return;
+  }
+
   const target = dailyQuestTarget(definition.key, day);
   const initial = Math.min(target, safeAmount);
 
@@ -390,7 +413,7 @@ export async function recordQuestEvent(
     set progress = least(${target}, user_daily_quests.progress + ${safeAmount})
   `.execute(exec);
 
-  await applyDailyBonuses(exec, userId, day, now);
+  await applyDailyBonuses(exec, userId, day, now, createdAt);
 }
 
 /** Map une rareté obtenue vers la quête quotidienne correspondante. */
@@ -424,7 +447,7 @@ export async function claimDailyQuest(
 
   const user = await exec
     .selectFrom('user')
-    .select('id')
+    .select(['id', 'createdAt'])
     .where('id', '=', userId)
     .forUpdate()
     .executeTakeFirst();
@@ -436,7 +459,9 @@ export async function claimDailyQuest(
   if (!config.questsEnabled) throw questsDisabled();
 
   const ownedCategories = await loadOwnedCategories(exec, userId);
-  if (!dailyQuestAvailable(definition, ownedCategories)) throw questUnknown();
+  if (!dailyQuestAvailable(definition, ownedCategories, { createdAt: user.createdAt, now })) {
+    throw questUnknown();
+  }
 
   const day = parisDayKey(now);
   const target = dailyQuestTarget(definition.key, day);
@@ -469,7 +494,7 @@ export async function claimDailyQuest(
 
   await creditEcus(exec, userId, config.rewardEcus, `DAILY_QUEST:${day}:${definition.key}`);
 
-  const bonuses = await applyDailyBonuses(exec, userId, day, now);
+  const bonuses = await applyDailyBonuses(exec, userId, day, now, user.createdAt);
 
   return {
     key: definition.key,

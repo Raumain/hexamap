@@ -33,13 +33,13 @@ import {
 import { useSessionState } from '../lib/session';
 
 const PRIMARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const SECONDARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const CHIP =
-  'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-[2px] border px-3 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60';
+  'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-[2px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60';
 
 const CHIP_ON = 'border-brass-deep bg-brass text-cabinet';
 const CHIP_OFF = 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass';
@@ -78,7 +78,7 @@ function GuichetPage() {
       </header>
 
       {session.status === 'loading' ? (
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
           {GUICHIET.loadingSession}
         </p>
       ) : session.status === 'unavailable' ? (
@@ -167,7 +167,7 @@ function GuichetCounter({
 }) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-vellum/55">
+      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
         {unread === 0 ? GUICHIET.bell.announce(0) : `${unread} ${GUICHIET.unreadSuffix(unread)}`}
       </p>
       {unread > 0 ? (
@@ -181,12 +181,12 @@ function GuichetCounter({
 
 /** Retour d'action : une seule ligne, sa couleur porte le ton du verdict. */
 function NoticeLine({ notice }: { notice: Notice | null }) {
-  const tone = notice?.tone === 'error' ? 'text-oxide' : 'text-brass';
+  const tone = notice?.tone === 'error' ? 'text-oxide-text' : 'text-brass';
 
   return (
     <p
       aria-live="polite"
-      className={`min-h-[18px] font-mono text-[10px] uppercase tracking-[0.14em] ${tone}`}
+      className={`min-h-[18px] font-mono text-[11px] uppercase tracking-[0.14em] ${tone}`}
     >
       {notice?.message ?? ''}
     </p>
@@ -238,7 +238,7 @@ function NotificationsArea({
         aria-busy={refreshing}
       >
         {query.isPending ? (
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/60">
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/60">
             {GUICHIET.loading}
           </p>
         ) : query.isError ? (
@@ -359,7 +359,7 @@ function Bucket({ title, count, children }: { title: string; count: number; chil
     <section className="rounded-sheet border border-veil bg-cabinet-raised p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-lg text-vellum">{title}</h2>
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {GUICHIET.countLabel(count)}
         </span>
       </div>
@@ -399,7 +399,7 @@ function NotificationRow({
             <NotificationDescription item={item} />
           </span>
         </p>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/50">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/65">
           <time dateTime={item.createdAt}>{formatWhen(item.createdAt)}</time>
           {' · '}
           {unread ? GUICHIET.unreadLabel : GUICHIET.readLabel}
@@ -409,11 +409,6 @@ function NotificationRow({
         {item.kind === 'WISHLIST_MATCH' ? (
           <Link to="/market" className={SECONDARY_ACTION}>
             {GUICHIET.actions.viewMarket}
-          </Link>
-        ) : null}
-        {item.kind === 'DUEL_RECEIVED' ? (
-          <Link to="/defis" className={SECONDARY_ACTION}>
-            {GUICHIET.actions.viewDefis}
           </Link>
         ) : null}
         {playerId ? (

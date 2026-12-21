@@ -497,6 +497,39 @@ describe('Palmarès §4.1 — la composition et sa couronne', () => {
     expect(body.tableau.eligibility.retryFromPeriod).toBe(addWeeks(current, 2));
   });
 
+  it('C26 — une variante cosmétique (autres exemplaires, autre nom) reste verrouillée par la couronne', async () => {
+    const { cookie, userId } = await signUp();
+    const firstCards = await insertCardSet(userId);
+    const original = await submitTableau(cookie, firstCards, 'Tableau couronné');
+    const current = currentWeekLabel();
+    const crowned = addWeeks(current, -1);
+    await setCrown(userId, compositionSignature(), crowned);
+
+    // Autres exemplaires physiques, mêmes références et même rareté : la
+    // signature de composition est identique. Le second tableau reste accepté
+    // (une carte sert dans plusieurs tableaux) mais n'est pas classé cette semaine.
+    const variantCards = await insertCardSet(userId);
+    const variant = await submitTableau(cookie, variantCards, 'Variante cosmétique');
+
+    expect(variant.id).not.toBe(original.id);
+    expect(variant.eligibility).toEqual({
+      eligible: false,
+      retryFromPeriod: addWeeks(crowned, 2),
+    });
+    const compositions = await db
+      .selectFrom('tableau_compositions')
+      .select('signature')
+      .where('user_id', '=', userId)
+      .execute();
+    expect(compositions).toHaveLength(1);
+    expect(compositions[0]?.signature).toBe(compositionSignature());
+
+    const week = await weekBody(cookie, current);
+    const ids = week.items.map((item) => item.tableauId);
+    expect(ids).not.toContain(original.id);
+    expect(ids).not.toContain(variant.id);
+  });
+
   it('une couronne en S-1 rend la composition inéligible en S, une couronne en S reste classée en S', async () => {
     const label = '2098-W05';
     const { userId, cookie, tableau } = await playerInWeek(label, {

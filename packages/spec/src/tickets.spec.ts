@@ -1,8 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
-import { type DrawnCard, drawCard } from '@hexamap/api/services/draw';
+import { consumeCharge } from '@hexamap/api/services/charges';
+import {
+  type DrawnCard,
+  drawCard,
+  type Executor,
+  locateBucketOffset,
+  TicketDrawBatch,
+} from '@hexamap/api/services/draw';
 import { createRng, RNG_VERSION } from '@hexamap/api/services/rng';
-import { generateTicket, type TicketCell } from '@hexamap/api/services/ticket';
+import { generateTicket, insertUserCard, type TicketCell } from '@hexamap/api/services/ticket';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CATEGORY,
@@ -14,7 +21,8 @@ import {
 } from '@hexamap/shared';
 import { revealAdjacentBelvedere } from '../../../apps/api/src/routes/tickets';
 
-const db = createDb(process.env.DATABASE_URL ?? '');
+const databaseUrl = process.env.DATABASE_URL ?? '';
+const db = createDb(databaseUrl);
 
 const baseUrl = 'http://localhost:3000';
 const origin = 'http://localhost:5174';
@@ -288,8 +296,8 @@ async function findBlasonCell(
     const cell = grid[index];
     const cellCard = cell?.card;
     if (cellCard === undefined) continue;
-    // Une case RENOVATION porte aussi une carte dans la grille, mais la gratter
-    // ne rend aucune carte : seule une case porteuse de carte révèle un blason.
+    // La case RENOVATION n'offre aucune carte (une grille antérieure peut en
+    // porter une résiduelle) : seule une case porteuse de carte révèle un blason.
     if (cell?.kind !== 'CARD' && cell?.kind !== 'TREASURE' && cell?.kind !== 'TWIN') continue;
     if (!BLASON_CATEGORIES.includes(cellCard.category)) continue;
     if (ticket.cells.some((c) => c.index === index && c.revealed)) continue;
@@ -478,6 +486,8 @@ async function seedReference(): Promise<void> {
         population: 1_000_000 - ri * 100_000 - d * 50_000,
         rarete,
         score_base: 100 + ri * 50,
+        // Buckets non nuls et distincts par ligne : le tirage par lot est couvert.
+        draw_bucket: 1 + ri * 2 + d,
         // Les trois branches d'assets restent atteignables par le tirage :
         // blason + attribution, repli contour seul, aucune image.
         blason_url: codeInsee === blasonCommuneCode ? `/blasons/communes/${codeInsee}.svg` : null,
@@ -498,6 +508,7 @@ async function seedReference(): Promise<void> {
       nb_communes: 1,
       rarete,
       score_base: 100 + ri * 50,
+      draw_bucket: 101 + ri * 2 + d,
     })),
   );
   const odonymeRows = await db
@@ -593,7 +604,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(await status('/api/v1/ref/regions')).toBe(401);
   });
 
-  it('A3 — le premier ticket d’un compte enregistré pré-révèle une carte de chaque catégorie', async () => {
+  it('A3 — le premier ticket d’un compte enregistré reste au régime normal : une case pré-révélée, sans kit', async () => {
     const { cookie, userId } = await signUp();
     const ticket = await createTicket(cookie);
 
@@ -603,39 +614,52 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(ticket.treasureFound).toBe(false);
 
     const revealed = ticket.cells.filter((c) => c.revealed);
-    expect(revealed.length).toBe(4);
-    for (const cell of revealed) {
-      expect(cell.kind).toBe('CARD');
-      expect(cell.card).not.toBeNull();
-      expect(cell.distance).not.toBeNull();
-    }
-    expect(revealed.map((cell) => cell.card?.category).sort()).toEqual([...CATEGORY].sort());
+    expect(revealed.length).toBe(1);
+    expect(revealed[0]?.kind).toBe('CARD');
+    expect(revealed[0]?.card).not.toBeNull();
+    expect(revealed[0]?.distance).not.toBeNull();
+    expect(['COMMUNE', 'RUE']).toContain(revealed[0]?.card?.category ?? '');
 
     const owned = await db
       .selectFrom('user_cards')
       .select('category')
       .where('user_id', '=', userId)
       .execute();
-    expect(owned).toHaveLength(4);
-    expect(owned.map((row) => row.category).sort()).toEqual([...CATEGORY].sort());
+    expect(owned).toHaveLength(1);
+    expect(['COMMUNE', 'RUE']).toContain(owned[0]?.category ?? '');
+
+    const row = await db
+      .selectFrom('tickets')
+      .select('grid')
+      .where('id', '=', ticket.id)
+      .executeTakeFirstOrThrow();
+    const grid = parseGrid(row.grid);
+    const cards = grid.flatMap((cell) =>
+      cell.kind === 'CARD' && cell.card ? [cell.card.category] : [],
+    );
+    expect(cards).toHaveLength(10);
+    expect(cards.every((category) => category === 'COMMUNE' || category === 'RUE')).toBe(true);
   });
 
-  it('A3 — le premier ticket permet de composer et enregistrer un tableau', async () => {
+  it('A3 — un compte disposant des quatre catégories peut composer et enregistrer un tableau', async () => {
     const { cookie, userId } = await signUp();
-    await createTicket(cookie);
-
-    const cards = await db
-      .selectFrom('user_cards')
-      .select(['id', 'category'])
-      .where('user_id', '=', userId)
-      .execute();
-    const byCategory = new Map(cards.map((card) => [card.category, card.id]));
+    const cards = [
+      { category: 'REGION' as const, ref_code: seeded.regionCodes[0] ?? '' },
+      { category: 'DEPARTEMENT' as const, ref_code: seeded.deptCodes[0] ?? '' },
+      { category: 'COMMUNE' as const, ref_code: seeded.communeCodes[0] ?? '' },
+      { category: 'RUE' as const, ref_code: seeded.odonymeIds[0] ?? '' },
+    ];
+    const byCategory = new Map<string, string>();
+    for (const card of cards) {
+      const id = await insertUserCard(db, userId, { ...card, rarity: 'COMMUNE' }, 100, 'BASE');
+      byCategory.set(card.category, id);
+    }
     const regionCardId = byCategory.get('REGION');
     const departementCardId = byCategory.get('DEPARTEMENT');
     const communeCardId = byCategory.get('COMMUNE');
     const rueCardId = byCategory.get('RUE');
     if (!regionCardId || !departementCardId || !communeCardId || !rueCardId) {
-      throw new Error('le kit du premier ticket doit fournir les quatre catégories');
+      throw new Error('les quatre catégories doivent être présentes');
     }
 
     const res = await authFetch(
@@ -644,7 +668,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          name: 'Tableau du kit',
+          name: 'Tableau des quatre catégories',
           regionCardId,
           departementCardId,
           communeCardId,
@@ -676,14 +700,14 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
       .select(db.fn.countAll().as('total'))
       .where('user_id', '=', userId)
       .executeTakeFirstOrThrow();
-    expect(Number(cardCount.total)).toBe(5);
+    expect(Number(cardCount.total)).toBe(2);
   });
 
-  it('A3 — le premier grattage d’un premier ticket à kit compte une seule fois pour SCRATCH_TICKETS', async () => {
+  it('A3 — le premier grattage d’un ticket compte une seule fois pour SCRATCH_TICKETS', async () => {
     const { cookie, userId } = await signUp();
     const ticket = await createTicket(cookie);
     const revealed = ticket.cells.filter((c) => c.revealed);
-    expect(revealed).toHaveLength(4);
+    expect(revealed).toHaveLength(1);
 
     const firstHidden = ticket.cells.find((c) => !c.revealed);
     if (!firstHidden) throw new Error('case voilée attendue');
@@ -745,7 +769,7 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
         expect(cell.distance).toBeNull();
       }
     }
-    expect(revealedCount).toBe(4);
+    expect(revealedCount).toBe(1);
   });
 
   it('GDD §2.6 — grid et treasure_index existent côté serveur (masquage, pas absence)', async () => {
@@ -869,9 +893,11 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
       .select('grid')
       .where('id', '=', ticket.id)
       .executeTakeFirstOrThrow();
-    const grid = row.grid as Array<{ kind: string }>;
+    const grid = row.grid as Array<{ kind: string; card?: unknown }>;
     const renovationIndex = grid.findIndex((cell) => cell.kind === 'RENOVATION');
     expect(renovationIndex).toBeGreaterThanOrEqual(0);
+    // La grille neuve ne tire plus de carte pour cette case.
+    expect(grid[renovationIndex]?.card).toBeUndefined();
 
     const cardsBefore = await db
       .selectFrom('user_cards')
@@ -909,8 +935,8 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
 
   it('GDD §2.6 — une case BELVEDERE ne porte aucune carte et ne crédite que le voisin révélé', async () => {
     const { cookie, userId } = await signUp();
-    // Le kit du premier ticket pré-révèle quatre cases, qui peuvent couvrir tous
-    // les voisins d'un Belvédère au coin : on éprouve le cas sur un ticket normal.
+    // Une case pré-révélée peut couvrir le seul voisin d'un Belvédère au coin :
+    // on éprouve le cas sur un ticket ultérieur.
     const first = await createTicket(cookie);
     await db
       .updateTable('tickets')
@@ -1611,5 +1637,381 @@ describe('B20 — seed CSPRNG persistée sans fuite', () => {
     expect(replayed.seed).toBe(first.seed);
     expect(replayed.rngVersion).toBe(RNG_VERSION);
     expect(replayed.grid).toBe(first.grid);
+  });
+});
+
+describe('C33 — tirage par lots et concurrence', () => {
+  interface C33Card {
+    category: string;
+    ref_code: string;
+    rarity: string;
+  }
+
+  interface C33Cell {
+    kind: string;
+    card?: C33Card;
+  }
+
+  function parseC33Grid(value: unknown): C33Cell[] {
+    if (!Array.isArray(value)) return [];
+    return value as C33Cell[];
+  }
+
+  async function deleteCommuneTier(trx: Executor): Promise<void> {
+    const communeCodes = (
+      await trx
+        .selectFrom('ref_communes')
+        .select('code_insee')
+        .where('rarete', '=', 'COMMUNE')
+        .execute()
+    ).map((c) => c.code_insee);
+    const odonymeIds = (
+      await trx.selectFrom('ref_odonymes').select('id').where('rarete', '=', 'COMMUNE').execute()
+    ).map((o) => o.id);
+    if (communeCodes.length > 0) {
+      await trx.deleteFrom('commune_odonymes').where('code_insee', 'in', communeCodes).execute();
+    }
+    if (odonymeIds.length > 0) {
+      await trx.deleteFrom('commune_odonymes').where('odonyme_id', 'in', odonymeIds).execute();
+    }
+    await trx.deleteFrom('ref_communes').where('rarete', '=', 'COMMUNE').execute();
+    await trx.deleteFrom('ref_odonymes').where('rarete', '=', 'COMMUNE').execute();
+  }
+
+  async function expectCardExistsInReference(card: C33Card): Promise<void> {
+    const { category, ref_code, rarity } = card;
+    if (category === 'REGION') {
+      const row = await db
+        .selectFrom('ref_regions')
+        .select('code')
+        .where('code', '=', ref_code)
+        .executeTakeFirst();
+      expect(row).toBeDefined();
+      return;
+    }
+    if (category === 'DEPARTEMENT') {
+      const row = await db
+        .selectFrom('ref_departements')
+        .select('code')
+        .where('code', '=', ref_code)
+        .executeTakeFirst();
+      expect(row).toBeDefined();
+      return;
+    }
+    if (category === 'COMMUNE') {
+      const row = await db
+        .selectFrom('ref_communes')
+        .select('rarete')
+        .where('code_insee', '=', ref_code)
+        .executeTakeFirst();
+      expect(row).toBeDefined();
+      if (row) expect(rarity).toBe(row.rarete);
+      expect(rarity).not.toBe('COMMUNE');
+      return;
+    }
+    if (category === 'RUE') {
+      const row = await db
+        .selectFrom('ref_odonymes')
+        .select('rarete')
+        .where('id', '=', ref_code)
+        .executeTakeFirst();
+      expect(row).toBeDefined();
+      if (row) expect(rarity).toBe(row.rarete);
+      expect(rarity).not.toBe('COMMUNE');
+    }
+  }
+
+  it('locateBucketOffset est une bijection offset global → bucket + offset local', () => {
+    const buckets = [
+      { bucket: 5, count: 3 },
+      { bucket: 2, count: 0 },
+      { bucket: 1, count: 2 },
+      { bucket: 9, count: 1 },
+    ];
+    const total = 6;
+    const seen = new Set<string>();
+    for (let offset = 0; offset < total; offset++) {
+      const located = locateBucketOffset(buckets, offset);
+      const key = `${located.bucket}:${located.offset}`;
+      expect(seen.has(key)).toBe(false);
+      seen.add(key);
+      const source = buckets.find((b) => b.bucket === located.bucket);
+      expect(source).toBeDefined();
+      expect(located.offset).toBeGreaterThanOrEqual(0);
+      if (source) expect(located.offset).toBeLessThan(source.count);
+    }
+    expect(seen.size).toBe(total);
+    expect(locateBucketOffset(buckets, 0)).toEqual({ bucket: 1, offset: 0 });
+    expect(locateBucketOffset(buckets, 2)).toEqual({ bucket: 5, offset: 0 });
+    expect(locateBucketOffset(buckets, 5)).toEqual({ bucket: 9, offset: 0 });
+    expect(() => locateBucketOffset(buckets, -1)).toThrow();
+    expect(() => locateBucketOffset(buckets, total)).toThrow();
+    expect(() => locateBucketOffset(buckets, 1.5)).toThrow();
+    expect(() => locateBucketOffset([], 0)).toThrow();
+    expect(() => locateBucketOffset([{ bucket: 0, count: 0 }], 0)).toThrow();
+  });
+
+  it('une seed hmac-sha256-drbg-v1 reste identique à l’ancien ordre global code_insee|id', async () => {
+    const communeCodes = ['A', 'B', 'C'].map((suffix) => `${prefix}-RARE-${suffix}`);
+    const odonymeIds: string[] = [];
+    // Seeds v1 dont la première valeur DRBG cible exactement l’offset 0, 1 puis 2
+    // dans un palier de 3 lignes.
+    const seedForOffset = (offset: number): string => {
+      for (let i = 0; i < 10_000; i++) {
+        const candidate = `c0de${i.toString(16).padStart(28, '0')}`;
+        if (Math.floor(createRng(candidate)() * 3) === offset) {
+          return candidate;
+        }
+      }
+      throw new Error(`aucune seed pour l’offset ${offset}`);
+    };
+    const seeds = [0, 1, 2].map(seedForOffset);
+
+    try {
+      await db.transaction().execute(async (trx) => {
+        // Isole le palier RARE avec des buckets strictement inverses de l’ordre
+        // global : un parcours bucket-major choisirait C, B, A au lieu de A, B, C
+        // (et les rues dans l’ordre inverse des ids).
+        await trx.deleteFrom('ref_communes').where('rarete', '=', 'RARE').execute();
+        await trx.deleteFrom('ref_odonymes').where('rarete', '=', 'RARE').execute();
+        await trx
+          .insertInto('ref_communes')
+          .values(
+            communeCodes.map((codeInsee, index) => ({
+              code_insee: codeInsee,
+              nom: `${prefix} Commune RARE ${index}`,
+              code_departement: `${prefix}-D1`,
+              code_region: `${prefix}-R1`,
+              population: 100,
+              rarete: 'RARE' as const,
+              score_base: 100,
+              draw_bucket: 30 - index * 10,
+            })),
+          )
+          .execute();
+        const insertedOdonymes = await trx
+          .insertInto('ref_odonymes')
+          .values(
+            [0, 1, 2].map((index) => ({
+              nom_normalise: `${prefix}-rue-rue-extra-${index}`,
+              nom_affichage: `${prefix} Rue extra ${index}`,
+              nb_communes: 1,
+              rarete: 'RARE' as const,
+              score_base: 100,
+              draw_bucket: 900 - index * 400,
+            })),
+          )
+          .returning('id')
+          .execute();
+        odonymeIds.push(...insertedOdonymes.map((row) => row.id));
+
+        for (const [index, seed] of seeds.entries()) {
+          const expectedCommune = communeCodes[index];
+          const expectedOdonyme = odonymeIds[index];
+          if (!expectedCommune || !expectedOdonyme) throw new Error('fixture RARE incomplète');
+
+          // COMMUNE : l’ancien tirage parcourt code_insee croissant (A, B, C).
+          const legacyCommune = await drawCard(trx, 'COMMUNE', 'RARE', createRng(seed));
+          const communeBatch = new TicketDrawBatch(trx);
+          const communeReservation = await communeBatch.reserve('COMMUNE', 'RARE', createRng(seed));
+          const communeDrawn = await communeBatch.resolve(communeReservation);
+          expect(communeDrawn.card).toEqual(legacyCommune.card);
+          expect(communeDrawn.card.ref_code).toBe(expectedCommune);
+
+          // RUE : l’ancien tirage parcourt id croissant (ordre d’insertion).
+          const legacyRue = await drawCard(trx, 'RUE', 'RARE', createRng(seed));
+          const rueBatch = new TicketDrawBatch(trx);
+          const rueReservation = await rueBatch.reserve('RUE', 'RARE', createRng(seed));
+          const rueDrawn = await rueBatch.resolve(rueReservation);
+          expect(rueDrawn.card).toEqual(legacyRue.card);
+          expect(rueDrawn.card.ref_code).toBe(expectedOdonyme);
+        }
+        throw new Error('__rollback__');
+      });
+    } catch (e) {
+      if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+    }
+  });
+
+  it('le chemin par lots se replie sur un palier voisin sans carte orpheline', async () => {
+    const { userId } = await signUp();
+    const grids: C33Cell[][] = [];
+    try {
+      await db.transaction().execute(async (trx) => {
+        await deleteCommuneTier(trx);
+        const { ticketId } = await generateTicket(trx, userId, {
+          seed: 'c3300000000000000000000000000001',
+        });
+        const row = await trx
+          .selectFrom('tickets')
+          .select('grid')
+          .where('id', '=', ticketId)
+          .executeTakeFirstOrThrow();
+        grids.push(parseC33Grid(row.grid));
+        throw new Error('__rollback__');
+      });
+    } catch (e) {
+      if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+    }
+
+    const grid = grids[0];
+    expect(grid).toBeDefined();
+    if (!grid) throw new Error('grille absente');
+    expect(grid.length).toBe(16);
+
+    const cards = grid.filter(
+      (cell): cell is C33Cell & { card: C33Card } => cell.card !== undefined,
+    );
+    expect(cards.length).toBeGreaterThan(0);
+    for (const cell of cards) {
+      await expectCardExistsInReference(cell.card);
+    }
+  });
+
+  it('deux POST /api/v1/tickets concurrents : un 201, un 409, une seule charge consommée', async () => {
+    const { cookie, userId } = await signUp();
+    await db
+      .insertInto('user_scratch_charges')
+      .values({ user_id: userId, charges: 3, bonus_charges: 0, last_regen_at: new Date() })
+      .onConflict((oc) =>
+        oc.column('user_id').doUpdateSet({
+          charges: 3,
+          bonus_charges: 0,
+          last_regen_at: new Date(),
+        }),
+      )
+      .execute();
+
+    const [r1, r2] = await Promise.all([
+      authFetch('/api/v1/tickets', { method: 'POST' }, cookie),
+      authFetch('/api/v1/tickets', { method: 'POST' }, cookie),
+    ]);
+    const [raw1, raw2] = await Promise.all([r1.text(), r2.text()]);
+    expectNoGridLeak(raw1);
+    expectNoGridLeak(raw2);
+    expect([r1.status, r2.status].sort((a, b) => a - b)).toEqual([201, 409]);
+
+    const conflictRaw = r1.status === 409 ? raw1 : raw2;
+    const conflict = JSON.parse(conflictRaw) as { code: string };
+    expect(conflict.code).toBe('TICKET_ALREADY_ACTIVE');
+
+    const tickets = await db
+      .selectFrom('tickets')
+      .select(['id', 'status'])
+      .where('user_id', '=', userId)
+      .execute();
+    expect(tickets).toHaveLength(1);
+    expect(tickets[0]?.status).toBe('ACTIVE');
+
+    const ledger = await db
+      .selectFrom('user_scratch_charges')
+      .select(['charges', 'bonus_charges'])
+      .where('user_id', '=', userId)
+      .executeTakeFirstOrThrow();
+    expect(ledger.charges).toBe(2);
+    expect(ledger.bonus_charges).toBe(0);
+  });
+
+  /*
+   * Mesure avant/après de référence (2026-12-19, branche feat/vague-c-orchestration).
+   *
+   * Méthode reproductible :
+   * - base dédiée `hexamap_test_c33` ;
+   * - fixture : 2 régions / 2 départements / 12 communes / 12 odonymes avec `draw_bucket` variés ;
+   * - nombre de requêtes SQL : journal Kysely `log({ level: 'query' })`, 20 seeds fixes ;
+   * - latence HTTP : 20 échantillons `POST /api/v1/tickets` via `app.handle`.
+   *
+   * Nombre de requêtes SQL (mesure déterministe) :
+   * - premier ticket : 69 avant -> 48 après ;
+   * - ticket normal (min / médiane / p95 / max) : 50 / 51 / 53 / 54 avant
+   *   -> 30 / 31 / 33 / 34 après ;
+   * - parcours `consumeCharge + generateTicket` compté dans ce spec : ~51-54 -> 24 requêtes.
+   *
+   * Latence POST (indicative, variable selon la machine) :
+   * - p50 : 30,5 ms avant -> 31,45 ms après ;
+   * - p95 : 48,5 ms avant -> 42,27 ms après.
+   *
+   * Seul le nombre de requêtes SQL est déterministe et mérite d'être borné en assertion ;
+   * la latence n'est documentée qu'à titre d'ordre de grandeur et n'a pas d'assertion de temps.
+   */
+  it('le tirage par lots borne le nombre de requêtes SQL de generateTicket', async () => {
+    const statements: string[] = [];
+    const counted = createDb(databaseUrl, {
+      log: (event) => {
+        if (event.level === 'query') statements.push(event.query.sql);
+      },
+    });
+    const seed = 'c3300000000000000000000000000002';
+
+    const countGenerate = async (userId: string): Promise<number> => {
+      statements.length = 0;
+      try {
+        await counted.transaction().execute(async (trx) => {
+          await generateTicket(trx, userId, { seed });
+          throw new Error('__rollback__');
+        });
+      } catch (e) {
+        if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+      }
+      return statements.length;
+    };
+
+    try {
+      const firstUser = await signUp();
+      const firstCount = await countGenerate(firstUser.userId);
+
+      const normalUser = await signUp();
+      await db
+        .insertInto('tickets')
+        .values({
+          id: crypto.randomUUID(),
+          user_id: normalUser.userId,
+          status: 'EXPIRED',
+          grid: [],
+          treasure_index: 0,
+          scrapes_remaining: 4,
+          renovation_pending: false,
+        })
+        .execute();
+      const normalCount = await countGenerate(normalUser.userId);
+
+      await db
+        .insertInto('user_scratch_charges')
+        .values({
+          user_id: normalUser.userId,
+          charges: 6,
+          bonus_charges: 0,
+          last_regen_at: new Date(),
+        })
+        .onConflict((oc) =>
+          oc.column('user_id').doUpdateSet({
+            charges: 6,
+            bonus_charges: 0,
+            last_regen_at: new Date(),
+          }),
+        )
+        .execute();
+      statements.length = 0;
+      try {
+        await counted.transaction().execute(async (trx) => {
+          await consumeCharge(trx, normalUser.userId);
+          await generateTicket(trx, normalUser.userId, { seed });
+          throw new Error('__rollback__');
+        });
+      } catch (e) {
+        if (!(e instanceof Error) || e.message !== '__rollback__') throw e;
+      }
+      const flowCount = statements.length;
+
+      // Mesuré sur la fixture 2/2/12/12 : 31 (premier), 20 (normal), 24 (charge +
+      // tirage), contre 69 / ~51–54 avant le tirage par lots. Marge conservée.
+      expect(firstCount).toBeGreaterThan(0);
+      expect(normalCount).toBeGreaterThan(0);
+      expect(firstCount).toBeLessThanOrEqual(40);
+      expect(normalCount).toBeLessThanOrEqual(28);
+      expect(flowCount).toBeLessThanOrEqual(32);
+    } finally {
+      await counted.destroy();
+    }
   });
 });

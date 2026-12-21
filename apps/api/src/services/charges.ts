@@ -140,6 +140,46 @@ export async function readCharges(
 }
 
 /**
+ * Pré-contrôle non verrouillant : lit le carnet sans le créer ni le verrouiller
+ * et lève `NO_CHARGE_LEFT` si aucune charge (bonus comprise) n'est disponible.
+ * Optimisation early-exit uniquement : `consumeCharge` reste la source de
+ * vérité face aux courses concurrentes.
+ */
+export async function assertChargeAvailable(
+  exec: Executor,
+  userId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const config = await readScratchConfig(exec);
+  const row = await exec
+    .selectFrom('user_scratch_charges')
+    .select(['charges', 'bonus_charges', 'last_regen_at'])
+    .where('user_id', '=', userId)
+    .executeTakeFirst();
+
+  // Ligne absente : `ensureLedgerRow` la créera avec le solde initial.
+  if (!row) {
+    if (Math.min(config.startCharges, config.cap) <= 0) {
+      throw noChargeLeft();
+    }
+    return;
+  }
+
+  if (row.bonus_charges > 0) {
+    return;
+  }
+
+  const balance = regenerateCharges(
+    { charges: row.charges, lastRegenAt: row.last_regen_at.getTime() },
+    rulesOf(config),
+    now.getTime(),
+  );
+  if (balance.charges <= 0) {
+    throw noChargeLeft();
+  }
+}
+
+/**
  * Dépense une charge sous le verrou de la ligne. À appeler **dans** la
  * transaction de la génération : un refus ultérieur annule la dépense.
  *

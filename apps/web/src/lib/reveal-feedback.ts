@@ -1,6 +1,6 @@
-import { type Rarity, REVEAL_SOUND_STORAGE_KEY, shouldPlayRevealSound } from '@hexamap/shared';
+import { type Rarity, SOUND_PREFERENCE_KEY, shouldPlayRevealSound } from '@hexamap/shared';
 import { useEffect, useState } from 'react';
-import { isRevealSoundEnabled, revealTone, subscribeRevealSoundPreference } from './scratch-audio';
+import { isSoundEnabled, revealTone, subscribeSoundPreference } from './scratch-audio';
 
 /**
  * Retour de révélation : la préférence sonore et le mouvement réduit sont lus
@@ -34,9 +34,9 @@ function notifyReducedMotion(): void {
 function ensureRevealFeedbackListeners(): void {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
-  soundPreference = isRevealSoundEnabled();
-  subscribeRevealSoundPreference(() => {
-    soundPreference = isRevealSoundEnabled();
+  soundPreference = isSoundEnabled();
+  subscribeSoundPreference(() => {
+    soundPreference = isSoundEnabled();
   });
 
   if (typeof window.matchMedia === 'function') {
@@ -52,8 +52,8 @@ function ensureRevealFeedbackListeners(): void {
   }
 
   storageChange = (event) => {
-    if (event.key !== REVEAL_SOUND_STORAGE_KEY && event.key !== null) return;
-    soundPreference = isRevealSoundEnabled();
+    if (event.key !== SOUND_PREFERENCE_KEY && event.key !== null) return;
+    soundPreference = isSoundEnabled();
   };
   window.addEventListener('storage', storageChange);
 }
@@ -74,7 +74,7 @@ export function playRevealFeedback(rarity: Rarity): boolean {
   if (typeof window === 'undefined') return false;
   ensureRevealFeedbackListeners();
   const reduced = prefersReducedRevealMotion();
-  soundPreference = isRevealSoundEnabled();
+  soundPreference = isSoundEnabled();
   if (!shouldPlayRevealSound(soundPreference, reduced)) return false;
   revealTone(rarity);
   return true;

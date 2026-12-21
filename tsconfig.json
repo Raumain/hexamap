@@ -4,7 +4,7 @@
   // Pourquoi un tsconfig racine alors que chaque workspace a le sien : aucun
   // config de workspace ne couvre `scripts/`, si bien que `scripts/*.ts`,
   // `scripts/agents/*.ts` et `scripts/import/*.ts` n'étaient typés par personne
-  // (voir `.docs/08-journal.md`, phase 0 de la gate). Ce fichier les couvre,
+  // (constat de la phase 0 de la gate). Ce fichier les couvre,
   // sans retirer aux workspaces leurs réglages propres.
   //
   // Ce n'est pas une seconde source de vérité : l'ensemble inclus ici est un

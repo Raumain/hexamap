@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Les chroniques de lieu — le schéma du contrat §4.16 de `.docs/02-database.md`.
+ * Les chroniques de lieu — le schéma.
  *
  * **La clé est polymorphe, sans clé étrangère.** Une chronique vise une région,
  * un département ou une commune, et `ref_type` dit lequel : même précédent que

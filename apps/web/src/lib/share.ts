@@ -20,14 +20,37 @@ function canShareImage(file: File): boolean {
   }
 }
 
-export async function shareImage(file: File, text: string, title: string): Promise<ShareOutcome> {
+/**
+ * Ajoute l'URL au texte partagé, sans jamais la dupliquer : certains textes
+ * d'invitation la portent déjà (carte, Atlas). Une URL vide ne change rien.
+ */
+export function shareTextWithUrl(text: string, url: string): string {
+  const trimmed = url.trim();
+  if (trimmed.length === 0 || text.includes(trimmed)) return text;
+  return `${text} → ${trimmed}`;
+}
+
+export async function shareImage(
+  file: File,
+  text: string,
+  title: string,
+  url: string,
+): Promise<ShareOutcome> {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
     return 'unsupported';
   }
   if (!canShareImage(file)) return 'unsupported';
 
   try {
-    await navigator.share({ files: [file], text, title });
+    // L'URL canonique est transmise exactement une fois dans le payload : la
+    // plupart des cibles concatènent `text` et `url`. Si le texte la porte déjà,
+    // on le laisse tel quel sans champ `url` ; sinon le champ `url` la porte seul.
+    const trimmedUrl = url.trim();
+    const payload: ShareData =
+      trimmedUrl.length === 0 || text.includes(trimmedUrl)
+        ? { files: [file], text, title }
+        : { files: [file], text, title, url: trimmedUrl };
+    await navigator.share(payload);
     return 'shared';
   } catch (error) {
     // Un `AbortError` est une annulation du joueur : ce n'est pas un échec.

@@ -59,6 +59,30 @@ export function rearmerLaCase(
   }
 }
 
+/** Mode de retour haptique d'une case : vibration, repli visuel ou silence. */
+export type HapticFeedbackMode = 'vibrate' | 'visual' | 'none';
+
+/**
+ * Choisit le retour au premier trait : sous mouvement réduit, on ne produit
+ * rien ; sinon la vibration prime quand l'API existe, et le repli visuel
+ * s'affiche à défaut.
+ */
+export function hapticFeedbackMode(options: {
+  hasVibration: boolean;
+  reducedMotion: boolean;
+}): HapticFeedbackMode {
+  if (options.reducedMotion) return 'none';
+  if (options.hasVibration) return 'vibrate';
+  return 'visual';
+}
+
+/** Détecte `navigator.vibrate` sans supposer que la propriété existe. */
+export function hasVibrationApi(
+  nav: { vibrate?: unknown } | undefined = typeof navigator === 'undefined' ? undefined : navigator,
+): boolean {
+  return typeof nav?.vibrate === 'function';
+}
+
 export type ScratchKeyAction = 'none' | 'reveal' | 'reset-and-reveal';
 
 /** Entrée et Espace suivent le pointeur : réarmer si besoin, puis révéler. */

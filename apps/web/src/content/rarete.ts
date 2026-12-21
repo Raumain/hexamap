@@ -137,7 +137,7 @@ export function communesRangeLabel(min: number | null, max: number | null): stri
 }
 
 /**
- * Le paragraphe de `.docs/01-architecture.md` §2.7. Les deux scores sont lus
+ * Le paragraphe du barème inversé. Les deux scores sont lus
  * dans `RUE_SCORE_EXAMPLES`, jamais écrits à la main.
  */
 export function rueInvertedParagraph(singleCommuneScore: number, widespreadScore: number): string {

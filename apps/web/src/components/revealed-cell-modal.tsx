@@ -1,5 +1,6 @@
 import { type Category, revealAnimationClass } from '@hexamap/shared';
 import { useId, useState } from 'react';
+import { editionLabel } from '../content/rarete';
 import { PANEL_CONTENT, type PanelKind, TICKET } from '../content/tickets';
 import type { CardShareCard } from '../lib/card-share';
 import { useRevealReducedMotion } from '../lib/reveal-feedback';
@@ -70,7 +71,7 @@ function PanelBody({ kind }: { kind: PanelKind }) {
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
-        className="mt-5 h-6 w-6 text-brass-deep"
+        className="mt-5 h-6 w-6 text-brass"
       >
         <path d={PANEL_CONTENT[kind].icon} />
       </svg>
@@ -90,6 +91,10 @@ function CardBody({
   name: string;
   animationClass: string;
 }) {
+  const edition =
+    card.category === 'REGION' || card.category === 'DEPARTEMENT'
+      ? editionLabel(card.rarity)
+      : null;
   return (
     <>
       <Card
@@ -103,8 +108,13 @@ function CardBody({
         blasonCredit={card.blasonCredit}
         className={`mx-auto mt-5 w-full max-w-[268px] ${animationClass}`.trim()}
       />
+      {edition ? (
+        <p className="mt-3 text-center font-mono text-xs uppercase tracking-[0.16em] text-brass">
+          {edition}
+        </p>
+      ) : null}
       {card.blasonCredit ? (
-        <p className="mt-3 break-words font-mono text-[10px] leading-relaxed text-vellum/60">
+        <p className="mt-3 break-words font-mono text-[11px] leading-relaxed text-vellum/60">
           {card.blasonCredit}
         </p>
       ) : null}
@@ -133,7 +143,7 @@ function ModalActions({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+          className="inline-flex min-h-11 items-center justify-center rounded-sm border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
         >
           {TICKET.cellDialogClose}
         </button>
@@ -168,7 +178,7 @@ export function RevealedCellModal({ cell, onClose }: RevealedCellModalProps) {
       panelClassName="w-full max-w-sm"
       header={() => (
         <>
-          <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-brass">
+          <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-brass">
             {TICKET.cellDialogEyebrow}
           </p>
           <h2 id={titleId} className="mt-3 font-display text-xl text-vellum">

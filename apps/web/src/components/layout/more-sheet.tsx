@@ -42,7 +42,7 @@ export function MoreSheet({ pathname, onClose, ref }: MoreSheetProps) {
             type="button"
             onClick={close}
             aria-label={MORE_SHEET.close}
-            className="press active:bg-cabinet-sunk inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-veil px-2 font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/70 hover:border-brass/40 hover:text-brass"
+            className="press active:bg-cabinet-sunk inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] border border-veil px-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 hover:border-brass/40 hover:text-brass"
           >
             {MORE_SHEET.close}
           </button>

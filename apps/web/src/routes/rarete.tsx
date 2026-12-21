@@ -34,7 +34,7 @@ export const Route = createFileRoute('/rarete')({
 
 const CARD = 'rounded-sheet border border-veil bg-cabinet-raised px-4 py-5';
 const HEADING = 'font-display text-lg font-semibold text-vellum';
-const CELL_HEAD = 'pb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50';
+const CELL_HEAD = 'pb-2 font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65';
 const CELL_HEAD_END = `${CELL_HEAD} text-right`;
 const CELL = 'border-t border-veil/50 py-2 align-middle';
 const CELL_END = `${CELL} text-right font-mono text-[12px] tabular-nums text-brass-pale`;
@@ -184,7 +184,7 @@ function RaretePage() {
           <h2 className={HEADING}>{RARETE.formulas.heading}</h2>
           <dl className="mt-3 flex flex-col gap-3">
             <div>
-              <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50">
+              <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
                 {RARETE.formulas.communeLabel}
               </dt>
               <dd className="mt-1 font-mono text-[15px] text-brass-pale">
@@ -195,7 +195,7 @@ function RaretePage() {
               </dd>
             </div>
             <div>
-              <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50">
+              <dt className="font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
                 {RARETE.formulas.rueLabel}
               </dt>
               <dd className="mt-1 font-mono text-[15px] text-brass-pale">
@@ -206,7 +206,7 @@ function RaretePage() {
               </dd>
             </div>
           </dl>
-          <p className="mt-3 font-mono text-[10px] leading-relaxed text-vellum/50">
+          <p className="mt-3 font-mono text-[11px] leading-relaxed text-vellum/65">
             {RARETE.formulas.rounding}
           </p>
         </article>
@@ -252,7 +252,7 @@ function RaretePage() {
               </tbody>
             ))}
           </table>
-          <p className="mt-3 font-mono text-[10px] leading-relaxed text-vellum/50">
+          <p className="mt-3 font-mono text-[11px] leading-relaxed text-vellum/65">
             {RARETE.tiers.distributions.note}
           </p>
         </article>
@@ -300,7 +300,7 @@ function RaretePage() {
           <p className="mt-2 text-[13px] leading-relaxed text-vellum/70">{RARETE.examples.intro}</p>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div>
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
                 {RARETE.examples.communeTitle}
               </h3>
               <ul aria-label={RARETE.examples.communeTitle} className="mt-2 flex flex-col gap-1">
@@ -320,7 +320,7 @@ function RaretePage() {
               </ul>
             </div>
             <div>
-              <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/50">
+              <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/65">
                 {RARETE.examples.rueTitle}
               </h3>
               <ul aria-label={RARETE.examples.rueTitle} className="mt-2 flex flex-col gap-1">
@@ -359,19 +359,19 @@ function RaretePage() {
         >
           <Link
             to="/"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             {RARETE.footer.discovery}
           </Link>
           <Link
             to="/regles"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
           >
             {RARETE.footer.rules}
           </Link>
           <Link
             to="/register"
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
           >
             {RARETE.footer.register}
           </Link>
@@ -380,7 +380,7 @@ function RaretePage() {
                 <Link
                   key={link.to}
                   to={link.to}
-                  className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.16em] text-vellum/65 transition-colors duration-150 hover:text-brass"
                 >
                   {link.label}
                 </Link>

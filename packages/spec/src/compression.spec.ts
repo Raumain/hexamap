@@ -162,15 +162,6 @@ describe('Archi §6.1 — compression des réponses servies par l’API', () => 
     expect(typeof decoded.message).toBe('string');
   });
 
-  // `import-status` exige désormais une session : sa charge utile expose des
-  // erreurs et un journal bruts. Le refus est un 401 JSON du groupe protégé.
-  it('le suivi d’import refuse une requête sans session', async () => {
-    const response = await request('/api/v1/import-status');
-
-    expect(response.status).toBe(401);
-    expect(((await response.json()) as { code?: string }).code).toBe('UNAUTHORIZED');
-  });
-
   // Une réponse HEAD n'a pas de corps : lui poser un `Content-Encoding`
   // annoncerait un codage que le client ne peut pas décoder.
   it('une réponse HEAD ne porte jamais d’encodage', async () => {

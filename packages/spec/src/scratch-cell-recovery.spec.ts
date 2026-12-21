@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  hapticFeedbackMode,
+  hasVibrationApi,
   incrementCellResetSignal,
   rearmerLaCase,
   SCRATCH_DISSOLVE_MS,
@@ -87,5 +89,27 @@ describe('B12 — réarmement de la case après échec de grattage', () => {
 
     expect(canvas.style).toEqual({ transition: '', opacity: '' });
     expect(canvas.reflows()).toBe(0);
+  });
+});
+
+describe('C24 — repli visuel du retour haptique', () => {
+  it('vibre quand l’API existe et que le mouvement est autorisé', () => {
+    expect(hapticFeedbackMode({ hasVibration: true, reducedMotion: false })).toBe('vibrate');
+  });
+
+  it('ne produit aucun retour sous mouvement réduit, avec ou sans vibration', () => {
+    expect(hapticFeedbackMode({ hasVibration: true, reducedMotion: true })).toBe('none');
+    expect(hapticFeedbackMode({ hasVibration: false, reducedMotion: true })).toBe('none');
+  });
+
+  it('bascule sur le repli visuel sans vibration et sans mouvement réduit', () => {
+    expect(hapticFeedbackMode({ hasVibration: false, reducedMotion: false })).toBe('visual');
+  });
+
+  it('détecte la présence de navigator.vibrate', () => {
+    expect(hasVibrationApi({ vibrate: () => 0 })).toBe(true);
+    expect(hasVibrationApi({})).toBe(false);
+    expect(hasVibrationApi({ vibrate: 42 })).toBe(false);
+    expect(hasVibrationApi(undefined)).toBe(false);
   });
 });

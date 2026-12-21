@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * Phase B18 — complétion par paliers de pourcentage (`.docs/02-database.md` §4.20).
+ * Phase B18 — complétion par paliers de pourcentage.
  *
  * Les montants des dix paliers (département puis région, 10/25/50/75/100 %)
  * vivent dans `game_config` : un réglage de concours se fait sans migration.

@@ -1,5 +1,5 @@
 /**
- * Domaine des notifications du Guichet (`.docs/02-database.md` §4.10).
+ * Domaine des notifications du Guichet.
  *
  * `kind` est une liste **fermée validée dans le code** : aucune contrainte `CHECK`
  * ne la porte en base, pour que la phase 40 puisse émettre `TRADE_*` sans migration.

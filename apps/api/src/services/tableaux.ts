@@ -300,7 +300,7 @@ function scoreTableau(
 
 /**
  * Lit les scores des tableaux d'un joueur. Le total vient de `tableaux.score`,
- * figé à l'écriture (`.docs/01-architecture.md` §2.5) ; seul le multiplicateur
+ * figé à l'écriture ; seul le multiplicateur
  * d'alignement est recalculé depuis les références des quatre cartes.
  */
 export async function loadTableauScores(exec: Executor, userId: string): Promise<TableauScore[]> {

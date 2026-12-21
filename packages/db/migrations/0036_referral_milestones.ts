@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely';
 
 /**
- * P0.6 — parrainage progressif (`.docs/02-database.md` §4.21).
+ * P0.6 — parrainage progressif.
  *
  * Un palier par filleul et par nature (`FIRST_TABLEAU`, `STREAK_7`) ; la clé
  * primaire porte l'idempotence. Les montants vivent dans `game_config`.

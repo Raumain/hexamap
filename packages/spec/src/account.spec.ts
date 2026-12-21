@@ -7,7 +7,7 @@ import { auth } from '@hexamap/api/auth';
 import { drainCapturedMail } from '@hexamap/api/lib/mailer';
 import { assertAccountPurged } from '@hexamap/api/services/account';
 import { createDb, runMigrations } from '@hexamap/db';
-import { validatePseudo } from '@hexamap/shared';
+import { pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -219,7 +219,7 @@ afterAll(async () => {
 
 describe('Comptes §2.9 — la forme du pseudo', () => {
   it('accepte les lettres accentuées, les chiffres, les tirets et le souligné', () => {
-    for (const pseudo of ['Élodie-2', 'rue_des_écoles', 'abc', 'a'.repeat(24)]) {
+    for (const pseudo of ['Élodie-2', 'rue_des_écoles', 'abc', 'a'.repeat(24), 'a-b_c']) {
       expect(validatePseudo(pseudo)).toEqual({ ok: true, pseudo });
     }
   });
@@ -231,12 +231,41 @@ describe('Comptes §2.9 — la forme du pseudo', () => {
 
   it('refuse les espaces et les caractères interdits', () => {
     expect(validatePseudo('deux mots')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
+    expect(validatePseudo('Jean Dupont')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
     expect(validatePseudo('pseudo@exemple')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
     expect(validatePseudo('pseudo!')).toEqual({ ok: false, problem: 'INVALID_CHARACTERS' });
   });
 
   it('retire les espaces de bord avant de mesurer', () => {
     expect(validatePseudo('  abc  ')).toEqual({ ok: true, pseudo: 'abc' });
+  });
+
+  it('rend un message lisible pour chaque refus', () => {
+    expect(pseudoErrorMessage('TOO_SHORT')).toContain('3');
+    expect(pseudoErrorMessage('TOO_LONG')).toContain('24');
+    expect(pseudoErrorMessage('INVALID_CHARACTERS')).toContain('sans espace');
+  });
+
+  it('refuse une inscription au pseudo mal formé avec le message serveur', async () => {
+    const email = `spec-${prefix}-${crypto.randomUUID()}@hexamap.test`;
+    const res = await app.handle(
+      new Request(`${baseUrl}/api/auth/sign-up/email`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: JSON.stringify({
+          email,
+          password: DEFAULT_PASSWORD,
+          name: 'Spec',
+          pseudo: 'Jean Dupont',
+        }),
+      }),
+    );
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { message: string };
+    expect(body.message).toBe(pseudoErrorMessage('INVALID_CHARACTERS'));
+
+    const created = await db.selectFrom('user').select('id').where('email', '=', email).execute();
+    expect(created).toHaveLength(0);
   });
 });
 
@@ -436,6 +465,8 @@ describe('Comptes §2.9 — le courriel', () => {
 
   it('Comptes §2.9 — sans transport de courriel, la demande répond 503', async () => {
     delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
     const account = await signUp();
 
     const res = await authFetch(
@@ -462,6 +493,8 @@ describe('Comptes §2.9 — les capacités du compte', () => {
   it('Comptes §2.9 — /account/capabilities dit ce que le serveur sait faire', async () => {
     process.env.ACCOUNT_DELETION_ENABLED = 'false';
     delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
 
     const anonymous = await authFetch('/api/v1/account/capabilities');
     expect(anonymous.status).toBe(401);
@@ -484,19 +517,16 @@ describe('Comptes §2.9 — les capacités du compte', () => {
     }
   });
 
-  it('Comptes §2.9 — la vérification reste annoncée et vaut toujours faux', async () => {
-    // R-001 : le produit ne veut aucune confirmation d’adresse. La capacité reste
-    // dans la charge utile — un écran n’apprend pas son absence par une clé
-    // manquante — mais elle est éteinte pour de bon. `MAIL_OUTBOX_DIR` n’est pas
-    // un transport de courriel, seulement le témoin d’écriture du banc : le poser
-    // ne doit donc rien rallumer.
+  it('Comptes §2.9 — la vérification est annoncée quand un transport est configuré', async () => {
+    // La capacité reflète la présence réelle d'un transport : l'outbox des tests
+    // l'allume, et l'absence de transport la laisse éteinte.
     process.env.ACCOUNT_DELETION_ENABLED = 'false';
 
     await withMailOutbox(async () => {
       const account = await signUp();
       const res = await authFetch('/api/v1/account/capabilities', {}, account.cookie);
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ deletion: false, emailVerification: false });
+      expect(await res.json()).toEqual({ deletion: false, emailVerification: true });
     });
   });
 
@@ -504,6 +534,9 @@ describe('Comptes §2.9 — les capacités du compte', () => {
     // Le produit ouvre la suppression par défaut depuis que les pages légales
     // sont publiées : l'absence de variable vaut `true`, jamais `false`.
     delete process.env.ACCOUNT_DELETION_ENABLED;
+    delete process.env.MAIL_OUTBOX_DIR;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.MAIL_FROM;
     try {
       const account = await signUp();
       const res = await authFetch('/api/v1/account/capabilities', {}, account.cookie);

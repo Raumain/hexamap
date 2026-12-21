@@ -1,3 +1,4 @@
+import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
@@ -20,6 +21,34 @@ export const Route = createFileRoute('/register')({
 });
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface SignUpError {
+  readonly code?: string;
+  readonly message?: string;
+  readonly status?: number;
+  readonly statusText?: string;
+}
+
+function pseudoFieldError(value: string): string | undefined {
+  if (value.trim().length === 0) return 'Pseudo requis.';
+  const validation = validatePseudo(value);
+  return validation.ok ? undefined : pseudoErrorMessage(validation.problem);
+}
+
+function signUpErrorMessage(error: SignUpError): string {
+  const badRequest =
+    error.code === 'PSEUDO_INVALID' ||
+    error.code === 'BAD_REQUEST' ||
+    error.statusText === 'BAD_REQUEST' ||
+    error.status === 400;
+  if (badRequest && typeof error.message === 'string' && error.message.trim().length > 0) {
+    return error.message;
+  }
+  if (error.status === 422 || error.code === 'USER_ALREADY_EXISTS') {
+    return 'Un compte existe déjà avec cette adresse e-mail.';
+  }
+  return "L'inscription a échoué. Veuillez réessayer.";
+}
 
 function RegisterPage() {
   const router = useRouter();
@@ -66,11 +95,7 @@ function RegisterPage() {
         pseudo: value.pseudo,
       });
       if (error) {
-        if (error.status === 422 || error.code === 'USER_ALREADY_EXISTS') {
-          setFormError('Un compte existe déjà avec cette adresse e-mail.');
-        } else {
-          setFormError("L'inscription a échoué. Veuillez réessayer.");
-        }
+        setFormError(signUpErrorMessage(error));
         return;
       }
       markNewAccountSession();
@@ -105,7 +130,7 @@ function RegisterPage() {
       </div>
 
       <div className="vellum rounded-sheet p-6 md:p-8">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass-deep">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brass-deep">
           SALLE XI · LE SEUIL
         </p>
         <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight text-ink">
@@ -116,7 +141,7 @@ function RegisterPage() {
           Rejoignez Hexamap et commencez votre collection.
         </p>
         {invitationCode !== null ? (
-          <p className="mt-3 rounded-[2px] border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[10px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
+          <p className="mt-3 rounded-[2px] border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
             {REFERRAL_ROOM.registerInvite}
           </p>
         ) : null}
@@ -149,7 +174,7 @@ function RegisterPage() {
                 </Button>
                 <Link
                   to="/releve"
-                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
+                  className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass-deep underline underline-offset-2 hover:text-ink"
                 >
                   {DECOUVERTE.continueToCabinet}
                 </Link>
@@ -169,12 +194,9 @@ function RegisterPage() {
             <form.Field
               name="pseudo"
               validators={{
-                onChange: ({ value }) => {
-                  if (!value) return 'Pseudo requis.';
-                  if (value.length < 3 || value.length > 20)
-                    return 'Le pseudo doit contenir entre 3 et 20 caractères.';
-                  return undefined;
-                },
+                onChange: ({ value }) => pseudoFieldError(value),
+                onBlur: ({ value }) => pseudoFieldError(value),
+                onSubmit: ({ value }) => pseudoFieldError(value),
               }}
             >
               {(field) => (
@@ -182,6 +204,7 @@ function RegisterPage() {
                   label="Pseudo"
                   type="text"
                   autoComplete="username"
+                  maxLength={PSEUDO_MAX_LENGTH}
                   required
                   error={field.state.meta.errors.find((e) => typeof e === 'string')}
                   value={field.state.value}
@@ -286,7 +309,7 @@ function RegisterPage() {
             Vous avez déjà un compte ?{' '}
             <Link
               to="/login"
-              className="text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
+              className="inline-flex min-h-11 items-center text-brass-deep underline underline-offset-2 transition-colors duration-150 hover:text-ink"
             >
               Se connecter
             </Link>

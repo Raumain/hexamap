@@ -1,10 +1,12 @@
 import type { Category, Rarity } from '@hexamap/shared';
-import { CATEGORY, RARITY, RARITY_LABELS } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate } from '@tanstack/react-router';
 import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { AuctionCard } from '../components/market/auction-card';
 import { ConfirmBuyDialog } from '../components/market/confirm-buy-dialog';
+import { MarketFiltersBar, outlineButtonClass } from '../components/market/market-filters-bar';
+import { MyAuctions } from '../components/market/my-auctions';
+import { MyListings } from '../components/market/sell-form';
 import { SecretRevealModal } from '../components/secrets/secret-reveal-modal';
 import { Card } from '../components/ui/Card';
 import { CardLink, cardLinkLabel } from '../components/ui/card-link';
@@ -19,7 +21,7 @@ import {
   listingsCountLabel,
   MARKET,
 } from '../content/market';
-import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
+import { categoryLabelOf } from '../content/tickets';
 import { WISHLIST_ROOM } from '../content/wishlist';
 import { accountProfileQueryKey } from '../lib/account';
 import {
@@ -45,16 +47,20 @@ import { isWished, wishlistQueryOptions } from '../lib/wishlist';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
-const selectClass =
-  'h-10 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
-
-const outlineButtonClass =
-  'inline-flex min-h-9 items-center justify-center rounded-[2px] border border-brass/50 px-3 font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
-
 const buyButtonClass =
-  'inline-flex min-h-10 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+
+const MARKET_TABS = ['listings', 'auctions', 'mine'] as const;
+type MarketTab = (typeof MARKET_TABS)[number];
+
+type MarketSearch = { tab?: MarketTab };
 
 export const Route = createFileRoute('/market/')({
+  validateSearch: (search: Record<string, unknown>): MarketSearch => {
+    const tab = search.tab;
+    if (tab === 'listings' || tab === 'auctions' || tab === 'mine') return { tab };
+    return {};
+  },
   component: MarketPage,
 });
 
@@ -80,15 +86,9 @@ function MarketPage() {
         eyebrow="SALLE IV · LE COMPTOIR"
         title={MARKET.title}
         subtitle={MARKET.subtitle}
-      >
-        <Link
-          to="/market/mine"
-          className="mt-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
-        >
-          {MARKET.manageMine}
-          <span aria-hidden="true">→</span>
-        </Link>
-      </RoomHeader>
+        titleClassName="text-3xl md:text-4xl"
+        subtitleClassName="text-sm leading-relaxed text-vellum/70"
+      />
       <div className="mt-8">
         <MarketBody userId={session.user.id} />
       </div>
@@ -96,39 +96,59 @@ function MarketPage() {
   );
 }
 
-const MARKET_TABS = ['listings', 'auctions'] as const;
-type MarketTab = (typeof MARKET_TABS)[number];
-
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-[10px] uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[2px] px-1.5 font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass sm:px-4 sm:text-xs sm:tracking-[0.16em]';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
 }
 
+function marketTabLabel(tab: MarketTab): string {
+  switch (tab) {
+    case 'listings':
+      return AUCTIONS.tabListings;
+    case 'auctions':
+      return AUCTIONS.tabAuctions;
+    case 'mine':
+      return AUCTIONS.tabMine;
+  }
+}
+
 function nextTabFor(key: string, current: MarketTab): MarketTab | null {
+  const index = MARKET_TABS.indexOf(current);
   switch (key) {
     case 'ArrowRight':
+      return MARKET_TABS[(index + 1) % MARKET_TABS.length] ?? current;
     case 'ArrowLeft':
-      return current === 'listings' ? 'auctions' : 'listings';
+      return MARKET_TABS[(index - 1 + MARKET_TABS.length) % MARKET_TABS.length] ?? current;
     case 'Home':
       return 'listings';
     case 'End':
-      return 'auctions';
+      return 'mine';
     default:
       return null;
   }
 }
 
-function MarketBody({ userId }: { userId: string }) {
-  const [tab, setTab] = useState<MarketTab>('listings');
+export function MarketBody({ userId }: { userId: string }) {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const tab: MarketTab = search.tab ?? 'listings';
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function selectTab(next: MarketTab): void {
+    void navigate({
+      to: '/market',
+      search: next === 'listings' ? {} : { tab: next },
+      replace: true,
+    });
+  }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     const next = nextTabFor(event.key, tab);
     if (!next) return;
     event.preventDefault();
-    setTab(next);
+    selectTab(next);
     const index = MARKET_TABS.indexOf(next);
     tabRefs.current[index]?.focus();
   }
@@ -138,11 +158,10 @@ function MarketBody({ userId }: { userId: string }) {
       <div
         role="tablist"
         aria-label={AUCTIONS.tabsLabel}
-        className="flex flex-wrap gap-2 border-b border-veil pb-3"
+        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] gap-1 border-b border-veil pb-3 sm:gap-2"
       >
         {MARKET_TABS.map((entry, index) => {
           const active = tab === entry;
-          const label = entry === 'listings' ? AUCTIONS.tabListings : AUCTIONS.tabAuctions;
           return (
             <button
               key={entry}
@@ -155,11 +174,11 @@ function MarketBody({ userId }: { userId: string }) {
               aria-selected={active}
               aria-controls={`market-panel-${entry}`}
               tabIndex={active ? 0 : -1}
-              onClick={() => setTab(entry)}
+              onClick={() => selectTab(entry)}
               onKeyDown={onTabKeyDown}
               className={`${tabBaseClass} ${tabStateClass(active)}`}
             >
-              {label}
+              {marketTabLabel(entry)}
             </button>
           );
         })}
@@ -169,9 +188,16 @@ function MarketBody({ userId }: { userId: string }) {
         <div role="tabpanel" id="market-panel-listings" aria-labelledby="market-tab-listings">
           <ListingsPanel userId={userId} />
         </div>
-      ) : (
+      ) : tab === 'auctions' ? (
         <div role="tabpanel" id="market-panel-auctions" aria-labelledby="market-tab-auctions">
           <AuctionsPanel />
+        </div>
+      ) : (
+        <div role="tabpanel" id="market-panel-mine" aria-labelledby="market-tab-mine">
+          <div className="space-y-10">
+            <MyListings />
+            <MyAuctions />
+          </div>
         </div>
       )}
     </div>
@@ -218,7 +244,7 @@ function AuctionsPanel() {
   if (!auctionsQuery.data.enabled) {
     return (
       <div className="space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-6 text-center">
-        <p className="font-display text-lg italic text-vellum/70">{AUCTIONS.disabledTitle}</p>
+        <p className="font-display text-base italic text-vellum/70">{AUCTIONS.disabledTitle}</p>
         <p className="text-sm text-vellum/60">{AUCTIONS.disabledDescription}</p>
       </div>
     );
@@ -228,64 +254,35 @@ function AuctionsPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-y border-veil py-3">
-        <div className="flex flex-wrap items-end gap-4">
-          <FilterSelect
-            id="auction-category"
-            label={`${AUCTIONS.tabAuctions} · ${MARKET.categoryLabel}`}
-            value={category}
-            onChange={(value) => {
-              setCategory(CATEGORY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={CATEGORY.map((item) => ({ value: item, label: CATEGORY_LABELS[item] }))}
-          />
-          <FilterSelect
-            id="auction-rarity"
-            label={MARKET.rarityLabel}
-            value={rarity}
-            onChange={(value) => {
-              setRarity(RARITY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={RARITY.map((item) => ({ value: item, label: RARITY_LABELS[item] }))}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-mono text-[11px] text-vellum/60">
-            {auctionsCountLabel(auctions.length, auctions.length >= limit)}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - limit))}
-              className={outlineButtonClass}
-            >
-              {MARKET.previous}
-            </button>
-            <button
-              type="button"
-              disabled={auctions.length < limit}
-              onClick={() => setOffset((current) => current + limit)}
-              className={outlineButtonClass}
-            >
-              {MARKET.next}
-            </button>
-          </div>
-        </div>
-      </div>
+      <MarketFiltersBar
+        idPrefix="auction-"
+        category={category}
+        rarity={rarity}
+        onCategoryChange={(value) => {
+          setCategory(value);
+          setOffset(0);
+        }}
+        onRarityChange={(value) => {
+          setRarity(value);
+          setOffset(0);
+        }}
+        countLabel={auctionsCountLabel(auctions.length, auctions.length >= limit)}
+        canPrevious={offset > 0}
+        canNext={auctions.length >= limit}
+        onPrevious={() => setOffset((current) => Math.max(0, current - limit))}
+        onNext={() => setOffset((current) => current + limit)}
+      />
 
       {auctions.length === 0 ? (
         <div className="border-y border-veil px-4 py-16 text-center">
-          <p className="font-display text-lg italic text-vellum/60">{AUCTIONS.emptyTitle}</p>
-          <p className="mt-2 font-display text-base italic text-vellum/60">
+          <p className="font-display text-base italic text-vellum/60">{AUCTIONS.emptyTitle}</p>
+          <p className="mt-2 font-display text-sm italic text-vellum/60">
             {AUCTIONS.emptyDescription}
           </p>
           <Link
-            to="/market/mine"
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+            to="/market"
+            search={{ tab: 'mine' }}
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {AUCTIONS.manageMine}
           </Link>
@@ -312,8 +309,9 @@ function AuctionsPanel() {
       )}
 
       <Link
-        to="/market/mine"
-        className="inline-flex min-h-11 items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
+        to="/market"
+        search={{ tab: 'mine' }}
+        className="inline-flex min-h-11 items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:text-brass-pale"
       >
         {AUCTIONS.manageMine}
         <span aria-hidden="true">→</span>
@@ -396,13 +394,12 @@ function ListingsPanel({ userId }: { userId: string }) {
   if (items.length === 0) {
     return (
       <div className="border-y border-veil px-4 py-16 text-center">
-        <p className="font-display text-lg italic text-vellum/60">{MARKET.emptyTitle}</p>
-        <p className="mt-2 font-display text-base italic text-vellum/60">
-          {MARKET.emptyDescription}
-        </p>
+        <p className="font-display text-base italic text-vellum/60">{MARKET.emptyTitle}</p>
+        <p className="mt-2 font-display text-sm italic text-vellum/60">{MARKET.emptyDescription}</p>
         <Link
-          to="/market/mine"
-          className="mt-6 inline-flex min-h-10 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+          to="/market"
+          search={{ tab: 'mine' }}
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
         >
           {MARKET.manageMine}
         </Link>
@@ -412,57 +409,24 @@ function ListingsPanel({ userId }: { userId: string }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-y border-veil py-3">
-        <div className="flex flex-wrap items-end gap-4">
-          <FilterSelect
-            id="category"
-            label={MARKET.categoryLabel}
-            value={category}
-            onChange={(value) => {
-              setCategory(CATEGORY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={CATEGORY.map((item) => ({ value: item, label: CATEGORY_LABELS[item] }))}
-          />
-          <FilterSelect
-            id="rarity"
-            label={MARKET.rarityLabel}
-            value={rarity}
-            onChange={(value) => {
-              setRarity(RARITY.find((item) => item === value) ?? '');
-              setOffset(0);
-            }}
-            options={RARITY.map((item) => ({ value: item, label: RARITY_LABELS[item] }))}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-mono text-[11px] text-vellum/60">
-            {listingsCountLabel(items.length, total)}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - limit))}
-              className={outlineButtonClass}
-            >
-              {MARKET.previous}
-            </button>
-            <span className="font-mono text-[11px] tabular-nums text-vellum/60">
-              {offset + 1}–{Math.min(offset + limit, total)} / {total}
-            </span>
-            <button
-              type="button"
-              disabled={offset + limit >= total}
-              onClick={() => setOffset((current) => current + limit)}
-              className={outlineButtonClass}
-            >
-              {MARKET.next}
-            </button>
-          </div>
-        </div>
-      </div>
+      <MarketFiltersBar
+        category={category}
+        rarity={rarity}
+        onCategoryChange={(value) => {
+          setCategory(value);
+          setOffset(0);
+        }}
+        onRarityChange={(value) => {
+          setRarity(value);
+          setOffset(0);
+        }}
+        countLabel={listingsCountLabel(items.length, total)}
+        pageLabel={`${offset + 1}–${Math.min(offset + limit, total)} / ${total}`}
+        canPrevious={offset > 0}
+        canNext={offset + limit < total}
+        onPrevious={() => setOffset((current) => Math.max(0, current - limit))}
+        onNext={() => setOffset((current) => current + limit)}
+      />
 
       {buyMutation.error && buyTarget === null ? (
         <div role="alert" className="text-sm text-danger">
@@ -512,40 +476,6 @@ function ListingsPanel({ userId }: { userId: string }) {
   );
 }
 
-interface FilterSelectProps {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: ReadonlyArray<{ value: string; label: string }>;
-}
-
-function FilterSelect({ id, label, value, onChange, options }: FilterSelectProps) {
-  return (
-    <div className="flex items-center gap-2">
-      <label
-        htmlFor={id}
-        className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
-      >
-        {label}
-      </label>
-      <select
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={selectClass}
-      >
-        <option value="">{MARKET.allValues}</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
 interface ListingCardProps {
   listing: MarketListing;
   isOwn: boolean;
@@ -578,22 +508,22 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
         </CardLink>
 
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg leading-tight text-vellum">{listing.card.nom}</h2>
-          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <h2 className="font-display text-base leading-tight text-vellum">{listing.card.nom}</h2>
+          <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {categoryLabelOf(listing.card.category)} · {listing.card.refCode}
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <RarityBadge rarity={listing.card.rarity} />
             {wished ? (
-              <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass">
+              <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
                 {WISHLIST_ROOM.marketBadge}
               </span>
             ) : null}
           </div>
-          <p className="mt-2 font-mono text-[10px] tabular-nums text-vellum/60">
+          <p className="mt-2 font-mono text-[11px] tabular-nums text-vellum/60">
             {MARKET.scoreLabel} · {scoreFormatter.format(listing.card.score)}
           </p>
-          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[10px] text-vellum/60">
+          <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[11px] text-vellum/60">
             <span>{MARKET.sellerLabel} ·</span>
             <PlayerName
               pseudo={listing.seller.pseudo ?? MARKET.sellerAnonymous}
@@ -605,22 +535,23 @@ function ListingCard({ listing, isOwn, wished, buyPending, onBuy }: ListingCardP
 
       <div className="mt-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-veil pt-3">
         <p className="flex items-baseline gap-1.5">
-          <span className="font-display text-2xl tabular-nums text-brass">
+          <span className="font-display text-lg tabular-nums text-brass">
             {scoreFormatter.format(listing.price)}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             {CURRENCY.unit}
           </span>
         </p>
 
         {isOwn ? (
           <div className="flex flex-col items-end gap-1 text-right">
-            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {MARKET.ownListing}
             </span>
             <Link
-              to="/market/mine"
-              className="font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
+              to="/market"
+              search={{ tab: 'mine' }}
+              className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale"
             >
               {MARKET.manageMine}
             </Link>

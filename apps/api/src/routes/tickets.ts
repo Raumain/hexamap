@@ -4,7 +4,7 @@ import { db } from '../db';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
-import { consumeCharge } from '../services/charges';
+import { assertChargeAvailable, consumeCharge } from '../services/charges';
 import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
 import { createGuestTicket, touchGuestState } from '../services/guest-discovery';
 import { recordQuestEvent } from '../services/quests';
@@ -19,13 +19,14 @@ import {
 import {
   type CellKind,
   expireStaleTicket,
-  generateTicket,
-  initialRevealCount,
   insertUserCard,
+  isInitialRevealSet,
   loadMaskedTicket,
   type MaskedCell,
   parseGrid,
   pasDistance,
+  persistTicket,
+  prepareTicket,
   type ScratchEffect,
   type TicketCell,
 } from '../services/ticket';
@@ -465,9 +466,22 @@ async function createTicketForRegistered(userId: string) {
     throw new HttpError(409, 'TICKET_ALREADY_ACTIVE', 'Un ticket est déjà en cours.');
   }
 
+  // Pré-contrôle non verrouillant : un joueur sans charge échoue avant les
+  // lectures référentielles et le tirage RNG. La consommation transactionnelle
+  // ci-dessous reste la source de vérité en cas de course concurrente.
+  await assertChargeAvailable(db, userId);
+
+  // Les lectures référentielles et le tirage complet se font hors transaction :
+  // le verrou de charge du carnet n'englobe plus que la consommation et
+  // l'insertion du ticket.
+  const prepared = await prepareTicket(db, userId);
+
   const { ticketId } = await db.transaction().execute(async (trx) => {
+    // La consommation de charge et l'insertion du ticket restent atomiques :
+    // si l'index unique partiel `tickets_one_active_per_user` lève 23505 en cas
+    // de création concurrente, la transaction annule la charge consommée.
     await consumeCharge(trx, userId);
-    return generateTicket(trx, userId);
+    return persistTicket(trx, userId, prepared);
   });
   return loadMaskedTicket(db, ticketId, userId);
 }
@@ -596,9 +610,10 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
           });
           // Un ticket compte une seule fois comme « gratté » : on détecte son
           // premier coup joueur (révélations initiales offertes + 4 grattages de
-          // départ). Le kit du premier ticket en offre quatre au lieu d'une.
+          // départ). Le kit de la découverte n'offre aucune pré-révélation, mais
+          // l'ancien kit à quatre pré-révélations reste reconnu.
           const firstScratch =
-            row.scrapes_remaining === 4 && run.revealedSet.size <= initialRevealCount(grid);
+            row.scrapes_remaining === 4 && isInitialRevealSet(grid, run.revealedSet);
 
           await revealCell(run, body.cellIndex, cell, true, rng);
           if (isGuest) {

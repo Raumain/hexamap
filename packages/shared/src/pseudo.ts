@@ -1,6 +1,5 @@
 /**
- * Validation du pseudo — identité publique du joueur
- * (`.docs/01-architecture.md` §2.9).
+ * Validation du pseudo — identité publique du joueur.
  *
  * Le pseudo est l'adresse lisible du joueur dans les relations et la vitrine ;
  * la vitrine `/players/:id` se lit par identifiant de compte, jamais par pseudo.
@@ -50,6 +49,6 @@ export function pseudoErrorMessage(problem: PseudoProblem): string {
     case 'TOO_LONG':
       return `Le pseudo ne peut pas dépasser ${PSEUDO_MAX_LENGTH} caractères.`;
     case 'INVALID_CHARACTERS':
-      return 'Le pseudo ne peut contenir que des lettres, des chiffres, des tirets et des traits de soulignement.';
+      return 'Le pseudo ne peut contenir que des lettres, des chiffres, des tirets et des traits de soulignement, sans espace.';
   }
 }

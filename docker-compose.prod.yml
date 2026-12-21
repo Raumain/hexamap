@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
     # Plans parallèles PostgreSQL dans /dev/shm (`dynamic_shared_memory_type =
     # posix`). Docker n'en donne que 64 Mo par défaut ; l'élagage `--merge` de
-    # l'import en demande ~104 Mo. Voir .docs/01-architecture.md §6.1.
+    # l'import en demande ~104 Mo.
     shm_size: 1gb
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-hexamap}
@@ -103,8 +103,13 @@ services:
       # est renseignée, c'est l'adresse ou le CIDR **de la bordure** (séparés par
       # des virgules), et la bordure doit transmettre `X-Forwarded-For`.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Courriel (vérification d'adresse et mot de passe oublié) : facultatif à
+      # dessein, une pile sans Resend répond 503 sur ces parcours. Renseigner les
+      # deux variables pour activer l'envoi réel ; jamais de clé dans le dépôt.
+      # `MAIL_OUTBOX_DIR` est réservé au développement et aux tests.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       BLASONS_DIR: /data/blasons
-      IMPORT_STATUS_DIR: /data/import-status
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
       # Boutique : ouverte au lancement, donc les six variables sont **exigées**.
       #
@@ -118,7 +123,7 @@ services:
       STRIPE_PRICE_PACK_1200: ${STRIPE_PRICE_PACK_1200:?STRIPE_PRICE_PACK_1200 est obligatoire (boutique ouverte au lancement)}
       STRIPE_PRICE_PACK_2500: ${STRIPE_PRICE_PACK_2500:?STRIPE_PRICE_PACK_2500 est obligatoire (boutique ouverte au lancement)}
       STRIPE_PRICE_PACK_6000: ${STRIPE_PRICE_PACK_6000:?STRIPE_PRICE_PACK_6000 est obligatoire (boutique ouverte au lancement)}
-      # La Sonnette — notifications poussées (`.docs/01-architecture.md` §4.10).
+      # La Sonnette — notifications poussées.
       # **Facultatives à dessein**, contrairement aux six clés Stripe : une paire
       # VAPID absente éteint la fonctionnalité proprement (`GET /push/config` rend
       # `enabled: false`, l'abonnement répond `503 PUSH_DISABLED`, aucun envoi) et
@@ -130,7 +135,6 @@ services:
       PUSH_SWEEP_INTERVAL_MS: ${PUSH_SWEEP_INTERVAL_MS:-60000}
     volumes:
       - blasons:/data/blasons:ro
-      - importstatus:/data/import-status:ro
     depends_on:
       db:
         condition: service_healthy

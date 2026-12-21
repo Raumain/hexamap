@@ -47,6 +47,8 @@ import * as monumentsCollection from '../migrations/0044_monuments_collection';
 import * as ticketSeed from '../migrations/0045_ticket_seed';
 import * as equilibrageAtelier from '../migrations/0046_equilibrage_atelier';
 import * as completionTiers from '../migrations/0047_completion_tiers';
+import * as ticketBatchIndex from '../migrations/0048_ticket_batch_index';
+import * as patrimoineTheme from '../migrations/0049_patrimoine_theme';
 import type { Database } from './schema';
 
 /**
@@ -103,6 +105,8 @@ const migrations: Record<string, Migration> = {
   '0045_ticket_seed': ticketSeed,
   '0046_equilibrage_atelier': equilibrageAtelier,
   '0047_completion_tiers': completionTiers,
+  '0048_ticket_batch_index': ticketBatchIndex,
+  '0049_patrimoine_theme': patrimoineTheme,
 };
 
 /** Les noms dans l'ordre alphabétique, c'est-à-dire l'ordre d'exécution attendu. */

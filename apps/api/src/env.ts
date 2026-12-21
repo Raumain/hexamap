@@ -1,5 +1,21 @@
 import { z } from 'zod';
 
+// Transport de courriel : la **même** définition de champs sert au schéma de
+// démarrage (`env`) et à la relecture à l'appel (`readMailEnv`) consommée par
+// `lib/mailer.ts`. Les specs et l'exploitant modifient ces variables à chaud
+// après le démarrage : le mailer ne doit donc jamais lire un instantané figé.
+const mailEnvFields = {
+  // `MAIL_OUTBOX_DIR` écrit chaque message dans un fichier JSON sans réseau :
+  // réservé au développement et aux tests, et ignoré quand
+  // `NODE_ENV=production`. En production, renseigner `RESEND_API_KEY` et
+  // `MAIL_FROM` (les deux doivent être non vides) pour un envoi réel via Resend.
+  MAIL_OUTBOX_DIR: z.string().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
+} as const;
+
+const mailEnvSchema = z.object(mailEnvFields);
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -43,9 +59,6 @@ const envSchema = z
       .optional(),
     // Répertoire des blasons SVG (volume Docker `blasons`), produits hors ligne.
     BLASONS_DIR: z.string().default('/data/blasons'),
-    // Répertoire du fichier d'état partagé avec le pipeline d'import (volume Docker
-    // `importstatus`), lu par la page de suivi temporaire.
-    IMPORT_STATUS_DIR: z.string().default('/data/import-status'),
     // Répertoire contenant le front construit (`dist` de Vite), servi par l'API.
     WEB_DIST_DIR: z.string().default('./public'),
     // Interrupteur explicite : autorise l'API à servir le front hors production.
@@ -62,13 +75,13 @@ const envSchema = z
     // `terms_of_service: 'required'` tant qu'aucune URL de CGV n'est configurée
     // dans le Dashboard (Settings → Business → Public details). Un checkout
     // cassé est pire qu'une case absente : l'interrupteur s'allume une fois
-    // l'URL en place (`.docs/05-deploiement.md` §7).
+    // l'URL en place.
     SHOP_REQUIRE_TOS_CONSENT: z
       .enum(['true', 'false'])
       .transform((value) => value === 'true')
       .optional(),
     // Fermeture de compte : **ouverte par défaut** depuis que les pages légales
-    // sont publiées (`.docs/05-deploiement.md` §7). L'interrupteur demeure une
+    // sont publiées. L'interrupteur demeure une
     // échappatoire d'exploitation : le poser à `false` referme la suppression
     // (`capabilities.deletion` vaut `false`, la route répond `503
     // ACCOUNT_DELETION_DISABLED`), sans migration et sans retirer les pages
@@ -80,12 +93,12 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((value) => value === 'true'),
-    // Transport de courriel : répertoire où les messages de vérification sont
-    // écrits, un fichier JSON par message. Aucun envoi réseau ; sans lui, le
-    // changement d'adresse répond 503.
-    MAIL_OUTBOX_DIR: z.string().optional(),
-    // La Sonnette — notifications poussées du navigateur (`.docs/01-architecture.md`
-    // §4.10). Les deux clés forment une paire VAPID : générée **une fois** par
+    // Transport de courriel : au moins une des deux voies ci-dessous doit être
+    // renseignée pour que la vérification d'adresse et la réinitialisation du
+    // mot de passe soient disponibles (sans transport, les routes répondent 503).
+    ...mailEnvFields,
+    // La Sonnette — notifications poussées du navigateur. Les deux clés forment une
+    // paire VAPID : générée **une fois** par
     // l'exploitant avec `bun run --cwd apps/api vapid:generate`, puis déposée dans
     // le magasin de secrets du déploiement. Jamais en base, jamais dans le dépôt.
     // Paire absente ou incomplète : la sonnette est éteinte proprement (les routes
@@ -146,3 +159,15 @@ export const env = {
 };
 
 export type Env = typeof env;
+
+export type MailEnv = z.infer<typeof mailEnvSchema>;
+
+/**
+ * Relit et valide les variables de transport de courriel depuis
+ * `process.env` à l'appel (jamais depuis l'instantané `env` du démarrage).
+ * Tous les champs étant facultatifs, la validation ne lève pas : un transport
+ * absent ou incomplet se traduit simplement par des champs `undefined`.
+ */
+export function readMailEnv(): MailEnv {
+  return mailEnvSchema.parse(process.env);
+}

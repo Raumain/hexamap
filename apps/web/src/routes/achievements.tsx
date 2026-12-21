@@ -25,12 +25,12 @@ const dateFormatter = new Intl.DateTimeFormat('fr-FR');
 
 const STATE_CHIP_STYLES: Record<AchievementState, string> = {
   EARNED: 'border-brass/60 text-brass',
-  IN_PROGRESS: 'border-verdigris/50 text-verdigris',
+  IN_PROGRESS: 'border-verdigris/50 text-verdigris-text',
   UPCOMING: 'border-veil text-vellum/55',
 };
 
 const retryButtonClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-[10px] uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
 
 export const Route = createFileRoute('/achievements')({
   component: AchievementsPage,
@@ -130,7 +130,7 @@ function AchievementsBoard() {
         </h2>
         <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {ACHIEVEMENTS_ROOM.payoutLabel}
             </dt>
             <dd className="mt-1 font-display text-lg leading-snug tabular-nums text-brass">
@@ -138,7 +138,7 @@ function AchievementsBoard() {
             </dd>
           </div>
           <div className="min-w-0">
-            <dt className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {ACHIEVEMENTS_ROOM.stateEarned}
             </dt>
             <dd className="mt-1 font-display text-lg leading-snug tabular-nums text-vellum">
@@ -170,7 +170,7 @@ function FamilySection({ family, achievements }: FamilySectionProps) {
         <h2 id={headingId} className="font-display text-2xl font-semibold text-vellum">
           {ACHIEVEMENT_FAMILY_LABELS[family]}
         </h2>
-        <p className="font-mono text-[10px] uppercase tracking-[0.14em] tabular-nums text-vellum/55">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] tabular-nums text-vellum/55">
           {earnedCount} / {achievements.length}
         </p>
       </div>
@@ -203,7 +203,7 @@ function AchievementCard({ achievement }: { achievement: AchievementView }) {
           {achievement.label}
         </h3>
         <span
-          className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.16em] ${STATE_CHIP_STYLES[state]}`}
+          className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATE_CHIP_STYLES[state]}`}
         >
           {ACHIEVEMENT_STATE_LABELS[state]}
         </span>
@@ -216,7 +216,7 @@ function AchievementCard({ achievement }: { achievement: AchievementView }) {
       ) : null}
 
       <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-veil pt-3">
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {ACHIEVEMENTS_ROOM.payoutLabel}
         </span>
         <span className="font-display text-xl tabular-nums text-brass">
@@ -227,10 +227,10 @@ function AchievementCard({ achievement }: { achievement: AchievementView }) {
       {progressValue === null ? null : (
         <div className="mt-3">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
               {ACHIEVEMENTS_ROOM.progressLabel}
             </span>
-            <span className="font-mono text-[10px] tabular-nums text-vellum/70">
+            <span className="font-mono text-[11px] tabular-nums text-vellum/70">
               {progressLabel(progressValue, achievement.threshold)}
             </span>
           </div>
@@ -248,7 +248,7 @@ function AchievementCard({ achievement }: { achievement: AchievementView }) {
       )}
 
       {state === 'EARNED' && achievement.earnedAt ? (
-        <p className="mt-3 font-mono text-[10px] tabular-nums text-vellum/55">
+        <p className="mt-3 font-mono text-[11px] tabular-nums text-vellum/55">
           {ACHIEVEMENTS_ROOM.earnedOn} {dateFormatter.format(new Date(achievement.earnedAt))}
         </p>
       ) : null}

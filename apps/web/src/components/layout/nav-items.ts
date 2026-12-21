@@ -1,3 +1,4 @@
+import { CIRCLES_ENABLED } from '@hexamap/shared';
 import { SHOP_ENABLED } from '../../content/boutique';
 import { WISHLIST_ROOM } from '../../content/wishlist';
 
@@ -10,12 +11,10 @@ type SalonPath =
   | '/friends'
   | '/guichet'
   | '/quetes'
-  | '/defis'
   | '/cercles'
   | '/patrimoine'
   | '/souhaits'
   | '/market'
-  | '/market/mine'
   | '/achievements'
   | '/atlas'
   | '/palmares'
@@ -81,13 +80,6 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     glyph: 'M5 4h14v16H5zM8.5 9l1.5 1.5L13 8M15 9h1M8.5 15l1.5 1.5L13 14M15 15h1',
   },
   {
-    to: '/defis',
-    label: 'Les Défis',
-    short: 'Défis',
-    glyph:
-      'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
-  },
-  {
     to: '/cercles',
     label: 'Les Cercles',
     short: 'Cercles',
@@ -126,12 +118,6 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
       'M9 11a3.5 3.5 0 0 1 0-7 3.5 3.5 0 0 1 0 7M2 20c0-3 3.1-5 7-5s7 2 7 5M16.5 5.2a3 3 0 0 1 0 5.6M19.5 20c-.2-2.3-1.2-3.9-3-4.5',
   },
   {
-    to: '/market/mine',
-    label: 'Mes Offres',
-    short: 'Offres',
-    glyph: 'M3 12l9-9 9 9-9 9zM8 12h8M12 8v8',
-  },
-  {
     to: '/achievements',
     label: 'Les Médailles',
     short: 'Médailles',
@@ -159,13 +145,15 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
 ];
 
 /**
- * Les salles secondaires réellement servies. La boutique se filtre ici, à la
- * source : le rail, la feuille mobile et `isSecondaryRoom` lisent tous cette
- * liste, donc aucun d'eux ne peut rendre une salle que les routes refusent.
+ * Les salles secondaires réellement servies. La boutique et Les Cercles se
+ * filtrent ici, à la source : le rail, la feuille mobile et `isSecondaryRoom`
+ * lisent tous cette liste, donc aucun d'eux ne peut rendre une salle que les
+ * routes refusent.
  */
-export const SECONDARY_NAV: readonly NavItem[] = SHOP_ENABLED
-  ? SECONDARY_NAV_BASE
-  : SECONDARY_NAV_BASE.filter((item) => item.to !== '/boutique');
+export const SECONDARY_NAV: readonly NavItem[] = SECONDARY_NAV_BASE.filter(
+  (item) =>
+    (item.to !== '/boutique' || SHOP_ENABLED) && (item.to !== '/cercles' || CIRCLES_ENABLED),
+);
 
 /** La copie de la feuille mobile des salles secondaires. */
 export const MORE_SHEET = { control: 'Plus', title: 'Autres salles', close: 'Fermer' } as const;
@@ -194,12 +182,10 @@ const SALON_TITLES: Record<string, string> = {
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
   '/quetes': 'Les Quêtes',
-  '/defis': 'Les Défis',
-  '/cercles': 'Les Cercles',
+  ...(CIRCLES_ENABLED ? { '/cercles': 'Les Cercles' } : {}),
   '/patrimoine': 'Le Patrimoine',
   '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',
-  '/market/mine': 'Mes Offres',
   '/achievements': 'Les Médailles',
   '/atlas': "L'Atlas",
   '/palmares': 'Le Palmarès',
@@ -223,10 +209,7 @@ export function salonForPath(pathname: string): string {
 
 export function isNavItemActive(item: NavItem, pathname: string): boolean {
   if (item.to === '/releve') return pathname === '/releve' || pathname.startsWith('/tickets/');
-  if (item.to === '/market')
-    return (
-      pathname === '/market' || (pathname.startsWith('/market/') && pathname !== '/market/mine')
-    );
+  if (item.to === '/market') return pathname === '/market' || pathname.startsWith('/market/');
   if (item.to === '/boutique') return pathname === '/boutique' || pathname.startsWith('/boutique/');
   return pathname === item.to;
 }

@@ -56,7 +56,7 @@ function useRemainingMs(endsAt: string, active: boolean): number {
 }
 
 const STATUS_CHIP_STYLES: Record<AuctionView['status'], string> = {
-  OPEN: 'border-verdigris/50 text-verdigris',
+  OPEN: 'border-verdigris/50 text-verdigris-text',
   SOLD: 'border-brass/50 text-brass',
   CANCELLED: 'border-veil text-vellum/55',
   EXPIRED: 'border-veil text-vellum/55',
@@ -65,7 +65,7 @@ const STATUS_CHIP_STYLES: Record<AuctionView['status'], string> = {
 export function StatusChip({ status }: { status: AuctionView['status'] }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
+      className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
     >
       {AUCTION_STATUS_LABELS[status]}
     </span>
@@ -89,27 +89,27 @@ function AuctionHeader({ auction, headingId }: { auction: AuctionView; headingId
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2
             id={headingId}
-            className="min-w-0 break-words font-display text-lg leading-tight text-vellum"
+            className="min-w-0 break-words font-display text-base leading-tight text-vellum"
           >
             {auction.card.nom || auction.card.refCode}
           </h2>
           <StatusChip status={auction.status} />
         </div>
-        <p className="mt-1 break-words font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+        <p className="mt-1 break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {categoryLabelOf(auction.card.category)} · {auction.card.refCode}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <RarityBadge rarity={auction.card.rarity} />
           {auction.isSeller ? (
-            <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-brass">
+            <span className="inline-flex items-center rounded-full border border-brass/50 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass">
               {AUCTIONS.yourAuctionLabel}
             </span>
           ) : null}
         </div>
-        <p className="mt-2 font-mono text-[10px] tabular-nums text-vellum/60">
+        <p className="mt-2 font-mono text-[11px] tabular-nums text-vellum/60">
           {AUCTIONS.scoreLabel} · {scoreFormatter.format(auction.card.score)}
         </p>
-        <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[10px] text-vellum/60">
+        <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 font-mono text-[11px] text-vellum/60">
           <span>{AUCTIONS.sellerLabel} ·</span>
           <PlayerName pseudo={auction.seller.pseudo ?? AUCTIONS.sellerAnonymous} title={null} />
         </p>
@@ -134,18 +134,18 @@ function AuctionPriceBlock({ auction, isOpen, expired, remainingMs }: AuctionPri
   return (
     <div className="mt-4 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-veil pt-3">
       <div className="min-w-0">
-        <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {priceRoleLabel}
         </p>
         <p className="flex items-baseline gap-1.5">
-          <span className="font-display text-2xl tabular-nums text-brass">
+          <span className="font-display text-lg tabular-nums text-brass">
             {scoreFormatter.format(displayedPrice)}
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
             écus
           </span>
         </p>
-        <p className="mt-1 font-mono text-[10px] tabular-nums text-vellum/60">
+        <p className="mt-1 font-mono text-[11px] tabular-nums text-vellum/60">
           {auctionBidCountLabel(auction.bidCount)}
           {auction.currentBidderPseudo
             ? ` · ${AUCTIONS.currentBidderLabel} ${auction.currentBidderPseudo}`
@@ -155,7 +155,7 @@ function AuctionPriceBlock({ auction, isOpen, expired, remainingMs }: AuctionPri
 
       <div className="min-w-0 text-right">
         {isOpen ? (
-          <p className="font-mono text-[10px] tabular-nums text-vellum/70">
+          <p className="font-mono text-[11px] tabular-nums text-vellum/70">
             {expired ? (
               AUCTIONS.endingLabel
             ) : (
@@ -166,10 +166,10 @@ function AuctionPriceBlock({ auction, isOpen, expired, remainingMs }: AuctionPri
             )}
           </p>
         ) : (
-          <p className="font-mono text-[10px] text-vellum/55">{AUCTIONS.endedLabel}</p>
+          <p className="font-mono text-[11px] text-vellum/55">{AUCTIONS.endedLabel}</p>
         )}
         {auction.myBid !== null ? (
-          <p className="mt-1 font-mono text-[10px] tabular-nums text-brass">
+          <p className="mt-1 font-mono text-[11px] tabular-nums text-brass">
             {AUCTIONS.yourBidLabel} · {priceLabel(auction.myBid)} · {myBidState}
           </p>
         ) : null}
@@ -206,11 +206,11 @@ function AuctionBidForm({
       <div className="space-y-1.5">
         <label
           htmlFor={inputId}
-          className="block font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60"
+          className="block font-mono text-xs uppercase tracking-[0.18em] text-vellum/60"
         >
           {AUCTIONS.bidAmountLabel}
         </label>
-        <p className="font-mono text-[10px] tabular-nums text-vellum/60">
+        <p className="font-mono text-[11px] tabular-nums text-vellum/60">
           {AUCTIONS.minimumBidLabel} · {priceLabel(minimum)}
         </p>
         <input
@@ -254,7 +254,7 @@ function AuctionHistory({ auctionId, historyId }: { auctionId: string; historyId
 
   return (
     <div id={historyId} className="mt-3 border-t border-veil pt-3">
-      <h3 className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/60">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/60">
         {AUCTIONS.historyTitle}
       </h3>
       {detailQuery.isPending ? (
@@ -282,7 +282,7 @@ function AuctionHistory({ auctionId, historyId }: { auctionId: string; historyId
           {detailQuery.data.bids.map((bid) => (
             <li
               key={bid.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-2 font-mono text-[10px] text-vellum/70"
+              className="flex flex-wrap items-baseline justify-between gap-x-2 font-mono text-[11px] text-vellum/70"
             >
               <span className="min-w-0 break-words">
                 {bid.bidderPseudo ?? AUCTIONS.sellerAnonymous}

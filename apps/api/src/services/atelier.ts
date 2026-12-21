@@ -16,6 +16,7 @@ import type { Transaction } from 'kysely';
 import { db } from '../db';
 import { requireGameCardFields, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
+import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
 import { settleWeek } from './palmares-settlement';
 import { recordCardRarityQuest, recordQuestEvent } from './quests';
@@ -748,6 +749,10 @@ export async function craftCards(userId: string, input: CraftInput): Promise<Cra
 
     return { created, remaining: free.length - CRAFT_THRESHOLD, tableaux };
   });
+
+  // Les copies consommées ont disparu : leurs pages partagées en cache ne
+  // doivent plus répondre, et la carte produite n'était peut-être pas encore là.
+  invalidatePlayerSeoCache();
 
   const row = crafted.created;
   const key = cardNomKey(row.category, row.ref_code);

@@ -25,6 +25,8 @@ export const DECOUVERTE = {
   quotaReached:
     'Vous avez utilisé vos deux tickets d’essai. Créez un compte pour continuer la découverte.',
   ticketExpired: 'Votre ticket d’essai a expiré.',
+  soundOn: 'Activer les retours sonores',
+  soundOff: 'Couper les retours sonores',
   ticketHeading: 'Votre ticket d’essai',
   ticketEmpty: 'Votre ticket d’essai est prêt à être gratté.',
   getTicket: 'Obtenir un ticket',
@@ -70,7 +72,7 @@ export const DECOUVERTE = {
   entryHighlights: [
     {
       title: 'Deux tickets offerts',
-      body: 'Deux tickets d’essai à gratter, sans consommer de charge.',
+      body: 'Deux tickets d’essai à gratter, sans consommer de charge. Le premier garantit une carte de chaque catégorie, sans case pré-révélée.',
     },
     {
       title: 'Sans inscription au départ',

@@ -35,10 +35,10 @@ export function MultiplierPanel({ alignment }: MultiplierPanelProps) {
   return (
     <section className={`flex flex-col gap-3 rounded-sheet border p-5 ${frameClass}`}>
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass/85">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-brass/85">
           {TABLEAU.multiplierTitle}
         </p>
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-vellum/55">
+        <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {linksLabel(links)}
         </span>
       </div>
@@ -64,7 +64,7 @@ export function MultiplierPanel({ alignment }: MultiplierPanelProps) {
       </div>
 
       <div>
-        <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-vellum/55">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/55">
           {TABLEAU.linksTitle}
         </p>
         <ul className="mt-2 space-y-2">
@@ -74,7 +74,7 @@ export function MultiplierPanel({ alignment }: MultiplierPanelProps) {
               <span
                 aria-hidden="true"
                 className={`font-mono text-[11px] leading-none ${
-                  link.valid ? 'text-verdigris' : 'text-oxide'
+                  link.valid ? 'text-verdigris-text' : 'text-oxide-text'
                 }`}
               >
                 {link.valid ? '✓' : '✗'}

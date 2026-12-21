@@ -27,21 +27,21 @@ export function PwaUpdatePrompt() {
         <p className="font-display text-[15px] font-semibold leading-tight text-vellum">
           Nouvelle version disponible
         </p>
-        <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/60">
+        <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           Le cabinet sera rechargé
         </p>
         <div className="mt-3 flex items-center gap-2">
           <button
             type="button"
             onClick={applyPwaUpdate}
-            className="flex-1 touch-manipulation rounded-sm border border-brass/60 bg-brass px-3 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-cabinet"
+            className="inline-flex min-h-11 flex-1 touch-manipulation items-center justify-center rounded-sm border border-brass/60 bg-brass px-3 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet"
           >
             Recharger
           </button>
           <button
             type="button"
             onClick={dismissPwaUpdate}
-            className="touch-manipulation rounded-sm border border-vellum-edge px-3 py-2 font-mono text-[10px] uppercase tracking-[0.16em] text-vellum/70"
+            className="inline-flex min-h-11 touch-manipulation items-center justify-center rounded-sm border border-vellum-edge px-3 py-2 font-mono text-xs uppercase tracking-[0.16em] text-vellum/70"
           >
             Plus tard
           </button>
