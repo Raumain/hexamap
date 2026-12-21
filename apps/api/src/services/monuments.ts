@@ -15,10 +15,10 @@ import type { Rng } from './rng';
 /**
  * Monuments et Patrimoine.
  *
- * Le serveur est seul autoritaire : les fragments viennent de sources
- * idempotentes par jour (`QUESTS`, `CHALLENGE`), le tirage est un choix
- * uniforme parmi les monuments actifs non possédés, et l'ouverture de carnet
- * consomme exactement `MONUMENTS_DRAW_FRAGMENTS` fragments sous verrou.
+ * Le serveur est seul autoritaire : les fragments viennent des quêtes complètes
+ * (`QUESTS`) et de la 1re place du Palmarès Thème (`THEME`), le tirage est un
+ * choix uniforme parmi les monuments actifs non possédés, et l'ouverture de
+ * carnet consomme exactement `MONUMENTS_DRAW_FRAGMENTS` fragments sous verrou.
  */
 
 export interface MonumentView {
@@ -207,20 +207,21 @@ export async function getMonumentsState(
 }
 
 /**
- * Crédite un fragment de patrimoine pour la journée civile Europe/Paris et la
- * source donnée. Idempotent par `(user_id, day, source)` : un rejeu ne produit
- * aucun second fragment. Sans effet quand le Patrimoine est désactivé.
+ * Crédite un fragment de patrimoine pour la journée civile Europe/Paris (ou la
+ * clé `day` fournie) et la source donnée. Idempotent par
+ * `(user_id, day, source)` : un rejeu ne produit aucun second fragment. Sans
+ * effet quand le Patrimoine est désactivé.
  */
 export async function grantPatrimoineFragment(
   exec: Executor,
   userId: string,
   source: PatrimoineFragmentSource,
   now: Date = challengeNow(),
+  day: string = parisDayKey(now),
 ): Promise<boolean> {
   const config = await readMonumentsConfig(exec);
   if (!config.enabled) return false;
 
-  const day = parisDayKey(now);
   const inserted = await exec
     .insertInto('user_patrimoine_grants')
     .values({ user_id: userId, day, source })

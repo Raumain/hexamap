@@ -1,3 +1,4 @@
+import { CIRCLES_ENABLED } from '@hexamap/shared';
 import { Link, Navigate, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { LEGAL_LINKS, LEGAL_PAGES_ENABLED } from '../../content/legal';
@@ -21,8 +22,7 @@ function isClassicCabinetPath(pathname: string): boolean {
     '/friends',
     '/guichet',
     '/quetes',
-    '/defis',
-    '/cercles',
+    ...(CIRCLES_ENABLED ? ['/cercles'] : []),
     '/patrimoine',
     '/souhaits',
     '/market',

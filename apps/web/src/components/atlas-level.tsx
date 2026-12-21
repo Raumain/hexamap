@@ -20,36 +20,21 @@ import type {
   OverseasGroup,
 } from '../lib/atlas-view';
 import { FRANCE_VIEWBOX } from '../lib/france-outline';
-import { backButtonClass, linkClass, retryButtonClass } from './atlas-classes';
+import { linkClass, retryButtonClass } from './atlas-classes';
 import { AtlasMap, OverseasInsets } from './atlas-map';
 import { ObjectivePanel } from './atlas-objective';
 import { DepartementTable, NationalTable, RegionTable } from './atlas-tables';
 
 interface AtlasLevelHeaderProps {
-  hasHistory: boolean;
-  backLabel: string;
   levelTitle: string;
   levelTitleRef: Ref<HTMLHeadingElement>;
   statusLine: string;
-  onBack: () => void;
 }
 
-/** L'en-tête du niveau : le retour, le titre qui reprend le focus, l'état. */
-export function AtlasLevelHeader({
-  hasHistory,
-  backLabel,
-  levelTitle,
-  levelTitleRef,
-  statusLine,
-  onBack,
-}: AtlasLevelHeaderProps) {
+/** L'en-tête du niveau : le titre et l'état. Les contrôles de carte vivent avec la carte. */
+export function AtlasLevelHeader({ levelTitle, levelTitleRef, statusLine }: AtlasLevelHeaderProps) {
   return (
     <div className="space-y-3">
-      {hasHistory ? (
-        <button type="button" onClick={onBack} className={backButtonClass}>
-          {backLabel}
-        </button>
-      ) : null}
       <h2
         ref={levelTitleRef}
         tabIndex={-1}
@@ -104,7 +89,6 @@ export interface AtlasLevelView {
   selectedCommune: string | null;
   selectedCommuneInfo: AtlasCommune | undefined;
   detailError: Error | null;
-  mapDisplaced: boolean;
 }
 
 /** Les actions d'un niveau : carte, tables et reprise sur erreur. */
@@ -113,8 +97,12 @@ export interface AtlasLevelActions {
   onOpenDepartement: (departement: OpenDepartement) => void;
   onOpenRegion: (region: OpenRegion) => void;
   onSelectCommune: (code: string) => void;
-  onRecenter: () => void;
   onRetryDetail: () => void;
+  hasHistory: boolean;
+  backLabel: string;
+  onBack: () => void;
+  mapDisplaced: boolean;
+  onRecenter: () => void;
 }
 
 /** Le niveau chargé : la carte, ses encarts, et la table du niveau. */
@@ -144,8 +132,11 @@ export function AtlasLoadedLevel({
         onOpenRegion={actions.onOpenRegion}
         onSelectCommune={level.kind === 'departement' ? actions.onSelectCommune : undefined}
         selectedCommune={level.kind === 'departement' ? view.selectedCommune : null}
+        hasHistory={actions.hasHistory}
+        backLabel={actions.backLabel}
+        onBack={actions.onBack}
+        mapDisplaced={actions.mapDisplaced}
         onRecenter={actions.onRecenter}
-        mapDisplaced={view.mapDisplaced}
       />
 
       {view.overseasGroups.length > 0 ? (

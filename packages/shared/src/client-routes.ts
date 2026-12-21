@@ -8,6 +8,8 @@
  * au lieu de laisser le routeur l'afficher.
  */
 
+import { CIRCLES_ENABLED } from './circles';
+
 /** Chemins exacts, y compris les variantes avec barre finale des routes d'index. */
 const EXACT_CLIENT_ROUTES: ReadonlySet<string> = new Set([
   '/',
@@ -19,12 +21,11 @@ const EXACT_CLIENT_ROUTES: ReadonlySet<string> = new Set([
   '/boutique',
   '/boutique/',
   '/boutique/succes',
-  '/cercles',
+  ...(CIRCLES_ENABLED ? ['/cercles'] : []),
   '/collection',
   '/compte',
   '/confidentialite',
   '/decouverte',
-  '/defis',
   '/dictionnaire',
   '/dictionnaire/',
   '/friends',

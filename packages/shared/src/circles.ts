@@ -8,6 +8,16 @@
  */
 import { parisDayKey } from './quests';
 
+/**
+ * Interrupteur de visibilité des Cercles (E43).
+ *
+ * Désactivé par défaut : la route `/cercles`, l'entrée de navigation, la carte
+ * de règles, les notes de version et les tables SEO/clientes sont masquées. La
+ * fonctionnalité reste intacte côté API, services, tables, migration et écran :
+ * repasser cette constante à `true` suffit à la rouvrir.
+ */
+export const CIRCLES_ENABLED: boolean = false;
+
 export const CIRCLE_MAX_MEMBERS = 10;
 
 export const CIRCLE_TIER_IDS = ['ECLAIREUR', 'EXPLORATEUR', 'MAITRE'] as const;

@@ -10,6 +10,7 @@ import {
   resolveCardNoms,
   resolveCardPostalCodes,
 } from '../services/draw';
+import { loadEngagedCardIds } from '../services/engagement';
 import { secretTitle } from '../services/secrets';
 import { loadUsedInTableaux } from '../services/tableaux';
 
@@ -70,6 +71,7 @@ const cardSchema = t.Object(
     kind: kindSchema,
     locked: t.Boolean(),
     usedInTableaux: t.Boolean(),
+    engaged: t.Boolean(),
     badge: t.Union([badgeSchema, t.Null()]),
   },
   { additionalProperties: false },
@@ -189,6 +191,7 @@ const cardDetailSchema = t.Object(
         kind: kindSchema,
         locked: t.Boolean(),
         usedInTableaux: t.Boolean(),
+        engaged: t.Boolean(),
         blasonUrl: t.Union([t.String(), t.Null()]),
         blasonCredit: t.Union([t.String(), t.Null()]),
         owner: ownerSchema,
@@ -256,10 +259,11 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
         db,
         rows.map((r) => r.id),
       );
-      const usedInTableaux = await loadUsedInTableaux(
-        db,
-        rows.map((r) => r.id),
-      );
+      const cardIds = rows.map((r) => r.id);
+      const [usedInTableaux, engagedInOperations] = await Promise.all([
+        loadUsedInTableaux(db, cardIds),
+        loadEngagedCardIds(db, user.id, cardIds),
+      ]);
 
       const items = rows.map((r) => {
         const asset = assets.get(cardNomKey(r.category, r.ref_code));
@@ -281,6 +285,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           kind: r.kind,
           locked: r.locked,
           usedInTableaux: usedInTableaux.has(r.id),
+          engaged: usedInTableaux.has(r.id) || engagedInOperations.has(r.id),
           badge: badges.get(r.id) ?? null,
         };
       });
@@ -398,6 +403,8 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       const refs = [{ category: card.category, ref_code: card.ref_code }];
       const key = cardNomKey(card.category, card.ref_code);
       const usedInTableaux = (await loadUsedInTableaux(db, [card.id])).has(card.id);
+      const engaged =
+        usedInTableaux || (await loadEngagedCardIds(db, card.user_id, [card.id])).has(card.id);
 
       const [owner, detail, noms, assets, badges, chronique] = await Promise.all([
         db
@@ -428,6 +435,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           kind: card.kind,
           locked: card.locked,
           usedInTableaux,
+          engaged,
           blasonUrl: asset?.blasonUrl ?? null,
           blasonCredit: asset?.blasonCredit ?? null,
           owner: {

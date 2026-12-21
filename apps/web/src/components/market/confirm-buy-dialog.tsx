@@ -70,13 +70,13 @@ export function ConfirmBuyDialog({
       containerClassName="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
       panelClassName="relative z-50 w-full max-w-md rounded-sheet border border-brass/30 bg-cabinet-raised p-5 shadow-lifted"
       header={() => (
-        <h2 id={titleId} className="font-display text-xl text-vellum">
+        <h2 id={titleId} className="font-display text-lg text-vellum">
           {MARKET.buyConfirmTitle}
         </h2>
       )}
     >
       <div className="mt-4 border-y border-veil py-3">
-        <p className="font-display text-lg leading-tight text-vellum">{card.nom}</p>
+        <p className="font-display text-base leading-tight text-vellum">{card.nom}</p>
         <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">
           {categoryLabelOf(card.category)} · {card.refCode}
         </p>
@@ -92,7 +92,7 @@ export function ConfirmBuyDialog({
         <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
           {MARKET.priceLabel}
         </dt>
-        <dd className="font-display text-2xl tabular-nums text-brass">
+        <dd className="font-display text-lg tabular-nums text-brass">
           {priceLabel(listing.price)}
         </dd>
       </dl>

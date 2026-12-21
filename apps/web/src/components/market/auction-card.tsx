@@ -89,7 +89,7 @@ function AuctionHeader({ auction, headingId }: { auction: AuctionView; headingId
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2
             id={headingId}
-            className="min-w-0 break-words font-display text-lg leading-tight text-vellum"
+            className="min-w-0 break-words font-display text-base leading-tight text-vellum"
           >
             {auction.card.nom || auction.card.refCode}
           </h2>
@@ -138,7 +138,7 @@ function AuctionPriceBlock({ auction, isOpen, expired, remainingMs }: AuctionPri
           {priceRoleLabel}
         </p>
         <p className="flex items-baseline gap-1.5">
-          <span className="font-display text-2xl tabular-nums text-brass">
+          <span className="font-display text-lg tabular-nums text-brass">
             {scoreFormatter.format(displayedPrice)}
           </span>
           <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">

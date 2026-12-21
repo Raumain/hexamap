@@ -171,8 +171,8 @@ function AtlasShareDialog({ onClose }: AtlasShareDialogProps) {
       motion="fade"
       labelledBy={titleId}
       onClose={onClose}
-      containerClassName="fixed inset-0 z-50"
-      panelClassName="fixed inset-x-3 top-1/2 z-50 max-h-[90vh] -translate-y-1/2 overflow-y-auto rounded-sheet border border-brass/30 bg-cabinet-raised p-5 shadow-lifted md:inset-x-auto md:left-1/2 md:w-[600px] md:-translate-x-1/2 md:p-6"
+      containerClassName="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+      panelClassName="relative z-50 max-h-[calc(100dvh-1.5rem)] w-full max-w-[600px] overflow-y-auto overscroll-contain rounded-sheet border border-brass/30 bg-cabinet-raised p-4 shadow-lifted sm:p-5 md:p-6"
       header={(close) => (
         <div className="flex items-center justify-between gap-4">
           <h2 id={titleId} className="font-display text-xl text-vellum">
@@ -244,7 +244,7 @@ function OngletsDuPartage({ panelId, kind, onSelect, onKeyDown }: OngletsDuParta
       role="tablist"
       aria-label={ATLAS_SHARE.tabsLabel}
       onKeyDown={onKeyDown}
-      className="mt-4 flex flex-wrap gap-2"
+      className="mt-4 grid grid-cols-2 gap-2"
     >
       {ATLAS_SHARE_KINDS.map((candidate) => {
         const selected = candidate === kind;
@@ -259,7 +259,7 @@ function OngletsDuPartage({ panelId, kind, onSelect, onKeyDown }: OngletsDuParta
             tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(candidate)}
             className={[
-              'inline-flex min-h-11 items-center justify-center rounded-[2px] border px-4 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150',
+              'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[2px] border px-2 font-mono text-[11px] uppercase tracking-[0.04em] transition-colors duration-150 sm:px-4 sm:text-xs sm:tracking-[0.14em]',
               selected
                 ? 'border-brass bg-brass/10 text-brass'
                 : 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass',

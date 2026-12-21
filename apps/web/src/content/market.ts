@@ -28,7 +28,8 @@ export function listingsCountLabel(shown: number, total: number): string {
 export const MARKET = {
   eyebrow: 'Marché',
   title: 'Hôtel des ventes',
-  subtitle: 'Achetez et vendez des cartes à prix fixe pour compléter votre collection.',
+  subtitle:
+    'Achetez et vendez des cartes à prix fixe ou aux enchères pour compléter votre collection.',
   loadingSession: SESSION.loading,
   loading: 'Chargement des annonces…',
   retry: 'Réessayer',
@@ -51,50 +52,18 @@ export const MARKET = {
   sellerLabel: 'Vendeur',
   sellerAnonymous: 'Anonyme',
   scoreLabel: 'Score',
-  manageMine: 'Gérer mes ventes',
+  manageMine: 'Gérer mes ventes et enchères',
 } as const;
 
 export const MARKET_MINE = {
-  title: 'Mes ventes',
-  subtitle: 'Déposer une carte, suivre son annonce.',
-  loadingSession: SESSION.loading,
   loading: 'Chargement de vos annonces…',
   retry: 'Réessayer',
   emptyTitle: 'Aucune annonce.',
   emptyDescription: 'Mettez une carte en vente.',
-  sellTitle: 'Mettre une carte en vente',
-  sellSubmit: 'Mettre en vente',
-  pickerSearchLabel: 'Rechercher une carte',
-  pickerSearchPlaceholder: 'Nom ou code…',
-  pickerCategoryLabel: 'Catégorie',
-  pickerRarityLabel: 'Rareté',
-  pickerAllValues: 'Toutes',
-  pickerListLabel: 'Cartes disponibles à la vente',
-  pickerSelectionNone: 'Aucune carte choisie pour la vente.',
-  pickerSelectionChosen: 'Carte choisie',
-  pickerEmpty: 'Aucune carte ne correspond à ces filtres.',
-  priceLabel: 'Prix',
-  pricePlaceholder: 'Prix en crédits…',
   cancel: 'Annuler la vente',
-  noUnlockedCards: "Vous n'avez aucune carte disponible à la vente.",
-  seeCollection: 'Voir ma collection',
   listingsTitle: 'Mes annonces',
   scoreLabel: 'Score',
-  priceInvalid: 'Entrez un prix entier entre 1 et 1 000 000.',
-  tableauWarningTitle: 'Carte utilisée dans un tableau',
-  tableauWarningDescription:
-    "Cette carte est utilisée dans un tableau. Elle y reste tant que la vente n'est pas conclue ; si elle aboutit, elle sera retirée du tableau et son score recalculé.",
-  tableauWarningInline:
-    "Cette carte est utilisée dans un tableau : elle y reste tant que la vente n'est pas conclue ; une fois vendue, elle en sera retirée et son score recalculé.",
-  tableauWarningCardsLabel: 'Carte concernée',
-  tableauWarningConfirm: 'Mettre en vente',
-  tableauWarningPending: 'Mise en vente…',
-  tableauWarningCancel: 'Annuler',
 } as const;
-
-export function cardsCountLabel(count: number): string {
-  return count === 1 ? '1 carte' : `${count} cartes`;
-}
 
 export const LISTING_STATUS_LABELS: Record<'OPEN' | 'SOLD' | 'CANCELLED', string> = {
   OPEN: 'En vente',
@@ -125,9 +94,10 @@ export function auctionBidCountLabel(count: number): string {
 }
 
 export const AUCTIONS = {
-  tabsLabel: 'Annonces et enchères',
+  tabsLabel: 'Annonces, enchères et ventes personnelles',
   tabListings: 'Annonces',
   tabAuctions: 'Enchères',
+  tabMine: 'Mes ventes et enchères',
   loading: 'Chargement des enchères…',
   retry: 'Réessayer',
   emptyTitle: 'Aucune enchère ouverte.',
@@ -159,7 +129,7 @@ export const AUCTIONS = {
   historyEmpty: 'Aucune mise pour le moment.',
   historyLoading: 'Chargement de l’historique…',
   historyViewer: 'Vous',
-  manageMine: 'Gérer mes enchères',
+  manageMine: 'Gérer mes ventes et enchères',
 } as const;
 
 export function auctionBidInvalidLabel(minimum: number): string {
@@ -168,7 +138,6 @@ export function auctionBidInvalidLabel(minimum: number): string {
 
 export const AUCTIONS_MINE = {
   sectionTitle: 'Mes enchères',
-  createTitle: 'Mettre une carte aux enchères',
   loading: 'Chargement de vos enchères…',
   retry: 'Réessayer',
   disabled: 'Les enchères sont désactivées.',
@@ -179,15 +148,6 @@ export const AUCTIONS_MINE = {
   cancel: 'Annuler l’enchère',
   cancelling: 'Annulation…',
   balanceLabel: 'Solde',
-  eligibleLegend: 'Cartes éligibles aux enchères',
-  eligibleHint:
-    'Seules les cartes non verrouillées dont vous possédez au moins deux exemplaires de la même référence sont proposées.',
-  eligibleSelectionNone: 'Aucune carte choisie pour l’enchère.',
-  eligibleSelectionChosen: 'Carte choisie pour l’enchère',
-  eligibleEmpty:
-    'Aucune carte éligible : il faut deux exemplaires de la même référence, non verrouillés.',
-  eligibleCountLabel: (count: number) =>
-    count === 1 ? '1 carte éligible' : `${count} cartes éligibles`,
   startPriceLabel: 'Mise de départ',
   startPricePlaceholder: 'Montant en écus…',
   minIncrementLabel: 'Incrément minimum',

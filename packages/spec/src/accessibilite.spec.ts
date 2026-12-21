@@ -182,7 +182,6 @@ describe('C32 — plancher typographique', () => {
 
   it('pose les métadonnées à 11 px minimum et les libellés interactifs à 12 px', () => {
     expect(readWebFile('components/layout/bottom-tab-bar.tsx')).toContain('text-xs');
-    expect(readWebFile('components/card-picker.tsx')).toContain('text-xs');
     expect(readWebFile('components/ui/button-classes.ts')).toContain('text-xs');
     expect(readWebFile('components/layout/app-shell.tsx')).toContain('text-xs');
   });
@@ -194,21 +193,19 @@ describe('C32 — cibles tactiles du quotidien ≥ 44 px', () => {
     expect(readWebFile('components/layout/pwa-update-prompt.tsx')).toMatch(
       /<button[\s\S]*?min-h-11[\s\S]*?<\/button>[\s\S]*?<button[\s\S]*?min-h-11/,
     );
-    expect(readWebFile('components/card-picker.tsx')).toMatch(/min-h-11[\s\S]*?text-xs/);
     expect(readWebFile('routes/collection.tsx')).toMatch(
       /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
     );
     expect(readWebFile('routes/collection.tsx')).toMatch(/chipClass\s*=\s*[\s\S]*?min-h-11/);
-    expect(readWebFile('routes/market.index.tsx')).toMatch(
+    expect(readWebFile('components/market/market-filters-bar.tsx')).toMatch(
       /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
     );
     expect(readWebFile('routes/market.index.tsx')).toMatch(/buyButtonClass\s*=\s*[\s\S]*?min-h-11/);
-    expect(readWebFile('routes/market.mine.tsx')).toMatch(
-      /outlineButtonClass\s*=\s*[\s\S]*?min-h-11/,
-    );
-    expect(readWebFile('routes/market.mine.tsx')).toMatch(
-      /primaryButtonClass\s*=\s*[\s\S]*?min-h-11/,
-    );
+    expect(readWebFile('components/ui/button-classes.ts')).toMatch(/min-h-11/);
+    expect(readWebFile('components/market/market-form-classes.ts')).toMatch(/min-h-11/);
+    expect(readWebFile('components/market/sell-form.tsx')).toContain('outlineButtonClass');
+    expect(readWebFile('components/market/auction-form.tsx')).toContain('primaryButtonClass');
+    expect(readWebFile('components/market/my-auctions.tsx')).toContain('outlineButtonClass');
     expect(readWebFile('components/layout/app-shell.tsx')).toMatch(/to="\/login"[\s\S]*?min-h-11/);
     expect(readWebFile('routes/decouverte.tsx')).toMatch(/to="\/login"[\s\S]*?min-h-11/);
     expect(readWebFile('routes/releve.tsx')).toMatch(/to="\/collection"[\s\S]*?min-h-11/);

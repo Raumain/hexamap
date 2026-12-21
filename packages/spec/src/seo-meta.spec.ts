@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  CIRCLES_ENABLED,
   isClientRoute,
   palmaresArchiveUnavailableMeta,
   playerShowcaseMeta,
@@ -117,19 +118,27 @@ describe('I-005 — la table SEO partagée', () => {
     ]) {
       expect(isClientRoute(path), path).toBe(true);
     }
-    for (const path of ['/route-inconnue', '/regions/a/b', '/archives/palmares/a/b', '/inconnu']) {
+    const hiddenPaths = [
+      '/route-inconnue',
+      '/regions/a/b',
+      '/archives/palmares/a/b',
+      '/inconnu',
+      '/defis',
+    ];
+    if (!CIRCLES_ENABLED) hiddenPaths.push('/cercles');
+    for (const path of hiddenPaths) {
       expect(isClientRoute(path), path).toBe(false);
     }
   });
 
-  // ROADMAP A10 — les six salles derrière session ajoutées à la table. Sans
+  // ROADMAP A10 — les salles derrière session ajoutées à la table (hors
+  // `/defis`, retirée par E42, et `/cercles`, masquée par E43). Sans
   // descripteur, le client et le serveur retombaient sur « Page introuvable ».
   it('A10 — chaque salle privée porte un descripteur noindex avec son titre', () => {
     const rooms: readonly (readonly [string, string])[] = [
       ['/atelier', 'L’Atelier — Hexamap'],
       ['/quetes', 'Les Quêtes — Hexamap'],
-      ['/defis', 'Les Défis — Hexamap'],
-      ['/cercles', 'Les Cercles — Hexamap'],
+      ...(CIRCLES_ENABLED ? ([['/cercles', 'Les Cercles — Hexamap']] as const) : []),
       ['/patrimoine', 'Le Patrimoine — Hexamap'],
       ['/souhaits', 'Mes Souhaits — Hexamap'],
     ];
@@ -144,7 +153,7 @@ describe('I-005 — la table SEO partagée', () => {
     }
   });
 
-  it('A10 — les six salles privées n’entrent jamais dans le sitemap', () => {
+  it('A10 — les salles privées n’entrent jamais dans le sitemap', () => {
     const paths = sitemapPaths();
 
     for (const forbidden of [

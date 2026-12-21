@@ -337,12 +337,20 @@ test.describe('la découverte sans compte', () => {
       );
       expect(fits).toBe(true);
 
+      // Le premier ticket invité ne pré-révèle aucune case : on gratte jusqu'à
+      // ce qu'au moins une carte soit obtenue (une case peut être un panneau).
       const scratchable = fresh.getByRole('button', { name: /^Case \d+, non révélée$/ });
-      const before = await scratchable.count();
-      const firstCell = scratchable.first();
-      await firstCell.focus();
-      await fresh.keyboard.press('Enter');
-      await expect.poll(() => scratchable.count(), { timeout: 15_000 }).toBeLessThan(before);
+      const cardsList = fresh.locator('section[aria-labelledby="cartes-obtenues-title"] li');
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const before = await scratchable.count();
+        if (before === 0) break;
+        const firstCell = scratchable.first();
+        await firstCell.focus();
+        await fresh.keyboard.press('Enter');
+        await expect.poll(() => scratchable.count(), { timeout: 15_000 }).toBeLessThan(before);
+        if ((await cardsList.count()) > 0) break;
+      }
+      await expect.poll(() => cardsList.count(), { timeout: 15_000 }).toBeGreaterThan(0);
 
       const expectedCards = await cardsToRecover(fresh);
       expect(expectedCards).toBeGreaterThan(0);

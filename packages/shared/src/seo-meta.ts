@@ -8,6 +8,7 @@
  * origine se concatène au rendu, jamais ici.
  */
 
+import { CIRCLES_ENABLED } from './circles';
 import { COMMUNE_PAGE_PATH } from './geo';
 import { PALMARES_ARCHIVES_PATH, palmaresArchiveKind } from './palmares-archive';
 import { RARITY_LABELS, type Rarity } from './rarity';
@@ -206,13 +207,13 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
   {
     path: '/market',
     title: 'Le Comptoir — Hexamap',
-    description: 'Les annonces ouvertes du marché.',
+    description: 'Les annonces et les enchères ouvertes du marché.',
     indexable: false,
   },
   {
     path: '/market/mine',
-    title: 'Mes Offres — Hexamap',
-    description: 'Vos annonces et vos ventes.',
+    title: 'Mes ventes et enchères — Hexamap',
+    description: 'Vos ventes et vos enchères au Comptoir.',
     indexable: false,
   },
   {
@@ -274,20 +275,17 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
       'Vos missions quotidiennes : chaque quête terminée verse sa récompense, et la série récompense la constance.',
     indexable: false,
   },
-  {
-    path: '/defis',
-    title: 'Les Défis — Hexamap',
-    description:
-      'Trois questions de géographie sur les communes de France : le défi du jour et les duels entre amis.',
-    indexable: false,
-  },
-  {
-    path: '/cercles',
-    title: 'Les Cercles — Hexamap',
-    description:
-      'Réunissez jusqu’à dix cartographes et franchissez ensemble les paliers hebdomadaires du cercle.',
-    indexable: false,
-  },
+  ...(CIRCLES_ENABLED
+    ? [
+        {
+          path: '/cercles',
+          title: 'Les Cercles — Hexamap',
+          description:
+            'Réunissez jusqu’à dix cartographes et franchissez ensemble les paliers hebdomadaires du cercle.',
+          indexable: false,
+        },
+      ]
+    : []),
   {
     path: '/patrimoine',
     title: 'Le Patrimoine — Hexamap',

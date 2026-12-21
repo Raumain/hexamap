@@ -1,8 +1,9 @@
-import { TABLEAU_SLOTS, tableauSignature } from '@hexamap/shared';
+import { TABLEAU_SLOTS, tableauSignature, utcDay } from '@hexamap/shared';
 import { Kysely, sql } from 'kysely';
 import { creditBonusCharges } from './charges';
 import { readPalmaresConfig } from './config';
 import type { Executor } from './draw';
+import { grantPatrimoineFragment } from './monuments';
 import { collectDayEntries, collectWeekEntries, type DayEntry, type WeekEntry } from './palmares';
 import { readPalmaresTheme } from './palmares-theme';
 import { evaluateEternelSecond } from './secrets';
@@ -185,11 +186,39 @@ async function settleWeekInside(
 }
 
 /**
+ * Crédite les fragments de patrimoine du règlement thématique : tous les ex
+ * æquo du score maximal du classement Thème, au-delà même du podium de trois
+ * entrées. La clé `day` est le lundi de la semaine réglée : elle identifie le
+ * règlement, pas le jour d'exécution, et reste unique par libellé de thème.
+ */
+async function grantThemeFragments(
+  exec: Executor,
+  entries: readonly WeekEntry[],
+  rangeStart: Date,
+  now: Date,
+): Promise<void> {
+  const topScore = entries[0]?.score;
+  if (topScore === undefined) return;
+  const day = utcDay(rangeStart);
+
+  // Un échec de crédit doit annuler tout le règlement, insertion dans
+  // `palmares_settlements` comprise : l'ordonnanceur retentera la période au
+  // battement suivant, et l'idempotence par `(user_id, day, source)` évite tout
+  // double crédit. Pas de SAVEPOINT ni d'échec avalé ici, sinon le leader
+  // perdrait définitivement son fragment.
+  for (const leader of entries) {
+    if (leader.score !== topScore) continue;
+    await grantPatrimoineFragment(exec, leader.userId, 'THEME', now, day);
+  }
+}
+
+/**
  * Ferme une semaine thématique. **Aucun thème stocké, aucun règlement** : la génération est
  * réservée à la semaine courante et il n'y a aucun rattrapage rétroactif. Le podium reçoit la
  * base hebdomadaire de sa place majorée des bonus thématiques, les badges `THEME` et la couronne
  * de la composition gagnante, comme `WEEK` — sans `evaluateEternelSecond`, réservé à la semaine
- * classique.
+ * classique. Chaque joueur ex æquo de la 1re place du classement Thème reçoit aussi un fragment
+ * de patrimoine, une seule fois par règlement thématique.
  */
 async function settleThemeInside(
   exec: Executor,
@@ -207,7 +236,8 @@ async function settleThemeInside(
 
   const config = await readConfigFrom(exec);
   const collection = await collectWeekEntries(exec, label, Number.POSITIVE_INFINITY, config, theme);
-  const winners = collection.total >= config.minEntries ? weekWinnersOf(collection.entries, 3) : [];
+  const qualifies = collection.total >= config.minEntries;
+  const winners = qualifies ? weekWinnersOf(collection.entries, 3) : [];
 
   const payload = winners.map((winner) => ({
     rank: winner.rank,
@@ -257,6 +287,10 @@ async function settleThemeInside(
       .where('user_id', '=', winner.userId)
       .where('signature', '=', winner.signature)
       .execute();
+  }
+
+  if (qualifies) {
+    await grantThemeFragments(exec, collection.entries, collection.range.start, now);
   }
 
   return { settled: true, kind: 'THEME', label, winners: winners.length };

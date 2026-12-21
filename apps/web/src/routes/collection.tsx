@@ -550,7 +550,7 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
   return (
     <div className="space-y-3">
       <details open={isDesktop} className="rounded-sheet border border-veil bg-cabinet-raised">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center px-4 py-3 font-mono text-xs uppercase tracking-[0.18em] text-brass md:px-5">
+        <summary className="flex min-h-11 w-full cursor-pointer items-center px-4 py-3 font-mono text-xs uppercase tracking-[0.18em] text-brass md:px-5">
           {COLLECTION_FILTERS.summary}
         </summary>
         <div className="space-y-5 px-4 pb-4 md:px-5 md:pb-5">

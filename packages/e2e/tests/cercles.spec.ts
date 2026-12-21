@@ -1,6 +1,10 @@
 import { type BrowserContext, expect, test } from '@playwright/test';
 import { createDb } from '../../db/src/index';
-import { CIRCLE_WEEKLY_TARGET, CIRCLE_WEEKLY_TIERS } from '../../shared/src/circles';
+import {
+  CIRCLE_WEEKLY_TARGET,
+  CIRCLE_WEEKLY_TIERS,
+  CIRCLES_ENABLED,
+} from '../../shared/src/circles';
 import { readSecondAccountFixture, secondStorageStatePath } from '../fixtures/second-account';
 
 // Les Cercles de cartographes — création, adhésion, progression et réclamation.
@@ -11,6 +15,10 @@ import { readSecondAccountFixture, secondStorageStatePath } from '../fixtures/se
 // parcours, puis les cartes semées et le cercle créé à la fin.
 
 test.describe.configure({ mode: 'serial' });
+
+test.beforeEach(() => {
+  test.skip(!CIRCLES_ENABLED, 'Les Cercles sont masqués par E43.');
+});
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:8080';
 const SEED_REF_PREFIX = 'E2E-CER-';
