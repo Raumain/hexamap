@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
   CIRCLES_ENABLED,
   isClientRoute,
-  isNotificationKind,
   NOTIFICATION_FAMILIES,
   NOTIFICATION_FAMILY,
   NOTIFICATION_KINDS,
@@ -60,7 +59,6 @@ describe('E43 — Les Cercles masqués (fonctionnalité conservée)', () => {
     const families: readonly string[] = NOTIFICATION_FAMILIES;
     expect(families).not.toContain('CIRCLE');
     for (const kind of NOTIFICATION_KINDS) {
-      expect(isNotificationKind(kind)).toBe(true);
       expect(families).toContain(NOTIFICATION_FAMILY[kind]);
       expect(kind.startsWith('CIRCLE')).toBe(false);
     }

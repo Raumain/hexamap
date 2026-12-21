@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { NOTIFICATION_KINDS } from '@hexamap/shared';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
+import { installDomAppMocks } from './helpers/dom-app-mocks';
 
 // E43 — le Guichet ne rend aucun lien vers `/cercles` pour les avis réellement
 // exposés, y compris pour chaque `kind` de notification déclaré.
@@ -30,15 +31,6 @@ let harness: Harness;
 const roots: Root[] = [];
 const containers: HTMLElement[] = [];
 
-function resolveLinkHref(to: unknown, params: unknown): string {
-  let href = typeof to === 'string' ? to : '';
-  if (typeof params !== 'object' || params === null) return href;
-  for (const [key, value] of Object.entries(params)) {
-    if (typeof value === 'string') href = href.replace(`$${key}`, value);
-  }
-  return href;
-}
-
 beforeAll(async () => {
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');
@@ -57,37 +49,12 @@ beforeAll(async () => {
     createdAt: now,
   }));
 
-  mock.module('@tanstack/react-router', () => ({
-    createFileRoute: () => (options: unknown) => ({
-      options,
-      useSearch: () => ({}),
-      useNavigate: () => async () => undefined,
-    }),
-    Link: (props: Record<string, unknown>) => {
-      const ariaLabel = typeof props['aria-label'] === 'string' ? props['aria-label'] : undefined;
-      return react.createElement('a', {
-        href: resolveLinkHref(props.to, props.params),
-        'aria-label': ariaLabel,
-      });
-    },
-    Navigate: () => null,
-    notFound: () => ({ isNotFound: true }),
-    isNotFound: (value: unknown) =>
-      typeof value === 'object' &&
-      value !== null &&
-      (value as { isNotFound?: unknown }).isNotFound === true,
-    useRouter: () => ({ navigate: async () => undefined }),
-    useNavigate: () => async () => undefined,
-    useSearch: () => ({}),
-  }));
-
-  mock.module('@tanstack/react-query', () => ({
-    queryOptions: (options: unknown) => options,
-    infiniteQueryOptions: (options: unknown) => options,
-    keepPreviousData: (previous: unknown) => previous,
-    useQueryClient: () => ({ invalidateQueries: async () => undefined }),
-    useMutation: () => ({ isPending: false, mutate: () => undefined, error: null }),
-    useInfiniteQuery: () => ({
+  await installDomAppMocks({
+    search: {},
+    link: 'anchor',
+    session: { status: 'authenticated', user: { id: 'joueur-1' }, isGuest: false },
+    query: { isPending: false, isError: false, data: undefined },
+    infiniteQuery: {
       data: { pages: [{ items, unread: items.length }] },
       isPending: false,
       isError: false,
@@ -95,13 +62,9 @@ beforeAll(async () => {
       hasNextPage: false,
       fetchNextPage: async () => undefined,
       refetch: async () => undefined,
-    }),
-    useQuery: () => ({ isPending: false, isError: false, data: undefined }),
-  }));
-
-  mock.module('../../../apps/web/src/lib/session', () => ({
-    useSessionState: () => ({ status: 'authenticated', user: { id: 'joueur-1' }, isGuest: false }),
-  }));
+    },
+    mutation: { isPending: false, mutate: () => undefined, error: null },
+  });
 
   const routePath = '../../../apps/web/src/routes/guichet';
   const route: GuichetRouteModule = await import(routePath);

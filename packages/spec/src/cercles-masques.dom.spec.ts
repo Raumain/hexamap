@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { CIRCLES_ENABLED } from '@hexamap/shared';
+import { installDomAppMocks } from './helpers/dom-app-mocks';
 
 // E43 — la route client `/cercles` est gardée par `beforeLoad`, et l'écran
 // reste fonctionnel côté client derrière le commutateur. La réponse HTTP
@@ -8,18 +9,8 @@ import { CIRCLES_ENABLED } from '@hexamap/shared';
 
 GlobalRegistrator.register({ url: 'http://localhost/cercles' });
 
-beforeAll(() => {
-  mock.module('@tanstack/react-router', () => ({
-    createFileRoute: () => (options: unknown) => ({ options }),
-    notFound: () => ({ isNotFound: true }),
-    isNotFound: (value: unknown) =>
-      typeof value === 'object' &&
-      value !== null &&
-      (value as { isNotFound?: unknown }).isNotFound === true,
-    Link: () => null,
-    Navigate: () => null,
-    useRouter: () => ({ navigate: async () => undefined }),
-  }));
+beforeAll(async () => {
+  await installDomAppMocks();
 });
 
 afterAll(() => {

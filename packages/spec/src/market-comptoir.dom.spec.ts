@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { AUCTIONS } from '../../../apps/web/src/content/market';
+import { configureDomAppMocks, domAppMock, installDomAppMocks } from './helpers/dom-app-mocks';
 
 // E41 — le Comptoir rend l'onglet personnel (`tab=mine`), ses quatre panneaux
 // et la redirection de l'ancienne route `/market/mine`.
@@ -12,8 +13,6 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
   configurable: true,
   value: true,
 });
-
-type MarketTab = 'listings' | 'auctions' | 'mine';
 
 interface MarketRouteModule {
   readonly Route: {
@@ -40,9 +39,7 @@ interface Harness {
 }
 
 let harness: Harness;
-let currentSearch: { tab?: MarketTab } = {};
-let navigateCalls: unknown[] = [];
-let capturedNavigate: unknown = null;
+let stubPanels = false;
 const roots: Root[] = [];
 const containers: HTMLElement[] = [];
 
@@ -50,42 +47,45 @@ beforeAll(async () => {
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');
 
-  mock.module('@tanstack/react-router', () => ({
-    createFileRoute:
-      () => (options: { validateSearch?: (search: Record<string, unknown>) => unknown }) => ({
-        options,
-        useSearch: () => currentSearch,
-        useNavigate: () => async (next: unknown) => {
-          navigateCalls.push(next);
-        },
-      }),
-    Link: () => null,
-    Navigate: (props: unknown) => {
-      capturedNavigate = props;
-      return null;
-    },
-    notFound: () => ({ isNotFound: true }),
-    isNotFound: (value: unknown) =>
-      typeof value === 'object' &&
-      value !== null &&
-      (value as { isNotFound?: unknown }).isNotFound === true,
-    useRouter: () => ({ navigate: async () => undefined }),
-    useNavigate: () => async () => undefined,
-    useSearch: () => ({}),
-  }));
+  await installDomAppMocks({ search: {}, link: 'none' });
 
-  // Les quatre panneaux personnels sont remplacés par des marqueurs : leur
-  // contenu propre dépend de requêtes serveur, hors de ce banc de rendu.
+  // Les quatre panneaux personnels sont remplacés par des marqueurs pendant le
+  // rendu de ce banc : leur contenu propre dépend de requêtes serveur. Les
+  // enveloppes délèguent aux composants réels hors rendu pour ne pas fuiter
+  // dans les autres specs DOM (Bun conserve `mock.module` entre fichiers).
+  const sellForm = { ...(await import('../../../apps/web/src/components/market/sell-form')) };
+  const auctionForm = { ...(await import('../../../apps/web/src/components/market/auction-form')) };
+  const myAuctions = { ...(await import('../../../apps/web/src/components/market/my-auctions')) };
+  const actualSellForm = sellForm.SellForm;
+  const actualMyListings = sellForm.MyListings;
+  const actualCreateAuctionForm = auctionForm.CreateAuctionForm;
+  const actualAuctionCreationForm = auctionForm.AuctionCreationForm;
+  const actualMyAuctions = myAuctions.MyAuctions;
+
   mock.module('../../../apps/web/src/components/market/sell-form', () => ({
-    SellForm: () => react.createElement('div', { 'data-testid': 'sell-form' }),
-    MyListings: () => react.createElement('div', { 'data-testid': 'my-listings' }),
+    ...sellForm,
+    SellForm: () =>
+      stubPanels ? react.createElement('div', { 'data-testid': 'sell-form' }) : actualSellForm(),
+    MyListings: () =>
+      stubPanels
+        ? react.createElement('div', { 'data-testid': 'my-listings' })
+        : actualMyListings(),
   }));
   mock.module('../../../apps/web/src/components/market/auction-form', () => ({
-    CreateAuctionForm: () => react.createElement('div', { 'data-testid': 'create-auction-form' }),
-    AuctionCreationForm: () => null,
+    ...auctionForm,
+    CreateAuctionForm: () =>
+      stubPanels
+        ? react.createElement('div', { 'data-testid': 'create-auction-form' })
+        : actualCreateAuctionForm(),
+    AuctionCreationForm: (props: Parameters<typeof actualAuctionCreationForm>[0]) =>
+      stubPanels ? null : actualAuctionCreationForm(props),
   }));
   mock.module('../../../apps/web/src/components/market/my-auctions', () => ({
-    MyAuctions: () => react.createElement('div', { 'data-testid': 'my-auctions' }),
+    ...myAuctions,
+    MyAuctions: () =>
+      stubPanels
+        ? react.createElement('div', { 'data-testid': 'my-auctions' })
+        : actualMyAuctions(),
   }));
 
   const marketRoutePath = '../../../apps/web/src/routes/market.index';
@@ -106,9 +106,9 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  currentSearch = {};
-  navigateCalls = [];
-  capturedNavigate = null;
+  stubPanels = false;
+  configureDomAppMocks({ search: {} });
+  domAppMock.reset();
   for (const root of roots.splice(0)) {
     await harness.act(() => root.unmount());
   }
@@ -131,13 +131,20 @@ async function renderPage(component: () => ReactNode): Promise<HTMLElement> {
   return container;
 }
 
-function renderMarketBody(): Promise<HTMLElement> {
-  return renderPage(() => harness.createElement(harness.MarketBody, { userId: 'joueur-1' }));
+async function renderMarketBody(): Promise<HTMLElement> {
+  stubPanels = true;
+  try {
+    return await renderPage(() =>
+      harness.createElement(harness.MarketBody, { userId: 'joueur-1' }),
+    );
+  } finally {
+    stubPanels = false;
+  }
 }
 
 describe('E41 — onglet personnel du Comptoir', () => {
   it('sélectionne « Mes ventes et enchères » quand tab=mine et affiche les quatre panneaux', async () => {
-    currentSearch = { tab: 'mine' };
+    configureDomAppMocks({ search: { tab: 'mine' } });
     const container = await renderMarketBody();
 
     const tablist = container.querySelector('[role="tablist"]');
@@ -178,7 +185,7 @@ describe('E41 — onglet personnel du Comptoir', () => {
   });
 
   it('navigue vers les autres onglets avec la recherche et remplace l’entrée', async () => {
-    currentSearch = { tab: 'mine' };
+    configureDomAppMocks({ search: { tab: 'mine' } });
     const container = await renderMarketBody();
     const listingsTab = container.querySelector<HTMLButtonElement>('#market-tab-listings');
     const auctionsTab = container.querySelector<HTMLButtonElement>('#market-tab-auctions');
@@ -193,7 +200,7 @@ describe('E41 — onglet personnel du Comptoir', () => {
       auctionsTab.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    expect(navigateCalls).toEqual([
+    expect(domAppMock.navigateCalls).toEqual([
       { to: '/market', search: {}, replace: true },
       { to: '/market', search: { tab: 'auctions' }, replace: true },
     ]);
@@ -202,6 +209,10 @@ describe('E41 — onglet personnel du Comptoir', () => {
   it('redirige /market/mine vers l’onglet personnel du Comptoir avec replace', async () => {
     await renderPage(harness.MarketMineRedirect);
 
-    expect(capturedNavigate).toEqual({ to: '/market', search: { tab: 'mine' }, replace: true });
+    expect(domAppMock.capturedNavigate).toEqual({
+      to: '/market',
+      search: { tab: 'mine' },
+      replace: true,
+    });
   });
 });
