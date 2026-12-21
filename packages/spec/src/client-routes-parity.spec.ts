@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isClientRoute, SEO_PAGES, seoPageForPath, sitemapPaths } from '@hexamap/shared';
+import {
+  CIRCLES_ENABLED,
+  isClientRoute,
+  SEO_PAGES,
+  seoPageForPath,
+  sitemapPaths,
+} from '@hexamap/shared';
 
 // Les routes clientes sont l'unique liste que le serveur consulte pour le repli
 // SPA (404 strict). Cette spec compare cette liste manuelle aux fichiers réels
@@ -57,6 +63,10 @@ describe('parité — routes TanStack et liste clientes', () => {
 
   it('chaque route statique de apps/web/src/routes est reconnue par isClientRoute', () => {
     for (const route of staticRoutes) {
+      if (route.path === '/cercles' && !CIRCLES_ENABLED) {
+        expect(isClientRoute(route.path), 'E43 — /cercles masquée hors liste cliente').toBe(false);
+        continue;
+      }
       expect(isClientRoute(route.path), `${route.file} → ${route.path}`).toBe(true);
       // TanStack émet aussi la variante à barre finale pour une route d'index.
       if (route.isIndex && route.path !== '/') {
@@ -87,6 +97,10 @@ describe('parité — routes TanStack et liste clientes', () => {
   it('chaque route statique non exemptée porte un descripteur SEO_PAGES cohérent', () => {
     for (const route of staticRoutes) {
       if (SEO_EXEMPT.has(route.path)) {
+        continue;
+      }
+      if (route.path === '/cercles' && !CIRCLES_ENABLED) {
+        expect(seoPageForPath(route.path), 'E43 — /cercles sans descripteur SEO').toBeNull();
         continue;
       }
       const page = seoPageForPath(route.path);

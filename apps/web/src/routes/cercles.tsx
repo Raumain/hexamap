@@ -1,11 +1,12 @@
 import {
   CIRCLE_CODE_LENGTH,
   CIRCLE_WEEKLY_TIERS,
+  CIRCLES_ENABLED,
   validateCircleEmblem,
   validateCircleName,
 } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { createFileRoute, Navigate, notFound } from '@tanstack/react-router';
 import { type FormEvent, type KeyboardEvent, useRef, useState } from 'react';
 import { FormError } from '../components/form-error';
 import { outlineButtonClass, primaryButtonClass } from '../components/ui/button-classes';
@@ -64,6 +65,9 @@ function nextTabFor(key: string, current: Tab): Tab | null {
 }
 
 export const Route = createFileRoute('/cercles')({
+  beforeLoad: () => {
+    if (!CIRCLES_ENABLED) throw notFound();
+  },
   component: CerclesPage,
 });
 

@@ -6,6 +6,7 @@ import {
   CIRCLE_CODE_LENGTH,
   CIRCLE_MAX_MEMBERS,
   CIRCLE_WEEKLY_TIERS,
+  CIRCLES_ENABLED,
   CRAFT_THRESHOLD,
   MELT_DAILY_CAP_DEFAULT,
   MELT_SIZE,
@@ -70,101 +71,105 @@ const CIRCLE_TIER_POINTS = CIRCLE_WEEKLY_TIERS.map((tier) => {
   return `${tier.label} : ${conditions} → ${tier.rewardEcus} écus par membre.`;
 });
 
+const RULES_HOME_CARDS = [
+  {
+    key: 'cercles',
+    title: 'Les Cercles',
+    body: `Réunissez jusqu’à ${CIRCLE_MAX_MEMBERS} joueurs : ensemble, vous faites progresser le cercle chaque semaine et partagez les récompenses.`,
+    points: [
+      `Chaque semaine, le cercle additionne les cartes différentes trouvées par ses membres et les cartes Épiques, Légendaires et Mythiques obtenues.`,
+      ...CIRCLE_TIER_POINTS,
+      `Chaque membre réclame une récompense une fois par palier atteint. Jusqu’à ${CIRCLE_MAX_MEMBERS} membres par cercle, un seul cercle par joueur, et on rejoint avec un code d’invitation de ${CIRCLE_CODE_LENGTH} caractères.`,
+    ],
+    to: '/cercles',
+    linkLabel: 'Ouvrir Les Cercles',
+  },
+  {
+    key: 'encheres',
+    title: 'Les Enchères',
+    body: 'Vendez une carte aux enchères ou misez sur celles des autres dans l’onglet Enchères du Comptoir.',
+    points: [
+      `Chaque mise est réservée sur votre solde ; l’ancienne mise est rendue à son joueur. Le vendeur ne peut pas miser sur sa propre enchère.`,
+      `Une enchère dure de ${AUCTION_DEFAULT_MIN_DURATION_HOURS} à ${AUCTION_DEFAULT_MAX_DURATION_HOURS} heures, avec ${AUCTION_DEFAULT_MAX_ACTIVE} enchères en cours au maximum par vendeur.`,
+      `Une mise placée dans les ${ANTI_SNIPE_MINUTES} dernières minutes prolonge la fin de ${ANTI_SNIPE_MINUTES} minutes.`,
+      `Vous ne pouvez pas mettre en vente votre dernier exemplaire d’une carte : il faut en avoir au moins deux. Une carte en vente reste bloquée jusqu’à la fin de l’enchère.`,
+      `À la fin, le gagnant reçoit la carte et le vendeur les écus. Sans aucune mise, l’enchère s’arrête et la carte vous est rendue.`,
+    ],
+    to: '/market',
+    linkLabel: 'Ouvrir Le Comptoir — Enchères',
+  },
+  {
+    key: 'fonte',
+    title: 'La fonte des doublons',
+    body: `À L’Atelier, ${MELT_SIZE} cartes en double d’une même rareté se fondent en une charge bonus.`,
+    points: [
+      `Seuls les exemplaires au-delà de votre premier exemplaire de chaque carte sont utilisables : votre première copie est toujours gardée.`,
+      `Les cartes verrouillées, en vente, en troc, aux enchères, posées dans un tableau ou monuments ne sont pas utilisées.`,
+      `L’opération est définitive et limitée à ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
+      `La fusion classique reste disponible : ${CRAFT_THRESHOLD} exemplaires identiques (même catégorie, même référence, même rareté) donnent une carte du palier supérieur, jusqu’à Légendaire au plus ; Mythique n’est jamais produit.`,
+      `Un refus de fusion indique son motif chiffré : exemplaires libres manquants, copies en vente ou en troc, palier au plafond ou monument non fusionnable.`,
+    ],
+    to: '/atelier',
+    linkLabel: 'Ouvrir L’Atelier',
+  },
+  {
+    key: 'patrimoine',
+    title: 'Le Patrimoine',
+    body: 'Collectionnez les monuments de France grâce aux fragments gagnés en complétant les quêtes et au Palmarès Thème.',
+    points: [
+      `Deux façons de gagner un fragment : réclamer toutes les quêtes du jour, ou atteindre la 1re place du classement Thème du Palmarès. Un fragment par source et par règlement, attribué à chaque ex æquo de la 1re place.`,
+      `${MONUMENTS_DRAW_FRAGMENTS_DEFAULT} fragments permettent d’ouvrir un carnet, qui révèle un monument que vous ne possédez pas encore.`,
+      `Les monuments forment une collection personnelle : ils ne servent ni dans les tableaux, ni dans les échanges, ni à la vente, et ne rapportent aucun bonus de jeu.`,
+    ],
+    to: '/patrimoine',
+    linkLabel: 'Ouvrir Le Patrimoine',
+  },
+  {
+    key: 'quetes',
+    title: 'Les Quêtes',
+    body: 'Des missions vous attendent chaque jour, avec un bonus quand toutes sont réclamées et une récompense pour la régularité.',
+    points: [
+      `Les missions du jour : gratter des tickets, obtenir une légendaire, obtenir des épiques et fusionner des cartes à L’Atelier ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région.`,
+      `Chaque mission terminée rapporte des écus à réclamer.`,
+      `Quand toutes les missions disponibles sont réclamées, vous recevez un bonus en écus et un fragment de patrimoine.`,
+      `Revenez chaque jour : ${STREAK_MILESTONE_DAY} jours consécutifs d’activité rapportent une charge bonus.`,
+    ],
+    to: '/quetes',
+    linkLabel: 'Ouvrir Les Quêtes',
+  },
+  {
+    key: 'souhaits',
+    title: 'Mes Souhaits',
+    body: 'Listez les cartes que vous cherchez : le Comptoir vous prévient quand l’une d’elles est mise en vente, et vos amis savent quoi vous proposer.',
+    points: [
+      `Ajoutez jusqu’à ${WISHLIST_DEFAULT_MAX} cartes à votre liste, depuis la recherche de la salle ou la fiche d’une carte.`,
+      `Quand une carte souhaitée est mise en vente au Comptoir, vous recevez une notification et l’annonce porte la mention « Souhaitée ».`,
+      `Sous chaque souhait, vous voyez les amis qui ont un double de cette carte et peuvent vous l’échanger.`,
+    ],
+    to: '/souhaits',
+    linkLabel: 'Ouvrir Mes Souhaits',
+  },
+  {
+    key: 'revelation',
+    title: 'La révélation et le son',
+    body: 'Chaque carte révélée apparaît avec une petite mise en scène adaptée à sa rareté, et un son discret peut l’accompagner si vous l’activez.',
+    points: [
+      `La mise en scène d’une carte révélée varie selon sa rareté. Elle est coupée automatiquement si votre appareil demande de réduire les animations.`,
+      `Le son est désactivé par défaut : vous pouvez l’activer dans Mon compte, et il ne se déclenche que si vous l’avez choisi.`,
+    ],
+    to: '/compte',
+    linkLabel: 'Régler dans Mon compte',
+  },
+] as const satisfies readonly RulesHomeCard[];
+
 export const RULES_HOME = {
   eyebrow: 'Le mode d’emploi · Les salles',
   title: 'Les règles des salles',
   subtitle:
     'Chaque salle du cabinet a ses propres règles. Voici l’essentiel, simplement, salle par salle.',
-  cards: [
-    {
-      key: 'cercles',
-      title: 'Les Cercles',
-      body: `Réunissez jusqu’à ${CIRCLE_MAX_MEMBERS} joueurs : ensemble, vous faites progresser le cercle chaque semaine et partagez les récompenses.`,
-      points: [
-        `Chaque semaine, le cercle additionne les cartes différentes trouvées par ses membres et les cartes Épiques, Légendaires et Mythiques obtenues.`,
-        ...CIRCLE_TIER_POINTS,
-        `Chaque membre réclame une récompense une fois par palier atteint. Jusqu’à ${CIRCLE_MAX_MEMBERS} membres par cercle, un seul cercle par joueur, et on rejoint avec un code d’invitation de ${CIRCLE_CODE_LENGTH} caractères.`,
-      ],
-      to: '/cercles',
-      linkLabel: 'Ouvrir Les Cercles',
-    },
-    {
-      key: 'encheres',
-      title: 'Les Enchères',
-      body: 'Vendez une carte aux enchères ou misez sur celles des autres dans l’onglet Enchères du Comptoir.',
-      points: [
-        `Chaque mise est réservée sur votre solde ; l’ancienne mise est rendue à son joueur. Le vendeur ne peut pas miser sur sa propre enchère.`,
-        `Une enchère dure de ${AUCTION_DEFAULT_MIN_DURATION_HOURS} à ${AUCTION_DEFAULT_MAX_DURATION_HOURS} heures, avec ${AUCTION_DEFAULT_MAX_ACTIVE} enchères en cours au maximum par vendeur.`,
-        `Une mise placée dans les ${ANTI_SNIPE_MINUTES} dernières minutes prolonge la fin de ${ANTI_SNIPE_MINUTES} minutes.`,
-        `Vous ne pouvez pas mettre en vente votre dernier exemplaire d’une carte : il faut en avoir au moins deux. Une carte en vente reste bloquée jusqu’à la fin de l’enchère.`,
-        `À la fin, le gagnant reçoit la carte et le vendeur les écus. Sans aucune mise, l’enchère s’arrête et la carte vous est rendue.`,
-      ],
-      to: '/market',
-      linkLabel: 'Ouvrir Le Comptoir — Enchères',
-    },
-    {
-      key: 'fonte',
-      title: 'La fonte des doublons',
-      body: `À L’Atelier, ${MELT_SIZE} cartes en double d’une même rareté se fondent en une charge bonus.`,
-      points: [
-        `Seuls les exemplaires au-delà de votre premier exemplaire de chaque carte sont utilisables : votre première copie est toujours gardée.`,
-        `Les cartes verrouillées, en vente, en troc, aux enchères, posées dans un tableau ou monuments ne sont pas utilisées.`,
-        `L’opération est définitive et limitée à ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,
-        `La fusion classique reste disponible : ${CRAFT_THRESHOLD} exemplaires identiques (même catégorie, même référence, même rareté) donnent une carte du palier supérieur, jusqu’à Légendaire au plus ; Mythique n’est jamais produit.`,
-        `Un refus de fusion indique son motif chiffré : exemplaires libres manquants, copies en vente ou en troc, palier au plafond ou monument non fusionnable.`,
-      ],
-      to: '/atelier',
-      linkLabel: 'Ouvrir L’Atelier',
-    },
-    {
-      key: 'patrimoine',
-      title: 'Le Patrimoine',
-      body: 'Collectionnez les monuments de France grâce aux fragments gagnés en complétant les quêtes et au Palmarès Thème.',
-      points: [
-        `Deux façons de gagner un fragment : réclamer toutes les quêtes du jour, ou atteindre la 1re place du classement Thème du Palmarès. Un fragment par source et par règlement, attribué à chaque ex æquo de la 1re place.`,
-        `${MONUMENTS_DRAW_FRAGMENTS_DEFAULT} fragments permettent d’ouvrir un carnet, qui révèle un monument que vous ne possédez pas encore.`,
-        `Les monuments forment une collection personnelle : ils ne servent ni dans les tableaux, ni dans les échanges, ni à la vente, et ne rapportent aucun bonus de jeu.`,
-      ],
-      to: '/patrimoine',
-      linkLabel: 'Ouvrir Le Patrimoine',
-    },
-    {
-      key: 'quetes',
-      title: 'Les Quêtes',
-      body: 'Des missions vous attendent chaque jour, avec un bonus quand toutes sont réclamées et une récompense pour la régularité.',
-      points: [
-        `Les missions du jour : gratter des tickets, obtenir une légendaire, obtenir des épiques et fusionner des cartes à L’Atelier ; enregistrer un tableau s’ajoute dès que vous possédez une carte de région.`,
-        `Chaque mission terminée rapporte des écus à réclamer.`,
-        `Quand toutes les missions disponibles sont réclamées, vous recevez un bonus en écus et un fragment de patrimoine.`,
-        `Revenez chaque jour : ${STREAK_MILESTONE_DAY} jours consécutifs d’activité rapportent une charge bonus.`,
-      ],
-      to: '/quetes',
-      linkLabel: 'Ouvrir Les Quêtes',
-    },
-    {
-      key: 'souhaits',
-      title: 'Mes Souhaits',
-      body: 'Listez les cartes que vous cherchez : le Comptoir vous prévient quand l’une d’elles est mise en vente, et vos amis savent quoi vous proposer.',
-      points: [
-        `Ajoutez jusqu’à ${WISHLIST_DEFAULT_MAX} cartes à votre liste, depuis la recherche de la salle ou la fiche d’une carte.`,
-        `Quand une carte souhaitée est mise en vente au Comptoir, vous recevez une notification et l’annonce porte la mention « Souhaitée ».`,
-        `Sous chaque souhait, vous voyez les amis qui ont un double de cette carte et peuvent vous l’échanger.`,
-      ],
-      to: '/souhaits',
-      linkLabel: 'Ouvrir Mes Souhaits',
-    },
-    {
-      key: 'revelation',
-      title: 'La révélation et le son',
-      body: 'Chaque carte révélée apparaît avec une petite mise en scène adaptée à sa rareté, et un son discret peut l’accompagner si vous l’activez.',
-      points: [
-        `La mise en scène d’une carte révélée varie selon sa rareté. Elle est coupée automatiquement si votre appareil demande de réduire les animations.`,
-        `Le son est désactivé par défaut : vous pouvez l’activer dans Mon compte, et il ne se déclenche que si vous l’avez choisi.`,
-      ],
-      to: '/compte',
-      linkLabel: 'Régler dans Mon compte',
-    },
-  ] satisfies readonly RulesHomeCard[],
+  cards: CIRCLES_ENABLED
+    ? RULES_HOME_CARDS
+    : RULES_HOME_CARDS.filter((card) => card.key !== 'cercles'),
 } as const;
 
 /** Les salles qui portent un panneau de règles « ? ». */

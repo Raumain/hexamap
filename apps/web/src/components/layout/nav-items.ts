@@ -1,3 +1,4 @@
+import { CIRCLES_ENABLED } from '@hexamap/shared';
 import { SHOP_ENABLED } from '../../content/boutique';
 import { WISHLIST_ROOM } from '../../content/wishlist';
 
@@ -144,13 +145,15 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
 ];
 
 /**
- * Les salles secondaires réellement servies. La boutique se filtre ici, à la
- * source : le rail, la feuille mobile et `isSecondaryRoom` lisent tous cette
- * liste, donc aucun d'eux ne peut rendre une salle que les routes refusent.
+ * Les salles secondaires réellement servies. La boutique et Les Cercles se
+ * filtrent ici, à la source : le rail, la feuille mobile et `isSecondaryRoom`
+ * lisent tous cette liste, donc aucun d'eux ne peut rendre une salle que les
+ * routes refusent.
  */
-export const SECONDARY_NAV: readonly NavItem[] = SHOP_ENABLED
-  ? SECONDARY_NAV_BASE
-  : SECONDARY_NAV_BASE.filter((item) => item.to !== '/boutique');
+export const SECONDARY_NAV: readonly NavItem[] = SECONDARY_NAV_BASE.filter(
+  (item) =>
+    (item.to !== '/boutique' || SHOP_ENABLED) && (item.to !== '/cercles' || CIRCLES_ENABLED),
+);
 
 /** La copie de la feuille mobile des salles secondaires. */
 export const MORE_SHEET = { control: 'Plus', title: 'Autres salles', close: 'Fermer' } as const;
@@ -179,7 +182,7 @@ const SALON_TITLES: Record<string, string> = {
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
   '/quetes': 'Les Quêtes',
-  '/cercles': 'Les Cercles',
+  ...(CIRCLES_ENABLED ? { '/cercles': 'Les Cercles' } : {}),
   '/patrimoine': 'Le Patrimoine',
   '/souhaits': WISHLIST_ROOM.title,
   '/market': 'Le Comptoir',

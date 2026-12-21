@@ -1,4 +1,4 @@
-import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '@hexamap/shared';
+import { CIRCLES_ENABLED, MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '@hexamap/shared';
 
 /**
  * Les notes de version du cabinet, versionnées par identifiant stable.
@@ -30,18 +30,21 @@ export interface ReleaseNote {
 
 export const CURRENT_RELEASE_ID = '2026-12-15-p1';
 
+const CIRCLE_RELEASE_ITEM: ReleaseNoteItem = {
+  title: 'Les Cercles de cartographes',
+  body: 'Créez un cercle ou rejoignez jusqu’à dix cartographes avec un code. Les cartes distinctes trouvées ensemble font avancer un objectif hebdomadaire et une récompense à réclamer.',
+};
+
 export const RELEASES: readonly ReleaseNote[] = [
   {
     id: CURRENT_RELEASE_ID,
     date: '2026-12-15',
     title: 'Le cabinet s’agrandit et se raconte',
-    intro:
-      'Cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
+    intro: CIRCLES_ENABLED
+      ? 'Cercles, enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.'
+      : 'Enchères, patrimoine et une révélation plus vivante : de nouvelles façons de collectionner et de partager.',
     items: [
-      {
-        title: 'Les Cercles de cartographes',
-        body: 'Créez un cercle ou rejoignez jusqu’à dix cartographes avec un code. Les cartes distinctes trouvées ensemble font avancer un objectif hebdomadaire et une récompense à réclamer.',
-      },
+      ...(CIRCLES_ENABLED ? [CIRCLE_RELEASE_ITEM] : []),
       {
         title: 'Enchères et fonte des doublons',
         body: `Mettez une carte aux enchères : votre dernier exemplaire reste protégé et une mise de dernière minute prolonge la fin de l’enchère. À L’Atelier, ${MELT_SIZE} doubles d’une même rareté se fondent en une charge bonus, au plus ${MELT_DAILY_CAP_DEFAULT} fontes par jour.`,

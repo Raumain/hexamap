@@ -8,6 +8,7 @@
  * origine se concatène au rendu, jamais ici.
  */
 
+import { CIRCLES_ENABLED } from './circles';
 import { COMMUNE_PAGE_PATH } from './geo';
 import { PALMARES_ARCHIVES_PATH, palmaresArchiveKind } from './palmares-archive';
 import { RARITY_LABELS, type Rarity } from './rarity';
@@ -274,13 +275,17 @@ export const SEO_PAGES: readonly SeoPageMeta[] = [
       'Vos missions quotidiennes : chaque quête terminée verse sa récompense, et la série récompense la constance.',
     indexable: false,
   },
-  {
-    path: '/cercles',
-    title: 'Les Cercles — Hexamap',
-    description:
-      'Réunissez jusqu’à dix cartographes et franchissez ensemble les paliers hebdomadaires du cercle.',
-    indexable: false,
-  },
+  ...(CIRCLES_ENABLED
+    ? [
+        {
+          path: '/cercles',
+          title: 'Les Cercles — Hexamap',
+          description:
+            'Réunissez jusqu’à dix cartographes et franchissez ensemble les paliers hebdomadaires du cercle.',
+          indexable: false,
+        },
+      ]
+    : []),
   {
     path: '/patrimoine',
     title: 'Le Patrimoine — Hexamap',
