@@ -7,8 +7,11 @@
  * système (la date est toujours fournie).
  */
 
-/** Sources d'un fragment de patrimoine, uniques par jour et par source. */
-export const PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'CHALLENGE'] as const;
+/**
+ * Sources émettrices d'un fragment de patrimoine : les quêtes complètes (une
+ * fois par jour) et la 1re place du Palmarès Thème (une fois par règlement).
+ */
+export const PATRIMOINE_FRAGMENT_SOURCES = ['QUESTS', 'THEME'] as const;
 
 export type PatrimoineFragmentSource = (typeof PATRIMOINE_FRAGMENT_SOURCES)[number];
 

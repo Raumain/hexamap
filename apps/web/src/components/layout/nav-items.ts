@@ -10,7 +10,6 @@ type SalonPath =
   | '/friends'
   | '/guichet'
   | '/quetes'
-  | '/defis'
   | '/cercles'
   | '/patrimoine'
   | '/souhaits'
@@ -78,13 +77,6 @@ const SECONDARY_NAV_BASE: readonly NavItem[] = [
     label: 'Les Quêtes',
     short: 'Quêtes',
     glyph: 'M5 4h14v16H5zM8.5 9l1.5 1.5L13 8M15 9h1M8.5 15l1.5 1.5L13 14M15 15h1',
-  },
-  {
-    to: '/defis',
-    label: 'Les Défis',
-    short: 'Défis',
-    glyph:
-      'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2',
   },
   {
     to: '/cercles',
@@ -187,7 +179,6 @@ const SALON_TITLES: Record<string, string> = {
   '/friends': 'Les Amis',
   '/guichet': 'Le Guichet',
   '/quetes': 'Les Quêtes',
-  '/defis': 'Les Défis',
   '/cercles': 'Les Cercles',
   '/patrimoine': 'Le Patrimoine',
   '/souhaits': WISHLIST_ROOM.title,

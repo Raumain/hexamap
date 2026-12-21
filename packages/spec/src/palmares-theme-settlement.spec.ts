@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { runPalmaresSweep } from '@hexamap/api/services/palmares-scheduler';
 import { settleTheme, settleWeek } from '@hexamap/api/services/palmares-settlement';
-import { createDb, runMigrations } from '@hexamap/db';
+import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   addWeeks,
   type Category,
@@ -292,6 +292,23 @@ async function bonusOf(userId: string): Promise<number> {
   return row?.bonus_charges ?? 0;
 }
 
+async function readFragments(userId: string): Promise<number> {
+  const row = await db
+    .selectFrom('user_patrimoine')
+    .select('fragments')
+    .where('user_id', '=', userId)
+    .executeTakeFirst();
+  return row?.fragments ?? 0;
+}
+
+async function themeGrantsOf(userId: string): Promise<{ day: string; source: string }[]> {
+  return db
+    .selectFrom('user_patrimoine_grants')
+    .select(['source', sql<string>`day::text`.as('day')])
+    .where('user_id', '=', userId)
+    .execute();
+}
+
 async function readCrown(userId: string): Promise<string | null> {
   const row = await db
     .selectFrom('tableau_compositions')
@@ -458,6 +475,40 @@ describe('Phase 3 — règlement THEME', () => {
     expect(await readCrown(outsider.userId)).toBeNull();
   });
 
+  it('crédite un fragment à chaque ex æquo de la 1re place, une seule fois par règlement', async () => {
+    const label = '2096-W15';
+    settlementLabels.add(label);
+    await insertTheme(label);
+
+    const topScores: Scores = { region: 400, departement: 600, commune: 800, rue: 1000 };
+    const leaders = await Promise.all([
+      playerInWeek(label, topScores),
+      playerInWeek(label, topScores),
+      playerInWeek(label, topScores),
+      playerInWeek(label, topScores),
+    ]);
+    const runnerUp = await playerInWeek(label, PODIUM_SCORES[0] ?? topScores);
+    const weekDay = rangeOf(label).start.toISOString().slice(0, 10);
+
+    const outcome = await settleTheme(db, label);
+    expect(outcome).toEqual({ settled: true, kind: 'THEME', label, winners: 3 });
+
+    for (const leader of leaders) {
+      expect(await readFragments(leader.userId)).toBe(1);
+      expect(await themeGrantsOf(leader.userId)).toEqual([{ day: weekDay, source: 'THEME' }]);
+    }
+    expect(await readFragments(runnerUp.userId)).toBe(0);
+    expect(await themeGrantsOf(runnerUp.userId)).toHaveLength(0);
+
+    const replay = await settleTheme(db, label);
+    expect(replay).toEqual({ settled: false, kind: 'THEME', label, winners: 0 });
+    for (const leader of leaders) {
+      expect(await readFragments(leader.userId)).toBe(1);
+      expect(await themeGrantsOf(leader.userId)).toHaveLength(1);
+    }
+    expect(await readFragments(runnerUp.userId)).toBe(0);
+  });
+
   it('est idempotent : un second appel ne double ni le solde ni les lignes', async () => {
     const label = '2096-W11';
     settlementLabels.add(label);
@@ -537,6 +588,8 @@ describe('Phase 3 — règlement THEME', () => {
       ).toHaveLength(0);
       expect(await badgesOf(player.userId)).toHaveLength(0);
       expect(await bonusOf(player.userId)).toBe(0);
+      expect(await readFragments(player.userId)).toBe(0);
+      expect(await themeGrantsOf(player.userId)).toHaveLength(0);
     }
   });
 

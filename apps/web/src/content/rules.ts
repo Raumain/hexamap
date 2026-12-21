@@ -7,7 +7,6 @@ import {
   CIRCLE_MAX_MEMBERS,
   CIRCLE_WEEKLY_TIERS,
   CRAFT_THRESHOLD,
-  GEO_CHALLENGE_QUESTION_COUNT,
   MELT_DAILY_CAP_DEFAULT,
   MELT_SIZE,
   MONUMENTS_DRAW_FRAGMENTS_DEFAULT,
@@ -26,7 +25,6 @@ import {
  */
 
 type RulesRoomKey =
-  | 'defis'
   | 'cercles'
   | 'encheres'
   | 'fonte'
@@ -36,7 +34,6 @@ type RulesRoomKey =
   | 'revelation';
 
 type RulesRoomPath =
-  | '/defis'
   | '/cercles'
   | '/market'
   | '/atelier'
@@ -80,19 +77,6 @@ export const RULES_HOME = {
     'Chaque salle du cabinet a ses propres règles. Voici l’essentiel, simplement, salle par salle.',
   cards: [
     {
-      key: 'defis',
-      title: 'Les Défis',
-      body: 'Chaque jour, répondez à trois questions de géographie sur les communes de France et gagnez des écus.',
-      points: [
-        `Trois questions par jour : le département d’une commune, sa population, ou la comparaison de deux communes.`,
-        `3 bonnes réponses rapportent 10 écus, 2 bonnes réponses rapportent 5 écus, moins ne rapporte rien. Une seule tentative par jour ; les bonnes réponses s’affichent une fois le défi validé.`,
-        `Un sans-faute au défi du jour donne aussi un fragment de patrimoine.`,
-        `Vous pouvez défier un ami : il a 72 heures pour répondre aux mêmes questions. Le gagnant reçoit 10 écus, une égalité ne rapporte rien. Trois défis ouverts au maximum par jour.`,
-      ],
-      to: '/defis',
-      linkLabel: 'Ouvrir Les Défis',
-    },
-    {
       key: 'cercles',
       title: 'Les Cercles',
       body: `Réunissez jusqu’à ${CIRCLE_MAX_MEMBERS} joueurs : ensemble, vous faites progresser le cercle chaque semaine et partagez les récompenses.`,
@@ -135,9 +119,9 @@ export const RULES_HOME = {
     {
       key: 'patrimoine',
       title: 'Le Patrimoine',
-      body: 'Collectionnez les monuments de France grâce aux fragments gagnés chaque jour.',
+      body: 'Collectionnez les monuments de France grâce aux fragments gagnés en complétant les quêtes et au Palmarès Thème.',
       points: [
-        `Deux façons de gagner un fragment par jour : réclamer toutes les quêtes du jour, ou réussir les ${GEO_CHALLENGE_QUESTION_COUNT}/${GEO_CHALLENGE_QUESTION_COUNT} questions du défi du jour. Au plus un fragment par source et par jour.`,
+        `Deux façons de gagner un fragment : réclamer toutes les quêtes du jour, ou atteindre la 1re place du classement Thème du Palmarès. Un fragment par source et par règlement, attribué à chaque ex æquo de la 1re place.`,
         `${MONUMENTS_DRAW_FRAGMENTS_DEFAULT} fragments permettent d’ouvrir un carnet, qui révèle un monument que vous ne possédez pas encore.`,
         `Les monuments forment une collection personnelle : ils ne servent ni dans les tableaux, ni dans les échanges, ni à la vente, et ne rapportent aucun bonus de jeu.`,
       ],
@@ -184,14 +168,7 @@ export const RULES_HOME = {
 } as const;
 
 /** Les salles qui portent un panneau de règles « ? ». */
-export type RoomRuleKey =
-  | 'defis'
-  | 'cercles'
-  | 'patrimoine'
-  | 'quetes'
-  | 'souhaits'
-  | 'atelier'
-  | 'market';
+export type RoomRuleKey = 'cercles' | 'patrimoine' | 'quetes' | 'souhaits' | 'atelier' | 'market';
 
 export interface RoomRuleContent {
   readonly points: readonly string[];
@@ -205,13 +182,6 @@ export const ROOM_RULES_UI = {
 } as const;
 
 export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
-  defis: {
-    points: [
-      `Trois questions de géographie par jour : département d’une commune, population, ou comparaison de deux communes.`,
-      `3 bonnes réponses rapportent 10 écus, 2 bonnes réponses 5 écus. Une seule tentative par jour ; les bonnes réponses s’affichent après validation. Un sans-faute donne aussi un fragment de patrimoine.`,
-      `Duel entre amis : l’adversaire a 72 heures pour répondre aux mêmes questions. Le gagnant reçoit 10 écus, une égalité ne rapporte rien, et trois défis ouverts au maximum par jour.`,
-    ],
-  },
   cercles: {
     points: [
       `Un cercle réunit jusqu’à ${CIRCLE_MAX_MEMBERS} joueurs. Chaque semaine, il cumule les cartes différentes trouvées ensemble et les cartes Épiques, Légendaires et Mythiques obtenues.`,
@@ -221,7 +191,7 @@ export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
   },
   patrimoine: {
     points: [
-      `Gagnez un fragment par jour en réclamant toutes les quêtes du jour, et un autre en réussissant les ${GEO_CHALLENGE_QUESTION_COUNT}/${GEO_CHALLENGE_QUESTION_COUNT} questions du défi du jour.`,
+      `Gagnez un fragment en réclamant toutes les quêtes du jour, et un autre en atteignant la 1re place du classement Thème du Palmarès (attribué à chaque ex æquo de la 1re place). Au plus un fragment par source et par règlement.`,
       `${MONUMENTS_DRAW_FRAGMENTS_DEFAULT} fragments ouvrent un carnet, qui révèle un monument que vous ne possédez pas encore.`,
       `Les monuments forment une collection personnelle : ils ne servent ni dans les tableaux, ni dans les échanges, ni à la vente, et ne rapportent aucun bonus de jeu.`,
     ],

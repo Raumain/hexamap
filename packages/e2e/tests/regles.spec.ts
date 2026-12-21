@@ -36,7 +36,6 @@ async function expectNoOverflow(page: Page, room: string): Promise<void> {
 }
 
 const ROOMS: ReadonlyArray<{ path: string; room: RoomRuleKey }> = [
-  { path: '/defis', room: 'defis' },
   { path: '/cercles', room: 'cercles' },
   { path: '/patrimoine', room: 'patrimoine' },
   { path: '/quetes', room: 'quetes' },
@@ -67,7 +66,7 @@ test('accueil — la section « Règles des salles » explique chaque salle en l
   // sont dites simplement, sans jargon technique ni édition 2026.
   const text = (await section.textContent()) ?? '';
   for (const phrase of [
-    '3 bonnes réponses',
+    'ex æquo',
     'cartes différentes',
     '5 fragments',
     'Souhaitée',

@@ -48,14 +48,14 @@ const BASE_INPUT = {
 };
 
 describe('notes de version — contenu', () => {
-  it('publie une entrée P1 datée et bornée à cinq points', () => {
+  it('publie une entrée P1 datée et bornée à quatre points', () => {
     const release = currentRelease();
     expect(release.id).toBe('2026-12-15-p1');
     expect(release.id).toBe(CURRENT_RELEASE_ID);
     expect(release.date).toBe('2026-12-15');
-    expect(release.items.length).toBe(5);
+    expect(release.items.length).toBe(4);
     expect(release.items.every((item) => item.title.length > 0 && item.body.length > 0)).toBe(true);
-    expect(release.cta?.href).toBe('/defis');
+    expect(release.cta?.href).toBe('/patrimoine');
     expect(RELEASES.some((entry) => entry.id === CURRENT_RELEASE_ID)).toBe(true);
     const previous = releaseById('2026-12-15-p0');
     expect(previous?.title).toBe('Le cabinet récompense vos gestes');
