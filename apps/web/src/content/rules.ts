@@ -43,7 +43,7 @@ type RulesRoomPath =
   | '/souhaits'
   | '/compte';
 
-export interface RulesHomeCard {
+interface RulesHomeCard {
   readonly key: RulesRoomKey;
   readonly title: string;
   readonly body: string;
