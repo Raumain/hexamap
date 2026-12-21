@@ -12,7 +12,6 @@ import {
   type OverseasGroup,
 } from '../lib/atlas-view';
 import { FRANCE_CORSICA_PATH, FRANCE_MAINLAND_PATH } from '../lib/france-outline';
-import { retryButtonClass } from './atlas-classes';
 
 interface MapSurfaceProps {
   viewBox: string;
@@ -201,10 +200,6 @@ interface AtlasMapProps {
   ghosts?: readonly MapEntity[];
   ghostOutline?: MapOutline | null;
   svgRef?: Ref<SVGSVGElement>;
-  /** Recentre la carte sur le cadre du niveau — rendu seulement si elle est déplacée. */
-  onRecenter?: () => void;
-  /** Vrai quand le geste a quitté le cadre du niveau : le bouton de recentrage paraît. */
-  mapDisplaced?: boolean;
 }
 
 export function AtlasMap({
@@ -219,8 +214,6 @@ export function AtlasMap({
   ghosts = [],
   ghostOutline = null,
   svgRef,
-  onRecenter,
-  mapDisplaced = false,
 }: AtlasMapProps) {
   return (
     <figure className="rounded-[2px] border border-veil bg-cabinet-sunk p-3 md:p-6">
@@ -241,13 +234,6 @@ export function AtlasMap({
         // eux, le ratio de leur groupe (`h-auto w-full` par défaut).
         className="atlas-map aspect-square w-full"
       />
-      {mapDisplaced && onRecenter !== undefined ? (
-        <div className="mt-2 flex justify-end">
-          <button type="button" onClick={onRecenter} className={retryButtonClass}>
-            {ATLAS_ROOM.recenterMap}
-          </button>
-        </div>
-      ) : null}
     </figure>
   );
 }

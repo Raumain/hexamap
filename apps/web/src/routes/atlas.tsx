@@ -435,6 +435,8 @@ function AtlasBoard() {
         levelTitle={levelTitle}
         levelTitleRef={levelTitleRef}
         statusLine={statusLine}
+        mapDisplaced={mapDisplaced}
+        onRecenter={recenterMap}
         onBack={goBack}
       />
 
@@ -467,14 +469,12 @@ function AtlasBoard() {
             selectedCommune,
             selectedCommuneInfo,
             detailError: detailQuery.error,
-            mapDisplaced,
           }}
           actions={{
             svgRef: mapSvgRef,
             onOpenDepartement: openDepartement,
             onOpenRegion: openRegion,
             onSelectCommune: toggleCommune,
-            onRecenter: recenterMap,
             onRetryDetail: () => void detailQuery.refetch(),
           }}
         />

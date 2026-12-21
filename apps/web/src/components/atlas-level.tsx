@@ -31,24 +31,38 @@ interface AtlasLevelHeaderProps {
   levelTitle: string;
   levelTitleRef: Ref<HTMLHeadingElement>;
   statusLine: string;
+  mapDisplaced?: boolean;
+  onRecenter?: () => void;
   onBack: () => void;
 }
 
-/** L'en-tête du niveau : le retour, le titre qui reprend le focus, l'état. */
+/** L'en-tête du niveau : le retour et le recentrage alignés, le titre, l'état. */
 export function AtlasLevelHeader({
   hasHistory,
   backLabel,
   levelTitle,
   levelTitleRef,
   statusLine,
+  mapDisplaced = false,
+  onRecenter,
   onBack,
 }: AtlasLevelHeaderProps) {
+  const showRecenter = mapDisplaced && onRecenter !== undefined;
   return (
     <div className="space-y-3">
-      {hasHistory ? (
-        <button type="button" onClick={onBack} className={backButtonClass}>
-          {backLabel}
-        </button>
+      {hasHistory || showRecenter ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {hasHistory ? (
+            <button type="button" onClick={onBack} className={backButtonClass}>
+              {backLabel}
+            </button>
+          ) : null}
+          {showRecenter ? (
+            <button type="button" onClick={onRecenter} className={`${retryButtonClass} ml-auto`}>
+              {ATLAS_ROOM.recenterMap}
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <h2
         ref={levelTitleRef}
@@ -104,7 +118,6 @@ export interface AtlasLevelView {
   selectedCommune: string | null;
   selectedCommuneInfo: AtlasCommune | undefined;
   detailError: Error | null;
-  mapDisplaced: boolean;
 }
 
 /** Les actions d'un niveau : carte, tables et reprise sur erreur. */
@@ -113,7 +126,6 @@ export interface AtlasLevelActions {
   onOpenDepartement: (departement: OpenDepartement) => void;
   onOpenRegion: (region: OpenRegion) => void;
   onSelectCommune: (code: string) => void;
-  onRecenter: () => void;
   onRetryDetail: () => void;
 }
 
@@ -144,8 +156,6 @@ export function AtlasLoadedLevel({
         onOpenRegion={actions.onOpenRegion}
         onSelectCommune={level.kind === 'departement' ? actions.onSelectCommune : undefined}
         selectedCommune={level.kind === 'departement' ? view.selectedCommune : null}
-        onRecenter={actions.onRecenter}
-        mapDisplaced={view.mapDisplaced}
       />
 
       {view.overseasGroups.length > 0 ? (
