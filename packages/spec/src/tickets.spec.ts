@@ -1188,6 +1188,71 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(commune.total).toBeLessThanOrEqual(body.total);
   });
 
+  it('Archi §4.2 — GET /api/v1/cards accepte un limit supérieur à 5 000', async () => {
+    const { cookie } = await signUp();
+    await createTicket(cookie);
+
+    const unlimited = await authFetch('/api/v1/cards?limit=100000', {}, cookie);
+    expect(unlimited.status).toBe(200);
+    const body = (await unlimited.json()) as { items: CardItem[]; total: number };
+    expect(body.items.length).toBe(body.total);
+
+    const overCap = await authFetch('/api/v1/cards?limit=5001', {}, cookie);
+    expect(overCap.status).toBe(200);
+
+    const invalid = await authFetch('/api/v1/cards?limit=0', {}, cookie);
+    expect(invalid.status).toBe(422);
+  });
+
+  it('Archi §4.2 — GET /api/v1/cards pagine par offset dans un ordre stable à date égale', async () => {
+    const { cookie, userId } = await signUp();
+    const codes = seeded.communeCodes.slice(0, 5);
+    expect(codes.length).toBe(5);
+    const ids: string[] = [];
+    for (const code of codes) {
+      ids.push(
+        await insertUserCard(
+          db,
+          userId,
+          { category: 'COMMUNE', ref_code: code, rarity: 'COMMUNE' },
+          100,
+          'BASE',
+          { skipRewards: true },
+        ),
+      );
+    }
+    // Même instant d'acquisition pour les cinq cartes : le départage par `id`
+    // est seul responsable de la stabilité des pages.
+    await db
+      .updateTable('user_cards')
+      .set({ acquired_at: new Date('2025-01-01T00:00:00.000Z') })
+      .where('user_id', '=', userId)
+      .execute();
+
+    const seen: string[] = [];
+    for (const offset of [0, 2, 4]) {
+      const res = await authFetch(`/api/v1/cards?limit=2&offset=${offset}`, {}, cookie);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { items: CardItem[]; total: number };
+      expect(body.total).toBe(5);
+      expect(body.items.length).toBe(offset === 4 ? 1 : 2);
+      seen.push(...body.items.map((item) => item.id));
+    }
+    expect(new Set(seen).size).toBe(5);
+    expect([...seen].sort()).toEqual([...ids].sort());
+
+    const page = async () => {
+      const res = await authFetch('/api/v1/cards?limit=2&offset=2', {}, cookie);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { items: CardItem[] }).items.map((item) => item.id);
+    };
+    expect(await page()).toEqual(await page());
+
+    const allRes = await authFetch('/api/v1/cards?limit=10', {}, cookie);
+    const all = (await allRes.json()) as { items: CardItem[] };
+    expect(all.items.map((item) => item.id)).toEqual([...ids].sort().reverse());
+  });
+
   it('Archi §4.2 — GET /api/v1/collection/stats renvoie des totaux cohérents', async () => {
     const { cookie } = await signUp();
     await createTicket(cookie);
