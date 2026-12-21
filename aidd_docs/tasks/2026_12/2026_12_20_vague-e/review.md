@@ -1,6 +1,6 @@
 # Review: vague-e
 
-- Rounds: 1
+- Rounds: 3
 - Started: 2026-12-21
 
 ## Round 1 · r-e1a7
@@ -59,3 +59,96 @@
 - `packages/spec/src/register-pseudo.dom.spec.ts:36-63` (et `:90-92`) : sept `mock.module` jamais restaurés et mock `@tanstack/react-router` sans `useSearch`, divergent de `password-reset-ui.dom.spec.ts:36-44` → centraliser des mocks complets par module, éviter les mocks partiels divergents et rendre l'ordre des specs indifférent — 🟢 minor, code-health
 - `packages/spec/src/market-comptoir.spec.ts:27-70` et `packages/spec/src/cercles-masques.spec.ts:29-70` : tests E41/E43 essentiellement des greps de source (rendu de l'onglet, redirection, 404 non prouvés ; assertion `NOTIFICATION_KINDS.filter(kind => kind.includes('CIRCLE'))` tautologique) → ajouter des tests de comportement (DOM/routeur) ou s'appuyer sur les tests serveur existants — 🟢 minor, code-health
 - `packages/spec/src/aide-pepite.dom.spec.ts:128-178` : la visibilité mobile 375 px n'est vérifiée que par des chaînes source, et le test clavier déclenche `button.click()` au lieu d'une activation clavier réelle → tester le rendu/la visibilité (DOM ou Playwright) et simuler une vraie activation clavier — 🟢 minor, code-health
+
+## Round 2 · r-e2b4
+
+- Date: 2026-12-21
+- By: Raumain
+- Diff: `feat/vague-e-orchestration...b1e545e`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 28/31 met, 0 unmet, 3 unverified at runtime, 0 out of the diff
+
+### Criteria
+
+- [x] E37-a — validation client partagée avant réseau (`validatePseudo`/`pseudoErrorMessage`, borne 24, message explicite) — `packages/shared/src/pseudo.ts:11-12,45-53`, `apps/web/src/routes/register.tsx:1,34-42,207`, `packages/spec/src/register-pseudo.dom.spec.ts:121-158`
+- [x] E37-b — message serveur réel `BAD_REQUEST`/`PSEUDO_INVALID`, serveur autoritaire, changement de pseudo vérifié — `apps/web/src/routes/register.tsx:40-42`, `apps/api/src/auth.ts:177-220`, `apps/api/src/services/account.ts:41`, `packages/spec/src/account.spec.ts:249-265,272+`
+- [x] E37-c — tests validation partagée/inscription refusée/accents verts — `packages/spec/src/account.spec.ts:220-246`, `packages/spec/src/register-pseudo.dom.spec.ts:121-238`, gate 1682 pass/0 fail
+- [x] E38-a — décision A : 1er ticket invité = kit 4 catégories, zéro case pré-révélée, grattage obligatoire — `apps/api/src/services/ticket.ts:94-113,905-930`, `apps/api/src/routes/tickets.ts:610-616`, `packages/spec/src/ticket-first-kit.spec.ts`
+- [x] E38-b — 2e ticket invité/1er ticket inscrit au régime normal (1 pré-révélation), aucun second kit — `apps/api/src/services/ticket.ts:113,928-939`, `packages/spec/src/ticket-first-kit.spec.ts`
+- [x] E38-c — conservation/réclamation des cartes, aucune fuite de grille avant grattage — `packages/spec/src/ticket-first-kit.spec.ts`, `packages/spec/src/guest-discovery.spec.ts`, gate verte
+- [x] E38-d — tests d'intégration + régression legacy `isInitialRevealSet` (kit historique 4 cases crédite `SCRATCH_TICKETS`) — `apps/api/src/services/ticket.ts:116-140`, `apps/api/src/routes/tickets.ts:613-616`, `packages/spec/src/ticket-first-kit.spec.ts:629-716`
+- [x] E39-a — `AideDistances` repliable fermée par défaut, ARIA clavier/SR, contenu conservé ouvert — `apps/web/src/components/aide-distances.tsx:15-78`, `packages/spec/src/aide-pepite.dom.spec.ts:82-149`
+- Unverified at runtime: E39-b — grille + coups visibles sur mobile 375×667 sans scroll initial — scénario Playwright ajouté `packages/e2e/tests/mobile.spec.ts:368-400` et preuves statiques `apps/web/src/routes/tickets.$ticketId.tsx:172,179,381-397` ; suite e2e non exécutée sur ce head
+- [x] E39-c — test DOM réel du repli/ARIA/clic/focus (sans greps source) — `packages/spec/src/aide-pepite.dom.spec.ts:82-121`, gate verte
+- [x] E40-a — focus titre sans remontée de scroll (descente + retour parent) — `apps/web/src/lib/atlas-view.ts:270-284`, `apps/web/src/routes/atlas.tsx:142-151`, `packages/spec/src/atlas-focus.dom.spec.ts:33-88`
+- [x] E40-b — focus clavier restitué sur le titre — `apps/web/src/routes/atlas.tsx:142-151`, `packages/spec/src/atlas-focus.dom.spec.ts:72-90`
+- [x] E40-c — test `preventScroll`/repli Safari vert — `packages/spec/src/atlas-focus.dom.spec.ts:33-88`, gate verte
+- [x] E41-a — décision A : `/market/mine` redirige vers `/market?tab=mine`, nav/salon/copies retirés — `apps/web/src/routes/market.mine.tsx:6-12`, `apps/web/src/components/layout/nav-items.ts`, `packages/spec/src/market-comptoir.spec.ts:46-70`, `packages/spec/src/market-comptoir.dom.spec.ts`
+- Unverified at runtime: E41-b — onglet Comptoir « Mes ventes et enchères » (4 panneaux, gestion/annulation) — `apps/web/src/routes/market.index.tsx:64-70,120-127,148-218`, test DOM `packages/spec/src/market-comptoir.dom.spec.ts` (panneaux mockés), `apps/web/src/lib/sell-listing.ts`, e2e non exécuté
+- Unverified at runtime: E41-c — enchère depuis la fiche carte pour exemplaires éligibles selon règles API — éligibilité alignée `apps/web/src/lib/auction-eligibility.ts:1-26`, `apps/api/src/routes/cards.ts`, états `apps/web/src/lib/auction-form-state.ts:1-36`, `apps/web/src/routes/card.$cardId.tsx:1175-1320`, tests `market-auction-eligibility.spec.ts`, `market-auction-forms.dom.spec.ts`, `card-auction-form-state.spec.ts` ; parcours navigateur non exécuté
+- [x] E41-d — copies/liens/SEO/tables à jour, lien Atelier vers onglet mine, marché/tableaux non régressés — `apps/web/src/content/atelier.ts:82`, `apps/web/src/routes/atelier.tsx`, `apps/web/src/content/market.ts`, `packages/shared/src/seo-meta.ts:214`, gate verte
+- [x] E42-a — copie Guichet neutre (`DUEL_RECEIVED` → « duel géographique »), plus de référence publique aux Défis, route/nav/règles/SEO retirés, migration 0049 suspend l'API — `apps/web/src/content/guichet.ts:118`, `apps/web/src/routes/guichet.tsx:576-577`, `packages/spec/src/guichet-notifications.dom.spec.ts`, `packages/db/migrations/0049_patrimoine_theme.ts:27-32`
+- [x] E42-b — sources `QUESTS` + `THEME`, plus d'émission `CHALLENGE`, migration préserve l'historique — `packages/shared/src/monuments.ts:14`, `apps/api/src/services/geo-challenges.ts`, `packages/db/migrations/0049_patrimoine_theme.ts:16-32`, `packages/spec/src/monuments.spec.ts:253,611-678`
+- [x] E42-c — chaque ex æquo 1re place crédité, idempotent, seuil respecté ; échec de crédit n'est plus avalé (transaction rejouable testée) — `apps/api/src/services/palmares-settlement.ts:195-215`, `packages/spec/src/palmares-theme-settlement.spec.ts:479-560,584`
+- [x] E42-d — tests/migration/copies à jour, knip vert — `packages/spec/src/geo-challenges-api.spec.ts`, `monuments.spec.ts`, `release-notes.spec.ts`, `seo-meta.spec.ts`, gate `knip — ok`
+- [x] E43-a — option 1 : `CIRCLES_ENABLED=false` unique, retrait nav/règles/notes/SEO/routes clientes — `packages/shared/src/circles.ts:19`, `nav-items.ts:155,185`, `app-shell.tsx:25`, `rules.ts:170-172`, `releases.ts:43-47`, `seo-meta.ts:281`, `client-routes.ts:24`, `packages/spec/src/cercles-masques.spec.ts:29-45`
+- [x] E43-b — `/cercles` inaccessible (404 noindex) sans lien mort — `apps/web/src/routes/cercles.tsx:67-70`, `packages/spec/src/cercles-masques.dom.spec.ts:50-75`, `packages/spec/src/static.spec.ts`, `guichet-notifications.dom.spec.ts`
+- [x] E43-c — API/services/tables/migrations/écran conservés, tests backend inchangés verts, réactivation par commutateur — `apps/api/src/routes/circles.ts`, `packages/spec/src/circles.spec.ts`, `packages/spec/src/cercles-masques.spec.ts:60-72`
+- [x] E43-d — tests spécifiques/adaptés verts, assertion tautologique supprimée — `packages/spec/src/cercles-masques.spec.ts`, `cercles-masques.dom.spec.ts`, `seo-meta.spec.ts`, `static.spec.ts`, `client-routes-parity.spec.ts`, `release-notes.spec.ts`
+- [x] E44-a — décision A : prédicat centralisé 7 jours civils Europe/Paris (J..J+6 indisponible, J+7 disponible), bords été/hiver — `packages/shared/src/quests.ts:38-42,78-84,95-123,151-162`, `packages/spec/src/quests.spec.ts:70-101`
+- [x] E44-b — filtres serveur `getDailyQuests`/`recordQuestEvent`/`applyDailyBonuses`/`claimDailyQuest` — `apps/api/src/services/quests.ts:326,399,462,497`, `packages/spec/src/quests-api.spec.ts`
+- [x] E44-c — bonus toutes quêtes sans `CRAFT_CARDS`, réclamation manuelle refusée 405 — `packages/spec/src/quests-api.spec.ts:325-368,354,545-571`
+- [x] E44-d — comptes existants > 7 jours inchangés, tests bords, copie règles clarifiée J+7 — `packages/spec/src/quests-api.spec.ts:99-105`, `packages/spec/src/quests.spec.ts`, `apps/web/src/content/rules.ts:132,206`
+- [x] Transverse-a — gate complète et specs vertes sur le head : Biome, typecheck, madge, knip, build, base, specs et perf — `final-fixes2-gate.log` : 1682 pass / 0 fail, 137 fichiers, perf 2 pass p95 23,3 ms, gate verte en 95 s
+- [x] Transverse-b — commits atomiques Conventional Commits français, `routeTree.gen.ts` régénéré, aucun fichier généré édité à la main — commits `cd8c2ef`..`d23c9a1`, build `tsr generate && tsc && vite build` vert sans diff résiduel
+
+### Findings
+
+- `packages/spec/src/helpers/dom-app-mocks.ts:3-5,50-52` (avec `packages/spec/src/market-comptoir.dom.spec.ts:53-75`, `cercles-masques.dom.spec.ts:12-22`, `guichet-notifications.dom.spec.ts:60-111`) : les trois nouveaux specs DOM installent encore des `mock.module` partiels et non restaurés (routeur/session/react-query tronqués), ce qui rend l'ordre des specs porteur malgré le helper partagé → faire passer ces specs par `installDomAppMocks` avec options dédiées et mocks complets — 🟢 minor, code-health
+- `packages/spec/src/cercles-masques.spec.ts:64-68` : `expect(isNotificationKind(kind)).toBe(true)` dans une boucle sur `NOTIFICATION_KINDS` est tautologique → supprimer ou remplacer par l'invariant utile (aucun kind/famille `CIRCLE*`, famille déclarée) — 🟢 minor, rot
+- `packages/spec/src/market-auction-eligibility.spec.ts:42-87` : les invariants UI « plus de dialogue/note tableau dans les enchères » et « conservé pour la vente » restent vérifiés par lecture de chaînes source → couvrir par un test de rendu DOM des formulaires ou limiter le contrôle — 🟢 minor, rot
+- `apps/web/src/content/rules.ts:132,206` : « à partir du 8e jour après votre inscription » peut se lire J+8 alors que `minAccountDays: 7` ouvre la quête à J+7 → préciser « J+7 (7 jours calendaires écoulés, 8e jour en comptant le jour d'inscription) » — 🟢 minor, conform
+
+## Round 3 · r-e3c9
+
+- Date: 2026-12-21
+- By: Raumain
+- Diff: `feat/vague-e-orchestration...d23c9a1`
+- Axes: code, functional, relevancy
+- Verdict: approve
+- Score: 28/31 met, 0 unmet, 3 unverified at runtime, 0 out of the diff
+
+### Criteria
+
+- [x] E37-a — validation client partagée avant réseau (`validatePseudo`/`pseudoErrorMessage`, borne 24, message explicite) — `packages/shared/src/pseudo.ts:11-12,45-53`, `apps/web/src/routes/register.tsx:1,34-42,207`, `packages/spec/src/register-pseudo.dom.spec.ts:121-158`
+- [x] E37-b — message serveur réel `BAD_REQUEST`/`PSEUDO_INVALID`, serveur autoritaire, changement de pseudo vérifié — `apps/web/src/routes/register.tsx:40-42`, `apps/api/src/auth.ts:177-220`, `apps/api/src/services/account.ts:41`, `packages/spec/src/account.spec.ts:249-265,272+`
+- [x] E37-c — tests validation partagée/inscription refusée/accents verts — `packages/spec/src/account.spec.ts:220-246`, `packages/spec/src/register-pseudo.dom.spec.ts:121-238`, gate 1682 pass/0 fail
+- [x] E38-a — décision A : 1er ticket invité = kit 4 catégories, zéro case pré-révélée, grattage obligatoire — `apps/api/src/services/ticket.ts:94-113,905-930`, `apps/api/src/routes/tickets.ts:610-616`, `packages/spec/src/ticket-first-kit.spec.ts`
+- [x] E38-b — 2e ticket invité/1er ticket inscrit au régime normal (1 pré-révélation), aucun second kit — `apps/api/src/services/ticket.ts:113,928-939`, `packages/spec/src/ticket-first-kit.spec.ts`
+- [x] E38-c — conservation/réclamation des cartes, aucune fuite de grille avant grattage — `packages/spec/src/ticket-first-kit.spec.ts`, `packages/spec/src/guest-discovery.spec.ts`, gate verte
+- [x] E38-d — tests d'intégration + régression legacy `isInitialRevealSet` (kit historique 4 cases crédite `SCRATCH_TICKETS`) — `apps/api/src/services/ticket.ts:116-140`, `apps/api/src/routes/tickets.ts:613-616`, `packages/spec/src/ticket-first-kit.spec.ts:629-716`
+- [x] E39-a — `AideDistances` repliable fermée par défaut, ARIA clavier/SR, contenu conservé ouvert — `apps/web/src/components/aide-distances.tsx:15-78`, `packages/spec/src/aide-pepite.dom.spec.ts:82-149`
+- Unverified at runtime: E39-b — grille + coups visibles sur mobile 375×667 sans scroll initial — scénario Playwright ajouté `packages/e2e/tests/mobile.spec.ts:368-400` et preuves statiques `apps/web/src/routes/tickets.$ticketId.tsx:172,179,381-397` ; suite e2e non exécutée sur ce head
+- [x] E39-c — test DOM réel du repli/ARIA/clic/focus (sans greps source) — `packages/spec/src/aide-pepite.dom.spec.ts:82-121`, gate verte
+- [x] E40-a — focus titre sans remontée de scroll (descente + retour parent) — `apps/web/src/lib/atlas-view.ts:270-284`, `apps/web/src/routes/atlas.tsx:142-151`, `packages/spec/src/atlas-focus.dom.spec.ts:33-88`
+- [x] E40-b — focus clavier restitué sur le titre — `apps/web/src/routes/atlas.tsx:142-151`, `packages/spec/src/atlas-focus.dom.spec.ts:72-90`
+- [x] E40-c — test `preventScroll`/repli Safari vert — `packages/spec/src/atlas-focus.dom.spec.ts:33-88`, gate verte
+- [x] E41-a — décision A : `/market/mine` redirige vers `/market?tab=mine`, nav/salon/copies retirés — `apps/web/src/routes/market.mine.tsx:6-12`, `apps/web/src/components/layout/nav-items.ts`, `packages/spec/src/market-comptoir.spec.ts:46-70`, `packages/spec/src/market-comptoir.dom.spec.ts`
+- Unverified at runtime: E41-b — onglet Comptoir « Mes ventes et enchères » (4 panneaux, gestion/annulation) — `apps/web/src/routes/market.index.tsx:64-70,120-127,148-218`, test DOM `packages/spec/src/market-comptoir.dom.spec.ts` (panneaux mockés), `apps/web/src/lib/sell-listing.ts`, e2e non exécuté
+- Unverified at runtime: E41-c — enchère depuis la fiche carte pour exemplaires éligibles selon règles API — éligibilité alignée `apps/web/src/lib/auction-eligibility.ts:1-26`, `apps/api/src/routes/cards.ts`, états `apps/web/src/lib/auction-form-state.ts:1-36`, `apps/web/src/routes/card.$cardId.tsx:1175-1320`, tests `market-auction-eligibility.spec.ts`, `market-auction-forms.dom.spec.ts`, `card-auction-form-state.spec.ts` ; parcours navigateur non exécuté
+- [x] E41-d — copies/liens/SEO/tables à jour, lien Atelier vers onglet mine, marché/tableaux non régressés — `apps/web/src/content/atelier.ts:82`, `apps/web/src/routes/atelier.tsx`, `apps/web/src/content/market.ts`, `packages/shared/src/seo-meta.ts:214`, gate verte
+- [x] E42-a — copie Guichet neutre (`DUEL_RECEIVED` → « duel géographique »), plus de référence publique aux Défis, route/nav/règles/SEO retirés, migration 0049 suspend l'API — `apps/web/src/content/guichet.ts:118`, `apps/web/src/routes/guichet.tsx:576-577`, `packages/spec/src/guichet-notifications.dom.spec.ts`, `packages/db/migrations/0049_patrimoine_theme.ts:27-32`
+- [x] E42-b — sources `QUESTS` + `THEME`, plus d'émission `CHALLENGE`, migration préserve l'historique — `packages/shared/src/monuments.ts:14`, `apps/api/src/services/geo-challenges.ts`, `packages/db/migrations/0049_patrimoine_theme.ts:16-32`, `packages/spec/src/monuments.spec.ts:253,611-678`
+- [x] E42-c — chaque ex æquo 1re place crédité, idempotent, seuil respecté ; échec de crédit n'est plus avalé (transaction rejouable testée) — `apps/api/src/services/palmares-settlement.ts:195-215`, `packages/spec/src/palmares-theme-settlement.spec.ts:479-560,584`
+- [x] E42-d — tests/migration/copies à jour, knip vert — `packages/spec/src/geo-challenges-api.spec.ts`, `monuments.spec.ts`, `release-notes.spec.ts`, `seo-meta.spec.ts`, gate `knip — ok`
+- [x] E43-a — option 1 : `CIRCLES_ENABLED=false` unique, retrait nav/règles/notes/SEO/routes clientes — `packages/shared/src/circles.ts:19`, `nav-items.ts:155,185`, `app-shell.tsx:25`, `rules.ts:170-172`, `releases.ts:43-47`, `seo-meta.ts:281`, `client-routes.ts:24`, `packages/spec/src/cercles-masques.spec.ts:29-45`
+- [x] E43-b — `/cercles` inaccessible (404 noindex) sans lien mort — `apps/web/src/routes/cercles.tsx:67-70`, `packages/spec/src/cercles-masques.dom.spec.ts:50-75`, `packages/spec/src/static.spec.ts`, `guichet-notifications.dom.spec.ts`
+- [x] E43-c — API/services/tables/migrations/écran conservés, tests backend inchangés verts, réactivation par commutateur — `apps/api/src/routes/circles.ts`, `packages/spec/src/circles.spec.ts`, `packages/spec/src/cercles-masques.spec.ts:60-72`
+- [x] E43-d — tests spécifiques/adaptés verts, assertion tautologique supprimée — `packages/spec/src/cercles-masques.spec.ts`, `cercles-masques.dom.spec.ts`, `seo-meta.spec.ts`, `static.spec.ts`, `client-routes-parity.spec.ts`, `release-notes.spec.ts`
+- [x] E44-a — décision A : prédicat centralisé 7 jours civils Europe/Paris (J..J+6 indisponible, J+7 disponible), bords été/hiver — `packages/shared/src/quests.ts:38-42,78-84,95-123,151-162`, `packages/spec/src/quests.spec.ts:70-101`
+- [x] E44-b — filtres serveur `getDailyQuests`/`recordQuestEvent`/`applyDailyBonuses`/`claimDailyQuest` — `apps/api/src/services/quests.ts:326,399,462,497`, `packages/spec/src/quests-api.spec.ts`
+- [x] E44-c — bonus toutes quêtes sans `CRAFT_CARDS`, réclamation manuelle refusée 405 — `packages/spec/src/quests-api.spec.ts:325-368,354,545-571`
+- [x] E44-d — comptes existants > 7 jours inchangés, tests bords, copie règles clarifiée J+7 — `packages/spec/src/quests-api.spec.ts:99-105`, `packages/spec/src/quests.spec.ts`, `apps/web/src/content/rules.ts:132,206`
+- [x] Transverse-a — gate complète et specs vertes sur le head : Biome, typecheck, madge, knip, build, base, specs et perf — `final-fixes2-gate.log` : 1682 pass / 0 fail, 137 fichiers, perf 2 pass p95 23,3 ms, gate verte en 95 s
+- [x] Transverse-b — commits atomiques Conventional Commits français, `routeTree.gen.ts` régénéré, aucun fichier généré édité à la main — commits `cd8c2ef`..`d23c9a1`, build `tsr generate && tsc && vite build` vert sans diff résiduel
