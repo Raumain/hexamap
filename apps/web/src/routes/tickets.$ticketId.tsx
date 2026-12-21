@@ -11,7 +11,6 @@ import { SoundToggle } from '../components/sound-toggle';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { Sheet } from '../components/ui/sheet';
-import { COLLECTION } from '../content/collection';
 import {
   bilanPepiteLabel,
   CATEGORY_LABELS,
@@ -360,19 +359,6 @@ function PanneauSolde({
         >
           {TICKET.newTicket}
         </Button>
-        <Link
-          to="/collection"
-          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-        >
-          {COLLECTION.title}
-        </Link>
-        <Link
-          to="/atlas"
-          search={{}}
-          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-        >
-          {TICKET.atlasLink}
-        </Link>
       </div>
     </div>
   );
