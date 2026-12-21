@@ -98,8 +98,15 @@ test('atlas — la descente région → département → commune', async ({ page
   expect(codes).toHaveLength(6);
   expect(codes.every((code) => code?.startsWith('E2E-C-'))).toBe(true);
 
-  // Remontée : le niveau national et ses lignes reviennent.
-  await page.getByRole('button', { name: 'Revenir à la France entière' }).click();
+  // Remontée : le bouton de retour vit dans la figure de la carte, au même
+  // niveau qu'elle, jamais dans l'en-tête au-dessus du titre.
+  const backButton = page
+    .locator('figure')
+    .getByRole('button', { name: 'Revenir à la France entière' });
+  await expect(backButton).toBeVisible();
+  const nationalBack = page.getByRole('button', { name: 'Revenir à la France entière' });
+  await expect(nationalBack).toHaveCount(1);
+  nationalBack.click();
   await expect(levelTitle(page)).toHaveText('La France entière');
   await expect(table.getByRole('row', { name: /Région E2E A/ })).toBeVisible();
   await expect(table.getByRole('row', { name: /Département E2E A/ })).toBeVisible();
@@ -258,6 +265,76 @@ test('atlas — cliquer une commune sur la carte ne remonte pas la page', async 
   await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
   const after = await page.evaluate(() => window.scrollY);
   expect(Math.abs(after - before), `Défilement ${before} → ${after}`).toBeLessThanOrEqual(4);
+});
+
+test('atlas — changer de niveau ne remonte pas la page sur mobile', async ({ page }) => {
+  // E40 : le titre de niveau reprend le focus à chaque descente et remontée.
+  // Sans `preventScroll`, ce focus ramenait le viewport en haut de page alors
+  // que la ligne cliquée vit sous la carte.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/atlas');
+  const table = equivalentTable(page);
+  await expect(table).toBeVisible();
+
+  const scrollBefore = async (): Promise<number> => page.evaluate(() => window.scrollY);
+  const expectScroll = (before: number, after: number, step: string): void => {
+    expect(Math.abs(after - before), `Défilement ${step} ${before} → ${after}`).toBeLessThanOrEqual(
+      4,
+    );
+  };
+
+  // Descente nationale → région.
+  const regionButton = table.getByRole('button', {
+    name: 'Ouvrir les départements : Région E2E A',
+  });
+  await regionButton.scrollIntoViewIfNeeded();
+  const beforeRegion = await scrollBefore();
+  expect(beforeRegion, 'La table doit être atteinte par défilement').toBeGreaterThan(0);
+  await regionButton.click();
+  await expect(levelTitle(page)).toHaveText('Région E2E A');
+  await expect(levelTitle(page)).toBeFocused();
+  const afterRegion = await scrollBefore();
+  expectScroll(beforeRegion, afterRegion, 'région');
+
+  // Descente région → département.
+  const departementButton = equivalentTable(page).getByRole('button', {
+    name: 'Ouvrir les communes : Département E2E A',
+  });
+  await departementButton.scrollIntoViewIfNeeded();
+  const beforeDepartement = await scrollBefore();
+  expect(beforeDepartement).toBeGreaterThan(0);
+  await departementButton.click();
+  await expect(levelTitle(page)).toHaveText('Département E2E A');
+  await expect(levelTitle(page)).toBeFocused();
+  const afterDepartement = await scrollBefore();
+  expectScroll(beforeDepartement, afterDepartement, 'département');
+
+  // Commune sélectionnée dans la table, puis remontée vers la région et la France.
+  const communeRow = equivalentTable(page).getByRole('row', {
+    name: /Commune E2E RARE 0/,
+  });
+  await communeRow.scrollIntoViewIfNeeded();
+  const beforeCommune = await scrollBefore();
+  await communeRow.getByRole('button', { name: /Commune E2E RARE 0/ }).click();
+  await expect(page).toHaveURL(/[?&]commune=E2E-C-RARE-0$/);
+  const afterCommune = await scrollBefore();
+  expectScroll(beforeCommune, afterCommune, 'commune');
+
+  // Le bouton de retour vit dans la figure de la carte : on déclenche son clic
+  // sans le ramener dans le champ, pour ne mesurer que le focus du titre.
+  const backToRegion = page.getByRole('button', { name: 'Revenir à la région Région E2E A' });
+  await backToRegion.evaluate((node) => (node as HTMLElement).click());
+  await expect(levelTitle(page)).toHaveText('Région E2E A');
+  await expect(levelTitle(page)).toBeFocused();
+  const afterBackRegion = await scrollBefore();
+  expectScroll(afterCommune, afterBackRegion, 'retour région');
+
+  const backToNational = page.getByRole('button', { name: 'Revenir à la France entière' });
+  await backToNational.evaluate((node) => (node as HTMLElement).click());
+  await expect(levelTitle(page)).toHaveText('La France entière');
+  await expect(levelTitle(page)).toBeFocused();
+  const afterBackNational = await scrollBefore();
+  expectScroll(afterCommune, afterBackNational, 'retour national');
 });
 
 test('atlas — le département mène au Cadastre', async ({ page }) => {
@@ -872,8 +949,11 @@ test.describe('atlas — le doigt pilote la carte', () => {
     await expect(levelTitle(page)).toHaveText('La France entière');
     await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
 
-    const recenter = page.getByRole('button', { name: 'Recentrer la carte' });
+    const recenter = page.locator('figure').getByRole('button', { name: 'Recentrer la carte' });
     await expect(recenter).toBeVisible();
+    await expect(
+      page.locator('figure').getByRole('button', { name: 'Recentrer la carte' }),
+    ).toHaveCount(1);
     await recenter.click();
     await expect(svg).toHaveAttribute('viewBox', '0 0 1000 1000');
     await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toHaveCount(0);

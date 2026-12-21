@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
 import { buildSeoHead } from '@hexamap/api/lib/seo-html';
-import { DEFAULT_OG_IMAGE_PATH } from '@hexamap/shared';
+import { CIRCLES_ENABLED, DEFAULT_OG_IMAGE_PATH } from '@hexamap/shared';
 
 // L'application est construite une seule fois pour toute la suite : les fixtures
 // `web-dist` reproduisent la sortie d'un build Vite minimal.
@@ -300,6 +300,23 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('E43 — /cercles suit le commutateur de visibilité', async () => {
+    const response = await request('/cercles');
+    const body = await response.text();
+
+    if (CIRCLES_ENABLED) {
+      expect(response.status).toBe(200);
+      expect(body).toContain('<title>Les Cercles — Hexamap</title>');
+      expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+      return;
+    }
+
+    expect(response.status, 'Une route masquée ne doit pas être un soft 404').toBe(404);
+    expect(body).toContain('<meta name="robots" content="noindex, nofollow">');
+    expect(body).not.toContain('rel="canonical"');
+    expect(body).not.toContain('<title>Les Cercles — Hexamap</title>');
+  });
+
   it('C29 — un code géographique invalide répond 404, noindex et sans canonique', async () => {
     const response = await request('/regions/ZZ');
     const body = await response.text();
@@ -359,15 +376,15 @@ describe('Archi §6.1 — service du front construit par l’API', () => {
     expect(head).toContain('<meta name="msvalidate.01" content="jeton-bing">');
   });
 
-  // ROADMAP A10 — les six salles derrière session. Le serveur et le client
-  // lisent la même table (`seoPageForPath`) : le `<head>` servi doit porter le
-  // bon titre, rester noindex et ne déclarer aucune canonique.
+  // ROADMAP A10 — les salles derrière session (hors `/defis`, retirée par
+  // E42, et `/cercles`, masquée par E43). Le serveur et le client lisent la
+  // même table (`seoPageForPath`) : le `<head>` servi doit porter le bon titre,
+  // rester noindex et ne déclarer aucune canonique.
   it('A10 — les salles privées portent leur titre en noindex, sans canonique', () => {
     const rooms: readonly (readonly [string, string])[] = [
       ['/atelier', 'L’Atelier — Hexamap'],
       ['/quetes', 'Les Quêtes — Hexamap'],
-      ['/defis', 'Les Défis — Hexamap'],
-      ['/cercles', 'Les Cercles — Hexamap'],
+      ...(CIRCLES_ENABLED ? ([['/cercles', 'Les Cercles — Hexamap']] as const) : []),
       ['/patrimoine', 'Le Patrimoine — Hexamap'],
       ['/souhaits', 'Mes Souhaits — Hexamap'],
     ];

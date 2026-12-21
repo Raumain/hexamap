@@ -111,8 +111,12 @@ test('enchères — créer, miser à deux, suivre le prix courant et le compte �
   let buyerContext: BrowserContext | null = null;
   try {
     // 1. Le vendeur prépare son enchère depuis une carte éligible (au clavier).
-    await page.goto('/market/mine', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: 'Mes ventes' })).toBeVisible();
+    await page.goto('/market?tab=mine', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Hôtel des ventes' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Mes ventes et enchères' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
 
     const eligible = page.getByRole('button', { name: new RegExp(refCode) });
     await expect(eligible).toBeVisible();
@@ -160,7 +164,9 @@ test('enchères — créer, miser à deux, suivre le prix courant et le compte �
       buyerPage.getByRole('heading', { level: 1, name: 'Hôtel des ventes' }),
     ).toBeVisible();
 
-    const tablist = buyerPage.getByRole('tablist', { name: 'Annonces et enchères' });
+    const tablist = buyerPage.getByRole('tablist', {
+      name: 'Annonces, enchères et ventes personnelles',
+    });
     await expect(tablist).toBeVisible();
     const listingsTab = buyerPage.getByRole('tab', { name: 'Annonces' });
     const auctionsTab = buyerPage.getByRole('tab', { name: 'Enchères' });

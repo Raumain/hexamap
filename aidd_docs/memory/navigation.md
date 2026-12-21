@@ -15,11 +15,9 @@ flowchart LR
     Shell --> Cadastre["Le Cadastre · /collection"]
     Shell --> Planche["La Planche · /tableau"]
     Shell --> Atlas["L'Atlas · /atlas"]
-    Shell --> Comptoir["Le Comptoir · /market · /market/mine"]
+    Shell --> Comptoir["Le Comptoir · /market · annonces, enchères et mes ventes"]
     Shell --> Guichet["Le Guichet · /guichet"]
     Shell --> Quetes["Quêtes · /quetes"]
-    Shell --> Defis["Défis · /defis"]
-    Shell --> Cercles["Cercles · /cercles"]
     Shell --> Patrimoine["Patrimoine · /patrimoine"]
     Shell --> Souhaits["Souhaits · /souhaits"]
     Shell --> Atelier["Atelier · /atelier"]
@@ -33,4 +31,6 @@ flowchart LR
     Shell --> Planches["Les Planches · /tableaux"]
 ```
 
+- Les Cercles (`/cercles`) sont masqués de la coquille quand `CIRCLES_ENABLED=false` (valeur par défaut) ; l'écran et l'API/domaine sont conservés.
+- La route web `/defis` a été retirée (vague E) ; l'API des défis/duels reste servie.
 - Pages publiques hors coquille : `/decouverte`, `/login`, `/register`, pages géo (`/regions`, `/departements_.$code`, `/regions_.$code`), dictionnaire (`/dictionnaire`), fiches (`/card/$cardId`, `/tickets/$ticketId`, `/players/$playerId`), légales (`/confidentialite`, `/mentions-legales`).

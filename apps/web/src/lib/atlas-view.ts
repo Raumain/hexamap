@@ -267,6 +267,22 @@ export function levelTitleOf(level: AtlasLevel): string {
   return level.kind === 'national' ? ATLAS_ROOM.nationalTitle : level.nom;
 }
 
+/**
+ * Rend le focus au titre de niveau sans déplacer le viewport.
+ *
+ * `preventScroll` est la voie standard. Safari iOS plus ancien l'ignore et
+ * ramène la page au titre : la position de lecture lue avant le focus est alors
+ * rétablie dès qu'elle a bougé.
+ */
+export function focusLevelTitle(element: HTMLElement | null): void {
+  if (element === null) return;
+  const { scrollX, scrollY } = window;
+  element.focus({ preventScroll: true });
+  if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
+    window.scrollTo(scrollX, scrollY);
+  }
+}
+
 /** Le libellé du retour : vers la région parente, à défaut vers la France. */
 export function backLabelFor(parent: AtlasLevel | undefined): string {
   return parent !== undefined && parent.kind === 'region'

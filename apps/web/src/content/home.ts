@@ -57,7 +57,7 @@ export const HOME_PAGE = {
   gestureSteps: [
     {
       title: 'Quatre coups de grattoir',
-      body: 'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket (davantage sur le premier ticket, qui en pré-révèle quatre). Les cases non ouvertes sont abandonnées à la fin du ticket.',
+      body: 'La grille est un carré de 4 × 4 de seize cases. Chaque ticket s’ouvre avec quatre coups de grattoir et une case standard déjà révélée gratuitement ; avec les deux grattages bonus de la Station-service et la case voisine du Belvédère, jusqu’à huit cases sur seize peuvent être ouvertes par ticket. Le premier ticket de la découverte sans compte garantit une carte de chaque catégorie, sans case pré-révélée. Les cases non ouvertes sont abandonnées à la fin du ticket.',
     },
     {
       title: 'La Pépite et son contenu',

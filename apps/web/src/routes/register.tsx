@@ -1,3 +1,4 @@
+import { PSEUDO_MAX_LENGTH, pseudoErrorMessage, validatePseudo } from '@hexamap/shared';
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useRouter } from '@tanstack/react-router';
@@ -20,6 +21,34 @@ export const Route = createFileRoute('/register')({
 });
 
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+interface SignUpError {
+  readonly code?: string;
+  readonly message?: string;
+  readonly status?: number;
+  readonly statusText?: string;
+}
+
+function pseudoFieldError(value: string): string | undefined {
+  if (value.trim().length === 0) return 'Pseudo requis.';
+  const validation = validatePseudo(value);
+  return validation.ok ? undefined : pseudoErrorMessage(validation.problem);
+}
+
+function signUpErrorMessage(error: SignUpError): string {
+  const badRequest =
+    error.code === 'PSEUDO_INVALID' ||
+    error.code === 'BAD_REQUEST' ||
+    error.statusText === 'BAD_REQUEST' ||
+    error.status === 400;
+  if (badRequest && typeof error.message === 'string' && error.message.trim().length > 0) {
+    return error.message;
+  }
+  if (error.status === 422 || error.code === 'USER_ALREADY_EXISTS') {
+    return 'Un compte existe déjà avec cette adresse e-mail.';
+  }
+  return "L'inscription a échoué. Veuillez réessayer.";
+}
 
 function RegisterPage() {
   const router = useRouter();
@@ -66,11 +95,7 @@ function RegisterPage() {
         pseudo: value.pseudo,
       });
       if (error) {
-        if (error.status === 422 || error.code === 'USER_ALREADY_EXISTS') {
-          setFormError('Un compte existe déjà avec cette adresse e-mail.');
-        } else {
-          setFormError("L'inscription a échoué. Veuillez réessayer.");
-        }
+        setFormError(signUpErrorMessage(error));
         return;
       }
       markNewAccountSession();
@@ -169,12 +194,9 @@ function RegisterPage() {
             <form.Field
               name="pseudo"
               validators={{
-                onChange: ({ value }) => {
-                  if (!value) return 'Pseudo requis.';
-                  if (value.length < 3 || value.length > 20)
-                    return 'Le pseudo doit contenir entre 3 et 20 caractères.';
-                  return undefined;
-                },
+                onChange: ({ value }) => pseudoFieldError(value),
+                onBlur: ({ value }) => pseudoFieldError(value),
+                onSubmit: ({ value }) => pseudoFieldError(value),
               }}
             >
               {(field) => (
@@ -182,6 +204,7 @@ function RegisterPage() {
                   label="Pseudo"
                   type="text"
                   autoComplete="username"
+                  maxLength={PSEUDO_MAX_LENGTH}
                   required
                   error={field.state.meta.errors.find((e) => typeof e === 'string')}
                   value={field.state.value}

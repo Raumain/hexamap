@@ -24,6 +24,7 @@ import {
   baseViewBoxFor,
   departementFromCommune,
   displayedViewBoxFor,
+  focusLevelTitle,
   focusViewBoxFor,
   frameViewBoxFor,
   hasLoadedLevel,
@@ -140,12 +141,14 @@ function AtlasBoard() {
 
   // Le titre de niveau reprend le focus à chaque descente ou remontée : aucune
   // surface de la carte n'est focusable, donc le clavier ne se perd pas dans le SVG.
-  // La référence initialisée au niveau courant saute le tout premier rendu.
+  // Le focus ne déplace pas le viewport : ouvrir une ligne basse de la table ne
+  // remonte plus la page en haut sur mobile. La référence initialisée au niveau
+  // courant saute le tout premier rendu.
   const previousLevel = useRef(levelKey);
   useEffect(() => {
     if (previousLevel.current === levelKey) return;
     previousLevel.current = levelKey;
-    levelTitleRef.current?.focus();
+    focusLevelTitle(levelTitleRef.current);
   }, [levelKey]);
 
   const summary = summaryQuery.data;
@@ -427,12 +430,9 @@ function AtlasBoard() {
   return (
     <div className="mt-8 space-y-6">
       <AtlasLevelHeader
-        hasHistory={history.length > 0}
-        backLabel={backLabelFor(parent)}
         levelTitle={levelTitle}
         levelTitleRef={levelTitleRef}
         statusLine={statusLine}
-        onBack={goBack}
       />
 
       {summaryQuery.isPending ? <AtlasSummaryLoading /> : null}
@@ -464,15 +464,18 @@ function AtlasBoard() {
             selectedCommune,
             selectedCommuneInfo,
             detailError: detailQuery.error,
-            mapDisplaced,
           }}
           actions={{
             svgRef: mapSvgRef,
             onOpenDepartement: openDepartement,
             onOpenRegion: openRegion,
             onSelectCommune: toggleCommune,
-            onRecenter: recenterMap,
             onRetryDetail: () => void detailQuery.refetch(),
+            hasHistory: history.length > 0,
+            backLabel: backLabelFor(parent),
+            onBack: goBack,
+            mapDisplaced,
+            onRecenter: recenterMap,
           }}
         />
       ) : null}

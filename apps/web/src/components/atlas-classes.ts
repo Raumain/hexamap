@@ -5,8 +5,9 @@
 export const retryButtonClass =
   'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
 
-export const backButtonClass =
-  'inline-flex min-h-11 items-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
+/** Boutons de contrôle posés sur la carte : compacts pour tenir sur une ligne. */
+export const mapControlButtonClass =
+  'inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[2px] border border-brass/50 px-1.5 font-sans text-xs font-medium text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
 
 export const rowHeadClass = 'break-words py-2 pl-3 pr-2 text-left font-normal';
 export const cellClass = 'break-words py-2 pr-2';

@@ -6,6 +6,7 @@ interface RoomHeaderProps {
   readonly room: RoomRuleKey;
   readonly eyebrow: string;
   readonly title: string;
+  readonly titleClassName?: string;
   readonly subtitle: string;
   readonly subtitleClassName?: string;
   readonly children?: ReactNode;
@@ -26,6 +27,7 @@ export function RoomHeader({
   room,
   eyebrow,
   title,
+  titleClassName = 'text-4xl md:text-5xl',
   subtitle,
   subtitleClassName = 'text-[15px] leading-relaxed text-vellum/70',
   children,
@@ -52,7 +54,9 @@ export function RoomHeader({
     <header className={className}>
       <p className="salon-eyebrow">{eyebrow}</p>
       <div className="mt-3 flex items-start justify-between gap-3">
-        <h1 className="min-w-0 font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
+        <h1
+          className={`min-w-0 font-display ${titleClassName} font-semibold tracking-tight text-vellum`}
+        >
           {title}
         </h1>
         <button

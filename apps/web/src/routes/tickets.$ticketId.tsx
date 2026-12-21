@@ -1,6 +1,7 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Navigate, useNavigate } from '@tanstack/react-router';
 import { type RefObject, useCallback, useRef, useState } from 'react';
+import { AideDistances } from '../components/aide-distances';
 import { Button } from '../components/button';
 import { FormError } from '../components/form-error';
 import { RevealedCell } from '../components/revealed-cell';
@@ -10,7 +11,6 @@ import { SoundToggle } from '../components/sound-toggle';
 import { Card } from '../components/ui/Card';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { Sheet } from '../components/ui/sheet';
-import { COLLECTION } from '../content/collection';
 import {
   bilanPepiteLabel,
   CATEGORY_LABELS,
@@ -157,7 +157,7 @@ function TicketPage() {
     ticket.status === 'EXHAUSTED' && !ticket.treasureFound ? ticket.treasureIndex : null;
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-4 sm:space-y-6">
       <EnteteReleve sousTitre={TICKET.subtitle} />
 
       <PanneauSolde
@@ -359,19 +359,6 @@ function PanneauSolde({
         >
           {TICKET.newTicket}
         </Button>
-        <Link
-          to="/collection"
-          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-        >
-          {COLLECTION.title}
-        </Link>
-        <Link
-          to="/atlas"
-          search={{}}
-          className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.2em] text-brass-deep underline decoration-brass/40 underline-offset-4 transition-colors duration-150 hover:text-ink"
-        >
-          {TICKET.atlasLink}
-        </Link>
       </div>
     </div>
   );
@@ -379,7 +366,7 @@ function PanneauSolde({
 
 function IndicateurCoups({ remaining, label }: { remaining: number; label: string }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl items-center justify-end gap-3">
+    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mx-auto flex w-full max-w-2xl items-center justify-end gap-3 rounded-[2px] bg-cabinet/95 py-1.5 backdrop-blur-sm md:static md:bg-transparent md:py-0 md:backdrop-blur-none">
       <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
       <span aria-hidden="true" className="flex items-center gap-2">
         {[0, 1, 2, 3].map((pin) => (
@@ -420,58 +407,6 @@ function EnteteGrille({
         />
       </div>
     </div>
-  );
-}
-
-const DISTANCE_EXAMPLE_ROWS = [
-  [4, 3, 2, 3],
-  [3, 2, 1, 2],
-  [2, 1, 0, 1],
-  [3, 2, 1, 2],
-] as const;
-
-const DISTANCE_EXAMPLE_CELLS = DISTANCE_EXAMPLE_ROWS.flatMap((row, rowIndex) =>
-  row.map((distance, colIndex) => ({ id: `${rowIndex}-${colIndex}`, distance })),
-);
-
-function AideDistances() {
-  return (
-    <aside
-      aria-label={TICKET.distanceHelpAriaLabel}
-      className="mb-4 rounded-[2px] border border-brass/30 bg-brass/[0.06] p-3"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-soft">
-            {TICKET.distanceHelpTitle}
-          </p>
-          <p className="mt-1 text-sm leading-snug text-ink-soft">{TICKET.distanceHelpBody}</p>
-        </div>
-        <figure
-          aria-label={TICKET.distanceHelpExampleLabel}
-          className="flex shrink-0 flex-col items-center gap-1 self-start sm:self-center"
-        >
-          <div aria-hidden="true" className="grid grid-cols-4 gap-1">
-            {DISTANCE_EXAMPLE_CELLS.map((cell) => (
-              <span
-                key={cell.id}
-                className={[
-                  'flex h-6 w-6 items-center justify-center rounded-[2px] border font-mono text-[11px]',
-                  cell.distance === 0
-                    ? 'border-brass bg-brass font-semibold text-cabinet'
-                    : 'border-ink/15 bg-ink/[0.03] text-ink-soft',
-                ].join(' ')}
-              >
-                {cell.distance}
-              </span>
-            ))}
-          </div>
-          <figcaption className="font-mono text-[11px] text-ink-soft">
-            {TICKET.distanceHelpExampleCaption}
-          </figcaption>
-        </figure>
-      </div>
-    </aside>
   );
 }
 

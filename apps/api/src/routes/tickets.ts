@@ -19,8 +19,8 @@ import {
 import {
   type CellKind,
   expireStaleTicket,
-  initialRevealCount,
   insertUserCard,
+  isInitialRevealSet,
   loadMaskedTicket,
   type MaskedCell,
   parseGrid,
@@ -610,9 +610,10 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
           });
           // Un ticket compte une seule fois comme « gratté » : on détecte son
           // premier coup joueur (révélations initiales offertes + 4 grattages de
-          // départ). Le kit du premier ticket en offre quatre au lieu d'une.
+          // départ). Le kit de la découverte n'offre aucune pré-révélation, mais
+          // l'ancien kit à quatre pré-révélations reste reconnu.
           const firstScratch =
-            row.scrapes_remaining === 4 && run.revealedSet.size <= initialRevealCount(grid);
+            row.scrapes_remaining === 4 && isInitialRevealSet(grid, run.revealedSet);
 
           await revealCell(run, body.cellIndex, cell, true, rng);
           if (isGuest) {

@@ -411,11 +411,6 @@ function NotificationRow({
             {GUICHIET.actions.viewMarket}
           </Link>
         ) : null}
-        {item.kind === 'DUEL_RECEIVED' ? (
-          <Link to="/defis" className={SECONDARY_ACTION}>
-            {GUICHIET.actions.viewDefis}
-          </Link>
-        ) : null}
         {playerId ? (
           <Link
             to="/players/$playerId"

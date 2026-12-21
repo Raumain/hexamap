@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { CIRCLES_ENABLED } from '@hexamap/shared';
 import { formatReleaseDate, RELEASE_NOTES_UI } from '../../../apps/web/src/content/release-notes';
 import {
   CURRENT_RELEASE_ID,
@@ -48,14 +49,17 @@ const BASE_INPUT = {
 };
 
 describe('notes de version — contenu', () => {
-  it('publie une entrée P1 datée et bornée à cinq points', () => {
+  it('publie une entrée P1 datée et bornée à quatre points au plus', () => {
     const release = currentRelease();
     expect(release.id).toBe('2026-12-15-p1');
     expect(release.id).toBe(CURRENT_RELEASE_ID);
     expect(release.date).toBe('2026-12-15');
-    expect(release.items.length).toBe(5);
+    expect(release.items.length).toBe(CIRCLES_ENABLED ? 4 : 3);
     expect(release.items.every((item) => item.title.length > 0 && item.body.length > 0)).toBe(true);
-    expect(release.cta?.href).toBe('/defis');
+    if (!CIRCLES_ENABLED) {
+      expect(JSON.stringify(release)).not.toContain('Cercles');
+    }
+    expect(release.cta?.href).toBe('/patrimoine');
     expect(RELEASES.some((entry) => entry.id === CURRENT_RELEASE_ID)).toBe(true);
     const previous = releaseById('2026-12-15-p0');
     expect(previous?.title).toBe('Le cabinet récompense vos gestes');

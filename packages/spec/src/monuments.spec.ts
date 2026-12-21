@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { setChallengeClock } from '@hexamap/api/lib/challenge-clock';
 import { drawCard, weightedCategory } from '@hexamap/api/services/draw';
-import { loadChallengeCommunes } from '@hexamap/api/services/geo';
 import {
   drawMonument,
   grantPatrimoineFragment,
@@ -13,7 +12,6 @@ import { createRng } from '@hexamap/api/services/rng';
 import { createDb, orphanUserCards, runMigrations, sql } from '@hexamap/db';
 import {
   CATEGORY,
-  createQuestionSet,
   DAILY_QUEST_KEYS,
   dailyQuestTarget,
   EDITION_SCORE,
@@ -34,6 +32,7 @@ import {
 } from '@hexamap/shared';
 import * as migration0042 from '../../db/migrations/0042_monuments';
 import * as migration0044 from '../../db/migrations/0044_monuments_collection';
+import * as migration0049 from '../../db/migrations/0049_patrimoine_theme';
 import { MONUMENTS_SEED } from '../../db/src/seed/monuments';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
@@ -224,44 +223,11 @@ async function monumentCardCount(userId: string): Promise<number> {
   return Number(row.total);
 }
 
-async function seedChallengeReference(): Promise<void> {
-  const region = `${prefix}-geo-R`;
-  await db
-    .insertInto('ref_regions')
-    .values({ code: region, nom: `Région ${prefix} défi` })
-    .execute();
-
-  const departments = [1, 2, 3, 4].map((n) => ({
-    code: `${prefix}-geo-D${n}`,
-    nom: `Département ${prefix} ${n}`,
-    code_region: region,
-    population: 100_000 + n * 10_000,
-  }));
-  await db.insertInto('ref_departements').values(departments).execute();
-
-  const communes = departments.flatMap((department, departmentIndex) =>
-    [0, 1, 2].map((offset) => {
-      const serial = departmentIndex * 3 + offset + 1;
-      return {
-        code_insee: `${prefix}-geo-C${String(serial).padStart(2, '0')}`,
-        nom: `Commune ${prefix} ${serial}`,
-        code_departement: department.code,
-        code_region: region,
-        population: 1_000 + serial * 137,
-        rarete: 'COMMUNE' as const,
-        score_base: 100 + serial,
-      };
-    }),
-  );
-  await db.insertInto('ref_communes').values(communes).execute();
-}
-
 beforeAll(async () => {
   await runMigrations(db);
   // Rejoue 0042 : la base de test a pu enregistrer la migration avant l'ajout
   // de `source = 'BASE'` au CHECK ; `up` est idempotent.
   await migrationUp(db);
-  await seedChallengeReference();
   setChallengeClock(() => new Date(FIXED_NOW.getTime()));
 });
 
@@ -270,9 +236,6 @@ afterAll(async () => {
   if (createdUserIds.length > 0) {
     await db.deleteFrom('user').where('id', 'in', createdUserIds).execute();
   }
-  await db.deleteFrom('ref_communes').where('code_insee', 'like', `${prefix}-geo-%`).execute();
-  await db.deleteFrom('ref_departements').where('code', 'like', `${prefix}-geo-%`).execute();
-  await db.deleteFrom('ref_regions').where('code', 'like', `${prefix}-geo-%`).execute();
   await db.destroy();
 });
 
@@ -287,7 +250,7 @@ describe('P1.5 — contrat partagé des monuments', () => {
 
   it('expose le coût d’ouverture et les sources de fragments, sans barème de monument', () => {
     expect(MONUMENTS_DRAW_FRAGMENTS_DEFAULT).toBe(5);
-    expect([...PATRIMOINE_FRAGMENT_SOURCES]).toEqual(['QUESTS', 'CHALLENGE']);
+    expect([...PATRIMOINE_FRAGMENT_SOURCES]).toEqual(['QUESTS', 'THEME']);
   });
 
   it('weightedCategory ne retourne jamais MONUMENT', () => {
@@ -579,9 +542,15 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     expect(new Set(rows.map((row) => row.code_region)).size).toBe(18);
   });
 
-  it('sources QUESTS et CHALLENGE : deux fragments par jour, rappels idempotents', async () => {
+  it('sources QUESTS et THEME : un fragment par source et par clé, rappels idempotents', async () => {
     const player = await signUp('grants');
-    // Une carte REGION rend les cinq quêtes disponibles, dont SAVE_ONE_TABLEAU.
+    // Compte établi (au-delà de la première semaine, E44) et carte REGION :
+    // les cinq quêtes sont disponibles, dont SAVE_ONE_TABLEAU.
+    await db
+      .updateTable('user')
+      .set({ createdAt: new Date('2026-11-01T12:00:00Z') })
+      .where('id', '=', player.userId)
+      .execute();
     await insertCard(player.userId, 'REGION', `${prefix}-grants-region`);
 
     for (const key of DAILY_QUEST_KEYS) {
@@ -592,7 +561,7 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
       await db.transaction().execute((trx) => claimDailyQuest(trx, player.userId, key, FIXED_NOW));
     }
 
-    let grants = await db
+    const grants = await db
       .selectFrom('user_patrimoine_grants')
       .select('source')
       .where('user_id', '=', player.userId)
@@ -602,51 +571,31 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
     expect(grants.map((row) => row.source)).toEqual(['QUESTS']);
     expect(await fragmentsOf(player.userId)).toBe(1);
 
-    const questions = createQuestionSet(DAY, await loadChallengeCommunes(db));
-    const answers = questions.map((question) => ({
-      questionId: question.id,
-      optionId: question.correctOptionId,
-    }));
-    const challengeRes = await authFetch(
-      '/api/v1/challenges/daily',
-      jsonBody({ answers }),
-      player.cookie,
-    );
-    expect(challengeRes.status).toBe(200);
-    const challengeBody = (await challengeRes.json()) as { score: number };
-    expect(challengeBody.score).toBe(3);
-
-    grants = await db
-      .selectFrom('user_patrimoine_grants')
-      .select('source')
-      .where('user_id', '=', player.userId)
-      .where('day', '=', DAY)
-      .orderBy('source', 'asc')
-      .execute();
-    expect(grants.map((row) => row.source)).toEqual(['CHALLENGE', 'QUESTS']);
-    expect(await fragmentsOf(player.userId)).toBe(2);
-
-    // Rejeu direct du grant : aucun second fragment.
+    // Rejeu direct de QUESTS : aucun second fragment.
     expect(await grantPatrimoineFragment(db, player.userId, 'QUESTS', FIXED_NOW)).toBe(false);
-    expect(await grantPatrimoineFragment(db, player.userId, 'CHALLENGE', FIXED_NOW)).toBe(false);
-    expect(await fragmentsOf(player.userId)).toBe(2);
+    expect(await fragmentsOf(player.userId)).toBe(1);
 
-    // Rejeu du défi du jour : refusé sans nouveau fragment.
-    const replayRes = await authFetch(
-      '/api/v1/challenges/daily',
-      jsonBody({ answers }),
-      player.cookie,
+    // THEME est idempotent par clé de règlement (le lundi de la semaine), pas
+    // par jour calendaire : deux semaines réglées le même jour créditent deux
+    // fragments distincts.
+    const themeDay = '2096-03-09';
+    expect(await grantPatrimoineFragment(db, player.userId, 'THEME', FIXED_NOW, themeDay)).toBe(
+      true,
     );
-    expect(replayRes.status).toBe(409);
-    expect(((await replayRes.json()) as { code: string }).code).toBe('CHALLENGE_ALREADY_PLAYED');
-    expect(await fragmentsOf(player.userId)).toBe(2);
+    expect(await grantPatrimoineFragment(db, player.userId, 'THEME', FIXED_NOW, themeDay)).toBe(
+      false,
+    );
+    expect(await grantPatrimoineFragment(db, player.userId, 'THEME', FIXED_NOW, '2096-03-16')).toBe(
+      true,
+    );
+    expect(await fragmentsOf(player.userId)).toBe(3);
   });
 
-  it('grant concurrent : un seul insert gagne pour un même jour et une même source', async () => {
+  it('grant concurrent : un seul insert gagne pour une même clé et une même source', async () => {
     const player = await signUp('grant-concurrent');
     const results = await Promise.all(
       Array.from({ length: 5 }, () =>
-        grantPatrimoineFragment(db, player.userId, 'CHALLENGE', FIXED_NOW),
+        grantPatrimoineFragment(db, player.userId, 'THEME', FIXED_NOW, '2096-04-06'),
       ),
     );
     expect(results.filter(Boolean)).toHaveLength(1);
@@ -657,6 +606,85 @@ describe('P1.5 — API Monuments / Patrimoine', () => {
       .where('user_id', '=', player.userId)
       .execute();
     expect(grants).toHaveLength(1);
+  });
+
+  it('migration 0049 préserve les lignes CHALLENGE et accepte THEME sans toucher aux fragments', async () => {
+    const userId = await insertUser('migration-0049');
+    const rollback = new Error('ROLLBACK_MIGRATION_0049');
+    const runMigration = migration0049.up as unknown as (exec: typeof db) => Promise<void>;
+    const rollbackMigration = migration0049.down as unknown as (exec: typeof db) => Promise<void>;
+
+    let caught: unknown;
+    try {
+      await db.transaction().execute(async (trx) => {
+        await sql`
+          insert into user_patrimoine (user_id, fragments, updated_at)
+          values (${userId}, 2, now())
+        `.execute(trx);
+        await sql`
+          insert into user_patrimoine_grants (user_id, day, source)
+          values (${userId}, '2026-12-14', 'CHALLENGE')
+        `.execute(trx);
+
+        await runMigration(trx as unknown as typeof db);
+        await runMigration(trx as unknown as typeof db);
+
+        const suspended = await sql<{ value: boolean }>`
+          select value from game_config where key = 'GEO_CHALLENGES_ENABLED'
+        `.execute(trx);
+        expect(suspended.rows[0]?.value).toBe(false);
+
+        const preserved = await sql<{ source: string; day: string }>`
+          select source, day::text as day from user_patrimoine_grants where user_id = ${userId}
+        `.execute(trx);
+        expect(preserved.rows).toEqual([{ source: 'CHALLENGE', day: '2026-12-14' }]);
+
+        const fragments = await sql<{ fragments: number }>`
+          select fragments from user_patrimoine where user_id = ${userId}
+        `.execute(trx);
+        expect(fragments.rows[0]?.fragments).toBe(2);
+
+        await sql`
+          insert into user_patrimoine_grants (user_id, day, source)
+          values (${userId}, '2026-12-15', 'THEME')
+        `.execute(trx);
+
+        await sql`savepoint migration_0049_unknown`.execute(trx);
+        let unknownCode: string | undefined;
+        try {
+          await sql`
+            insert into user_patrimoine_grants (user_id, day, source)
+            values (${userId}, '2026-12-16', 'INCONNUE')
+          `.execute(trx);
+        } catch (error) {
+          unknownCode = (error as { code?: string }).code;
+        }
+        await sql`rollback to savepoint migration_0049_unknown`.execute(trx);
+        await sql`release savepoint migration_0049_unknown`.execute(trx);
+        expect(unknownCode).toBe('23514');
+
+        // `down` restaure l'ancien contrat en retirant les seules lignes THEME ;
+        // les fragments restent acquis et CHALLENGE survit.
+        await rollbackMigration(trx as unknown as typeof db);
+        const afterDown = await sql<{ source: string }>`
+          select source from user_patrimoine_grants where user_id = ${userId} order by source
+        `.execute(trx);
+        expect(afterDown.rows.map((row) => row.source)).toEqual(['CHALLENGE']);
+        const fragmentsAfterDown = await sql<{ fragments: number }>`
+          select fragments from user_patrimoine where user_id = ${userId}
+        `.execute(trx);
+        expect(fragmentsAfterDown.rows[0]?.fragments).toBe(2);
+        const resumed = await sql<{ value: boolean }>`
+          select value from game_config where key = 'GEO_CHALLENGES_ENABLED'
+        `.execute(trx);
+        expect(resumed.rows[0]?.value).toBe(true);
+
+        throw rollback;
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBe(rollback);
   });
 
   it('happy path tirage : 5 fragments, un monument actif inséré en BASE, puis 409', async () => {

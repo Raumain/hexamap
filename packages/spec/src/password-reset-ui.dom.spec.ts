@@ -1,7 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
+import { installDomAppMocks } from './helpers/dom-app-mocks';
+import { domAuthMock } from './helpers/dom-auth-mock';
 
 // Un rejet du client d’authentification (panne réseau qui lève au lieu de
 // renvoyer `{ error }`) ne doit ni laisser le bouton bloqué en attente, ni
@@ -12,20 +14,6 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
   configurable: true,
   value: true,
 });
-
-interface AuthMockResult {
-  error?: { status?: number; code?: string } | null;
-}
-
-type ResetPasswordImpl = (input: { newPassword: string; token: string }) => Promise<AuthMockResult>;
-
-type RequestPasswordResetImpl = (input: {
-  email: string;
-  redirectTo: string;
-}) => Promise<AuthMockResult>;
-
-let resetPasswordImpl: ResetPasswordImpl = async () => ({ error: null });
-let requestPasswordResetImpl: RequestPasswordResetImpl = async () => ({ error: null });
 
 interface PageModule {
   readonly Route: {
@@ -46,18 +34,7 @@ const roots: Root[] = [];
 const containers: HTMLElement[] = [];
 
 beforeAll(async () => {
-  mock.module('@tanstack/react-router', () => ({
-    createFileRoute: () => (options: { component: () => unknown }) => ({
-      options,
-      useSearch: () => ({ token: 'jeton-valide' }),
-    }),
-    Link: () => null,
-  }));
-  mock.module('../../../apps/web/src/lib/auth', () => ({
-    resetPassword: (input: { newPassword: string; token: string }) => resetPasswordImpl(input),
-    requestPasswordReset: (input: { email: string; redirectTo: string }) =>
-      requestPasswordResetImpl(input),
-  }));
+  await installDomAppMocks({ search: { token: 'jeton-valide' } });
 
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');
@@ -80,8 +57,8 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  resetPasswordImpl = async () => ({ error: null });
-  requestPasswordResetImpl = async () => ({ error: null });
+  domAuthMock.resetPasswordImpl = async () => ({ error: null });
+  domAuthMock.requestPasswordResetImpl = async () => ({ error: null });
   for (const root of roots.splice(0)) {
     await harness.act(() => root.unmount());
   }
@@ -118,8 +95,8 @@ async function flush(): Promise<void> {
 describe('Réinitialisation du mot de passe — rejet du client', () => {
   it('affiche l’erreur générique et réactive le bouton après un rejet réseau', async () => {
     let rejectRequest: ((reason?: unknown) => void) | null = null;
-    resetPasswordImpl = () =>
-      new Promise<AuthMockResult>((_, reject) => {
+    domAuthMock.resetPasswordImpl = () =>
+      new Promise<{ error?: { status?: number; code?: string } | null }>((_, reject) => {
         rejectRequest = reject;
       });
 
@@ -161,7 +138,7 @@ describe('Réinitialisation du mot de passe — rejet du client', () => {
   });
 
   it('affiche l’erreur générique sur la demande de lien après un rejet réseau', async () => {
-    requestPasswordResetImpl = async () => {
+    domAuthMock.requestPasswordResetImpl = async () => {
       throw new Error('panne réseau');
     };
 
