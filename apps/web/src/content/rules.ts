@@ -20,6 +20,7 @@ import {
   STREAK_MILESTONE_DAY,
   WISHLIST_DEFAULT_MAX,
 } from '@hexamap/shared';
+import { ATLAS_ROOM } from './atlas';
 
 /**
  * Le mode d'emploi des salles, en langage simple : la section « Règles des
@@ -196,7 +197,14 @@ export const RULES_HOME = {
 } as const;
 
 /** Les salles qui portent un panneau de règles « ? ». */
-export type RoomRuleKey = 'cercles' | 'patrimoine' | 'quetes' | 'souhaits' | 'atelier' | 'market';
+export type RoomRuleKey =
+  | 'cercles'
+  | 'patrimoine'
+  | 'quetes'
+  | 'souhaits'
+  | 'atelier'
+  | 'market'
+  | 'atlas';
 
 export interface RoomRuleContent {
   readonly points: readonly string[];
@@ -254,6 +262,17 @@ export const ROOM_RULES: Record<RoomRuleKey, RoomRuleContent> = {
       `Enchères : chaque mise est réservée sur votre solde et l’ancienne mise est rendue. Le vendeur ne peut pas miser.`,
       `Une enchère dure de ${AUCTION_DEFAULT_MIN_DURATION_HOURS} à ${AUCTION_DEFAULT_MAX_DURATION_HOURS} heures ; toute mise dans les ${ANTI_SNIPE_MINUTES} dernières minutes prolonge la fin de ${ANTI_SNIPE_MINUTES} minutes.`,
       `Le dernier exemplaire d’une carte est protégé : il faut en avoir au moins deux pour la mettre aux enchères. Le gagnant reçoit la carte et le vendeur les écus ; sans mise, l’enchère s’arrête.`,
+    ],
+  },
+  atlas: {
+    points: [
+      ATLAS_ROOM.legendFill,
+      ATLAS_ROOM.legendFillet,
+      ATLAS_ROOM.legendOpen,
+      ATLAS_ROOM.legendContour,
+      ATLAS_ROOM.legendSelection,
+      ATLAS_ROOM.legendGesture,
+      ATLAS_ROOM.overseasLegend,
     ],
   },
 };

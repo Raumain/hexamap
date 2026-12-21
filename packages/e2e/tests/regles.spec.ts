@@ -43,6 +43,7 @@ const ROOMS: ReadonlyArray<{ path: string; room: RoomRuleKey }> = [
   { path: '/souhaits', room: 'souhaits' },
   { path: '/atelier', room: 'atelier' },
   { path: '/market', room: 'market' },
+  { path: '/atlas', room: 'atlas' },
 ];
 
 test('accueil — la section « Règles des salles » explique chaque salle en langage simple', async ({

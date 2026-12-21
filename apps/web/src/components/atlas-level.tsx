@@ -21,8 +21,8 @@ import type {
 } from '../lib/atlas-view';
 import { FRANCE_VIEWBOX } from '../lib/france-outline';
 import { linkClass, retryButtonClass } from './atlas-classes';
+import { AtlasCompletionPanel } from './atlas-completion-panel';
 import { AtlasMap, OverseasInsets } from './atlas-map';
-import { ObjectivePanel } from './atlas-objective';
 import { DepartementTable, NationalTable, RegionTable } from './atlas-tables';
 
 interface AtlasLevelHeaderProps {
@@ -116,7 +116,7 @@ export function AtlasLoadedLevel({
   const { level } = view;
   return (
     <div className="space-y-6">
-      <ObjectivePanel summary={view.summary} onOpenDepartement={actions.onOpenDepartement} />
+      <AtlasCompletionPanel summary={view.summary} onOpenDepartement={actions.onOpenDepartement} />
 
       <p className="text-xs text-vellum/60">{ATLAS_ROOM.gestureHint}</p>
 

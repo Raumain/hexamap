@@ -1,29 +1,115 @@
 import type {
+  AtlasSummary,
   CompletionRewardClaimed,
   CompletionRewardEligible,
   CompletionRewardsView,
 } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { ATLAS_OBJECTIVE, coveragePercent, nextObjective } from '../content/atlas';
 import {
   COMPLETION_REWARDS,
   completionClaimedAtLabel,
   completionRewardLabel,
 } from '../content/completion';
+import { completeCount, type OpenDepartement } from '../lib/atlas-view';
 import {
   claimCompletionRewards,
   completionErrorMessage,
   completionRewardsQueryOptions,
   invalidateCompletionRewardsQueries,
 } from '../lib/completion';
+import { linkClass } from './atlas-classes';
 import { FormError } from './form-error';
 import { outlineButtonClass, primaryButtonClass } from './ui/button-classes';
 
 const focusRingClass =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cabinet';
 
-/** La section de L'Atlas qui réclame les récompenses de complétion. */
-export function CompletionRewardsSection() {
+/**
+ * La carte unique de L'Atlas : à gauche le prochain palier de complétion et les
+ * compteurs, à droite les récompenses de complétion à réclamer. Les deux blocs
+ * partagent une seule bordure et un seul padding pour gagner en hauteur, et
+ * gardent chacun leur région accessible (`aria-labelledby`) ainsi que leur `h3`.
+ */
+export function AtlasCompletionPanel({
+  summary,
+  onOpenDepartement,
+}: {
+  summary: AtlasSummary;
+  onOpenDepartement: (departement: OpenDepartement) => void;
+}) {
+  return (
+    <section
+      aria-labelledby="atlas-objectif-titre"
+      className="rounded-sheet border border-brass/40 bg-cabinet-raised p-4 md:p-5"
+    >
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-0">
+        <AtlasObjectiveBlock summary={summary} onOpenDepartement={onOpenDepartement} />
+        <CompletionRewardsBlock />
+      </div>
+    </section>
+  );
+}
+
+function AtlasObjectiveBlock({
+  summary,
+  onOpenDepartement,
+}: {
+  summary: AtlasSummary;
+  onOpenDepartement: (departement: OpenDepartement) => void;
+}) {
+  const target = nextObjective(summary.departements);
+  return (
+    <div className="min-w-0 md:pr-5">
+      <h3 id="atlas-objectif-titre" className="font-display text-xl font-semibold text-vellum">
+        {target?.started === false ? ATLAS_OBJECTIVE.startTitle : ATLAS_OBJECTIVE.title}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-vellum/70">
+        {target === null
+          ? ATLAS_OBJECTIVE.complete
+          : target.started
+            ? ATLAS_OBJECTIVE.nextTier(
+                target.nextTier,
+                target.departement.nom,
+                target.departement.communesOwned,
+                target.departement.communesTotal,
+              )
+            : ATLAS_OBJECTIVE.start(target.departement.nom, target.departement.communesTotal)}
+      </p>
+      {target === null ? null : (
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
+          <span className="tabular-nums">
+            {coveragePercent(target.departement.communesOwned, target.departement.communesTotal)}
+          </span>
+          <span>{ATLAS_OBJECTIVE.reachedTier(target.reachedTier)}</span>
+          <button
+            type="button"
+            onClick={() => onOpenDepartement(target.departement)}
+            className={linkClass}
+          >
+            {ATLAS_OBJECTIVE.openMissing}
+          </button>
+          <Link to="/releve" className={linkClass}>
+            {ATLAS_OBJECTIVE.releveLink}
+          </Link>
+        </p>
+      )}
+      <ul className="mt-3 space-y-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
+        <li>
+          {ATLAS_OBJECTIVE.departements(
+            completeCount(summary.departements),
+            summary.departements.length,
+          )}
+        </li>
+        <li>{ATLAS_OBJECTIVE.regions(completeCount(summary.regions), summary.regions.length)}</li>
+      </ul>
+    </div>
+  );
+}
+
+function CompletionRewardsBlock() {
   const queryClient = useQueryClient();
   const rewardsQuery = useQuery(completionRewardsQueryOptions());
   const [success, setSuccess] = useState<string | null>(null);
@@ -49,18 +135,16 @@ export function CompletionRewardsSection() {
   return (
     <section
       aria-labelledby="completion-rewards-title"
-      className="mt-10 space-y-4 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-6"
+      className="min-w-0 space-y-3 border-t border-veil pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-5"
     >
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <h3
           id="completion-rewards-title"
-          className="font-display text-2xl font-semibold text-vellum"
+          className="font-display text-xl font-semibold text-vellum"
         >
           {COMPLETION_REWARDS.title}
         </h3>
-        <p className="max-w-2xl text-sm leading-relaxed text-vellum/70">
-          {COMPLETION_REWARDS.description}
-        </p>
+        <p className="text-sm leading-relaxed text-vellum/70">{COMPLETION_REWARDS.description}</p>
       </div>
 
       <p
@@ -138,7 +222,7 @@ function CompletionRewardsBody({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {view.eligible.length === 0 ? (
         <p className="break-words text-sm leading-relaxed text-vellum/70">
           {COMPLETION_REWARDS.empty}

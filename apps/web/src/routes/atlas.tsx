@@ -8,7 +8,7 @@ import {
   AtlasSummaryLoading,
 } from '../components/atlas-level';
 import { AtlasShareButton } from '../components/atlas-share';
-import { CompletionRewardsSection } from '../components/completion-rewards-section';
+import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { ATLAS_ROOM } from '../content/atlas';
 import {
@@ -78,32 +78,16 @@ function AtlasPage() {
 
   return (
     <section>
-      <header>
-        <p className="salon-eyebrow">{ATLAS_ROOM.eyebrow}</p>
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-vellum md:text-5xl">
-            {ATLAS_ROOM.title}
-          </h1>
-          <AtlasShareButton />
-        </div>
-        <div className="brass-rule mt-5 w-24" />
-        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-vellum/70">
-          {ATLAS_ROOM.subtitle}
-        </p>
-        <ul className="mt-4 space-y-1 text-xs text-vellum/60">
-          <li>{ATLAS_ROOM.legendFill}</li>
-          <li>{ATLAS_ROOM.legendFillet}</li>
-          <li>{ATLAS_ROOM.legendOpen}</li>
-          <li>{ATLAS_ROOM.legendContour}</li>
-          <li>{ATLAS_ROOM.legendSelection}</li>
-          <li>{ATLAS_ROOM.legendGesture}</li>
-          <li>{ATLAS_ROOM.overseasLegend}</li>
-        </ul>
-      </header>
+      <RoomHeader
+        room="atlas"
+        eyebrow={ATLAS_ROOM.eyebrow}
+        title={ATLAS_ROOM.title}
+        subtitle={ATLAS_ROOM.subtitle}
+        subtitleClassName="max-w-2xl text-[15px] leading-relaxed text-vellum/70"
+        actions={<AtlasShareButton />}
+      />
 
       <AtlasBoard />
-
-      <CompletionRewardsSection />
     </section>
   );
 }
