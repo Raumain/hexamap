@@ -1,4 +1,3 @@
-import { requiresTableauWarning } from '@hexamap/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -11,7 +10,6 @@ import {
 } from '../../lib/collection';
 import {
   cancelListing,
-  createListing,
   type MarketListing,
   marketErrorMessage,
   marketListingsQueryKey,
@@ -24,12 +22,9 @@ import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { Card } from '../ui/Card';
 import { CardLink, cardLinkLabel } from '../ui/card-link';
 import { RarityBadge } from '../ui/rarity-badge';
-import {
-  TableauWarningDialog,
-  TableauWarningNote,
-  tableauWarningCards,
-} from '../ui/tableau-warning-dialog';
+import { TableauWarningDialog, TableauWarningNote } from '../ui/tableau-warning-dialog';
 import { marketFieldClass } from './market-form-classes';
+import { sellWarningDialogProps, useSellListingForm } from './sell-listing-form';
 
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const dateFormatter = new Intl.DateTimeFormat('fr-FR');
@@ -126,13 +121,12 @@ interface SellFormBodyProps {
   price: string;
   priceError: string | null;
   formValid: boolean;
-  parsedPrice: number;
   chosenInTableau: boolean;
   isPending: boolean;
   error: unknown;
   onCardChange: (cardId: string) => void;
   onPriceChange: (price: string) => void;
-  onSubmit: (price: number) => void;
+  onSubmit: () => void;
 }
 
 function SellFormBody({
@@ -141,7 +135,6 @@ function SellFormBody({
   price,
   priceError,
   formValid,
-  parsedPrice,
   chosenInTableau,
   isPending,
   error,
@@ -170,7 +163,7 @@ function SellFormBody({
           type="button"
           disabled={!formValid || isPending}
           aria-busy={isPending || undefined}
-          onClick={() => onSubmit(parsedPrice)}
+          onClick={() => onSubmit()}
           className={primaryButtonClass}
         >
           {MARKET_MINE.sellSubmit}
@@ -181,11 +174,8 @@ function SellFormBody({
 }
 
 export function SellForm() {
-  const queryClient = useQueryClient();
   const collectionQuery = useQuery(collectionQueryOptions);
   const [cardId, setCardId] = useState('');
-  const [price, setPrice] = useState('');
-  const [warningOpen, setWarningOpen] = useState(false);
 
   // Les cartes verrouillées sont déjà en vente : le tiroir ne les propose pas.
   const collectionItems = collectionQuery.data?.items;
@@ -200,44 +190,10 @@ export function SellForm() {
     [unlocked, cardId],
   );
 
-  const parsedPrice = price === '' ? Number.NaN : Number.parseInt(price, 10);
-  const priceValid = Number.isInteger(parsedPrice) && parsedPrice >= 1 && parsedPrice <= 1_000_000;
-  const priceError = price !== '' && !priceValid ? MARKET_MINE.priceInvalid : null;
-  const formValid = chosenCard !== null && priceValid;
-
-  const createMutation = useMutation({
-    mutationFn: createListing,
-    onSuccess: () => {
-      setWarningOpen(false);
-      setCardId('');
-      setPrice('');
-      void queryClient.invalidateQueries({ queryKey: myListingsQueryKey });
-      void queryClient.invalidateQueries({ queryKey: marketListingsQueryKey });
-      void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
-      void queryClient.invalidateQueries({ queryKey: collectionStatsQueryKey });
-    },
+  const sell = useSellListingForm({
+    selected: chosenCard,
+    onListed: () => setCardId(''),
   });
-
-  function submitListing(montant: number): void {
-    if (!chosenCard) return;
-    if (requiresTableauWarning([chosenCard])) {
-      createMutation.reset();
-      setWarningOpen(true);
-      return;
-    }
-    createMutation.mutate({ userCardId: chosenCard.id, price: montant });
-  }
-
-  function confirmListing(): void {
-    if (!chosenCard) return;
-    createMutation.mutate({ userCardId: chosenCard.id, price: parsedPrice });
-  }
-
-  function onWarningOpenChange(nextOpen: boolean): void {
-    if (nextOpen || createMutation.isPending) return;
-    setWarningOpen(false);
-    createMutation.reset();
-  }
 
   if (collectionQuery.isPending) {
     return <SellFormLoading />;
@@ -256,37 +212,30 @@ export function SellForm() {
     return <SellFormEmptyState />;
   }
 
-  const warningCards = chosenCard ? tableauWarningCards([chosenCard]) : [];
-
   return (
     <>
       <SellFormBody
         unlocked={unlocked}
         cardId={cardId}
-        price={price}
-        priceError={priceError}
-        formValid={formValid}
-        parsedPrice={parsedPrice}
+        price={sell.price}
+        priceError={sell.priceError}
+        formValid={sell.formValid}
         chosenInTableau={chosenCard?.usedInTableaux === true}
-        isPending={createMutation.isPending}
-        error={createMutation.error}
+        isPending={sell.isPending}
+        error={sell.error}
         onCardChange={setCardId}
-        onPriceChange={setPrice}
-        onSubmit={submitListing}
+        onPriceChange={sell.onPriceChange}
+        onSubmit={sell.submit}
       />
       <TableauWarningDialog
-        open={warningOpen}
-        title={MARKET_MINE.tableauWarningTitle}
-        description={MARKET_MINE.tableauWarningDescription}
-        cards={warningCards}
-        cardsLabel={MARKET_MINE.tableauWarningCardsLabel}
-        confirmLabel={MARKET_MINE.tableauWarningConfirm}
-        pendingLabel={MARKET_MINE.tableauWarningPending}
-        cancelLabel={MARKET_MINE.tableauWarningCancel}
-        pending={createMutation.isPending}
-        error={createMutation.error ? marketErrorMessage(createMutation.error) : null}
-        onConfirm={confirmListing}
-        onOpenChange={onWarningOpenChange}
+        {...sellWarningDialogProps(sell, {
+          title: MARKET_MINE.tableauWarningTitle,
+          description: MARKET_MINE.tableauWarningDescription,
+          cardsLabel: MARKET_MINE.tableauWarningCardsLabel,
+          confirmLabel: MARKET_MINE.tableauWarningConfirm,
+          pendingLabel: MARKET_MINE.tableauWarningPending,
+          cancelLabel: MARKET_MINE.tableauWarningCancel,
+        })}
       />
     </>
   );

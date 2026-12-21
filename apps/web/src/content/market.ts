@@ -1,3 +1,4 @@
+import { SELL_PRICE_INVALID_MESSAGE } from '../lib/sell-listing';
 import { SESSION } from './session';
 
 const priceFormatter = new Intl.NumberFormat('fr-FR');
@@ -78,7 +79,7 @@ export const MARKET_MINE = {
   seeCollection: 'Voir ma collection',
   listingsTitle: 'Mes annonces',
   scoreLabel: 'Score',
-  priceInvalid: 'Entrez un prix entier entre 1 et 1 000 000.',
+  priceInvalid: SELL_PRICE_INVALID_MESSAGE,
   tableauWarningTitle: 'Carte utilisée dans un tableau',
   tableauWarningDescription:
     "Cette carte est utilisée dans un tableau. Elle y reste tant que la vente n'est pas conclue ; si elle aboutit, elle sera retirée du tableau et son score recalculé.",
@@ -180,11 +181,11 @@ export const AUCTIONS_MINE = {
   balanceLabel: 'Solde',
   eligibleLegend: 'Cartes éligibles aux enchères',
   eligibleHint:
-    'Seules les cartes non verrouillées dont vous possédez au moins deux exemplaires de la même référence sont proposées.',
+    'Seules les cartes non verrouillées, hors tableau et libres de tout autre engagement, dont vous possédez au moins deux exemplaires de la même référence, sont proposées.',
   eligibleSelectionNone: 'Aucune carte choisie pour l’enchère.',
   eligibleSelectionChosen: 'Carte choisie pour l’enchère',
   eligibleEmpty:
-    'Aucune carte éligible : il faut deux exemplaires de la même référence, non verrouillés.',
+    'Aucune carte éligible : il faut deux exemplaires de la même référence, non verrouillés, hors tableau et non engagés ailleurs.',
   eligibleCountLabel: (count: number) =>
     count === 1 ? '1 carte éligible' : `${count} cartes éligibles`,
   startPriceLabel: 'Mise de départ',
@@ -197,8 +198,6 @@ export const AUCTIONS_MINE = {
   durationInvalid: 'Entrez une durée entière entre 1 et 48 heures.',
   createSubmit: 'Créer l’enchère',
   creating: 'Création…',
-  tableauWarningConfirm: 'Mettre aux enchères',
-  tableauWarningPending: 'Mise aux enchères…',
   scoreLabel: 'Score',
   endLabel: 'Fin',
   currentPriceLabel: 'Prix courant',

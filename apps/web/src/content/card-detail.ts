@@ -1,4 +1,5 @@
 import { chroniqueCredit, type Rarity, wikidataCredit } from '@hexamap/shared';
+import { SELL_PRICE_INVALID_MESSAGE } from '../lib/sell-listing';
 import { editionLabel } from './rarete';
 import { SESSION } from './session';
 
@@ -57,7 +58,7 @@ export const CARD_DETAIL = {
   marketTitle: "Mise à l'offre",
   marketPriceLabel: 'Prix',
   marketPricePlaceholder: 'Prix en écus…',
-  marketPriceInvalid: 'Entrez un prix entier entre 1 et 1 000 000.',
+  marketPriceInvalid: SELL_PRICE_INVALID_MESSAGE,
   marketSubmit: "Mettre à l'offre",
   marketPending: 'Mise à l’offre…',
   marketSuccess: 'Votre planche est à l’offre.',
@@ -77,6 +78,15 @@ export const CARD_DETAIL = {
   auctionExemplaireStatus: 'Mise aux enchères',
   auctionLastCopy:
     'Vous ne pouvez pas mettre aux enchères votre dernier exemplaire de cette carte : il faut en posséder au moins deux.',
+  auctionTableauUnavailable:
+    'Cette carte est utilisée dans un tableau : retirez-la du tableau avant de la mettre aux enchères.',
+  auctionUnavailable:
+    'Aucun exemplaire ne peut être mis aux enchères : une carte verrouillée ou déjà engagée dans une vente, un troc ou une enchère est exclue.',
+  auctionCollectionLoading: 'Chargement de vos exemplaires…',
+  auctionCollectionError:
+    'Impossible de vérifier vos exemplaires : la mise aux enchères est momentanément indisponible.',
+  auctionIneligible:
+    'Aucun exemplaire de cette carte ne peut être mis aux enchères : une rareté et un score sont nécessaires.',
   auctionSuccess: 'Votre carte est aux enchères.',
   lockedTitle: 'Planche verrouillée',
   lockedHint: 'Cette planche est engagée dans une vente ou une enchère en cours.',

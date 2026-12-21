@@ -144,7 +144,7 @@ function nextTabFor(key: string, current: MarketTab): MarketTab | null {
   }
 }
 
-function MarketBody({ userId }: { userId: string }) {
+export function MarketBody({ userId }: { userId: string }) {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const tab: MarketTab = search.tab ?? 'listings';

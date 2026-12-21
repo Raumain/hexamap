@@ -1,8 +1,8 @@
-import { requiresTableauWarning } from '@hexamap/shared';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { AUCTIONS_MINE, MARKET_MINE } from '../../content/market';
 import { categoryLabelOf } from '../../content/tickets';
+import { isAuctionEligibleCard } from '../../lib/auction-eligibility';
 import {
   auctionErrorMessage,
   type CreateAuctionInput,
@@ -15,11 +15,6 @@ import {
 } from '../../lib/collection';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { RarityBadge } from '../ui/rarity-badge';
-import {
-  TableauWarningDialog,
-  TableauWarningNote,
-  tableauWarningCards,
-} from '../ui/tableau-warning-dialog';
 import { marketFieldClass } from './market-form-classes';
 
 function auctionRefKey(card: { category: string; refCode: string }): string {
@@ -174,7 +169,6 @@ function readAuctionDraft(
 interface AuctionCreationCard {
   id: string;
   nom: string;
-  usedInTableaux?: boolean;
 }
 
 function draftPayload(
@@ -214,131 +208,82 @@ export function AuctionCreationForm({
   const [startPrice, setStartPrice] = useState('');
   const [minIncrement, setMinIncrement] = useState('');
   const [durationHours, setDurationHours] = useState('');
-  const [warningOpen, setWarningOpen] = useState(false);
   const createMutation = useCreateAuctionMutation();
 
   const draft = readAuctionDraft(startPrice, minIncrement, durationHours);
   const payload = draftPayload(selected, draft);
 
   function handleCreated(): void {
-    setWarningOpen(false);
     setStartPrice('');
     setMinIncrement('');
     setDurationHours('');
     onCreated();
   }
 
-  function send(payloadToSend: CreateAuctionInput): void {
-    createMutation.mutate(payloadToSend, { onSuccess: handleCreated });
-  }
-
   function submitAuction(): void {
-    if (payload === null || selected === null) return;
-    if (requiresTableauWarning([selected])) {
-      createMutation.reset();
-      setWarningOpen(true);
-      return;
-    }
-    send(payload);
-  }
-
-  function confirmAuction(): void {
     if (payload === null) return;
-    send(payload);
+    createMutation.mutate(payload, { onSuccess: handleCreated });
   }
-
-  function onWarningOpenChange(nextOpen: boolean): void {
-    if (nextOpen || createMutation.isPending) return;
-    setWarningOpen(false);
-    createMutation.reset();
-  }
-
-  const warningCards =
-    selected === null
-      ? []
-      : tableauWarningCards([
-          {
-            id: selected.id,
-            nom: selected.nom || selected.id,
-            usedInTableaux: selected.usedInTableaux,
-          },
-        ]);
 
   return (
-    <>
-      <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
-        <h2 className="font-display text-2xl font-semibold text-vellum">{title}</h2>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            submitAuction();
-          }}
-          noValidate
-          className="space-y-4"
-        >
-          {selector}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <AuctionNumberField
-              id="auction-start-price"
-              label={AUCTIONS_MINE.startPriceLabel}
-              placeholder={AUCTIONS_MINE.startPricePlaceholder}
-              value={startPrice}
-              min={1}
-              max={1_000_000}
-              error={draft.startError}
-              onChange={setStartPrice}
-            />
-            <AuctionNumberField
-              id="auction-min-increment"
-              label={AUCTIONS_MINE.minIncrementLabel}
-              placeholder={AUCTIONS_MINE.minIncrementPlaceholder}
-              value={minIncrement}
-              min={1}
-              max={1_000_000}
-              error={draft.minError}
-              onChange={setMinIncrement}
-            />
-            <AuctionNumberField
-              id="auction-duration-hours"
-              label={AUCTIONS_MINE.durationLabel}
-              placeholder={AUCTIONS_MINE.durationPlaceholder}
-              value={durationHours}
-              min={1}
-              max={48}
-              error={draft.durationError}
-              onChange={setDurationHours}
-            />
+    <section className="space-y-5 rounded-sheet border border-veil bg-cabinet-raised p-5 md:p-7">
+      <h2 className="font-display text-2xl font-semibold text-vellum">{title}</h2>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitAuction();
+        }}
+        noValidate
+        className="space-y-4"
+      >
+        {selector}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <AuctionNumberField
+            id="auction-start-price"
+            label={AUCTIONS_MINE.startPriceLabel}
+            placeholder={AUCTIONS_MINE.startPricePlaceholder}
+            value={startPrice}
+            min={1}
+            max={1_000_000}
+            error={draft.startError}
+            onChange={setStartPrice}
+          />
+          <AuctionNumberField
+            id="auction-min-increment"
+            label={AUCTIONS_MINE.minIncrementLabel}
+            placeholder={AUCTIONS_MINE.minIncrementPlaceholder}
+            value={minIncrement}
+            min={1}
+            max={1_000_000}
+            error={draft.minError}
+            onChange={setMinIncrement}
+          />
+          <AuctionNumberField
+            id="auction-duration-hours"
+            label={AUCTIONS_MINE.durationLabel}
+            placeholder={AUCTIONS_MINE.durationPlaceholder}
+            value={durationHours}
+            min={1}
+            max={48}
+            error={draft.durationError}
+            onChange={setDurationHours}
+          />
+        </div>
+        {createMutation.error ? (
+          <div role="alert" className="text-sm text-danger">
+            {auctionErrorMessage(createMutation.error)}
           </div>
-          {createMutation.error ? (
-            <div role="alert" className="text-sm text-danger">
-              {auctionErrorMessage(createMutation.error)}
-            </div>
-          ) : null}
-          <button
-            type="submit"
-            disabled={payload === null || createMutation.isPending}
-            aria-busy={createMutation.isPending || undefined}
-            className={primaryButtonClass}
-          >
-            {createMutation.isPending ? AUCTIONS_MINE.creating : AUCTIONS_MINE.createSubmit}
-          </button>
-        </form>
-      </section>
-      <TableauWarningDialog
-        open={warningOpen}
-        title={MARKET_MINE.tableauWarningTitle}
-        description={MARKET_MINE.tableauWarningDescription}
-        cards={warningCards}
-        cardsLabel={MARKET_MINE.tableauWarningCardsLabel}
-        confirmLabel={AUCTIONS_MINE.tableauWarningConfirm}
-        pendingLabel={AUCTIONS_MINE.tableauWarningPending}
-        cancelLabel={MARKET_MINE.tableauWarningCancel}
-        pending={createMutation.isPending}
-        error={createMutation.error ? auctionErrorMessage(createMutation.error) : null}
-        onConfirm={confirmAuction}
-        onOpenChange={onWarningOpenChange}
-      />
-    </>
+        ) : null}
+        <button
+          type="submit"
+          disabled={payload === null || createMutation.isPending}
+          aria-busy={createMutation.isPending || undefined}
+          className={primaryButtonClass}
+        >
+          {createMutation.isPending ? AUCTIONS_MINE.creating : AUCTIONS_MINE.createSubmit}
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -359,7 +304,7 @@ export function CreateAuctionForm() {
     const seen = new Set<string>();
     const list: CollectionCard[] = [];
     for (const card of items ?? []) {
-      if (card.locked) continue;
+      if (!isAuctionEligibleCard(card)) continue;
       const key = auctionRefKey(card);
       if ((refCounts.get(key) ?? 0) < 2 || seen.has(key)) continue;
       seen.add(key);
@@ -410,15 +355,7 @@ export function CreateAuctionForm() {
       title={AUCTIONS_MINE.createTitle}
       selected={chosen}
       onCreated={() => setCardId('')}
-      selector={
-        <>
-          <EligibleCardPicker eligible={eligible} cardId={cardId} onSelect={setCardId} />
-          <TableauWarningNote
-            show={chosen?.usedInTableaux === true}
-            message={MARKET_MINE.tableauWarningInline}
-          />
-        </>
-      }
+      selector={<EligibleCardPicker eligible={eligible} cardId={cardId} onSelect={setCardId} />}
     />
   );
 }
