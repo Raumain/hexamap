@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { PSEUDO_MAX_LENGTH, pseudoErrorMessage } from '@hexamap/shared';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
+import { domAuthMock, domAuthModule } from './helpers/dom-auth-mock';
 
 // Le formulaire d'inscription valide le pseudo avec les règles partagées et
 // affiche le refus réel du serveur, sans attendre un aller-retour pour les cas
@@ -13,27 +14,6 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
   configurable: true,
   value: true,
 });
-
-interface AuthMockResult {
-  error?: {
-    status?: number;
-    statusText?: string;
-    code?: string;
-    message?: string;
-  } | null;
-}
-
-interface SignUpInput {
-  email: string;
-  password: string;
-  name: string;
-  pseudo: string;
-}
-
-type SignUpImpl = (input: SignUpInput) => Promise<AuthMockResult>;
-
-let signUpImpl: SignUpImpl = async () => ({ error: null });
-let signUpCalls: SignUpInput[] = [];
 
 interface PageModule {
   readonly Route: {
@@ -56,6 +36,7 @@ beforeAll(async () => {
   mock.module('@tanstack/react-router', () => ({
     createFileRoute: () => (options: { component: () => unknown }) => ({
       options,
+      useSearch: () => ({}),
     }),
     Link: () => null,
     Navigate: () => null,
@@ -64,14 +45,7 @@ beforeAll(async () => {
   mock.module('@tanstack/react-query', () => ({
     useQueryClient: () => ({}),
   }));
-  mock.module('../../../apps/web/src/lib/auth', () => ({
-    signUp: {
-      email: (input: SignUpInput) => {
-        signUpCalls.push(input);
-        return signUpImpl(input);
-      },
-    },
-  }));
+  mock.module('../../../apps/web/src/lib/auth', () => domAuthModule);
   mock.module('../../../apps/web/src/lib/session', () => ({
     useSession: () => ({ data: null }),
     useInvalidateSession: () => () => undefined,
@@ -108,8 +82,8 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
-  signUpImpl = async () => ({ error: null });
-  signUpCalls = [];
+  domAuthMock.signUpImpl = async () => ({ error: null });
+  domAuthMock.signUpCalls = [];
   for (const root of roots.splice(0)) {
     await harness.act(() => root.unmount());
   }
@@ -187,7 +161,7 @@ describe('Inscription — validation du pseudo', () => {
 
     expect(container.textContent).toContain(pseudoErrorMessage('INVALID_CHARACTERS'));
     expect(container.textContent).toContain('sans espace');
-    expect(signUpCalls).toHaveLength(0);
+    expect(domAuthMock.signUpCalls).toHaveLength(0);
     expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
       true,
     );
@@ -210,11 +184,11 @@ describe('Inscription — validation du pseudo', () => {
     });
 
     expect(container.textContent).toContain(pseudoErrorMessage('TOO_LONG'));
-    expect(signUpCalls).toHaveLength(0);
+    expect(domAuthMock.signUpCalls).toHaveLength(0);
   });
 
   it('affiche le message serveur réel pour un refus BAD_REQUEST', async () => {
-    signUpImpl = async () => ({
+    domAuthMock.signUpImpl = async () => ({
       error: {
         status: 400,
         statusText: 'BAD_REQUEST',
@@ -225,7 +199,7 @@ describe('Inscription — validation du pseudo', () => {
     await fillValidForm(container);
     await submitForm(container);
 
-    expect(signUpCalls).toHaveLength(1);
+    expect(domAuthMock.signUpCalls).toHaveLength(1);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       'Ce pseudo est déjà pris.',
     );
@@ -234,7 +208,7 @@ describe('Inscription — validation du pseudo', () => {
 
   it('affiche le message serveur réel pour un code PSEUDO_INVALID', async () => {
     const serverMessage = pseudoErrorMessage('INVALID_CHARACTERS');
-    signUpImpl = async () => ({
+    domAuthMock.signUpImpl = async () => ({
       error: {
         status: 422,
         code: 'PSEUDO_INVALID',
@@ -250,7 +224,7 @@ describe('Inscription — validation du pseudo', () => {
   });
 
   it('garde le message dédié quand l’adresse est déjà utilisée', async () => {
-    signUpImpl = async () => ({
+    domAuthMock.signUpImpl = async () => ({
       error: {
         status: 422,
         code: 'USER_ALREADY_EXISTS',
