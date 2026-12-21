@@ -5,6 +5,7 @@ import {
   type RoomRuleKey,
   RULES_HOME,
 } from '../../../apps/web/src/content/rules';
+import { CIRCLES_ENABLED } from '../../shared/src/circles';
 
 // Les règles des salles : section `#regles` de la vitrine `/`, repère « Les règles
 // du jeu » du rail et de la feuille mobile, et panneaux « ? » ouverts depuis
@@ -36,7 +37,7 @@ async function expectNoOverflow(page: Page, room: string): Promise<void> {
 }
 
 const ROOMS: ReadonlyArray<{ path: string; room: RoomRuleKey }> = [
-  { path: '/cercles', room: 'cercles' },
+  ...(CIRCLES_ENABLED ? [{ path: '/cercles', room: 'cercles' as const }] : []),
   { path: '/patrimoine', room: 'patrimoine' },
   { path: '/quetes', room: 'quetes' },
   { path: '/souhaits', room: 'souhaits' },
@@ -65,15 +66,19 @@ test('accueil — la section « Règles des salles » explique chaque salle en l
   // Les règles sont compréhensibles par un joueur débutant : les notions clés
   // sont dites simplement, sans jargon technique ni édition 2026.
   const text = (await section.textContent()) ?? '';
-  for (const phrase of [
+  const phrases = [
     'ex æquo',
     'cartes différentes',
     '5 fragments',
     'Souhaitée',
     'charge bonus',
-    'Épiques, Légendaires et Mythiques',
-  ]) {
+    ...(CIRCLES_ENABLED ? ['Épiques, Légendaires et Mythiques'] : []),
+  ];
+  for (const phrase of phrases) {
     expect(text, `Les règles de l’accueil doivent expliquer « ${phrase} »`).toContain(phrase);
+  }
+  if (!CIRCLES_ENABLED) {
+    await expect(section.getByRole('heading', { level: 3, name: 'Les Cercles' })).toHaveCount(0);
   }
   for (const pattern of FORBIDDEN_JARGON) {
     expect(text, `Jargon technique interdit dans les règles : ${pattern}`).not.toMatch(pattern);
