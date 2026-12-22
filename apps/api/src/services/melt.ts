@@ -16,7 +16,7 @@ import { db } from '../db';
 import { requireRarity } from '../lib/card-fields';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { creditBonusCharges } from './charges';
 import { readDuplicateMeltConfig } from './config';
 import type { Executor } from './draw';

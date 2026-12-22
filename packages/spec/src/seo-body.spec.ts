@@ -10,7 +10,7 @@ import {
   resolvePlayerSeoPage,
   resolveSeoBody,
   setGeoSeoSource,
-} from '@hexamap/api/lib/seo-body';
+} from '@hexamap/api/lib/seo-body-loader';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CARD_RARITIES,

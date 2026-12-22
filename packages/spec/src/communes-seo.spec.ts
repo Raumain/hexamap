@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
-import { resetSeoBodyCache } from '@hexamap/api/lib/seo-body';
+import { resetSeoBodyCache } from '@hexamap/api/lib/seo-body-loader';
 import { loadCommunePage } from '@hexamap/api/services/geo';
 import { createDb, runMigrations } from '@hexamap/db';
 import { isCommunePage } from '@hexamap/shared';

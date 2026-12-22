@@ -8,7 +8,7 @@ import { env } from './env';
 import { accountDeletionEnabled } from './lib/account-switch';
 import { mailTransportConfigured, sendPasswordResetMail, sendVerificationMail } from './lib/mailer';
 import { devOriginPatterns, trustedOriginsForEnv } from './lib/origins';
-import { invalidatePlayerSeoCache } from './lib/seo-body';
+import { invalidatePlayerSeoCache } from './lib/seo-body-loader';
 import { recordSessionActivity } from './services/secrets';
 
 // Accès dev depuis le LAN : les motifs sont partagés avec le middleware CORS

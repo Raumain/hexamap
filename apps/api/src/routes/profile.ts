@@ -1,7 +1,7 @@
 import { SECRET_KEYS } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadProfileSettings, saveProfileSettings, setProfileTitle } from '../services/profile';
