@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, test } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 import {
   CIRCLE_WEEKLY_TARGET,
@@ -6,13 +6,15 @@ import {
   CIRCLES_ENABLED,
 } from '../../shared/src/circles';
 import { readSecondAccountFixture, secondStorageStatePath } from '../fixtures/second-account';
+import { expect, test } from '../fixtures/test';
 
 // Les Cercles de cartographes — création, adhésion, progression et réclamation.
 //
-// Le compte principal est neuf à chaque exécution ; le second compte est stable.
-// Un cercle laissé par une exécution précédente serait donc encore porté par le
-// second compte : la fixture nettoie ses cercles et ses appartenances avant le
-// parcours, puis les cartes semées et le cercle créé à la fin.
+// Le compte principal du worker est neuf à chaque exécution ; le second compte
+// du worker est stable. Un cercle laissé par une exécution précédente serait
+// donc encore porté par ce second compte : la fixture nettoie ses cercles et
+// ses appartenances avant le parcours, puis les cartes semées et le cercle créé
+// à la fin.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -162,7 +164,7 @@ test('cercles — créer, rejoindre à deux, réclamer la récompense et lire le
     // Le second compte rejoint avec le code saisi en minuscules.
     otherContext = await browser.newContext({
       baseURL: BASE_URL,
-      storageState: secondStorageStatePath,
+      storageState: secondStorageStatePath(),
       ignoreHTTPSErrors: true,
       locale: 'fr-FR',
       timezoneId: 'Europe/Paris',

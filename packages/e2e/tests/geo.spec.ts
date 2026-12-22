@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { createDb } from '../../db/src/index';
+import { expect, test } from '../fixtures/test';
 
 // Les pages géographiques se prouvent dans un navigateur : un lien qui mène
 // quelque part, un classement dans l'ordre du serveur, et une page qui tient à

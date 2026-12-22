@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   ROOM_RULES,
   ROOM_RULES_UI,
@@ -6,28 +6,13 @@ import {
   RULES_HOME,
 } from '../../../apps/web/src/content/rules';
 import { CIRCLES_ENABLED } from '../../shared/src/circles';
+import { expect, test } from '../fixtures/test';
 
 // Les règles des salles : section `#regles` de la vitrine `/`, repère « Les règles
 // du jeu » du rail et de la feuille mobile, et panneaux « ? » ouverts depuis
 // l'en-tête de chaque salle. Les sélecteurs restent orientés utilisateur.
 
 const MOBILE = { width: 390, height: 844 } as const;
-
-const FORBIDDEN_JARGON = [
-  /\bserveur\b/i,
-  /\bapi\b/i,
-  /\bcss\b/i,
-  /\bseed\b/i,
-  /\bcache\b/i,
-  /\bp1\b/i,
-  /\bhmac\b/i,
-  /\breférentiel\b/i,
-  /\bbase de données\b/i,
-  /\bmigration\b/i,
-  /\btechnique\b/i,
-  /\bsystème\b/i,
-  /\bédition 2026\b/i,
-] as const;
 
 async function expectNoOverflow(page: Page, room: string): Promise<void> {
   const overflow = await page.evaluate(
@@ -46,7 +31,7 @@ const ROOMS: ReadonlyArray<{ path: string; room: RoomRuleKey }> = [
   { path: '/atlas', room: 'atlas' },
 ];
 
-test('accueil — la section « Règles des salles » explique chaque salle en langage simple', async ({
+test('accueil — la section « Règles des salles » rend chaque salle avec son lien', async ({
   page,
 }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -56,33 +41,14 @@ test('accueil — la section « Règles des salles » explique chaque salle en l
   await expect(section.getByRole('heading', { level: 2, name: RULES_HOME.title })).toBeVisible();
   await expect(section).toHaveAttribute('aria-labelledby', 'regles-title');
 
+  // Chaque salle est présentée avec son lien : le contenu rédactionnel des
+  // règles est couvert par la spec rapide `regles-contenu.spec.ts`.
   for (const card of RULES_HOME.cards) {
     await expect(section.getByRole('heading', { level: 3, name: card.title })).toBeVisible();
     await expect(section.getByRole('link', { name: card.linkLabel })).toHaveAttribute(
       'href',
       card.to,
     );
-  }
-
-  // Les règles sont compréhensibles par un joueur débutant : les notions clés
-  // sont dites simplement, sans jargon technique ni édition 2026.
-  const text = (await section.textContent()) ?? '';
-  const phrases = [
-    'ex æquo',
-    'cartes différentes',
-    '5 fragments',
-    'Souhaitée',
-    'charge bonus',
-    ...(CIRCLES_ENABLED ? ['Épiques, Légendaires et Mythiques'] : []),
-  ];
-  for (const phrase of phrases) {
-    expect(text, `Les règles de l’accueil doivent expliquer « ${phrase} »`).toContain(phrase);
-  }
-  if (!CIRCLES_ENABLED) {
-    await expect(section.getByRole('heading', { level: 3, name: 'Les Cercles' })).toHaveCount(0);
-  }
-  for (const pattern of FORBIDDEN_JARGON) {
-    expect(text, `Jargon technique interdit dans les règles : ${pattern}`).not.toMatch(pattern);
   }
 
   await page.setViewportSize(MOBILE);

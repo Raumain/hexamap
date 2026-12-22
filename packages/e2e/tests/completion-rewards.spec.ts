@@ -1,6 +1,7 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { COMPLETION_REWARDS } from '../../../apps/web/src/content/completion';
 import { cleanupCompletionFixture, prepareCompletionFixture } from '../fixtures/completion-fixture';
+import { expect, test } from '../fixtures/test';
 
 // Phase P0.5 / B18 — les récompenses de complétion département/région dans L'Atlas.
 //

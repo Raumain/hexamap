@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 import {
   clearVitrineTableaux,
   ensureVitrineTableaux,
@@ -16,17 +17,28 @@ import {
 // existeraient pendant tous les autres cas, y compris ceux qui comptent les
 // tableaux du compte principal. La fixture les retire en `afterAll`.
 //
-// Ordre d'exécution : `fullyParallel: false`, `workers: 1`, donc ce fichier
-// (v) passe après `tableau.spec.ts` (t) et ses lignes ne perturbent personne.
+// Ordre d'exécution : `fullyParallel: false` garde les tests du fichier
+// séquentiels, mais les fichiers sont parallélisés entre workers. Chaque worker
+// possède ses propres comptes : les lignes semées ici ne concernent que les
+// comptes de ce worker et ne perturbent pas les autres.
 
 let fixture: VitrineFixture;
+let releasePalmaresLock: (() => void) | null = null;
 
+// Les tableaux semés ici sont éligibles au Palmarès de la semaine : même
+// verrou que les fichiers du Palmarès pour ne pas fausser leur classement.
 test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
+  releasePalmaresLock = await acquireExclusiveLock('palmares');
   fixture = await ensureVitrineTableaux();
 });
 
 test.afterAll(async () => {
-  await clearVitrineTableaux();
+  try {
+    await clearVitrineTableaux();
+  } finally {
+    releasePalmaresLock?.();
+  }
 });
 
 /** La feuille « Meilleur tableau » : `Sheet` rend une `<section>` titrée. */

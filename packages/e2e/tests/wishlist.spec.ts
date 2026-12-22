@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { WISHLIST_ROOM } from '../../../apps/web/src/content/wishlist';
+import { expect, test } from '../fixtures/test';
 
 // Mes Souhaits de bout en bout : le bouton de la fiche carte ajoute la référence,
 // la salle l'affiche, le retrait met à jour l'écran sans rechargement, et la
