@@ -1,8 +1,9 @@
-import { expect, type Locator, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { REFERRAL_ROOM } from '../../../apps/web/src/content/referral';
 import { isReferralCode } from '../../shared/src/referral';
 import { seedReferralMilestoneFollower } from '../fixtures/referral-milestones-fixture';
-import { E2E_PASSWORD } from './fixtures/auth';
+import { expect, test } from '../fixtures/test';
+import { clickRegistrationSubmit, fillRegistrationFields } from './fixtures/auth';
 
 // Le parrainage se prouve sur deux surfaces seulement : le lien personnel du
 // Compte, et l'inscription d'un filleul qui arrive par ce lien. Aucun cas ne
@@ -108,11 +109,8 @@ test('parrainage — un compte neuf réclamé depuis le lien', async ({ page }) 
     // que le compte n'existe : c'est ce qui prouve que le `?ref=` a été lu.
     await expect(recruit.getByText(REFERRAL_ROOM.registerInvite)).toBeVisible();
 
-    await recruit.getByLabel(/^Pseudo/).fill(pseudo);
-    await recruit.getByLabel(/^Adresse e-mail/).fill(email);
-    await recruit.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-    await recruit.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-    await recruit.getByRole('button', { name: "S'inscrire" }).click();
+    await fillRegistrationFields(recruit, { pseudo, email });
+    await clickRegistrationSubmit(recruit);
 
     // L'inscription réussie mène à la salle d'accueil, session ouverte.
     await recruit.waitForURL((url) => url.pathname === '/releve', { timeout: 30_000 });

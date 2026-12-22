@@ -1,53 +1,67 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { type Browser, chromium, type Page } from '@playwright/test';
-import { ensureSecondAccount, secondStorageStatePath } from './fixtures/second-account';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { type APIRequestContext, type APIResponse, request } from '@playwright/test';
+import { CURRENT_RELEASE_ID } from '../../apps/web/src/content/releases';
+import { releaseNotesSeenKey } from '../../apps/web/src/lib/release-notes';
+import { createDb } from '../db/src/index';
+import {
+  ensureSecondAccount,
+  type StorageState,
+  secondStorageStatePath,
+  sessionCookies,
+} from './fixtures/second-account';
 import { ensureComboCards } from './fixtures/tableau-fixture';
 import {
-  type AccountFixture,
   accountPath,
   authDirectory,
-  CATEGORIES,
-  CATEGORY_LABELS,
-  type Category,
-  E2E_PASSWORD,
+  authLocksDirectory,
+  resolveWorkerCount,
   storageStatePath,
-} from './tests/fixtures/auth';
+  workerAuthDirectory,
+} from './fixtures/worker-pool';
+import { type AccountFixture, CATEGORIES, E2E_PASSWORD } from './tests/fixtures/auth';
 
-// Préparation unique du banc E2E : un compte neuf est créé par l'UI, puis des
-// tickets sont grattés jusqu'à couvrir les quatre catégories de cartes. Le
-// cookie de session obtenu est enregistré dans `storageState` : les specs
-// n'ont plus à s'inscrire, et la base n'est pas polluée par chaque test.
+// Préparation du banc E2E parallèle : pour chaque worker Playwright, un compte
+// principal neuf et son second compte sont provisionnés par l'API, sans
+// navigateur. Leurs sessions et métadonnées sont enregistrées sous
+// `.auth/workers/<index>/` : chaque worker démarre avec sa propre session déjà
+// ouverte, sans polluer ni dépendre des comptes des autres workers.
 
 const STACK_TIMEOUT = 30_000;
-const MAX_TICKETS = 8;
+const SIGN_UP_MAX_ATTEMPTS = 3;
 
 export default async function globalSetup(): Promise<void> {
   const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:8080';
-  const pseudo = `e2e-${Date.now()}`;
-  const email = `${pseudo}@hexamap.test`;
 
-  const browser = await launchBrowser();
+  // Des verrous laissés par une exécution interrompue bloqueraient les fichiers
+  // sérialisés dès le premier `beforeAll`.
+  await rm(authLocksDirectory, { recursive: true, force: true });
+  await mkdir(authDirectory, { recursive: true });
 
-  const context = await browser.newContext({
-    baseURL,
-    locale: 'fr-FR',
-    timezoneId: 'Europe/Paris',
-    // Le banc est servi par Caddy avec son AC interne, absente de tout trust
-    // store. Ce contexte est créé à la main : il n'hérite pas de `use` du
-    // `playwright.config.ts`, donc le réglage doit être répété ici.
-    ignoreHTTPSErrors: true,
-  });
-  const page = await context.newPage();
+  const workers = resolveWorkerCount();
+  console.log(`[e2e] Préparation de ${workers} worker(s) isolé(s) sur ${baseURL}.`);
+
+  for (let index = 0; index < workers; index += 1) {
+    await provisionWorker(index, baseURL);
+  }
+}
+
+async function provisionWorker(index: number, baseURL: string): Promise<void> {
+  const context = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
 
   try {
-    await openRegistration(page, baseURL);
-    await register(page, { pseudo, email });
+    const stamp = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    const pseudo = `e2e-w${index}-${stamp}`.slice(0, 24);
+    const email = `${pseudo}@hexamap.test`;
 
-    // Le compte principal du banc réclame son carnet de bienvenue avant tout
+    const signUp = await signUpWithRetry(context, baseURL, { pseudo, email });
+
+    // Le compte principal du worker réclame son carnet de bienvenue avant tout
     // parcours : les specs existantes n'ont pas à composer avec la modale, et
     // le test dédié s'inscrit son propre compte neuf.
-    const welcomeClaim = await page.request.post('/api/v1/welcome/claim', {
-      headers: { origin: baseURL },
+    const { cookieHeader, cookies } = sessionCookies(signUp, baseURL);
+    const welcomeClaim = await context.post('/api/v1/welcome/claim', {
+      headers: { origin: baseURL, cookie: cookieHeader },
+      timeout: STACK_TIMEOUT,
     });
     if (!welcomeClaim.ok()) {
       throw new Error(
@@ -55,111 +69,138 @@ export default async function globalSetup(): Promise<void> {
       );
     }
 
-    const userId = await sessionUserId(page);
+    const userId = await sessionUserId(context, cookieHeader, baseURL);
 
-    // Premier appel, avant le grattage : il garantit au compte la géographie
-    // complète (région, département, commune et rue) que `collectCards`
-    // chercherait sinon dans les tickets, sans dépendre du hasard des tirages
-    // ni des charges restantes. Sans ce raccourci, la boucle pourrait épuiser
-    // le carnet et la prochaine tentative d'« Obtenir un ticket » attendrait un
-    // bouton dont le nom accessible a changé.
+    // Le claim du carnet crédite deux charges bonus qui seraient consommées
+    // avant le seau normal, sans armer le compte à rebours ni décrémenter le
+    // seau normal. `charges.spec.ts` repose sur l'invariant inverse (seau bonus
+    // à zéro, seau normal au plafond) : on neutralise donc les deux charges
+    // bonus, comme le faisaient les deux tickets grattés de l'ancien setup.
+    await neutralizeWelcomeBonusCharges(userId);
+
+    // Garantit au compte la géographie complète (région, département, commune
+    // et rue) que les specs attendent sans dépendre du hasard des tirages.
     await ensureComboCards(userId);
 
-    const { categories, tickets } = await collectCards(page);
+    const state: StorageState = {
+      cookies,
+      origins: [
+        {
+          origin: new URL(baseURL).origin,
+          localStorage: [{ name: releaseNotesSeenKey(CURRENT_RELEASE_ID), value: '1' }],
+        },
+      ],
+    };
 
-    // Second appel, **après** le grattage, et c'est celui qui fait autorité : un
-    // ticket peut redonner une carte déjà présente dans le combo (`user_cards`
-    // n'a aucune unicité sur `ref_code`), donc une fixture jouée seulement avant
-    // laisserait deux exemplaires du même lieu — et le tiroir, qui les liste tous
-    // les deux, ferait échouer un locator strict. Puisqu'elle supprime puis
-    // insère, la fixture est le **dernier mot** sur les `ref_code` qu'elle
-    // garantit : un seul exemplaire par lieu du combo.
-    await ensureComboCards(userId);
-
-    await mkdir(authDirectory, { recursive: true });
-    await context.storageState({ path: storageStatePath });
+    await mkdir(workerAuthDirectory(index), { recursive: true });
+    await writeFile(storageStatePath(index), `${JSON.stringify(state, null, 2)}\n`, 'utf8');
 
     const account: AccountFixture = {
+      userId,
       pseudo,
       email,
       password: E2E_PASSWORD,
-      categories,
-      ticketsScratched: tickets,
+      categories: [...CATEGORIES],
+      ticketsScratched: 0,
       createdAt: new Date().toISOString(),
     };
-    await writeFile(accountPath, `${JSON.stringify(account, null, 2)}\n`, 'utf8');
+    await writeFile(accountPath(index), `${JSON.stringify(account, null, 2)}\n`, 'utf8');
 
-    // Second compte, inscrit par la vraie API : plusieurs parcours de la v2
+    // Second compte du worker, inscrit par la vraie API : plusieurs parcours
     // exigent deux sessions à la fois (demande d'ami, troc, vitrine d'un autre
     // joueur). Il n'a pas besoin du navigateur ouvert ici, seulement d'une
     // session et d'une carte.
-    const second = await ensureSecondAccount({ baseURL });
-
-    console.log(`[e2e] Second compte prêt : ${second.pseudo} (${secondStorageStatePath}).`);
+    const second = await ensureSecondAccount(index, { baseURL });
+    console.log(
+      `[e2e] Worker ${index} prêt : ${pseudo} + second compte ${second.pseudo} ` +
+        `(${secondStorageStatePath(index)}).`,
+    );
   } finally {
-    await context.close();
-    await browser.close();
+    await context.dispose();
   }
 }
 
-async function launchBrowser(): Promise<Browser> {
+/**
+ * Remet le seau bonus du carnet à zéro sans toucher au seau normal. La ligne
+ * `user_scratch_charges` est créée par `creditBonusCharges` lors du claim ; si
+ * elle était absente, `UPDATE` ne modifie aucune ligne et le bonus reste à zéro
+ * par défaut, ce qui satisfait le même invariant.
+ */
+async function neutralizeWelcomeBonusCharges(userId: string): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error(
+      '[e2e] DATABASE_URL manquant : les charges bonus du carnet de bienvenue ne peuvent pas être neutralisées.',
+    );
+  }
+
+  const db = createDb(databaseUrl);
   try {
-    return await chromium.launch();
-  } catch (error) {
-    throw new Error(
-      `Chromium n'a pas pu démarrer pour l'initialisation E2E (${describeError(error)}). ` +
-        'Lancez les tests dans l’image Playwright : ' +
-        '`docker compose -f docker-compose.e2e.yml run --rm playwright`.',
-    );
+    await db
+      .updateTable('user_scratch_charges')
+      .set({ bonus_charges: 0 })
+      .where('user_id', '=', userId)
+      .execute();
+  } finally {
+    await db.destroy();
   }
 }
 
-async function openRegistration(page: Page, baseURL: string): Promise<void> {
-  const status = await page
-    .goto('/register', { waitUntil: 'domcontentloaded', timeout: STACK_TIMEOUT })
-    .then((response) => response?.status() ?? 0)
-    .catch((error: unknown) => {
+async function signUpWithRetry(
+  context: APIRequestContext,
+  baseURL: string,
+  credentials: { pseudo: string; email: string },
+): Promise<APIResponse> {
+  const headers = { origin: baseURL };
+  let last: APIResponse | null = null;
+
+  for (let attempt = 0; attempt < SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
+    let response: APIResponse;
+    try {
+      response = await context.post('/api/auth/sign-up/email', {
+        headers,
+        data: {
+          email: credentials.email,
+          password: E2E_PASSWORD,
+          name: credentials.pseudo,
+          pseudo: credentials.pseudo,
+        },
+        timeout: STACK_TIMEOUT,
+      });
+    } catch (error: unknown) {
       throw unreachable(baseURL, error);
-    });
+    }
 
-  if (status === 0 || status >= 500) {
-    throw new Error(
-      `La pile E2E répond mal sur ${baseURL} (statut ${status === 0 ? 'aucune réponse' : status}). ` +
-        'Démarrez-la avec `docker compose -f docker-compose.e2e.yml up -d --build db api proxy` puis relancez Playwright.',
-    );
+    last = response;
+
+    if (response.status() >= 500) {
+      throw new Error(
+        `La pile E2E répond mal sur ${baseURL} (statut ${response.status()}). ` +
+          'Démarrez-la avec `docker compose -f docker-compose.e2e.yml up -d --build db api proxy` ' +
+          'puis relancez Playwright.',
+      );
+    }
+
+    if (response.status() !== 429) return response;
+
+    await waitRetryAfter(response);
   }
-}
 
-function unreachable(baseURL: string, error: unknown): Error {
-  return new Error(
-    `La pile E2E est injoignable sur ${baseURL} (${describeError(error)}). ` +
-      'Démarrez-la avec `docker compose -f docker-compose.e2e.yml up -d --build db api proxy` puis relancez Playwright.',
+  if (last === null) {
+    throw new Error('Inscription du compte principal E2E : aucune réponse reçue.');
+  }
+
+  throw new Error(
+    `Inscription du compte principal E2E refusée après ${SIGN_UP_MAX_ATTEMPTS} tentatives ` +
+      `(statut ${last.status()}).`,
   );
 }
 
-interface Credentials {
-  pseudo: string;
-  email: string;
-}
-
-async function register(page: Page, { pseudo, email }: Credentials): Promise<void> {
-  await page.getByRole('heading', { name: 'Inscription' }).waitFor({ timeout: STACK_TIMEOUT });
-
-  await page.getByLabel('Pseudo').fill(pseudo);
-  await page.getByLabel(/^Adresse e-mail/).fill(email);
-  await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-  await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
-  await page.getByRole('button', { name: "S'inscrire" }).click();
-
-  await page
-    .getByRole('heading', { name: `Bienvenue, ${pseudo}.` })
-    .waitFor({ timeout: STACK_TIMEOUT });
-}
-
-interface CollectedCards {
-  categories: Category[];
-  tickets: number;
+/** Attend la fenêtre annoncée par `X-Retry-After`, avec une marge courte. */
+async function waitRetryAfter(response: APIResponse): Promise<void> {
+  const retryAfter = Number(response.headers()['x-retry-after']);
+  const delaySeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10;
+  await sleep(delaySeconds * 1000 + 250);
 }
 
 /**
@@ -167,8 +208,20 @@ interface CollectedCards {
  * besoin de `user_id` pour rattacher le combo, et le compte est créé à chaque
  * exécution : l'identifiant ne peut pas être deviné.
  */
-async function sessionUserId(page: Page): Promise<string> {
-  const response = await page.request.get('/api/auth/get-session', { timeout: STACK_TIMEOUT });
+async function sessionUserId(
+  context: APIRequestContext,
+  cookieHeader: string,
+  baseURL: string,
+): Promise<string> {
+  let response: APIResponse;
+  try {
+    response = await context.get('/api/auth/get-session', {
+      headers: { cookie: cookieHeader },
+      timeout: STACK_TIMEOUT,
+    });
+  } catch (error: unknown) {
+    throw unreachable(baseURL, error);
+  }
 
   if (!response.ok()) {
     throw new Error(
@@ -198,127 +251,12 @@ function userIdOf(payload: unknown): string | null {
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
 
-/** Gratte des tickets jusqu'à couvrir les quatre catégories, dans une borne fixe. */
-async function collectCards(page: Page): Promise<CollectedCards> {
-  const obtained = new Set<Category>();
-  let tickets = 0;
-
-  // Le carnet de bienvenue crédite deux charges bonus, consommées avant les
-  // charges normales : deux billets les absorbent, si bien que le carnet normal
-  // reste intact pour `charges.spec.ts`, qui mesure son décrément.
-  while ((obtained.size < CATEGORIES.length || tickets < 2) && tickets < MAX_TICKETS) {
-    tickets += 1;
-    await obtainTicket(page);
-    await scratchTicket(page);
-
-    for (const category of await ownedCategories(page)) {
-      obtained.add(category);
-    }
-  }
-
-  return {
-    categories: CATEGORIES.filter((category) => obtained.has(category)),
-    tickets,
-  };
-}
-
-async function obtainTicket(page: Page): Promise<void> {
-  // Toujours repartir du tableau de bord : sur la page d'un ticket épuisé, le
-  // bouton mène à une navigation qui laisse brièvement l'ancienne grille dans
-  // le DOM — gratter à cet instant produirait une course vide.
-  await page.goto('/releve', { waitUntil: 'domcontentloaded', timeout: STACK_TIMEOUT });
-  await page.getByRole('button', { name: 'Obtenir un ticket' }).click({ timeout: STACK_TIMEOUT });
-
-  await page.waitForURL((url) => /\/tickets\/[0-9a-f-]{8,}$/i.test(url.pathname), {
-    timeout: STACK_TIMEOUT,
-  });
-  await page
-    .getByRole('group', { name: 'Grille du ticket' })
-    .waitFor({ state: 'visible', timeout: STACK_TIMEOUT });
-}
-
-async function scratchTicket(page: Page): Promise<void> {
-  const scratchable = page.getByRole('button', { name: /^Case \d+, non révélée$/ });
-
-  // 16 cases, 4 coups de grattoir (+2 par Station-service) : même boucle que le
-  // parcours critique, la borne évite une boucle infinie si le ticket se bloque.
-  for (let attempt = 0; attempt < 24; attempt += 1) {
-    const before = await scratchable.count();
-    if (before === 0) break;
-
-    const cell = scratchable.first();
-    // Chemin clavier : même révélation que le grattage au pointeur.
-    await cell.focus();
-    await cell.press('Enter');
-
-    const revealed = await waitForCountBelow(scratchable, before);
-    if (!revealed) {
-      throw new Error(
-        'Le grattage du ticket E2E n’a révélé aucune case en 15 s : la pile ne progresse plus.',
-      );
-    }
-  }
-
-  await page
-    .getByText(/Ticket terminé|Aucun ticket actif/)
-    .waitFor({ state: 'visible', timeout: STACK_TIMEOUT });
-}
-
-async function waitForCountBelow(
-  target: ReturnType<Page['getByRole']>,
-  before: number,
-): Promise<boolean> {
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    if ((await target.count()) < before) return true;
-    await sleep(200);
-  }
-  return false;
-}
-
-/**
- * Catégories possédées, lues sur l'écran de collection en filtrant par
- * catégorie : la page filtre déjà et rend son tableau, aucune requête API
- * n'est supposée.
- */
-async function ownedCategories(page: Page): Promise<Category[]> {
-  await page.goto('/collection', { waitUntil: 'domcontentloaded', timeout: STACK_TIMEOUT });
-  await page
-    .getByRole('table', { name: 'Liste des cartes de votre collection' })
-    .waitFor({ state: 'visible', timeout: STACK_TIMEOUT });
-
-  const owned: Category[] = [];
-
-  for (const category of CATEGORIES) {
-    await page.getByRole('button', { name: CATEGORY_LABELS[category], exact: true }).click();
-    const shown = await settledShownCards(page);
-    if (shown > 0) owned.push(category);
-  }
-
-  await page.getByRole('button', { name: 'Toutes', exact: true }).click();
-  return owned;
-}
-
-/** Attend que le compteur de la collection cesse de bouger, puis le retourne. */
-async function settledShownCards(page: Page): Promise<number> {
-  let previous = await shownCards(page);
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    await sleep(150);
-    const current = await shownCards(page);
-    if (current === previous) return current;
-    previous = current;
-  }
-  return previous;
-}
-
-async function shownCards(page: Page): Promise<number> {
-  const texts = await page.getByText(/cartes? affichées? sur/).allInnerTexts();
-  for (const text of texts) {
-    const match = /^(\d+) cartes? affichées? sur (\d+) cartes?$/.exec(text.trim());
-    const shown = match?.[1];
-    if (shown !== undefined) return Number.parseInt(shown, 10);
-  }
-  return 0;
+function unreachable(baseURL: string, error: unknown): Error {
+  return new Error(
+    `La pile E2E est injoignable sur ${baseURL} (${describeError(error)}). ` +
+      'Démarrez-la avec `docker compose -f docker-compose.e2e.yml up -d --build db api proxy` ' +
+      'puis relancez Playwright.',
+  );
 }
 
 function sleep(milliseconds: number): Promise<void> {

@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 
 // Le carnet du Relevé : le solde, son compte à rebours local et le bouton de
 // génération. Ces cas utilisent le compte de démonstration préparé par le

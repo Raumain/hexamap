@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 import { readSecondAccountFixture } from '../fixtures/second-account';
-import { E2E_PASSWORD } from './fixtures/auth';
+import { expect, test } from '../fixtures/test';
+import { clickRegistrationSubmit, fillRegistrationFields } from './fixtures/auth';
 
 // P0.5 — découverte sans compte avec récupération des cartes.
 
@@ -123,14 +124,6 @@ async function cardsToRecover(page: Page): Promise<number> {
   return Number.parseInt(match[1], 10);
 }
 
-async function fillRegistration(page: Page, player: FreshPlayer): Promise<void> {
-  await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-  await page.getByLabel('Pseudo').fill(player.pseudo);
-  await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-  await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-  await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-}
-
 async function cardsTotal(page: Page): Promise<number> {
   const response = await page.request.get('/api/v1/cards?limit=1');
   expect(response.ok()).toBe(true);
@@ -209,8 +202,8 @@ test.describe('la découverte sans compte', () => {
       await cta.click();
       await expect(fresh).toHaveURL(/\/register$/);
 
-      await fillRegistration(fresh, player);
-      await fresh.getByRole('button', { name: "S'inscrire" }).click();
+      await fillRegistrationFields(fresh, player);
+      await clickRegistrationSubmit(fresh);
       await expect(fresh.getByText(new RegExp(`^${expectedCards} cartes récupérées$`))).toBeVisible(
         { timeout: TIMEOUT },
       );

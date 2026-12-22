@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { CRAFT_THRESHOLD, craftedScore } from '../../shared/src/atelier';
 import {
   ATELIER_RARITY,
@@ -11,10 +11,12 @@ import {
   seedAtelierTableau,
 } from '../fixtures/atelier-fixture';
 import { secondStorageStatePath } from '../fixtures/second-account';
+import { expect, test } from '../fixtures/test';
+import { readAccountFixture } from './fixtures/auth';
 
 // L'Atelier — la fusion des exemplaires.
 //
-// Les cas partagent le compte principal du banc et la fusion **consomme** ses
+// Les cas partagent le compte principal du worker et la fusion **consomme** ses
 // cartes : ils se jouent donc en série, chacun réinstallant son propre groupe
 // avant de fusionner. Les références sont dédiées (`atelier-fixture.ts`) : aucune
 // n'est le combo de La Planche, ni une carte du marché ou du troc.
@@ -102,7 +104,7 @@ function refusal(page: Page) {
 
 test.describe("L'Atelier", () => {
   test.afterAll(async () => {
-    await clearAtelierCards();
+    await clearAtelierCards(readAccountFixture().userId);
   });
 
   test('trois doublons fusionnent en une carte du palier supérieur, marquée à la fusion', async ({
@@ -214,7 +216,7 @@ test.describe("L'Atelier", () => {
     } finally {
       // Le tableau du banc ne doit pas peser sur les salles qui listent les
       // tableaux du compte ; la carte produite, elle, est celle du cas précédent.
-      await clearAtelierTableaux();
+      await clearAtelierTableaux(userId);
     }
   });
 
@@ -351,7 +353,7 @@ test.describe("L'Atelier d'un compte sans doublon", () => {
   // Le second compte du banc possède une carte, donc aucune grappe : `having
   // count(*) >= 2` ne lui rend rien, et c'est l'état vide qu'il éprouve. Le
   // compte principal, lui, en porte déjà plusieurs après son grattage.
-  test.use({ storageState: secondStorageStatePath });
+  test.use({ storageState: secondStorageStatePath() });
 
   test('la règle et l’état vide restent lisibles sans grappe', async ({ page }) => {
     await page.goto('/atelier', { waitUntil: 'domcontentloaded' });

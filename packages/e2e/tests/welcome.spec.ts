@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 import { registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Le carnet de bienvenue et l'entrée vers la découverte publique (P0.3 / P0.5).

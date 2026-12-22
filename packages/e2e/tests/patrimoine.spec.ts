@@ -1,6 +1,7 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { PATRIMOINE } from '../../../apps/web/src/content/patrimoine';
 import { createDb, sql } from '../../db/src/index';
+import { expect, test } from '../fixtures/test';
 import { readAccountFixture } from './fixtures/auth';
 
 // P1.5b — Le Patrimoine et la planche Monument.

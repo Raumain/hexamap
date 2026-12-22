@@ -1,5 +1,7 @@
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
+import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 
 // Phase 16 « Le Geste » — la coquille mobile.
 //
@@ -34,6 +36,18 @@ const MORE_CONTROL = 'Plus';
 const MORE_SHEET = 'Autres salles';
 
 const ROOMS: readonly string[] = ['/', '/collection', '/market', '/tableau'];
+
+// Les deux projets tactiles et `market-buy.spec.ts` partagent les annonces du
+// vendeur fixe `e2e-seller` : le verrou sérialise ces fichiers entre workers.
+let releaseMarketLock: (() => void) | null = null;
+
+test.beforeAll(async () => {
+  releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
+});
+
+test.afterAll(() => {
+  releaseMarketLock?.();
+});
 
 /**
  * Grattage au doigt : quatorze appuis sur une case de 71 × 118 px franchissent

@@ -1,30 +1,50 @@
 import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { accountPath, currentWorkerIndex } from '../../fixtures/worker-pool';
 
-// Contrat partagé entre `global-setup.ts` (qui crée le compte et enregistre la
-// collection de démonstration) et les specs (qui consomment l'état enregistré).
-// Aucune donnée n'est devinée : un compte unique est créé par exécution, puis
-// son `storageState` est réutilisé par tous les tests.
+export {
+  accountPath,
+  authDirectory,
+  currentWorkerIndex,
+  e2ePackageRoot,
+  storageStatePath,
+  workerAuthDirectory,
+} from '../../fixtures/worker-pool';
 
-const e2ePackageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-/** Répertoire ignoré par Git : il contient un cookie de session valide. */
-export const authDirectory = path.join(e2ePackageRoot, '.auth');
-
-/** Fichier `storageState` attendu par `use.storageState` dans la configuration. */
-export const storageStatePath = path.join(authDirectory, 'state.json');
-
-/** Compte créé par le `globalSetup`, avec les catégories réellement obtenues. */
-export const accountPath = path.join(authDirectory, 'account.json');
+// Contrat partagé entre `global-setup.ts` (qui provisionne un compte principal
+// et un second compte par worker) et les specs (qui consomment les états
+// enregistrés de leur worker). Aucune donnée n'est devinée : chaque worker
+// possède ses propres identifiants dans `.auth/workers/<index>/`.
 
 export const E2E_PASSWORD = 'Grattage-E2E-2026!9';
 
 const REGISTRATION_TIMEOUT = 30_000;
+const MAX_REGISTRATION_ATTEMPTS = 3;
+
+interface PlayerIdentity {
+  pseudo: string;
+  email: string;
+}
 
 /**
- * Inscrit un compte neuf par l'interface réelle.
+ * Attend le formulaire d'inscription puis remplit ses quatre champs. Le mot de
+ * passe est paramétrable car le parcours critique garde le sien.
+ */
+export async function fillRegistrationFields(
+  page: Page,
+  player: PlayerIdentity,
+  password = E2E_PASSWORD,
+): Promise<void> {
+  await page.getByRole('heading', { name: 'Inscription' }).waitFor();
+
+  await page.getByLabel('Pseudo').fill(player.pseudo);
+  await page.getByLabel(/^Adresse e-mail/).fill(player.email);
+  await page.getByLabel(/^Mot de passe/).fill(password);
+  await page.getByLabel(/^Confirmation du mot de passe/).fill(password);
+}
+
+/**
+ * Soumet le formulaire d'inscription en absorbant la limitation de débit.
  *
  * Better Auth plafonne `/sign-up/email` à trois requêtes par fenêtre glissante
  * de dix secondes et par IP (règle de production). Le banc E2E partage une
@@ -33,21 +53,10 @@ const REGISTRATION_TIMEOUT = 30_000;
  * donc rejouée une fois la fenêtre écoulée, avec le `X-Retry-After` annoncé par
  * le serveur — sans relâcher aucune assertion sur le compte créé.
  */
-export async function registerFreshPlayerThroughUi(
-  page: Page,
-  player: { pseudo: string; email: string },
-): Promise<void> {
-  await page.goto('/register', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-  await page.getByLabel('Pseudo').fill(player.pseudo);
-  await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-  await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-  await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
+export async function clickRegistrationSubmit(page: Page): Promise<void> {
   const submit = page.getByRole('button', { name: "S'inscrire" });
-  let accepted = false;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+
+  for (let attempt = 0; attempt < MAX_REGISTRATION_ATTEMPTS; attempt += 1) {
     const responsePromise = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/auth/sign-up/email' &&
@@ -66,13 +75,21 @@ export async function registerFreshPlayerThroughUi(
     if (!response.ok()) {
       throw new Error(`Inscription E2E refusée (${response.status()}) : ${await response.text()}`);
     }
-    accepted = true;
-    break;
+    return;
   }
 
-  if (!accepted) {
-    throw new Error('Inscription E2E toujours limitée par le débit après trois tentatives.');
-  }
+  throw new Error('Inscription E2E toujours limitée par le débit après trois tentatives.');
+}
+
+/** Inscrit un compte neuf par l'interface réelle et attend son accueil. */
+export async function registerFreshPlayerThroughUi(
+  page: Page,
+  player: PlayerIdentity,
+  password = E2E_PASSWORD,
+): Promise<void> {
+  await page.goto('/register', { waitUntil: 'domcontentloaded' });
+  await fillRegistrationFields(page, player, password);
+  await clickRegistrationSubmit(page);
 
   await page
     .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
@@ -92,6 +109,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 };
 
 export interface AccountFixture {
+  /** Identifiant Better Auth du compte principal du worker. */
+  userId: string;
   pseudo: string;
   email: string;
   password: string;
@@ -101,13 +120,14 @@ export interface AccountFixture {
   createdAt: string;
 }
 
-export function readAccountFixture(): AccountFixture {
+export function readAccountFixture(workerIndex = currentWorkerIndex()): AccountFixture {
+  const path = accountPath(workerIndex);
   try {
-    return JSON.parse(readFileSync(accountPath, 'utf8')) as AccountFixture;
+    return JSON.parse(readFileSync(path, 'utf8')) as AccountFixture;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Compte E2E introuvable (${accountPath}). Le « globalSetup » n'a pas abouti : ${detail}`,
+      `Compte E2E introuvable (${path}). Le « globalSetup » n'a pas abouti : ${detail}`,
     );
   }
 }

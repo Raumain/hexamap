@@ -1,5 +1,7 @@
-import { type BrowserContext, expect, test } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import { createDb } from '../../db/src/index';
+import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 
 // I-002 — l'achat du Comptoir se confirme.
 //
@@ -17,6 +19,18 @@ import { createDb } from '../../db/src/index';
 const SELLER_ID = 'e2e-seller';
 const CARD_REF = 'E2E-C-RARE-0';
 const PRICE = 421;
+
+// Le vendeur fixe et ses cartes sont partagés avec `mobile.spec.ts` : même
+// verrou pour que les deux fichiers ne sèment pas en même temps.
+let releaseMarketLock: (() => void) | null = null;
+
+test.beforeAll(async () => {
+  releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
+});
+
+test.afterAll(() => {
+  releaseMarketLock?.();
+});
 
 function databaseUrl(): string {
   const url = process.env.DATABASE_URL;

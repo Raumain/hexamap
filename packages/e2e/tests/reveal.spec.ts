@@ -1,6 +1,7 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 import { isReferralCode } from '../../shared/src/referral';
+import { expect, test } from '../fixtures/test';
 
 // Phase 6 — mise en scène de la révélation et partage.
 //

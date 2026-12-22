@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { RELEASE_NOTES_UI } from '../../../apps/web/src/content/release-notes';
 import { CURRENT_RELEASE_ID, currentRelease } from '../../../apps/web/src/content/releases';
+import { expect, test } from '../fixtures/test';
 import { registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Les notes de version in-app : déclencheur automatique, versionnage par clé,

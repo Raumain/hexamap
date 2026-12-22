@@ -1,7 +1,8 @@
-import { type BrowserContext, expect, test } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import { createDb, sql } from '../../db/src/index';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '../../shared/src/melt';
 import { RARITY_LABELS } from '../../shared/src/rarity';
+import { expect, test } from '../fixtures/test';
 
 // P1.4 — la fonte des doublons.
 //

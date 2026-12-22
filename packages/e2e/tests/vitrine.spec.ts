@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 import {
   clearVitrineTableaux,
   ensureVitrineTableaux,
@@ -16,8 +16,10 @@ import {
 // existeraient pendant tous les autres cas, y compris ceux qui comptent les
 // tableaux du compte principal. La fixture les retire en `afterAll`.
 //
-// Ordre d'exécution : `fullyParallel: false`, `workers: 1`, donc ce fichier
-// (v) passe après `tableau.spec.ts` (t) et ses lignes ne perturbent personne.
+// Ordre d'exécution : `fullyParallel: false` garde les tests du fichier
+// séquentiels, mais les fichiers sont parallélisés entre workers. Chaque worker
+// possède ses propres comptes : les lignes semées ici ne concernent que les
+// comptes de ce worker et ne perturbent pas les autres.
 
 let fixture: VitrineFixture;
 

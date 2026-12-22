@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test';
 import { currentWeekLabel } from '../../shared/src/palmares';
+import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 
 // L'archive est **publique** : aucune session, aucun cookie. La semaine réglée
 // vient de `fixtures/palmares-fixture.ts`, qui ferme la semaine courante à chaque
@@ -7,6 +8,18 @@ import { currentWeekLabel } from '../../shared/src/palmares';
 // existe, jamais parce que la semaine est finie.
 const SETTLED_WEEK = currentWeekLabel();
 const WEEK_LINK = /^Semaine \d+ de \d{4}$/;
+
+// Les archives lisent le règlement partagé que les fichiers du Palmarès font
+// évoluer : même verrou qu'eux pour sérialiser ces lectures entre workers.
+let releasePalmaresLock: (() => void) | null = null;
+
+test.beforeAll(async () => {
+  releasePalmaresLock = await acquireExclusiveLock('palmares');
+});
+
+test.afterAll(() => {
+  releasePalmaresLock?.();
+});
 
 test('archives — une semaine réglée se lit sans session', async ({ page }) => {
   await page.goto('/archives/palmares');

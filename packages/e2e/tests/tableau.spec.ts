@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 
 // Le tri par compatibilité du tiroir de La Planche était prouvé par neuf cas
 // d'intégration serveur, jamais vu tourner. Ce cas le regarde jouer : une carte

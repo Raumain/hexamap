@@ -2,13 +2,11 @@
  * Second compte du banc E2E : un joueur **réel**, inscrit par l'API, avec une
  * session réutilisable et une carte à lui.
  *
- * `global-setup.ts` n'inscrivait qu'un seul joueur, et `market-fixture.ts` ne
- * semait qu'une ligne SQL sans mot de passe ni `account` : ce vendeur ne pouvait
- * jamais être connecté. Or plusieurs parcours de la v2 exigent deux sessions
- * simultanées — accepter une demande d'ami, troquer, observer la vitrine d'un
- * autre compte. Le compte créé ici passe donc par la vraie route
- * d'inscription, et son `storageState` a la même forme que celui du compte
- * principal : `test.use({ storageState })` peut le consommer tel quel.
+ * Plusieurs parcours de la v2 exigent deux sessions simultanées — accepter une
+ * demande d'ami, troquer, observer la vitrine d'un autre compte. Chaque worker
+ * Playwright reçoit donc son propre second compte (identité fixe dérivée de
+ * l'index du worker), avec un `storageState` de la même forme que celui du
+ * compte principal : `test.use({ storageState })` peut le consommer tel quel.
  *
  * Le fichier est importable depuis `global-setup.ts` sans effet de bord : la
  * création n'a lieu que si la fonction est appelée, ou si le fichier est
@@ -23,33 +21,40 @@ import { type APIRequestContext, type APIResponse, request } from '@playwright/t
 import { CURRENT_RELEASE_ID } from '../../../apps/web/src/content/releases';
 import { releaseNotesSeenKey } from '../../../apps/web/src/lib/release-notes';
 import { createDb } from '../../db/src/index';
+import {
+  currentWorkerIndex,
+  resolveWorkerCount,
+  secondAccountPath,
+  secondStorageStatePath,
+  workerAuthDirectory,
+} from './worker-pool';
 
-// Le fichier vit dans `fixtures/`, un cran sous la racine du paquet — et non
-// dans `tests/fixtures/`, qui en demande deux.
-const e2ePackageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
-const secondAuthDirectory = path.join(e2ePackageRoot, '.auth');
-
-/** État enregistré du second compte, consommable par `use.storageState`. */
-export const secondStorageStatePath = path.join(secondAuthDirectory, 'second.json');
-
-/** Identité du compte pour les specs : identifiant, pseudo et carte obtenue. */
-export const secondAccountPath = path.join(secondAuthDirectory, 'second-account.json');
-
-/**
- * Identifiants fixes : le compte doit survivre d'une exécution à l'autre, sans
- * quoi un rejeu créerait un second joueur. Le pseudo est unique sans tenir
- * compte de la casse (`user_pseudo_lower_idx`), donc il reste stable.
- */
-export const SECOND_ACCOUNT = {
-  email: 'second-e2e@hexamap.test',
-  password: 'Second-E2E-2026!9',
-  pseudo: 'e2e-second',
-} as const;
+export { secondAccountPath, secondStorageStatePath } from './worker-pool';
 
 /** Commune du référentiel E2E : `${PREFIX}-C-${rarete}-${district}`. */
 const CARD_REF = 'E2E-C-RARE-0';
 const CARD_SCORE = 1000;
+const SECOND_ACCOUNT_PASSWORD = 'Second-E2E-2026!9';
+const SIGN_UP_MAX_ATTEMPTS = 3;
+
+export interface SecondAccountIdentity {
+  email: string;
+  password: string;
+  pseudo: string;
+}
+
+/**
+ * Identité fixe du second compte d'un worker donné. Le pseudo est unique sans
+ * tenir compte de la casse (`user_pseudo_lower_idx`), donc il reste stable
+ * d'une exécution à l'autre pour chaque worker.
+ */
+export function secondAccountIdentity(workerIndex: number): SecondAccountIdentity {
+  return {
+    email: `second-e2e-w${workerIndex}@hexamap.test`,
+    password: SECOND_ACCOUNT_PASSWORD,
+    pseudo: `e2e-second-w${workerIndex}`,
+  };
+}
 
 export interface SecondAccountFixture {
   userId: string;
@@ -59,7 +64,7 @@ export interface SecondAccountFixture {
   cardId: string;
 }
 
-interface StorageCookie {
+export interface StorageCookie {
   name: string;
   value: string;
   domain: string;
@@ -70,32 +75,36 @@ interface StorageCookie {
   sameSite: 'Lax';
 }
 
-interface StorageState {
+export interface StorageState {
   cookies: StorageCookie[];
   origins: { origin: string; localStorage: { name: string; value: string }[] }[];
 }
 
 /**
- * Inscrit le second compte (ou le reconnecte s'il existe déjà), enregistre sa
- * session et lui garantit une carte. Idempotent : deux exécutions laissent le
- * même joueur, la même carte et aucun doublon.
+ * Inscrit le second compte du worker (ou le reconnecte s'il existe déjà),
+ * enregistre sa session et lui garantit une carte. Idempotent : deux exécutions
+ * laissent le même joueur, la même carte et aucun doublon.
  */
-export async function ensureSecondAccount(options: {
-  baseURL: string;
-}): Promise<SecondAccountFixture> {
+export async function ensureSecondAccount(
+  workerIndex: number,
+  options: {
+    baseURL: string;
+  },
+): Promise<SecondAccountFixture> {
   const { baseURL } = options;
+  const identity = secondAccountIdentity(workerIndex);
   const context = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
   let db: ReturnType<typeof createDb> | null = null;
 
   try {
-    const authenticated = await authenticate(context, baseURL);
+    const authenticated = await authenticate(context, baseURL, identity);
     const { cookieHeader, cookies } = sessionCookies(authenticated, baseURL);
     const userId = await resolveUserId(context, cookieHeader);
 
     db = createDb(databaseUrl());
     const cardId = await ensureCard(db, userId);
 
-    await mkdir(secondAuthDirectory, { recursive: true });
+    await mkdir(workerAuthDirectory(workerIndex), { recursive: true });
 
     // Ce compte est créé par l’API et ne réclame jamais le carnet de bienvenue :
     // sa modale reste donc en attente et prime sur les notes de version. La
@@ -110,16 +119,24 @@ export async function ensureSecondAccount(options: {
         },
       ],
     };
-    await writeFile(secondStorageStatePath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+    await writeFile(
+      secondStorageStatePath(workerIndex),
+      `${JSON.stringify(state, null, 2)}\n`,
+      'utf8',
+    );
 
     const fixture: SecondAccountFixture = {
       userId,
-      pseudo: SECOND_ACCOUNT.pseudo,
-      email: SECOND_ACCOUNT.email,
-      password: SECOND_ACCOUNT.password,
+      pseudo: identity.pseudo,
+      email: identity.email,
+      password: identity.password,
       cardId,
     };
-    await writeFile(secondAccountPath, `${JSON.stringify(fixture, null, 2)}\n`, 'utf8');
+    await writeFile(
+      secondAccountPath(workerIndex),
+      `${JSON.stringify(fixture, null, 2)}\n`,
+      'utf8',
+    );
 
     return fixture;
   } finally {
@@ -128,33 +145,78 @@ export async function ensureSecondAccount(options: {
   }
 }
 
-/** Inscription par la vraie route ; la connexion prend le relais si le compte existe. */
-async function authenticate(context: APIRequestContext, baseURL: string): Promise<APIResponse> {
+/**
+ * Connexion d'abord : le compte fixe du worker survit d'une exécution à l'autre.
+ * À la première exécution, l'inscription prend le relais avec la même protection
+ * contre la limitation de débit que les autres inscriptions du banc.
+ */
+async function authenticate(
+  context: APIRequestContext,
+  baseURL: string,
+  identity: SecondAccountIdentity,
+): Promise<APIResponse> {
   const headers = { origin: baseURL };
-
-  const signUp = await context.post('/api/auth/sign-up/email', {
-    headers,
-    data: {
-      email: SECOND_ACCOUNT.email,
-      password: SECOND_ACCOUNT.password,
-      name: SECOND_ACCOUNT.pseudo,
-      pseudo: SECOND_ACCOUNT.pseudo,
-    },
-  });
-
-  if (signUp.ok()) return signUp;
 
   const signIn = await context.post('/api/auth/sign-in/email', {
     headers,
-    data: { email: SECOND_ACCOUNT.email, password: SECOND_ACCOUNT.password },
+    data: { email: identity.email, password: identity.password },
   });
 
   if (signIn.ok()) return signIn;
 
+  const signUp = await signUpWithRetry(context, baseURL, identity);
+
+  if (signUp.ok()) return signUp;
+
   throw new Error(
-    `Second compte E2E inutilisable : inscription refusée (statut ${signUp.status()}) ` +
-      `et connexion refusée (statut ${signIn.status()}).`,
+    `Second compte E2E du worker inutilisable : connexion refusée (statut ${signIn.status()}) ` +
+      `et inscription refusée (statut ${signUp.status()}).`,
   );
+}
+
+async function signUpWithRetry(
+  context: APIRequestContext,
+  baseURL: string,
+  identity: SecondAccountIdentity,
+): Promise<APIResponse> {
+  const headers = { origin: baseURL };
+  let last: APIResponse | null = null;
+
+  for (let attempt = 0; attempt < SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
+    const response = await context.post('/api/auth/sign-up/email', {
+      headers,
+      data: {
+        email: identity.email,
+        password: identity.password,
+        name: identity.pseudo,
+        pseudo: identity.pseudo,
+      },
+    });
+    last = response;
+
+    if (response.status() !== 429) return response;
+
+    await waitRetryAfter(response);
+  }
+
+  if (last === null) {
+    throw new Error('Inscription du second compte E2E : aucune réponse reçue.');
+  }
+
+  return last;
+}
+
+/** Attend la fenêtre annoncée par `X-Retry-After`, avec une marge courte. */
+async function waitRetryAfter(response: APIResponse): Promise<void> {
+  const retryAfter = Number(response.headers()['x-retry-after']);
+  const delaySeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10;
+  await sleep(delaySeconds * 1000 + 250);
+}
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
 }
 
 /**
@@ -163,7 +225,7 @@ async function authenticate(context: APIRequestContext, baseURL: string): Promis
  * plusieurs `Set-Cookie` y restent séparés, alors qu'un `Expires` contient une
  * virgule qui casserait un découpage naïf.
  */
-function sessionCookies(
+export function sessionCookies(
   response: APIResponse,
   baseURL: string,
 ): { cookieHeader: string; cookies: StorageCookie[] } {
@@ -178,9 +240,7 @@ function sessionCookies(
   }
 
   if (cookies.length === 0) {
-    throw new Error(
-      'La réponse d’authentification du second compte E2E ne porte aucun cookie de session.',
-    );
+    throw new Error('La réponse d’authentification E2E ne porte aucun cookie de session.');
   }
 
   const cookieHeader = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; ');
@@ -306,26 +366,29 @@ function databaseUrl(): string {
   return url;
 }
 
-export function readSecondAccountFixture(): SecondAccountFixture {
+export function readSecondAccountFixture(workerIndex = currentWorkerIndex()): SecondAccountFixture {
+  const path = secondAccountPath(workerIndex);
   try {
-    return JSON.parse(readFileSync(secondAccountPath, 'utf8')) as SecondAccountFixture;
+    return JSON.parse(readFileSync(path, 'utf8')) as SecondAccountFixture;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Second compte E2E introuvable (${secondAccountPath}). Le « globalSetup » n'a pas ` +
-        `abouti : ${detail}`,
+      `Second compte E2E introuvable (${path}). Le « globalSetup » n'a pas ` + `abouti : ${detail}`,
     );
   }
 }
 
 async function main(): Promise<void> {
-  const fixture = await ensureSecondAccount({
-    baseURL: process.env.E2E_BASE_URL ?? 'https://hexamap.test',
-  });
+  const baseURL = process.env.E2E_BASE_URL ?? 'https://hexamap.test';
+  const workers = resolveWorkerCount();
 
-  console.log(
-    `[e2e] Second compte prêt : ${fixture.pseudo} (${secondStorageStatePath} → ${fixture.cardId}).`,
-  );
+  for (let index = 0; index < workers; index += 1) {
+    const fixture = await ensureSecondAccount(index, { baseURL });
+    console.log(
+      `[e2e] Second compte prêt (worker ${index}) : ${fixture.pseudo} ` +
+        `(${secondStorageStatePath(index)} → ${fixture.cardId}).`,
+    );
+  }
 }
 
 // Garde d'exécution directe, sans effet de bord à l'import : Playwright charge ce
