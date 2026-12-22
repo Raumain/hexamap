@@ -1,11 +1,27 @@
 import { db } from '../db';
 import { env } from '../env';
+import {
+  defaultSchedulerTimers,
+  type SchedulerLogger,
+  type SchedulerTimers,
+} from '../lib/scheduler-timers';
 import { pushEnabled } from '../lib/vapid';
-import { runPushSweep } from './push';
+import { type PushSweepResult, runPushSweep } from './push';
 import { webPushSender } from './push-sender';
 
 export interface PushScheduler {
   stop(): void;
+}
+
+export interface PushSchedulerDeps {
+  /** Remplace `pushEnabled` dans les tests unitaires. */
+  enabled?: () => boolean;
+  /** Cadence du battement ; par défaut `env.PUSH_SWEEP_INTERVAL_MS`. */
+  intervalMs?: number;
+  /** Remplace `runPushSweep({ db, sender: webPushSender })` dans les tests unitaires. */
+  sweep?: () => Promise<PushSweepResult>;
+  timers?: SchedulerTimers;
+  logger?: SchedulerLogger;
 }
 
 /**
@@ -22,10 +38,15 @@ export interface PushScheduler {
  * l'application et n'ont pas à faire tourner une horloge. Seul `index.ts`, qui
  * connaît le cycle de vie du processus, l'appelle.
  */
-export function startPushScheduler(): PushScheduler | null {
-  if (!pushEnabled()) return null;
+export function startPushScheduler(deps: PushSchedulerDeps = {}): PushScheduler | null {
+  const enabled = deps.enabled ?? pushEnabled;
+  if (!enabled()) return null;
 
-  const intervalMs = env.PUSH_SWEEP_INTERVAL_MS;
+  const intervalMs = deps.intervalMs ?? env.PUSH_SWEEP_INTERVAL_MS;
+  const sweep = deps.sweep ?? (() => runPushSweep({ db, sender: webPushSender }));
+  const timers = deps.timers ?? defaultSchedulerTimers;
+  const logger = deps.logger ?? console;
+
   let running = false;
 
   const beat = async (): Promise<void> => {
@@ -33,29 +54,29 @@ export function startPushScheduler(): PushScheduler | null {
     running = true;
 
     try {
-      const result = await runPushSweep({ db, sender: webPushSender });
+      const result = await sweep();
 
       if (result.locked && (result.sent > 0 || result.purged > 0)) {
-        console.log(
+        logger.log(
           `[push] battement : ${result.scanned} lue(s), ${result.sent} envoyée(s), ${result.purged} purgée(s)`,
         );
       }
     } catch (error) {
       // Un battement en échec ne tue pas le processus et n'arrête pas la boucle :
       // la base est peut-être momentanément indisponible, le suivant réessaiera.
-      console.error('[push] battement en échec', error);
+      logger.error('[push] battement en échec', error);
     } finally {
       running = false;
     }
   };
 
-  const timer = setInterval(() => {
+  const timer = timers.schedule(() => {
     void beat();
   }, intervalMs);
 
   return {
     stop(): void {
-      clearInterval(timer);
+      timer.clear();
     },
   };
 }
