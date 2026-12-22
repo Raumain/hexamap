@@ -3,7 +3,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { HttpError, sendHttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
@@ -498,11 +498,7 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
         set.status = 201;
         return { listing };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -637,11 +633,7 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
 
         return { listing, balance: result.balanceAfter, unlocked: result.unlocked };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -719,11 +711,7 @@ export const marketRoutes = new Elysia({ name: 'routes.market', prefix: '/market
 
         return { listing };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

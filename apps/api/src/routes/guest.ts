@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
@@ -40,13 +40,6 @@ const claimSchema = t.Object(
   { additionalProperties: false },
 );
 
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
 export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' })
   .use(authPlugin)
   .get(
@@ -66,9 +59,7 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
         }
         return state;
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -106,9 +97,7 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
         if (!row) return { ticket: null };
         return { ticket: await loadMaskedTicket(db, row.id, user.id) };
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -159,9 +148,7 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
         set.headers['set-cookie'] = clearGuestClaimCookieHeader();
         return result;
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {

@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import type { TradeOfferView } from '../services/trade';
@@ -129,11 +129,7 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
         const { cards, total } = await loadFriendTradeCards(db, user.id, params.friendId);
         return { cards, total };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -165,11 +161,7 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
         set.status = 201;
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -203,11 +195,7 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
         const offer = await acceptTrade(user.id, params.id);
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -234,11 +222,7 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
         const offer = await declineTrade(user.id, params.id);
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -265,11 +249,7 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
         const offer = await cancelTrade(user.id, params.id);
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

@@ -15,7 +15,7 @@ import { sql } from 'kysely';
 import { db } from '../db';
 import { env } from '../env';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { HttpError, httpErrorBody } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { readShopConfig } from '../services/config';
@@ -269,7 +269,7 @@ async function openCheckoutSession(
  */
 function checkoutFailure(error: unknown): { status: number; body: ShopErrorBody } | null {
   if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
+    return { status: error.status, body: httpErrorBody(error) };
   }
   if (error instanceof ShopDisabledError) {
     return { status: 503, body: { code: 'SHOP_DISABLED', message: error.message } };
