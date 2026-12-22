@@ -66,7 +66,7 @@ export function RueCard({
         <RueEngraving />
 
         <header className="relative">
-          <span className="plate-optional font-mono text-[clamp(9px,3.1cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
+          <span className="plate-optional font-mono text-[clamp(11px,3.1cqi,11px)] uppercase tracking-[0.16em] text-ink-faint">
             {CATEGORY_META.RUE.label}
           </span>
         </header>
@@ -78,13 +78,13 @@ export function RueCard({
         </div>
 
         <div className="plate-optional relative">
-          <span className="font-mono text-[clamp(9px,2.9cqi,9px)] uppercase tracking-[0.14em] text-ink-faint">
+          <span className="font-mono text-[clamp(11px,2.9cqi,11px)] uppercase tracking-[0.14em] text-ink-faint">
             Occurrences
           </span>
           <div className="mt-[1%] font-display text-[clamp(11px,5.6cqi,15px)] font-semibold leading-none tabular-nums text-ink">
             {formatNumber(occurrenceCount)}
             {occurrenceCount === null || occurrenceCount === undefined ? null : (
-              <span className="ml-1 font-sans text-[clamp(9px,2.6cqi,9px)] uppercase tracking-[0.1em] text-ink-soft">
+              <span className="ml-1 font-sans text-[clamp(11px,2.6cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
                 rép.
               </span>
             )}
@@ -94,7 +94,7 @@ export function RueCard({
         <footer className="relative mt-[3.5%] flex items-center justify-between gap-1.5 border-t border-ink/20 pt-[3%]">
           <span className="font-display font-semibold leading-none tabular-nums text-[clamp(11px,5.6cqi,15px)]">
             {formatNumber(score)}
-            <span className="plate-optional ml-1 font-sans text-[clamp(9px,2.6cqi,9px)] uppercase tracking-[0.1em] text-ink-soft">
+            <span className="plate-optional ml-1 font-sans text-[clamp(11px,2.6cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
               pts
             </span>
           </span>
