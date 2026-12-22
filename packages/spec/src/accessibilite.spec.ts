@@ -134,6 +134,42 @@ describe('C32 — contrastes WCAG AA des jetons', () => {
     expect(contrast(inkFaint, vellum2)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('le bouton secondaire bascule le laiton profond et sa bordure sur le vélin', () => {
+    const brass = tokens.brass;
+    const brassDeep = tokens['brass-deep'];
+    const vellum = tokens.vellum;
+    const vellum2 = tokens['vellum-2'];
+    const oxide = tokens.oxide;
+    expect(brass).toBeDefined();
+    expect(brassDeep).toBeDefined();
+    expect(vellum).toBeDefined();
+    expect(vellum2).toBeDefined();
+    expect(oxide).toBeDefined();
+    if (!brass || !brassDeep || !vellum || !vellum2 || !oxide) return;
+
+    const textRemap = stylesSource.match(/\.vellum\s+\.text-brass\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(textRemap).toContain('var(--color-brass-deep)');
+    const borderRemap =
+      stylesSource.match(/\.vellum\s+\.border-brass\\\/45\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(borderRemap).toMatch(
+      /color-mix\(in oklab,\s*var\(--color-brass-deep\)\s+75%,\s*transparent\)/,
+    );
+
+    const secondary = readWebFile('components/button.tsx').match(/secondary:\s*'[^']*'/)?.[0] ?? '';
+    expect(secondary).toContain('text-brass');
+    expect(secondary).toContain('border-brass/45');
+
+    expect(contrast(brassDeep, vellum)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brassDeep, vellum2)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brassDeep, blend(brass, vellum, 0.1))).toBeGreaterThanOrEqual(4.5);
+    const oxideTint = blend(oxide, vellum, 0.05);
+    expect(contrast(brassDeep, oxideTint)).toBeGreaterThanOrEqual(4.5);
+
+    const border = blend(brassDeep, vellum, 0.75);
+    expect(contrast(border, vellum)).toBeGreaterThanOrEqual(3);
+    expect(contrast(border, oxideTint)).toBeGreaterThanOrEqual(3);
+  });
+
   it('aucun texte vellum sous 55 % d’opacité n’est utilisé', () => {
     const tooFaint = /(?:text|placeholder:text)-vellum\/(?:35|40|45|50)\b/g;
     const offenders = sourceFiles.flatMap((file) => {
