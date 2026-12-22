@@ -56,8 +56,7 @@ export const PATRIMOINE = {
     groupLabel: 'Affichage',
     night: 'Nuit',
     day: 'Jour',
-    toDay: 'Passer en mode jour',
-    toNight: 'Passer en mode nuit',
+    toggleLabel: 'Affichage jour/nuit',
     lockedHint: 'Le mode jour se débloque avec ce monument.',
   },
 } as const;

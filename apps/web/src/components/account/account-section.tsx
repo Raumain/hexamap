@@ -62,8 +62,7 @@ export function SoundPreferenceToggle() {
       <SoundToggle
         enabled={enabled}
         onToggle={() => setEnabled(!enabled)}
-        labelOn={ACCOUNT_ROOM.preferences.soundOn}
-        labelOff={ACCOUNT_ROOM.preferences.soundOff}
+        label={ACCOUNT_ROOM.preferences.soundLabel}
       />
     </div>
   );

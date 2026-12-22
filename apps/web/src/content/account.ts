@@ -81,8 +81,6 @@ export const ACCOUNT_ROOM = {
     soundLabel: 'Retours sonores',
     soundHint:
       'Le grattage et chaque carte ou Pépite révélée jouent un son court, synthétisé. Désactivé par défaut ; aucun son n’est joué avant votre geste.',
-    soundOn: 'Activer les retours sonores',
-    soundOff: 'Couper les retours sonores',
   },
   export: {
     title: 'Vos données',
