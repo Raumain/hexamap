@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   cancelAuction,
@@ -12,8 +13,6 @@ import {
   placeBid,
   settleDueAuctions,
 } from '../services/auctions';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const categorySchema = t.Union([
   t.Literal('REGION'),

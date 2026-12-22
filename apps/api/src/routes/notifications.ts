@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   countUnread,
@@ -11,8 +12,6 @@ import {
   type NotificationRow,
   purgeExpiredNotifications,
 } from '../services/notifications';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 /**
  * Union littérale et non chaîne libre : une famille inconnue est refusée par le

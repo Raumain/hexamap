@@ -4,6 +4,7 @@ import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { mailTransportConfigured } from '../lib/mailer';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   buildAccountExport,
@@ -12,8 +13,6 @@ import {
   requestEmailChange,
   updatePseudo,
 } from '../services/account';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const nullableString = t.Union([t.String(), t.Null()]);
 

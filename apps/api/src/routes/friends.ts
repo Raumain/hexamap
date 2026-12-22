@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   acceptRequest,
@@ -59,8 +60,6 @@ const requestResponseSchema = t.Object(
 
 const removedSchema = t.Object({ removed: t.Literal(true) }, { additionalProperties: false });
 const blockedSchema = t.Object({ blocked: t.Literal(true) }, { additionalProperties: false });
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const ERROR_STATUS: Record<FriendErrorCode, 400 | 404 | 409 | 429> = {
   SELF_FRIENDSHIP: 400,

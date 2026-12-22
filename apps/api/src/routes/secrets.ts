@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { listUnlockedSecrets, loadActiveTitle } from '../services/secrets';
 
@@ -25,8 +26,6 @@ const secretsViewSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 /**
  * Les succès secrets du joueur courant. Aucun secret verrouillé n'est rendu :

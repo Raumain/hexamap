@@ -2,10 +2,9 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { claimCompletionRewards, getCompletionRewards } from '../services/completion-rewards';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const kindSchema = t.Union([t.Literal('DEPARTEMENT'), t.Literal('REGION')]);
 

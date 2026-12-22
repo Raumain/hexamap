@@ -16,11 +16,10 @@ import { db } from '../db';
 import { env } from '../env';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { readShopConfig } from '../services/config';
 import { dailyCapReached, refundEcus } from '../services/shop';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const shopClosedMessage = 'La boutique est fermée : aucune clé de paiement configurée.';
 

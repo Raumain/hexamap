@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadAtlasDepartement, loadAtlasShare, loadAtlasSummary } from '../services/atlas';
 
@@ -109,8 +110,6 @@ const shareSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const departementNotFound = {
   code: 'DEPARTEMENT_NOT_FOUND',
