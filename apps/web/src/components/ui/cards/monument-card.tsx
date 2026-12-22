@@ -191,7 +191,8 @@ export function MonumentCard(props: MonumentCardProps) {
     monument: true,
     locked: locked || hidden,
     decorative,
-    ratio: detailed ? 'plate' : 'card',
+    // Ratio 5/7 fixe (viewBox 200×280) : identique en variante compacte et détaillée.
+    ratio: 'card',
     className,
     source,
   });
