@@ -56,9 +56,9 @@ function refineTrustedProxies(
     return;
   }
 
-  // Better Auth ignore silencieusement les formes `[::1]` et `fe80::1%eth0` que
-  // `parseTrustedProxies` normalise : les refuser ici garantit que les deux
-  // parseurs retiennent exactement les mêmes entrées.
+  // Better Auth ignore silencieusement `[::1]` et `fe80::1%eth0`, que
+  // `parseTrustedProxies` normalise : les refuser ici aligne les deux parseurs
+  // sur les entrées réalistes, sans prétendre à une équivalence absolue.
   const hasIncompatibleEntry = entries.some((entry) =>
     ['[', ']', '%'].some((character) => entry.includes(character)),
   );
