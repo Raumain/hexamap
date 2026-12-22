@@ -115,13 +115,25 @@ function appendLog(path: string, text: string): void {
   appendFileSync(path, text, 'utf8');
 }
 
+/**
+ * Bun charge automatiquement `.env` dans `process.env` ; le `GITHUB_TOKEN` du projet
+ * (jeton à portée limitée) masquerait alors le jeton OAuth de `gh` (keyring) et
+ * ferait échouer la création des PR. On retire ces variables pour les sous-processus.
+ */
+function childEnv(extra?: Record<string, string | undefined>): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  delete env.GITHUB_TOKEN;
+  delete env.GH_TOKEN;
+  return extra ? { ...env, ...extra } : env;
+}
+
 function capture(
   command: string[],
   options: { cwd?: string; env?: Record<string, string | undefined> } = {},
 ): CommandResult {
   const result = Bun.spawnSync(command, {
     cwd: options.cwd,
-    env: options.env ? { ...process.env, ...options.env } : process.env,
+    env: childEnv(options.env),
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -150,7 +162,7 @@ function runStreaming(
     }
     const child = spawnChild(first, command.slice(1), {
       cwd,
-      env: options.env ? { ...process.env, ...options.env } : process.env,
+      env: childEnv(options.env),
       stdio: ['ignore', fd, fd],
     });
     const finish = (code: number, signal: string | null): void => {
