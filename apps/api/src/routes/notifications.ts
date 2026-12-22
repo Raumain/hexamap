@@ -1,5 +1,4 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
@@ -71,14 +70,14 @@ export const notificationRoutes = new Elysia({
       try {
         // Balayage à 90 jours avant la lecture, borné à ce compte. Deux
         // instructions : aucune transaction n'est nécessaire.
-        await purgeExpiredNotifications(db, user.id);
-        const page = await listNotifications(db, user.id, {
+        await purgeExpiredNotifications(user.id);
+        const page = await listNotifications(user.id, {
           limit: query.limit ?? 30,
           cursor: query.cursor ?? null,
           family: query.family ?? null,
           unread: query.unread === 'true',
         });
-        const unread = await countUnread(db, user.id);
+        const unread = await countUnread(user.id);
 
         return { items: page.items.map(toItem), nextCursor: page.nextCursor, unread };
       } catch (error) {
@@ -115,7 +114,7 @@ export const notificationRoutes = new Elysia({
         return unauthorized;
       }
 
-      return { unread: await countUnread(db, user.id) };
+      return { unread: await countUnread(user.id) };
     },
     {
       response: {
@@ -132,13 +131,13 @@ export const notificationRoutes = new Elysia({
         return unauthorized;
       }
 
-      const item = await markNotificationRead(db, user.id, params.id);
+      const item = await markNotificationRead(user.id, params.id);
       if (!item) {
         set.status = 404;
         return { code: 'NOTIFICATION_NOT_FOUND', message: 'Notification introuvable.' };
       }
 
-      return { item: toItem(item), unread: await countUnread(db, user.id) };
+      return { item: toItem(item), unread: await countUnread(user.id) };
     },
     {
       params: t.Object({ id: t.String({ format: 'uuid' }) }),
@@ -160,8 +159,8 @@ export const notificationRoutes = new Elysia({
         return unauthorized;
       }
 
-      const marked = await markAllNotificationsRead(db, user.id);
-      return { marked, unread: await countUnread(db, user.id) };
+      const marked = await markAllNotificationsRead(user.id);
+      return { marked, unread: await countUnread(user.id) };
     },
     {
       response: {

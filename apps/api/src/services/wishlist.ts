@@ -7,6 +7,7 @@ import {
   type WishlistMatch,
   type WishlistView,
 } from '@hexamap/shared';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { readWishlistConfig } from './config';
 import { cardNomKey, type Executor } from './draw';
@@ -486,4 +487,32 @@ export async function notifyWishlistMatchesForListing(
     });
   }
   await emitNotifications(exec, inputs);
+}
+
+/** Souhaits du joueur pour la route. */
+export async function getWishlistForUser(userId: string): Promise<WishlistView> {
+  return getWishlist(db, userId);
+}
+
+/** Ajout d'un souhait pour la route, dans sa transaction. */
+export async function addWishlistItemForUser(
+  userId: string,
+  rawCategory: string,
+  refCode: string,
+): Promise<{ added: boolean; item: WishlistEntry }> {
+  return db.transaction().execute((trx) => addWishlistItem(trx, userId, rawCategory, refCode));
+}
+
+/** Retrait d'un souhait pour la route. */
+export async function removeWishlistItemForUser(
+  userId: string,
+  rawCategory: string,
+  refCode: string,
+): Promise<{ removed: boolean }> {
+  return removeWishlistItem(db, userId, rawCategory, refCode);
+}
+
+/** Correspondances d'amis pour la route. */
+export async function findWishMatchesForUser(userId: string): Promise<WishlistMatch[]> {
+  return findWishMatches(db, userId);
 }

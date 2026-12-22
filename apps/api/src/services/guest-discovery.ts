@@ -1,13 +1,21 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { DAY_MS } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { env } from '../env';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { readGuestDiscoveryConfig } from './config';
 import type { Executor } from './draw';
-import { expireStaleTicket, type GenerateTicketOptions, generateTicket } from './ticket';
+import {
+  expireStaleTicket,
+  type GenerateTicketOptions,
+  generateTicket,
+  loadMaskedTicket,
+  type MaskedTicket,
+  touchGuestState,
+} from './ticket';
 
 /** Cookie HttpOnly portant la réclamation d'un invité (signé HMAC, 72 h). */
 export const GUEST_CLAIM_COOKIE = 'hexamap_guest_claim';
@@ -116,21 +124,6 @@ async function countCards(exec: Executor, userId: string): Promise<number> {
     .where('user_id', '=', userId)
     .executeTakeFirstOrThrow();
   return Number(row.total);
-}
-
-/** Rafraîchit la dernière activité d'un invité (et crée sa ligne au besoin). */
-export async function touchGuestState(
-  exec: Executor,
-  userId: string,
-  now: Date = new Date(),
-): Promise<{ ticketsCreated: number }> {
-  const row = await exec
-    .insertInto('guest_discovery_state')
-    .values({ user_id: userId, created_at: now, last_seen_at: now })
-    .onConflict((oc) => oc.column('user_id').doUpdateSet({ last_seen_at: now }))
-    .returning('tickets_created')
-    .executeTakeFirstOrThrow();
-  return { ticketsCreated: row.tickets_created };
 }
 
 /** État de la découverte : quota, cartes et éligibilité à la récupération. */
@@ -363,4 +356,27 @@ export async function cleanupInactiveGuests(
   // à l'appelant de vider le cache après validation.
   if (result.rows.length > 0) invalidatePlayerSeoCache();
   return result.rows.length;
+}
+
+/** État de la découverte du joueur courant. */
+export async function getGuestStateForUser(
+  userId: string,
+  now: Date = new Date(),
+): Promise<GuestState> {
+  return getGuestState(db, userId, now);
+}
+
+/** Création invité : quota + TTL, aucune charge. */
+export async function createTicketForGuest(userId: string): Promise<MaskedTicket> {
+  const { ticketId } = await db.transaction().execute((trx) => createGuestTicket(trx, userId));
+  return loadMaskedTicket(db, ticketId, userId);
+}
+
+/** Réclame les cartes d'un invité dans sa propre transaction. */
+export async function claimGuestForUser(
+  guestUserId: string,
+  targetUserId: string,
+  now: Date = new Date(),
+): Promise<GuestClaimResult> {
+  return db.transaction().execute((trx) => claimGuest(trx, guestUserId, targetUserId, now));
 }

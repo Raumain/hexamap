@@ -7,6 +7,7 @@ import {
   notificationDedupeKey,
 } from '@hexamap/shared';
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 
 export type NotificationExecutor = Kysely<Database> | Transaction<Database>;
@@ -110,11 +111,8 @@ export async function emitNotification(
  * rétention est écrit en SQL : l'horloge qui fait foi est celle de PostgreSQL,
  * jamais celle du process API.
  */
-export async function purgeExpiredNotifications(
-  exec: NotificationExecutor,
-  userId: string,
-): Promise<number> {
-  const result = await exec
+export async function purgeExpiredNotifications(userId: string): Promise<number> {
+  const result = await db
     .deleteFrom('notifications')
     .where('user_id', '=', userId)
     .where(sql<boolean>`created_at < now() - interval '90 days'`)
@@ -181,11 +179,10 @@ function decodeCursor(cursor: string): { timestamp: string; id: string } {
  * ligne déjà lue, sinon le curseur d'une liste filtrée pointerait dans une autre.
  */
 export async function listNotifications(
-  exec: NotificationExecutor,
   userId: string,
   options: { limit: number; cursor: string | null; family?: string | null; unread?: boolean },
 ): Promise<{ items: NotificationRow[]; nextCursor: string | null }> {
-  let query = exec
+  let query = db
     .selectFrom('notifications')
     .select([
       'id',
@@ -249,10 +246,10 @@ export async function listNotifications(
  * n'écrit jamais, il ignore simplement ce que la purge supprimerait, pour que
  * la cloche et la salle ne divergent jamais.
  */
-export async function countUnread(exec: NotificationExecutor, userId: string): Promise<number> {
-  const row = await exec
+export async function countUnread(userId: string): Promise<number> {
+  const row = await db
     .selectFrom('notifications')
-    .select(exec.fn.countAll<string>().as('total'))
+    .select(db.fn.countAll<string>().as('total'))
     .where('user_id', '=', userId)
     .where('read_at', 'is', null)
     .where(sql<boolean>`created_at >= now() - interval '90 days'`)
@@ -267,11 +264,10 @@ export async function countUnread(exec: NotificationExecutor, userId: string): P
  * compte, indistinctement (404).
  */
 export async function markNotificationRead(
-  exec: NotificationExecutor,
   userId: string,
   id: string,
 ): Promise<NotificationRow | null> {
-  const row = await exec
+  const row = await db
     .updateTable('notifications')
     .set({ read_at: sql<Date>`coalesce(read_at, now())` })
     .where('id', '=', id)
@@ -290,11 +286,8 @@ export async function markNotificationRead(
   };
 }
 
-export async function markAllNotificationsRead(
-  exec: NotificationExecutor,
-  userId: string,
-): Promise<number> {
-  const result = await exec
+export async function markAllNotificationsRead(userId: string): Promise<number> {
+  const result = await db
     .updateTable('notifications')
     .set({ read_at: sql<Date>`now()` })
     .where('user_id', '=', userId)

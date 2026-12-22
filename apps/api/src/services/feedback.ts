@@ -37,6 +37,25 @@ export interface SubmittedFeedback {
   number: number;
 }
 
+interface FeedbackImage {
+  mimeType: string;
+  data: Uint8Array<ArrayBuffer>;
+}
+
+/** Image publique d'une capture, ou `null` si l'identifiant est inconnu. */
+export async function loadFeedbackImage(id: string): Promise<FeedbackImage | null> {
+  const row = await db
+    .selectFrom('feedback_images')
+    .select(['mime_type', 'data'])
+    .where('id', '=', id)
+    .executeTakeFirst();
+
+  if (!row) {
+    return null;
+  }
+  return { mimeType: row.mime_type, data: new Uint8Array(row.data) };
+}
+
 function isAllowedMime(value: string): value is FeedbackScreenshotMime {
   return (FEEDBACK_SCREENSHOT_MIMES as readonly string[]).includes(value);
 }

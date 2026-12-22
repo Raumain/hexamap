@@ -1,11 +1,10 @@
 import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { type FeedbackScreenshot, submitFeedback } from '../services/feedback';
+import { type FeedbackScreenshot, loadFeedbackImage, submitFeedback } from '../services/feedback';
 
 const feedbackTypeSchema = t.Union([t.Literal('bug'), t.Literal('suggestion')]);
 
@@ -88,23 +87,19 @@ export function feedbackRoutes({ fetchImpl }: { fetchImpl: typeof fetch }) {
 export const feedbackImageRoutes = new Elysia({ name: 'routes.feedback-images' }).get(
   '/feedback/images/:id',
   async ({ params, set }) => {
-    const row = await db
-      .selectFrom('feedback_images')
-      .select(['mime_type', 'data'])
-      .where('id', '=', params.id)
-      .executeTakeFirst();
+    const image = await loadFeedbackImage(params.id);
 
-    if (!row) {
+    if (!image) {
       set.status = 404;
       return imageNotFound;
     }
 
-    return new Response(new Uint8Array(row.data), {
+    return new Response(image.data, {
       status: 200,
       headers: {
-        'Content-Type': row.mime_type,
+        'Content-Type': image.mimeType,
         'Cache-Control': IMAGE_CACHE_CONTROL,
-        'Content-Length': String(row.data.byteLength),
+        'Content-Length': String(image.data.byteLength),
       },
     });
   },

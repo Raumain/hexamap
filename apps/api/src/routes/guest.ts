@@ -1,5 +1,4 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
 import { sendHttpError } from '../lib/http-error';
@@ -7,16 +6,16 @@ import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  claimGuest,
+  claimGuestForUser,
   clearGuestClaimCookieHeader,
   extractGuestClaimCookie,
   GUEST_CLAIM_COOKIE_TTL_MS,
-  getGuestState,
+  getGuestStateForUser,
   serializeGuestClaimCookie,
   signGuestClaimToken,
   verifyGuestClaimToken,
 } from '../services/guest-discovery';
-import { expireStaleTicket, loadMaskedTicket } from '../services/ticket';
+import { loadCurrentTicket } from '../services/ticket';
 import { maskedTicketSchema } from './tickets';
 
 const stateSchema = t.Object(
@@ -50,7 +49,7 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
         return unauthorized;
       }
       try {
-        const state = await getGuestState(db, user.id);
+        const state = await getGuestStateForUser(user.id);
         if (state.isGuest) {
           const expiresAt = new Date(Date.now() + GUEST_CLAIM_COOKIE_TTL_MS);
           set.headers['set-cookie'] = serializeGuestClaimCookie(
@@ -86,16 +85,7 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
         };
       }
       try {
-        await expireStaleTicket(db, user.id);
-        const row = await db
-          .selectFrom('tickets')
-          .select('id')
-          .where('user_id', '=', user.id)
-          .where('status', '=', 'ACTIVE')
-          .orderBy('created_at', 'desc')
-          .executeTakeFirst();
-        if (!row) return { ticket: null };
-        return { ticket: await loadMaskedTicket(db, row.id, user.id) };
+        return { ticket: await loadCurrentTicket(user.id) };
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -139,9 +129,7 @@ export const guestRoutes = new Elysia({ name: 'routes.guest', prefix: '/guest' }
       }
 
       try {
-        const result = await db
-          .transaction()
-          .execute((trx) => claimGuest(trx, verified.guestUserId, user.id));
+        const result = await claimGuestForUser(verified.guestUserId, user.id);
         // Invalidation après le commit : une résolution concurrente ne peut plus
         // relire l'ancien propriétaire et recacher sa page partagée.
         if (result.claimed) invalidatePlayerSeoCache();

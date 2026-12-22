@@ -1,10 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { drawMonument, getMonumentsState } from '../services/monuments';
+import { drawMonumentForUser, getMonumentsStateForUser } from '../services/monuments';
 import { secureRng } from '../services/rng';
 
 const monumentSchema = t.Object(
@@ -56,7 +55,7 @@ export const monumentRoutes = new Elysia({ name: 'routes.monuments', prefix: '/m
         return unauthorized;
       }
       try {
-        return await getMonumentsState(db, user.id);
+        return await getMonumentsStateForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -77,7 +76,7 @@ export const monumentRoutes = new Elysia({ name: 'routes.monuments', prefix: '/m
         return unauthorized;
       }
       try {
-        return await drawMonument(db, user.id, secureRng);
+        return await drawMonumentForUser(user.id, secureRng);
       } catch (error) {
         return sendHttpError(set, error);
       }

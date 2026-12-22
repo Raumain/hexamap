@@ -14,6 +14,7 @@ import {
   completionTierReached,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { type CompletionRewardsConfig, readCompletionRewardsConfig } from './config';
 import type { Executor } from './draw';
@@ -375,4 +376,17 @@ export async function claimCompletionRewards(
   }
 
   return { claimed, totalEcus };
+}
+
+/** État des récompenses de complétion pour les routes, lu sur la base racine. */
+export async function getCompletionRewardsForUser(userId: string): Promise<CompletionRewardsView> {
+  return getCompletionRewards(db, userId);
+}
+
+/** Réclamation des paliers éligibles, transaction portée par le service. */
+export async function claimCompletionRewardsForUser(
+  userId: string,
+  now: Date = new Date(),
+): Promise<CompletionRewardsClaimResult> {
+  return db.transaction().execute((trx) => claimCompletionRewards(trx, userId, now));
 }

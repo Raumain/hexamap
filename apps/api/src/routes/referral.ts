@@ -1,10 +1,13 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { claimReferral, getReferralMilestones, readReferralSummary } from '../services/referral';
+import {
+  claimReferralCode,
+  getReferralMilestonesForUser,
+  getReferralSummary,
+} from '../services/referral';
 
 const summarySchema = t.Object(
   {
@@ -83,7 +86,7 @@ export const referralRoutes = new Elysia({ name: 'routes.referral', prefix: '/re
         return unauthorized;
       }
       try {
-        return await getReferralMilestones(db, user.id);
+        return await getReferralMilestonesForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -105,9 +108,7 @@ export const referralRoutes = new Elysia({ name: 'routes.referral', prefix: '/re
       }
 
       try {
-        return await db
-          .transaction()
-          .execute((trx) => readReferralSummary(trx, user.id, new Date()));
+        return await getReferralSummary(user.id, new Date());
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -129,9 +130,7 @@ export const referralRoutes = new Elysia({ name: 'routes.referral', prefix: '/re
       }
 
       try {
-        return await db
-          .transaction()
-          .execute((trx) => claimReferral(trx, user.id, body.code, new Date()));
+        return await claimReferralCode(user.id, body.code, new Date());
       } catch (error) {
         return sendHttpError(set, error);
       }

@@ -1,17 +1,16 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  acceptRequest,
-  blockPlayer,
-  declineRequest,
+  acceptFriendRequest,
+  blockPlayerForUser,
+  declineFriendRequest,
   type FriendErrorCode,
-  findPlayerByPseudo,
-  listFriends,
-  removeFriend,
-  sendRequest,
+  listFriendsForUser,
+  removeFriendForUser,
+  searchPlayerByPseudo,
+  sendFriendRequest,
 } from '../services/friends';
 
 const friendshipStatusSchema = t.Union([
@@ -100,7 +99,7 @@ export const friendRoutes = new Elysia({ name: 'routes.friends' })
         set.status = 401;
         return unauthorized;
       }
-      return listFriends(db, user.id);
+      return listFriendsForUser(user.id);
     },
     {
       response: {
@@ -123,13 +122,13 @@ export const friendRoutes = new Elysia({ name: 'routes.friends' })
         return failure('PLAYER_NOT_FOUND');
       }
 
-      const target = await findPlayerByPseudo(db, pseudo);
+      const target = await searchPlayerByPseudo(pseudo);
       if (!target) {
         set.status = 404;
         return failure('PLAYER_NOT_FOUND');
       }
 
-      const result = await sendRequest(db, user.id, target.id);
+      const result = await sendFriendRequest(user.id, target.id);
       if (!result.ok) {
         set.status = ERROR_STATUS[result.code];
         return failure(result.code);
@@ -159,7 +158,7 @@ export const friendRoutes = new Elysia({ name: 'routes.friends' })
         return unauthorized;
       }
 
-      const result = await acceptRequest(db, user.id, params.id);
+      const result = await acceptFriendRequest(user.id, params.id);
       if (!result.ok) {
         set.status = ERROR_STATUS[result.code];
         return failure(result.code);
@@ -184,7 +183,7 @@ export const friendRoutes = new Elysia({ name: 'routes.friends' })
         return unauthorized;
       }
 
-      const result = await declineRequest(db, user.id, params.id);
+      const result = await declineFriendRequest(user.id, params.id);
       if (!result.ok) {
         set.status = ERROR_STATUS[result.code];
         return failure(result.code);
@@ -209,7 +208,7 @@ export const friendRoutes = new Elysia({ name: 'routes.friends' })
         return unauthorized;
       }
 
-      const result = await removeFriend(db, user.id, params.id);
+      const result = await removeFriendForUser(user.id, params.id);
       if (!result.ok) {
         set.status = ERROR_STATUS[result.code];
         return failure(result.code);
@@ -235,7 +234,7 @@ export const friendRoutes = new Elysia({ name: 'routes.friends' })
         return unauthorized;
       }
 
-      const result = await blockPlayer(db, user.id, body.userId);
+      const result = await blockPlayerForUser(user.id, body.userId);
       if (!result.ok) {
         set.status = ERROR_STATUS[result.code];
         return failure(result.code);

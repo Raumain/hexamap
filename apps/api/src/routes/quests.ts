@@ -1,10 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { claimDailyQuest, getDailyQuests } from '../services/quests';
+import { claimDailyQuestForUser, getDailyQuestsForUser } from '../services/quests';
 
 const questSchema = t.Object(
   {
@@ -75,7 +74,7 @@ export const questRoutes = new Elysia({ name: 'routes.quests', prefix: '/quests'
         return unauthorized;
       }
       try {
-        return await getDailyQuests(db, user.id, new Date());
+        return await getDailyQuestsForUser(user.id, new Date());
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -96,9 +95,7 @@ export const questRoutes = new Elysia({ name: 'routes.quests', prefix: '/quests'
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => claimDailyQuest(trx, user.id, params.key, new Date()));
+        return await claimDailyQuestForUser(user.id, params.key, new Date());
       } catch (error) {
         return sendHttpError(set, error);
       }
