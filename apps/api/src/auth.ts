@@ -48,18 +48,6 @@ export const trustedOrigins = [
 // HTTP simple à l'intérieur du réseau Docker, peut les désactiver explicitement.
 const useSecureCookies = env.AUTH_COOKIE_SECURE ?? env.NODE_ENV === 'production';
 
-// Sans mandataire de confiance, aucune IP cliente n'est résolue et Better Auth
-// replie tout le trafic sur un seau de rate limiting unique par chemin : un
-// attaquant peut alors épuiser la limite de connexion de tous les joueurs.
-// L'avertissement reste un avertissement — une bordure légitime peut terminer
-// TLS sans produire d'`X-Forwarded-For`, et un échec au démarrage couperait
-// l'application pour un réglage perfectible.
-if (env.NODE_ENV === 'production' && env.TRUSTED_PROXIES.trim() === '') {
-  console.warn(
-    '[hexamap] TRUSTED_PROXIES est vide : aucune adresse IP cliente n’est résolue derrière un mandataire, donc le rate limiting d’authentification est réduit à un unique seau partagé par chemin. Un attaquant peut épuiser la limite de connexion de tous les joueurs. Renseignez l’adresse ou le CIDR du reverse proxy dans TRUSTED_PROXIES (séparés par des virgules) et transmettez X-Forwarded-For depuis la bordure.',
-  );
-}
-
 // Le pseudo est l'identité publique : il sert
 // d'URL dans `/players/:id`, donc il est validé en forme et unique sans tenir
 // compte de la casse. La forme est décidée une seule fois, par
@@ -276,9 +264,9 @@ export const auth = betterAuth({
     // mandataire d'hébergement.
     //
     // `ipAddressHeaders` nomme les en-têtes lus ; `trustedProxies` dit à qui
-    // faire confiance pour les écrire. La liste reste vide tant que la bordure
-    // n'est pas connue : aucun en-tête n'est cru, donc aucune IP ne peut être
-    // falsifiée par un client. Renseigner `TRUSTED_PROXIES` au déploiement.
+    // faire confiance pour les écrire. En production, le schéma d'environnement
+    // exige au moins une entrée valide dans `TRUSTED_PROXIES` ; hors production
+    // la liste peut rester vide : aucun en-tête n'est alors cru.
     ipAddress: {
       ipAddressHeaders: ['x-forwarded-for'],
       trustedProxies: env.TRUSTED_PROXIES.split(',')

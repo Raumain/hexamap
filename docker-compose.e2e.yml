@@ -60,6 +60,11 @@ services:
       # Origine canonique du banc : `robots.txt` et `sitemap.xml` doivent citer
       # l'adresse réellement servie, jamais `http://localhost`.
       PUBLIC_ORIGIN: https://hexamap.test
+      # L'API tourne en NODE_ENV=production : le schéma exige `TRUSTED_PROXIES`.
+      # Seule la bordure Caddy (IPv4 statique 10.213.180.2 sur le réseau `e2e`)
+      # transmet `X-Forwarded-For` ; les autres services gardent un adressage
+      # dynamique et ne sont donc jamais crus.
+      TRUSTED_PROXIES: 10.213.180.2/32
       BLASONS_DIR: /data/blasons
       # La suppression de compte est éteinte par défaut (les pages légales ne
       # sont pas définitives). Le banc l'allume pour prouver la cascade : la
@@ -90,6 +95,11 @@ services:
       - ./scripts/e2e/Caddyfile:/etc/caddy/Caddyfile:ro
     networks:
       e2e:
+        # IPv4 statique : `TRUSTED_PROXIES` de l'API épingle cette adresse
+        # (10.213.180.2/32). Choisie dans 10.213.180.0/24, sous-réseau privé
+        # dédié pour éviter toute collision avec un réseau local ou un autre
+        # banc Docker.
+        ipv4_address: 10.213.180.2
         aliases:
           - hexamap.test
     healthcheck:
@@ -153,6 +163,12 @@ services:
 
 networks:
   e2e:
+    # Sous-réseau privé fixe : le service `proxy` y reçoit une IPv4 statique
+    # (10.213.180.2) référencée par `TRUSTED_PROXIES` côté API. Les autres
+    # services restent sans adressage statique (attribution dynamique).
+    ipam:
+      config:
+        - subnet: 10.213.180.0/24
 
 volumes:
   pgdata_e2e:
