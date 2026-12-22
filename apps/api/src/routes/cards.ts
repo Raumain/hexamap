@@ -1,8 +1,14 @@
+import { parseCollectionSearch } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { listUserCards, loadCardDetailForUser, loadCollectionStats } from '../services/cards';
+import {
+  listUserCards,
+  listUserCollection,
+  loadCardDetailForUser,
+  loadCollectionStats,
+} from '../services/cards';
 import { badgeSchema } from './schemas';
 
 const raritySchema = t.Union([
@@ -32,32 +38,38 @@ const kindSchema = t.Union([
 
 /** Plafond de `limit` sur `GET /cards`, aligné sur la taille de page du client (1 000). */
 const CARDS_LIMIT_MAX = 1000;
+/** Plafond de `limit` sur `GET /collection/cards`, la page du Cadastre (100 par défaut). */
+const COLLECTION_LIMIT_MAX = 200;
 
-const cardSchema = t.Object(
-  {
-    id: t.String(),
-    category: categorySchema,
-    refCode: t.String(),
-    nom: t.String(),
-    codePostal: t.Union([t.String(), t.Null()]),
-    blasonUrl: t.Union([t.String(), t.Null()]),
-    blasonCredit: t.Union([t.String(), t.Null()]),
-    rarity: t.Union([raritySchema, t.Null()]),
-    score: t.Union([t.Integer(), t.Null()]),
-    acquiredAt: t.String(),
-    source: t.Union([
-      t.Literal('TICKET'),
-      t.Literal('MARKET'),
-      t.Literal('REWARD'),
-      t.Literal('CRAFT'),
-      t.Literal('BASE'),
-    ]),
-    kind: kindSchema,
-    locked: t.Boolean(),
-    usedInTableaux: t.Boolean(),
-    engaged: t.Boolean(),
-    badge: t.Union([badgeSchema, t.Null()]),
-  },
+const cardFields = {
+  id: t.String(),
+  category: categorySchema,
+  refCode: t.String(),
+  nom: t.String(),
+  codePostal: t.Union([t.String(), t.Null()]),
+  blasonUrl: t.Union([t.String(), t.Null()]),
+  blasonCredit: t.Union([t.String(), t.Null()]),
+  rarity: t.Union([raritySchema, t.Null()]),
+  score: t.Union([t.Integer(), t.Null()]),
+  acquiredAt: t.String(),
+  source: t.Union([
+    t.Literal('TICKET'),
+    t.Literal('MARKET'),
+    t.Literal('REWARD'),
+    t.Literal('CRAFT'),
+    t.Literal('BASE'),
+  ]),
+  kind: kindSchema,
+  locked: t.Boolean(),
+  usedInTableaux: t.Boolean(),
+  engaged: t.Boolean(),
+  badge: t.Union([badgeSchema, t.Null()]),
+};
+
+const cardSchema = t.Object(cardFields, { additionalProperties: false });
+
+const collectionCardSchema = t.Object(
+  { ...cardFields, exemplaireCount: t.Integer() },
   { additionalProperties: false },
 );
 
@@ -74,6 +86,18 @@ const statsSchema = t.Object(
   {
     total: t.Integer(),
     byRarity: t.Array(rarityCountSchema),
+    byCategory: t.Array(categoryCountSchema),
+  },
+  { additionalProperties: false },
+);
+
+const collectionCardsSchema = t.Object(
+  {
+    items: t.Array(collectionCardSchema),
+    total: t.Integer(),
+    nextOffset: t.Union([t.Integer(), t.Null()]),
+    sort: t.String(),
+    totalCards: t.Integer(),
     byCategory: t.Array(categoryCountSchema),
   },
   { additionalProperties: false },
@@ -217,6 +241,36 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
           { items: t.Array(cardSchema), total: t.Integer() },
           { additionalProperties: false },
         ),
+        401: errorSchema,
+      },
+    },
+  )
+  .get(
+    '/collection/cards',
+    async ({ user, query, set }) => {
+      if (!user) {
+        set.status = 401;
+        return unauthorized;
+      }
+
+      return listUserCollection(user.id, {
+        ...parseCollectionSearch(query),
+        sort: query.sort ?? '',
+        limit: query.limit ?? 100,
+        offset: query.offset ?? 0,
+      });
+    },
+    {
+      query: t.Object({
+        categorie: t.Optional(t.String()),
+        rarete: t.Optional(t.String()),
+        q: t.Optional(t.String()),
+        sort: t.Optional(t.String()),
+        limit: t.Optional(t.Integer({ minimum: 1, maximum: COLLECTION_LIMIT_MAX })),
+        offset: t.Optional(t.Integer({ minimum: 0 })),
+      }),
+      response: {
+        200: collectionCardsSchema,
         401: errorSchema,
       },
     },

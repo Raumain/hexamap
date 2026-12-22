@@ -12,6 +12,7 @@ function isGuestAllowed(method: string, pathname: string): boolean {
   if (pathname === '/api/v1/tickets' || pathname.startsWith('/api/v1/tickets/')) return true;
   if (pathname === '/api/v1/guest' || pathname.startsWith('/api/v1/guest/')) return true;
   if (method === 'GET' && pathname === '/api/v1/cards') return true;
+  if (method === 'GET' && pathname === '/api/v1/collection/cards') return true;
   return false;
 }
 

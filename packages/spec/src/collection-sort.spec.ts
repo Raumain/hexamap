@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { COLLECTION_SORT } from '../../../apps/web/src/content/collection';
 import {
   type CollectionSortValue,
+  nextCollectionSort,
   sortingToValue,
   valueToSorting,
 } from '../../../apps/web/src/lib/collection-sort';
@@ -55,5 +56,23 @@ describe('Cadastre tri §3.2 — une seule source, jamais une colonne inventée'
 
   it('Cadastre tri §3.2 — le menu ne déclare aucune valeur en double', () => {
     expect(new Set(MENU_VALUES).size).toBe(MENU_VALUES.length);
+  });
+});
+
+describe('Cadastre tri §3.3 — le cycle d’un en-tête de colonne', () => {
+  it('Cadastre tri §3.3 — le cycle complet va du croissant au décroissant puis s’efface', () => {
+    const asc = nextCollectionSort('', 'nom');
+    const desc = nextCollectionSort(asc, 'nom');
+
+    expect(asc).toBe('nom:asc');
+    expect(desc).toBe('nom:desc');
+    expect(nextCollectionSort(desc, 'nom')).toBe('');
+  });
+
+  it('Cadastre tri §3.3 — cliquer sur une autre colonne repart en croissant', () => {
+    expect(nextCollectionSort('nom:asc', 'score')).toBe('score:asc');
+    expect(nextCollectionSort('nom:desc', 'score')).toBe('score:asc');
+    expect(nextCollectionSort('', 'exemplaireCount')).toBe('exemplaireCount:asc');
+    expect(nextCollectionSort('inconnu:desc', 'score')).toBe('score:asc');
   });
 });
