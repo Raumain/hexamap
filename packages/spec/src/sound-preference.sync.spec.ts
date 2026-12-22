@@ -4,7 +4,13 @@ let preference = false;
 let audioEnabled = false;
 const audioCalls: boolean[] = [];
 
+// Bun conserve `mock.module` entre les fichiers d'une même exécution : le mock
+// étale les exports réels pour ne jamais masquer `primeScratchAudio`,
+// `revealTone` ou les autres fonctions attendues par les specs suivantes.
+const actualScratchAudio = await import('../../../apps/web/src/lib/scratch-audio');
+
 mock.module('../../../apps/web/src/lib/scratch-audio.ts', () => ({
+  ...actualScratchAudio,
   isSoundEnabled: () => preference,
   setScratchAudioEnabled: (next: boolean) => {
     audioEnabled = next;
