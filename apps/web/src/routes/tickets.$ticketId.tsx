@@ -404,6 +404,7 @@ function EnteteGrille({
           onToggle={onBasculerSon}
           labelOn={TICKET.soundOn}
           labelOff={TICKET.soundOff}
+          tone="paper"
         />
       </div>
     </div>
