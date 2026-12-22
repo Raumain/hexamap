@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { authPlugin } from '../middleware/auth';
 import { loadAtlasDepartement, loadAtlasShare, loadAtlasSummary } from '../services/atlas';
 
@@ -69,11 +70,6 @@ const departementDetailSchema = t.Object(
     communesTotal: t.Integer(),
     communes: t.Array(communeSchema),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

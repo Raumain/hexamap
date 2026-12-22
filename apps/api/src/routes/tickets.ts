@@ -1,6 +1,7 @@
 import type { TicketStatus } from '@hexamap/db';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
@@ -105,11 +106,6 @@ const scratchEffectSchema = t.Union([
   t.Literal('TREASURE_FOUND'),
   t.Literal('TICKET_EXHAUSTED'),
 ]);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

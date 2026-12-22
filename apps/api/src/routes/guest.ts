@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
@@ -16,11 +17,6 @@ import {
 } from '../services/guest-discovery';
 import { expireStaleTicket, loadMaskedTicket } from '../services/ticket';
 import { maskedTicketSchema } from './tickets';
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

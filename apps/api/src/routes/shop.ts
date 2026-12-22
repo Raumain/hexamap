@@ -14,15 +14,11 @@ import { Elysia, t } from 'elysia';
 import { sql } from 'kysely';
 import { db } from '../db';
 import { env } from '../env';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { readShopConfig } from '../services/config';
 import { dailyCapReached, refundEcus } from '../services/shop';
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

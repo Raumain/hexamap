@@ -1,6 +1,7 @@
 import { CATEGORY, RARITY } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { authPlugin } from '../middleware/auth';
 import { loadCardBadgeList, loadCardBadges, resolveCardDetail } from '../services/card-detail';
 import { loadChronique } from '../services/chronique';
@@ -92,11 +93,6 @@ const statsSchema = t.Object(
     byRarity: t.Array(rarityCountSchema),
     byCategory: t.Array(categoryCountSchema),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 
