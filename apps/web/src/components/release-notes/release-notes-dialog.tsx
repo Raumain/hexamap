@@ -1,6 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef } from 'react';
 import { formatReleaseDate, RELEASE_NOTES_UI } from '../../content/release-notes';
 import type { ReleaseNote } from '../../content/releases';
+import { acquireBodyScrollLock } from '../../lib/dialog-behavior';
 import { outlineButtonClass, primaryButtonClass } from '../ui/button-classes';
 import { OverlayPortal } from '../ui/overlay-portal';
 
@@ -38,6 +39,12 @@ export function ReleaseNotesDialog({ release, onClose }: ReleaseNotesDialogProps
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  // Le verrou de défilement est partagé par comptage : un dialogue empilé ne
+  // rend pas le défilement du corps avant le démontage du dernier.
+  useEffect(() => {
+    return acquireBodyScrollLock();
+  }, []);
 
   useEffect(() => {
     const active = document.activeElement;
