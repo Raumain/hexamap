@@ -1,5 +1,5 @@
 ---
-status: pending
+status: done
 ---
 
 # Instruction: Écrire les règlements du palmarès par opérations ensemblistes

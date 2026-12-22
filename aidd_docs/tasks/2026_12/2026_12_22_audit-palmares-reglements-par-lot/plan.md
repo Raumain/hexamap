@@ -1,6 +1,6 @@
 ---
 objective: "Les règlements WEEK, THEME et DAY du palmarès écrivent grand-livre, badges et couronnes par opérations ensemblistes dans la même transaction, sans changer leur comportement observable."
-status: pending
+status: implemented
 ---
 
 # Plan: Batcher les règlements hebdomadaire, thématique et journalier du palmarès
