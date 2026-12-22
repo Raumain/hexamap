@@ -70,6 +70,100 @@ export async function resolveWishlistReference(
   return row ? { nom: row.nom_affichage, rarity: row.rarete } : null;
 }
 
+const NUMERIC_REF = /^\d{1,18}$/;
+
+/** Une référence résolue, indexée par `cardNomKey(category, code)`. */
+type ReferenceEntry = readonly [key: string, reference: ResolvedReference];
+
+/** Les références d'une catégorie, en une seule requête groupée. */
+async function referencesOfCategory(
+  exec: Executor,
+  category: WishlistCategory,
+  codes: string[],
+): Promise<ReferenceEntry[]> {
+  switch (category) {
+    case 'REGION': {
+      const rows = await exec
+        .selectFrom('ref_regions')
+        .select(['code', 'nom'])
+        .where('code', 'in', codes)
+        .execute();
+      return rows.map(
+        (row) => [cardNomKey('REGION', row.code), { nom: row.nom, rarity: null }] as ReferenceEntry,
+      );
+    }
+    case 'DEPARTEMENT': {
+      const rows = await exec
+        .selectFrom('ref_departements')
+        .select(['code', 'nom'])
+        .where('code', 'in', codes)
+        .execute();
+      return rows.map(
+        (row) =>
+          [cardNomKey('DEPARTEMENT', row.code), { nom: row.nom, rarity: null }] as ReferenceEntry,
+      );
+    }
+    case 'COMMUNE': {
+      const rows = await exec
+        .selectFrom('ref_communes')
+        .select(['code_insee', 'nom', 'rarete'])
+        .where('code_insee', 'in', codes)
+        .execute();
+      return rows.map(
+        (row) =>
+          [
+            cardNomKey('COMMUNE', row.code_insee),
+            { nom: row.nom, rarity: row.rarete },
+          ] as ReferenceEntry,
+      );
+    }
+    case 'RUE': {
+      // `ref_odonymes.id` est un `bigserial` : un code non numérique est une
+      // référence introuvable, jamais une erreur de cast PostgreSQL.
+      const numericCodes = codes.filter((code) => NUMERIC_REF.test(code));
+      if (numericCodes.length === 0) return [];
+      const rows = await exec
+        .selectFrom('ref_odonymes')
+        .select(['id', 'nom_affichage', 'rarete'])
+        .where('id', 'in', numericCodes)
+        .execute();
+      return rows.map(
+        (row) =>
+          [
+            cardNomKey('RUE', row.id),
+            { nom: row.nom_affichage, rarity: row.rarete },
+          ] as ReferenceEntry,
+      );
+    }
+  }
+}
+
+/**
+ * Résout par lots les références d'une liste de souhaits : au plus une requête
+ * `where … in (…)` par catégorie présente, résultat indexé par `cardNomKey`.
+ */
+async function resolveWishlistReferences(
+  exec: Executor,
+  refs: ReadonlyArray<{ category: WishlistCategory; refCode: string }>,
+): Promise<Map<string, ResolvedReference>> {
+  const result = new Map<string, ResolvedReference>();
+  const byCategory = new Map<WishlistCategory, Set<string>>();
+  for (const ref of refs) {
+    const codes = byCategory.get(ref.category) ?? new Set<string>();
+    codes.add(ref.refCode);
+    byCategory.set(ref.category, codes);
+  }
+
+  for (const [category, codes] of byCategory) {
+    if (codes.size === 0) continue;
+    for (const [key, reference] of await referencesOfCategory(exec, category, [...codes])) {
+      result.set(key, reference);
+    }
+  }
+
+  return result;
+}
+
 /** Liste les souhaits d'un joueur, avec le plafond courant. */
 export async function getWishlist(exec: Executor, userId: string): Promise<WishlistView> {
   const config = await readWishlistConfig(exec);
@@ -82,10 +176,20 @@ export async function getWishlist(exec: Executor, userId: string): Promise<Wishl
     .orderBy('ref_code', 'asc')
     .execute();
 
-  const items: WishlistEntry[] = [];
+  const validRows: Array<{ category: WishlistCategory; ref_code: string; created_at: Date }> = [];
   for (const row of rows) {
     if (!isWishlistCategory(row.category)) continue;
-    const reference = await resolveWishlistReference(exec, row.category, row.ref_code);
+    validRows.push({ category: row.category, ref_code: row.ref_code, created_at: row.created_at });
+  }
+
+  const references = await resolveWishlistReferences(
+    exec,
+    validRows.map((row) => ({ category: row.category, refCode: row.ref_code })),
+  );
+
+  const items: WishlistEntry[] = [];
+  for (const row of validRows) {
+    const reference = references.get(cardNomKey(row.category, row.ref_code));
     if (!reference) continue;
     items.push({
       category: row.category,
