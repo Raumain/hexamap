@@ -5,7 +5,7 @@ import * as barrel from '@hexamap/shared';
 describe('@hexamap/shared — surface publique restreinte', () => {
   it('n’expose aucun réexport sauvage depuis le barrel', () => {
     const index = readFileSync(new URL('../../shared/src/index.ts', import.meta.url), 'utf8');
-    expect(index).not.toMatch(/^\s*export\s+\*\s+from\s+'\.\//m);
+    expect(index).not.toMatch(/^\s*export\s+\*/m);
   });
 
   it('n’expose plus les symboles internes non consommés', () => {

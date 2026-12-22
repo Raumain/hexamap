@@ -449,6 +449,7 @@ export {
   shouldPlayRevealSound,
 } from './reveal';
 
+export type { TableauScores } from './scoring';
 export {
   alignmentMultiplier,
   communeScore,
