@@ -5,6 +5,7 @@
 - CI GitHub Actions `.github/workflows/ci.yml` sur push `main` et pull_request : service PostgreSQL, `bun install --frozen-lockfile`, `bun run gate` avec `GATE_NO_REEXEC=1`.
 - Déploiement : Dokploy déploie automatiquement sur push `main`, construit `Dockerfile` cible `prod`, lance `docker-compose.prod.yml` + `docker-compose.dokploy.yml` (jamais le dokploy seul) ; Traefik (labels, Let's Encrypt, `dokploy-network`) route le domaine.
 - `scripts/prod-entrypoint.sh` applique les migrations si `RUN_MIGRATIONS=1` puis lance `bun /app/dist/index.js`.
+- L'image `prod` embarque `/app/THIRD_PARTY_LICENSES.md` (notices et textes LGPL-3.0/MPL-2.0/CC-BY-4.0, copié tel quel par le `Dockerfile`) ; `sharp` charge dynamiquement `libvips-cpp.so.8.18.8` depuis `/app/node_modules/@img/sharp-libvips-linux-x64/lib`, liaison dynamique conservée sans liaison statique.
 
 ```mermaid
 flowchart LR
