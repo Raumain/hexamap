@@ -9,6 +9,12 @@ import { db } from './db';
 import { env } from './env';
 import { compressionPlugin } from './lib/compression-plugin';
 import {
+  DEV_ORIGIN_PATTERNS,
+  isOriginAllowed,
+  normalizeOrigin,
+  parseOriginPatterns,
+} from './lib/origins';
+import {
   DEFAULT_MAX_ENTRIES,
   parseTrustedProxies,
   RATE_LIMIT_BUDGETS,
@@ -60,21 +66,6 @@ import { welcomeRoutes } from './routes/welcome';
 import { wishlistRoutes } from './routes/wishlist';
 import { stripePaymentProvider } from './services/stripe-payments';
 import { webRoutes } from './static';
-
-const normalizeOrigin = (value: string): string => new URL(value).origin;
-
-// Liste blanche stricte de production : l'origine du frontend déclarée par
-// `FRONTEND_URL`, plus les origines explicitement listées dans `TRUSTED_ORIGINS`.
-// Aucune autre origine n'obtient d'en-tête CORS.
-const extraOrigins = env.TRUSTED_ORIGINS.split(',')
-  .map((value) => value.trim())
-  .filter(Boolean)
-  .map(normalizeOrigin);
-
-const productionOrigins = new Set<string>([
-  ...(env.FRONTEND_URL ? [normalizeOrigin(env.FRONTEND_URL)] : []),
-  ...extraOrigins,
-]);
 
 function buildPublicRoutes(provider: PaymentProvider, ogOptions: OgRoutesOptions) {
   return new Elysia({ prefix: '/api/v1' })
@@ -174,6 +165,10 @@ export interface CreateAppOptions {
   rateLimit?: RateLimitOptions;
   // Appel GitHub injectable pour le signalement ; `globalThis.fetch` par défaut.
   feedbackFetch?: typeof fetch;
+  // Liste blanche CORS injectable pour les spécifications ; par défaut
+  // `FRONTEND_URL` et `TRUSTED_ORIGINS`. Les motifs à wildcard ne servent
+  // qu'en développement.
+  corsOrigins?: readonly string[];
 }
 
 /**
@@ -240,11 +235,28 @@ function withAuthSecurityHeaders(
 
 export function createApp(options: CreateAppOptions = {}) {
   const isProduction = options.production ?? env.NODE_ENV === 'production';
-  const isDev = !isProduction;
   const provider = options.paymentProvider ?? stripePaymentProvider;
   const feedbackFetch = options.feedbackFetch ?? globalThis.fetch;
   const authHandler = withAuthSecurityHeaders(auth.handler, isProduction);
   const rateLimitConfig = resolveRateLimitConfig(options.rateLimit);
+  // Liste blanche configurée : `FRONTEND_URL` et `TRUSTED_ORIGINS` (ou la
+  // surcharge des spécifications). Les origines exactes sont normalisées ; les
+  // motifs à wildcard sont conservés bruts.
+  const configuredOrigins =
+    options.corsOrigins !== undefined
+      ? parseOriginPatterns(options.corsOrigins.join(','))
+      : [
+          ...(env.FRONTEND_URL ? [normalizeOrigin(env.FRONTEND_URL)] : []),
+          ...parseOriginPatterns(env.TRUSTED_ORIGINS),
+        ];
+  // En production, seules les origines exactes sont acceptées : aucun motif
+  // wildcard n'obtient d'en-tête CORS avec credentials.
+  const exactOrigins = new Set(configuredOrigins.filter((origin) => !origin.includes('*')));
+  // En développement, les motifs configurés et les motifs LAN par défaut
+  // complètent la liste blanche exacte.
+  const devPatterns = isProduction
+    ? []
+    : [...configuredOrigins.filter((origin) => origin.includes('*')), ...DEV_ORIGIN_PATTERNS];
   const base = new Elysia()
     // En-têtes de sécurité globaux : posés avant les modules pour couvrir
     // toutes les routes Elysia, y compris les réponses brutes.
@@ -276,14 +288,17 @@ export function createApp(options: CreateAppOptions = {}) {
       cors({
         // Obligatoire : Better Auth lit et écrit des cookies de session.
         credentials: true,
-        // Reflète l'origine de la requête quand elle est autorisée. Pas de `*`
-        // avec credentials (invalide). En dev, toute origine est reflétée pour
-        // l'accès LAN par IP ; en production, seule la liste blanche passe.
+        // Reflète l'origine de la requête uniquement quand elle est autorisée.
+        // Pas de `*` avec credentials (invalide). En dev, la liste blanche et
+        // les motifs explicites (configurés + LAN) passent ; en production,
+        // seules les origines exactes de la liste blanche sont acceptées.
         origin: (request) => {
           const origin = request.headers.get('origin');
-          if (!origin) return true; // même origine ou pas d'en-tête (curl, healthcheck)
-          if (isDev) return true;
-          return productionOrigins.has(origin);
+          // Sans en-tête Origin (curl, healthcheck), aucune origine n'est
+          // accordée : renvoyer `true` ferait émettre `*` avec credentials.
+          if (!origin) return false;
+          if (isProduction) return exactOrigins.has(origin);
+          return isOriginAllowed(origin, exactOrigins, devPatterns);
         },
       }),
     )
