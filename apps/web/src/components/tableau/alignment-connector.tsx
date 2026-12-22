@@ -58,7 +58,7 @@ export function AlignmentLinkList({ breakdown, className }: AlignmentLinkListPro
       {breakdown.map((link) => (
         <li key={link.key} className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] ${
+            className={`inline-flex items-center gap-1 rounded-sheet border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] ${
               link.valid
                 ? 'border-verdigris/45 text-verdigris-text'
                 : 'border-veil-strong/60 text-vellum/55'

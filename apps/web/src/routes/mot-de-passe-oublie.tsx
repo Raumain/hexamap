@@ -95,7 +95,7 @@ function ForgotPasswordPage() {
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[2px] border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
+              className="rounded-sheet border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
             >
               <p className="leading-relaxed">{PASSWORD_RESET.forgot.success}</p>
             </div>

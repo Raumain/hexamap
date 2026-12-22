@@ -259,7 +259,7 @@ function OngletsDuPartage({ panelId, kind, onSelect, onKeyDown }: OngletsDuParta
             tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(candidate)}
             className={[
-              'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[2px] border px-2 font-mono text-[11px] uppercase tracking-[0.04em] transition-colors duration-150 sm:px-4 sm:text-xs sm:tracking-[0.14em]',
+              'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-sheet border px-2 font-mono text-[11px] uppercase tracking-[0.04em] transition-colors duration-150 sm:px-4 sm:text-xs sm:tracking-[0.14em]',
               selected
                 ? 'border-brass bg-brass/10 text-brass'
                 : 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass',
@@ -304,7 +304,7 @@ function ApercuDuPartage({ status, previewUrl, kind, share, onRetry }: ApercuDuP
         <img
           src={previewUrl}
           alt={shareDescription(kind, share.counts)}
-          className="mx-auto max-h-[46vh] w-auto max-w-full rounded-[2px] border border-veil"
+          className="mx-auto max-h-[46vh] w-auto max-w-full rounded-sheet border border-veil"
         />
       ) : null}
     </div>

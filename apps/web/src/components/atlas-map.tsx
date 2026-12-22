@@ -231,7 +231,7 @@ export function AtlasMap({
 }: AtlasMapProps) {
   const showRecenter = mapDisplaced && onRecenter !== undefined;
   return (
-    <figure className="rounded-[2px] border border-veil bg-cabinet-sunk p-3 md:p-6">
+    <figure className="rounded-sheet border border-veil bg-cabinet-sunk p-3 md:p-6">
       {hasHistory || showRecenter ? (
         <div className="mb-3 flex flex-nowrap items-center gap-2">
           {hasHistory && onBack !== undefined ? (
@@ -280,7 +280,7 @@ interface OverseasInsetsProps {
  */
 export function OverseasInsets({ groups, onOpenDepartement, onOpenRegion }: OverseasInsetsProps) {
   return (
-    <section className="rounded-[2px] border border-veil/60 p-3">
+    <section className="rounded-sheet border border-veil/60 p-3">
       <p className="text-xs text-vellum/70">{ATLAS_ROOM.overseasTitle}</p>
       <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {groups.map((group) => (

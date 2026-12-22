@@ -596,7 +596,7 @@ export function ProposeTradeDialog({
   // corps borné et ne peut pas être rognée par le bas de la feuille, même quand
   // le panneau de filtres est ouvert. Sur bureau elle garde sa hauteur d'origine.
   const listClass =
-    'flex-1 min-h-[5rem] rounded-[2px] border border-veil bg-cabinet-sunk/30 p-1 md:h-[min(22rem,45vh)] md:flex-none';
+    'flex-1 min-h-[5rem] rounded-sheet border border-veil bg-cabinet-sunk/30 p-1 md:h-[min(22rem,45vh)] md:flex-none';
 
   return (
     <>

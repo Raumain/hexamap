@@ -320,7 +320,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
           placeholder={DICTIONNAIRE.linksSearch.placeholder[category]}
           aria-label={DICTIONNAIRE.linksSearch.ariaLabel}
           onChange={(event) => setPending(event.target.value)}
-          className="mt-2 w-full rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none"
+          className="mt-2 w-full rounded-sheet border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none"
         />
       </div>
 
@@ -391,7 +391,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
                 type="button"
                 disabled={offset === 0}
                 onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
-                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-sheet border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.previous}
               </button>
@@ -399,7 +399,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
                 type="button"
                 disabled={offset + PAGE_SIZE >= total}
                 onClick={() => setOffset((current) => current + PAGE_SIZE)}
-                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-sheet border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.next}
               </button>

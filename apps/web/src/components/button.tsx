@@ -23,7 +23,7 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 };
 
 const BASE_CLASS =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-[2px] font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-sheet font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40';
 
 export function Button({
   variant = 'primary',

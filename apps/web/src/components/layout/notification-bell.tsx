@@ -33,7 +33,7 @@ export function NotificationBell({ className }: { className?: string }) {
       to="/guichet"
       aria-label={label}
       className={[
-        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none',
+        'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sheet text-vellum/70 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none',
         className,
       ]
         .filter(Boolean)

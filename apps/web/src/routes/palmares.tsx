@@ -40,7 +40,7 @@ const playerNameClass =
   'inline-flex min-h-11 items-center font-display text-lg text-brass transition-colors duration-150 hover:text-brass-pale';
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center rounded-sheet px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 /** L'onglet actif porte le laiton ; les autres restent à l'encre de la salle. */
 function tabStateClass(active: boolean): string {

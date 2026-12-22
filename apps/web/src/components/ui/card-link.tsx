@@ -18,7 +18,7 @@ export function CardLink({ cardId, label, className = '', children }: CardLinkPr
       to="/card/$cardId"
       params={{ cardId }}
       aria-label={label}
-      className={`block rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${className}`}
+      className={`block rounded-sheet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${className}`}
     >
       {children}
     </Link>

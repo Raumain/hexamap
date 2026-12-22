@@ -40,11 +40,11 @@ type Tab = (typeof TABS)[number];
 const LEADERBOARD_PAGE_SIZE = 10;
 
 const tabBaseClass =
-  'inline-flex min-h-11 items-center rounded-[2px] px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center rounded-sheet px-4 font-mono text-xs uppercase tracking-[0.16em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 const labelClass = 'font-mono text-xs uppercase tracking-[0.16em] text-vellum/60';
 const inputClass =
-  'min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'min-h-11 w-full min-w-0 rounded-sheet border border-veil bg-cabinet-sunk px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -508,7 +508,7 @@ function CircleHeader({
       <div className="mt-5 border-t border-veil pt-4">
         <p className={labelClass}>{CERCLES.header.inviteTitle}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <code className="inline-flex min-h-11 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-4 font-mono text-base tracking-[0.24em] text-brass">
+          <code className="inline-flex min-h-11 items-center rounded-sheet border border-veil bg-cabinet-sunk px-4 font-mono text-base tracking-[0.24em] text-brass">
             {circle.inviteCode}
           </code>
           <button type="button" className={outlineButtonClass} onClick={() => void copyCode()}>
@@ -640,7 +640,7 @@ function WeeklySection({
         aria-valuemax={weekly.target}
         aria-valuenow={clampedDistinct}
         aria-label={CERCLES.weekly.barLabel(weekly.distinctCards, weekly.target)}
-        className="mt-4 h-2.5 w-full overflow-hidden rounded-[2px] border border-veil bg-cabinet-sunk"
+        className="mt-4 h-2.5 w-full overflow-hidden rounded-sheet border border-veil bg-cabinet-sunk"
       >
         <div
           className="h-full bg-brass transition-[width] duration-300"
@@ -649,16 +649,16 @@ function WeeklySection({
       </div>
 
       <ul className="mt-4 flex flex-wrap gap-2">
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-sheet border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.progress(weekly.distinctCards, weekly.target)}
         </li>
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-sheet border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.rarity.epiques(rarities.epiques)}
         </li>
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-sheet border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.rarity.legendaires(rarities.legendaires)}
         </li>
-        <li className="inline-flex min-h-9 items-center rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
+        <li className="inline-flex min-h-9 items-center rounded-sheet border border-veil bg-cabinet-sunk px-3 py-1 font-mono text-xs tabular-nums text-vellum/80">
           {CERCLES.weekly.rarity.mythiques(rarities.mythiques)}
         </li>
       </ul>
@@ -818,7 +818,7 @@ function LeaderboardRow({ entry, isViewer }: { entry: CircleLeaderboardEntry; is
       ].join(' ')}
     >
       <div className="flex flex-wrap items-start gap-3">
-        <span className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil bg-cabinet px-2 font-mono text-xs tabular-nums text-brass">
+        <span className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sheet border border-veil bg-cabinet px-2 font-mono text-xs tabular-nums text-brass">
           {entry.rank}
         </span>
         <span aria-hidden="true" className="text-2xl leading-none">

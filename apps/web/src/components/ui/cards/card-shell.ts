@@ -84,7 +84,7 @@ export function cardShellProps(options: CardShellOptions): CardShellProps {
   const frame = decorative ? 'aspect-[4/5]' : ratio === 'plate' ? 'min-h-[19rem]' : 'aspect-[5/7]';
 
   const classes = [
-    'exhibit plate-edge group/card relative flex select-none flex-col overflow-hidden rounded-[2px] p-[5px]',
+    'exhibit plate-edge group/card relative flex select-none flex-col overflow-hidden rounded-sheet p-[5px]',
     frame,
     locked ? 'opacity-60 saturate-[0.35]' : '',
     theme.treatment === 'electrum' ? 'sheen' : '',

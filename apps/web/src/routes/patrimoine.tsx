@@ -206,7 +206,7 @@ function MonumentGrid({
                 monument.owned ? PATRIMOINE.ownedBadge : PATRIMOINE.missingBadge
               }`}
               onClick={() => onSelect(monument)}
-              className="block min-h-11 w-full min-w-0 rounded-[2px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+              className="block min-h-11 w-full min-w-0 rounded-sheet text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             >
               <Card
                 type="MONUMENT"
@@ -290,7 +290,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/75 transition-colors duration-150 hover:border-brass/50 hover:text-brass"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sheet border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/75 transition-colors duration-150 hover:border-brass/50 hover:text-brass"
           >
             {PATRIMOINE.detailClose}
           </button>
@@ -318,7 +318,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
 
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex min-h-7 items-center rounded-[2px] border border-brass/50 px-2 font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
+              <span className="inline-flex min-h-7 items-center rounded-sheet border border-brass/50 px-2 font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
                 {monument.owned ? PATRIMOINE.ownedBadge : PATRIMOINE.missingBadge}
               </span>
             </div>

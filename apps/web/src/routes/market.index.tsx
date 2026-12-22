@@ -48,7 +48,7 @@ import { isWished, wishlistQueryOptions } from '../lib/wishlist';
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
 const buyButtonClass =
-  'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-sheet border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
 
 const MARKET_TABS = ['listings', 'auctions', 'mine'] as const;
 type MarketTab = (typeof MARKET_TABS)[number];
@@ -97,7 +97,7 @@ function MarketPage() {
 }
 
 const tabBaseClass =
-  'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[2px] px-1.5 font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass sm:px-4 sm:text-xs sm:tracking-[0.16em]';
+  'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-sheet px-1.5 font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass sm:px-4 sm:text-xs sm:tracking-[0.16em]';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -282,7 +282,7 @@ function AuctionsPanel() {
           <Link
             to="/market"
             search={{ tab: 'mine' }}
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {AUCTIONS.manageMine}
           </Link>
@@ -399,7 +399,7 @@ function ListingsPanel({ userId }: { userId: string }) {
         <Link
           to="/market"
           search={{ tab: 'mine' }}
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
         >
           {MARKET.manageMine}
         </Link>

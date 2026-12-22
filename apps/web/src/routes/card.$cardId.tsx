@@ -712,7 +712,7 @@ function RueCommunesList({ card }: { card: CardDetail }) {
         {communes.map((commune) => (
           <li
             key={commune.codeInsee}
-            className="flex flex-col gap-2 rounded-[2px] border border-veil/70 bg-cabinet/40 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 rounded-sheet border border-veil/70 bg-cabinet/40 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="min-w-0 break-words text-[13px] text-vellum">
               {commune.nom}
@@ -790,7 +790,7 @@ function ReservesSheet() {
         {RESERVES.map((label) => (
           <div
             key={label}
-            className="flex flex-col justify-between gap-3 rounded-[2px] border border-dashed border-veil-strong/60 p-4"
+            className="flex flex-col justify-between gap-3 rounded-sheet border border-dashed border-veil-strong/60 p-4"
           >
             <p className="font-display text-[15px] text-vellum/75">{label}</p>
             <span className="inline-flex w-fit items-center rounded-full border border-brass/30 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-brass/85">
@@ -1033,7 +1033,7 @@ function ExemplaireSelect({ label, candidates, selectedId, onChange }: Exemplair
       <select
         value={selectedId}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-[2px] border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
+        className="w-full rounded-sheet border border-veil-strong bg-cabinet px-3 py-2 font-mono text-base text-vellum focus-visible:outline focus-visible:outline-2 focus-visible:outline-brass"
       >
         {candidates.map((exemplaire) => (
           <option key={exemplaire.id} value={exemplaire.id}>
