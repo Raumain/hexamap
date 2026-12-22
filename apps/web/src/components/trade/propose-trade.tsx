@@ -7,8 +7,10 @@ import { collectionQueryKey, collectionQueryOptions } from '../../lib/collection
 import {
   friendTradeCardsQueryOptions,
   proposeTrade,
+  type TradeOffer,
   tradeErrorMessage,
   tradeOffersQueryKey,
+  tradeOffersQueryOptions,
 } from '../../lib/trade';
 import {
   EMPTY_TRADE_PICKER,
@@ -413,6 +415,29 @@ function proposeTradeWarningState(
   };
 }
 
+/** Les cartes déjà engagées dans une offre en attente, des deux côtés. */
+function pendingOfferCardIds(
+  ...lists: ReadonlyArray<readonly TradeOffer[] | undefined>
+): Set<string> {
+  const ids = new Set<string>();
+  for (const offers of lists) {
+    for (const offer of offers ?? []) {
+      if (offer.status !== 'PENDING') continue;
+      ids.add(offer.offeredCard.id);
+      ids.add(offer.requestedCard.id);
+    }
+  }
+  return ids;
+}
+
+/** Les cartes propres disponibles pour l'offre : ni verrouillées ni déjà engagées. */
+function ownTradeCards<T extends { id: string; locked: boolean }>(
+  items: readonly T[],
+  engagedCardIds: ReadonlySet<string>,
+): T[] {
+  return items.filter((card) => !card.locked && !engagedCardIds.has(card.id));
+}
+
 function proposeTradePayload(
   chosenRequested: ChosenCard | null,
   offeredCard: ChosenCard | null,
@@ -475,10 +500,23 @@ export function ProposeTradeDialog({
     enabled: open && step === 'requested' && friendId !== null,
   });
 
+  const choosingOffered = open && step === 'offered';
+
   const collection = useQuery({
     ...collectionQueryOptions,
-    enabled: open && step === 'offered',
+    enabled: choosingOffered,
   });
+
+  const receivedOffers = useQuery({
+    ...tradeOffersQueryOptions('received'),
+    enabled: choosingOffered,
+  });
+  const sentOffers = useQuery({
+    ...tradeOffersQueryOptions('sent'),
+    enabled: choosingOffered,
+  });
+
+  const engagedCardIds = pendingOfferCardIds(receivedOffers.data, sentOffers.data);
 
   const mutation = useMutation({
     mutationFn: proposeTrade,
@@ -507,8 +545,9 @@ export function ProposeTradeDialog({
   );
 
   const ownCardsAll = useMemo(
-    () => tradeableCards((collection.data?.items ?? []).filter((card) => !card.locked)),
-    [collection.data],
+    () => tradeableCards(ownTradeCards(collection.data?.items ?? [], engagedCardIds)),
+    // `engagedCardIds` est recalculé à chaque rendu : la liste reste petite.
+    [collection.data, engagedCardIds],
   );
   const visibleOwnCards = useMemo(
     () => sortTradeCards(filterTradeCards(ownCardsAll, ownPicker), ownPicker.sort),
