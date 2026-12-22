@@ -1,7 +1,7 @@
 import { type IsoWeek, PALMARES_LIMIT_DEFAULT, PALMARES_LIMIT_MAX } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadPalmares, loadPalmaresDay, loadPalmaresTheme } from '../services/palmares';
@@ -160,11 +160,7 @@ export const palmaresRoutes = new Elysia({ name: 'routes.palmares', prefix: '/pa
         }
         return await loadPalmares(isoWeek, limit, user.id);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

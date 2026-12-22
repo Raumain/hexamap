@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { claimWelcomeGift, getWelcomeState } from '../services/welcome';
@@ -25,13 +25,6 @@ const claimSchema = t.Object(
   { additionalProperties: false },
 );
 
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
 /** Le carnet de bienvenue : état et réclamation explicite, idempotente. */
 export const welcomeRoutes = new Elysia({ name: 'routes.welcome', prefix: '/welcome' })
   .use(authPlugin)
@@ -45,9 +38,7 @@ export const welcomeRoutes = new Elysia({ name: 'routes.welcome', prefix: '/welc
       try {
         return await getWelcomeState(db, user.id);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -68,9 +59,7 @@ export const welcomeRoutes = new Elysia({ name: 'routes.welcome', prefix: '/welc
       try {
         return await db.transaction().execute((trx) => claimWelcomeGift(trx, user.id, new Date()));
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {

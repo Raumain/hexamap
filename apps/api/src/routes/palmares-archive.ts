@@ -1,7 +1,7 @@
 import { palmaresArchiveKind } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
 import { palmaresCardSchema, playerSchema } from './palmares';
 
@@ -68,11 +68,7 @@ export const palmaresArchiveRoutes = new Elysia({ name: 'routes.palmares-archive
       try {
         return await loadPalmaresArchive(params.label);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
