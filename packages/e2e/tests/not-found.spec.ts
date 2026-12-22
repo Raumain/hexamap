@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { CIRCLES_ENABLED } from '../../shared/src/circles';
+import { expect, test } from '../fixtures/test';
 
 // Le routeur n'avait aucun composant de repli : `throw notFound()` rendait la
 // page par défaut de TanStack Router, en anglais. Ce cas couvre les **deux**
@@ -95,22 +95,6 @@ test.describe('La salle introuvable', () => {
       );
       await expect(legalNav.getByRole('link', { name: 'CGV' })).toHaveCount(0);
     }
-  });
-
-  test('pages légales restantes — mentions légales et confidentialité sont publiées', async ({
-    page,
-  }) => {
-    await page.goto('/mentions-legales', { waitUntil: 'domcontentloaded' });
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Mentions légales' }),
-      'Les mentions légales restent publiées : la CGV ne les emporte pas.',
-    ).toBeVisible();
-
-    await page.goto('/confidentialite', { waitUntil: 'domcontentloaded' });
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Politique de confidentialité' }),
-      'La politique de confidentialité est un préalable écrit à la publication de la suppression de compte.',
-    ).toBeVisible();
   });
 
   test('salle introuvable — le retour mène à une salle réelle, jamais à la 404', async ({

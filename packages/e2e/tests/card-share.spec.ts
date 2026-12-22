@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { isReferralCode } from '../../shared/src/referral';
+import { expect, test } from '../fixtures/test';
 
 // Le partage d'une carte depuis Le Cartel (phase « Le Cartel partage une image
 // de sa carte »).

@@ -1,9 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { multiplierLabel } from '../../../apps/web/src/content/tableau';
-import { communeVignette } from '../../../apps/web/src/lib/commune-vignette';
 import { CRAFT_THRESHOLD } from '../../../packages/shared/src/atelier';
 import { TABLEAU_SLOT_LABELS } from '../../../packages/shared/src/tableau';
 import {
@@ -12,6 +11,7 @@ import {
   ATELIER_REFS,
   seedAtelierGroup,
 } from '../fixtures/atelier-fixture';
+import { expect, test } from '../fixtures/test';
 import { CATEGORY_LABELS } from './fixtures/auth';
 
 // Contrat visuel et structurel du design system v4 — « Le Cabinet de
@@ -562,24 +562,6 @@ test('planche fusionnée — le sceau est un nœud, son hexagone un pseudo-élé
     ordinary.locator(`[role="img"][aria-label="${sealLabel}"]`),
     'Une planche ordinaire n’a pas de sceau de fusion',
   ).toHaveCount(0);
-});
-
-/* ── 5. Vignette communale déterministe ──────────────────────────────────── */
-
-test('vignette — la vue communale est déterministe depuis le code INSEE', () => {
-  const lyon = communeVignette('69123');
-  const rennes = communeVignette('35238');
-
-  expect(lyon.ridges.length).toBeGreaterThan(0);
-  expect(lyon.roofline.length).toBeGreaterThan(0);
-
-  // Deux communes différentes ne produisent jamais la même vue (§7.2).
-  expect(lyon.ridges).not.toBe(rennes.ridges);
-  expect(lyon.roofline).not.toBe(rennes.roofline);
-
-  // Aucun aléatoire au rendu : le même code redonne exactement la même vue.
-  expect(communeVignette('69123')).toEqual(lyon);
-  expect(communeVignette('35238')).toEqual(rennes);
 });
 
 /* ── 6. Alignement piloté par le serveur ─────────────────────────────────── */

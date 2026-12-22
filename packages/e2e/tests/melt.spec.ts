@@ -1,7 +1,8 @@
-import { type BrowserContext, expect, test } from '@playwright/test';
-import { createDb, sql } from '../../db/src/index';
+import type { BrowserContext } from '@playwright/test';
+import { createDb } from '../../db/src/index';
 import { MELT_DAILY_CAP_DEFAULT, MELT_SIZE } from '../../shared/src/melt';
 import { RARITY_LABELS } from '../../shared/src/rarity';
+import { expect, test } from '../fixtures/test';
 
 // P1.4 — la fonte des doublons.
 //
@@ -101,23 +102,6 @@ async function seedMeltCards(userId: string): Promise<void> {
           .execute();
         offset += 1;
       }
-    }
-  } finally {
-    await db.destroy();
-  }
-}
-
-async function setMeltEnabled(enabled: boolean): Promise<void> {
-  const db = createDb(databaseUrl());
-  try {
-    if (enabled) {
-      await sql`update game_config set value = 'true'::jsonb where key = 'DUPLICATE_MELT_ENABLED'`.execute(
-        db,
-      );
-    } else {
-      await sql`update game_config set value = 'false'::jsonb where key = 'DUPLICATE_MELT_ENABLED'`.execute(
-        db,
-      );
     }
   } finally {
     await db.destroy();
@@ -270,19 +254,26 @@ test.describe('La fonte des doublons', () => {
   });
 
   test('atelier — la fonte désactivée montre un état dédié', async ({ page }) => {
-    await setMeltEnabled(false);
-    try {
-      await page.goto('/atelier', { waitUntil: 'domcontentloaded' });
+    // On neutralise le drapeau côté réponse seulement : `game_config` reste
+    // intact pour les autres workers qui lisent la même base.
+    await page.route('**/api/v1/atelier/melt', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const state = (await response.json()) as MeltStateView;
+      await route.fulfill({ response, json: { ...state, enabled: false } });
+    });
 
-      const section = page.getByRole('region', { name: 'Fondre les doublons' });
-      await expect(section).toBeVisible();
-      await expect(
-        section.getByRole('heading', { name: 'La fonte des doublons est désactivée.' }),
-      ).toBeVisible();
-      await expect(section.getByRole('button', { name: /^Fonte de/ })).toHaveCount(0);
-      await expect(section).not.toContainText('Aujourd’hui');
-    } finally {
-      await setMeltEnabled(true);
-    }
+    await page.goto('/atelier', { waitUntil: 'domcontentloaded' });
+
+    const section = page.getByRole('region', { name: 'Fondre les doublons' });
+    await expect(section).toBeVisible();
+    await expect(
+      section.getByRole('heading', { name: 'La fonte des doublons est désactivée.' }),
+    ).toBeVisible();
+    await expect(section.getByRole('button', { name: /^Fonte de/ })).toHaveCount(0);
+    await expect(section).not.toContainText('Aujourd’hui');
   });
 });

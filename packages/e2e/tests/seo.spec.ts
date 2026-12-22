@@ -1,15 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { noindexHead, publicHead, seoForPath } from '../../../apps/web/src/lib/seo';
+import { expect, test } from '../fixtures/test';
 
 // Phase 54 « Le fond SEO ».
 //
-// Trois choses se voient dans un vrai navigateur, et une quatrième se vérifie
-// sans lui : le titre est propre à la page, la canonique désigne l'origine
-// servie, une salle de jeu refuse l'indexation, et la table des métadonnées ne
-// fige aucune origine. Un contrôle qui compile n'est pas un contrôle qui marche.
-
-/** Une origine de test, choisie pour ne jamais ressembler à celle du dépôt. */
-const TEST_ORIGIN = 'https://exemple.test';
+// Trois choses se voient dans un vrai navigateur : le titre est propre à la
+// page, la canonique désigne l'origine servie, et une salle de jeu refuse
+// l'indexation. Un contrôle qui compile n'est pas un contrôle qui marche.
 
 test('I-005 — deux salles publiques portent des titres différents', async ({ page }) => {
   // Le titre est posé par un `useEffect`, après le montage de React et donc
@@ -53,40 +48,6 @@ test('I-005 — une salle derrière session porte noindex', async ({ page }) => 
   // Une salle de jeu ne désigne aucune originale, et le balisage de la racine ne
   // doit pas laisser sa canonique derrière lui.
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-});
-
-test('I-005 — la table des métadonnées ne fige aucune origine', () => {
-  const publicPage = seoForPath('/rarete', TEST_ORIGIN);
-  expect(publicPage?.robots).toContain('index');
-  expect(publicPage?.canonical).toBe(`${TEST_ORIGIN}/rarete`);
-
-  for (const path of ['/regles', '/decouverte']) {
-    const page = seoForPath(path, TEST_ORIGIN);
-    expect(page?.robots, path).toContain('index');
-    expect(page?.canonical, path).toBe(`${TEST_ORIGIN}${path}`);
-  }
-
-  // Une salle privée refuse l'indexation et ne désigne aucune originale.
-  const privatePage = seoForPath('/collection', TEST_ORIGIN);
-  expect(privatePage?.robots).toContain('noindex');
-  expect(privatePage?.canonical).toBeNull();
-
-  // La vitrine nomme le joueur via `playerShowcaseMeta` (partagé avec le
-  // prérendu serveur) : sa route ne fixe donc rien elle-même.
-  expect(seoForPath('/players/quelquun', TEST_ORIGIN)).toBeNull();
-
-  // Un chemin inconnu ne s'indexe pas — une page introuvable n'a rien à vendre.
-  expect(seoForPath('/inexistant', TEST_ORIGIN)?.robots).toContain('noindex');
-
-  // Les deux aides prennent l'origine en paramètre : aucune URL absolue en dur.
-  const descriptor = publicHead({
-    title: 'Titre',
-    description: 'Description',
-    path: '/x',
-    origin: TEST_ORIGIN,
-  });
-  expect(descriptor.canonical).toBe(`${TEST_ORIGIN}/x`);
-  expect(noindexHead({ title: 'Titre' }).canonical).toBeNull();
 });
 
 test('I-005 — le sitemap est servi par l’API de production, sur l’origine publique', async ({

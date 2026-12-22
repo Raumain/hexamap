@@ -1,5 +1,6 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
+import { expect, test } from '../fixtures/test';
 
 // I-001 — la carte à vendre se choisit par planches, plus par liste déroulante.
 //

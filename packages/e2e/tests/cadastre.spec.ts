@@ -1,5 +1,6 @@
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { clearExemplairesCards, ensureExemplairesCards } from '../fixtures/exemplaires-fixture';
+import { expect, test } from '../fixtures/test';
 
 // Phase 36 « Les filtres du Cadastre » — l'état des filtres vit dans l'URL.
 //

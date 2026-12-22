@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
+import { registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Parcours critique de la V1, piloté par des sélecteurs orientés utilisateur
 // (rôles ARIA et libellés visibles en français). Aucun sélecteur CSS ne doit
@@ -20,16 +21,7 @@ test('parcours critique : inscription, ticket, grattage, collection, marché', a
   const email = `e2e-${runId}@hexamap.test`;
 
   await test.step('inscription', async () => {
-    await page.goto('/register');
-
-    await expect(page.getByRole('heading', { name: 'Inscription' })).toBeVisible();
-
-    await page.getByLabel('Pseudo').fill(pseudo);
-    await page.getByLabel(/^Adresse e-mail/).fill(email);
-    await page.getByLabel(/^Mot de passe/).fill(password);
-    await page.getByLabel(/^Confirmation du mot de passe/).fill(password);
-
-    await page.getByRole('button', { name: "S'inscrire" }).click();
+    await registerFreshPlayerThroughUi(page, { pseudo, email }, password);
 
     // Redirection vers le tableau de bord et session active.
     await expect(page.getByRole('heading', { name: `Bienvenue, ${pseudo}.` })).toBeVisible();

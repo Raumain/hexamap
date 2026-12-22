@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
+import type { BrowserContext } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
+import { readAccountFixture, registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Le Guichet de bout en bout : une demande d'ami écrite par un joueur neuf
 // allume la cloche, la lecture l'éteint, et la salle reste fermée sans session.
@@ -15,9 +16,6 @@ import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
 const MARK_ALL = 'Tout marquer comme lu';
 const MARK_READ = /^Marquer comme lu/;
 const EMPTY_COUNTER = 'Aucune notification non lue.';
-// Une inscription passe par bcrypt côté Better Auth : même borne que le
-// `globalSetup`, qui attend la même promesse sur la même pile.
-const REGISTRATION_TIMEOUT = 30_000;
 
 interface FreshPlayer {
   pseudo: string;
@@ -57,9 +55,9 @@ test('une demande d’ami allume la cloche, la lecture l’éteint', async ({ pa
   });
 
   try {
-    // `browser.newContext()` hérite du `storageState` de la configuration : sans
-    // ce vidage, le contexte joue la session du joueur principal, `/register`
-    // redirige vers l'accueil et aucun demandeur neuf n'existe.
+    // `browser.newContext()` hérite du `storageState` du worker exposé par le
+    // fixture : sans ce vidage, le contexte joue la session du joueur principal,
+    // `/register` redirige vers l'accueil et aucun demandeur neuf n'existe.
     await other.clearCookies();
     await registerFreshPlayer(other, player);
 
@@ -130,27 +128,14 @@ test.describe('sans session', () => {
 });
 
 /**
- * Inscription par l'interface, calquée sur `global-setup.ts` : mêmes libellés,
- * même attente du titre de bienvenue. Le contexte garde les cookies de session,
- * et sa page n'est plus nécessaire une fois le compte créé.
+ * Inscription par l'interface via le helper partagé. Le contexte garde les
+ * cookies de session, et sa page n'est plus nécessaire une fois le compte créé.
  */
 async function registerFreshPlayer(context: BrowserContext, player: FreshPlayer): Promise<void> {
-  const page: Page = await context.newPage();
+  const page = await context.newPage();
 
   try {
-    await page.goto('/register', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-    await page.getByLabel('Pseudo').fill(player.pseudo);
-    await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-    await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-    await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
-    await page.getByRole('button', { name: "S'inscrire" }).click();
-
-    await page
-      .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
-      .waitFor({ timeout: REGISTRATION_TIMEOUT });
+    await registerFreshPlayerThroughUi(page, player);
   } finally {
     await page.close();
   }

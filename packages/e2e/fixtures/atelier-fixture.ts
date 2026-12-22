@@ -86,6 +86,7 @@ export async function seedAtelierGroup(
   try {
     await db
       .deleteFrom('user_cards')
+      .where('user_id', '=', userId)
       .where('category', '=', ATELIER_CATEGORY)
       .where('ref_code', '=', refCode)
       .execute();
@@ -166,34 +167,39 @@ export async function seedAtelierTableau(
 }
 
 /**
- * Retire les tableaux du banc par leur nom. À appeler **avant** de supprimer
- * les cartes : `commune_card_id` est en `on delete set null`, donc un tableau
- * vidé de sa carte survivrait au nettoyage au lieu d'être supprimé.
+ * Retire les tableaux du banc du joueur donné, par leur nom. À appeler
+ * **avant** de supprimer les cartes : `commune_card_id` est en
+ * `on delete set null`, donc un tableau vidé de sa carte survivrait au
+ * nettoyage au lieu d'être supprimé.
  */
-export async function clearAtelierTableaux(): Promise<void> {
+export async function clearAtelierTableaux(userId: string): Promise<void> {
   const db = createDb(databaseUrl());
 
   try {
-    await db.deleteFrom('tableaux').where('name', 'in', ATELIER_TABLEAU_NAMES).execute();
+    await db
+      .deleteFrom('tableaux')
+      .where('user_id', '=', userId)
+      .where('name', 'in', ATELIER_TABLEAU_NAMES)
+      .execute();
   } finally {
     await db.destroy();
   }
 }
 
 /**
- * Retire les cartes du banc, quel que soit leur propriétaire : les références
- * sont propres à la fixture, et une exécution précédente a laissé les siennes
- * sur un compte qui n'existe plus. Les tableaux passent d'abord, sinon la carte
- * citée disparaîtrait en laissant la ligne derrière elle.
+ * Retire les cartes du banc pour le joueur donné, sans toucher aux copies des
+ * autres workers. Les tableaux passent d'abord, sinon la carte citée
+ * disparaîtrait en laissant la ligne derrière elle.
  */
-export async function clearAtelierCards(): Promise<void> {
-  await clearAtelierTableaux();
+export async function clearAtelierCards(userId: string): Promise<void> {
+  await clearAtelierTableaux(userId);
 
   const db = createDb(databaseUrl());
 
   try {
     await db
       .deleteFrom('user_cards')
+      .where('user_id', '=', userId)
       .where('category', '=', ATELIER_CATEGORY)
       .where('ref_code', 'in', Object.values(ATELIER_REFS))
       .execute();

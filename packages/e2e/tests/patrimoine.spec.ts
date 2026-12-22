@@ -1,6 +1,7 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { PATRIMOINE } from '../../../apps/web/src/content/patrimoine';
 import { createDb, sql } from '../../db/src/index';
+import { expect, test } from '../fixtures/test';
 import { readAccountFixture } from './fixtures/auth';
 
 // P1.5b — Le Patrimoine et la planche Monument.
@@ -74,19 +75,6 @@ async function seedFragments(userId: string, fragments: number): Promise<void> {
       values (${userId}, ${fragments}, now())
       on conflict (user_id) do update
       set fragments = ${fragments}, updated_at = now()
-    `.execute(db);
-  } finally {
-    await db.destroy();
-  }
-}
-
-async function setMonumentsEnabled(enabled: boolean): Promise<void> {
-  const db = createDb(databaseUrl());
-  try {
-    await sql`
-      update game_config
-      set value = ${enabled}::text::jsonb
-      where key = 'MONUMENTS_ENABLED'
     `.execute(db);
   } finally {
     await db.destroy();
@@ -408,16 +396,23 @@ test.describe('Le Patrimoine', () => {
   });
 
   test('patrimoine — l’état désactivé reste lisible et bloque l’ouverture', async ({ page }) => {
-    await setMonumentsEnabled(false);
-    try {
-      await page.goto('/patrimoine', { waitUntil: 'domcontentloaded' });
-      await expect(page.getByRole('heading', { name: PATRIMOINE.disabledTitle })).toBeVisible();
-      await expect(page.getByRole('button', { name: PATRIMOINE.draw })).toBeDisabled();
-      await expect(
-        page.getByRole('list', { name: PATRIMOINE.gridAriaLabel }).getByRole('listitem'),
-      ).toHaveCount(24);
-    } finally {
-      await setMonumentsEnabled(true);
-    }
+    // On neutralise le drapeau côté réponse seulement : `game_config` reste
+    // intact pour les autres workers qui lisent la même base.
+    await page.route('**/api/v1/monuments', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      const state = (await response.json()) as MonumentsStateView;
+      await route.fulfill({ response, json: { ...state, enabled: false } });
+    });
+
+    await page.goto('/patrimoine', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: PATRIMOINE.disabledTitle })).toBeVisible();
+    await expect(page.getByRole('button', { name: PATRIMOINE.draw })).toBeDisabled();
+    await expect(
+      page.getByRole('list', { name: PATRIMOINE.gridAriaLabel }).getByRole('listitem'),
+    ).toHaveCount(24);
   });
 });
