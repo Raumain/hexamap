@@ -163,7 +163,7 @@ async function readCharges(page: Page): Promise<ChargesBody> {
 }
 
 async function collection(page: Page): Promise<CollectionCard[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok(), 'la collection du compte E2E doit être lisible').toBe(true);
   return ((await response.json()) as { items: CollectionCard[] }).items;
 }

@@ -219,10 +219,10 @@ export async function loadOffer(exec: Executor, offerId: string): Promise<TradeO
 export type FriendTradeCard = TradeCardView;
 
 /**
- * Plafond de sécurité propre à la collection exposée d'un ami dans le troc
- * (`GET /cards` n'est plus plafonné). La route rend toujours le **vrai** total
- * de cartes libres, donc l'interface peut dire honnêtement qu'elle n'affiche
- * que les 5 000 premières.
+ * Plafond de sécurité propre à la collection exposée d'un ami dans le troc,
+ * indépendant de celui de `GET /cards` (1 000). La route rend toujours le
+ * **vrai** total de cartes libres, donc l'interface peut dire honnêtement
+ * qu'elle n'affiche que les 5 000 premières.
  */
 export const FRIEND_TRADE_CARD_CAP = 5000;
 
@@ -243,8 +243,9 @@ export interface FriendTradeCardsPage {
  * **Aucun plafond de cinquante cartes.** La sélection propose toute la
  * collection libre, et l'exclusion `PENDING` est un anti-join SQL : elle
  * s'applique à l'ensemble des candidates, jamais à une page déjà tronquée. Le
- * seul plafond restant est `FRIEND_TRADE_CARD_CAP` (5 000, propre au troc),
- * appliqué après le filtre, et `total` porte le compte vrai d'avant ce plafond.
+ * seul plafond de cette route reste `FRIEND_TRADE_CARD_CAP` (5 000, propre au
+ * troc), appliqué après le filtre, et `total` porte le compte vrai d'avant ce
+ * plafond.
  *
  * L'expiration paresseuse n'est pas rejouée ici : la liste lit `PENDING` comme
  * les index partiels qui portent l'exclusivité, et le balayage appartient aux

@@ -406,7 +406,7 @@ async function sessionUserId(context: BrowserContext): Promise<string> {
 }
 
 async function collectionCards(page: Page): Promise<CollectionCardBody[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok()).toBe(true);
   return ((await response.json()) as CardsBody).items;
 }

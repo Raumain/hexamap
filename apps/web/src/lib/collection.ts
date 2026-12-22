@@ -4,7 +4,10 @@ import { api } from './api';
 import { isApiErrorValue } from './tickets';
 
 export const collectionQueryKey = ['collection', 'cards'] as const;
-/** Taille d'une page de `GET /cards` lors de la reconstruction de la collection complète. */
+/**
+ * Taille d'une page de `GET /cards` lors de la reconstruction de la collection
+ * complète ; correspond au plafond `limit` accepté par la route (1 000).
+ */
 const COLLECTION_PAGE_SIZE = 1000;
 
 class CollectionApiError extends Error {
