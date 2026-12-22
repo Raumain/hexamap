@@ -1,3 +1,4 @@
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
 import { expect, test } from '../fixtures/test';
 import {
   clearVitrineTableaux,
@@ -22,13 +23,22 @@ import {
 // comptes de ce worker et ne perturbent pas les autres.
 
 let fixture: VitrineFixture;
+let releasePalmaresLock: (() => void) | null = null;
 
+// Les tableaux semés ici sont éligibles au Palmarès de la semaine : même
+// verrou que les fichiers du Palmarès pour ne pas fausser leur classement.
 test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
+  releasePalmaresLock = await acquireExclusiveLock('palmares');
   fixture = await ensureVitrineTableaux();
 });
 
 test.afterAll(async () => {
-  await clearVitrineTableaux();
+  try {
+    await clearVitrineTableaux();
+  } finally {
+    releasePalmaresLock?.();
+  }
 });
 
 /** La feuille « Meilleur tableau » : `Sheet` rend une `<section>` titrée. */

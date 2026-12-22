@@ -7,7 +7,7 @@ import {
   secondStorageStatePath,
 } from '../fixtures/second-account';
 import { expect, test } from '../fixtures/test';
-import { storageStatePath } from './fixtures/auth';
+import { storageStatePath } from '../fixtures/worker-pool';
 
 /**
  * Les comptes — deux joueurs réels.

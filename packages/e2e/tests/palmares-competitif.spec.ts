@@ -4,7 +4,7 @@ import { badgePeriodLabel } from '../../shared/src/badges';
 import { addWeeks, currentWeekLabel } from '../../shared/src/palmares';
 import type { Category, Rarity } from '../../shared/src/rarity';
 import { tableauSignature } from '../../shared/src/tableau-signature';
-import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
 import { expect, test } from '../fixtures/test';
 
 // Le Palmarès compétitif ne se prouve pas sur une réponse HTTP : il faut voir
@@ -117,6 +117,7 @@ const db = createDb(databaseUrl ?? 'postgres://hexamap:hexamap@db:5432/hexamap_e
 let releasePalmaresLock: (() => void) | null = null;
 
 test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
   releasePalmaresLock = await acquireExclusiveLock('palmares');
 });
 

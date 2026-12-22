@@ -2,15 +2,6 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { accountPath, currentWorkerIndex } from '../../fixtures/worker-pool';
 
-export {
-  accountPath,
-  authDirectory,
-  currentWorkerIndex,
-  e2ePackageRoot,
-  storageStatePath,
-  workerAuthDirectory,
-} from '../../fixtures/worker-pool';
-
 // Contrat partagé entre `global-setup.ts` (qui provisionne un compte principal
 // et un second compte par worker) et les specs (qui consomment les états
 // enregistrés de leur worker). Aucune donnée n'est devinée : chaque worker
@@ -114,9 +105,6 @@ export interface AccountFixture {
   pseudo: string;
   email: string;
   password: string;
-  /** Catégories dont l'inscription a réellement obtenu au moins une carte. */
-  categories: Category[];
-  ticketsScratched: number;
   createdAt: string;
 }
 

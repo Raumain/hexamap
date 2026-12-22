@@ -35,7 +35,7 @@ export { secondAccountPath, secondStorageStatePath } from './worker-pool';
 const CARD_REF = 'E2E-C-RARE-0';
 const CARD_SCORE = 1000;
 const SECOND_ACCOUNT_PASSWORD = 'Second-E2E-2026!9';
-const SIGN_UP_MAX_ATTEMPTS = 3;
+const MAX_AUTH_ATTEMPTS = 3;
 
 export interface SecondAccountIdentity {
   email: string;
@@ -147,22 +147,26 @@ export async function ensureSecondAccount(
 
 /**
  * Connexion d'abord : le compte fixe du worker survit d'une exécution à l'autre.
- * À la première exécution, l'inscription prend le relais avec la même protection
- * contre la limitation de débit que les autres inscriptions du banc.
+ * Un 429 sur la connexion est attendu quand plusieurs workers se reconnectent
+ * ensemble ; il est réessayé après `X-Retry-After` avant de conclure à un échec.
+ * L'inscription ne prend le relais que si la connexion a échoué pour une raison
+ * autre qu'une limitation de débit persistante.
  */
 async function authenticate(
   context: APIRequestContext,
   baseURL: string,
   identity: SecondAccountIdentity,
 ): Promise<APIResponse> {
-  const headers = { origin: baseURL };
-
-  const signIn = await context.post('/api/auth/sign-in/email', {
-    headers,
-    data: { email: identity.email, password: identity.password },
-  });
+  const signIn = await signInWithRetry(context, baseURL, identity);
 
   if (signIn.ok()) return signIn;
+
+  if (signIn.status() === 429) {
+    throw new Error(
+      `Connexion du second compte E2E toujours limitée par le débit après ` +
+        `${MAX_AUTH_ATTEMPTS} tentatives (statut 429).`,
+    );
+  }
 
   const signUp = await signUpWithRetry(context, baseURL, identity);
 
@@ -174,6 +178,33 @@ async function authenticate(
   );
 }
 
+async function signInWithRetry(
+  context: APIRequestContext,
+  baseURL: string,
+  identity: SecondAccountIdentity,
+): Promise<APIResponse> {
+  const headers = { origin: baseURL };
+  let last: APIResponse | null = null;
+
+  for (let attempt = 0; attempt < MAX_AUTH_ATTEMPTS; attempt += 1) {
+    const response = await context.post('/api/auth/sign-in/email', {
+      headers,
+      data: { email: identity.email, password: identity.password },
+    });
+    last = response;
+
+    if (response.status() !== 429) return response;
+
+    await waitRetryAfter(response);
+  }
+
+  if (last === null) {
+    throw new Error('Connexion du second compte E2E : aucune réponse reçue.');
+  }
+
+  return last;
+}
+
 async function signUpWithRetry(
   context: APIRequestContext,
   baseURL: string,
@@ -182,7 +213,7 @@ async function signUpWithRetry(
   const headers = { origin: baseURL };
   let last: APIResponse | null = null;
 
-  for (let attempt = 0; attempt < SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
+  for (let attempt = 0; attempt < MAX_AUTH_ATTEMPTS; attempt += 1) {
     const response = await context.post('/api/auth/sign-up/email', {
       headers,
       data: {

@@ -20,18 +20,6 @@ const SELLER_ID = 'e2e-seller';
 const CARD_REF = 'E2E-C-RARE-0';
 const PRICE = 421;
 
-// Le vendeur fixe et ses cartes sont partagés avec `mobile.spec.ts` : même
-// verrou pour que les deux fichiers ne sèment pas en même temps.
-let releaseMarketLock: (() => void) | null = null;
-
-test.beforeAll(async () => {
-  releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
-});
-
-test.afterAll(() => {
-  releaseMarketLock?.();
-});
-
 function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('[e2e] DATABASE_URL est absente : le marché ne peut pas semer.');
@@ -145,59 +133,67 @@ test('market — « Acquérir » ouvre une confirmation, Annuler et Échap n’a
   page,
   context,
 }) => {
-  const buyerId = await sessionUserId(context);
-  const seed = await seedListing(buyerId);
-
-  const buys: string[] = [];
-  await page.route('**/api/v1/market/listings/*/buy', async (route) => {
-    buys.push(route.request().url());
-    await route.continue();
-  });
-
+  // Le vendeur fixe et ses cartes sont partagés avec `mobile.spec.ts` : le
+  // verrou ne couvre que ce test, dont l'attente reste courte face au timeout
+  // par défaut.
+  const releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
   try {
-    await page.goto('/market');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hôtel des ventes' })).toBeVisible();
+    const buyerId = await sessionUserId(context);
+    const seed = await seedListing(buyerId);
 
-    const row = page
-      .getByRole('listitem')
-      .filter({ hasText: CARD_REF })
-      .filter({ hasText: String(PRICE) });
-    await expect(row, 'Le banc doit porter une annonce achetable.').toBeVisible();
+    const buys: string[] = [];
+    await page.route('**/api/v1/market/listings/*/buy', async (route) => {
+      buys.push(route.request().url());
+      await route.continue();
+    });
 
-    const trigger = row.getByRole('button', { name: /Acquérir/ });
-    await trigger.click();
+    try {
+      await page.goto('/market');
+      await expect(page.getByRole('heading', { level: 1, name: 'Hôtel des ventes' })).toBeVisible();
 
-    const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
-    await expect(dialog).toBeVisible();
-    // Le focus va sur « Annuler » : un Entrée réflexe ne doit pas acheter.
-    await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused();
-    expect(buys, 'Ouvrir la confirmation ne doit envoyer aucune requête.').toHaveLength(0);
-    await expect(row, 'L’annonce doit rester en vente après le simple clic.').toBeVisible();
+      const row = page
+        .getByRole('listitem')
+        .filter({ hasText: CARD_REF })
+        .filter({ hasText: String(PRICE) });
+      await expect(row, 'Le banc doit porter une annonce achetable.').toBeVisible();
 
-    await page.screenshot({ path: test.info().outputPath('confirmer-achat-1280.png') });
+      const trigger = row.getByRole('button', { name: /Acquérir/ });
+      await trigger.click();
 
-    // « Annuler » ferme sans acheter et rend le focus au déclencheur.
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
-    await expect(dialog).toBeHidden();
-    expect(buys).toHaveLength(0);
-    await expect(trigger).toBeFocused();
+      const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
+      await expect(dialog).toBeVisible();
+      // Le focus va sur « Annuler » : un Entrée réflexe ne doit pas acheter.
+      await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused();
+      expect(buys, 'Ouvrir la confirmation ne doit envoyer aucune requête.').toHaveLength(0);
+      await expect(row, 'L’annonce doit rester en vente après le simple clic.').toBeVisible();
 
-    // Échap ferme aussi, sans acheter.
-    await trigger.click();
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    expect(buys).toHaveLength(0);
+      await page.screenshot({ path: test.info().outputPath('confirmer-achat-1280.png') });
 
-    // La confirmation, elle, achète pour de vrai.
-    await trigger.click();
-    await dialog.getByRole('button', { name: 'Acheter' }).click();
-    await expect.poll(() => buys.length, { timeout: 15_000 }).toBe(1);
+      // « Annuler » ferme sans acheter et rend le focus au déclencheur.
+      await dialog.getByRole('button', { name: 'Annuler' }).click();
+      await expect(dialog).toBeHidden();
+      expect(buys).toHaveLength(0);
+      await expect(trigger).toBeFocused();
 
-    await expect(dialog).toBeHidden();
-    // L'annonce quitte la salle : elle est vendue.
-    await expect(row).toHaveCount(0);
+      // Échap ferme aussi, sans acheter.
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      expect(buys).toHaveLength(0);
+
+      // La confirmation, elle, achète pour de vrai.
+      await trigger.click();
+      await dialog.getByRole('button', { name: 'Acheter' }).click();
+      await expect.poll(() => buys.length, { timeout: 15_000 }).toBe(1);
+
+      await expect(dialog).toBeHidden();
+      // L'annonce quitte la salle : elle est vendue.
+      await expect(row).toHaveCount(0);
+    } finally {
+      await teardown(seed, buyerId);
+    }
   } finally {
-    await teardown(seed, buyerId);
+    releaseMarketLock();
   }
 });

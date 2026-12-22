@@ -96,9 +96,9 @@ test('parrainage — un compte neuf réclamé depuis le lien', async ({ page }) 
     timezoneId: 'Europe/Paris',
   });
 
-  // `browser.newContext()` hérite du `storageState` de la configuration : sans
-  // ce vidage, le contexte arriverait avec la session du parrain et
-  // l'inscription redirigerait vers l'accueil au lieu du formulaire.
+  // `browser.newContext()` hérite du `storageState` du worker exposé par le
+  // fixture : sans ce vidage, le contexte arriverait avec la session du parrain
+  // et l'inscription redirigerait vers l'accueil au lieu du formulaire.
   await context.clearCookies();
 
   try {

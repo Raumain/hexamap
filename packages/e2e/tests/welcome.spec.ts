@@ -33,8 +33,9 @@ async function freshPlayerContext(
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
   });
-  // `browser.newContext()` hérite du `storageState` de la configuration : sans
-  // ce vidage, le contexte joue le compte principal et la modale n'apparaît pas.
+  // `browser.newContext()` hérite du `storageState` du worker exposé par le
+  // fixture : sans ce vidage, le contexte joue le compte principal et la modale
+  // n'apparaît pas.
   await context.clearCookies();
   const page = await context.newPage();
   const pseudo = `wel-${randomUUID().slice(0, 8)}`;

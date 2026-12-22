@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { type APIRequestContext, type APIResponse, request } from '@playwright/test';
 import { CURRENT_RELEASE_ID } from '../../apps/web/src/content/releases';
 import { releaseNotesSeenKey } from '../../apps/web/src/lib/release-notes';
@@ -13,12 +13,12 @@ import { ensureComboCards } from './fixtures/tableau-fixture';
 import {
   accountPath,
   authDirectory,
-  authLocksDirectory,
+  resetAuthLocks,
   resolveWorkerCount,
   storageStatePath,
   workerAuthDirectory,
 } from './fixtures/worker-pool';
-import { type AccountFixture, CATEGORIES, E2E_PASSWORD } from './tests/fixtures/auth';
+import { type AccountFixture, E2E_PASSWORD } from './tests/fixtures/auth';
 
 // Préparation du banc E2E parallèle : pour chaque worker Playwright, un compte
 // principal neuf et son second compte sont provisionnés par l'API, sans
@@ -34,7 +34,7 @@ export default async function globalSetup(): Promise<void> {
 
   // Des verrous laissés par une exécution interrompue bloqueraient les fichiers
   // sérialisés dès le premier `beforeAll`.
-  await rm(authLocksDirectory, { recursive: true, force: true });
+  resetAuthLocks();
   await mkdir(authDirectory, { recursive: true });
 
   const workers = resolveWorkerCount();
@@ -100,8 +100,6 @@ async function provisionWorker(index: number, baseURL: string): Promise<void> {
       pseudo,
       email,
       password: E2E_PASSWORD,
-      categories: [...CATEGORIES],
-      ticketsScratched: 0,
       createdAt: new Date().toISOString(),
     };
     await writeFile(accountPath(index), `${JSON.stringify(account, null, 2)}\n`, 'utf8');

@@ -114,8 +114,8 @@ test.describe('Le Troc', () => {
     let receiverId: string | null = null;
 
     try {
-      // `newContext()` hérite du `storageState` de la configuration : sans ce
-      // vidage, le contexte jouerait la session du joueur principal.
+      // `newContext()` hérite du `storageState` du worker exposé par le fixture :
+      // sans ce vidage, le contexte jouerait la session du joueur principal.
       await receiverContext.clearCookies();
       await registerFreshPlayer(receiverContext, player);
       receiverId = await sessionUserId(receiverContext);

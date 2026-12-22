@@ -55,9 +55,9 @@ test('une demande d’ami allume la cloche, la lecture l’éteint', async ({ pa
   });
 
   try {
-    // `browser.newContext()` hérite du `storageState` de la configuration : sans
-    // ce vidage, le contexte joue la session du joueur principal, `/register`
-    // redirige vers l'accueil et aucun demandeur neuf n'existe.
+    // `browser.newContext()` hérite du `storageState` du worker exposé par le
+    // fixture : sans ce vidage, le contexte joue la session du joueur principal,
+    // `/register` redirige vers l'accueil et aucun demandeur neuf n'existe.
     await other.clearCookies();
     await registerFreshPlayer(other, player);
 

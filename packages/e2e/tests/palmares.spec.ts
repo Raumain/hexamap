@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
-import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
 import { expect, test } from '../fixtures/test';
 
 // Le Palmarès est le seul endroit où `tableaux.score` est lu comme une vérité
@@ -87,6 +87,7 @@ const db = createDb(databaseUrl ?? 'postgres://hexamap:hexamap@db:5432/hexamap_e
 let releasePalmaresLock: (() => void) | null = null;
 
 test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
   releasePalmaresLock = await acquireExclusiveLock('palmares');
 });
 

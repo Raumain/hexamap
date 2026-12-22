@@ -1,5 +1,5 @@
 import { currentWeekLabel } from '../../shared/src/palmares';
-import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
 import { expect, test } from '../fixtures/test';
 
 // L'archive est **publique** : aucune session, aucun cookie. La semaine réglée
@@ -14,6 +14,7 @@ const WEEK_LINK = /^Semaine \d+ de \d{4}$/;
 let releasePalmaresLock: (() => void) | null = null;
 
 test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
   releasePalmaresLock = await acquireExclusiveLock('palmares');
 });
 

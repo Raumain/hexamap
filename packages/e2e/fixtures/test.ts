@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { test as base } from '@playwright/test';
 import { storageStatePath } from './worker-pool';
 
@@ -9,7 +10,15 @@ import { storageStatePath } from './worker-pool';
  */
 export const test = base.extend({
   storageState: async ({ baseURL: _baseURL }, use, testInfo) => {
-    await use(storageStatePath(testInfo.parallelIndex));
+    const path = storageStatePath(testInfo.parallelIndex);
+    if (!existsSync(path)) {
+      throw new Error(
+        `État de session E2E introuvable pour le worker ${testInfo.parallelIndex} ` +
+          `(${path} attendu). Vérifiez que E2E_WORKERS correspond au nombre de workers ` +
+          'effectifs (`--workers`), puis relancez la suite.',
+      );
+    }
+    await use(path);
   },
 });
 

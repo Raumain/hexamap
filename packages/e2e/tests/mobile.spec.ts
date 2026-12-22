@@ -37,18 +37,6 @@ const MORE_SHEET = 'Autres salles';
 
 const ROOMS: readonly string[] = ['/', '/collection', '/market', '/tableau'];
 
-// Les deux projets tactiles et `market-buy.spec.ts` partagent les annonces du
-// vendeur fixe `e2e-seller` : le verrou sérialise ces fichiers entre workers.
-let releaseMarketLock: (() => void) | null = null;
-
-test.beforeAll(async () => {
-  releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
-});
-
-test.afterAll(() => {
-  releaseMarketLock?.();
-});
-
 /**
  * Grattage au doigt : quatorze appuis sur une case de 71 × 118 px franchissent
  * le seuil de 65 % de couverture (`SCRATCH_REVEAL_THRESHOLD`). Le modèle qui
@@ -797,66 +785,74 @@ async function teardownMobileListing(seed: MobileMarketSeed, buyerId: string): P
 }
 
 test('market — un double-appui n’achète qu’une fois', async ({ page, context }) => {
-  const buyerId = await sessionUserId(context);
-  const seed = await seedMobileListing(buyerId, test.info().project.name);
-  let buyCalls = 0;
-
-  await page.route('**/api/v1/market/listings/*/buy', async (route) => {
-    buyCalls += 1;
-    // Achat volontairement lent : la fenêtre d'attente laisse le temps au
-    // second appui d'arriver.
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 1_200);
-    });
-    await route.continue();
-  });
-
+  // Les deux projets tactiles et `market-buy.spec.ts` partagent les annonces du
+  // vendeur fixe `e2e-seller` : le verrou ne couvre que ce test, dont l'attente
+  // reste brève face au timeout par défaut.
+  const releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
   try {
-    await openRoom(page, '/market');
+    const buyerId = await sessionUserId(context);
+    const seed = await seedMobileListing(buyerId, test.info().project.name);
+    let buyCalls = 0;
 
-    const row = page
-      .getByRole('listitem')
-      .filter({ hasText: MOBILE_CARD_REF })
-      .filter({ hasText: String(seed.price) });
-    // Chaque projet sème sa propre annonce OPEN d'un second compte : deux
-    // exécutions tactiles ne se disputent plus la même ligne. Sans elle, le cas
-    // ne prouverait rien : l'assertion remplace le `test.skip` qui masquait
-    // cette absence de données.
-    await expect(
-      row,
-      'Le marché doit proposer au moins une annonce d’un autre compte',
-    ).toBeVisible();
+    await page.route('**/api/v1/market/listings/*/buy', async (route) => {
+      buyCalls += 1;
+      // Achat volontairement lent : la fenêtre d'attente laisse le temps au
+      // second appui d'arriver.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 1_200);
+      });
+      await route.continue();
+    });
 
-    const buy = row.getByRole('button', { name: 'Acquérir' });
-    await expect(buy).toBeVisible();
-    // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
-    // part au serveur.
-    await buy.click();
-    const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
-    await expect(dialog).toBeVisible();
-    expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
+    try {
+      await openRoom(page, '/market');
 
-    const buyResponse = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        /^\/api\/v1\/market\/listings\/[^/]+\/buy$/.test(new URL(response.url()).pathname),
-    );
-    const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
-    await confirm.click();
-    // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
-    await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+      const row = page
+        .getByRole('listitem')
+        .filter({ hasText: MOBILE_CARD_REF })
+        .filter({ hasText: String(seed.price) });
+      // Chaque projet sème sa propre annonce OPEN d'un second compte : deux
+      // exécutions tactiles ne se disputent plus la même ligne. Sans elle, le cas
+      // ne prouverait rien : l'assertion remplace le `test.skip` qui masquait
+      // cette absence de données.
+      await expect(
+        row,
+        'Le marché doit proposer au moins une annonce d’un autre compte',
+      ).toBeVisible();
 
-    const busy = await confirm.getAttribute('aria-busy');
-    const disabled = await confirm.isDisabled();
-    expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
-    expect(buyCalls).toBe(1);
+      const buy = row.getByRole('button', { name: 'Acquérir' });
+      await expect(buy).toBeVisible();
+      // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
+      // part au serveur.
+      await buy.click();
+      const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
+      await expect(dialog).toBeVisible();
+      expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
 
-    // Laisse l'achat aboutir avant le nettoyage : sinon la requête pourrait
-    // atterrir après la suppression de l'annonce et salir la base.
-    const settled = await buyResponse;
-    expect(settled.ok(), `Achat E2E refusé (${settled.status()})`).toBe(true);
+      const buyResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /^\/api\/v1\/market\/listings\/[^/]+\/buy$/.test(new URL(response.url()).pathname),
+      );
+      const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
+      await confirm.click();
+      // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
+      await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+
+      const busy = await confirm.getAttribute('aria-busy');
+      const disabled = await confirm.isDisabled();
+      expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
+      expect(buyCalls).toBe(1);
+
+      // Laisse l'achat aboutir avant le nettoyage : sinon la requête pourrait
+      // atterrir après la suppression de l'annonce et salir la base.
+      const settled = await buyResponse;
+      expect(settled.ok(), `Achat E2E refusé (${settled.status()})`).toBe(true);
+    } finally {
+      await teardownMobileListing(seed, buyerId);
+    }
   } finally {
-    await teardownMobileListing(seed, buyerId);
+    releaseMarketLock();
   }
 });
 

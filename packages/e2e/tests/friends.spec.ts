@@ -47,8 +47,8 @@ test('le pseudo d’un ami mène à sa vitrine quand elle est publique, et reste
   });
 
   try {
-    // `browser.newContext()` hérite du `storageState` de la configuration : sans
-    // ce vidage, le contexte jouerait la session du joueur principal.
+    // `browser.newContext()` hérite du `storageState` du worker exposé par le
+    // fixture : sans ce vidage, le contexte jouerait la session du joueur principal.
     await other.clearCookies();
     await registerFreshPlayer(other, player);
 

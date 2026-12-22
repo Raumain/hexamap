@@ -22,7 +22,9 @@ export default defineConfig({
   globalSetup: path.join(packageRoot, 'global-setup.ts'),
   // Les fichiers sont parallélisés entre workers grâce aux comptes isolés par
   // worker. Les tests d'un même fichier restent séquentiels : ils partagent les
-  // fixtures et l'ordre d'un même scénario.
+  // fixtures et l'ordre d'un même scénario. `E2E_WORKERS` doit refléter le
+  // nombre de workers effectifs (`--workers`) : le setup provisionne exactement
+  // ce nombre de comptes et de `storageState`.
   fullyParallel: false,
   workers: resolveWorkerCount(),
   forbidOnly: Boolean(process.env.CI),

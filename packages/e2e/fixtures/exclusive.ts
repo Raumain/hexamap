@@ -14,7 +14,14 @@ import path from 'node:path';
 import { authLocksDirectory } from './worker-pool';
 
 const POLL_INTERVAL_MS = 250;
-const LOCK_TIMEOUT_MS = 5 * 60 * 1000;
+
+/**
+ * Échéance d'attente d'un verrou. Les hooks `beforeAll` Playwright héritent par
+ * défaut du timeout du projet (60 s) : tout hook qui attend un verrou doit
+ * relever son propre timeout via `test.setTimeout(LOCK_TIMEOUT_MS + 60_000)`
+ * avant d'appeler `acquireExclusiveLock`.
+ */
+export const LOCK_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** Attend le verrou `name`, puis rend la fonction qui le libère. */
 export async function acquireExclusiveLock(name: string): Promise<() => void> {
