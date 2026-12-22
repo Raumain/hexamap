@@ -1814,6 +1814,13 @@
     color: var(--color-brass-deep);
   }
 
+  /* Un texte `text-brass` posé sur une surface sombre déclarée dans le vélin
+     (badge de distance `bg-cabinet` des cases révélées) garde le laiton clair
+     de la pièce : la bascule vers le laiton profond ne vaut que sur le vélin. */
+  .vellum :is(.bg-cabinet, .bg-cabinet-raised, .bg-cabinet-sunk).text-brass {
+    color: var(--color-brass);
+  }
+
   .vellum .border-brass\/45 {
     border-color: color-mix(in oklab, var(--color-brass-deep) 75%, transparent);
   }
