@@ -84,7 +84,7 @@ function buildPublicRoutes(provider: PaymentProvider, ogOptions: OgRoutesOptions
     .use(shopWebhookRoutes(provider))
     .use(shareRoutes)
     .use(ogRoutes(ogOptions))
-    .use(feedbackImageRoutes);
+    .use(feedbackImageRoutes({ production: ogOptions.production }));
 }
 
 /**
