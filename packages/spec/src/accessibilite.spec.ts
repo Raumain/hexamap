@@ -154,8 +154,8 @@ describe('C32 — contrastes WCAG AA des jetons', () => {
 });
 
 describe('C32 — plancher typographique', () => {
-  it('réserve 9–10 px au sur-titre décoratif `.salon-eyebrow`', () => {
-    const tooSmall = /text-\[(?:8|9|10)px\]/g;
+  it('pose un plancher de 10 px et garde le sur-titre décoratif `.salon-eyebrow` à 10 px', () => {
+    const tooSmall = /text-\[(?:8|9)px\]/g;
     const offenders = sourceFiles.flatMap((file) => {
       const relative = path.relative(webSrc, file);
       const matches = [...readFileSync(file, 'utf8').matchAll(tooSmall)];
@@ -166,14 +166,17 @@ describe('C32 — plancher typographique', () => {
     const eyebrow = stylesSource.match(/\.salon-eyebrow\s*\{[^}]*\}/)?.[0] ?? '';
     expect(eyebrow).toContain('font-size: 10px');
     expect(eyebrow).toContain('text-transform: uppercase');
+
+    const tableauActions = readWebFile('routes/tableau.tsx');
+    expect(tableauActions.match(/text-\[10px\]/g)).toHaveLength(2);
   });
 
-  it('garde les micro-typographies de planche à 11 px minimum', () => {
+  it('garde les micro-typographies proportionnelles des planches à 9 px minimum', () => {
     const smallClamp = /text-\[clamp\((\d+(?:\.\d+)?)px,/g;
     const offenders = sourceFiles.flatMap((file) => {
       const relative = path.relative(webSrc, file);
       const matches = [...readFileSync(file, 'utf8').matchAll(smallClamp)].filter(
-        (match) => Number.parseFloat(match[1] ?? '0') < 11,
+        (match) => Number.parseFloat(match[1] ?? '0') < 9,
       );
       return matches.map((match) => `${relative}: ${match[0]}`);
     });

@@ -592,16 +592,18 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate font-display text-[15px] text-vellum">{card.nom}</p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-display text-[15px] text-vellum">{card.nom}</p>
+          {card.rarity === null ? null : <RaritySeal rarity={card.rarity} size={18} />}
+        </div>
         <p className="mt-0.5 truncate font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/60">
           {categoryLabelOf(card.category)} · {card.refCode}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          {card.rarity === null ? null : <RaritySeal rarity={card.rarity} size={18} />}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onOpen}
-            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/55 transition-colors duration-150 hover:text-brass"
           >
             {TABLEAU.slotModify}
           </button>
@@ -609,7 +611,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
             type="button"
             onClick={onRemove}
             aria-label={removeCardAria(card.nom)}
-            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide-text"
+            className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.12em] text-vellum/55 transition-colors duration-150 hover:text-oxide-text"
           >
             Retirer
           </button>
