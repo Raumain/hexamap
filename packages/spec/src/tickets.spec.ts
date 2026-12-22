@@ -9,7 +9,12 @@ import {
   TicketDrawBatch,
 } from '@hexamap/api/services/draw';
 import { createRng, RNG_VERSION } from '@hexamap/api/services/rng';
-import { generateTicket, insertUserCard, type TicketCell } from '@hexamap/api/services/ticket';
+import {
+  generateTicket,
+  insertUserCard,
+  revealAdjacentBelvedere,
+  type TicketCell,
+} from '@hexamap/api/services/ticket';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CATEGORY,
@@ -19,7 +24,6 @@ import {
   RARITY,
   type Rarity,
 } from '@hexamap/shared';
-import { revealAdjacentBelvedere } from '../../../apps/api/src/services/ticket';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 const db = createDb(databaseUrl);
