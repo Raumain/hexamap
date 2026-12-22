@@ -267,11 +267,57 @@ async function openTicket(page: Page): Promise<void> {
   await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible();
 }
 
-/** Laisse passer une image avant l'échantillon suivant du glissement. */
-function strokePause(): Promise<void> {
-  return new Promise<void>((resolve) => {
-    setTimeout(resolve, 60);
-  });
+/**
+ * Laisse passer `count` images avant l'échantillon suivant du glissement, sans
+ * attente temporelle fixe. La feuille en attend deux : un glissement court
+ * garde ainsi sa marge sous `DRAG_DISMISS_VELOCITY`.
+ */
+async function waitForNextFrames(page: Page, count = 1): Promise<void> {
+  await page.evaluate(
+    (frames) =>
+      new Promise<void>((resolve) => {
+        let remaining = frames;
+        const step = (): void => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    count,
+  );
+}
+
+/**
+ * Attend la stabilisation du défilement : trois images consécutives sans
+ * changement de `window.scrollY` laissent l'inertie éventuelle se terminer,
+ * sans durée fixe.
+ */
+async function waitForScrollToSettle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let stable = 0;
+        let previous = window.scrollY;
+        const check = (): void => {
+          if (window.scrollY === previous) {
+            stable += 1;
+            if (stable >= 3) {
+              resolve();
+              return;
+            }
+          } else {
+            previous = window.scrollY;
+            stable = 0;
+          }
+          requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }),
+  );
 }
 
 /**
@@ -299,7 +345,7 @@ async function dragAcrossCell(page: Page, box: Box): Promise<void> {
         touchPoints: [{ x: left, y }],
       });
       for (const point of points) {
-        await strokePause();
+        await waitForNextFrames(page);
         await client.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ x: point.x, y: point.y }],
@@ -315,7 +361,7 @@ async function dragAcrossCell(page: Page, box: Box): Promise<void> {
   await page.mouse.move(left, y);
   await page.mouse.down();
   for (const point of points) {
-    await strokePause();
+    await waitForNextFrames(page);
     await page.mouse.move(point.x, point.y);
   }
   await page.mouse.up();
@@ -332,7 +378,6 @@ test('mobile — gratter au doigt révèle la case', async ({ page }) => {
 
   for (const [rx, ry] of SCRATCH_TAPS) {
     await page.touchscreen.tap(box.x + box.width * rx, box.y + box.height * ry);
-    await page.waitForTimeout(120);
     if ((await scratchable.count()) < before) break;
   }
 
@@ -360,11 +405,11 @@ test('mobile — gratter ne fait pas défiler la page', async ({ page }) => {
 
   await dragAcrossCell(page, box);
 
-  // Laisse retomber l'inertie éventuelle avant de mesurer.
-  await page.waitForTimeout(300);
+  // Laisse retomber l'inertie éventuelle avant de mesurer, sans durée fixe.
+  await waitForScrollToSettle(page);
 
   const after = await page.evaluate(() => window.scrollY);
-  expect(after).toBe(before);
+  expect(after, 'Gratter la case ne doit pas faire défiler la page').toBe(before);
 });
 
 /* ── 4 ter. Aide de la Pépite repliée sur mobile (E39) ─────────────────── */
@@ -452,9 +497,8 @@ test('mobile — une case révélée affiche nom, rareté et score sans chevauch
 
     for (const [rx, ry] of SCRATCH_TAPS) {
       await page.touchscreen.tap(box.x + box.width * rx, box.y + box.height * ry);
-      // Cadence entre deux appuis, comme le cas de grattage existant : aucune
-      // attente d'état ne passe par une pause (voir la borne patiente plus bas).
-      await page.waitForTimeout(120);
+      // Les appuis se succèdent sans pause : la borne patiente plus bas attend
+      // la révélation, aucune temporisation ne synchronise l'état.
       if ((await plates.count()) > 0) break;
       if ((await scratchable.count()) === 0) break;
     }
@@ -1243,7 +1287,7 @@ async function dragSheetDown(page: Page, sheet: Locator, distance: number): Prom
         touchPoints: [{ x, y: startY }],
       });
       for (let step = 1; step <= steps; step += 1) {
-        await strokePause();
+        await waitForNextFrames(page, 2);
         await client.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ x, y: startY + (distance * step) / steps }],
@@ -1259,7 +1303,7 @@ async function dragSheetDown(page: Page, sheet: Locator, distance: number): Prom
   await page.mouse.move(x, startY);
   await page.mouse.down();
   for (let step = 1; step <= steps; step += 1) {
-    await strokePause();
+    await waitForNextFrames(page, 2);
     await page.mouse.move(x, startY + (distance * step) / steps);
   }
   await page.mouse.up();

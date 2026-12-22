@@ -53,17 +53,26 @@ async function cardIds(page: Page): Promise<string[]> {
  * de cartes, donc un point fixe de la fenêtre ne garantit pas de tomber sur la
  * liste. Chaque tour descend le conteneur jusqu'à ce que la planche soit rendue.
  */
-async function pickCard(page: Page, dialog: Locator, name: RegExp): Promise<void> {
+async function pickCard(dialog: Locator, name: RegExp): Promise<void> {
   const target = dialog.getByRole('button', { name });
 
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    if ((await target.count()) > 0) break;
+  await expect
+    .poll(
+      async () => {
+        if ((await target.count()) > 0) return true;
 
-    const last = dialog.getByRole('button', { name: / pts$/ }).last();
-    if ((await last.count()) === 0) break;
-    await last.evaluate((node) => node.scrollIntoView({ block: 'end' }));
-    await page.waitForTimeout(30);
-  }
+        const last = dialog.getByRole('button', { name: / pts$/ }).last();
+        if ((await last.count()) === 0) return false;
+        await last.evaluate((node) => node.scrollIntoView({ block: 'end' }));
+        return false;
+      },
+      {
+        message: 'La carte demandée doit être rendue en défilant la liste du troc.',
+        timeout: 10_000,
+        intervals: [30],
+      },
+    )
+    .toBe(true);
 
   await expect(target).toHaveCount(1);
   await target.click();
@@ -142,10 +151,10 @@ test.describe('Le Troc', () => {
       //    sienne. Les deux se choisissent en cliquant une planche de la liste.
       const dialog = page.getByRole('dialog', { name: TROC.dialogTitle });
       await expect(dialog).toBeVisible();
-      await pickCard(page, dialog, /Commune E2E MYTHIQUE 1/);
+      await pickCard(dialog, /Commune E2E MYTHIQUE 1/);
 
       await expect(dialog).toContainText('Commune E2E MYTHIQUE 1');
-      await pickCard(page, dialog, /Commune E2E LEGENDAIRE 1/);
+      await pickCard(dialog, /Commune E2E LEGENDAIRE 1/);
 
       await expect(dialog).toContainText(
         '« Commune E2E MYTHIQUE 1 » contre « Commune E2E LEGENDAIRE 1 »',
