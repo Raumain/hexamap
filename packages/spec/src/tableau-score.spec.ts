@@ -6,7 +6,8 @@ import { detachCardsFromTableaux } from '@hexamap/api/services/tableau-score';
 import { createDb, runMigrations } from '@hexamap/db';
 import { evaluateTableau } from '@hexamap/shared';
 
-const db = createDb(process.env.DATABASE_URL ?? '');
+const databaseUrl = process.env.DATABASE_URL ?? '';
+const db = createDb(databaseUrl);
 
 const baseUrl = 'http://localhost:3000';
 const origin = 'http://localhost:5174';
@@ -345,5 +346,51 @@ describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableau
       rue_card_id: null,
       score: 333,
     });
+  });
+
+  it('met à jour plusieurs tableaux affectés en une seule instruction SQL', async () => {
+    const player = await signUp('batch');
+    const regionCardId = await insertCard(player.userId, 'REGION', codes.region, 200);
+    const departementCardId = await insertCard(
+      player.userId,
+      'DEPARTEMENT',
+      codes.departement,
+      400,
+    );
+    const communeCardId = await insertCard(player.userId, 'COMMUNE', codes.commune, 900);
+    const rueCardId = await insertCard(player.userId, 'RUE', odonymeId, 1000);
+
+    for (const name of ['Tableau groupé A', 'Tableau groupé B']) {
+      await db
+        .insertInto('tableaux')
+        .values({
+          user_id: player.userId,
+          name,
+          region_card_id: regionCardId,
+          departement_card_id: departementCardId,
+          commune_card_id: communeCardId,
+          rue_card_id: rueCardId,
+          score: 100,
+        })
+        .execute();
+    }
+
+    const statements: string[] = [];
+    const counted = createDb(databaseUrl, {
+      log: (event) => {
+        if (event.level === 'query') statements.push(event.query.sql);
+      },
+    });
+
+    try {
+      const touched = await detachCardsFromTableaux(counted, [rueCardId]);
+      expect(touched).toHaveLength(2);
+      const updates = statements.filter((statement) =>
+        statement.trimStart().toLowerCase().startsWith('update'),
+      );
+      expect(updates).toHaveLength(1);
+    } finally {
+      await counted.destroy();
+    }
   });
 });
