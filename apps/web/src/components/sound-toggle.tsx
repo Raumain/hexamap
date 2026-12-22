@@ -4,12 +4,27 @@ export function SoundToggle({
   onToggle,
   labelOn,
   labelOff,
+  tone = 'dark',
 }: {
   enabled: boolean;
   onToggle: () => void;
   labelOn: string;
   labelOff: string;
+  /** `paper` sur une feuille de vélin, `dark` (par défaut) sur la pièce. */
+  tone?: 'paper' | 'dark';
 }) {
+  const paper = tone === 'paper';
+  const stateClass = paper
+    ? enabled
+      ? 'border-brass-deep text-brass-deep'
+      : 'border-brass-deep/75 text-ink-faint hover:border-brass-deep'
+    : enabled
+      ? 'border-brass text-brass'
+      : 'border-brass/35 text-ink-faint hover:border-brass/70';
+  const focusClass = paper
+    ? 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass-deep focus-visible:ring-offset-2 focus-visible:ring-offset-vellum'
+    : 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-cabinet';
+
   return (
     <button
       type="button"
@@ -18,10 +33,8 @@ export function SoundToggle({
       onClick={onToggle}
       className={[
         'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
-        enabled
-          ? 'border-brass text-brass'
-          : 'border-brass/35 text-ink-faint hover:border-brass/70',
+        focusClass,
+        stateClass,
       ].join(' ')}
     >
       <svg

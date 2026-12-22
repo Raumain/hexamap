@@ -170,6 +170,39 @@ describe('C32 — contrastes WCAG AA des jetons', () => {
     expect(contrast(border, oxideTint)).toBeGreaterThanOrEqual(3);
   });
 
+  it('le bouton son adapte son laiton à la surface et garde 3:1 sur les états', () => {
+    const brass = tokens.brass;
+    const brassDeep = tokens['brass-deep'];
+    const vellum = tokens.vellum;
+    const vellum2 = tokens['vellum-2'];
+    const cabinet = tokens.cabinet;
+    expect(brass).toBeDefined();
+    expect(brassDeep).toBeDefined();
+    expect(vellum).toBeDefined();
+    expect(vellum2).toBeDefined();
+    expect(cabinet).toBeDefined();
+    if (!brass || !brassDeep || !vellum || !vellum2 || !cabinet) return;
+
+    const toggle = readWebFile('components/sound-toggle.tsx');
+    expect(toggle).toContain('border-brass-deep');
+    expect(toggle).toContain('text-brass-deep');
+    expect(toggle).toContain('ring-brass-deep');
+    expect(toggle).toContain('ring-offset-vellum');
+    expect(toggle).toContain('ring-offset-cabinet');
+    expect(toggle).toContain('border-brass-deep/75');
+    expect(toggle).toContain('border-brass/35');
+
+    const ticketsRoute = readWebFile('routes/tickets.$ticketId.tsx');
+    expect(ticketsRoute).toMatch(/<SoundToggle[\s\S]*?tone="paper"[\s\S]*?\/>/);
+
+    expect(contrast(brassDeep, vellum)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brassDeep, vellum2)).toBeGreaterThanOrEqual(4.5);
+    const inactiveBorder = blend(brassDeep, vellum, 0.75);
+    expect(contrast(inactiveBorder, vellum)).toBeGreaterThanOrEqual(3);
+    expect(contrast(brass, cabinet)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brass, tokens['cabinet-raised'] ?? '')).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('aucun texte vellum sous 55 % d’opacité n’est utilisé', () => {
     const tooFaint = /(?:text|placeholder:text)-vellum\/(?:35|40|45|50)\b/g;
     const offenders = sourceFiles.flatMap((file) => {
