@@ -11,71 +11,7 @@ import {
   loadCurrentTicket,
   scratchTicket,
 } from '../services/ticket';
-
-const raritySchema = t.Union([
-  t.Literal('COMMUNE'),
-  t.Literal('INHABITUELLE'),
-  t.Literal('RARE'),
-  t.Literal('EPIQUE'),
-  t.Literal('LEGENDAIRE'),
-  t.Literal('MYTHIQUE'),
-]);
-
-const categorySchema = t.Union([
-  t.Literal('REGION'),
-  t.Literal('DEPARTEMENT'),
-  t.Literal('COMMUNE'),
-  t.Literal('RUE'),
-]);
-
-const kindSchema = t.Union([
-  t.Literal('CARD'),
-  t.Literal('TREASURE'),
-  t.Literal('TWIN'),
-  t.Literal('STATION'),
-  t.Literal('BELVEDERE'),
-  t.Literal('RENOVATION'),
-]);
-
-const maskedCardSchema = t.Object(
-  {
-    category: categorySchema,
-    refCode: t.String(),
-    rarity: raritySchema,
-    score: t.Integer(),
-    nom: t.String(),
-    blasonUrl: t.Union([t.String(), t.Null()]),
-    blasonCredit: t.Union([t.String(), t.Null()]),
-  },
-  { additionalProperties: false },
-);
-
-const maskedCellSchema = t.Object(
-  {
-    index: t.Integer(),
-    revealed: t.Boolean(),
-    distance: t.Union([t.Integer(), t.Null()]),
-    kind: t.Union([kindSchema, t.Null()]),
-    nom: t.Union([t.String(), t.Null()]),
-    card: t.Union([maskedCardSchema, t.Null()]),
-  },
-  { additionalProperties: false },
-);
-
-export const maskedTicketSchema = t.Object(
-  {
-    id: t.String(),
-    status: t.Union([t.Literal('ACTIVE'), t.Literal('EXHAUSTED'), t.Literal('EXPIRED')]),
-    scrapesRemaining: t.Integer(),
-    renovationPending: t.Boolean(),
-    createdAt: t.String(),
-    expiresAt: t.Union([t.String(), t.Null()]),
-    cells: t.Array(maskedCellSchema),
-    treasureFound: t.Boolean(),
-    treasureIndex: t.Union([t.Integer(), t.Null()]),
-  },
-  { additionalProperties: false },
-);
+import { maskedCellSchema, maskedTicketSchema } from './schemas';
 
 const scratchEffectSchema = t.Union([
   t.Literal('CARD_ADDED'),

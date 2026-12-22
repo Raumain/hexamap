@@ -16,7 +16,7 @@ import {
   verifyGuestClaimToken,
 } from '../services/guest-discovery';
 import { loadCurrentTicket } from '../services/ticket';
-import { maskedTicketSchema } from './tickets';
+import { maskedTicketSchema } from './schemas';
 
 const stateSchema = t.Object(
   {

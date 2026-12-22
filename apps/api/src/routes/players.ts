@@ -2,7 +2,7 @@ import { Elysia, t } from 'elysia';
 import { auth } from '../auth';
 import { errorSchema } from '../lib/error-schema';
 import { loadPublicPlayerProfile } from '../services/profile';
-import { badgeSchema as cardBadgeSchema } from './cards';
+import { badgeSchema as cardBadgeSchema } from './schemas';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
