@@ -274,7 +274,22 @@ describe('Signalement joueur — API (phase 1)', () => {
     expect(imageRes.status).toBe(200);
     expect(imageRes.headers.get('content-type')).toBe('image/png');
     expect(imageRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(imageRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(imageRes.headers.get('content-security-policy')).not.toBeNull();
+    expect(imageRes.headers.get('x-frame-options')).toBe('DENY');
+    expect(imageRes.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+    expect(imageRes.headers.get('x-robots-tag')).toBe('noindex');
     expect(new Uint8Array(await imageRes.arrayBuffer())).toEqual(PNG_BYTES);
+
+    const productionApp = createApp({ feedbackFetch, serveWeb: false, production: true });
+    const productionRes = await productionApp.handle(
+      new Request(`${baseUrl}/api/v1/feedback/images/${imageId}`),
+    );
+    expect(productionRes.status).toBe(200);
+    expect(productionRes.headers.get('strict-transport-security')).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
+    expect(new Uint8Array(await productionRes.arrayBuffer())).toEqual(PNG_BYTES);
   });
 
   it('2 — happy path suggestion sans capture', async () => {
