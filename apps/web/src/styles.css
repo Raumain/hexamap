@@ -932,14 +932,6 @@
     );
   }
 
-  .exhibit[aria-hidden="true"] > .monument-plate .monument-veil-day {
-    background: linear-gradient(
-      to top,
-      color-mix(in oklab, var(--color-jour-brume) 72%, transparent) 0%,
-      transparent 28%
-    );
-  }
-
   /* Les deux couches SVG d'une planche Monument : la nuit reste dessous, le
      jour la recouvre et apparaît en fondu. Fondu d'opacité seul, aucun
      transform pour éviter la re-rasterisation et le clignotement. La courbe
@@ -956,6 +948,84 @@
 
   [data-treatment="monument"][data-monument-mode="day"] .monument-art--day {
     opacity: 1;
+  }
+
+  /* La silhouette du vélin, propre au palier. Les unités `cqi` rapportent la
+     découpe à la largeur du carton, jamais à sa hauteur : la même planche garde
+     la même forme de 56 px au Cartel. Les encoches en V ont été retirées — sur
+     une capture elles se lisaient comme un défaut d'impression. Il ne reste que
+     des chanfreins, échelonnés de 1,5 à 3 cqi, et l'arc de l'électrum : sous la
+     marge de 4,5 %, un nom ou un pied n'est jamais rogné. */
+  [data-treatment="cuivre"] > .plate-field {
+    clip-path: polygon(
+      1.5cqi 0,
+      calc(100% - 1.5cqi) 0,
+      100% 1.5cqi,
+      100% calc(100% - 1.5cqi),
+      calc(100% - 1.5cqi) 100%,
+      1.5cqi 100%,
+      0 calc(100% - 1.5cqi),
+      0 1.5cqi
+    );
+  }
+
+  [data-treatment="argent"] > .plate-field {
+    clip-path: polygon(
+      2cqi 0,
+      calc(100% - 2cqi) 0,
+      100% 2cqi,
+      100% calc(100% - 2cqi),
+      calc(100% - 2cqi) 100%,
+      2cqi 100%,
+      0 calc(100% - 2cqi),
+      0 2cqi
+    );
+  }
+
+  /* Émail : chanfrein de 2,5 cqi, plus d'encoche. */
+  [data-treatment="email"] > .plate-field {
+    clip-path: polygon(
+      2.5cqi 0,
+      calc(100% - 2.5cqi) 0,
+      100% 2.5cqi,
+      100% calc(100% - 2.5cqi),
+      calc(100% - 2.5cqi) 100%,
+      2.5cqi 100%,
+      0 calc(100% - 2.5cqi),
+      0 2.5cqi
+    );
+  }
+
+  /* Or : chanfrein de 3 cqi, plus d'encoche haute ni basse. */
+  [data-treatment="or"] > .plate-field {
+    clip-path: polygon(
+      3cqi 0,
+      calc(100% - 3cqi) 0,
+      100% 3cqi,
+      100% calc(100% - 3cqi),
+      calc(100% - 3cqi) 100%,
+      3cqi 100%,
+      0 calc(100% - 3cqi),
+      0 3cqi
+    );
+  }
+
+  /* Électrum : le sommet en arc et un chanfrein bas de 2,5 cqi. Le rayon de
+     bordure et le `clip-path` se composent (le second découpe l'intersection) :
+     le haut reste courbe, les coins bas sont rabattus. Le rembourrage compense la
+     profondeur de l'arc (12 % de la hauteur, soit ~17 % de la largeur) : l'en-tête
+     et le blason descendent sous la courbe au lieu d'être rognés. */
+  [data-treatment="electrum"] > .plate-field {
+    border-radius: 36% 36% 3px 3px / 12% 12% 3px 3px;
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 2.5cqi),
+      calc(100% - 2.5cqi) 100%,
+      2.5cqi 100%,
+      0 calc(100% - 2.5cqi)
+    );
+    padding-top: 12%;
   }
 
   /* Le thème de jour : le carton extérieur reste le verdigris de collection ;
@@ -996,6 +1066,14 @@
 
   [data-treatment="monument"][data-monument-mode="day"] .monument-veil-day {
     opacity: 1;
+  }
+
+  .exhibit[aria-hidden="true"] > .monument-plate .monument-veil-day {
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-jour-brume) 72%, transparent) 0%,
+      transparent 28%
+    );
   }
 
   [data-treatment="monument"][data-monument-mode="day"] .monument-plate::before {
@@ -1077,84 +1155,6 @@
 
   [data-treatment="monument"][data-monument-mode="day"] .monument-credit {
     color: var(--color-ink-faint);
-  }
-
-  /* La silhouette du vélin, propre au palier. Les unités `cqi` rapportent la
-     découpe à la largeur du carton, jamais à sa hauteur : la même planche garde
-     la même forme de 56 px au Cartel. Les encoches en V ont été retirées — sur
-     une capture elles se lisaient comme un défaut d'impression. Il ne reste que
-     des chanfreins, échelonnés de 1,5 à 3 cqi, et l'arc de l'électrum : sous la
-     marge de 4,5 %, un nom ou un pied n'est jamais rogné. */
-  [data-treatment="cuivre"] > .plate-field {
-    clip-path: polygon(
-      1.5cqi 0,
-      calc(100% - 1.5cqi) 0,
-      100% 1.5cqi,
-      100% calc(100% - 1.5cqi),
-      calc(100% - 1.5cqi) 100%,
-      1.5cqi 100%,
-      0 calc(100% - 1.5cqi),
-      0 1.5cqi
-    );
-  }
-
-  [data-treatment="argent"] > .plate-field {
-    clip-path: polygon(
-      2cqi 0,
-      calc(100% - 2cqi) 0,
-      100% 2cqi,
-      100% calc(100% - 2cqi),
-      calc(100% - 2cqi) 100%,
-      2cqi 100%,
-      0 calc(100% - 2cqi),
-      0 2cqi
-    );
-  }
-
-  /* Émail : chanfrein de 2,5 cqi, plus d'encoche. */
-  [data-treatment="email"] > .plate-field {
-    clip-path: polygon(
-      2.5cqi 0,
-      calc(100% - 2.5cqi) 0,
-      100% 2.5cqi,
-      100% calc(100% - 2.5cqi),
-      calc(100% - 2.5cqi) 100%,
-      2.5cqi 100%,
-      0 calc(100% - 2.5cqi),
-      0 2.5cqi
-    );
-  }
-
-  /* Or : chanfrein de 3 cqi, plus d'encoche haute ni basse. */
-  [data-treatment="or"] > .plate-field {
-    clip-path: polygon(
-      3cqi 0,
-      calc(100% - 3cqi) 0,
-      100% 3cqi,
-      100% calc(100% - 3cqi),
-      calc(100% - 3cqi) 100%,
-      3cqi 100%,
-      0 calc(100% - 3cqi),
-      0 3cqi
-    );
-  }
-
-  /* Électrum : le sommet en arc et un chanfrein bas de 2,5 cqi. Le rayon de
-     bordure et le `clip-path` se composent (le second découpe l'intersection) :
-     le haut reste courbe, les coins bas sont rabattus. Le rembourrage compense la
-     profondeur de l'arc (12 % de la hauteur, soit ~17 % de la largeur) : l'en-tête
-     et le blason descendent sous la courbe au lieu d'être rognés. */
-  [data-treatment="electrum"] > .plate-field {
-    border-radius: 36% 36% 3px 3px / 12% 12% 3px 3px;
-    clip-path: polygon(
-      0 0,
-      100% 0,
-      100% calc(100% - 2.5cqi),
-      calc(100% - 2.5cqi) 100%,
-      2.5cqi 100%,
-      0 calc(100% - 2.5cqi)
-    );
-    padding-top: 12%;
   }
 
   /* La gravure s'efface sous le texte au lieu de le traverser. Le seuil est un
