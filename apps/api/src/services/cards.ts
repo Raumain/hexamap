@@ -6,7 +6,7 @@ import { loadChronique } from './chronique';
 import { cardNomKey, resolveCardAssets, resolveCardNoms, resolveCardPostalCodes } from './draw';
 import { loadEngagedCardIds } from './engagement';
 import { secretTitle } from './secrets';
-import { loadUsedInTableaux } from './tableaux';
+import { loadUsedInTableaux } from './tableau-score';
 
 export async function listUserCards(
   userId: string,
