@@ -28,7 +28,7 @@ describe('Issue #216 — Notices de licences tierces', () => {
       'postcss-values-parser',
       'caniuse-lite',
       'CC-BY-4.0',
-      '22 décembre 2026',
+      'libnsgif',
     ]) {
       expect(notices, mention).toContain(mention);
     }
@@ -54,6 +54,16 @@ describe('Issue #216 — Notices de licences tierces', () => {
       'Creative Commons Attribution 4.0 International Public License',
     ]) {
       expect(notices, licenceText).toContain(licenceText);
+    }
+
+    // Vérifie des marqueurs de fin pour détecter une annexe tronquée.
+    for (const endMarker of [
+      'END OF TERMS AND CONDITIONS',
+      'permanent authorization for you to choose that version for the',
+      'defined by the Mozilla Public License, v. 2.0.',
+      'Creative Commons may be contacted at creativecommons.org.',
+    ]) {
+      expect(notices, endMarker).toContain(endMarker);
     }
   });
 

@@ -2,7 +2,7 @@
 
 Dernière mise à jour : 22 décembre 2026.
 
-Ce document rassemble les notices, les attributions, les informations de conformité et les textes complets des licences tierces applicables à Hexamap. Il couvre l'image de production (fichier copié dans `/app/THIRD_PARTY_LICENSES.md` par le stade `prod` du `Dockerfile`) ainsi que les dépendances utilisées uniquement pour la compilation et le développement.
+Ce document rassemble les notices, les attributions, les informations de conformité et les textes complets des licences tierces ciblées par l'issue #216 (`LGPL-3.0-or-later`, `MPL-2.0`, `CC-BY-4.0`). Il couvre l'image de production (fichier copié dans `/app/THIRD_PARTY_LICENSES.md` par le stade `prod` du `Dockerfile`) ainsi que les dépendances utilisées uniquement pour la compilation et le développement. Le tableau des bibliothèques internes de `@img/sharp-libvips-linux-x64` est repris à titre informatif depuis le `README.md` amont et son `versions.json` ; les autres licences qu'il mentionne (MPL-1.1 de cairo, MIT, BSD, zlib, libpng, libtiff, fontconfig, freetype, AOM Patent, etc.) ne sont pas annexées ici et restent régies par leurs projets amont respectifs, dont les sources et textes de licence sont disponibles via le `README.md` et le dépôt <https://github.com/lovell/sharp-libvips>.
 
 ## Synthèse des dépendances concernées
 
@@ -12,10 +12,10 @@ Ce document rassemble les notices, les attributions, les informations de conform
 | `web-push` | `4.0.0` | `MPL-2.0` | Envoi des notifications push Web | Oui — inclus dans le bundle de l'API |
 | `lightningcss` (et variantes optionnelles de plateforme, dont `lightningcss-linux-x64-gnu`) | `1.33.0` | `MPL-2.0` | Minification et transformation CSS à la compilation | Non — build et développement |
 | `ico-endec` | `0.1.6` | `MPL-2.0` | Encodage ICO dans la chaîne de build front-end (dépendance transitive) | Non — build et développement |
-| `postcss-values-parser` | `6.0.2` | `MPL-2.0` | Analyse des valeurs CSS dans la chaîne de build front-end (dépendance transitive) | Non — build et développement |
+| `postcss-values-parser` | `6.0.2` | `MPL-2.0` | Outillage de dépendances (`madge` → `dependency-tree` → `precinct` → `detective-postcss`), analyse des valeurs CSS (dépendance transitive) | Non — outillage de développement |
 | `caniuse-lite` | `1.0.30001832` | `CC-BY-4.0` | Données de compatibilité des navigateurs utilisées par `browserslist` à la compilation | Non — build et développement |
 
-Les versions ci-dessus correspondent à `bun.lock`. Les autres bibliothèques tierces embarquées dans `@img/sharp-libvips-linux-x64` (sous licences BSD, MIT, zlib, libpng, libtiff, fontconfig, freetype et similaires) sont listées dans la notice LGPL ci-dessous, d'après le `README.md` et le `versions.json` du paquet amont.
+Les versions ci-dessus correspondent à `bun.lock`. Les autres bibliothèques tierces embarquées dans `@img/sharp-libvips-linux-x64` (sous licences BSD, MIT, zlib, libpng, libtiff, fontconfig, freetype, MPL-1.1 et similaires) sont listées à titre informatif dans la notice LGPL ci-dessous, d'après le `README.md` amont et `versions.json` ; leurs textes de licence ne sont pas annexés dans ce document et restent régis par leurs projets amont.
 
 ## Notice LGPL-3.0-or-later — `@img/sharp-libvips-linux-x64`
 
@@ -28,7 +28,7 @@ Les versions ci-dessus correspondent à `bun.lock`. Les autres bibliothèques ti
 
 ### Bibliothèques tierces embarquées dans `sharp-libvips-linux-x64`
 
-D'après `versions.json` du paquet `@img/sharp-libvips-linux-x64@1.3.5` :
+D'après le `README.md` amont et `versions.json` du paquet `@img/sharp-libvips-linux-x64@1.3.5` :
 
 | Bibliothèque | Version | Licence (d'après le README amont) |
 | --- | --- | --- |
@@ -48,6 +48,7 @@ D'après `versions.json` du paquet `@img/sharp-libvips-linux-x64@1.3.5` :
 | highway | `1.4.0` | BSD 3-Clause |
 | imagequant (libimagequant) | `2.4.1` | BSD 2-Clause |
 | lcms | `2.20` | MIT License |
+| libnsgif | non indiquée dans `versions.json` | MIT License |
 | mozjpeg | `0826579` | zlib License, IJG License, BSD 3-Clause |
 | pango | `1.58.2` | LGPLv3 |
 | pixman | `0.46.4` | MIT License |
@@ -62,6 +63,8 @@ D'après `versions.json` du paquet `@img/sharp-libvips-linux-x64@1.3.5` :
 | zlib-ng | `2.3.3` | zlib License |
 
 Le README amont précise que l'utilisation des bibliothèques sous LGPLv3 s'effectue via la clause « toute version ultérieure » de la LGPLv2 ou LGPLv2.1. Les sources de ces bibliothèques et les scripts de construction de `sharp-libvips` sont publiés par le projet amont : <https://github.com/lovell/sharp-libvips>.
+
+Parmi ces bibliothèques, `cairo` est distribué sous Mozilla Public License 1.1 (MPL-1.1). Le texte de cette licence n'est pas annexé dans ce document, dont le périmètre est limité à la LGPL-3.0-or-later, la MPL-2.0 et la CC-BY-4.0 (issue #216) ; il reste régi par le projet amont et peut être consulté dans ses sources ou dans la licence MPL-1.1.
 
 ### Conformité LGPL — liaison dynamique de libvips
 
@@ -78,10 +81,10 @@ Les paquets suivants sont distribués sous Mozilla Public License 2.0 (`MPL-2.0`
 
 - **`web-push` `4.0.0`** (production, notifications push Web) — auteur Marco Castelluccio ; projet amont : <https://github.com/web-push-libs/web-push>. Le fichier `LICENSE` du paquet porte la mention « Copyright 2015 Marco Castelluccio — This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. »
 - **`lightningcss` `1.33.0`** (build et développement, CSS) — projet amont : <https://github.com/parcel-bundler/lightningcss>. Les variantes optionnelles de plateforme déclarées dans `bun.lock` (dont `lightningcss-linux-x64-gnu`) sont également sous `MPL-2.0`.
-- **`ico-endec` `0.1.6`** (build et développement, dépendance transitive) — auteur Ketchetwahmeegwun T. Southall.
-- **`postcss-values-parser` `6.0.2`** (build et développement, dépendance transitive) — auteur Andrew Powell (`shellscape`).
+- **`ico-endec` `0.1.6`** (build et développement, dépendance transitive) — auteur Ketchetwahmeegwun T. Southall ; projet amont : <https://github.com/kettek/ico-endec-js>.
+- **`postcss-values-parser` `6.0.2`** (outillage de développement, dépendance transitive via `madge` → `dependency-tree` → `precinct` → `detective-postcss`) — auteur Andrew Powell (`shellscape`) ; projet amont : <https://github.com/shellscape/postcss-values-parser>.
 
-Les sources de chaque paquet sont disponibles dans son dépôt amont et dans `node_modules` de la chaîne de build (les paquets publiés embarquent leurs sources). Le texte complet de la Mozilla Public License version 2.0 est annexé ci-dessous (annexe C).
+Les sources de chaque paquet, aux versions indiquées, sont disponibles dans les dépôts amont respectifs ; Hexamap ne les modifie pas. Le texte complet de la Mozilla Public License version 2.0 est annexé ci-dessous (annexe C).
 
 ## Notice CC-BY-4.0 — `caniuse-lite`
 
