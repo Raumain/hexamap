@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { loadAchievements } from '@hexamap/api/services/achievements';
 import { loadPlayerProfile } from '@hexamap/api/services/profile';
+import { detachCardsFromTableaux } from '@hexamap/api/services/tableau-score';
 import { createDb, runMigrations } from '@hexamap/db';
+import { evaluateTableau } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -215,5 +217,80 @@ describe('P0.1 — le score d’un tableau est figé à l’écriture', () => {
     expect(body.complete).toBe(true);
     // (200 + 400 + 900 + 9 999) × 5 = 57 495 : la carte mutée est bien prise en compte.
     expect(body.total).toBe(57_495);
+  });
+});
+
+describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableaux', () => {
+  it('détache la carte cédée et recalcule le score de chaque tableau affecté', async () => {
+    const player = await signUp('detach');
+    const regionCardId = await insertCard(player.userId, 'REGION', codes.region, 200);
+    const departementCardId = await insertCard(
+      player.userId,
+      'DEPARTEMENT',
+      codes.departement,
+      400,
+    );
+    const communeCardId = await insertCard(player.userId, 'COMMUNE', codes.commune, 900);
+    const rueCardId = await insertCard(player.userId, 'RUE', odonymeId, 1000);
+
+    const tableauIds: string[] = [];
+    for (const [label, score] of [
+      ['Premier tableau', 111],
+      ['Second tableau', 222],
+    ] as const) {
+      const tableau = await db
+        .insertInto('tableaux')
+        .values({
+          user_id: player.userId,
+          name: label,
+          region_card_id: regionCardId,
+          departement_card_id: departementCardId,
+          commune_card_id: communeCardId,
+          rue_card_id: rueCardId,
+          score,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      tableauIds.push(tableau.id);
+    }
+
+    const touched = await detachCardsFromTableaux(db, [rueCardId]);
+    expect([...touched].sort()).toEqual([...tableauIds].sort());
+
+    const rows = await db
+      .selectFrom('tableaux')
+      .select([
+        'id',
+        'region_card_id',
+        'departement_card_id',
+        'commune_card_id',
+        'rue_card_id',
+        'score',
+      ])
+      .where('id', 'in', tableauIds)
+      .execute();
+    expect(rows).toHaveLength(2);
+
+    const expected = evaluateTableau(
+      { region: 200, departement: 400, commune: 900, rue: 0 },
+      {
+        regionCode: codes.region,
+        departementCode: codes.departement,
+        departementRegionCode: codes.region,
+        communeInsee: codes.commune,
+        communeDepartementCode: codes.departement,
+        rueOdonymeId: null,
+        rueInCommune: false,
+      },
+    );
+    expect(expected.total).toBeGreaterThan(0);
+
+    for (const row of rows) {
+      expect(row.region_card_id).toBe(regionCardId);
+      expect(row.departement_card_id).toBe(departementCardId);
+      expect(row.commune_card_id).toBe(communeCardId);
+      expect(row.rue_card_id).toBeNull();
+      expect(row.score).toBe(expected.total);
+    }
   });
 });
