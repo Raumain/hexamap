@@ -1,12 +1,5 @@
-import {
-  CATEGORY,
-  type DisplayCategory,
-  groupExemplaires,
-  RARITY,
-  RARITY_LABELS,
-  type Rarity,
-} from '@hexamap/shared';
-import { useQuery } from '@tanstack/react-query';
+import { CATEGORY, RARITY, RARITY_LABELS, type Rarity } from '@hexamap/shared';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   Link,
@@ -14,18 +7,8 @@ import {
   useNavigate,
   useRouterState,
 } from '@tanstack/react-router';
-import type { ReactTable, SortingState } from '@tanstack/react-table';
-import {
-  createColumnHelper,
-  createSortedRowModel,
-  rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  sortFn_datetime,
-  sortFn_text,
-  tableFeatures,
-  useTable,
-} from '@tanstack/react-table';
+import type { ReactTable } from '@tanstack/react-table';
+import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../components/ui/Card';
@@ -46,15 +29,15 @@ import { CATEGORY_LABELS, categoryLabelOf } from '../content/tickets';
 import { atlasSearchForCard } from '../lib/atlas';
 import {
   type CollectionCard,
+  type CollectionGroupedCard,
   collectionErrorMessage,
-  collectionQueryOptions,
+  collectionGroupedQueryOptions,
 } from '../lib/collection';
 import {
   COLLECTION_CATEGORIES,
   type CollectionFilters,
   type CollectionSearchWire,
   EMPTY_COLLECTION_FILTERS,
-  filterCollectionCards,
   parseCollectionSearch,
   parseCollectionWire,
   serializeCollectionSearch,
@@ -66,72 +49,30 @@ import { useSessionState } from '../lib/session';
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 const dateFormatter = new Intl.DateTimeFormat('fr-FR');
 
-const features = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    basic: sortFn_basic,
-    datetime: sortFn_datetime,
-    text: sortFn_text,
-  },
-});
+const features = tableFeatures({});
 
-type CollectionRow = CollectionCard & { exemplaireCount: number };
+type CollectionRow = CollectionGroupedCard;
 
-interface CollectionGroup {
-  key: string;
-  representative: CollectionCard;
-  count: number;
-  rank: number;
+const EMPTY_ROWS: CollectionRow[] = [];
+const EMPTY_BY_CATEGORY = CATEGORY.map((category) => ({ category, count: 0 }));
+
+function sortStateOf(value: string): { column: string; desc: boolean } | null {
+  const separator = value.lastIndexOf(':');
+  if (separator <= 0) return null;
+  const direction = value.slice(separator + 1);
+  if (direction !== 'asc' && direction !== 'desc') return null;
+  return { column: value.slice(0, separator), desc: direction === 'desc' };
 }
 
-type GameCollectionCard = CollectionCard & { rarity: Rarity; score: number };
-
-function isGameCollectionCard(card: CollectionCard): card is GameCollectionCard {
-  return card.category !== 'MONUMENT' && card.rarity !== null && card.score !== null;
+function nextSortForColumn(currentSort: string, columnId: string): string {
+  if (currentSort === `${columnId}:asc`) return `${columnId}:desc`;
+  return `${columnId}:asc`;
 }
 
-/**
- * Regroupe les exemplaires de la collection. Les cartes de jeu passent par le
- * regroupement partagé ; un monument, collection pure sans rareté ni score, est
- * regroupé par son code, sans jamais fabriquer de palier.
- */
-function groupCollectionCards(cards: readonly CollectionCard[]): CollectionGroup[] {
-  const firstIndex = new Map<string, number>();
-  cards.forEach((card, index) => {
-    const key =
-      card.category === 'MONUMENT'
-        ? `MONUMENT:${card.refCode}`
-        : `${card.category}:${card.refCode}:${card.rarity ?? ''}`;
-    if (!firstIndex.has(key)) firstIndex.set(key, index);
-  });
-
-  const gameGroups: CollectionGroup[] = groupExemplaires(cards.filter(isGameCollectionCard)).map(
-    (group) => ({
-      key: group.key,
-      representative: group.representative,
-      count: group.count,
-      rank: group.rank,
-    }),
-  );
-
-  const monumentGroups = new Map<string, CollectionGroup>();
-  for (const card of cards) {
-    if (card.category !== 'MONUMENT') continue;
-    const key = `MONUMENT:${card.refCode}`;
-    const existing = monumentGroups.get(key);
-    if (!existing) {
-      monumentGroups.set(key, { key, representative: card, count: 1, rank: 0 });
-      continue;
-    }
-    existing.count += 1;
-    if (card.acquiredAt > existing.representative.acquiredAt) existing.representative = card;
-  }
-
-  return [...gameGroups, ...monumentGroups.values()]
-    .sort((left, right) => (firstIndex.get(left.key) ?? 0) - (firstIndex.get(right.key) ?? 0))
-    .map((group, rank) => ({ ...group, rank }));
+function collectionGroupKeyOf(card: Pick<CollectionCard, 'category' | 'refCode' | 'rarity'>) {
+  return card.category === 'MONUMENT'
+    ? `MONUMENT:${card.refCode}`
+    : `${card.category}:${card.refCode}:${card.rarity ?? ''}`;
 }
 
 /** Une carte géographique peut ouvrir l'Atlas ; rue et monument n'ont pas de repère. */
@@ -253,7 +194,6 @@ const columns = columnHelper.columns([
   columnHelper.accessor((row) => row.codePostal ?? '', {
     id: 'codePostal',
     header: COLLECTION.columns.codePostal,
-    sortFn: 'text',
     cell: (info) => (
       <span className="whitespace-nowrap font-mono tabular-nums text-vellum/75">
         {codePostalLabel(info.row.original.codePostal)}
@@ -262,7 +202,6 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor('exemplaireCount', {
     header: COLLECTION.columns.exemplaires,
-    sortFn: 'basic',
     cell: (info) => (
       <span className="whitespace-nowrap font-mono tabular-nums text-brass">
         {exemplairesCountLabel(info.getValue())}
@@ -271,7 +210,6 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor('acquiredAt', {
     header: COLLECTION.columns.acquiredAt,
-    sortFn: 'datetime',
     cell: (info) => (
       <span className="font-mono text-[11px] tabular-nums text-vellum/60">
         {dateFormatter.format(new Date(info.getValue()))}
@@ -280,7 +218,6 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor('locked', {
     header: COLLECTION.columns.state,
-    enableSorting: false,
     cell: (info) => (info.getValue() ? <LockedGlyph /> : null),
   }),
 ]);
@@ -313,7 +250,6 @@ const chipClass =
 
 const atelierLinkClass =
   'inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
-const EMPTY_ITEMS: CollectionCard[] = [];
 
 type CommitFilters = (next: CollectionFilters, options: { replace: boolean }) => void;
 
@@ -370,8 +306,8 @@ function CollectionPage() {
 }
 
 function CollectionBody({ search }: { search: CollectionSearchWire }) {
-  const collectionQuery = useQuery(collectionQueryOptions);
   const navigate = useNavigate();
+  const [requestedSort, setRequestedSort] = useState('');
 
   const [isDesktop, setIsDesktop] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches,
@@ -385,10 +321,45 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
   }, []);
 
   const filters = useMemo(() => parseCollectionSearch(search), [search]);
-  const items = collectionQuery.data?.items ?? EMPTY_ITEMS;
-  const total = collectionQuery.data?.total ?? 0;
-  const visible = useMemo(() => filterCollectionCards(items, filters), [items, filters]);
-  const groups = useMemo(() => groupCollectionCards(visible), [visible]);
+  const groupedFilters = useMemo(
+    () => ({
+      categorie: filters.categorie,
+      rarete: filters.rarete,
+      q: filters.q,
+      sort: requestedSort,
+    }),
+    [filters, requestedSort],
+  );
+  const collectionQuery = useInfiniteQuery(collectionGroupedQueryOptions(groupedFilters));
+
+  const summary = collectionQuery.data?.pages[0];
+  const totalCards = summary?.totalCards ?? 0;
+  const byCategory = summary?.byCategory ?? EMPTY_BY_CATEGORY;
+  const displayedSort = summary?.sort ?? '';
+
+  // Le serveur rend déjà les groupes filtrés, triés et paginés ; on aplatit
+  // les pages en écartant toute clé de groupe déjà vue pour qu'une écriture
+  // concurrente entre deux pages ne double jamais une ligne.
+  const rows = useMemo<CollectionRow[]>(() => {
+    const pages = collectionQuery.data?.pages;
+    if (!pages) return EMPTY_ROWS;
+    const seen = new Set<string>();
+    const flattened: CollectionRow[] = [];
+    for (const page of pages) {
+      for (const card of page.items) {
+        const key = collectionGroupKeyOf(card);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        flattened.push(card);
+      }
+    }
+    return flattened;
+  }, [collectionQuery.data]);
+
+  const { fetchNextPage } = collectionQuery;
+  const loadMore = useCallback(() => {
+    void fetchNextPage();
+  }, [fetchNextPage]);
 
   const commitFilters = useCallback<CommitFilters>(
     (next, options) => {
@@ -468,8 +439,8 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
 
   return (
     <div className="space-y-8">
-      <CollectionCounters items={items} />
-      {items.length === 0 ? (
+      <CollectionCounters byCategory={byCategory} />
+      {totalCards === 0 ? (
         <div className="border-y border-veil px-4 py-16 text-center">
           <p className="font-display text-lg italic text-vellum/60">{COLLECTION.emptyTitle}</p>
           <p className="mt-2 font-display text-base italic text-vellum/60">
@@ -489,7 +460,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
             isDesktop={isDesktop}
             onCommit={commitFilters}
           />
-          {visible.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="border-y border-veil px-4 py-16 text-center">
               <p className="font-display text-lg italic text-vellum/60">
                 {COLLECTION_FILTERED_EMPTY.title}
@@ -506,7 +477,17 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
               </button>
             </div>
           ) : (
-            <CollectionTable groups={groups} total={total} isDesktop={isDesktop} />
+            <CollectionTable
+              rows={rows}
+              total={totalCards}
+              isDesktop={isDesktop}
+              requestedSort={requestedSort}
+              displayedSort={displayedSort}
+              onSortChange={setRequestedSort}
+              hasNextPage={collectionQuery.hasNextPage && !collectionQuery.isPlaceholderData}
+              isFetchingNextPage={collectionQuery.isFetchingNextPage}
+              onLoadMore={loadMore}
+            />
           )}
         </div>
       )}
@@ -648,17 +629,18 @@ function CollectionFiltersPanel({ filters, isDesktop, onCommit }: CollectionFilt
   );
 }
 
-function CollectionCounters({ items }: { items: CollectionCard[] }) {
+function CollectionCounters({
+  byCategory,
+}: {
+  byCategory: Array<{ category: string; count: number }>;
+}) {
   const counts = useMemo(() => {
-    const byCategory = new Map<DisplayCategory, number>();
-    for (const item of items) {
-      byCategory.set(item.category, (byCategory.get(item.category) ?? 0) + 1);
-    }
+    const byCategoryMap = new Map(byCategory.map((entry) => [entry.category, entry.count]));
     return CATEGORY.map((category) => ({
       category,
-      count: byCategory.get(category) ?? 0,
+      count: byCategoryMap.get(category) ?? 0,
     }));
-  }, [items]);
+  }, [byCategory]);
 
   return (
     <div className="grid grid-cols-4 divide-x divide-veil border-y border-veil">
@@ -677,25 +659,32 @@ function CollectionCounters({ items }: { items: CollectionCard[] }) {
 }
 
 interface CollectionTableProps {
-  groups: CollectionGroup[];
+  rows: CollectionRow[];
   total: number;
   isDesktop: boolean;
+  requestedSort: string;
+  displayedSort: string;
+  onSortChange: (sort: string) => void;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  onLoadMore: () => void;
 }
 
-function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
-  const [sorting, setSorting] = useState<SortingState>([]);
-
-  const rowsData = useMemo<CollectionRow[]>(
-    () => groups.map((group) => ({ ...group.representative, exemplaireCount: group.count })),
-    [groups],
-  );
-
+function CollectionTable({
+  rows,
+  total,
+  isDesktop,
+  requestedSort,
+  displayedSort,
+  onSortChange,
+  hasNextPage,
+  isFetchingNextPage,
+  onLoadMore,
+}: CollectionTableProps) {
   const table = useTable({
     features,
     columns,
-    data: rowsData,
-    state: { sorting },
-    onSortingChange: setSorting,
+    data: rows,
   });
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -710,17 +699,18 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
     return () => window.removeEventListener('resize', measure);
   }, []);
 
-  const rows = table.getRowModel().rows;
+  const tableRows = table.getRowModel().rows;
+  const firstRowId = tableRows[0]?.id;
   // Un seul défilement : celui de la fenêtre. Pas de conteneur imbriqué, donc
   // pas de double barre de défilement sur mobile (DESIGN_SYSTEM.md §8.2).
   // Le pas se déduit de la planche : 120 × 7/5 = 168, plus py-3 (24) donne 192 sur
   // mobile ; 140 × 7/5 = 196, plus 24 donne 220 sur bureau. `measureElement` reste
   // l'autorité, l'estimation ne dimensionne que la barre de défilement.
   const rowVirtualizer = useWindowVirtualizer({
-    count: rows.length,
+    count: tableRows.length,
     estimateSize: () => (isDesktop ? 220 : 192),
     scrollMargin,
-    getItemKey: (index) => rows[index]?.id ?? index,
+    getItemKey: (index) => tableRows[index]?.id ?? index,
     overscan: 8,
   });
 
@@ -728,16 +718,33 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
 
   // Filtrer change la liste : on ne ramène la fenêtre sur l'en-tête que lorsqu'il a
   // quitté le haut du viewport — un clic sur un filtre visible ne déplace rien.
-  const previousLength = useRef(rows.length);
+  // Une page suivante allonge la liste sans en changer le début : elle ne ramène
+  // jamais la fenêtre en haut, sinon le défilement infini impossible à atteindre.
+  const previousList = useRef({ length: rows.length, firstId: firstRowId });
 
   useEffect(() => {
-    if (previousLength.current === rows.length) return;
-    previousLength.current = rows.length;
+    const previous = previousList.current;
+    previousList.current = { length: rows.length, firstId: firstRowId };
+    if (previous.length === rows.length) return;
+    if (rows.length > previous.length && previous.firstId === firstRowId) return;
     const node = listRef.current;
     if (!node) return;
     const top = node.getBoundingClientRect().top;
     if (top < 0) window.scrollTo({ top: window.scrollY + top - 12, behavior: 'auto' });
-  }, [rows.length]);
+  }, [rows.length, firstRowId]);
+
+  const lastVirtualIndex = virtualItems[virtualItems.length - 1]?.index;
+
+  useEffect(() => {
+    if (!hasNextPage || isFetchingNextPage) return;
+    if (lastVirtualIndex === undefined) return;
+    if (lastVirtualIndex < tableRows.length - 5) return;
+    onLoadMore();
+  }, [lastVirtualIndex, tableRows.length, hasNextPage, isFetchingNextPage, onLoadMore]);
+
+  const handleSortColumn = (columnId: string) => {
+    onSortChange(nextSortForColumn(requestedSort, columnId));
+  };
 
   return (
     <div>
@@ -759,8 +766,8 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
         </label>
         <select
           id="collection-sort"
-          value={sortingToValue(sorting)}
-          onChange={(event) => setSorting(valueToSorting(event.target.value))}
+          value={sortingToValue(valueToSorting(displayedSort))}
+          onChange={(event) => onSortChange(event.target.value)}
           className={`${inputClass} mt-2 min-h-11 w-full`}
         >
           {COLLECTION_SORT.options.map((option) => (
@@ -777,7 +784,13 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className={gridTemplate}>
                 {headerGroup.headers.map((header) => (
-                  <CollectionHeaderCell key={header.id} table={table} header={header} />
+                  <CollectionHeaderCell
+                    key={header.id}
+                    table={table}
+                    header={header}
+                    displayedSort={displayedSort}
+                    onSortColumn={handleSortColumn}
+                  />
                 ))}
               </tr>
             ))}
@@ -787,7 +800,7 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
             style={{ position: 'relative', height: rowVirtualizer.getTotalSize() }}
           >
             {virtualItems.map((item) => {
-              const row = rows[item.index];
+              const row = tableRows[item.index];
               if (!row) return null;
               return (
                 <CollectionVirtualRow
@@ -803,6 +816,11 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
           </tbody>
         </table>
       </div>
+      {isFetchingNextPage ? (
+        <p role="status" className="mt-3 font-mono text-[11px] text-vellum/60">
+          {COLLECTION.loadingMore}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -810,24 +828,45 @@ function CollectionTable({ groups, total, isDesktop }: CollectionTableProps) {
 interface CollectionHeaderCellProps {
   table: CollectionTableInstance;
   header: CollectionHeaderInstance;
+  displayedSort: string;
+  onSortColumn: (columnId: string) => void;
+}
+
+interface HeaderSortState {
+  sortable: boolean;
+  ariaSort: 'ascending' | 'descending' | 'none';
+  glyph: string;
+}
+
+function headerSortOf(columnId: string, displayedSort: string): HeaderSortState {
+  const sortable = columnId !== 'locked';
+  const parsed = sortable ? sortStateOf(displayedSort) : null;
+  if (parsed?.column !== columnId) return { sortable, ariaSort: 'none', glyph: '' };
+  return parsed.desc
+    ? { sortable, ariaSort: 'descending', glyph: '↓' }
+    : { sortable, ariaSort: 'ascending', glyph: '↑' };
 }
 
 /** En-tête de colonne : le tri vit dans le bouton, l'état dans `aria-sort`. */
-function CollectionHeaderCell({ table, header }: CollectionHeaderCellProps) {
-  const sorted = header.column.getIsSorted();
-  const ariaSort = sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none';
+function CollectionHeaderCell({
+  table,
+  header,
+  displayedSort,
+  onSortColumn,
+}: CollectionHeaderCellProps) {
+  const { sortable, ariaSort, glyph } = headerSortOf(header.column.id, displayedSort);
 
   return (
     <th aria-sort={ariaSort} className="text-left">
-      {header.isPlaceholder ? null : header.column.getCanSort() ? (
+      {header.isPlaceholder ? null : sortable ? (
         <button
           type="button"
-          onClick={header.column.getToggleSortingHandler()}
+          onClick={() => onSortColumn(header.column.id)}
           className="inline-flex min-h-11 items-center gap-1 pb-1 text-left text-xs transition-colors duration-150 hover:text-brass"
         >
           <table.FlexRender header={header} />
           <span aria-hidden="true" className="text-brass">
-            {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : ''}
+            {glyph}
           </span>
         </button>
       ) : (
