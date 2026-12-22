@@ -1,10 +1,12 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { claimCompletionRewards, getCompletionRewards } from '../services/completion-rewards';
+import {
+  claimCompletionRewardsForUser,
+  getCompletionRewardsForUser,
+} from '../services/completion-rewards';
 
 const kindSchema = t.Union([t.Literal('DEPARTEMENT'), t.Literal('REGION')]);
 
@@ -70,7 +72,7 @@ export const completionRewardRoutes = new Elysia({
         return unauthorized;
       }
       try {
-        return await getCompletionRewards(db, user.id);
+        return await getCompletionRewardsForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -91,9 +93,7 @@ export const completionRewardRoutes = new Elysia({
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => claimCompletionRewards(trx, user.id, new Date()));
+        return await claimCompletionRewardsForUser(user.id, new Date());
       } catch (error) {
         return sendHttpError(set, error);
       }

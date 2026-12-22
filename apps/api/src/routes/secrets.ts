@@ -1,9 +1,8 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { listUnlockedSecrets, loadActiveTitle } from '../services/secrets';
+import { listUnlockedSecretsForUser, loadActiveTitleForUser } from '../services/secrets';
 
 /** Un secret acquis, tel qu'il sort sur le réseau ; partagé avec les tableaux. */
 export const unlockedSecretSchema = t.Object(
@@ -43,8 +42,8 @@ export const secretRoutes = new Elysia({ name: 'routes.secrets', prefix: '/secre
       }
 
       const [secrets, activeTitle] = await Promise.all([
-        listUnlockedSecrets(db, user.id),
-        loadActiveTitle(db, user.id),
+        listUnlockedSecretsForUser(user.id),
+        loadActiveTitleForUser(user.id),
       ]);
       return { secrets, activeTitle };
     },

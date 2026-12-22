@@ -1,10 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { claimWelcomeGift, getWelcomeState } from '../services/welcome';
+import { claimWelcomeGiftForUser, getWelcomeStateForUser } from '../services/welcome';
 
 const stateSchema = t.Object(
   {
@@ -36,7 +35,7 @@ export const welcomeRoutes = new Elysia({ name: 'routes.welcome', prefix: '/welc
         return unauthorized;
       }
       try {
-        return await getWelcomeState(db, user.id);
+        return await getWelcomeStateForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -57,7 +56,7 @@ export const welcomeRoutes = new Elysia({ name: 'routes.welcome', prefix: '/welc
         return unauthorized;
       }
       try {
-        return await db.transaction().execute((trx) => claimWelcomeGift(trx, user.id, new Date()));
+        return await claimWelcomeGiftForUser(user.id, new Date());
       } catch (error) {
         return sendHttpError(set, error);
       }

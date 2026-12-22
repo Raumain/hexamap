@@ -1,5 +1,6 @@
 import type { Database, FriendshipStatus } from '@hexamap/db';
 import { type ExpressionBuilder, type Kysely, sql } from 'kysely';
+import { db } from '../db';
 import { emitNotification } from './notifications';
 import { secretTitle } from './secrets';
 
@@ -630,4 +631,54 @@ export async function blockPlayer(
   });
 
   return { ok: true, value: { blocked: true } };
+}
+
+/** Recherche d'un joueur par pseudo pour les routes, sur la base racine. */
+export async function searchPlayerByPseudo(pseudo: string): Promise<PlayerRef | null> {
+  return findPlayerByPseudo(db, pseudo);
+}
+
+/** Listes d'amis du joueur courant, lues sur la base racine. */
+export async function listFriendsForUser(userId: string): Promise<FriendLists> {
+  return listFriends(db, userId);
+}
+
+/** Envoi d'une demande d'ami, transaction portée par le service. */
+export async function sendFriendRequest(
+  userId: string,
+  targetId: string,
+): Promise<FriendResult<{ request: FriendEntry; created: boolean }>> {
+  return sendRequest(db, userId, targetId);
+}
+
+/** Acceptation d'une demande d'ami, transaction portée par le service. */
+export function acceptFriendRequest(
+  userId: string,
+  otherId: string,
+): Promise<FriendResult<{ request: FriendEntry }>> {
+  return acceptRequest(db, userId, otherId);
+}
+
+/** Refus d'une demande d'ami, transaction portée par le service. */
+export function declineFriendRequest(
+  userId: string,
+  otherId: string,
+): Promise<FriendResult<{ request: FriendEntry }>> {
+  return declineRequest(db, userId, otherId);
+}
+
+/** Retrait ou annulation d'une relation, transaction portée par le service. */
+export async function removeFriendForUser(
+  userId: string,
+  otherId: string,
+): Promise<FriendResult<{ removed: true }>> {
+  return removeFriend(db, userId, otherId);
+}
+
+/** Blocage d'un joueur, transaction portée par le service. */
+export async function blockPlayerForUser(
+  userId: string,
+  targetId: string,
+): Promise<FriendResult<{ blocked: true }>> {
+  return blockPlayer(db, userId, targetId);
 }

@@ -6,6 +6,7 @@ import {
   parisDayKey,
 } from '@hexamap/shared';
 import { Kysely, sql, type Transaction } from 'kysely';
+import { db } from '../db';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
 import { readMonumentsConfig } from './config';
@@ -352,4 +353,14 @@ export async function drawMonument(
       .execute((trx) => drawMonumentInside(trx as Transaction<Database>, userId, rng, now));
   }
   return drawMonumentInside(exec, userId, rng, now);
+}
+
+/** État du Patrimoine pour les routes, lu sur la base racine. */
+export async function getMonumentsStateForUser(userId: string): Promise<MonumentsState> {
+  return getMonumentsState(db, userId);
+}
+
+/** Tirage d'un monument pour les routes, transaction portée par le service. */
+export async function drawMonumentForUser(userId: string, rng: Rng): Promise<MonumentDrawResult> {
+  return drawMonument(db, userId, rng);
 }

@@ -1,18 +1,17 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  createDuel,
-  declineDuel,
-  getDailyChallenge,
-  getDuel,
-  listDuels,
-  playDuel,
-  previewDuel,
-  submitDailyChallenge,
+  createDuelForUser,
+  declineDuelForUser,
+  getDailyChallengeForUser,
+  getDuelForUser,
+  listDuelsForUser,
+  playDuelForUser,
+  previewDuelForUser,
+  submitDailyChallengeForUser,
 } from '../services/geo-challenges';
 
 const kindSchema = t.Union([
@@ -175,7 +174,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await getDailyChallenge(db, user.id);
+        return await getDailyChallengeForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -196,9 +195,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => submitDailyChallenge(trx, user.id, body.answers));
+        return await submitDailyChallengeForUser(user.id, body.answers);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -222,7 +219,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await listDuels(db, user.id);
+        return await listDuelsForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -243,7 +240,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await previewDuel(db, user.id, query.opponentId);
+        return await previewDuelForUser(user.id, query.opponentId);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -268,7 +265,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await getDuel(db, params.id, user.id);
+        return await getDuelForUser(params.id, user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -292,11 +289,12 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        const result = await db
-          .transaction()
-          .execute((trx) =>
-            createDuel(trx, user.id, body.opponentId, body.answers, body.previewToken),
-          );
+        const result = await createDuelForUser(
+          user.id,
+          body.opponentId,
+          body.answers,
+          body.previewToken,
+        );
         set.status = 201;
         return result;
       } catch (error) {
@@ -324,9 +322,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => playDuel(trx, params.id, user.id, body.answers));
+        return await playDuelForUser(params.id, user.id, body.answers);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -353,7 +349,7 @@ export const challengeRoutes = new Elysia({ name: 'routes.challenges', prefix: '
         return unauthorized;
       }
       try {
-        return await db.transaction().execute((trx) => declineDuel(trx, params.id, user.id));
+        return await declineDuelForUser(params.id, user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }

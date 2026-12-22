@@ -1,15 +1,14 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { pushEnabled, vapidConfig } from '../lib/vapid';
 import { authPlugin } from '../middleware/auth';
 import {
-  readPushPreferences,
-  subscribe,
-  unsubscribe,
-  writePushPreferences,
+  getPushPreferences,
+  savePushPreferences,
+  subscribePush,
+  unsubscribePush,
 } from '../services/push';
 
 const configSchema = t.Object(
@@ -91,7 +90,7 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        await subscribe(db, user.id, {
+        await subscribePush(user.id, {
           endpoint: body.endpoint,
           p256dh: body.keys.p256dh,
           auth: body.keys.auth,
@@ -121,7 +120,7 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        await unsubscribe(db, user.id, body.endpoint);
+        await unsubscribePush(user.id, body.endpoint);
         return { subscribed: false };
       } catch (error) {
         return sendHttpError(set, error);
@@ -144,7 +143,7 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        return await readPushPreferences(db, user.id);
+        return await getPushPreferences(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -165,11 +164,11 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        await writePushPreferences(db, user.id, {
+        await savePushPreferences(user.id, {
           quietStart: body.quietStart,
           quietEnd: body.quietEnd,
         });
-        return await readPushPreferences(db, user.id);
+        return await getPushPreferences(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }

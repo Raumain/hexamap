@@ -5,6 +5,7 @@ import {
   welcomeLedgerReason,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
@@ -100,4 +101,17 @@ export async function claimWelcomeGift(
   await creditBonusCharges(exec, userId, config.bonusCharges, now);
 
   return { granted: true, ecus: config.ecus, bonusCharges: config.bonusCharges };
+}
+
+/** État du carnet de bienvenue pour les routes, lu sur la base racine. */
+export async function getWelcomeStateForUser(userId: string): Promise<WelcomeState> {
+  return getWelcomeState(db, userId);
+}
+
+/** Réclamation du carnet, transaction portée par le service. */
+export async function claimWelcomeGiftForUser(
+  userId: string,
+  now: Date = new Date(),
+): Promise<WelcomeClaimResult> {
+  return db.transaction().execute((trx) => claimWelcomeGift(trx, userId, now));
 }

@@ -1,17 +1,15 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { type HttpErrorBody, type HttpErrorSetter, sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  cancelAuction,
-  createAuction,
-  getAuction,
-  getMyAuctions,
-  listOpenAuctions,
-  placeBid,
-  settleDueAuctions,
+  cancelAuctionForUser,
+  createAuctionForUser,
+  getAuctionForUser,
+  getMyAuctionsForUser,
+  listOpenAuctionsForUser,
+  placeBidForUser,
 } from '../services/auctions';
 
 const categorySchema = t.Union([
@@ -177,8 +175,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       }
       try {
         const now = new Date();
-        await settleDueAuctions(db, now);
-        return await listOpenAuctions(db, user.id, now, {
+        return await listOpenAuctionsForUser(user.id, now, {
           category: query.category,
           rarity: query.rarity,
           limit: query.limit,
@@ -207,8 +204,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       }
       try {
         const now = new Date();
-        await settleDueAuctions(db, now);
-        return await getMyAuctions(db, user.id, now);
+        return await getMyAuctionsForUser(user.id, now);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -230,10 +226,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       }
       try {
         const now = new Date();
-        await settleDueAuctions(db, now);
-        const auction = await db
-          .transaction()
-          .execute((trx) => createAuction(trx, user.id, body, now));
+        const auction = await createAuctionForUser(user.id, body, now);
         set.status = 201;
         return { auction };
       } catch (error) {
@@ -261,7 +254,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
         return unauthorized;
       }
       try {
-        return await getAuction(db, params.id, user.id, new Date());
+        return await getAuctionForUser(params.id, user.id, new Date());
       } catch (error) {
         return idFailure(set, error);
       }
@@ -285,11 +278,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       }
       try {
         const now = new Date();
-        await settleDueAuctions(db, now);
-        const result = await db
-          .transaction()
-          .execute((trx) => placeBid(trx, params.id, user.id, body.amount, now));
-        return result;
+        return await placeBidForUser(params.id, user.id, body.amount, now);
       } catch (error) {
         return idFailure(set, error);
       }
@@ -316,8 +305,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       }
       try {
         const now = new Date();
-        await settleDueAuctions(db, now);
-        return await db.transaction().execute((trx) => cancelAuction(trx, params.id, user.id, now));
+        return await cancelAuctionForUser(params.id, user.id, now);
       } catch (error) {
         return idFailure(set, error);
       }

@@ -8,12 +8,21 @@ import {
   isTableauCategory,
   rueExistsInCommune,
   type SignatureCard,
+  slotMatchesCategory,
   type TableauGeography,
+  type TableauSlot,
   tableauSignature,
 } from '@hexamap/shared';
+import { tableauSecrets } from '@hexamap/shared/secrets';
+import { db } from '../db';
 import { requireGameCardFields } from '../lib/card-fields';
+import { HttpError } from '../lib/http-error';
+import { loadCardBadges } from './card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from './config';
-import type { Executor } from './draw';
+import { type Executor, resolveCardNoms } from './draw';
+import { recordQuestEvent } from './quests';
+import { awardReferralMilestone } from './referral';
+import { unlockSecrets } from './secrets';
 
 export type CardRow = {
   id: string;
@@ -578,4 +587,650 @@ export function eligibilityOf(
   config: Pick<PalmaresConfig, 'compositionLockWeeks'>,
 ): TableauEligibility {
   return compositionEligible(lastCrownedPeriod, targetWeekLabel, config.compositionLockWeeks);
+}
+
+/** Écriture d'un tableau : les quatre cartes et un nom facultatif. */
+interface WriteTableauInput {
+  name?: string;
+  regionCardId: string;
+  departementCardId: string;
+  communeCardId: string;
+  rueCardId: string;
+}
+
+/** Modification d'un tableau : tout champ absent vaut « inchangé ». */
+interface PatchTableauInput {
+  name?: string;
+  regionCardId?: string;
+  departementCardId?: string;
+  communeCardId?: string;
+  rueCardId?: string;
+}
+
+type SlotSelection = Record<TableauSlot, string | undefined>;
+
+/** Une carte chargée pour un emplacement : un monument est un refus métier. */
+function requireSlotCard(row: {
+  id: string;
+  category: DisplayCategory;
+  ref_code: string;
+  rarity: Rarity | null;
+  score: number | null;
+  locked: boolean;
+}): CardRow {
+  if (!isTableauCategory(row.category)) {
+    throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
+  }
+  return requireGameCardFields(row) as CardRow;
+}
+
+/** Cartes possédées parmi `ids`, bornées au joueur, lues avec `exec`. */
+async function loadOwnedCardRowsFrom(
+  exec: Executor,
+  userId: string,
+  ids: string[],
+): Promise<CardRow[]> {
+  if (ids.length === 0) {
+    return [];
+  }
+  const rows = await exec
+    .selectFrom('user_cards')
+    .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+    .where('id', 'in', ids)
+    .where('user_id', '=', userId)
+    .execute();
+  return rows.map(requireSlotCard);
+}
+
+/** Cartes possédées parmi `ids`, bornées au joueur. */
+export function loadOwnedCardRows(userId: string, ids: string[]): Promise<CardRow[]> {
+  return loadOwnedCardRowsFrom(db, userId, ids);
+}
+
+/** Résout la géographie d'une sélection avec la connexion courante. */
+export function resolveTableauGeography(cards: SelectedCards): Promise<TableauGeography> {
+  return resolveGeography(db, cards);
+}
+
+function assertDistinctSlots(cardIds: readonly string[]): void {
+  if (new Set(cardIds).size !== 4) {
+    throw new HttpError(400, 'INVALID_CARD_SET', 'Les quatre cartes doivent être distinctes.');
+  }
+}
+
+function indexCardRows(rows: CardRow[]): Map<string, CardRow> {
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+function selectSlots(byId: Map<string, CardRow>, ids: SlotSelection): SelectedCards {
+  const pick = (id: string | undefined): CardRow | null => (id ? (byId.get(id) ?? null) : null);
+  return {
+    region: pick(ids.REGION),
+    departement: pick(ids.DEPARTEMENT),
+    commune: pick(ids.COMMUNE),
+    rue: pick(ids.RUE),
+  };
+}
+
+function assertSlotCategories(cards: SelectedCards): void {
+  const checks: Array<[TableauSlot, CardRow | null]> = [
+    ['REGION', cards.region],
+    ['DEPARTEMENT', cards.departement],
+    ['COMMUNE', cards.commune],
+    ['RUE', cards.rue],
+  ];
+  for (const [slot, card] of checks) {
+    if (card !== null && !slotMatchesCategory(slot, card.category)) {
+      throw new HttpError(400, 'INVALID_CARD_SET', 'La carte ne correspond pas à son emplacement.');
+    }
+  }
+}
+
+function scoresOfSelection(cards: SelectedCards) {
+  return {
+    region: cards.region?.score ?? 0,
+    departement: cards.departement?.score ?? 0,
+    commune: cards.commune?.score ?? 0,
+    rue: cards.rue?.score ?? 0,
+  };
+}
+
+function ownsAllSlots(ids: string[], byId: Map<string, CardRow>): boolean {
+  return ids.every((id) => byId.has(id));
+}
+
+/** Écriture du joueur, verrouillée pour la modification. */
+function findTableauForUpdate(exec: Executor, userId: string, tableauId: string) {
+  return exec
+    .selectFrom('tableaux')
+    .select([
+      'id',
+      'name',
+      'score',
+      'region_card_id',
+      'departement_card_id',
+      'commune_card_id',
+      'rue_card_id',
+    ])
+    .where('id', '=', tableauId)
+    .where('user_id', '=', userId)
+    .forUpdate()
+    .executeTakeFirst();
+}
+
+/** Cartes possédées et non verrouillées, verrouillées pour modification. */
+async function lockWritableCards(
+  exec: Executor,
+  userId: string,
+  cardIds: string[],
+): Promise<CardRow[]> {
+  const rows = await exec
+    .selectFrom('user_cards')
+    .select(['id', 'category', 'ref_code', 'score', 'rarity', 'locked'])
+    .where('id', 'in', cardIds)
+    .where('user_id', '=', userId)
+    .where('locked', '=', false)
+    .forUpdate()
+    .execute();
+  if (rows.length !== 4) {
+    throw new HttpError(
+      403,
+      'CARD_NOT_OWNED',
+      'Vous ne possédez pas toutes ces cartes ou elles sont verrouillées.',
+    );
+  }
+  return rows.map(requireSlotCard);
+}
+
+/** Les 200 dernières écritures du joueur, score figé inclus. */
+function listUserTableaux(userId: string) {
+  return db
+    .selectFrom('tableaux')
+    .select([
+      'id',
+      'name',
+      'created_at',
+      'score',
+      'region_card_id',
+      'departement_card_id',
+      'commune_card_id',
+      'rue_card_id',
+    ])
+    .where('user_id', '=', userId)
+    .orderBy('created_at', 'desc')
+    .limit(200)
+    .execute();
+}
+
+export type ListedTableau = Awaited<ReturnType<typeof listUserTableaux>>[number];
+
+/** Badges de semaine des tableaux listés, du plus récent au plus ancien. */
+function loadWeekBadges(userId: string, tableauIds: string[]) {
+  return db
+    .selectFrom('user_badges')
+    .select(['source_tableau_id', 'badge_key', 'period_kind', 'period_label'])
+    .where('user_id', '=', userId)
+    .where('period_kind', '=', 'WEEK')
+    .where('source_tableau_id', 'in', tableauIds)
+    .orderBy('earned_at', 'desc')
+    .execute();
+}
+
+/** Contexte de liste d'un joueur : toutes les lectures faites avant l'enrichissement. */
+export async function loadTableauListBase(userId: string) {
+  const tableaux = await listUserTableaux(userId);
+
+  if (tableaux.length === 0) {
+    return { empty: true as const };
+  }
+
+  const weekBadges = await loadWeekBadges(
+    userId,
+    tableaux.map((tableau) => tableau.id),
+  );
+
+  // Une seule requête `user_cards` pour toutes les cartes référencées
+  // (revérifie la possession : une FK ne garantit pas l'appartenance).
+  const cardIds = tableaux
+    .flatMap((tableau) => [
+      tableau.region_card_id,
+      tableau.departement_card_id,
+      tableau.commune_card_id,
+      tableau.rue_card_id,
+    ])
+    .filter((id): id is string => id !== null);
+  const cardRows = await loadOwnedCardRowsFrom(db, userId, cardIds);
+  const noms = await resolveCardNoms(db, cardRows);
+  // Les badges des cartes de toute la liste se lisent en un appel, comme les noms.
+  const cardBadges = await loadCardBadges(
+    db,
+    cardRows.map((row) => row.id),
+  );
+  // Résolution des référentiels en 4 requêtes max, puis index en Map O(1).
+  const references = await loadGeographyReferences(db, cardRows);
+
+  return {
+    empty: false as const,
+    tableaux,
+    weekBadges,
+    cardRows,
+    noms,
+    cardBadges,
+    references,
+  };
+}
+
+/** Configuration du Palmarès lue pour la liste des tableaux. */
+export function loadTableauPalmaresConfig(): Promise<PalmaresConfig> {
+  return readPalmaresConfig(db);
+}
+
+/** Couronnes de composition du joueur courant. */
+export function loadUserCompositionCrowns(userId: string): Promise<Map<string, string>> {
+  return loadCompositionCrowns(db, userId);
+}
+
+/** Départements d'une région ; ensemble vide si la région est inconnue. */
+async function departementCodesOfRegion(regionCode: string | null): Promise<Set<string>> {
+  if (regionCode === null) {
+    return new Set<string>();
+  }
+  const rows = await db
+    .selectFrom('ref_departements')
+    .select('code')
+    .where('code_region', '=', regionCode)
+    .execute();
+  return new Set(rows.map((row) => row.code));
+}
+
+/** Communes d'un département ; ensemble vide si le département est inconnu. */
+async function communeCodesOfDepartement(departementCode: string | null): Promise<Set<string>> {
+  if (departementCode === null) {
+    return new Set<string>();
+  }
+  const rows = await db
+    .selectFrom('ref_communes')
+    .select('code_insee')
+    .where('code_departement', '=', departementCode)
+    .execute();
+  return new Set(rows.map((row) => row.code_insee));
+}
+
+/** Communes où une rue est présente ; ensemble vide si l'odonyme est inconnu. */
+async function communeCodesOfOdonyme(odonymeId: string | null): Promise<Set<string>> {
+  if (odonymeId === null) {
+    return new Set<string>();
+  }
+  const rows = await db
+    .selectFrom('commune_odonymes')
+    .select('code_insee')
+    .where('odonyme_id', '=', odonymeId)
+    .execute();
+  return new Set(rows.map((row) => row.code_insee));
+}
+
+/** Odonymes d'une commune ; ensemble vide si la commune est inconnue. */
+async function odonymeIdsOfCommune(communeInsee: string | null): Promise<Set<string>> {
+  if (communeInsee === null) {
+    return new Set<string>();
+  }
+  const rows = await db
+    .selectFrom('commune_odonymes')
+    .select('odonyme_id')
+    .where('code_insee', '=', communeInsee)
+    .execute();
+  return new Set(rows.map((row) => String(row.odonyme_id)));
+}
+
+function singleCode(value: string | null): Set<string> {
+  return value === null ? new Set<string>() : new Set<string>([value]);
+}
+
+/** Contrainte imposée au slot REGION par le département déjà posé. */
+function regionConstraints(
+  filled: ReadonlySet<TableauSlot>,
+  geography: TableauGeography,
+): Set<string>[] {
+  return filled.has('DEPARTEMENT') ? [singleCode(geography.departementRegionCode)] : [];
+}
+
+/** Contraintes imposées au slot DEPARTEMENT par la région et la commune posées. */
+async function departementConstraints(
+  filled: ReadonlySet<TableauSlot>,
+  geography: TableauGeography,
+): Promise<Set<string>[]> {
+  const constraints: Set<string>[] = [];
+  if (filled.has('REGION')) {
+    constraints.push(await departementCodesOfRegion(geography.regionCode));
+  }
+  if (filled.has('COMMUNE')) {
+    constraints.push(singleCode(geography.communeDepartementCode));
+  }
+  return constraints;
+}
+
+/** Contraintes imposées au slot COMMUNE par le département et la rue posés. */
+async function communeConstraints(
+  filled: ReadonlySet<TableauSlot>,
+  geography: TableauGeography,
+): Promise<Set<string>[]> {
+  const constraints: Set<string>[] = [];
+  if (filled.has('DEPARTEMENT')) {
+    constraints.push(await communeCodesOfDepartement(geography.departementCode));
+  }
+  if (filled.has('RUE')) {
+    constraints.push(await communeCodesOfOdonyme(geography.rueOdonymeId));
+  }
+  return constraints;
+}
+
+/** Contrainte imposée au slot RUE par la commune posée. */
+async function rueConstraints(
+  filled: ReadonlySet<TableauSlot>,
+  geography: TableauGeography,
+): Promise<Set<string>[]> {
+  return filled.has('COMMUNE') ? [await odonymeIdsOfCommune(geography.communeInsee)] : [];
+}
+
+/** Contraintes de `ref_code` qu'un emplacement rempli impose au tiroir visé. */
+export async function loadCandidateConstraints(
+  slot: TableauSlot,
+  filled: ReadonlySet<TableauSlot>,
+  geography: TableauGeography,
+): Promise<Set<string>[]> {
+  if (slot === 'REGION') {
+    return regionConstraints(filled, geography);
+  }
+  if (slot === 'DEPARTEMENT') {
+    return departementConstraints(filled, geography);
+  }
+  if (slot === 'COMMUNE') {
+    return communeConstraints(filled, geography);
+  }
+  return rueConstraints(filled, geography);
+}
+
+/** Identifiants des cartes du joueur compatibles avec les codes autorisés. */
+export async function loadCandidateCardIds(
+  userId: string,
+  slot: TableauSlot,
+  refCodes: readonly string[],
+): Promise<string[]> {
+  const candidates = await db
+    .selectFrom('user_cards')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('category', '=', slot)
+    .where('ref_code', 'in', [...refCodes])
+    .execute();
+  return candidates.map((row) => row.id);
+}
+
+function assertPatchChanges(body: PatchTableauInput): void {
+  if (
+    body.name !== undefined ||
+    body.regionCardId !== undefined ||
+    body.departementCardId !== undefined ||
+    body.communeCardId !== undefined ||
+    body.rueCardId !== undefined
+  ) {
+    return;
+  }
+  throw new HttpError(400, 'INVALID_CARD_SET', 'Aucune modification fournie.');
+}
+
+function patchKeepsSlots(body: PatchTableauInput, existing: TableauSlots): boolean {
+  return (
+    (body.regionCardId === undefined || body.regionCardId === existing.region_card_id) &&
+    (body.departementCardId === undefined ||
+      body.departementCardId === existing.departement_card_id) &&
+    (body.communeCardId === undefined || body.communeCardId === existing.commune_card_id) &&
+    (body.rueCardId === undefined || body.rueCardId === existing.rue_card_id)
+  );
+}
+
+function patchedCardIds(
+  body: PatchTableauInput,
+  existing: TableauSlots,
+): [string, string, string, string] {
+  const regionCardId = body.regionCardId ?? existing.region_card_id;
+  const departementCardId = body.departementCardId ?? existing.departement_card_id;
+  const communeCardId = body.communeCardId ?? existing.commune_card_id;
+  const rueCardId = body.rueCardId ?? existing.rue_card_id;
+  if (
+    regionCardId === null ||
+    departementCardId === null ||
+    communeCardId === null ||
+    rueCardId === null
+  ) {
+    throw new HttpError(400, 'INVALID_CARD_SET', 'Les quatre cartes doivent être fournies.');
+  }
+  return [regionCardId, departementCardId, communeCardId, rueCardId];
+}
+
+/**
+ * Crée un tableau : verrouille les cartes, résout la géographie, enregistre
+ * l'écriture et la composition, puis attribue le palier de parrainage hors
+ * transaction (un échec est journalisé sans bloquer l'enregistrement).
+ */
+export async function createTableau(userId: string, body: WriteTableauInput) {
+  const cardIds = [body.regionCardId, body.departementCardId, body.communeCardId, body.rueCardId];
+  const slots: SlotSelection = {
+    REGION: body.regionCardId,
+    DEPARTEMENT: body.departementCardId,
+    COMMUNE: body.communeCardId,
+    RUE: body.rueCardId,
+  };
+
+  const result = await db.transaction().execute(async (trx) => {
+    assertDistinctSlots(cardIds);
+
+    const owned = await lockWritableCards(trx, userId, cardIds);
+    const cards = selectSlots(indexCardRows(owned), slots);
+
+    assertSlotCategories(cards);
+
+    const geography = await resolveGeography(trx, cards);
+    const evaluation = evaluateTableau(scoresOfSelection(cards), geography);
+
+    const inserted = await trx
+      .insertInto('tableaux')
+      .values({
+        user_id: userId,
+        name: body.name?.trim() || 'Mon tableau',
+        region_card_id: body.regionCardId,
+        departement_card_id: body.departementCardId,
+        commune_card_id: body.communeCardId,
+        rue_card_id: body.rueCardId,
+        score: evaluation.total,
+      })
+      .returning(['id', 'name', 'created_at'])
+      .executeTakeFirstOrThrow();
+
+    const noms = await resolveCardNoms(trx, owned);
+    const eligibility = await registerComposition(trx, userId, cards);
+    await recordQuestEvent(trx, userId, 'SAVE_ONE_TABLEAU');
+
+    const secretKeys = tableauSecrets({
+      rarities: owned.map((row) => row.rarity),
+      multiplier: evaluation.alignment.multiplier,
+    });
+    const unlocked = await unlockSecrets(trx, userId, secretKeys);
+
+    return {
+      tableau: {
+        id: inserted.id,
+        name: inserted.name,
+        createdAt: inserted.created_at.toISOString(),
+        alignment: evaluation.alignment,
+        total: evaluation.total,
+        eligibility,
+        unlocked,
+      },
+      cards,
+      noms,
+    };
+  });
+
+  // Palier de parrainage hors transaction : un échec ne bloque jamais
+  // l'enregistrement du tableau du filleul, mais il est journalisé.
+  await db
+    .transaction()
+    .execute((trx) => awardReferralMilestone(trx, userId, 'FIRST_TABLEAU'))
+    .catch((error) => {
+      console.warn('[hexamap] palier de parrainage FIRST_TABLEAU non attribué', { userId }, error);
+    });
+
+  return result;
+}
+
+/** Modifie un tableau existant, en préservant le score figé quand seul le nom change. */
+export async function updateTableau(userId: string, tableauId: string, body: PatchTableauInput) {
+  return db.transaction().execute(async (trx) => {
+    const existing = await findTableauForUpdate(trx, userId, tableauId);
+
+    if (!existing) {
+      throw new HttpError(404, 'TABLEAU_NOT_FOUND', 'Tableau introuvable.');
+    }
+
+    assertPatchChanges(body);
+
+    // Emplacements inchangés : renommer ne doit ni exiger des cartes
+    // déverrouillées ni recalculer le score figé.
+    if (patchKeepsSlots(body, existing)) {
+      const [regionCardId, departementCardId, communeCardId, rueCardId] = [
+        existing.region_card_id,
+        existing.departement_card_id,
+        existing.commune_card_id,
+        existing.rue_card_id,
+      ];
+      if (
+        regionCardId === null ||
+        departementCardId === null ||
+        communeCardId === null ||
+        rueCardId === null
+      ) {
+        throw new HttpError(400, 'INVALID_CARD_SET', 'Les quatre cartes doivent être fournies.');
+      }
+      const cardIds = [regionCardId, departementCardId, communeCardId, rueCardId];
+      assertDistinctSlots(cardIds);
+
+      const owned = await loadOwnedCardRowsFrom(trx, userId, cardIds);
+      const byId = indexCardRows(owned);
+      if (!ownsAllSlots(cardIds, byId)) {
+        throw new HttpError(
+          403,
+          'CARD_NOT_OWNED',
+          'Vous ne possédez pas toutes ces cartes ou elles sont verrouillées.',
+        );
+      }
+      const cards = selectSlots(byId, {
+        REGION: regionCardId,
+        DEPARTEMENT: departementCardId,
+        COMMUNE: communeCardId,
+        RUE: rueCardId,
+      });
+      assertSlotCategories(cards);
+
+      const geography = await resolveGeography(trx, cards);
+      const evaluation = evaluateTableau(scoresOfSelection(cards), geography);
+
+      const updated = await trx
+        .updateTable('tableaux')
+        .set({ name: body.name?.trim() || existing.name })
+        .where('id', '=', existing.id)
+        .returning(['id', 'name', 'created_at'])
+        .executeTakeFirstOrThrow();
+
+      const noms = await resolveCardNoms(trx, owned);
+      const eligibility = await registerComposition(trx, userId, cards);
+      const secretKeys = tableauSecrets({
+        rarities: owned.map((row) => row.rarity),
+        multiplier: evaluation.alignment.multiplier,
+      });
+      const unlocked = await unlockSecrets(trx, userId, secretKeys);
+
+      return {
+        tableau: {
+          id: updated.id,
+          name: updated.name,
+          createdAt: updated.created_at.toISOString(),
+          alignment: evaluation.alignment,
+          total: existing.score,
+          eligibility,
+          unlocked,
+        },
+        cards,
+        noms,
+      };
+    }
+
+    const [regionCardId, departementCardId, communeCardId, rueCardId] = patchedCardIds(
+      body,
+      existing,
+    );
+    const cardIds = [regionCardId, departementCardId, communeCardId, rueCardId];
+    assertDistinctSlots(cardIds);
+
+    const owned = await lockWritableCards(trx, userId, cardIds);
+    const cards = selectSlots(indexCardRows(owned), {
+      REGION: regionCardId,
+      DEPARTEMENT: departementCardId,
+      COMMUNE: communeCardId,
+      RUE: rueCardId,
+    });
+
+    assertSlotCategories(cards);
+
+    const geography = await resolveGeography(trx, cards);
+    const evaluation = evaluateTableau(scoresOfSelection(cards), geography);
+
+    const updated = await trx
+      .updateTable('tableaux')
+      .set({
+        name: body.name?.trim() || existing.name,
+        region_card_id: regionCardId,
+        departement_card_id: departementCardId,
+        commune_card_id: communeCardId,
+        rue_card_id: rueCardId,
+        score: evaluation.total,
+      })
+      .where('id', '=', existing.id)
+      .returning(['id', 'name', 'created_at'])
+      .executeTakeFirstOrThrow();
+
+    const noms = await resolveCardNoms(trx, owned);
+    const eligibility = await registerComposition(trx, userId, cards);
+
+    const secretKeys = tableauSecrets({
+      rarities: owned.map((row) => row.rarity),
+      multiplier: evaluation.alignment.multiplier,
+    });
+    const unlocked = await unlockSecrets(trx, userId, secretKeys);
+
+    return {
+      tableau: {
+        id: updated.id,
+        name: updated.name,
+        createdAt: updated.created_at.toISOString(),
+        alignment: evaluation.alignment,
+        total: evaluation.total,
+        eligibility,
+        unlocked,
+      },
+      cards,
+      noms,
+    };
+  });
+}
+
+/** Supprime un tableau du joueur ; rend `false` s'il n'existe pas ou ne lui appartient pas. */
+export async function deleteTableau(userId: string, tableauId: string): Promise<boolean> {
+  const removed = await db
+    .deleteFrom('tableaux')
+    .where('id', '=', tableauId)
+    .where('user_id', '=', userId)
+    .returning('id')
+    .executeTakeFirst();
+  return removed !== undefined;
 }
