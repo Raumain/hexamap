@@ -4,7 +4,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { type AuctionsConfig, readAuctionsConfig } from './config';
 import { cardNomKey, type Executor, resolveCardNoms } from './draw';
 import { emitNotification } from './notifications';

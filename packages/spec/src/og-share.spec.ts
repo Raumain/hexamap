@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
-import { invalidatePlayerSeoCache, resetSeoBodyCache } from '@hexamap/api/lib/seo-body';
+import { invalidatePlayerSeoCache, resetSeoBodyCache } from '@hexamap/api/lib/seo-body-loader';
 import { ogImageCacheStats, resetOgImageCache } from '@hexamap/api/services/og-image';
 import { createDb, runMigrations } from '@hexamap/db';
 import {

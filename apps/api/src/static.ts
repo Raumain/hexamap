@@ -26,7 +26,7 @@ import {
   resolveSeoBody,
   resolveSeoCollectionItems,
   resolveShareCardSeo,
-} from './lib/seo-body';
+} from './lib/seo-body-loader';
 import { injectSeoHead, type SeoCollectionItem } from './lib/seo-html';
 import { resolveGeoSeoPage } from './services/geo-seo';
 
