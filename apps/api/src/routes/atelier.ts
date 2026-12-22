@@ -1,7 +1,13 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import {
+  HttpError,
+  type HttpErrorBody,
+  type HttpErrorSetter,
+  httpErrorBody,
+  sendHttpError,
+} from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type CraftedCardView, craftCards, listCraftGroups } from '../services/atelier';
@@ -163,21 +169,20 @@ const meltConflictSchema = t.Object(
   { additionalProperties: false },
 );
 
-function meltFailure(error: HttpError): {
-  code: string;
-  message: string;
-  eligible?: number;
-  required?: number;
-} {
-  const body: {
-    code: string;
-    message: string;
-    eligible?: number;
-    required?: number;
-  } = { code: error.code, message: error.message };
+function meltFailure(error: HttpError): HttpErrorBody & { eligible?: number; required?: number } {
+  const body: HttpErrorBody & { eligible?: number; required?: number } = httpErrorBody(error);
   if (typeof error.details?.eligible === 'number') body.eligible = error.details.eligible;
   if (typeof error.details?.required === 'number') body.required = error.details.required;
   return body;
+}
+
+function sendMeltFailure(
+  set: HttpErrorSetter,
+  error: unknown,
+): HttpErrorBody & { eligible?: number; required?: number } {
+  if (!(error instanceof HttpError)) throw error;
+  set.status = error.status;
+  return meltFailure(error);
 }
 
 /** Une carte produite est une carte normale : même forme que Le Cadastre. */
@@ -234,11 +239,7 @@ export const atelierRoutes = new Elysia({ name: 'routes.atelier', prefix: '/atel
           tableaux: result.tableaux,
         };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -261,11 +262,7 @@ export const atelierRoutes = new Elysia({ name: 'routes.atelier', prefix: '/atel
       try {
         return await getMeltState(db, user.id);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -288,11 +285,7 @@ export const atelierRoutes = new Elysia({ name: 'routes.atelier', prefix: '/atel
       try {
         return await meltDuplicates(db, user.id, body.rarity);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return meltFailure(error);
-        }
-        throw error;
+        return sendMeltFailure(set, error);
       }
     },
     {

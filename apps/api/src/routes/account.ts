@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { accountDeletionEnabled } from '../lib/account-switch';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { mailTransportConfigured } from '../lib/mailer';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { unauthorized } from '../lib/unauthorized';
@@ -115,18 +115,6 @@ const capabilitiesSchema = t.Object(
   { additionalProperties: false },
 );
 
-/** Traduit une erreur applicative en réponse `{ code, message }` typée. */
-function failure(error: unknown): { code: string; message: string } {
-  if (error instanceof HttpError) {
-    return { code: error.code, message: error.message };
-  }
-  throw error;
-}
-
-function failureStatus(error: unknown): number {
-  return error instanceof HttpError ? error.status : 500;
-}
-
 export const accountRoutes = new Elysia({ name: 'routes.account' })
   .use(authPlugin)
   .patch(
@@ -142,8 +130,7 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
         invalidatePlayerSeoCache();
         return updated;
       } catch (error) {
-        set.status = failureStatus(error);
-        return failure(error);
+        return sendHttpError(set, error);
       }
     },
     {
@@ -167,8 +154,7 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
       try {
         return await requestEmailChange(request.headers, user.id, body.newEmail);
       } catch (error) {
-        set.status = failureStatus(error);
-        return failure(error);
+        return sendHttpError(set, error);
       }
     },
     {
@@ -197,8 +183,7 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
       try {
         return await changePassword(request.headers, body);
       } catch (error) {
-        set.status = failureStatus(error);
-        return failure(error);
+        return sendHttpError(set, error);
       }
     },
     {
@@ -278,8 +263,7 @@ export const accountRoutes = new Elysia({ name: 'routes.account' })
           request.headers,
         );
       } catch (error) {
-        set.status = failureStatus(error);
-        return failure(error);
+        return sendHttpError(set, error);
       }
     },
     {

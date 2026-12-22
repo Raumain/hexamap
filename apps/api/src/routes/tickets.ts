@@ -3,7 +3,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
-import { HttpError } from '../lib/http-error';
+import { HttpError, sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { assertChargeAvailable, consumeCharge } from '../services/charges';
@@ -498,10 +498,7 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
         set.status = 201;
         return { ticket };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
+        if (error instanceof HttpError) return sendHttpError(set, error);
         // Deux créations concurrentes peuvent percuter l'index unique partiel
         // `tickets_one_active_per_user` malgré le pré-contrôle (TOCTOU) : on
         // mappe la violation d'unicité Postgres en 409 plutôt qu'en 500.
@@ -627,22 +624,18 @@ export const ticketRoutes = new Elysia({ name: 'routes.tickets', prefix: '/ticke
         const ticket = await loadMaskedTicket(db, params.id, user.id);
         return { ticket, revealed, effects };
       } catch (error) {
-        if (error instanceof HttpError) {
+        if (error instanceof HttpError && error.code === 'TICKET_EXPIRED') {
           // La transaction est annulée par la sortie en erreur : le marquage
           // `EXPIRED` fait dans `lockScratchableTicket` doit être réappliqué.
-          if (error.code === 'TICKET_EXPIRED') {
-            await db
-              .updateTable('tickets')
-              .set({ status: 'EXPIRED' })
-              .where('id', '=', params.id)
-              .where('user_id', '=', userId)
-              .where('status', '=', 'ACTIVE')
-              .execute();
-          }
-          set.status = error.status;
-          return { code: error.code, message: error.message };
+          await db
+            .updateTable('tickets')
+            .set({ status: 'EXPIRED' })
+            .where('id', '=', params.id)
+            .where('user_id', '=', userId)
+            .where('status', '=', 'ACTIVE')
+            .execute();
         }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

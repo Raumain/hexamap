@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
@@ -152,13 +152,6 @@ const leaderboardQuerySchema = t.Object({
   offset: t.Optional(t.Integer({ minimum: 0 })),
 });
 
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
 /** Cercles de cartographes : mon cercle, adhésion, classement, réclamation. */
 export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circles' })
   .use(authPlugin)
@@ -173,9 +166,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
         const weekStart = typeof query?.weekStart === 'string' ? query.weekStart : undefined;
         return await getMyCircle(db, user.id, undefined, { weekStart });
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -200,9 +191,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
         set.status = 201;
         return result;
       } catch (error) {
-        const { status, body: payload } = failure(error);
-        set.status = status;
-        return payload;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -226,9 +215,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
       try {
         return await db.transaction().execute((trx) => joinCircle(trx, user.id, body.inviteCode));
       } catch (error) {
-        const { status, body: payload } = failure(error);
-        set.status = status;
-        return payload;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -252,9 +239,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
       try {
         return await db.transaction().execute((trx) => leaveCircle(trx, user.id));
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -278,9 +263,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
         const offset = typeof query?.offset === 'number' ? query.offset : 0;
         return await getLeaderboard(db, user.id, limit, offset);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -306,9 +289,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
           .transaction()
           .execute((trx) => claimWeeklyReward(trx, user.id, undefined, { weekStart, tierId }));
       } catch (error) {
-        const { status, body: payload } = failure(error);
-        set.status = status;
-        return payload;
+        return sendHttpError(set, error);
       }
     },
     {

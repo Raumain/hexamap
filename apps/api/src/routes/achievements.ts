@@ -1,7 +1,7 @@
 import type { AchievementFamily } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { evaluateAchievements } from '../services/achievements';
@@ -72,11 +72,7 @@ export const achievementRoutes = new Elysia({
       try {
         return await evaluateAchievements(user.id);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

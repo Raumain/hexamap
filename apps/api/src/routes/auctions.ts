@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { type HttpErrorBody, type HttpErrorSetter, sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
@@ -151,18 +151,12 @@ function isInvalidBigintInput(error: unknown): boolean {
   );
 }
 
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
-function idFailure(error: unknown): { status: number; body: { code: string; message: string } } {
+function idFailure(set: HttpErrorSetter, error: unknown): HttpErrorBody {
   if (isInvalidBigintInput(error)) {
-    return { status: 404, body: { code: 'AUCTION_NOT_FOUND', message: 'Enchère introuvable.' } };
+    set.status = 404;
+    return { code: 'AUCTION_NOT_FOUND', message: 'Enchère introuvable.' };
   }
-  return failure(error);
+  return sendHttpError(set, error);
 }
 
 /**
@@ -191,9 +185,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
           offset: query.offset,
         });
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -218,9 +210,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
         await settleDueAuctions(db, now);
         return await getMyAuctions(db, user.id, now);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -247,9 +237,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
         set.status = 201;
         return { auction };
       } catch (error) {
-        const { status, body: payload } = failure(error);
-        set.status = status;
-        return payload;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -275,9 +263,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
       try {
         return await getAuction(db, params.id, user.id, new Date());
       } catch (error) {
-        const { status, body } = idFailure(error);
-        set.status = status;
-        return body;
+        return idFailure(set, error);
       }
     },
     {
@@ -305,9 +291,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
           .execute((trx) => placeBid(trx, params.id, user.id, body.amount, now));
         return result;
       } catch (error) {
-        const { status, body: payload } = idFailure(error);
-        set.status = status;
-        return payload;
+        return idFailure(set, error);
       }
     },
     {
@@ -335,9 +319,7 @@ export const auctionRoutes = new Elysia({ name: 'routes.auctions', prefix: '/mar
         await settleDueAuctions(db, now);
         return await db.transaction().execute((trx) => cancelAuction(trx, params.id, user.id, now));
       } catch (error) {
-        const { status, body } = idFailure(error);
-        set.status = status;
-        return body;
+        return idFailure(set, error);
       }
     },
     {

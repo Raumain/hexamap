@@ -2,7 +2,7 @@ import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type FeedbackScreenshot, submitFeedback } from '../services/feedback';
@@ -51,11 +51,7 @@ export function feedbackRoutes({ fetchImpl }: { fetchImpl: typeof fetch }) {
         set.status = 201;
         return result;
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

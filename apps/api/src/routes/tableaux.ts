@@ -10,7 +10,7 @@ import { tableauSecrets } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { HttpError, sendHttpError } from '../lib/http-error';
 import {
   badgesByTableau,
   type CardReferences,
@@ -502,11 +502,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
       try {
         assertSlotsMatch(cards);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
 
       const geography = await resolveGeography(db, cards);
@@ -577,11 +573,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
       try {
         assertSlotsMatch(cards);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
 
       const filled = filledSlots(cards);
@@ -670,11 +662,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
       try {
         palmaresConfig = await readPalmaresConfig(db);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
       const crowns = await loadCompositionCrowns(db, user.id);
       const targetWeek = currentWeekLabel();
@@ -829,11 +817,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         set.status = 201;
         return { tableau: result };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -999,11 +983,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
 
         return { tableau: result };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
