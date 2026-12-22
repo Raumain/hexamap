@@ -1,16 +1,14 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { HttpError, sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  addWishlistItem,
-  findWishMatches,
-  getWishlist,
-  removeWishlistItem,
+  addWishlistItemForUser,
+  findWishMatchesForUser,
+  getWishlistForUser,
+  removeWishlistItemForUser,
 } from '../services/wishlist';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
@@ -52,13 +50,6 @@ const matchSchema = t.Object(
   { additionalProperties: false },
 );
 
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
 function parseCursor(cursor: string | undefined): number {
   if (cursor === undefined || cursor === '') return 0;
   if (!/^\d+$/.test(cursor)) {
@@ -82,11 +73,9 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
         return unauthorized;
       }
       try {
-        return await getWishlist(db, user.id);
+        return await getWishlistForUser(user.id);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -111,13 +100,9 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => addWishlistItem(trx, user.id, body.category, body.refCode));
+        return await addWishlistItemForUser(user.id, body.category, body.refCode);
       } catch (error) {
-        const { status, body: payload } = failure(error);
-        set.status = status;
-        return payload;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -143,11 +128,9 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
         return unauthorized;
       }
       try {
-        return await removeWishlistItem(db, user.id, params.category, params.refCode);
+        return await removeWishlistItemForUser(user.id, params.category, params.refCode);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -173,15 +156,13 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
       try {
         const limit = query.limit ?? 20;
         const offset = parseCursor(query.cursor);
-        const all = await findWishMatches(db, user.id);
+        const all = await findWishMatchesForUser(user.id);
         const items = all.slice(offset, offset + limit);
         const nextCursor =
           offset + items.length < all.length ? String(offset + items.length) : null;
         return { items, nextCursor };
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {

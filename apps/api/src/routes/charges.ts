@@ -1,11 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { readCharges } from '../services/charges';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
+import { readUserCharges } from '../services/charges';
 
 const chargeSnapshotSchema = t.Object(
   {
@@ -29,7 +27,7 @@ export const chargeRoutes = new Elysia({ name: 'routes.charges', prefix: '/charg
       }
 
       try {
-        const charges = await readCharges(db, user.id);
+        const charges = await readUserCharges(user.id);
         return {
           charges: charges.charges,
           bonusCharges: charges.bonusCharges,
@@ -38,11 +36,7 @@ export const chargeRoutes = new Elysia({ name: 'routes.charges', prefix: '/charg
           regenMs: charges.regenMs,
         };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

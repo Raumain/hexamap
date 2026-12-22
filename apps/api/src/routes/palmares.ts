@@ -1,55 +1,11 @@
 import { type IsoWeek, PALMARES_LIMIT_DEFAULT, PALMARES_LIMIT_MAX } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadPalmares, loadPalmaresDay, loadPalmaresTheme } from '../services/palmares';
-import { badgeSchema } from './cards';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
-
-const categorySchema = t.Union([
-  t.Literal('REGION'),
-  t.Literal('DEPARTEMENT'),
-  t.Literal('COMMUNE'),
-  t.Literal('RUE'),
-]);
-
-const raritySchema = t.Union([
-  t.Literal('COMMUNE'),
-  t.Literal('INHABITUELLE'),
-  t.Literal('RARE'),
-  t.Literal('EPIQUE'),
-  t.Literal('LEGENDAIRE'),
-  t.Literal('MYTHIQUE'),
-]);
-
-export const palmaresCardSchema = t.Object(
-  {
-    // `null` pour une carte fusionnée : le web n'a alors aucun lien à construire.
-    cardId: t.Union([t.String(), t.Null()]),
-    category: categorySchema,
-    refCode: t.String(),
-    nom: t.String(),
-    rarity: raritySchema,
-    score: t.Integer(),
-    blasonUrl: t.Union([t.String(), t.Null()]),
-    blasonCredit: t.Union([t.String(), t.Null()]),
-    badge: t.Union([badgeSchema, t.Null()]),
-  },
-  { additionalProperties: false },
-);
-
-export const playerSchema = t.Object(
-  {
-    id: t.String(),
-    pseudo: t.String(),
-    profilePublic: t.Boolean(),
-    // Le titre est déjà résolu en libellé par le service : jamais une clé.
-    title: t.Union([t.String(), t.Null()]),
-  },
-  { additionalProperties: false },
-);
+import { palmaresCardSchema, playerSchema } from './schemas';
 
 const palmaresEntrySchema = t.Object(
   {
@@ -161,11 +117,7 @@ export const palmaresRoutes = new Elysia({ name: 'routes.palmares', prefix: '/pa
         }
         return await loadPalmares(isoWeek, limit, user.id);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

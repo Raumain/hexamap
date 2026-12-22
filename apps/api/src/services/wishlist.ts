@@ -7,10 +7,11 @@ import {
   type WishlistMatch,
   type WishlistView,
 } from '@hexamap/shared';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { readWishlistConfig } from './config';
 import { cardNomKey, type Executor } from './draw';
-import { emitNotification } from './notifications';
+import { emitNotifications, type NotificationInput } from './notifications';
 
 interface ResolvedReference {
   nom: string;
@@ -70,6 +71,100 @@ export async function resolveWishlistReference(
   return row ? { nom: row.nom_affichage, rarity: row.rarete } : null;
 }
 
+const NUMERIC_REF = /^\d{1,18}$/;
+
+/** Une référence résolue, indexée par `cardNomKey(category, code)`. */
+type ReferenceEntry = readonly [key: string, reference: ResolvedReference];
+
+/** Les références d'une catégorie, en une seule requête groupée. */
+async function referencesOfCategory(
+  exec: Executor,
+  category: WishlistCategory,
+  codes: string[],
+): Promise<ReferenceEntry[]> {
+  switch (category) {
+    case 'REGION': {
+      const rows = await exec
+        .selectFrom('ref_regions')
+        .select(['code', 'nom'])
+        .where('code', 'in', codes)
+        .execute();
+      return rows.map(
+        (row) => [cardNomKey('REGION', row.code), { nom: row.nom, rarity: null }] as ReferenceEntry,
+      );
+    }
+    case 'DEPARTEMENT': {
+      const rows = await exec
+        .selectFrom('ref_departements')
+        .select(['code', 'nom'])
+        .where('code', 'in', codes)
+        .execute();
+      return rows.map(
+        (row) =>
+          [cardNomKey('DEPARTEMENT', row.code), { nom: row.nom, rarity: null }] as ReferenceEntry,
+      );
+    }
+    case 'COMMUNE': {
+      const rows = await exec
+        .selectFrom('ref_communes')
+        .select(['code_insee', 'nom', 'rarete'])
+        .where('code_insee', 'in', codes)
+        .execute();
+      return rows.map(
+        (row) =>
+          [
+            cardNomKey('COMMUNE', row.code_insee),
+            { nom: row.nom, rarity: row.rarete },
+          ] as ReferenceEntry,
+      );
+    }
+    case 'RUE': {
+      // `ref_odonymes.id` est un `bigserial` : un code non numérique est une
+      // référence introuvable, jamais une erreur de cast PostgreSQL.
+      const numericCodes = codes.filter((code) => NUMERIC_REF.test(code));
+      if (numericCodes.length === 0) return [];
+      const rows = await exec
+        .selectFrom('ref_odonymes')
+        .select(['id', 'nom_affichage', 'rarete'])
+        .where('id', 'in', numericCodes)
+        .execute();
+      return rows.map(
+        (row) =>
+          [
+            cardNomKey('RUE', row.id),
+            { nom: row.nom_affichage, rarity: row.rarete },
+          ] as ReferenceEntry,
+      );
+    }
+  }
+}
+
+/**
+ * Résout par lots les références d'une liste de souhaits : au plus une requête
+ * `where … in (…)` par catégorie présente, résultat indexé par `cardNomKey`.
+ */
+async function resolveWishlistReferences(
+  exec: Executor,
+  refs: ReadonlyArray<{ category: WishlistCategory; refCode: string }>,
+): Promise<Map<string, ResolvedReference>> {
+  const result = new Map<string, ResolvedReference>();
+  const byCategory = new Map<WishlistCategory, Set<string>>();
+  for (const ref of refs) {
+    const codes = byCategory.get(ref.category) ?? new Set<string>();
+    codes.add(ref.refCode);
+    byCategory.set(ref.category, codes);
+  }
+
+  for (const [category, codes] of byCategory) {
+    if (codes.size === 0) continue;
+    for (const [key, reference] of await referencesOfCategory(exec, category, [...codes])) {
+      result.set(key, reference);
+    }
+  }
+
+  return result;
+}
+
 /** Liste les souhaits d'un joueur, avec le plafond courant. */
 export async function getWishlist(exec: Executor, userId: string): Promise<WishlistView> {
   const config = await readWishlistConfig(exec);
@@ -82,10 +177,20 @@ export async function getWishlist(exec: Executor, userId: string): Promise<Wishl
     .orderBy('ref_code', 'asc')
     .execute();
 
-  const items: WishlistEntry[] = [];
+  const validRows: Array<{ category: WishlistCategory; ref_code: string; created_at: Date }> = [];
   for (const row of rows) {
     if (!isWishlistCategory(row.category)) continue;
-    const reference = await resolveWishlistReference(exec, row.category, row.ref_code);
+    validRows.push({ category: row.category, ref_code: row.ref_code, created_at: row.created_at });
+  }
+
+  const references = await resolveWishlistReferences(
+    exec,
+    validRows.map((row) => ({ category: row.category, refCode: row.ref_code })),
+  );
+
+  const items: WishlistEntry[] = [];
+  for (const row of validRows) {
+    const reference = references.get(cardNomKey(row.category, row.ref_code));
     if (!reference) continue;
     items.push({
       category: row.category,
@@ -361,9 +466,10 @@ export async function notifyWishlistMatchesForListing(
     .where('id', '=', listing.sellerId)
     .executeTakeFirst();
 
+  const inputs: NotificationInput[] = [];
   for (const row of wanted) {
     if (blockedIds.has(row.user_id)) continue;
-    await emitNotification(exec, {
+    inputs.push({
       userId: row.user_id,
       kind: 'WISHLIST_MATCH',
       ref: listing.id,
@@ -380,4 +486,33 @@ export async function notifyWishlistMatchesForListing(
       },
     });
   }
+  await emitNotifications(exec, inputs);
+}
+
+/** Souhaits du joueur pour la route. */
+export async function getWishlistForUser(userId: string): Promise<WishlistView> {
+  return getWishlist(db, userId);
+}
+
+/** Ajout d'un souhait pour la route, dans sa transaction. */
+export async function addWishlistItemForUser(
+  userId: string,
+  rawCategory: string,
+  refCode: string,
+): Promise<{ added: boolean; item: WishlistEntry }> {
+  return db.transaction().execute((trx) => addWishlistItem(trx, userId, rawCategory, refCode));
+}
+
+/** Retrait d'un souhait pour la route. */
+export async function removeWishlistItemForUser(
+  userId: string,
+  rawCategory: string,
+  refCode: string,
+): Promise<{ removed: boolean }> {
+  return removeWishlistItem(db, userId, rawCategory, refCode);
+}
+
+/** Correspondances d'amis pour la route. */
+export async function findWishMatchesForUser(userId: string): Promise<WishlistMatch[]> {
+  return findWishMatches(db, userId);
 }

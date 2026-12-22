@@ -1,9 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { drawMonument, getMonumentsState } from '../services/monuments';
+import { drawMonumentForUser, getMonumentsStateForUser } from '../services/monuments';
 import { secureRng } from '../services/rng';
 
 const monumentSchema = t.Object(
@@ -44,15 +44,6 @@ const drawResultSchema = t.Object(
   { additionalProperties: false },
 );
 
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
-
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
 /** Monuments du Patrimoine : catalogue et ouverture de carnet. */
 export const monumentRoutes = new Elysia({ name: 'routes.monuments', prefix: '/monuments' })
   .use(authPlugin)
@@ -64,11 +55,9 @@ export const monumentRoutes = new Elysia({ name: 'routes.monuments', prefix: '/m
         return unauthorized;
       }
       try {
-        return await getMonumentsState(db, user.id);
+        return await getMonumentsStateForUser(user.id);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -87,11 +76,9 @@ export const monumentRoutes = new Elysia({ name: 'routes.monuments', prefix: '/m
         return unauthorized;
       }
       try {
-        return await drawMonument(db, user.id, secureRng);
+        return await drawMonumentForUser(user.id, secureRng);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {

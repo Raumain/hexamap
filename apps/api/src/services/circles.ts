@@ -22,6 +22,7 @@ import {
   weekStartParis,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
 import { readCirclesConfig } from './config';
@@ -787,3 +788,49 @@ export const CIRCLE_DEFAULT_CONFIG = {
   weeklyTarget: CIRCLE_WEEKLY_TARGET,
   weeklyRewardEcus: CIRCLE_WEEKLY_REWARD_ECUS,
 } as const;
+
+/** Cercle du joueur pour la route. */
+export async function getMyCircleForUser(
+  userId: string,
+  options: { weekStart?: string } = {},
+): Promise<CircleMyView> {
+  return getMyCircle(db, userId, undefined, options);
+}
+
+/** Création de cercle pour la route, dans sa transaction. */
+export async function createCircleForUser(
+  userId: string,
+  input: { name: string; emblem: string },
+): Promise<{ circle: CircleState }> {
+  return db.transaction().execute((trx) => createCircle(trx, userId, input));
+}
+
+/** Adhésion à un cercle pour la route, dans sa transaction. */
+export async function joinCircleForUser(
+  userId: string,
+  inviteCodeInput: string,
+): Promise<{ circle: CircleState }> {
+  return db.transaction().execute((trx) => joinCircle(trx, userId, inviteCodeInput));
+}
+
+/** Départ d'un cercle pour la route, dans sa transaction. */
+export async function leaveCircleForUser(userId: string): Promise<{ left: true }> {
+  return db.transaction().execute((trx) => leaveCircle(trx, userId));
+}
+
+/** Classement des cercles pour la route. */
+export async function getLeaderboardForUser(
+  userId: string,
+  limit: number,
+  offset: number,
+): Promise<CircleLeaderboardView> {
+  return getLeaderboard(db, userId, limit, offset);
+}
+
+/** Réclamation hebdomadaire pour la route, dans sa transaction. */
+export async function claimWeeklyRewardForUser(
+  userId: string,
+  options: { weekStart?: string; tierId?: string } = {},
+): Promise<CircleRewardView> {
+  return db.transaction().execute((trx) => claimWeeklyReward(trx, userId, undefined, options));
+}

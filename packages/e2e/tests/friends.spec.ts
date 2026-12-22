@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
+import type { BrowserContext } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
+import { readAccountFixture, registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // R-003 — « Un ami n'a pas de lien vers sa vitrine ».
 //
@@ -14,9 +15,6 @@ import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
 
 const INCOMING = 'Demandes reçues';
 const ACCEPT = 'Accepter';
-// Une inscription passe par bcrypt côté Better Auth : même borne que le
-// `globalSetup`, qui attend la même promesse sur la même pile.
-const REGISTRATION_TIMEOUT = 30_000;
 
 interface FreshPlayer {
   pseudo: string;
@@ -49,8 +47,8 @@ test('le pseudo d’un ami mène à sa vitrine quand elle est publique, et reste
   });
 
   try {
-    // `browser.newContext()` hérite du `storageState` de la configuration : sans
-    // ce vidage, le contexte jouerait la session du joueur principal.
+    // `browser.newContext()` hérite du `storageState` du worker exposé par le
+    // fixture : sans ce vidage, le contexte jouerait la session du joueur principal.
     await other.clearCookies();
     await registerFreshPlayer(other, player);
 
@@ -125,27 +123,14 @@ function userIdOf(payload: unknown): string | null {
 }
 
 /**
- * Inscription par l'interface, calquée sur `guichet.spec.ts` et `global-setup.ts` :
- * mêmes libellés, même attente du titre de bienvenue. Le contexte garde les cookies
- * de session, et sa page n'est plus nécessaire une fois le compte créé.
+ * Inscription par l'interface via le helper partagé. Le contexte garde les
+ * cookies de session, et sa page n'est plus nécessaire une fois le compte créé.
  */
 async function registerFreshPlayer(context: BrowserContext, player: FreshPlayer): Promise<void> {
-  const page: Page = await context.newPage();
+  const page = await context.newPage();
 
   try {
-    await page.goto('/register', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-    await page.getByLabel('Pseudo').fill(player.pseudo);
-    await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-    await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-    await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
-    await page.getByRole('button', { name: "S'inscrire" }).click();
-
-    await page
-      .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
-      .waitFor({ timeout: REGISTRATION_TIMEOUT });
+    await registerFreshPlayerThroughUi(page, player);
   } finally {
     await page.close();
   }

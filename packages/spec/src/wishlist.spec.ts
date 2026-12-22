@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
+import { DAY_MS } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -13,6 +14,7 @@ const c0: string = `${prefix}-C0`;
 const c1: string = `${prefix}-C1`;
 const c2: string = `${prefix}-C2`;
 const c3: string = `${prefix}-C3`;
+let odonymeId = '';
 
 function extractSessionCookie(response: Response): string {
   return response.headers
@@ -127,6 +129,18 @@ beforeAll(async () => {
       })
       .execute();
   }
+  const odonyme = await db
+    .insertInto('ref_odonymes')
+    .values({
+      nom_normalise: `${prefix}-odonyme`,
+      nom_affichage: 'Rue Souhaits',
+      nb_communes: 1,
+      rarete: 'EPIQUE',
+      score_base: 1200,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  odonymeId = odonyme.id;
 });
 
 afterAll(async () => {
@@ -135,6 +149,9 @@ afterAll(async () => {
     await db.deleteFrom('user').where('id', 'in', createdUserIds).execute();
   }
   await db.deleteFrom('ref_communes').where('code_insee', 'in', communeCodes).execute();
+  if (odonymeId !== '') {
+    await db.deleteFrom('ref_odonymes').where('id', '=', odonymeId).execute();
+  }
   await db.deleteFrom('ref_departements').where('code', '=', `${prefix}-D`).execute();
   await db.deleteFrom('ref_regions').where('code', '=', `${prefix}-R`).execute();
   await db.destroy();
@@ -425,7 +442,7 @@ describe('P0.4 — souhaits, alertes marché et matching troc', () => {
 
     const wisherOfferedCard = await insertCard(wisher.userId, `${prefix}-C4`);
     const wisherRequestedCard = await insertCard(wisher.userId, `${prefix}-C5`);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + DAY_MS);
 
     // Carte demandée par le wisher à friendA : la copie c3 est engagée.
     await db
@@ -490,6 +507,91 @@ describe('P0.4 — souhaits, alertes marché et matching troc', () => {
 
     expect(byKey.has(`${c3}:${friendB.userId}`)).toBe(false);
     expect(body.items.some((item) => item.friendId === outsider.userId)).toBe(false);
+  });
+
+  it('résout les références de plusieurs catégories par lots et ignore les orphelines', async () => {
+    const player = await signUp('grouped');
+    const base = Date.UTC(2026, 0, 1);
+    const stamp = (offset: number): Date => new Date(base + offset * 1000);
+
+    await db
+      .insertInto('wanted_cards')
+      .values([
+        {
+          user_id: player.userId,
+          category: 'REGION',
+          ref_code: `${prefix}-R`,
+          created_at: stamp(0),
+        },
+        {
+          user_id: player.userId,
+          category: 'COMMUNE',
+          ref_code: c0,
+          created_at: stamp(1),
+        },
+        {
+          user_id: player.userId,
+          category: 'RUE',
+          ref_code: odonymeId,
+          created_at: stamp(2),
+        },
+        {
+          user_id: player.userId,
+          category: 'REGION',
+          ref_code: `${prefix}-orphan`,
+          created_at: stamp(3),
+        },
+        {
+          user_id: player.userId,
+          category: 'RUE',
+          ref_code: '999999999999999999',
+          created_at: stamp(4),
+        },
+        {
+          user_id: player.userId,
+          category: 'RUE',
+          ref_code: `${prefix}-rue-non-numerique`,
+          created_at: stamp(5),
+        },
+      ])
+      .execute();
+
+    const res = await authFetch('/api/v1/wishlist', {}, player.cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: Array<{
+        category: string;
+        refCode: string;
+        nom: string;
+        rarity: string | null;
+        createdAt: string;
+      }>;
+      limit: number;
+    };
+    expect(body.limit).toBe(20);
+    expect(body.items).toEqual([
+      {
+        category: 'RUE',
+        refCode: odonymeId,
+        nom: 'Rue Souhaits',
+        rarity: 'EPIQUE',
+        createdAt: stamp(2).toISOString(),
+      },
+      {
+        category: 'COMMUNE',
+        refCode: c0,
+        nom: 'Commune Souhaits 0',
+        rarity: 'RARE',
+        createdAt: stamp(1).toISOString(),
+      },
+      {
+        category: 'REGION',
+        refCode: `${prefix}-R`,
+        nom: 'Région Souhaits',
+        rarity: null,
+        createdAt: stamp(0).toISOString(),
+      },
+    ]);
   });
 
   it('exige une session', async () => {

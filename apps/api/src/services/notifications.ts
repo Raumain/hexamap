@@ -7,7 +7,7 @@ import {
   notificationDedupeKey,
 } from '@hexamap/shared';
 import { type Kysely, sql, type Transaction } from 'kysely';
-import { isGuestAccount } from '../lib/guest-account';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 
 export type NotificationExecutor = Kysely<Database> | Transaction<Database>;
@@ -18,6 +18,13 @@ export interface NotificationRow {
   payload: unknown;
   createdAt: Date;
   readAt: Date | null;
+}
+
+export interface NotificationInput {
+  userId: string;
+  kind: string;
+  ref: string;
+  payload: Record<string, unknown>;
 }
 
 /**
@@ -31,30 +38,72 @@ export function assertNotificationKind(value: unknown): asserts value is Notific
   }
 }
 
-/**
- * Écrit une notification dans la transaction de l'opération métier qui la
- * provoque — jamais une connexion neuve. Une erreur remonte et annule l'affaire.
- * L'idempotence est portée par l'index unique `(user_id, dedupe_key)`, jamais par
- * un `SELECT` préalable : deux émissions simultanées n'écrivent qu'une ligne.
- */
-export async function emitNotification(
-  exec: NotificationExecutor,
-  input: { userId: string; kind: string; ref: string; payload: Record<string, unknown> },
-): Promise<void> {
-  assertNotificationKind(input.kind);
-  // Un invité n'a ni Guichet ni notification : rien ne doit s'accumuler pour lui.
-  if (await isGuestAccount(exec, input.userId)) return;
+function validatedNotificationKind(value: unknown): NotificationKind {
+  assertNotificationKind(value);
+  return value;
+}
 
-  await exec
-    .insertInto('notifications')
-    .values({
+/**
+ * Écrit un lot de notifications dans la transaction de l'opération métier qui
+ * les provoque — jamais une connexion neuve. Une erreur remonte et annule
+ * l'affaire.
+ *
+ * Tous les `kind` sont validés **avant** toute requête : un type inconnu rejette
+ * le lot entier sans écrire une seule ligne. Le batching se limite à une requête
+ * pour repérer les invités (un invité n'a ni Guichet ni notification) puis à un
+ * unique `INSERT` multi-lignes ; l'idempotence reste portée par l'index unique
+ * `(user_id, dedupe_key)` et `ON CONFLICT DO NOTHING`, jamais par un `SELECT`
+ * préalable : deux émissions simultanées n'écrivent qu'une ligne.
+ */
+export async function emitNotifications(
+  exec: NotificationExecutor,
+  inputs: readonly NotificationInput[],
+): Promise<void> {
+  if (inputs.length === 0) return;
+
+  const validated = inputs.map((input) => ({
+    userId: input.userId,
+    kind: validatedNotificationKind(input.kind),
+    ref: input.ref,
+    payload: input.payload,
+  }));
+
+  const userIds = [...new Set(validated.map((input) => input.userId))];
+  const guests = await exec
+    .selectFrom('user')
+    .select('id')
+    .where('id', 'in', userIds)
+    .where('isAnonymous', '=', true)
+    .execute();
+  const guestIds = new Set(guests.map((row) => row.id));
+
+  const rows = validated
+    .filter((input) => !guestIds.has(input.userId))
+    .map((input) => ({
       user_id: input.userId,
       kind: input.kind,
       dedupe_key: notificationDedupeKey(input.kind, input.ref),
       payload: input.payload,
-    })
+    }));
+  if (rows.length === 0) return;
+
+  await exec
+    .insertInto('notifications')
+    .values(rows)
     .onConflict((oc) => oc.columns(['user_id', 'dedupe_key']).doNothing())
     .execute();
+}
+
+/**
+ * Écrit une notification dans la transaction de l'opération métier qui la
+ * provoque. Délègue au lot d'une seule ligne pour garder un seul chemin
+ * d'écriture.
+ */
+export async function emitNotification(
+  exec: NotificationExecutor,
+  input: NotificationInput,
+): Promise<void> {
+  await emitNotifications(exec, [input]);
 }
 
 /**
@@ -62,11 +111,8 @@ export async function emitNotification(
  * rétention est écrit en SQL : l'horloge qui fait foi est celle de PostgreSQL,
  * jamais celle du process API.
  */
-export async function purgeExpiredNotifications(
-  exec: NotificationExecutor,
-  userId: string,
-): Promise<number> {
-  const result = await exec
+export async function purgeExpiredNotifications(userId: string): Promise<number> {
+  const result = await db
     .deleteFrom('notifications')
     .where('user_id', '=', userId)
     .where(sql<boolean>`created_at < now() - interval '90 days'`)
@@ -133,11 +179,10 @@ function decodeCursor(cursor: string): { timestamp: string; id: string } {
  * ligne déjà lue, sinon le curseur d'une liste filtrée pointerait dans une autre.
  */
 export async function listNotifications(
-  exec: NotificationExecutor,
   userId: string,
   options: { limit: number; cursor: string | null; family?: string | null; unread?: boolean },
 ): Promise<{ items: NotificationRow[]; nextCursor: string | null }> {
-  let query = exec
+  let query = db
     .selectFrom('notifications')
     .select([
       'id',
@@ -201,10 +246,10 @@ export async function listNotifications(
  * n'écrit jamais, il ignore simplement ce que la purge supprimerait, pour que
  * la cloche et la salle ne divergent jamais.
  */
-export async function countUnread(exec: NotificationExecutor, userId: string): Promise<number> {
-  const row = await exec
+export async function countUnread(userId: string): Promise<number> {
+  const row = await db
     .selectFrom('notifications')
-    .select(exec.fn.countAll<string>().as('total'))
+    .select(db.fn.countAll<string>().as('total'))
     .where('user_id', '=', userId)
     .where('read_at', 'is', null)
     .where(sql<boolean>`created_at >= now() - interval '90 days'`)
@@ -219,11 +264,10 @@ export async function countUnread(exec: NotificationExecutor, userId: string): P
  * compte, indistinctement (404).
  */
 export async function markNotificationRead(
-  exec: NotificationExecutor,
   userId: string,
   id: string,
 ): Promise<NotificationRow | null> {
-  const row = await exec
+  const row = await db
     .updateTable('notifications')
     .set({ read_at: sql<Date>`coalesce(read_at, now())` })
     .where('id', '=', id)
@@ -242,11 +286,8 @@ export async function markNotificationRead(
   };
 }
 
-export async function markAllNotificationsRead(
-  exec: NotificationExecutor,
-  userId: string,
-): Promise<number> {
-  const result = await exec
+export async function markAllNotificationsRead(userId: string): Promise<number> {
+  const result = await db
     .updateTable('notifications')
     .set({ read_at: sql<Date>`now()` })
     .where('user_id', '=', userId)

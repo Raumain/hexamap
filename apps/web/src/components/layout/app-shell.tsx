@@ -61,7 +61,7 @@ function MobileHeader() {
               aria-label={RULES_NAV.label}
               title={RULES_NAV.label}
               aria-current={isRulesPath(pathname) ? 'page' : undefined}
-              className={`press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
+              className={`press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sheet hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none ${
                 isRulesPath(pathname) ? 'text-brass' : 'text-vellum/70'
               }`}
             >
@@ -85,7 +85,7 @@ function MobileHeader() {
                 onClick={() => setFeedbackOpen(true)}
                 aria-label={FEEDBACK_UI.trigger}
                 title={FEEDBACK_UI.triggerHint}
-                className="press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[2px] text-vellum/55 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+                className="press active:bg-cabinet-sunk inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sheet text-vellum/55 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
               >
                 <svg
                   aria-hidden="true"

@@ -1,4 +1,5 @@
 import {
+  DAY_MS,
   isNotificationKind,
   NOTIFICATION_FAMILIES,
   type NotificationFamily,
@@ -33,18 +34,16 @@ import {
 import { useSessionState } from '../lib/session';
 
 const PRIMARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-sheet border border-brass-deep bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const SECONDARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-sheet border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const CHIP =
-  'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-[2px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60';
+  'inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-sheet border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60';
 
 const CHIP_ON = 'border-brass-deep bg-brass text-cabinet';
 const CHIP_OFF = 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Notice {
   tone: 'success' | 'error';
@@ -285,7 +284,7 @@ function NotificationsArea({
 function EmptyState({ filter }: { filter: GuichetFilter }) {
   if (filter !== 'all') {
     return (
-      <section className="rounded-[2px] border border-veil bg-cabinet-raised/60 p-4">
+      <section className="rounded-sheet border border-veil bg-cabinet-raised/60 p-4">
         <p className="text-sm leading-relaxed text-vellum/60">{emptyFilterLabel(filter)}</p>
       </section>
     );
@@ -385,7 +384,7 @@ function NotificationRow({
   return (
     <li
       data-unread={unread ? 'true' : 'false'}
-      className={`flex flex-col gap-3 rounded-[2px] border-y border-r border-l-2 bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between ${
+      className={`flex flex-col gap-3 rounded-sheet border-y border-r border-l-2 bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between ${
         unread ? 'border-veil border-l-brass' : 'border-veil border-l-veil'
       }`}
     >

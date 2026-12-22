@@ -4,7 +4,7 @@ import type { Transaction } from 'kysely';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import {
   type CardAssets,
   cardNomKey,
@@ -13,10 +13,10 @@ import {
   resolveCardNoms,
 } from './draw';
 import { pairCondition } from './friends';
-import { emitNotification } from './notifications';
+import { emitNotification, emitNotifications, type NotificationInput } from './notifications';
 import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, secretTitle } from './secrets';
-import { detachCardsFromTableaux, loadUsedInTableaux } from './tableaux';
+import { detachCardsFromTableaux, loadUsedInTableaux } from './tableau-score';
 
 /** Carte telle qu'une offre la rend : assez pour dessiner une planche, rien de plus. */
 export interface TradeCardView {
@@ -219,10 +219,10 @@ export async function loadOffer(exec: Executor, offerId: string): Promise<TradeO
 export type FriendTradeCard = TradeCardView;
 
 /**
- * Plafond de sécurité propre à la collection exposée d'un ami dans le troc
- * (`GET /cards` n'est plus plafonné). La route rend toujours le **vrai** total
- * de cartes libres, donc l'interface peut dire honnêtement qu'elle n'affiche
- * que les 5 000 premières.
+ * Plafond de sécurité propre à la collection exposée d'un ami dans le troc,
+ * indépendant de celui de `GET /cards` (1 000). La route rend toujours le
+ * **vrai** total de cartes libres, donc l'interface peut dire honnêtement
+ * qu'elle n'affiche que les 5 000 premières.
  */
 export const FRIEND_TRADE_CARD_CAP = 5000;
 
@@ -243,8 +243,9 @@ export interface FriendTradeCardsPage {
  * **Aucun plafond de cinquante cartes.** La sélection propose toute la
  * collection libre, et l'exclusion `PENDING` est un anti-join SQL : elle
  * s'applique à l'ensemble des candidates, jamais à une page déjà tronquée. Le
- * seul plafond restant est `FRIEND_TRADE_CARD_CAP` (5 000, propre au troc),
- * appliqué après le filtre, et `total` porte le compte vrai d'avant ce plafond.
+ * seul plafond de cette route reste `FRIEND_TRADE_CARD_CAP` (5 000, propre au
+ * troc), appliqué après le filtre, et `total` porte le compte vrai d'avant ce
+ * plafond.
  *
  * L'expiration paresseuse n'est pas rejouée ici : la liste lit `PENDING` comme
  * les index partiels qui portent l'exclusivité, et le balayage appartient aux
@@ -385,9 +386,10 @@ export async function expireOffersForUser(
     .returning(['id', 'proposer_id', 'receiver_id'])
     .execute();
 
+  const inputs: NotificationInput[] = [];
   for (const offer of expired) {
     for (const target of [offer.proposer_id, offer.receiver_id]) {
-      await emitNotification(exec, {
+      inputs.push({
         userId: target,
         kind: 'TRADE_EXPIRED',
         ref: offer.id,
@@ -395,6 +397,7 @@ export async function expireOffersForUser(
       });
     }
   }
+  await emitNotifications(exec, inputs);
 
   return expired.length;
 }
@@ -732,4 +735,29 @@ export async function cancelTrade(userId: string, offerId: string): Promise<Trad
   const offer = await loadOffer(db, offerId);
   if (!offer) throw new HttpError(404, 'TRADE_OFFER_NOT_FOUND', "Offre d'échange introuvable.");
   return offer;
+}
+
+/** Expiration paresseuse des offres d'un joueur, sur l'instance de base racine. */
+export async function expireTradeOffersForUser(
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  return expireOffersForUser(db, userId, now);
+}
+
+/** Boîte d'offres du joueur courant, lue sur l'instance de base racine. */
+export async function loadUserTradeOffers(
+  userId: string,
+  box: TradeBox,
+  limit = 50,
+): Promise<TradeOfferView[]> {
+  return loadOffers(db, userId, box, limit);
+}
+
+/** Collection troquable d'un ami, lue par le joueur courant sur la base racine. */
+export async function loadFriendTradeCardsForViewer(
+  viewerId: string,
+  friendId: string,
+): Promise<FriendTradeCardsPage> {
+  return loadFriendTradeCards(db, viewerId, friendId);
 }

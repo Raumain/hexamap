@@ -73,7 +73,7 @@ export function CardChoiceList({ cards, value, onChange, empty, className }: Car
                   aria-pressed={selected}
                   aria-label={pickableCardLabel(card)}
                   onClick={() => onChange(card)}
-                  className={`flex w-full items-center gap-3 rounded-[2px] border p-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
+                  className={`flex w-full items-center gap-3 rounded-sheet border p-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass ${
                     selected
                       ? 'border-brass bg-brass/10'
                       : 'border-veil bg-cabinet-sunk/40 hover:border-brass/40'

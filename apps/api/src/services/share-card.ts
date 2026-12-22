@@ -1,5 +1,6 @@
 import type { CardCategory, Rarity } from '@hexamap/db';
 import { RARITY_LABELS } from '@hexamap/shared';
+import { db } from '../db';
 import { resolveCardDetail } from './card-detail';
 import { cardNomKey, type Executor, resolveCardAssets, resolveCardNoms } from './draw';
 
@@ -121,7 +122,7 @@ function resolveParents(
  * invalide ou la carte absente. Ne sélectionne ni courriel ni solde ; une
  * erreur de lecture remonte à l'appelant.
  */
-export async function loadSharedCard(exec: Executor, id: string): Promise<SharedCardView | null> {
+async function loadSharedCardWith(exec: Executor, id: string): Promise<SharedCardView | null> {
   if (!validateShareCardId(id)) return null;
 
   const row = await exec
@@ -184,4 +185,18 @@ export async function loadSharedCard(exec: Executor, id: string): Promise<Shared
       imageCredit: detail.imageCredit ?? null,
     },
   };
+}
+
+/** Surcharge route : base racine résolue par le service, sans `db` importé par la route. */
+export function loadSharedCard(id: string): Promise<SharedCardView | null>;
+export function loadSharedCard(exec: Executor, id: string): Promise<SharedCardView | null>;
+export async function loadSharedCard(
+  execOrId: Executor | string,
+  id?: string,
+): Promise<SharedCardView | null> {
+  if (typeof execOrId === 'string') {
+    return loadSharedCardWith(db, execOrId);
+  }
+  if (id === undefined) return null;
+  return loadSharedCardWith(execOrId, id);
 }

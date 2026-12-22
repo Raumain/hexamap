@@ -1,20 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { listUnlockedSecrets, loadActiveTitle } from '../services/secrets';
-
-/** Un secret acquis, tel qu'il sort sur le réseau ; partagé avec les tableaux. */
-export const unlockedSecretSchema = t.Object(
-  {
-    key: t.String(),
-    label: t.String(),
-    description: t.String(),
-    payout: t.Number(),
-    title: t.Optional(t.String()),
-  },
-  { additionalProperties: false },
-);
+import { listUnlockedSecretsForUser, loadActiveTitleForUser } from '../services/secrets';
+import { unlockedSecretSchema } from './schemas';
 
 const secretsViewSchema = t.Object(
   {
@@ -25,8 +14,6 @@ const secretsViewSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 /**
  * Les succès secrets du joueur courant. Aucun secret verrouillé n'est rendu :
@@ -44,8 +31,8 @@ export const secretRoutes = new Elysia({ name: 'routes.secrets', prefix: '/secre
       }
 
       const [secrets, activeTitle] = await Promise.all([
-        listUnlockedSecrets(db, user.id),
-        loadActiveTitle(db, user.id),
+        listUnlockedSecretsForUser(user.id),
+        loadActiveTitleForUser(user.id),
       ]);
       return { secrets, activeTitle };
     },

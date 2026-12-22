@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { qualifyReferral } from '@hexamap/api/services/referral';
 import { createDb, runMigrations } from '@hexamap/db';
-import { isReferralCode } from '@hexamap/shared';
+import { DAY_MS, isReferralCode } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -267,7 +267,7 @@ describe('le parrainage', () => {
     const old = await signUp('old');
     await db
       .updateTable('user')
-      .set({ createdAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) })
+      .set({ createdAt: new Date(Date.now() - 8 * DAY_MS) })
       .where('id', '=', old.userId)
       .execute();
     const oldClaim = await authFetch(

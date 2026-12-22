@@ -4,13 +4,13 @@ import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { createApp } from '@hexamap/api/app';
 import { env } from '@hexamap/api/env';
 import {
-  injectSeoBody,
   invalidatePlayerSeoCache,
   resetSeoBodyCache,
   resolvePlayerSeoPage,
   resolveSeoBody,
   setGeoSeoSource,
-} from '@hexamap/api/lib/seo-body';
+} from '@hexamap/api/lib/seo-body-loader';
+import { injectSeoBody } from '@hexamap/api/lib/seo-html';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CARD_RARITIES,

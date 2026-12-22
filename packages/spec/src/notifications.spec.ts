@@ -1,8 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
-import { assertNotificationKind, emitNotification } from '@hexamap/api/services/notifications';
+import {
+  assertNotificationKind,
+  emitNotification,
+  emitNotifications,
+} from '@hexamap/api/services/notifications';
 import { createDb, type NotificationTable, runMigrations, sql } from '@hexamap/db';
 import {
+  DAY_MS,
   isNotificationFamily,
   isNotificationKind,
   NOTIFICATION_FAMILIES,
@@ -83,6 +88,22 @@ async function signUp(label: string): Promise<{ cookie: string; userId: string; 
   const cookie = extractSessionCookie(res);
   createdUserIds.push(body.user.id);
   return { cookie, userId: body.user.id, pseudo };
+}
+
+async function signInGuest(): Promise<{ userId: string }> {
+  const res = await app.handle(
+    new Request(`${baseUrl}/api/auth/sign-in/anonymous`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: '{}',
+    }),
+  );
+  expect(res.status, 'La connexion invité doit réussir.').toBeGreaterThanOrEqual(200);
+  expect(res.status).toBeLessThan(300);
+  const body = (await res.json()) as { user: { id: string; isAnonymous?: boolean } };
+  expect(body.user.isAnonymous).toBe(true);
+  createdUserIds.push(body.user.id);
+  return { userId: body.user.id };
 }
 
 async function authFetch(path: string, init: RequestInit = {}, cookie?: string): Promise<Response> {
@@ -438,7 +459,7 @@ describe('Phase 39 — Le Guichet (base §4.10)', () => {
 
   it('7 — la purge à 90 jours ne supprime que la ligne échue, à la lecture', async () => {
     const u = await signUp('purge');
-    const day = 24 * 60 * 60 * 1000;
+    const day = DAY_MS;
     const expiredId = await devInsert({
       userId: u.userId,
       kind: 'ACHIEVEMENT',
@@ -694,5 +715,56 @@ describe('Phase 39 — Le Guichet (base §4.10)', () => {
       'La seconde page filtrée ne doit rendre que MARKET.',
     ).toEqual(['MARKET_BOUGHT']);
     expect(second.nextCursor).toBeNull();
+  });
+
+  it('14 — emitNotifications écrit un lot en un appel, rejouable, sans invité ni lot invalide', async () => {
+    const a = await signUp('lot-a');
+    const b = await signUp('lot-b');
+    const guest = await signInGuest();
+
+    const batch = [
+      {
+        userId: a.userId,
+        kind: 'WISHLIST_MATCH',
+        ref: 'listing-1',
+        payload: { listingId: 'listing-1' },
+      },
+      {
+        userId: b.userId,
+        kind: 'WISHLIST_MATCH',
+        ref: 'listing-1',
+        payload: { listingId: 'listing-1' },
+      },
+      {
+        userId: guest.userId,
+        kind: 'WISHLIST_MATCH',
+        ref: 'listing-1',
+        payload: { listingId: 'listing-1' },
+      },
+    ];
+
+    await emitNotifications(db, batch);
+    expect(await rowsFor(a.userId), 'Un lot écrit une ligne par destinataire.').toHaveLength(1);
+    expect(await rowsFor(b.userId)).toHaveLength(1);
+    expect(await rowsFor(guest.userId), 'Un invité ne reçoit aucune notification.').toHaveLength(0);
+
+    // Rejeu identique : `ON CONFLICT DO NOTHING` ne laisse aucune ligne en plus.
+    await emitNotifications(db, batch);
+    expect(await rowsFor(a.userId)).toHaveLength(1);
+    expect(await rowsFor(b.userId)).toHaveLength(1);
+    expect(await rowsFor(guest.userId)).toHaveLength(0);
+
+    // Un kind invalide dans le lot rejette tout, avant toute écriture.
+    await expect(
+      emitNotifications(db, [
+        { userId: a.userId, kind: 'ACHIEVEMENT', ref: 'valide', payload: {} },
+        { userId: b.userId, kind: 'NOPE', ref: 'invalide', payload: {} },
+      ]),
+    ).rejects.toThrow();
+    expect(
+      await rowsFor(a.userId),
+      'Aucune ligne du lot invalide ne doit être écrite.',
+    ).toHaveLength(1);
+    expect(await rowsFor(b.userId)).toHaveLength(1);
   });
 });

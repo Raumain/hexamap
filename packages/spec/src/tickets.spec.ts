@@ -9,7 +9,12 @@ import {
   TicketDrawBatch,
 } from '@hexamap/api/services/draw';
 import { createRng, RNG_VERSION } from '@hexamap/api/services/rng';
-import { generateTicket, insertUserCard, type TicketCell } from '@hexamap/api/services/ticket';
+import {
+  generateTicket,
+  insertUserCard,
+  revealAdjacentBelvedere,
+  type TicketCell,
+} from '@hexamap/api/services/ticket';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   CATEGORY,
@@ -19,7 +24,6 @@ import {
   RARITY,
   type Rarity,
 } from '@hexamap/shared';
-import { revealAdjacentBelvedere } from '../../../apps/api/src/routes/tickets';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 const db = createDb(databaseUrl);
@@ -1188,17 +1192,19 @@ describe('Phase 5 — tickets, collection, référentiels', () => {
     expect(commune.total).toBeLessThanOrEqual(body.total);
   });
 
-  it('Archi §4.2 — GET /api/v1/cards accepte un limit supérieur à 5 000', async () => {
+  it('Archi §4.2 — GET /api/v1/cards plafonne limit à 1 000', async () => {
     const { cookie } = await signUp();
     await createTicket(cookie);
 
-    const unlimited = await authFetch('/api/v1/cards?limit=100000', {}, cookie);
-    expect(unlimited.status).toBe(200);
-    const body = (await unlimited.json()) as { items: CardItem[]; total: number };
+    const atCap = await authFetch('/api/v1/cards?limit=1000', {}, cookie);
+    expect(atCap.status).toBe(200);
+    const body = (await atCap.json()) as { items: CardItem[]; total: number };
     expect(body.items.length).toBe(body.total);
 
-    const overCap = await authFetch('/api/v1/cards?limit=5001', {}, cookie);
-    expect(overCap.status).toBe(200);
+    for (const limit of [1001, 5001, 100000]) {
+      const overCap = await authFetch(`/api/v1/cards?limit=${limit}`, {}, cookie);
+      expect(overCap.status).toBe(422);
+    }
 
     const invalid = await authFetch('/api/v1/cards?limit=0', {}, cookie);
     expect(invalid.status).toBe(422);

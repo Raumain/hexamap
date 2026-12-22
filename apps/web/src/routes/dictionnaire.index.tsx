@@ -150,7 +150,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
                   search: { category, q: search.q, offset: 0 },
                 })
               }
-              className={`inline-flex min-h-11 items-center justify-center rounded-[2px] border px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
+              className={`inline-flex min-h-11 items-center justify-center rounded-sheet border px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] transition-colors ${
                 active
                   ? 'border-brass bg-brass/10 text-brass'
                   : 'border-veil text-vellum/65 hover:border-brass/50 hover:text-vellum'
@@ -176,7 +176,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
           placeholder={DICTIONNAIRE.searchPlaceholder[search.category]}
           aria-label={DICTIONNAIRE.searchAriaLabel}
           onChange={(event) => setPending(event.target.value)}
-          className="mt-2 w-full rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none"
+          className="mt-2 w-full rounded-sheet border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
         />
       </div>
 
@@ -254,7 +254,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
                     },
                   })
                 }
-                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-sheet border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.previous}
               </button>
@@ -271,7 +271,7 @@ function DictionnaireBody({ search }: { search: DictionnaireSearch }) {
                     },
                   })
                 }
-                className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center rounded-sheet border border-veil px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 disabled:opacity-40"
               >
                 {DICTIONNAIRE.pagination.next}
               </button>

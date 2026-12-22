@@ -1,5 +1,6 @@
 import { type ChargeBalance, type ChargeRules, regenerateCharges } from '@hexamap/shared';
 import { Kysely } from 'kysely';
+import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import { readScratchConfig, type ScratchConfig } from './config';
 import type { Executor } from './draw';
@@ -255,4 +256,12 @@ export async function creditBonusCharges(
     .set((eb) => ({ bonus_charges: eb('bonus_charges', '+', n) }))
     .where('user_id', '=', userId)
     .execute();
+}
+
+/** Lecture du carnet pour les routes, sur la base racine. */
+export async function readUserCharges(
+  userId: string,
+  now: Date = new Date(),
+): Promise<ChargeSnapshot> {
+  return readCharges(db, userId, now);
 }

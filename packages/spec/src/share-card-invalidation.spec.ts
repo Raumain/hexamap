@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
-import { invalidatePlayerSeoCache, resolveSeoBody } from '@hexamap/api/lib/seo-body';
+import { invalidatePlayerSeoCache, resolveSeoBody } from '@hexamap/api/lib/seo-body-loader';
 import { createDb, runMigrations } from '@hexamap/db';
 
 const db = createDb(process.env.DATABASE_URL ?? '');

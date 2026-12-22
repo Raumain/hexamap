@@ -1,22 +1,24 @@
 import { readFileSync } from 'node:fs';
-import { type APIRequestContext, type APIResponse, expect, request, test } from '@playwright/test';
+import { type APIRequestContext, type APIResponse, request } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 import {
   readSecondAccountFixture,
   type SecondAccountFixture,
   secondStorageStatePath,
 } from '../fixtures/second-account';
-import { storageStatePath } from './fixtures/auth';
+import { expect, test } from '../fixtures/test';
+import { storageStatePath } from '../fixtures/worker-pool';
 
 /**
  * Les comptes — deux joueurs réels.
  *
  * Le compte jetable naît pendant le cas, par la vraie route d'inscription, et
- * l'autre joueur est celui du banc (`fixtures/second-account.ts`) : il porte une
- * session réelle et une carte, et c'est exactement le témoin qu'il faut pour
- * prouver qu'une suppression n'emporte qu'un compte. Inscrire un second compte
- * jetable est impossible ici : Better Auth plafonne `/sign-up/email` à trois
- * requêtes par fenêtre et par IP, et `global-setup.ts` en consomme déjà deux.
+ * l'autre joueur est le second compte du worker (`fixtures/second-account.ts`) :
+ * il porte une session réelle et une carte, et c'est exactement le témoin qu'il
+ * faut pour prouver qu'une suppression n'emporte qu'un compte. L'inscription
+ * passe par une boucle protégée contre la limitation de Better Auth (trois
+ * requêtes par fenêtre et par IP), car `global-setup.ts` consomme déjà plusieurs
+ * inscriptions pour les workers.
  *
  * `storageState` ne peut pas servir : l'identité du compte jetable n'existe
  * qu'à l'exécution. Les sessions voyagent donc dans l'en-tête `cookie` d'un
@@ -101,9 +103,9 @@ async function readSessionIdentity(
 }
 
 /**
- * Inscription, puis connexion en repli : un rejeu immédiat tombe dans la fenêtre
- * de limitation de `/sign-up/email`, et le compte de la première tentative
- * existe déjà. La connexion retrouve alors la même session.
+ * Inscription protégée contre la limitation de débit, puis connexion en repli :
+ * un rejeu immédiat tombe dans la fenêtre de `/sign-up/email`, et le compte de
+ * la première tentative existe déjà. La connexion retrouve alors la même session.
  */
 async function createAccount(
   context: APIRequestContext,
@@ -111,15 +113,7 @@ async function createAccount(
 ): Promise<TestAccount> {
   const headers = { origin: BASE_URL };
 
-  const signUp = await context.post('/api/auth/sign-up/email', {
-    headers,
-    data: {
-      email: account.email,
-      password: account.password,
-      name: account.pseudo,
-      pseudo: account.pseudo,
-    },
-  });
+  const signUp = await signUpWithRetry(context, account);
 
   const authenticated = signUp.ok()
     ? signUp
@@ -145,15 +139,58 @@ async function createAccount(
   return { ...account, userId: session.id, cookieHeader };
 }
 
+const SIGN_UP_MAX_ATTEMPTS = 3;
+
+/** Inscription réessayée sur 429 en respectant le `X-Retry-After` du serveur. */
+async function signUpWithRetry(
+  context: APIRequestContext,
+  account: TestIdentity,
+): Promise<APIResponse> {
+  const headers = { origin: BASE_URL };
+  let last: APIResponse | null = null;
+
+  for (let attempt = 0; attempt < SIGN_UP_MAX_ATTEMPTS; attempt += 1) {
+    const response = await context.post('/api/auth/sign-up/email', {
+      headers,
+      data: {
+        email: account.email,
+        password: account.password,
+        name: account.pseudo,
+        pseudo: account.pseudo,
+      },
+    });
+    last = response;
+
+    if (response.status() !== 429) return response;
+
+    const retryAfter = Number(response.headers()['x-retry-after']);
+    const delaySeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 10;
+    await sleep(delaySeconds * 1000 + 250);
+  }
+
+  if (last === null) {
+    throw new Error('Inscription du compte jetable E2E : aucune réponse reçue.');
+  }
+
+  return last;
+}
+
+function sleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
 /** Session du second joueur, telle que la fixture du banc l'a déposée sur disque. */
 function witnessCookieHeader(): string {
-  const raw = readFileSync(secondStorageStatePath, 'utf8');
+  const statePath = secondStorageStatePath();
+  const raw = readFileSync(statePath, 'utf8');
   const state: unknown = JSON.parse(raw);
   const cookies: unknown =
     typeof state === 'object' && state !== null ? Reflect.get(state, 'cookies') : null;
 
   if (!Array.isArray(cookies)) {
-    throw new Error(`État de session du second compte illisible (${secondStorageStatePath}).`);
+    throw new Error(`État de session du second compte illisible (${statePath}).`);
   }
 
   const pairs = cookies
@@ -398,10 +435,10 @@ test.describe('Les comptes', () => {
  * La salle du registre, regardée avec une session réelle.
  *
  * Le cas précédent prouve la fermeture ; celui-ci prouve l’ouverture. Il se sert
- * de la session du compte principal — celle que `global-setup.ts` a déposée dans
- * `storageState` et que tous les autres fichiers du banc consomment déjà —, donc
- * il n’inscrit personne : `/sign-up/email` est plafonné à trois requêtes par
- * fenêtre et par IP, et le banc en consomme déjà deux au démarrage.
+ * de la session du compte principal du worker — celle que `global-setup.ts` a
+ * déposée dans son `storageState` et que les autres fichiers du banc consomment
+ * déjà —, donc il n’inscrit personne : `/sign-up/email` est plafonné à trois
+ * requêtes par fenêtre et par IP, et le démarrage en consomme déjà plusieurs.
  *
  * `storageState` est reposé ici explicitement : le `test.use` anonyme en tête de
  * fichier vaut pour tout le fichier, et cette salle exige l’inverse.
@@ -411,7 +448,7 @@ test.describe('Les comptes', () => {
  * une section ne se monte pas, l’assertion échoue au lieu de laisser filer.
  */
 test.describe('Le registre, session ouverte', () => {
-  test.use({ storageState: storageStatePath });
+  test.use({ storageState: storageStatePath() });
 
   /**
    * Un seul bruit du banc est écarté, et il est nommé : le projet `chromium`

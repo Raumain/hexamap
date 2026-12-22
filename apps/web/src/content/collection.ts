@@ -6,6 +6,7 @@ export const COLLECTION = {
   subtitle: 'Triez et filtrez vos cartes.',
   loadingSession: SESSION.loading,
   loading: 'Chargement de votre collection…',
+  loadingMore: 'Chargement de la suite…',
   errorTitle: 'Impossible de charger votre collection.',
   retry: 'Réessayer',
   emptyTitle: 'Votre collection est vide.',

@@ -19,7 +19,7 @@ import { FormError } from '../form-error';
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 const SELECT_CLASS =
-  'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 font-mono text-base text-vellum focus:border-brass focus:outline-none';
+  'min-h-11 rounded-sheet border border-veil bg-cabinet-sunk px-3 font-mono text-base text-vellum focus:border-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60';
 
 const HINT_CLASS = 'font-mono text-[11px] text-vellum/60';
 
@@ -29,6 +29,7 @@ type PushState =
   | 'detecting'
   | 'unsupported'
   | 'ios-requires-install'
+  | 'error'
   | 'loading'
   | 'disabled'
   | 'denied'
@@ -42,20 +43,50 @@ interface Notice {
 function etatDeLaSonne(
   environment: PushEnvironmentState | null,
   config: { enabled: boolean } | undefined,
+  configFailed: boolean,
 ): PushState {
   if (environment === null) return 'detecting';
   if (environment.support === 'unsupported') return 'unsupported';
   if (environment.support === 'ios-requires-install') return 'ios-requires-install';
+  if (configFailed) return 'error';
   if (config === undefined) return 'loading';
   if (!config.enabled) return 'disabled';
   if (environment.permission === 'denied') return 'denied';
   return 'available';
 }
 
-function AvisDEtat({ state }: { state: PushState }) {
+/** Le message d'échec d'une requête, puis sa relance. */
+function ErreurDeChargement({
+  message,
+  marker,
+  onRetry,
+}: {
+  message: string;
+  marker?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div data-push-message={marker} className="space-y-3">
+      <FormError message={message} />
+      <Button variant="secondary" onClick={onRetry}>
+        {PUSH_ROOM.retry}
+      </Button>
+    </div>
+  );
+}
+
+function AvisDEtat({ state, onRetryConfig }: { state: PushState; onRetryConfig: () => void }) {
   switch (state) {
     case 'detecting':
       return <p className={HINT_CLASS}>{PUSH_ROOM.detecting}</p>;
+    case 'error':
+      return (
+        <ErreurDeChargement
+          message={PUSH_ROOM.configFailed}
+          marker="error"
+          onRetry={onRetryConfig}
+        />
+      );
     case 'loading':
       return <p className={HINT_CLASS}>{PUSH_ROOM.loading}</p>;
     case 'unsupported':
@@ -182,7 +213,7 @@ function BandeauDeNotice({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
+      className="rounded-sheet border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>
@@ -228,7 +259,7 @@ export function PushOptin() {
     setQuietEnd(preferences.data.quietEnd);
   }, [preferences.data]);
 
-  const state = etatDeLaSonne(environment, config.data);
+  const state = etatDeLaSonne(environment, config.data, config.isLoadingError);
 
   const toggle = async (): Promise<void> => {
     setBusy(true);
@@ -274,7 +305,7 @@ export function PushOptin() {
 
   return (
     <div data-push-state={state} className="space-y-5">
-      <AvisDEtat state={state} />
+      <AvisDEtat state={state} onRetryConfig={() => void config.refetch()} />
 
       {state === 'available' ? (
         <>
@@ -297,14 +328,21 @@ export function PushOptin() {
             </Button>
           </div>
 
-          <HeuresCalmes
-            quietStart={quietStart}
-            quietEnd={quietEnd}
-            busy={busy}
-            onChangeStart={setQuietStart}
-            onChangeEnd={setQuietEnd}
-            onSave={saveQuiet}
-          />
+          {preferences.isLoadingError ? (
+            <ErreurDeChargement
+              message={PUSH_ROOM.preferencesLoadFailed}
+              onRetry={() => void preferences.refetch()}
+            />
+          ) : (
+            <HeuresCalmes
+              quietStart={quietStart}
+              quietEnd={quietEnd}
+              busy={busy}
+              onChangeStart={setQuietStart}
+              onChangeEnd={setQuietEnd}
+              onSave={saveQuiet}
+            />
+          )}
         </>
       ) : null}
 

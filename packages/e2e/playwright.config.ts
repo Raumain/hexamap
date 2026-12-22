@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { resolveWorkerCount } from './fixtures/worker-pool';
 
 // Le banc E2E tourne dans le réseau Docker (`docker-compose.e2e.yml`) : Caddy
 // est la bordure TLS et publie l'origine `https://hexamap.test`, qui relaie vers
@@ -15,12 +16,17 @@ const packageRoot = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   testDir: './tests',
-  // Le `globalSetup` inscrit le compte de démonstration et dépose son
-  // `storageState` : les specs démarrent avec une session déjà ouverte.
+  // Le `globalSetup` provisionne un compte principal et un second compte par
+  // worker, et dépose leurs `storageState` sous `.auth/workers/<index>/` : les
+  // specs démarrent avec une session déjà ouverte, isolée des autres workers.
   globalSetup: path.join(packageRoot, 'global-setup.ts'),
-  // Une seule base de données partagée : aucune parallélisation de fichiers.
+  // Les fichiers sont parallélisés entre workers grâce aux comptes isolés par
+  // worker. Les tests d'un même fichier restent séquentiels : ils partagent les
+  // fixtures et l'ordre d'un même scénario. `E2E_WORKERS` doit refléter le
+  // nombre de workers effectifs (`--workers`) : le setup provisionne exactement
+  // ce nombre de comptes et de `storageState`.
   fullyParallel: false,
-  workers: 1,
+  workers: resolveWorkerCount(),
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
@@ -30,7 +36,8 @@ export default defineConfig({
     baseURL,
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
-    storageState: path.join(packageRoot, '.auth', 'state.json'),
+    // `storageState` est fourni par le fixture de test, qui choisit le fichier
+    // du worker courant.
     // L'AC interne de Caddy n'est dans aucun trust store : le réglage est
     // GLOBAL, sans quoi les projets tactiles échoueraient à la poignée de main.
     ignoreHTTPSErrors: true,

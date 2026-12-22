@@ -93,11 +93,11 @@ describe('B22 — rate limiting sur /api/v1', () => {
     expect(body.message.length).toBeGreaterThan(0);
   });
 
-  it('bloque une route authentifiée coûteuse (/cards?limit=5000) au-delà du quota', async () => {
+  it('bloque une route authentifiée coûteuse (/cards?limit=1000) au-delà du quota', async () => {
     const app = createApp({ serveWeb: false, rateLimit: { budgets: { authRead: 2 } } });
     const cookie = await signUp(app, 'cards');
     const headers = { cookie, origin };
-    const url = `${baseUrl}/api/v1/cards?limit=5000`;
+    const url = `${baseUrl}/api/v1/cards?limit=1000`;
 
     const first = await app.handle(new Request(url, { headers }));
     expect(first.status).toBe(200);

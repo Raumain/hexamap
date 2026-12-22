@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 
 // Phase 35 « L'Atlas » — la carte des possessions.
 //
@@ -960,6 +961,7 @@ test.describe('atlas — le doigt pilote la carte', () => {
   });
 
   test('atlas — un double appui réel sur un département zoome sans l’ouvrir', async ({ page }) => {
+    await page.clock.install();
     await page.goto('/atlas');
     await expect(equivalentTable(page)).toBeVisible();
     await expect(levelTitle(page)).toHaveText('La France entière');
@@ -972,22 +974,29 @@ test.describe('atlas — le doigt pilote la carte', () => {
     expect(box, 'Le département doit être mesurable').not.toBeNull();
     if (box === null) throw new Error('Département introuvable');
 
-    // Deux vrais appuis au doigt, sous la fenêtre de double appui.
+    // L'horloge simulée est figée après la marge d'un aller-retour de commande.
+    // Les appuis partagent le même instant simulé (écart nul) et seul `runFor`
+    // l'avance ensuite pour dépasser le report tactile et l'animation.
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.pauseAt(now + 1_000);
+
+    // Deux vrais appuis au doigt, sous la fenêtre de double appui : l'instant
+    // simulé figé les laisse à zéro milliseconde d'écart, donc reconnus comme tels.
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.touchscreen.tap(x, y);
     await page.touchscreen.tap(x, y);
 
-    // Le second appui zoome de moitié, et le premier n'a pas ouvert le niveau.
+    // Le temps simulé dépasse en un bond le report tactile (~340 ms) et
+    // l'animation de zoom (480 ms), sans aucune attente réelle.
+    await page.clock.runFor(600);
+
+    // Le second appui zoome de moitié, et le premier n'a pas ouvert le niveau :
+    // le report du premier appui est annulé, bien après son terme rien n'a ouvert.
     await expect.poll(() => viewBoxWidth(page)).toBeCloseTo(500, 0);
     await expect(levelTitle(page)).toHaveText('La France entière');
     expect(new URL(page.url()).searchParams.get('departement')).toBeNull();
     await expect(page.locator('svg path[data-selected="true"]')).toHaveCount(0);
-
-    // Le report du premier appui est annulé : bien après son terme, rien n'a ouvert.
-    await page.waitForTimeout(450);
-    await expect(levelTitle(page)).toHaveText('La France entière');
-    expect(new URL(page.url()).searchParams.get('departement')).toBeNull();
     await expect(page.getByRole('button', { name: 'Recentrer la carte' })).toBeVisible();
   });
 

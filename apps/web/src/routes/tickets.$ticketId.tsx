@@ -366,7 +366,7 @@ function PanneauSolde({
 
 function IndicateurCoups({ remaining, label }: { remaining: number; label: string }) {
   return (
-    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mx-auto flex w-full max-w-2xl items-center justify-end gap-3 rounded-[2px] bg-cabinet/95 py-1.5 backdrop-blur-sm md:static md:bg-transparent md:py-0 md:backdrop-blur-none">
+    <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 mx-auto flex w-full max-w-2xl items-center justify-end gap-3 rounded-sheet bg-cabinet/95 py-1.5 backdrop-blur-sm md:static md:bg-transparent md:py-0 md:backdrop-blur-none">
       <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/70">{label}</p>
       <span aria-hidden="true" className="flex items-center gap-2">
         {[0, 1, 2, 3].map((pin) => (
@@ -402,8 +402,8 @@ function EnteteGrille({
         <SoundToggle
           enabled={son}
           onToggle={onBasculerSon}
-          labelOn={TICKET.soundOn}
-          labelOff={TICKET.soundOff}
+          label={TICKET.soundLabel}
+          tone="paper"
         />
       </div>
     </div>
@@ -649,7 +649,7 @@ function StatusBadge({ status }: { status: Ticket['status'] }) {
   return (
     <span
       className={[
-        'shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.2em]',
+        'shrink-0 rounded-sheet border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.2em]',
         active
           ? 'border-brass/50 bg-brass/10 text-brass-deep'
           : 'border-ink/20 bg-ink/5 text-ink-faint',
@@ -665,7 +665,7 @@ function MissedTreasureCell({ index }: { index: number }) {
     <div
       role="img"
       aria-label={missedTreasureCellLabel(index)}
-      className="relative flex aspect-[3/5] flex-col items-center justify-center gap-1 rounded-[2px] border-2 border-brass bg-brass/15 p-1 text-center"
+      className="relative flex aspect-[3/5] flex-col items-center justify-center gap-1 rounded-sheet border-2 border-brass bg-brass/15 p-1 text-center"
     >
       <svg
         viewBox="0 0 24 24"
@@ -690,7 +690,7 @@ function MissedTreasureCell({ index }: { index: number }) {
 
 function LockedCell({ index }: { index: number }) {
   return (
-    <div className="relative flex aspect-[3/5] items-center justify-center rounded-[2px] border border-dashed border-ink/20 bg-ink/[0.03]">
+    <div className="relative flex aspect-[3/5] items-center justify-center rounded-sheet border border-dashed border-ink/20 bg-ink/[0.03]">
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -713,15 +713,15 @@ function LoadingBoard() {
   return (
     <section className="space-y-6">
       <div className="space-y-3">
-        <div className="h-3 w-28 rounded-[2px] bg-veil/40" />
-        <div className="h-8 w-2/3 rounded-[2px] bg-veil/30" />
+        <div className="h-3 w-28 rounded-sheet bg-veil/40" />
+        <div className="h-8 w-2/3 rounded-sheet bg-veil/30" />
         <div className="brass-rule w-24" />
       </div>
       <div className="mx-auto w-full max-w-2xl rounded-sheet border border-veil bg-cabinet-raised p-4 shadow-lifted md:p-6">
         <div className="vellum rounded-sheet p-4 md:p-5">
           <div className="grid grid-cols-4 gap-1.5 md:gap-3">
             {[...Array(16).keys()].map((index) => (
-              <div key={index} className="aspect-[3/5] rounded-[2px] bg-ink/[0.06]" />
+              <div key={index} className="aspect-[3/5] rounded-sheet bg-ink/[0.06]" />
             ))}
           </div>
         </div>

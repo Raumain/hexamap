@@ -1,16 +1,16 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import type { TradeOfferView } from '../services/trade';
 import {
   acceptTrade,
   cancelTrade,
   declineTrade,
-  expireOffersForUser,
-  loadFriendTradeCards,
-  loadOffers,
+  expireTradeOffersForUser,
+  loadFriendTradeCardsForViewer,
+  loadUserTradeOffers,
   proposeTrade,
   type TradeBox,
 } from '../services/trade';
@@ -80,8 +80,6 @@ const tradeOfferSchema = t.Object(
   { additionalProperties: false },
 );
 
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
-
 const offerPath = t.Object({ id: t.String({ format: 'uuid' }) });
 
 function toBody(offer: TradeOfferView) {
@@ -100,10 +98,10 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
 
       // L'expiration tourne à la lecture : aucun ordonnanceur n'existe, et
       // l'offre morte doit libérer sa carte avant que la liste ne s'affiche.
-      await expireOffersForUser(db, user.id);
+      await expireTradeOffersForUser(user.id);
 
       const box: TradeBox = query.box === 'sent' ? 'sent' : 'received';
-      const offers = await loadOffers(db, user.id, box, query.limit ?? 50);
+      const offers = await loadUserTradeOffers(user.id, box, query.limit ?? 50);
       return { offers };
     },
     {
@@ -127,14 +125,10 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
 
       try {
         // Contrat de la phase : toute la collection libre, plus le vrai total.
-        const { cards, total } = await loadFriendTradeCards(db, user.id, params.friendId);
+        const { cards, total } = await loadFriendTradeCardsForViewer(user.id, params.friendId);
         return { cards, total };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -161,16 +155,12 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
       }
 
       try {
-        await expireOffersForUser(db, user.id);
+        await expireTradeOffersForUser(user.id);
         const offer = await proposeTrade(user.id, body);
         set.status = 201;
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -200,15 +190,11 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
       }
 
       try {
-        await expireOffersForUser(db, user.id);
+        await expireTradeOffersForUser(user.id);
         const offer = await acceptTrade(user.id, params.id);
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -231,15 +217,11 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
       }
 
       try {
-        await expireOffersForUser(db, user.id);
+        await expireTradeOffersForUser(user.id);
         const offer = await declineTrade(user.id, params.id);
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -262,15 +244,11 @@ export const tradeRoutes = new Elysia({ name: 'routes.trades', prefix: '/trades'
       }
 
       try {
-        await expireOffersForUser(db, user.id);
+        await expireTradeOffersForUser(user.id);
         const offer = await cancelTrade(user.id, params.id);
         return toBody(offer);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

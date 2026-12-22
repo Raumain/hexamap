@@ -10,6 +10,7 @@ import {
   AUCTION_DEFAULT_MAX_DURATION_HOURS,
   AUCTION_DEFAULT_MIN_DURATION_HOURS,
   auctionStatusLabel,
+  DAY_MS,
   NOTIFICATION_FAMILY,
   NOTIFICATION_KINDS,
   nextMinimumBid,
@@ -627,7 +628,7 @@ describe('Enchères — API (base §4.25)', () => {
         receiver_id: other.userId,
         offered_card_id: tradedCardId,
         requested_card_id: requestedCardId,
-        expires_at: new Date(Date.now() + 86_400_000),
+        expires_at: new Date(Date.now() + DAY_MS),
       })
       .execute();
     const tradedRes = await createAuctionApi(seller, {

@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia';
 import { auth } from '../auth';
 import { isAnonymousUser } from '../lib/guest-account';
+import { unauthorized } from '../lib/unauthorized';
 
 /**
  * Les seules routes protégées qu'un invité peut emprunter : sa grille, son
@@ -11,6 +12,7 @@ function isGuestAllowed(method: string, pathname: string): boolean {
   if (pathname === '/api/v1/tickets' || pathname.startsWith('/api/v1/tickets/')) return true;
   if (pathname === '/api/v1/guest' || pathname.startsWith('/api/v1/guest/')) return true;
   if (method === 'GET' && pathname === '/api/v1/cards') return true;
+  if (method === 'GET' && pathname === '/api/v1/collection/cards') return true;
   return false;
 }
 
@@ -21,7 +23,7 @@ export const authPlugin = new Elysia({ name: 'auth' })
   })
   .onBeforeHandle({ as: 'scoped' }, ({ user, request, status }) => {
     if (!user) {
-      return status(401, { code: 'UNAUTHORIZED', message: 'Non authentifié' });
+      return status(401, unauthorized);
     }
     if (isAnonymousUser(user)) {
       const pathname = new URL(request.url).pathname;

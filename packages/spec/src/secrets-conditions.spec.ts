@@ -8,6 +8,7 @@ import {
   isVendredi13,
 } from '@hexamap/api/services/secrets';
 import { createDb, runMigrations } from '@hexamap/db';
+import { DAY_MS } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -318,7 +319,7 @@ describe('Easter eggs — PERSEVERANCE sur cent tickets sans mythique', () => {
 
   it('un mythique plus ancien que les cent derniers ne bloque pas', async () => {
     const account = await signUp();
-    const [oldTicket] = await insertTickets(account.userId, 1, -7 * 24 * 60 * 60 * 1000);
+    const [oldTicket] = await insertTickets(account.userId, 1, -7 * DAY_MS);
     expect(oldTicket).toBeDefined();
     if (!oldTicket) return;
     await insertMythicReveal(account.userId, oldTicket);

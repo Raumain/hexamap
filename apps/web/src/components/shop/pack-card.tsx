@@ -3,7 +3,7 @@ import { BOUTIQUE, PACK_LABELS, packBonusLabel, packPriceLabel } from '../../con
 import { priceLabel } from '../../content/market';
 
 const buyButtonClass =
-  'mt-5 inline-flex min-h-11 w-full touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+  'mt-5 inline-flex min-h-11 w-full touch-manipulation items-center justify-center rounded-sheet border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
 
 interface PackCardProps {
   pack: PackDefinition;

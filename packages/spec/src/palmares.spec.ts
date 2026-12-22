@@ -3,6 +3,7 @@ import { app } from '@hexamap/api/app';
 import { createDb, runMigrations, sql } from '@hexamap/db';
 import {
   type Category,
+  DAY_MS,
   type IsoWeek,
   isoWeekLabel,
   isoWeekOf,
@@ -308,7 +309,7 @@ describe('Phase 42 — la semaine ISO (GDD §3.C / archi §2.5)', () => {
     const range = requireRange({ year: 2026, week: 53 });
     expect(range.start.toISOString()).toBe('2026-12-28T00:00:00.000Z');
     expect(range.end.toISOString()).toBe('2027-01-04T00:00:00.000Z');
-    expect(range.end.getTime() - range.start.getTime()).toBe(7 * 86_400_000);
+    expect(range.end.getTime() - range.start.getTime()).toBe(7 * DAY_MS);
     expect(isoWeekOf(range.start)).toEqual({ year: 2026, week: 53 });
     expect(isoWeekOf(new Date(range.end.getTime() - 1))).toEqual({ year: 2026, week: 53 });
   });
@@ -498,7 +499,7 @@ describe('Phase 42 — le classement du Palmarès', () => {
     );
 
     const current = requireRange(isoWeekOf(new Date()));
-    const monday = new Date(current.start.getTime() - 14 * 86_400_000);
+    const monday = new Date(current.start.getTime() - 14 * DAY_MS);
     await forceCreatedAt(tableau.id, monday);
 
     const target = isoWeekOf(monday);

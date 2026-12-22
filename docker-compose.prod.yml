@@ -13,11 +13,18 @@
 # Ports publiés : uniquement celui de l'application (8080 par défaut), sur
 # l'interface choisie par `WEB_BIND_ADDRESS`. La base n'est joignable que sur le
 # réseau interne Docker.
+#
+# Prérequis de sécurité : l'API doit rester en une seule instance (une seule
+# réplique) en production. Le limiteur de débit des routes `/api/v1`
+# (`apps/api/src/lib/rate-limit.ts`) est stocké en mémoire du processus :
+# chaque réplique aurait son propre quota, et un redémarrage remet les
+# compteurs à zéro. Un passage multi-réplicas exige d'abord un stockage partagé
+# (PostgreSQL ou Redis).
 name: hexamap-prod
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     # Plans parallèles PostgreSQL dans /dev/shm (`dynamic_shared_memory_type =
     # posix`). Docker n'en donne que 64 Mo par défaut ; l'élagage `--merge` de
@@ -50,6 +57,9 @@ services:
     networks:
       - backend
 
+  # Mono-instance obligatoire : le limiteur `/api/v1` est en mémoire du
+  # processus (prérequis de sécurité détaillé en tête de fichier). Ne pas
+  # ajouter de réplica avant d'avoir un stockage partagé (PostgreSQL/Redis).
   api:
     build:
       context: .

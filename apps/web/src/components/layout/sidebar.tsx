@@ -51,7 +51,9 @@ export function Sidebar() {
       ? sessionState.user
       : undefined;
   // Même requête que la salle du Compte : la clé est partagée, la pastille suit
-  // le titre sans ouvrir un appel dédié au rail.
+  // le titre sans ouvrir un appel dédié au rail. Si la requête échoue, le titre
+  // reste absent : c'est une dégradation volontaire du rail, qui n'affiche aucun
+  // repli ni erreur à la place.
   const profileQuery = useQuery({
     ...accountProfileQueryOptions(),
     enabled: user !== undefined,
@@ -84,7 +86,7 @@ export function Sidebar() {
                 onClick={() => setFeedbackOpen(true)}
                 aria-label={FEEDBACK_UI.trigger}
                 title={FEEDBACK_UI.triggerHint}
-                className="press inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-vellum/55 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+                className="press inline-flex min-h-11 min-w-11 items-center justify-center rounded-sheet text-vellum/55 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
               >
                 <svg
                   aria-hidden="true"
@@ -196,7 +198,7 @@ export function Sidebar() {
                 {CURRENCY.label}
               </span>
               <span className="flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-brass">
-                <span className="inline-block h-2 w-2 rounded-full bg-brass shadow-[0_0_0_2px_rgba(198,161,91,0.18)]" />
+                <span className="inline-block h-2 w-2 rounded-full bg-brass shadow-brass-ring" />
                 {priceLabel(user.currency ?? 0)}
               </span>
             </div>
@@ -231,7 +233,7 @@ export function Sidebar() {
         ) : (
           <Link
             to="/login"
-            className="press active:bg-brass/10 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-3 py-2 font-mono text-xs uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
+            className="press active:bg-brass/10 inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-3 py-2 font-mono text-xs uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
           >
             Entrer
           </Link>

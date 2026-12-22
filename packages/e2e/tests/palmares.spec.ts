@@ -1,5 +1,7 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 
 // Le Palmarès est le seul endroit où `tableaux.score` est lu comme une vérité
 // figée : la salle ne recalcule rien, le rang vient du serveur. Un score figé
@@ -79,7 +81,18 @@ interface PalmaresBody {
 const databaseUrl = process.env.DATABASE_URL;
 const db = createDb(databaseUrl ?? 'postgres://hexamap:hexamap@db:5432/hexamap_e2e');
 
+// Le classement est global : ce fichier, `palmares-competitif.spec.ts` et
+// `archives.spec.ts` prennent le même verrou pour ne pas se marcher dessus
+// entre workers.
+let releasePalmaresLock: (() => void) | null = null;
+
+test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
+  releasePalmaresLock = await acquireExclusiveLock('palmares');
+});
+
 test.afterAll(async () => {
+  releasePalmaresLock?.();
   await db.destroy();
 });
 
@@ -121,7 +134,7 @@ interface SubmitInput {
 }
 
 async function collection(page: Page): Promise<CollectionCard[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok()).toBe(true);
   return ((await response.json()) as CardsBody).items;
 }

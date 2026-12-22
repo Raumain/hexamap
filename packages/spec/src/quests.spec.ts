@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   DAILY_QUEST_KEYS,
   DAILY_QUESTS,
+  DAY_MS,
   dailyQuestAgeAvailable,
   dailyQuestAvailable,
   dailyQuestDefinition,
@@ -123,7 +124,7 @@ describe('P0.2 — les cibles quotidiennes sont bornées et stables par jour', (
   it('reste dans les bornes de chaque quête sur une année', () => {
     const start = Date.UTC(2026, 0, 1);
     for (let offset = 0; offset < 365; offset += 1) {
-      const day = new Date(start + offset * 86_400_000).toISOString().slice(0, 10);
+      const day = new Date(start + offset * DAY_MS).toISOString().slice(0, 10);
       for (const quest of DAILY_QUESTS) {
         const target = dailyQuestTarget(quest.key, day);
         expect(Number.isInteger(target)).toBe(true);

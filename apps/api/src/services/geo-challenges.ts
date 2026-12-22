@@ -11,6 +11,7 @@ import {
   validateAnswers,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { env } from '../env';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
@@ -852,4 +853,79 @@ export async function declineDuel(
   }
 
   return { duel: await toDuelView(exec, updated) };
+}
+
+/** Défi quotidien du joueur pour la route. */
+export async function getDailyChallengeForUser(
+  userId: string,
+  now: Date = challengeNow(),
+): Promise<GeoDailyView> {
+  return getDailyChallenge(db, userId, now);
+}
+
+/** Soumission du défi quotidien pour la route, dans sa transaction. */
+export async function submitDailyChallengeForUser(
+  userId: string,
+  answers: readonly GeoQuestionAnswer[],
+  now: Date = challengeNow(),
+): Promise<GeoDailyResultView> {
+  return db.transaction().execute((trx) => submitDailyChallenge(trx, userId, answers, now));
+}
+
+/** Liste des duels du joueur pour la route. */
+export async function listDuelsForUser(
+  userId: string,
+  now: Date = challengeNow(),
+): Promise<GeoDuelListView> {
+  return listDuels(db, userId, now);
+}
+
+/** Détail d'un duel pour la route. */
+export async function getDuelForUser(
+  duelId: string,
+  viewerId: string,
+  now: Date = challengeNow(),
+): Promise<GeoDuelDetailView> {
+  return getDuel(db, duelId, viewerId, now);
+}
+
+/** Aperçu d'un duel pour la route. */
+export async function previewDuelForUser(
+  challengerId: string,
+  opponentId: string,
+  now: Date = challengeNow(),
+): Promise<GeoDuelPreviewView> {
+  return previewDuel(db, challengerId, opponentId, now);
+}
+
+/** Création d'un duel pour la route, dans sa transaction. */
+export async function createDuelForUser(
+  challengerId: string,
+  opponentId: string,
+  answers: readonly GeoQuestionAnswer[],
+  previewToken?: string,
+  now: Date = challengeNow(),
+): Promise<GeoDuelCreateResult> {
+  return db
+    .transaction()
+    .execute((trx) => createDuel(trx, challengerId, opponentId, answers, previewToken, now));
+}
+
+/** Jeu d'un duel pour la route, dans sa transaction. */
+export async function playDuelForUser(
+  duelId: string,
+  opponentId: string,
+  answers: readonly GeoQuestionAnswer[],
+  now: Date = challengeNow(),
+): Promise<GeoDuelPlayResult> {
+  return db.transaction().execute((trx) => playDuel(trx, duelId, opponentId, answers, now));
+}
+
+/** Refus d'un duel pour la route, dans sa transaction. */
+export async function declineDuelForUser(
+  duelId: string,
+  opponentId: string,
+  now: Date = challengeNow(),
+): Promise<{ duel: GeoDuelView }> {
+  return db.transaction().execute((trx) => declineDuel(trx, duelId, opponentId, now));
 }

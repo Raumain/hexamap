@@ -1,6 +1,7 @@
-import { addWeeks } from '@hexamap/shared';
+import { addWeeks, DAY_MS } from '@hexamap/shared';
 import { SECRET_KEYS, type SecretKey, secretByKey } from '@hexamap/shared/secrets';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import type { Executor } from './draw';
@@ -372,7 +373,7 @@ export async function evaluateMecene(
 }
 
 /** Trente jours en millisecondes : la seule unité de la condition du Revenant. */
-export const REVENANT_GAP_MS = 30 * 24 * 60 * 60 * 1000;
+export const REVENANT_GAP_MS = 30 * DAY_MS;
 
 /**
  * `REVENANT` : plus de trente jours séparent la dernière activité du retour.
@@ -442,4 +443,14 @@ export async function listUnlockedSecrets(
     }
   }
   return secrets;
+}
+
+/** Titre actif pour les routes, lu sur la base racine. */
+export async function loadActiveTitleForUser(userId: string): Promise<string | null> {
+  return loadActiveTitle(db, userId);
+}
+
+/** Secrets débloqués pour les routes, lus sur la base racine. */
+export async function listUnlockedSecretsForUser(userId: string): Promise<UnlockedSecret[]> {
+  return listUnlockedSecrets(db, userId);
 }

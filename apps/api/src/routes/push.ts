@@ -1,17 +1,15 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { pushEnabled, vapidConfig } from '../lib/vapid';
 import { authPlugin } from '../middleware/auth';
 import {
-  readPushPreferences,
-  subscribe,
-  unsubscribe,
-  writePushPreferences,
+  getPushPreferences,
+  savePushPreferences,
+  subscribePush,
+  unsubscribePush,
 } from '../services/push';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const configSchema = t.Object(
   { enabled: t.Boolean(), publicKey: t.Union([t.String(), t.Null()]) },
@@ -92,7 +90,7 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        await subscribe(db, user.id, {
+        await subscribePush(user.id, {
           endpoint: body.endpoint,
           p256dh: body.keys.p256dh,
           auth: body.keys.auth,
@@ -100,11 +98,7 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
         set.status = 201;
         return { subscribed: true };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -126,14 +120,10 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        await unsubscribe(db, user.id, body.endpoint);
+        await unsubscribePush(user.id, body.endpoint);
         return { subscribed: false };
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -153,13 +143,9 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        return await readPushPreferences(db, user.id);
+        return await getPushPreferences(user.id);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -178,17 +164,13 @@ export const pushRoutes = new Elysia({ name: 'routes.push', prefix: '/push' })
       }
 
       try {
-        await writePushPreferences(db, user.id, {
+        await savePushPreferences(user.id, {
           quietStart: body.quietStart,
           quietEnd: body.quietEnd,
         });
-        return await readPushPreferences(db, user.id);
+        return await getPushPreferences(user.id);
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {

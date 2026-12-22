@@ -24,6 +24,8 @@
  */
 
 import { createDb } from '../../db/src/index';
+import { readAccountFixture } from '../tests/fixtures/auth';
+import { readSecondAccountFixture } from './second-account';
 
 /** Nom porté par les deux lignes : c'est la clé d'idempotence du nettoyage. */
 export const VITRINE_TABLEAU_NAME = 'Vitrine E2E';
@@ -33,9 +35,6 @@ const REGION_CODE = 'E2E-R1';
 const DEPARTEMENT_CODE = 'E2E-D1';
 const COMMUNE_CODE = 'E2E-C-RARE-0';
 const RUE_NORMALISEE = 'e2e-rue-inhabituelle-0';
-
-/** Compte secondaire réel, inscrit par `fixtures/second-account.ts`. */
-const SECOND_ACCOUNT_EMAIL = 'second-e2e@hexamap.test';
 
 export interface VitrineFixture {
   primaryUserId: string;
@@ -49,9 +48,9 @@ type Db = ReturnType<typeof createDb>;
  * suppression ciblée sur `(user_id, name)` précède les insertions, donc un rejeu
  * ne duplique rien.
  *
- * Les identifiants de joueur sont résolus **sans session navigateur** : le
- * compte principal est celui qui possède les trois cartes du combo (seul lui les
- * a, `ensureComboCards` ne tourne que pour lui), le second est son courriel fixe.
+ * Les identifiants de joueur viennent des fixtures du worker courant, écrites
+ * par `global-setup.ts` : chaque worker possède ses propres comptes principal et
+ * secondaire, et les lignes semées ne touchent que ceux-là.
  */
 export async function ensureVitrineTableaux(): Promise<VitrineFixture> {
   const databaseUrl = process.env.DATABASE_URL;
@@ -60,27 +59,11 @@ export async function ensureVitrineTableaux(): Promise<VitrineFixture> {
     throw new Error('[e2e] DATABASE_URL manquant pour la fixture de la Vitrine.');
   }
 
+  const primaryUserId = readAccountFixture().userId;
+  const secondUserId = readSecondAccountFixture().userId;
   const db = createDb(databaseUrl);
 
   try {
-    const primaryUserId = await resolvePrimaryUserId(db);
-
-    if (primaryUserId === null) {
-      throw new Error(
-        '[e2e] Aucun compte ne possède le combo E2E-R1 / E2E-D1 / E2E-C-RARE-0 et sa rue : ' +
-          'rejouez le seed E2E et `ensureComboCards` du « global-setup ».',
-      );
-    }
-
-    const secondUserId = await resolveSecondUserId(db);
-
-    if (secondUserId === null) {
-      throw new Error(
-        `[e2e] Le compte ${SECOND_ACCOUNT_EMAIL} est absent : rejouez le seed E2E ` +
-          'et `ensureSecondAccount`.',
-      );
-    }
-
     const rueOdonymeId = await refOdonyme(db, RUE_NORMALISEE);
 
     await deleteVitrineRows(db, [primaryUserId, secondUserId]);
@@ -142,15 +125,21 @@ export async function clearVitrineTableaux(): Promise<void> {
     return;
   }
 
+  let userIds: string[];
+  try {
+    userIds = [readAccountFixture().userId, readSecondAccountFixture().userId];
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[e2e] Comptes du worker introuvables : tableau de Vitrine non effacé (${detail}).`,
+    );
+    return;
+  }
+
   const db = createDb(databaseUrl);
 
   try {
-    const second = await resolveSecondUserId(db);
-    const ids = await primaryOwners(db);
-    if (second !== null) ids.push(second);
-    if (ids.length === 0) return;
-
-    await deleteVitrineRows(db, ids);
+    await deleteVitrineRows(db, userIds);
     console.log('[e2e] Tableaux de la Vitrine effacés.');
   } finally {
     await db.destroy();
@@ -164,98 +153,6 @@ async function deleteVitrineRows(db: Db, userIds: string[]): Promise<void> {
     .where('user_id', 'in', userIds)
     .where('name', '=', VITRINE_TABLEAU_NAME)
     .execute();
-}
-
-/**
- * Comptes possédant **les trois** cartes stables du combo, triés pour être
- * déterministes. Sert au **nettoyage** : un run interrompu peut laisser une
- * ligne derrière lui sur un compte que la résolution stricte ne désigne plus.
- */
-async function primaryOwners(db: Db): Promise<string[]> {
-  const rows = await db
-    .selectFrom('user_cards')
-    .select(['user_id', 'ref_code'])
-    .where('ref_code', 'in', [REGION_CODE, DEPARTEMENT_CODE, COMMUNE_CODE])
-    .execute();
-
-  const found = new Map<string, Set<string>>();
-
-  for (const row of rows) {
-    const owned = found.get(row.user_id) ?? new Set<string>();
-    owned.add(row.ref_code);
-    found.set(row.user_id, owned);
-  }
-
-  return [...found.entries()]
-    .filter(([, refs]) =>
-      [REGION_CODE, DEPARTEMENT_CODE, COMMUNE_CODE].every((code) => refs.has(code)),
-    )
-    .map(([userId]) => userId)
-    .sort();
-}
-
-/**
- * Le compte principal, **sans session navigateur** : celui que `global-setup`
- * vient d'inscrire, donc le plus récent qui possède le combo **entier**, odonyme
- * compris.
- *
- * L'odonyme est indispensable à l'identification : `e2e:seed` réécrit
- * `ref_odonymes` à chaque démarrage de la pile, donc les identifiants changent
- * d'un run à l'autre. Un compte d'un run précédent possède encore `E2E-R1`,
- * `E2E-D1` et `E2E-C-RARE-0`, mais sa rue pointe sur un odonyme périmé : le
- * retenir ferait échouer la fixture sur une carte de rue absente.
- */
-async function resolvePrimaryUserId(db: Db): Promise<string | null> {
-  const rueOdonymeId = await refOdonyme(db, RUE_NORMALISEE);
-
-  const rows = await db
-    .selectFrom('user_cards as uc')
-    .innerJoin('user as u', 'u.id', 'uc.user_id')
-    .select([
-      'uc.user_id as userId',
-      'uc.category as category',
-      'uc.ref_code as refCode',
-      'u.createdAt as createdAt',
-    ])
-    .where('uc.ref_code', 'in', [REGION_CODE, DEPARTEMENT_CODE, COMMUNE_CODE, rueOdonymeId])
-    .execute();
-
-  const found = new Map<string, { keys: Set<string>; createdAt: Date }>();
-
-  for (const row of rows) {
-    const entry = found.get(row.userId) ?? { keys: new Set<string>(), createdAt: row.createdAt };
-    entry.keys.add(`${row.category}:${row.refCode}`);
-    found.set(row.userId, entry);
-  }
-
-  const required = [
-    `REGION:${REGION_CODE}`,
-    `DEPARTEMENT:${DEPARTEMENT_CODE}`,
-    `COMMUNE:${COMMUNE_CODE}`,
-    `RUE:${rueOdonymeId}`,
-  ];
-
-  const candidates = [...found.entries()].filter(([, entry]) =>
-    required.every((key) => entry.keys.has(key)),
-  );
-
-  if (candidates.length === 0) {
-    return null;
-  }
-
-  candidates.sort((a, b) => b[1].createdAt.getTime() - a[1].createdAt.getTime());
-  return candidates[0]?.[0] ?? null;
-}
-
-/** Identifiant du compte secondaire, ou `null` s'il n'existe pas encore. */
-async function resolveSecondUserId(db: Db): Promise<string | null> {
-  const row = await db
-    .selectFrom('user')
-    .select('id')
-    .where('email', '=', SECOND_ACCOUNT_EMAIL)
-    .executeTakeFirst();
-
-  return row?.id ?? null;
 }
 
 /**

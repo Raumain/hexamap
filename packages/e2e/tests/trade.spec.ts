@@ -2,16 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { TROC } from '../../../apps/web/src/content/trade';
+import { expect, test } from '../fixtures/test';
 import { ensureTradeCards, FRIEND_TRADE_CARDS } from '../fixtures/trade-fixture';
-import { E2E_PASSWORD, readAccountFixture } from './fixtures/auth';
+import { readAccountFixture, registerFreshPlayerThroughUi } from './fixtures/auth';
 
 /** Dossier des preuves visuelles, relatif à la racine du dépôt (montée sous `/app`). */
 const CAPTURES_DIR = fileURLToPath(new URL('../test-results/trade-captures/', import.meta.url));
 
 const COLLECTION_TABLE = 'Liste des cartes de votre collection';
-const REGISTRATION_TIMEOUT = 30_000;
 
 interface SessionBody {
   user: { id: string } | null;
@@ -28,18 +28,7 @@ async function sessionUserId(context: BrowserContext): Promise<string> {
 async function registerFreshPlayer(context: BrowserContext, player: FreshPlayer): Promise<void> {
   const page = await context.newPage();
   try {
-    await page.goto('/register', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-    await page.getByLabel('Pseudo').fill(player.pseudo);
-    await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-    await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-    await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-    await page.getByRole('button', { name: "S'inscrire" }).click();
-
-    await page
-      .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
-      .waitFor({ timeout: REGISTRATION_TIMEOUT });
+    await registerFreshPlayerThroughUi(page, player);
   } finally {
     await page.close();
   }
@@ -51,7 +40,7 @@ interface FreshPlayer {
 }
 
 async function cardIds(page: Page): Promise<string[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok()).toBe(true);
   const body = (await response.json()) as { items: Array<{ id: string }> };
   return body.items.map((item) => item.id);
@@ -64,17 +53,26 @@ async function cardIds(page: Page): Promise<string[]> {
  * de cartes, donc un point fixe de la fenêtre ne garantit pas de tomber sur la
  * liste. Chaque tour descend le conteneur jusqu'à ce que la planche soit rendue.
  */
-async function pickCard(page: Page, dialog: Locator, name: RegExp): Promise<void> {
+async function pickCard(dialog: Locator, name: RegExp): Promise<void> {
   const target = dialog.getByRole('button', { name });
 
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    if ((await target.count()) > 0) break;
+  await expect
+    .poll(
+      async () => {
+        if ((await target.count()) > 0) return true;
 
-    const last = dialog.getByRole('button', { name: / pts$/ }).last();
-    if ((await last.count()) === 0) break;
-    await last.evaluate((node) => node.scrollIntoView({ block: 'end' }));
-    await page.waitForTimeout(30);
-  }
+        const last = dialog.getByRole('button', { name: / pts$/ }).last();
+        if ((await last.count()) === 0) return false;
+        await last.evaluate((node) => node.scrollIntoView({ block: 'end' }));
+        return false;
+      },
+      {
+        message: 'La carte demandée doit être rendue en défilant la liste du troc.',
+        timeout: 10_000,
+        intervals: [30],
+      },
+    )
+    .toBe(true);
 
   await expect(target).toHaveCount(1);
   await target.click();
@@ -125,8 +123,8 @@ test.describe('Le Troc', () => {
     let receiverId: string | null = null;
 
     try {
-      // `newContext()` hérite du `storageState` de la configuration : sans ce
-      // vidage, le contexte jouerait la session du joueur principal.
+      // `newContext()` hérite du `storageState` du worker exposé par le fixture :
+      // sans ce vidage, le contexte jouerait la session du joueur principal.
       await receiverContext.clearCookies();
       await registerFreshPlayer(receiverContext, player);
       receiverId = await sessionUserId(receiverContext);
@@ -153,10 +151,10 @@ test.describe('Le Troc', () => {
       //    sienne. Les deux se choisissent en cliquant une planche de la liste.
       const dialog = page.getByRole('dialog', { name: TROC.dialogTitle });
       await expect(dialog).toBeVisible();
-      await pickCard(page, dialog, /Commune E2E MYTHIQUE 1/);
+      await pickCard(dialog, /Commune E2E MYTHIQUE 1/);
 
       await expect(dialog).toContainText('Commune E2E MYTHIQUE 1');
-      await pickCard(page, dialog, /Commune E2E LEGENDAIRE 1/);
+      await pickCard(dialog, /Commune E2E LEGENDAIRE 1/);
 
       await expect(dialog).toContainText(
         '« Commune E2E MYTHIQUE 1 » contre « Commune E2E LEGENDAIRE 1 »',

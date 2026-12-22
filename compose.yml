@@ -2,7 +2,7 @@ name: hexamap
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     # PostgreSQL alloue ses plans parallèles dans /dev/shm
     # (`dynamic_shared_memory_type = posix`). Docker n'en donne que 64 Mo par
@@ -44,7 +44,7 @@ services:
   # Sur frontend (accès Internet pour `bun install`) ET backend (accès à `db`
   # pour `db:migrate`).
   dev:
-    image: oven/bun:1
+    image: oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
     profiles: ["tools"]
     working_dir: /app
     user: "${UID:-1000}:${GID:-1000}"
@@ -88,7 +88,7 @@ services:
   # Démarrage : docker compose --profile admin up -d pgadmin
   # Accès : http://localhost:5050 (serveur « Hexamap (local) » déjà configuré).
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:9@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
     profiles: ["admin"]
     restart: unless-stopped
     environment:

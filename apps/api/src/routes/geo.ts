@@ -1,6 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { HttpError, type HttpErrorBody, httpErrorBody } from '../lib/http-error';
 import { listRegions, loadCommunePage, loadDepartment, loadRegion } from '../services/geo';
 
 /**
@@ -112,9 +112,9 @@ const communeDetailSchema = t.Object(
   { additionalProperties: false },
 );
 
-function toError(error: unknown): { status: 404; body: { code: string; message: string } } | null {
+function toError(error: unknown): { status: 404; body: HttpErrorBody } | null {
   if (error instanceof HttpError) {
-    return { status: 404, body: { code: error.code, message: error.message } };
+    return { status: 404, body: httpErrorBody(error) };
   }
   return null;
 }

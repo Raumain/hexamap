@@ -11,7 +11,7 @@
 #            Un seul conteneur sert l'API et les fichiers statiques du web.
 # ---------------------------------------------------------------------------
 
-FROM oven/bun:1 AS deps
+FROM oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -63,7 +63,7 @@ RUN mkdir -p /app/prod-node-modules \
 # Base glibc (`oven/bun:1`) et non Alpine : les binaires précompilés de sharp
 # installés au stade `deps` sont liés à glibc (les variantes musl diffèrent).
 # --------------------------------------------------------------------------
-FROM oven/bun:1 AS prod
+FROM oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS prod
 WORKDIR /app
 
 # `SERVE_WEB` active le service des fichiers statiques ; `WEB_DIST_DIR` pointe
@@ -84,6 +84,8 @@ COPY --from=build --chown=bun:bun /app/apps/api/assets ./assets
 # Sortie Vite : servie par l'API sous `/`.
 COPY --from=build --chown=bun:bun /app/apps/web/dist ./public
 COPY --chown=bun:bun scripts/prod-entrypoint.sh ./prod-entrypoint.sh
+# Notices et textes des licences tierces (LGPL, MPL, CC-BY).
+COPY --chown=bun:bun THIRD_PARTY_LICENSES.md ./THIRD_PARTY_LICENSES.md
 
 # Volume `blasons` en lecture seule côté API.
 RUN mkdir -p /data/blasons \

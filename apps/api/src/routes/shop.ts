@@ -1,26 +1,23 @@
 import {
   type CheckoutSession,
   type PackKey,
-  type PaymentEvent,
   type PaymentProvider,
-  type PurchaseCompletedEvent,
-  type PurchaseRefundedEvent,
-  packByKey,
   ShopDisabledError,
   ShopProviderError,
   WebhookSignatureError,
 } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
-import { sql } from 'kysely';
-import { db } from '../db';
 import { env } from '../env';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { HttpError, httpErrorBody } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { readShopConfig } from '../services/config';
-import { dailyCapReached, refundEcus } from '../services/shop';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
+import {
+  applyPaymentEvent,
+  dailyCapRefusal,
+  getShopOrderForUser,
+  type ShopErrorBody,
+} from '../services/shop';
 
 const shopClosedMessage = 'La boutique est fermée : aucune clé de paiement configurée.';
 
@@ -61,190 +58,6 @@ function toProviderError(error: unknown): ShopProviderError {
   return new ShopProviderError();
 }
 
-/**
- * Crédite l'achat d'un pack, une seule fois par session.
- * L'index partiel `currency_ledger_purchase_uniq` porte l'idempotence : un rejeu
- * n'insère aucune ligne et n'incrémente donc pas le solde.
- */
-async function creditPurchase(event: PurchaseCompletedEvent): Promise<void> {
-  // Seul un paiement encaissé crédite. `checkout.session.completed` peut arriver
-  // avec `payment_status: 'unpaid'` sur un moyen de paiement différé : la
-  // session est terminée, l'argent n'est pas là. La garde vaut pour tout
-  // prestataire, donc elle vit ici et non dans l'adaptateur Stripe.
-  if (event.paymentStatus !== 'paid') {
-    console.warn(
-      `[shop] session non payée ignorée : ${event.sessionId} (statut ${event.paymentStatus ?? 'inconnu'})`,
-    );
-    return;
-  }
-
-  await db.transaction().execute(async (trx) => {
-    const user = await trx
-      .selectFrom('user')
-      .select(['id'])
-      .where('id', '=', event.userId)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!user) {
-      console.warn(`[shop] utilisateur inconnu pour la session ${event.sessionId}`);
-      return;
-    }
-
-    const pack = packByKey(event.packKey);
-    if (!pack) return;
-
-    const inserted = await trx
-      .insertInto('currency_ledger')
-      .values({
-        user_id: user.id,
-        delta: pack.ecus,
-        reason: `PURCHASE:${event.sessionId}`,
-      })
-      .onConflict((oc) => oc.doNothing())
-      .returning('id')
-      .executeTakeFirst();
-
-    if (!inserted) return;
-
-    await trx
-      .updateTable('user')
-      .set({ currency: sql<number>`coalesce(currency, 0) + ${pack.ecus}` })
-      .where('id', '=', user.id)
-      .execute();
-  });
-}
-
-/**
- * Écrit la contrepartie négative d'un remboursement Stripe.
- *
- * Le propriétaire vient de la ligne `PURCHASE:<session>` du grand-livre, jamais
- * d'un identifiant fourni par le prestataire : c'est la seule source qui prouve
- * que l'achat a réellement été crédité. Le rejeu est absorbé par
- * `alreadyRefunded` (somme des lignes `PURCHASE_REFUND:<session>` déjà écrites),
- * puisque l'index partiel ne couvre pas ce motif.
- */
-async function refundPurchase(event: PurchaseRefundedEvent): Promise<void> {
-  await db.transaction().execute(async (trx) => {
-    const purchase = await trx
-      .selectFrom('currency_ledger')
-      .select(['user_id', 'delta'])
-      .where('reason', '=', `PURCHASE:${event.sessionId}`)
-      .executeTakeFirst();
-
-    if (!purchase) {
-      console.warn(`[shop] remboursement d’une session inconnue: ${event.sessionId}`);
-      return;
-    }
-
-    const user = await trx
-      .selectFrom('user')
-      .select(['id', 'currency'])
-      .where('id', '=', purchase.user_id)
-      .forUpdate()
-      .executeTakeFirst();
-
-    if (!user) {
-      console.warn(`[shop] utilisateur inconnu pour la session ${event.sessionId}`);
-      return;
-    }
-
-    const refunded = await trx
-      .selectFrom('currency_ledger')
-      .select(sql<string>`coalesce(sum(delta), 0)::text`.as('total'))
-      .where('user_id', '=', user.id)
-      .where('reason', '=', `PURCHASE_REFUND:${event.sessionId}`)
-      .executeTakeFirst();
-
-    const alreadyRefunded = -Number(refunded?.total ?? '0');
-
-    const toReverse = refundEcus({
-      originalEcus: purchase.delta,
-      alreadyRefunded,
-      amountRefundedCents: event.amountRefundedCents,
-      originalAmountCents: event.originalAmountCents,
-    });
-
-    if (toReverse === 0) return;
-
-    await trx
-      .insertInto('currency_ledger')
-      .values({
-        user_id: user.id,
-        delta: -toReverse,
-        reason: `PURCHASE_REFUND:${event.sessionId}`,
-      })
-      .execute();
-
-    const balance = user.currency ?? 0;
-    let currency = balance - toReverse;
-    if (currency < 0) {
-      console.warn(
-        `[shop] SHOP_REFUND_NEGATIVE — solde insuffisant pour ${event.sessionId} : solde ${balance}, remboursement ${toReverse}`,
-      );
-      currency = 0;
-    }
-
-    await trx.updateTable('user').set({ currency }).where('id', '=', user.id).execute();
-  });
-}
-
-async function applyPaymentEvent(event: PaymentEvent): Promise<void> {
-  if (event.kind === 'PURCHASE_COMPLETED') {
-    await creditPurchase(event);
-    return;
-  }
-  await refundPurchase(event);
-}
-
-interface ShopErrorBody {
-  code: string;
-  message: string;
-}
-
-/**
- * Refuse un pack qui ferait dépasser le plafond quotidien d'écus. Rend `null`
- * quand l'achat passe : la garde se joue avant l'aller-retour Stripe.
- */
-async function enforceDailyPurchaseCap(
-  userId: string,
-  packEcus: number,
-): Promise<ShopErrorBody | null> {
-  const purchased = await db
-    .selectFrom('currency_ledger')
-    .select(sql<string>`coalesce(sum(delta), 0)::text`.as('total'))
-    .where('user_id', '=', userId)
-    .where('reason', 'like', 'PURCHASE:%')
-    .where(
-      sql<boolean>`created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`,
-    )
-    .executeTakeFirst();
-
-  const { dailyPurchaseCap } = await readShopConfig(db);
-
-  if (
-    dailyCapReached({
-      purchasedToday: Number(purchased?.total ?? '0'),
-      packEcus,
-      cap: dailyPurchaseCap,
-    })
-  ) {
-    return {
-      code: 'SHOP_DAILY_CAP_REACHED',
-      message: 'Plafond quotidien d’écus atteint : réessayez demain.',
-    };
-  }
-
-  return null;
-}
-
-/** Refus opposé au pack demandé, ou `null` quand la commande peut partir. */
-async function dailyCapRefusal(userId: string, packKey: PackKey): Promise<ShopErrorBody | null> {
-  const pack = packByKey(packKey);
-  if (!pack) return null;
-  return enforceDailyPurchaseCap(userId, pack.ecus);
-}
-
 /** Ouvre la session du prestataire ; une clé absente reste une boutique fermée. */
 async function openCheckoutSession(
   provider: PaymentProvider,
@@ -270,7 +83,7 @@ async function openCheckoutSession(
  */
 function checkoutFailure(error: unknown): { status: number; body: ShopErrorBody } | null {
   if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
+    return { status: error.status, body: httpErrorBody(error) };
   }
   if (error instanceof ShopDisabledError) {
     return { status: 503, body: { code: 'SHOP_DISABLED', message: error.message } };
@@ -345,22 +158,13 @@ export function shopCheckoutRoutes(provider: PaymentProvider) {
           return unauthorized;
         }
 
-        const row = await db
-          .selectFrom('currency_ledger')
-          .select(['user_id', 'delta'])
-          .where('reason', '=', `PURCHASE:${params.id}`)
-          .executeTakeFirst();
-
-        if (row && row.user_id !== user.id) {
+        const order = await getShopOrderForUser(user.id, params.id);
+        if (!order) {
           set.status = 404;
           return { code: 'ORDER_NOT_FOUND', message: 'Commande introuvable.' };
         }
 
-        if (!row) {
-          return { id: params.id, status: 'PENDING' as const, ecus: null };
-        }
-
-        return { id: params.id, status: 'CREDITED' as const, ecus: row.delta };
+        return order;
       },
       {
         params: t.Object({ id: t.String() }, { additionalProperties: false }),

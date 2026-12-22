@@ -20,14 +20,13 @@ import {
 import { cachedCompression, compressionCacheKey } from './lib/compression-cache';
 import { applySecurityHeaders, securityHeaders } from './lib/security-headers';
 import {
-  injectSeoBody,
   resolveArchiveSeo,
   resolvePlayerSeoPage,
   resolveSeoBody,
   resolveSeoCollectionItems,
   resolveShareCardSeo,
-} from './lib/seo-body';
-import { injectSeoHead, type SeoCollectionItem } from './lib/seo-html';
+} from './lib/seo-body-loader';
+import { injectSeoBody, injectSeoHead, type SeoCollectionItem } from './lib/seo-html';
 import { resolveGeoSeoPage } from './services/geo-seo';
 
 const HTML_TYPE = 'text/html; charset=utf-8';

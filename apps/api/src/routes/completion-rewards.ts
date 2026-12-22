@@ -1,11 +1,12 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { claimCompletionRewards, getCompletionRewards } from '../services/completion-rewards';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
+import {
+  claimCompletionRewardsForUser,
+  getCompletionRewardsForUser,
+} from '../services/completion-rewards';
 
 const kindSchema = t.Union([t.Literal('DEPARTEMENT'), t.Literal('REGION')]);
 
@@ -57,13 +58,6 @@ const claimSchema = t.Object(
   { additionalProperties: false },
 );
 
-function failure(error: unknown): { status: number; body: { code: string; message: string } } {
-  if (error instanceof HttpError) {
-    return { status: error.status, body: { code: error.code, message: error.message } };
-  }
-  throw error;
-}
-
 /** Récompenses de complétion département/région. */
 export const completionRewardRoutes = new Elysia({
   name: 'routes.completion-rewards',
@@ -78,11 +72,9 @@ export const completionRewardRoutes = new Elysia({
         return unauthorized;
       }
       try {
-        return await getCompletionRewards(db, user.id);
+        return await getCompletionRewardsForUser(user.id);
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -101,13 +93,9 @@ export const completionRewardRoutes = new Elysia({
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => claimCompletionRewards(trx, user.id, new Date()));
+        return await claimCompletionRewardsForUser(user.id, new Date());
       } catch (error) {
-        const { status, body } = failure(error);
-        set.status = status;
-        return body;
+        return sendHttpError(set, error);
       }
     },
     {

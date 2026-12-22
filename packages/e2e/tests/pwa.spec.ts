@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures/test';
 
 // Phase 19 « L'Installation vérifiée » — la couche PWA du banc e2e.
 //

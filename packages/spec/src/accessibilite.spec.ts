@@ -170,6 +170,39 @@ describe('C32 — contrastes WCAG AA des jetons', () => {
     expect(contrast(border, oxideTint)).toBeGreaterThanOrEqual(3);
   });
 
+  it('le bouton son adapte son laiton à la surface et garde 3:1 sur les états', () => {
+    const brass = tokens.brass;
+    const brassDeep = tokens['brass-deep'];
+    const vellum = tokens.vellum;
+    const vellum2 = tokens['vellum-2'];
+    const cabinet = tokens.cabinet;
+    expect(brass).toBeDefined();
+    expect(brassDeep).toBeDefined();
+    expect(vellum).toBeDefined();
+    expect(vellum2).toBeDefined();
+    expect(cabinet).toBeDefined();
+    if (!brass || !brassDeep || !vellum || !vellum2 || !cabinet) return;
+
+    const toggle = readWebFile('components/sound-toggle.tsx');
+    expect(toggle).toContain('border-brass-deep');
+    expect(toggle).toContain('text-brass-deep');
+    expect(toggle).toContain('ring-brass-deep');
+    expect(toggle).toContain('ring-offset-vellum');
+    expect(toggle).toContain('ring-offset-cabinet');
+    expect(toggle).toContain('border-brass-deep/75');
+    expect(toggle).toContain('border-brass/35');
+
+    const ticketsRoute = readWebFile('routes/tickets.$ticketId.tsx');
+    expect(ticketsRoute).toMatch(/<SoundToggle[\s\S]*?tone="paper"[\s\S]*?\/>/);
+
+    expect(contrast(brassDeep, vellum)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brassDeep, vellum2)).toBeGreaterThanOrEqual(4.5);
+    const inactiveBorder = blend(brassDeep, vellum, 0.75);
+    expect(contrast(inactiveBorder, vellum)).toBeGreaterThanOrEqual(3);
+    expect(contrast(brass, cabinet)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(brass, tokens['cabinet-raised'] ?? '')).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('aucun texte vellum sous 55 % d’opacité n’est utilisé', () => {
     const tooFaint = /(?:text|placeholder:text)-vellum\/(?:35|40|45|50)\b/g;
     const offenders = sourceFiles.flatMap((file) => {
@@ -250,5 +283,36 @@ describe('C32 — cibles tactiles du quotidien ≥ 44 px', () => {
     expect(readWebFile('routes/releve.tsx')).toMatch(/to="\/collection"[\s\S]*?min-h-11/);
     expect(readWebFile('routes/releve.tsx')).toMatch(/to="\/atlas"[\s\S]*?min-h-11/);
     expect(readWebFile('routes/releve.tsx')).toMatch(/to="\/quetes"[\s\S]*?min-h-11/);
+  });
+});
+
+describe('C32 — nom accessible constant des bascules aria-pressed', () => {
+  it('la bascule son garde un aria-label constant et porte l’état par aria-pressed', () => {
+    const toggle = readWebFile('components/sound-toggle.tsx');
+    expect(toggle).toContain('aria-label={label}');
+    expect(toggle).toContain('aria-pressed={enabled}');
+    expect(toggle).not.toMatch(/aria-label=\{enabled\s*\?/);
+
+    for (const file of [
+      'content/tickets.ts',
+      'content/decouverte.ts',
+      'content/account.ts',
+    ] as const) {
+      const content = readWebFile(file);
+      expect(content).toContain("soundLabel: 'Retours sonores'");
+    }
+    expect(readWebFile('content/tickets.ts')).not.toMatch(/soundOn|soundOff/);
+    expect(readWebFile('content/decouverte.ts')).not.toMatch(/soundOn|soundOff/);
+    expect(readWebFile('content/account.ts')).not.toMatch(/soundOn|soundOff/);
+  });
+
+  it('l’overlay de la bascule Monument garde un aria-label constant et porte l’état par aria-pressed', () => {
+    const toggle = readWebFile('components/ui/monument-mode-toggle.tsx');
+    expect(toggle).toContain('aria-label={PATRIMOINE.mode.toggleLabel}');
+    expect(toggle).not.toMatch(/aria-label=\{mode\s*===\s*'day'/);
+
+    const content = readWebFile('content/patrimoine.ts');
+    expect(content).toContain("toggleLabel: 'Affichage jour/nuit'");
+    expect(content).not.toMatch(/toDay|toNight/);
   });
 });

@@ -42,7 +42,7 @@ export const Route = createFileRoute('/decouverte')({
 });
 
 const primaryLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 text-center font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
+  'inline-flex min-h-11 items-center justify-center rounded-sheet bg-brass px-5 text-center font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass';
 
 function DecouverteShell({ children, registered }: { children: ReactNode; registered: boolean }) {
   return (
@@ -319,7 +319,7 @@ function TicketBoardCell({
     );
   }
   return (
-    <div className="aspect-[3/5] w-full rounded-[2px] border border-veil/50 bg-cabinet-sunk/30">
+    <div className="aspect-[3/5] w-full rounded-sheet border border-veil/50 bg-cabinet-sunk/30">
       <span className="sr-only">{lockedCellLabel(cell.index)}</span>
     </div>
   );
@@ -700,8 +700,7 @@ function GuestDiscoveryView({
           <SoundToggle
             enabled={sound}
             onToggle={() => onToggleSound()}
-            labelOn={DECOUVERTE.soundOn}
-            labelOff={DECOUVERTE.soundOff}
+            label={DECOUVERTE.soundLabel}
           />
         </div>
       </header>

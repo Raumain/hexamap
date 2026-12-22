@@ -1,5 +1,7 @@
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
+import { acquireExclusiveLock } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 
 // Phase 16 « Le Geste » — la coquille mobile.
 //
@@ -265,11 +267,57 @@ async function openTicket(page: Page): Promise<void> {
   await expect(page.getByRole('group', { name: 'Grille du ticket' })).toBeVisible();
 }
 
-/** Laisse passer une image avant l'échantillon suivant du glissement. */
-function strokePause(): Promise<void> {
-  return new Promise<void>((resolve) => {
-    setTimeout(resolve, 60);
-  });
+/**
+ * Laisse passer `count` images avant l'échantillon suivant du glissement, sans
+ * attente temporelle fixe. La feuille en attend deux : un glissement court
+ * garde ainsi sa marge sous `DRAG_DISMISS_VELOCITY`.
+ */
+async function waitForNextFrames(page: Page, count = 1): Promise<void> {
+  await page.evaluate(
+    (frames) =>
+      new Promise<void>((resolve) => {
+        let remaining = frames;
+        const step = (): void => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    count,
+  );
+}
+
+/**
+ * Attend la stabilisation du défilement : trois images consécutives sans
+ * changement de `window.scrollY` laissent l'inertie éventuelle se terminer,
+ * sans durée fixe.
+ */
+async function waitForScrollToSettle(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let stable = 0;
+        let previous = window.scrollY;
+        const check = (): void => {
+          if (window.scrollY === previous) {
+            stable += 1;
+            if (stable >= 3) {
+              resolve();
+              return;
+            }
+          } else {
+            previous = window.scrollY;
+            stable = 0;
+          }
+          requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }),
+  );
 }
 
 /**
@@ -297,7 +345,7 @@ async function dragAcrossCell(page: Page, box: Box): Promise<void> {
         touchPoints: [{ x: left, y }],
       });
       for (const point of points) {
-        await strokePause();
+        await waitForNextFrames(page);
         await client.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ x: point.x, y: point.y }],
@@ -313,7 +361,7 @@ async function dragAcrossCell(page: Page, box: Box): Promise<void> {
   await page.mouse.move(left, y);
   await page.mouse.down();
   for (const point of points) {
-    await strokePause();
+    await waitForNextFrames(page);
     await page.mouse.move(point.x, point.y);
   }
   await page.mouse.up();
@@ -330,7 +378,6 @@ test('mobile — gratter au doigt révèle la case', async ({ page }) => {
 
   for (const [rx, ry] of SCRATCH_TAPS) {
     await page.touchscreen.tap(box.x + box.width * rx, box.y + box.height * ry);
-    await page.waitForTimeout(120);
     if ((await scratchable.count()) < before) break;
   }
 
@@ -358,11 +405,11 @@ test('mobile — gratter ne fait pas défiler la page', async ({ page }) => {
 
   await dragAcrossCell(page, box);
 
-  // Laisse retomber l'inertie éventuelle avant de mesurer.
-  await page.waitForTimeout(300);
+  // Laisse retomber l'inertie éventuelle avant de mesurer, sans durée fixe.
+  await waitForScrollToSettle(page);
 
   const after = await page.evaluate(() => window.scrollY);
-  expect(after).toBe(before);
+  expect(after, 'Gratter la case ne doit pas faire défiler la page').toBe(before);
 });
 
 /* ── 4 ter. Aide de la Pépite repliée sur mobile (E39) ─────────────────── */
@@ -450,9 +497,8 @@ test('mobile — une case révélée affiche nom, rareté et score sans chevauch
 
     for (const [rx, ry] of SCRATCH_TAPS) {
       await page.touchscreen.tap(box.x + box.width * rx, box.y + box.height * ry);
-      // Cadence entre deux appuis, comme le cas de grattage existant : aucune
-      // attente d'état ne passe par une pause (voir la borne patiente plus bas).
-      await page.waitForTimeout(120);
+      // Les appuis se succèdent sans pause : la borne patiente plus bas attend
+      // la révélation, aucune temporisation ne synchronise l'état.
       if ((await plates.count()) > 0) break;
       if ((await scratchable.count()) === 0) break;
     }
@@ -783,66 +829,74 @@ async function teardownMobileListing(seed: MobileMarketSeed, buyerId: string): P
 }
 
 test('market — un double-appui n’achète qu’une fois', async ({ page, context }) => {
-  const buyerId = await sessionUserId(context);
-  const seed = await seedMobileListing(buyerId, test.info().project.name);
-  let buyCalls = 0;
-
-  await page.route('**/api/v1/market/listings/*/buy', async (route) => {
-    buyCalls += 1;
-    // Achat volontairement lent : la fenêtre d'attente laisse le temps au
-    // second appui d'arriver.
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 1_200);
-    });
-    await route.continue();
-  });
-
+  // Les deux projets tactiles et `market-buy.spec.ts` partagent les annonces du
+  // vendeur fixe `e2e-seller` : le verrou ne couvre que ce test, dont l'attente
+  // reste brève face au timeout par défaut.
+  const releaseMarketLock = await acquireExclusiveLock('marche-vendeur');
   try {
-    await openRoom(page, '/market');
+    const buyerId = await sessionUserId(context);
+    const seed = await seedMobileListing(buyerId, test.info().project.name);
+    let buyCalls = 0;
 
-    const row = page
-      .getByRole('listitem')
-      .filter({ hasText: MOBILE_CARD_REF })
-      .filter({ hasText: String(seed.price) });
-    // Chaque projet sème sa propre annonce OPEN d'un second compte : deux
-    // exécutions tactiles ne se disputent plus la même ligne. Sans elle, le cas
-    // ne prouverait rien : l'assertion remplace le `test.skip` qui masquait
-    // cette absence de données.
-    await expect(
-      row,
-      'Le marché doit proposer au moins une annonce d’un autre compte',
-    ).toBeVisible();
+    await page.route('**/api/v1/market/listings/*/buy', async (route) => {
+      buyCalls += 1;
+      // Achat volontairement lent : la fenêtre d'attente laisse le temps au
+      // second appui d'arriver.
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 1_200);
+      });
+      await route.continue();
+    });
 
-    const buy = row.getByRole('button', { name: 'Acquérir' });
-    await expect(buy).toBeVisible();
-    // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
-    // part au serveur.
-    await buy.click();
-    const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
-    await expect(dialog).toBeVisible();
-    expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
+    try {
+      await openRoom(page, '/market');
 
-    const buyResponse = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        /^\/api\/v1\/market\/listings\/[^/]+\/buy$/.test(new URL(response.url()).pathname),
-    );
-    const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
-    await confirm.click();
-    // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
-    await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+      const row = page
+        .getByRole('listitem')
+        .filter({ hasText: MOBILE_CARD_REF })
+        .filter({ hasText: String(seed.price) });
+      // Chaque projet sème sa propre annonce OPEN d'un second compte : deux
+      // exécutions tactiles ne se disputent plus la même ligne. Sans elle, le cas
+      // ne prouverait rien : l'assertion remplace le `test.skip` qui masquait
+      // cette absence de données.
+      await expect(
+        row,
+        'Le marché doit proposer au moins une annonce d’un autre compte',
+      ).toBeVisible();
 
-    const busy = await confirm.getAttribute('aria-busy');
-    const disabled = await confirm.isDisabled();
-    expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
-    expect(buyCalls).toBe(1);
+      const buy = row.getByRole('button', { name: 'Acquérir' });
+      await expect(buy).toBeVisible();
+      // Le clic n'achète plus : il ouvre la confirmation, et seul l'achat confirmé
+      // part au serveur.
+      await buy.click();
+      const dialog = page.getByRole('dialog', { name: /Confirmer l.achat/ });
+      await expect(dialog).toBeVisible();
+      expect(buyCalls, 'Ouvrir la confirmation ne doit rien acheter').toBe(0);
 
-    // Laisse l'achat aboutir avant le nettoyage : sinon la requête pourrait
-    // atterrir après la suppression de l'annonce et salir la base.
-    const settled = await buyResponse;
-    expect(settled.ok(), `Achat E2E refusé (${settled.status()})`).toBe(true);
+      const buyResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          /^\/api\/v1\/market\/listings\/[^/]+\/buy$/.test(new URL(response.url()).pathname),
+      );
+      const confirm = dialog.getByRole('button', { name: /Acheter|Achat…/ });
+      await confirm.click();
+      // Second appui immédiat, sans attendre : il ne doit produire aucun achat.
+      await confirm.click({ force: true, timeout: 2_000 }).catch(() => undefined);
+
+      const busy = await confirm.getAttribute('aria-busy');
+      const disabled = await confirm.isDisabled();
+      expect(busy === 'true' || disabled, 'Le bouton n’annonce pas son attente').toBeTruthy();
+      expect(buyCalls).toBe(1);
+
+      // Laisse l'achat aboutir avant le nettoyage : sinon la requête pourrait
+      // atterrir après la suppression de l'annonce et salir la base.
+      const settled = await buyResponse;
+      expect(settled.ok(), `Achat E2E refusé (${settled.status()})`).toBe(true);
+    } finally {
+      await teardownMobileListing(seed, buyerId);
+    }
   } finally {
-    await teardownMobileListing(seed, buyerId);
+    releaseMarketLock();
   }
 });
 
@@ -1233,7 +1287,7 @@ async function dragSheetDown(page: Page, sheet: Locator, distance: number): Prom
         touchPoints: [{ x, y: startY }],
       });
       for (let step = 1; step <= steps; step += 1) {
-        await strokePause();
+        await waitForNextFrames(page, 2);
         await client.send('Input.dispatchTouchEvent', {
           type: 'touchMove',
           touchPoints: [{ x, y: startY + (distance * step) / steps }],
@@ -1249,7 +1303,7 @@ async function dragSheetDown(page: Page, sheet: Locator, distance: number): Prom
   await page.mouse.move(x, startY);
   await page.mouse.down();
   for (let step = 1; step <= steps; step += 1) {
-    await strokePause();
+    await waitForNextFrames(page, 2);
     await page.mouse.move(x, startY + (distance * step) / steps);
   }
   await page.mouse.up();

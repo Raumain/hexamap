@@ -2,9 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { loadAchievements } from '@hexamap/api/services/achievements';
 import { loadPlayerProfile } from '@hexamap/api/services/profile';
+import { detachCardsFromTableaux } from '@hexamap/api/services/tableau-score';
 import { createDb, runMigrations } from '@hexamap/db';
+import { evaluateTableau } from '@hexamap/shared';
 
-const db = createDb(process.env.DATABASE_URL ?? '');
+const databaseUrl = process.env.DATABASE_URL ?? '';
+const db = createDb(databaseUrl);
 
 const baseUrl = 'http://localhost:3000';
 const origin = 'http://localhost:5174';
@@ -215,5 +218,179 @@ describe('P0.1 — le score d’un tableau est figé à l’écriture', () => {
     expect(body.complete).toBe(true);
     // (200 + 400 + 900 + 9 999) × 5 = 57 495 : la carte mutée est bien prise en compte.
     expect(body.total).toBe(57_495);
+  });
+});
+
+describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableaux', () => {
+  it('détache la carte cédée et recalcule chaque tableau séparément', async () => {
+    const player = await signUp('detach');
+    const regionCardId = await insertCard(player.userId, 'REGION', codes.region, 200);
+    const departementCardId = await insertCard(
+      player.userId,
+      'DEPARTEMENT',
+      codes.departement,
+      400,
+    );
+    const communeCardId = await insertCard(player.userId, 'COMMUNE', codes.commune, 900);
+    const rueCardId = await insertCard(player.userId, 'RUE', odonymeId, 1000);
+
+    const firstTableau = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: player.userId,
+        name: 'Premier tableau',
+        region_card_id: regionCardId,
+        departement_card_id: departementCardId,
+        commune_card_id: communeCardId,
+        rue_card_id: rueCardId,
+        score: 111,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const secondTableau = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: player.userId,
+        name: 'Second tableau',
+        region_card_id: regionCardId,
+        departement_card_id: null,
+        commune_card_id: null,
+        rue_card_id: rueCardId,
+        score: 222,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const intactTableau = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: player.userId,
+        name: 'Tableau intact',
+        region_card_id: regionCardId,
+        departement_card_id: departementCardId,
+        commune_card_id: communeCardId,
+        rue_card_id: null,
+        score: 333,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const touched = await detachCardsFromTableaux(db, [rueCardId]);
+    expect([...touched].sort()).toEqual([firstTableau.id, secondTableau.id].sort());
+    expect(touched).not.toContain(intactTableau.id);
+
+    const rows = await db
+      .selectFrom('tableaux')
+      .select([
+        'id',
+        'region_card_id',
+        'departement_card_id',
+        'commune_card_id',
+        'rue_card_id',
+        'score',
+      ])
+      .where('id', 'in', [firstTableau.id, secondTableau.id, intactTableau.id])
+      .execute();
+    expect(rows).toHaveLength(3);
+    const rowsById = new Map(rows.map((row) => [row.id, row]));
+
+    const firstExpected = evaluateTableau(
+      { region: 200, departement: 400, commune: 900, rue: 0 },
+      {
+        regionCode: codes.region,
+        departementCode: codes.departement,
+        departementRegionCode: codes.region,
+        communeInsee: codes.commune,
+        communeDepartementCode: codes.departement,
+        rueOdonymeId: null,
+        rueInCommune: false,
+      },
+    );
+    const secondExpected = evaluateTableau(
+      { region: 200, departement: 0, commune: 0, rue: 0 },
+      {
+        regionCode: codes.region,
+        departementCode: null,
+        departementRegionCode: null,
+        communeInsee: null,
+        communeDepartementCode: null,
+        rueOdonymeId: null,
+        rueInCommune: false,
+      },
+    );
+    expect(firstExpected.total).toBeGreaterThan(0);
+    expect(firstExpected.total).not.toBe(secondExpected.total);
+
+    expect(rowsById.get(firstTableau.id)).toEqual({
+      id: firstTableau.id,
+      region_card_id: regionCardId,
+      departement_card_id: departementCardId,
+      commune_card_id: communeCardId,
+      rue_card_id: null,
+      score: firstExpected.total,
+    });
+    expect(rowsById.get(secondTableau.id)).toEqual({
+      id: secondTableau.id,
+      region_card_id: regionCardId,
+      departement_card_id: null,
+      commune_card_id: null,
+      rue_card_id: null,
+      score: secondExpected.total,
+    });
+    expect(rowsById.get(intactTableau.id)).toEqual({
+      id: intactTableau.id,
+      region_card_id: regionCardId,
+      departement_card_id: departementCardId,
+      commune_card_id: communeCardId,
+      rue_card_id: null,
+      score: 333,
+    });
+  });
+
+  it('met à jour plusieurs tableaux affectés en une seule instruction SQL', async () => {
+    const player = await signUp('batch');
+    const regionCardId = await insertCard(player.userId, 'REGION', codes.region, 200);
+    const departementCardId = await insertCard(
+      player.userId,
+      'DEPARTEMENT',
+      codes.departement,
+      400,
+    );
+    const communeCardId = await insertCard(player.userId, 'COMMUNE', codes.commune, 900);
+    const rueCardId = await insertCard(player.userId, 'RUE', odonymeId, 1000);
+
+    for (const name of ['Tableau groupé A', 'Tableau groupé B']) {
+      await db
+        .insertInto('tableaux')
+        .values({
+          user_id: player.userId,
+          name,
+          region_card_id: regionCardId,
+          departement_card_id: departementCardId,
+          commune_card_id: communeCardId,
+          rue_card_id: rueCardId,
+          score: 100,
+        })
+        .execute();
+    }
+
+    const statements: string[] = [];
+    const counted = createDb(databaseUrl, {
+      log: (event) => {
+        if (event.level === 'query') statements.push(event.query.sql);
+      },
+    });
+
+    try {
+      const touched = await detachCardsFromTableaux(counted, [rueCardId]);
+      expect(touched).toHaveLength(2);
+      const updates = statements.filter((statement) =>
+        statement.trimStart().toLowerCase().startsWith('update'),
+      );
+      expect(updates).toHaveLength(1);
+    } finally {
+      await counted.destroy();
+    }
   });
 });

@@ -1,5 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { readSecondAccountFixture, secondStorageStatePath } from '../fixtures/second-account';
+import {
+  readSecondAccountFixture,
+  secondAccountIdentity,
+  secondStorageStatePath,
+} from '../fixtures/second-account';
+import { expect, test } from '../fixtures/test';
+import { currentWorkerIndex } from '../fixtures/worker-pool';
 
 // Le second compte n'est pas une ligne SQL : il est inscrit par la vraie route
 // d'authentification, et sa session est déposée sur disque. Ce cas prouve que
@@ -7,9 +12,9 @@ import { readSecondAccountFixture, secondStorageStatePath } from '../fixtures/se
 // domaine faux ou un état vide laisseraient la salle retomber sur Le Seuil.
 
 test.describe('Le second compte du banc', () => {
-  // La configuration pose `storageState` globalement : ce fichier le remplace
-  // par celui du second joueur, sans toucher au `playwright.config.ts`.
-  test.use({ storageState: secondStorageStatePath });
+  // Le fixture de test fournit le compte principal du worker : ce fichier le
+  // remplace par celui du second compte du même worker.
+  test.use({ storageState: secondStorageStatePath() });
 
   test('second compte — la session du vendeur est réellement authentifiée', async ({ page }) => {
     const fixture = readSecondAccountFixture();
@@ -32,6 +37,6 @@ test.describe('Le second compte du banc', () => {
     await expect(page.getByText(/1 carte au total/)).toBeVisible();
 
     // Le pseudo est l'identité du compte ; l'état enregistré doit désigner le même.
-    expect(fixture.pseudo).toBe('e2e-second');
+    expect(fixture.pseudo).toBe(secondAccountIdentity(currentWorkerIndex()).pseudo);
   });
 });

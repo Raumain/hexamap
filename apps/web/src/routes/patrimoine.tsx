@@ -12,7 +12,13 @@ import { MonumentModeToggle } from '../components/ui/monument-mode-toggle';
 import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { PATRIMOINE } from '../content/patrimoine';
-import { acquireBodyScrollLock } from '../lib/dialog-behavior';
+import {
+  acquireBodyScrollLock,
+  dialogStack,
+  findFallbackFocusInMain,
+  getFocusableElements,
+  planTabMove,
+} from '../lib/dialog-behavior';
 import {
   type MonumentView,
   type PatrimoineState,
@@ -206,7 +212,7 @@ function MonumentGrid({
                 monument.owned ? PATRIMOINE.ownedBadge : PATRIMOINE.missingBadge
               }`}
               onClick={() => onSelect(monument)}
-              className="block min-h-11 w-full min-w-0 rounded-[2px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+              className="block min-h-11 w-full min-w-0 rounded-sheet text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             >
               <Card
                 type="MONUMENT"
@@ -240,17 +246,75 @@ function MonumentGrid({
   );
 }
 
-function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+/**
+ * Applique un appui sur Tab dans le dialogue : boucle aux bords, entre par le
+ * premier ou le dernier élément si le focus est dehors, ou le replie sur le
+ * dialogue quand rien n'est focusable.
+ */
+function handleTabTrap(dialog: HTMLElement, event: KeyboardEvent): void {
+  const focusables = getFocusableElements(dialog);
+  const active = document.activeElement;
+  const activeIndex = active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+  const plan = planTabMove(activeIndex, focusables.length, event.shiftKey);
+  if (plan === 'native') return;
+  event.preventDefault();
+  if (plan === 'focus-dialog') {
+    dialog.focus();
+    return;
+  }
+  const target = plan === 'focus-first' ? focusables[0] : focusables.at(-1);
+  (target ?? dialog).focus();
+}
 
+export function MonumentDialog({
+  monument,
+  onClose,
+}: {
+  monument: MonumentView;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const [dialogToken] = useState(() => Symbol('monument-dialog'));
+
+  // Focus initial sur le bouton de fermeture, et restitution au démontage : le
+  // déclencheur s'il est encore là, sinon le premier focusable de la salle
+  // principale.
   useEffect(() => {
-    closeRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+    const active = document.activeElement;
+    previousFocusRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : null;
+    dialogStack.push(dialogToken);
+    (closeRef.current ?? dialogRef.current)?.focus();
+    return () => {
+      dialogStack.remove(dialogToken);
+      const previous = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (previous?.isConnected) {
+        previous.focus();
+        return;
+      }
+      findFallbackFocusInMain(document)?.focus();
     };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [dialogToken]);
+
+  // Échap et Tab pour le dialogue : seul le sommet de la pile les capte.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!dialogStack.isTop(dialogToken)) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        handleTabTrap(dialogRef.current, event);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [dialogToken, onClose]);
 
   // Verrouille le défilement de la liste derrière la modale.
   useEffect(() => acquireBodyScrollLock(), []);
@@ -269,9 +333,11 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
         className="absolute inset-0 bg-cabinet/80"
       />
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="monument-dialog-title"
+        tabIndex={-1}
         className="relative z-10 max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-sheet border border-brass/40 bg-cabinet-raised p-4 md:p-7"
       >
         <div className="flex items-start justify-between gap-4">
@@ -290,7 +356,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/75 transition-colors duration-150 hover:border-brass/50 hover:text-brass"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sheet border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/75 transition-colors duration-150 hover:border-brass/50 hover:text-brass"
           >
             {PATRIMOINE.detailClose}
           </button>
@@ -318,7 +384,7 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
 
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex min-h-7 items-center rounded-[2px] border border-brass/50 px-2 font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
+              <span className="inline-flex min-h-7 items-center rounded-sheet border border-brass/50 px-2 font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
                 {monument.owned ? PATRIMOINE.ownedBadge : PATRIMOINE.missingBadge}
               </span>
             </div>

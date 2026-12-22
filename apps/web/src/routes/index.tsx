@@ -27,7 +27,7 @@ const CATEGORY_RARITY: Record<Category, Rarity> = {
 };
 
 const PRIMARY_CTA =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-sheet bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
 
 /** La planche d'exemple d'une catégorie : aucune donnée inventée deux fois. */
 function plateFor(type: Category) {

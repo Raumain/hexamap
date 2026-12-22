@@ -14,3 +14,21 @@ export class HttpError extends Error {
     this.name = 'HttpError';
   }
 }
+
+/** Charge d'erreur commune renvoyée par les routes. */
+export type HttpErrorBody = { code: string; message: string };
+
+/** Surface minimale du contexte Elysia permettant de poser le statut HTTP. */
+export type HttpErrorSetter = { status?: number | string };
+
+/** Construit la charge d'erreur commune `{ code, message }`. */
+export function httpErrorBody(error: HttpError): HttpErrorBody {
+  return { code: error.code, message: error.message };
+}
+
+/** Pose le statut HTTP puis retourne la charge d'erreur ; relance les erreurs non HttpError. */
+export function sendHttpError(set: HttpErrorSetter, error: unknown): HttpErrorBody {
+  if (!(error instanceof HttpError)) throw error;
+  set.status = error.status;
+  return httpErrorBody(error);
+}

@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext } from '@playwright/test';
 import { QUETES_ROOM } from '../../../apps/web/src/content/quetes';
-import { E2E_PASSWORD } from './fixtures/auth';
+import { expect, test } from '../fixtures/test';
+import { registerFreshPlayerThroughUi } from './fixtures/auth';
 
 // Les Quêtes quotidiennes de bout en bout : la salle s'atteint depuis le rail et
 // la feuille mobile, affiche les cinq quêtes disponibles, la série et le bonus ;
 // une quête complétée préparée par l'API du banc se réclame sans recharger la
 // page ; sans session la salle renvoie au Seuil.
-
-const REGISTRATION_TIMEOUT = 30_000;
 
 interface FreshPlayer {
   pseudo: string;
@@ -195,26 +194,14 @@ test.describe('mobile — 390 px', () => {
 });
 
 /**
- * Inscription par l'interface, calquée sur `guichet.spec.ts` : mêmes libellés,
- * même attente du titre de bienvenue. Le contexte garde les cookies de session.
+ * Inscription par l'interface via le helper partagé. Le contexte garde les
+ * cookies de session.
  */
 async function registerFreshPlayer(context: BrowserContext, player: FreshPlayer): Promise<void> {
-  const page: Page = await context.newPage();
+  const page = await context.newPage();
 
   try {
-    await page.goto('/register', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('heading', { name: 'Inscription' }).waitFor();
-
-    await page.getByLabel('Pseudo').fill(player.pseudo);
-    await page.getByLabel(/^Adresse e-mail/).fill(player.email);
-    await page.getByLabel(/^Mot de passe/).fill(E2E_PASSWORD);
-    await page.getByLabel(/^Confirmation du mot de passe/).fill(E2E_PASSWORD);
-
-    await page.getByRole('button', { name: "S'inscrire" }).click();
-
-    await page
-      .getByRole('heading', { name: `Bienvenue, ${player.pseudo}.` })
-      .waitFor({ timeout: REGISTRATION_TIMEOUT });
+    await registerFreshPlayerThroughUi(page, player);
   } finally {
     await page.close();
   }

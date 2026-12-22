@@ -12,6 +12,7 @@ import {
   streakAfter,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { runInSavepoint } from '../lib/savepoint';
@@ -503,4 +504,21 @@ export async function claimDailyQuest(
     rewardEcus: config.rewardEcus,
     ...bonuses,
   };
+}
+
+/** État des quêtes du joueur courant, lu sur la base racine. */
+export async function getDailyQuestsForUser(
+  userId: string,
+  now: Date = new Date(),
+): Promise<DailyQuestsView> {
+  return getDailyQuests(db, userId, now);
+}
+
+/** Réclamation d'une quête, transaction portée par le service. */
+export async function claimDailyQuestForUser(
+  userId: string,
+  key: string,
+  now: Date = new Date(),
+): Promise<ClaimDailyQuestResult> {
+  return db.transaction().execute((trx) => claimDailyQuest(trx, userId, key, now));
 }

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 import { readSecondAccountFixture, secondStorageStatePath } from '../fixtures/second-account';
+import { expect, test } from '../fixtures/test';
 
 // Enchères encadrées — parcours à deux comptes.
 //
@@ -153,7 +154,7 @@ test('enchères — créer, miser à deux, suivre le prix courant et le compte �
     // 2. Le second compte ouvre l'onglet Enchères au clavier et mise.
     buyerContext = await browser.newContext({
       baseURL: BASE_URL,
-      storageState: secondStorageStatePath,
+      storageState: secondStorageStatePath(),
       ignoreHTTPSErrors: true,
       locale: 'fr-FR',
       timezoneId: 'Europe/Paris',

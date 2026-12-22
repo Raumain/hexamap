@@ -215,7 +215,7 @@ function CompletionRewardsBody({
 
   if (!view.enabled) {
     return (
-      <p className="break-words rounded-[2px] border border-veil bg-cabinet-sunk/40 px-3 py-3 text-sm leading-relaxed text-vellum/70">
+      <p className="break-words rounded-sheet border border-veil bg-cabinet-sunk/40 px-3 py-3 text-sm leading-relaxed text-vellum/70">
         {COMPLETION_REWARDS.disabled}
       </p>
     );
@@ -256,7 +256,7 @@ function EligibleRow({
 }) {
   const label = completionRewardLabel(reward);
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex min-w-0 flex-col gap-3 rounded-sheet border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="min-w-0 break-words text-[14px] leading-snug text-vellum">{label}</p>
       <button
         type="button"
@@ -273,7 +273,7 @@ function EligibleRow({
 
 function ClaimedHistory({ claimed }: { claimed: readonly CompletionRewardClaimed[] }) {
   return (
-    <details className="group min-w-0 rounded-[2px] border border-veil bg-cabinet-sunk/30">
+    <details className="group min-w-0 rounded-sheet border border-veil bg-cabinet-sunk/30">
       <summary
         className={`flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 font-mono text-xs uppercase tracking-[0.14em] text-brass marker:hidden [&::-webkit-details-marker]:hidden ${focusRingClass}`}
       >

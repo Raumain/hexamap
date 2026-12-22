@@ -15,6 +15,7 @@ import {
   addWeeks,
   type Category,
   currentWeekLabel,
+  DAY_MS,
   isoWeekRange,
   tableauSignature,
 } from '@hexamap/shared';
@@ -396,10 +397,12 @@ async function ledgerReasons(userId: string): Promise<string[]> {
 
 async function badgesOf(
   userId: string,
-): Promise<{ badge_key: string; source_tableau_id: string | null }[]> {
+): Promise<
+  { badge_key: string; source_tableau_id: string | null; source_card_id: string | null }[]
+> {
   return db
     .selectFrom('user_badges')
-    .select(['badge_key', 'source_tableau_id'])
+    .select(['badge_key', 'source_tableau_id', 'source_card_id'])
     .where('user_id', '=', userId)
     .orderBy('badge_key', 'asc')
     .execute();
@@ -1023,6 +1026,69 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
     expect(badge.source_card_id).toBe(firstCard.cardId);
   });
 
+  it('six ex æquo du jour reçoivent tous grand-livre, solde et badge OR, une seule fois', async () => {
+    const label = '2099-03-21';
+    const players = await Promise.all(Array.from({ length: 6 }, () => signUp()));
+    const fixtures = await Promise.all(
+      players.map((player, index) =>
+        reveal(
+          player.userId,
+          3_700,
+          new Date(`${label}T${String(8 + index).padStart(2, '0')}:00:00.000Z`),
+        ),
+      ),
+    );
+
+    const currencyBefore = new Map<string, number>();
+    for (const player of players) {
+      currencyBefore.set(player.userId, await readCurrency(player.userId));
+    }
+
+    const outcome = await settleDay(db, label);
+    expect(outcome.settled).toBe(true);
+    expect(outcome.kind).toBe('DAY');
+    expect(outcome.label).toBe(label);
+    expect(outcome.winners).toBe(6);
+
+    const currencyAfterFirst = new Map<string, number>();
+    for (const [index, player] of players.entries()) {
+      const reasons = await ledgerReasons(player.userId);
+      expect(reasons.filter((reason) => reason === `PALMARES_DAY:${label}`)).toHaveLength(1);
+
+      const delta = await db
+        .selectFrom('currency_ledger')
+        .select('delta')
+        .where('user_id', '=', player.userId)
+        .where('reason', '=', `PALMARES_DAY:${label}`)
+        .executeTakeFirstOrThrow();
+      expect(delta.delta).toBe(10);
+
+      const before = currencyBefore.get(player.userId) ?? 0;
+      const after = await readCurrency(player.userId);
+      expect(after - before).toBe(10);
+      currencyAfterFirst.set(player.userId, after);
+
+      expect(await bonusOf(player.userId)).toBe(0);
+
+      const badges = await badgesOf(player.userId);
+      expect(badges).toHaveLength(1);
+      expect(badges[0]?.badge_key).toBe('OR');
+      expect(badges[0]?.source_tableau_id).toBeNull();
+      expect(badges[0]?.source_card_id).toBe(fixtures[index]?.cardId ?? null);
+    }
+
+    const replay = await settleDay(db, label);
+    expect(replay.settled).toBe(false);
+    expect(replay.winners).toBe(0);
+
+    for (const player of players) {
+      expect(await readCurrency(player.userId)).toBe(currencyAfterFirst.get(player.userId) ?? 0);
+      const reasons = await ledgerReasons(player.userId);
+      expect(reasons.filter((reason) => reason === `PALMARES_DAY:${label}`)).toHaveLength(1);
+      expect(await badgesOf(player.userId)).toHaveLength(1);
+    }
+  });
+
   it('`PALMARES_PAYOUTS_ENABLED = false` garde les badges et coupe écus et charges', async () => {
     const label = '2099-W12';
     const podium = await Promise.all([
@@ -1065,7 +1131,7 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
     const now = new Date('2027-06-01T00:00:00.000Z');
     await db
       .updateTable('tableau_compositions')
-      .set({ last_submitted_at: new Date(now.getTime() - 400 * 86_400_000) })
+      .set({ last_submitted_at: new Date(now.getTime() - 400 * DAY_MS) })
       .where('user_id', '=', userId)
       .execute();
 

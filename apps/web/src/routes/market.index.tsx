@@ -48,7 +48,7 @@ import { isWished, wishlistQueryOptions } from '../lib/wishlist';
 const scoreFormatter = new Intl.NumberFormat('fr-FR');
 
 const buyButtonClass =
-  'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-11 touch-manipulation items-center justify-center rounded-sheet border border-brass bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-60';
 
 const MARKET_TABS = ['listings', 'auctions', 'mine'] as const;
 type MarketTab = (typeof MARKET_TABS)[number];
@@ -97,7 +97,7 @@ function MarketPage() {
 }
 
 const tabBaseClass =
-  'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-[2px] px-1.5 font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass sm:px-4 sm:text-xs sm:tracking-[0.16em]';
+  'inline-flex min-h-11 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-sheet px-1.5 font-mono text-[11px] uppercase tracking-[0.02em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass sm:px-4 sm:text-xs sm:tracking-[0.16em]';
 
 function tabStateClass(active: boolean): string {
   return active ? 'bg-brass text-cabinet' : 'text-vellum/65 hover:text-brass';
@@ -282,7 +282,7 @@ function AuctionsPanel() {
           <Link
             to="/market"
             search={{ tab: 'mine' }}
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {AUCTIONS.manageMine}
           </Link>
@@ -390,21 +390,12 @@ function ListingsPanel({ userId }: { userId: string }) {
 
   const items = listingsQuery.data?.items ?? [];
   const total = listingsQuery.data?.total ?? 0;
+  const hasActiveFilters = category !== '' || rarity !== '';
 
-  if (items.length === 0) {
-    return (
-      <div className="border-y border-veil px-4 py-16 text-center">
-        <p className="font-display text-base italic text-vellum/60">{MARKET.emptyTitle}</p>
-        <p className="mt-2 font-display text-sm italic text-vellum/60">{MARKET.emptyDescription}</p>
-        <Link
-          to="/market"
-          search={{ tab: 'mine' }}
-          className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
-        >
-          {MARKET.manageMine}
-        </Link>
-      </div>
-    );
+  function resetFilters(): void {
+    setCategory('');
+    setRarity('');
+    setOffset(0);
   }
 
   return (
@@ -421,7 +412,9 @@ function ListingsPanel({ userId }: { userId: string }) {
           setOffset(0);
         }}
         countLabel={listingsCountLabel(items.length, total)}
-        pageLabel={`${offset + 1}–${Math.min(offset + limit, total)} / ${total}`}
+        pageLabel={
+          total > 0 ? `${offset + 1}–${Math.min(offset + limit, total)} / ${total}` : undefined
+        }
         canPrevious={offset > 0}
         canNext={offset + limit < total}
         onPrevious={() => setOffset((current) => Math.max(0, current - limit))}
@@ -434,26 +427,30 @@ function ListingsPanel({ userId }: { userId: string }) {
         </div>
       ) : null}
 
-      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {items.map((listing) => (
-          <ListingCard
-            key={listing.id}
-            listing={listing}
-            isOwn={listing.seller.id === userId}
-            wished={isWished(
-              wishlistQuery.data?.items,
-              listing.card.category,
-              listing.card.refCode,
-            )}
-            buyPending={buyMutation.isPending && buyMutation.variables === listing.id}
-            onBuy={(trigger) => {
-              buyMutation.reset();
-              buyTriggerRef.current = trigger;
-              setBuyTarget(listing);
-            }}
-          />
-        ))}
-      </ul>
+      {items.length === 0 ? (
+        <ListingsEmptyState hasActiveFilters={hasActiveFilters} onReset={resetFilters} />
+      ) : (
+        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {items.map((listing) => (
+            <ListingCard
+              key={listing.id}
+              listing={listing}
+              isOwn={listing.seller.id === userId}
+              wished={isWished(
+                wishlistQuery.data?.items,
+                listing.card.category,
+                listing.card.refCode,
+              )}
+              buyPending={buyMutation.isPending && buyMutation.variables === listing.id}
+              onBuy={(trigger) => {
+                buyMutation.reset();
+                buyTriggerRef.current = trigger;
+                setBuyTarget(listing);
+              }}
+            />
+          ))}
+        </ul>
+      )}
 
       <ConfirmBuyDialog
         open={buyTarget !== null}
@@ -472,6 +469,38 @@ function ListingsPanel({ userId }: { userId: string }) {
       {revealedSecrets.length > 0 ? (
         <SecretRevealModal secrets={revealedSecrets} onClose={() => setRevealedSecrets([])} />
       ) : null}
+    </div>
+  );
+}
+
+interface ListingsEmptyStateProps {
+  hasActiveFilters: boolean;
+  onReset: () => void;
+}
+
+function ListingsEmptyState({ hasActiveFilters, onReset }: ListingsEmptyStateProps) {
+  return (
+    <div className="border-y border-veil px-4 py-16 text-center">
+      <p className="font-display text-base italic text-vellum/60">
+        {hasActiveFilters ? MARKET.emptyFilteredTitle : MARKET.emptyTitle}
+      </p>
+      <p className="mt-2 font-display text-sm italic text-vellum/60">
+        {hasActiveFilters ? MARKET.emptyFilteredDescription : MARKET.emptyDescription}
+      </p>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        {hasActiveFilters ? (
+          <button type="button" onClick={onReset} className={outlineButtonClass}>
+            {MARKET.resetFilters}
+          </button>
+        ) : null}
+        <Link
+          to="/market"
+          search={{ tab: 'mine' }}
+          className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+        >
+          {MARKET.manageMine}
+        </Link>
+      </div>
     </div>
   );
 }

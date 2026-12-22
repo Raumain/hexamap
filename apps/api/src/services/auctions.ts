@@ -1,9 +1,10 @@
 import type { AuctionStatus, CardCategory, Database, Rarity } from '@hexamap/db';
 import { nextMinimumBid, shouldExtendAuction, validateAuctionDuration } from '@hexamap/shared';
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { type AuctionsConfig, readAuctionsConfig } from './config';
 import { cardNomKey, type Executor, resolveCardNoms } from './draw';
 import { emitNotification } from './notifications';
@@ -993,4 +994,60 @@ export async function getAuction(
   }));
 
   return { auction, bids };
+}
+
+/** Enchères ouvertes pour la route : règlement paresseux puis lecture. */
+export async function listOpenAuctionsForUser(
+  viewerId: string,
+  now: Date,
+  filters: AuctionFilters = {},
+): Promise<AuctionListResult> {
+  await settleDueAuctions(db, now);
+  return listOpenAuctions(db, viewerId, now, filters);
+}
+
+/** Enchères du joueur pour la route : règlement paresseux puis lecture. */
+export async function getMyAuctionsForUser(userId: string, now: Date): Promise<AuctionMineResult> {
+  await settleDueAuctions(db, now);
+  return getMyAuctions(db, userId, now);
+}
+
+/** Création d'enchère pour la route : règlement préalable puis transaction. */
+export async function createAuctionForUser(
+  sellerId: string,
+  input: CreateAuctionInput,
+  now: Date,
+): Promise<AuctionView> {
+  await settleDueAuctions(db, now);
+  return db.transaction().execute((trx) => createAuction(trx, sellerId, input, now));
+}
+
+/** Détail d'une enchère pour la route. */
+export async function getAuctionForUser(
+  auctionId: string,
+  viewerId: string,
+  now: Date,
+): Promise<AuctionDetailResult> {
+  return getAuction(db, auctionId, viewerId, now);
+}
+
+/** Mise sur une enchère pour la route : règlement préalable puis transaction. */
+export async function placeBidForUser(
+  auctionId: string,
+  bidderId: string,
+  amount: number,
+  now: Date,
+): Promise<{ auction: AuctionView; balance: number }> {
+  await settleDueAuctions(db, now);
+  return db.transaction().execute((trx) => placeBid(trx, auctionId, bidderId, amount, now));
+}
+
+/** Annulation d'enchère pour la route : règlement préalable puis transaction. */
+export async function cancelAuctionForUser(
+  auctionId: string,
+  sellerId: string,
+  now: Date,
+): Promise<{ cancelled: true }> {
+  await settleDueAuctions(db, now);
+  return db.transaction().execute((trx) => cancelAuction(trx, auctionId, sellerId, now));
 }

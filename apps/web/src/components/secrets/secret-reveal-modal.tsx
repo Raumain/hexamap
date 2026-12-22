@@ -57,7 +57,7 @@ export function SecretRevealModal({ secrets, onClose }: SecretRevealModalProps) 
         {secrets.map((secret) => (
           <li
             key={secret.key}
-            className="rounded-[2px] border border-brass/30 bg-cabinet-sunk/40 p-4"
+            className="rounded-sheet border border-brass/30 bg-cabinet-sunk/40 p-4"
           >
             <p className="font-display text-lg text-vellum">{secret.label}</p>
             <p className="mt-1 text-sm leading-relaxed text-vellum/70">{secret.description}</p>
@@ -85,7 +85,7 @@ export function SecretRevealModal({ secrets, onClose }: SecretRevealModalProps) 
         ref={closeRef}
         type="button"
         onClick={onClose}
-        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-[2px] border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
+        className="mt-6 inline-flex min-h-11 w-full items-center justify-center rounded-sheet border border-brass/40 px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] text-vellum/80 transition-colors duration-150 hover:border-brass hover:text-vellum"
       >
         {SECRETS_ROOM.reveal.close}
       </button>

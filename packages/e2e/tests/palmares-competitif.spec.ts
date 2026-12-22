@@ -1,9 +1,11 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { createDb } from '../../db/src/index';
 import { badgePeriodLabel } from '../../shared/src/badges';
 import { addWeeks, currentWeekLabel } from '../../shared/src/palmares';
 import type { Category, Rarity } from '../../shared/src/rarity';
 import { tableauSignature } from '../../shared/src/tableau-signature';
+import { acquireExclusiveLock, LOCK_TIMEOUT_MS } from '../fixtures/exclusive';
+import { expect, test } from '../fixtures/test';
 
 // Le Palmarès compétitif ne se prouve pas sur une réponse HTTP : il faut voir
 // deux onglets changer d'échelle, un podium porter ses métaux, un badge survivre
@@ -17,9 +19,10 @@ import { tableauSignature } from '../../shared/src/tableau-signature';
 // il ne peut pas porter le règlement semé. Leurs identifiants sont stables et
 // nommés ici en clair — la fixture les supprime et les réinsère à chaque passage.
 //
-// L'ordre d'exécution est celui du fichier (`fullyParallel: false`,
-// `workers: 1`) : chaque cas nettoie ses propres lignes avant de les recréer,
-// pour qu'un retry ne laisse pas deux « Tableau du concours ».
+// L'ordre d'exécution est celui du fichier (`fullyParallel: false`) : chaque
+// cas nettoie ses propres lignes avant de les recréer, pour qu'un retry ne
+// laisse pas deux « Tableau du concours ». Entre workers, le verrou `palmares`
+// sérialise ce fichier avec `palmares.spec.ts` et `archives.spec.ts`.
 
 const ORIGIN = process.env.E2E_BASE_URL ?? 'https://hexamap.test';
 
@@ -111,7 +114,15 @@ interface ChargesBody {
 const databaseUrl = process.env.DATABASE_URL;
 const db = createDb(databaseUrl ?? 'postgres://hexamap:hexamap@db:5432/hexamap_e2e');
 
+let releasePalmaresLock: (() => void) | null = null;
+
+test.beforeAll(async () => {
+  test.setTimeout(LOCK_TIMEOUT_MS + 60_000);
+  releasePalmaresLock = await acquireExclusiveLock('palmares');
+});
+
 test.afterAll(async () => {
+  releasePalmaresLock?.();
   await db.destroy();
 });
 
@@ -152,7 +163,7 @@ async function readCharges(page: Page): Promise<ChargesBody> {
 }
 
 async function collection(page: Page): Promise<CollectionCard[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok(), 'la collection du compte E2E doit être lisible').toBe(true);
   return ((await response.json()) as { items: CollectionCard[] }).items;
 }

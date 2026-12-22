@@ -1,12 +1,12 @@
 import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
+import { env } from '../env';
 import { errorSchema } from '../lib/error-schema';
-import { HttpError } from '../lib/http-error';
+import { sendHttpError } from '../lib/http-error';
+import { securityHeaders } from '../lib/security-headers';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { type FeedbackScreenshot, submitFeedback } from '../services/feedback';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
+import { type FeedbackScreenshot, loadFeedbackImage, submitFeedback } from '../services/feedback';
 
 const feedbackTypeSchema = t.Union([t.Literal('bug'), t.Literal('suggestion')]);
 
@@ -52,11 +52,7 @@ export function feedbackRoutes({ fetchImpl }: { fetchImpl: typeof fetch }) {
         set.status = 201;
         return result;
       } catch (error) {
-        if (error instanceof HttpError) {
-          set.status = error.status;
-          return { code: error.code, message: error.message };
-        }
-        throw error;
+        return sendHttpError(set, error);
       }
     },
     {
@@ -86,34 +82,42 @@ export function feedbackRoutes({ fetchImpl }: { fetchImpl: typeof fetch }) {
   );
 }
 
+export interface FeedbackImageRoutesOptions {
+  production?: boolean;
+}
+
 /**
  * Image publique d'une capture : identifiant aléatoire non devinable, servie
- * avec son MIME stocké et un cache immuable d'un an.
+ * avec son MIME stocké et un cache immuable d'un an. La `Response` brute
+ * échappe au hook global `onAfterHandle` : les en-têtes de sécurité et le
+ * `X-Robots-Tag` sont posés explicitement.
  */
-export const feedbackImageRoutes = new Elysia({ name: 'routes.feedback-images' }).get(
-  '/feedback/images/:id',
-  async ({ params, set }) => {
-    const row = await db
-      .selectFrom('feedback_images')
-      .select(['mime_type', 'data'])
-      .where('id', '=', params.id)
-      .executeTakeFirst();
+export function feedbackImageRoutes(options: FeedbackImageRoutesOptions = {}) {
+  const production = options.production ?? env.NODE_ENV === 'production';
 
-    if (!row) {
-      set.status = 404;
-      return imageNotFound;
-    }
+  return new Elysia({ name: 'routes.feedback-images' }).get(
+    '/feedback/images/:id',
+    async ({ params, request, set }) => {
+      const image = await loadFeedbackImage(params.id);
 
-    return new Response(new Uint8Array(row.data), {
-      status: 200,
-      headers: {
-        'Content-Type': row.mime_type,
-        'Cache-Control': IMAGE_CACHE_CONTROL,
-        'Content-Length': String(row.data.byteLength),
-      },
-    });
-  },
-  {
-    params: t.Object({ id: t.String({ minLength: 1, maxLength: 128 }) }),
-  },
-);
+      if (!image) {
+        set.status = 404;
+        return imageNotFound;
+      }
+
+      return new Response(image.data, {
+        status: 200,
+        headers: {
+          ...securityHeaders(request, { production }),
+          'X-Robots-Tag': 'noindex',
+          'Content-Type': image.mimeType,
+          'Cache-Control': IMAGE_CACHE_CONTROL,
+          'Content-Length': String(image.data.byteLength),
+        },
+      });
+    },
+    {
+      params: t.Object({ id: t.String({ minLength: 1, maxLength: 128 }) }),
+    },
+  );
+}

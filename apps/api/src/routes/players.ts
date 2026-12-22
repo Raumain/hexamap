@@ -1,9 +1,8 @@
 import { Elysia, t } from 'elysia';
 import { auth } from '../auth';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
-import { loadPlayerProfile } from '../services/profile';
-import { badgeSchema as cardBadgeSchema } from './cards';
+import { loadPublicPlayerProfile } from '../services/profile';
+import { badgeSchema as cardBadgeSchema } from './schemas';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
@@ -128,7 +127,7 @@ export const playerRoutes = new Elysia({ name: 'routes.players' })
   .get(
     '/players/:id',
     async ({ params, viewerId, set }) => {
-      const player = await loadPlayerProfile(db, params.id, viewerId);
+      const player = await loadPublicPlayerProfile(params.id, viewerId);
       if (!player) {
         set.status = 404;
         return playerNotFound;

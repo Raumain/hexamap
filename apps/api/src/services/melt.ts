@@ -12,10 +12,11 @@ import {
   selectMeltCards,
 } from '@hexamap/shared';
 import { Kysely, sql, type Transaction } from 'kysely';
+import { db } from '../db';
 import { requireRarity } from '../lib/card-fields';
 import { challengeNow } from '../lib/challenge-clock';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { creditBonusCharges } from './charges';
 import { readDuplicateMeltConfig } from './config';
 import type { Executor } from './draw';
@@ -336,4 +337,14 @@ export async function meltDuplicates(
   // appeler `invalidatePlayerSeoCache()` après le commit. Vider ici exposerait
   // une page pré-commit qu'une résolution concurrente recacherait 10 min.
   return meltInside(exec, userId, rarity, now);
+}
+
+/** État de la fonte pour les routes, lu sur la base racine. */
+export async function getMeltStateForUser(userId: string): Promise<MeltState> {
+  return getMeltState(db, userId);
+}
+
+/** Fonte des doublons pour les routes, transaction portée par le service. */
+export async function meltDuplicatesForUser(userId: string, rarity: string): Promise<MeltResult> {
+  return meltDuplicates(db, userId, rarity);
 }

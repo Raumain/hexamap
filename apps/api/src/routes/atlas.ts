@@ -1,8 +1,8 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { loadAtlasDepartement, loadAtlasShare, loadAtlasSummary } from '../services/atlas';
+import { getAtlasDepartement, getAtlasShare, getAtlasSummary } from '../services/atlas';
 
 /**
  * Routes de l'atlas (salle L'Assemblage).
@@ -110,8 +110,6 @@ const shareSchema = t.Object(
   { additionalProperties: false },
 );
 
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
-
 const departementNotFound = {
   code: 'DEPARTEMENT_NOT_FOUND',
   message: 'Ce département est introuvable ou hors de la carte.',
@@ -123,7 +121,7 @@ export const atlasRoutes = new Elysia({ name: 'routes.atlas' })
     '/atlas/summary',
     async ({ user, status }) => {
       if (!user) return status(401, unauthorized);
-      return loadAtlasSummary(db, user.id);
+      return getAtlasSummary(user.id);
     },
     {
       response: {
@@ -136,7 +134,7 @@ export const atlasRoutes = new Elysia({ name: 'routes.atlas' })
     '/atlas/share',
     async ({ user, status }) => {
       if (!user) return status(401, unauthorized);
-      return loadAtlasShare(db, user.id);
+      return getAtlasShare(user.id);
     },
     {
       response: {
@@ -149,7 +147,7 @@ export const atlasRoutes = new Elysia({ name: 'routes.atlas' })
     '/atlas/departements/:code',
     async ({ user, params, status }) => {
       if (!user) return status(401, unauthorized);
-      const detail = await loadAtlasDepartement(db, params.code, user.id);
+      const detail = await getAtlasDepartement(params.code, user.id);
       if (!detail) return status(404, departementNotFound);
       return detail;
     },
