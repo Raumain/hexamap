@@ -86,6 +86,27 @@ describe('Schéma d’environnement — TRUSTED_PROXIES en production', () => {
     expect(issue.message).toContain('invalide');
   });
 
+  it('refuse une zone IPv6 en production', () => {
+    const issue = trustedProxiesIssue({ ...productionEnv, TRUSTED_PROXIES: 'fe80::1%eth0' });
+    expect(issue.message).toContain('invalide');
+  });
+
+  it('refuse un mélange associant une entrée valide à un préfixe /0 en production', () => {
+    const issue = trustedProxiesIssue({
+      ...productionEnv,
+      TRUSTED_PROXIES: '172.18.0.0/16,0.0.0.0/0',
+    });
+    expect(issue.message).toContain('/0');
+  });
+
+  it('accepte une entrée IPv6 valide en production', () => {
+    const parsed = parseEnv({
+      ...productionEnv,
+      TRUSTED_PROXIES: '::1, 2001:db8::/32',
+    });
+    expect(parsed.TRUSTED_PROXIES).toBe('::1, 2001:db8::/32');
+  });
+
   it('accepte une liste valide en production', () => {
     const parsed = parseEnv({
       ...productionEnv,

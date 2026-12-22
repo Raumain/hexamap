@@ -27,7 +27,7 @@
 | `bun run dev:api` / `bun run dev:web` | API en watch / Vite sur `:5174` (`package.json:13-14`, `apps/web/vite.config.ts:66-80`) | non |
 | `bun run build` | Build API puis `tsr generate`, tsc, tsc SW, `vite build` (`package.json:15`, `apps/web/package.json:8`) | non |
 | `bun run typecheck` | Enchaîne shared → db → api → web → spec → e2e (`package.json:16`) | oui — exit 0 |
-| `bun run lint` / `bun run lint:fix` | `biome check .` / `biome check --write .` (`package.json:17-18`) | oui (check, exit 0, 37 warnings) / non |
+| `bun run lint` / `bun run lint:fix` | `biome check .` / `biome check --write .` (`package.json:17-18`) | oui (check, exit 0, 55 warnings) / non |
 | `bun run test` (ou `test:spec`) | `bun test packages/spec/src` puis `perf` seul (`package.json:19-20`) | oui (via la gate) |
 | `bun test packages/spec/src/<fichier>` | Spec ciblée ; suppose base de test préparée et `DATABASE_URL=TEST_DATABASE_URL` (`scripts/gate.sh:148-158`) | non |
 | `bun run db:migrate` | Applique les migrations sur `DATABASE_URL` (`package.json:23`, `packages/db/package.json:10`) | non |
@@ -50,14 +50,14 @@
 ## 5. Contraintes dures
 - Schéma : toute évolution passe par une migration Kysely dans `packages/db/migrations/*.ts`, puis `bun run db:types` ; `db:prepare` applique les migrations sur la base de test (`packages/db/package.json:10-13`, `scripts/gate.sh:148-158`).
 - Base inaccessible depuis l'hôte : `.env` pointe l'hôte Docker `db` ; migrations/tests passent par le service `dev` ou la gate (`scripts/gate.sh:77-80`, `.env.example:9,17-21`, `compose.yml:42-64`). La gate refuse `NODE_ENV=production`, `TEST_DATABASE_URL` absente ou égale à `DATABASE_URL` (`scripts/gate.sh:68-72,148-156`).
-- Secrets/env : `.env` ignoré, `.env.example` suivi ; `BETTER_AUTH_SECRET=change-me` est refusé (minimum 32 caractères + rejet explicite) (`apps/api/src/env.ts:10,100-108`, `.env.example:33-36`, `.gitignore:5-7`). Clés VAPID jamais commitées (`docker-compose.prod.yml:121-129`, `.env.example:109-117`).
-- Production : `POSTGRES_PASSWORD`, `DATABASE_URL`, `PROD_*`, `BETTER_AUTH_SECRET`, `TRUSTED_PROXIES` et les six `STRIPE_*` sont exigés par `${VAR:?}` (`docker-compose.prod.yml:32,80-95,107,126-131`). Migrations au démarrage si `RUN_MIGRATIONS=1` (`scripts/prod-entrypoint.sh:8-11`). Dokploy = override `docker-compose.dokploy.yml` à combiner avec `docker-compose.prod.yml`, jamais seul (`docker-compose.dokploy.yml:1-3`).
+- Secrets/env : `.env` ignoré, `.env.example` suivi ; `BETTER_AUTH_SECRET=change-me` est refusé (minimum 32 caractères + rejet explicite) (`apps/api/src/env.ts:10,100-108`, `.env.example:33-36`, `.gitignore:5-7`). Clés VAPID jamais commitées (`docker-compose.prod.yml:136-144`, `.env.example:130-138`).
+- Production : `POSTGRES_PASSWORD`, `DATABASE_URL`, `PROD_*`, `BETTER_AUTH_SECRET`, `TRUSTED_PROXIES` et les six `STRIPE_*` sont exigés par `${VAR:?}` (`docker-compose.prod.yml:32,80-95,111,130-135`). Migrations au démarrage si `RUN_MIGRATIONS=1` (`scripts/prod-entrypoint.sh:8-11`). Dokploy = override `docker-compose.dokploy.yml` à combiner avec `docker-compose.prod.yml`, jamais seul (`docker-compose.dokploy.yml:1-3`).
 - Artefacts à ne pas committer : `.env`, `dist/`, `apps/web/dev-dist`, `.vite`, `coverage`, `test-results`, `playwright-report`, `blob-report`, `packages/e2e/.auth/`, `packages/db/src/types.generated.ts`, `backups/` (`.gitignore:5-24`).
 - Dépendances et code mort contrôlés par la gate : `madge --circular` sur `apps packages scripts` et `knip` (`scripts/gate.sh:124-136`, `knip.json:1-26`).
 
 ## 6. Pièges vérifiés
 1. **Pas de `bun test` nu à la racine** : il ramasse aussi les specs Playwright de `packages/e2e` ; utiliser `packages/spec/src` puis `packages/spec/perf` seule en dernier (`scripts/gate.sh:161-175`, `package.json:19-20`).
-2. **`bun run lint` peut être vert avec des warnings** : dernier passage exit 0 avec 37 warnings ; `noConsole` n'est bloquant que dans `apps/web/**` (`biome.json:45-70`).
+2. **`bun run lint` peut être vert avec des warnings** : dernier passage exit 0 avec 55 warnings ; `noConsole` n'est bloquant que dans `apps/web/**` (`biome.json:45-70`).
 3. **Specs et base de dev** : `bun run test` ne bascule pas `DATABASE_URL` ; la gate l'assigne explicitement à `TEST_DATABASE_URL` avant `db:prepare` et les tests (`scripts/gate.sh:153-158`). Hors conteneur, l'hôte `db` ne résout pas (`scripts/gate.sh:77-80`).
 4. **Références orphelines** : les mentions du dossier `.docs` et de `GATE-NOTES.md`, déjà absents du dépôt, ont été nettoyées (phase D36) ; les commentaires de `apps`, `packages`, `scripts` et des fichiers racine sont autoportants et `knip.json` n'a plus d'exception `ignoreFiles`.
 5. **CI ≠ `ci:check`** : `.github/workflows/ci.yml` lance `bun run gate` avec `GATE_NO_REEXEC=1` et son propre Postgres (`ci.yml:27-58`) ; en local la gate relance dans Docker `dev` et échoue sans Docker (`scripts/gate.sh:77-102`). `bun run ci:check` est une séquence distincte non utilisée par le workflow (`scripts/ci-check.ts:11-33`).
@@ -67,7 +67,7 @@
 - Toujours travailler sur une nouvelle branche dédiée à la tâche (jamais directement sur `main` ni sur une branche existante), au format `type/slug` (`aidd_docs/memory/vcs.md`).
 - Lire les fichiers concernés et vérifier les scripts dans les `package.json` avant d'agir ; annoncer le périmètre et ne refactoriser que ce qui est demandé.
 - Ne pas modifier les fichiers générés ni créer de documentation d'état non demandée.
-- Avant de conclure : `bun run lint`, `bun run typecheck`, puis `bun run gate` (couches complètes, specs et perf incluses). Dernier passage vérifié : lint exit 0 (37 warnings), typecheck exit 0, gate exit 0 en 92 s.
+- Avant de conclure : `bun run lint`, `bun run typecheck`, puis `bun run gate` (couches complètes, specs et perf incluses). Dernier passage vérifié : lint exit 0 (55 warnings), typecheck exit 0, gate exit 0 en 92 s.
 - Toute commande DB/tests hors gate passe par Docker (`dev` ou `docker-compose.e2e.yml`), avec `DATABASE_URL` pointé sur la base de test ; jamais sur la base de développement.
 - Le plugin `.opencode/plugin/gate.ts` lance Biome sur chaque fichier JS/TS édité et affiche un rappel `bun run gate` quand l'arbre de travail change (`gate.ts:201-223,243-248`).
 
