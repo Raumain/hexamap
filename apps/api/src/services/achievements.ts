@@ -10,7 +10,7 @@ import { db } from '../db';
 import { HttpError } from '../lib/http-error';
 import type { Executor } from './draw';
 import { emitNotification } from './notifications';
-import { loadTableauScores } from './tableaux';
+import { loadTableauScores } from './tableau-score';
 
 const PAYOUTS_KEY = 'ACHIEVEMENT_PAYOUTS_ENABLED';
 const PARIS_DATE = new Intl.DateTimeFormat('fr-CA', {

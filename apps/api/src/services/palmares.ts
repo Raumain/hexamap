@@ -24,7 +24,7 @@ import type { Executor } from './draw';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
 import { ensurePalmaresTheme, readPalmaresTheme, resolveThemeCardInitials } from './palmares-theme';
 import { secretTitle } from './secrets';
-import { eligibilityOf } from './tableaux';
+import { eligibilityOf } from './tableau-composition';
 
 export interface PalmaresCard {
   /** `null` quand la carte a été fusionnée : il n'y a alors plus de fiche à lier. */

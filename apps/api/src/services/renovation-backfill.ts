@@ -13,10 +13,11 @@ import {
 } from '@hexamap/shared';
 import { Kysely, sql } from 'kysely';
 import { requireGameCardFields, requireRarity, requireScore } from '../lib/card-fields';
+import type { CardRow, SelectedCards } from '../lib/tableau-validation';
 import type { Executor } from './draw';
 import { PALMARES_SWEEP_LOCK_KEY } from './palmares-scheduler';
 import { settleDay } from './palmares-settlement';
-import { type CardRow, resolveGeography, type SelectedCards } from './tableaux';
+import { resolveGeography } from './tableau-geography';
 
 /**
  * Rattrapage des scores de rénovation — orchestration serveur.

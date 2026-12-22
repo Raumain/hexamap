@@ -57,37 +57,103 @@ function signatureOfEntry(entry: WeekEntry): string {
   return tableauSignature(TABLEAU_SLOTS.map((slot) => entry.cardsBySlot[slot]));
 }
 
+interface LedgerPayout {
+  userId: string;
+  delta: number;
+}
+
+interface BadgeInsert {
+  userId: string;
+  badgeKey: 'OR' | 'ARGENT' | 'BRONZE';
+  sourceTableauId: string | null;
+  sourceCardId: string | null;
+}
+
 /**
- * Écrit la prime d'un joueur. `on conflict do nothing` sans cible couvre
- * l'index partiel `currency_ledger_palmares_uniq` comme les autres contraintes :
- * un rejeu n'écrit rien, et la seconde garde du règlement tient.
+ * Écrit les primes d'un règlement en lot. `on conflict do nothing` sans cible
+ * couvre l'index partiel `currency_ledger_palmares_uniq` comme les autres
+ * contraintes : un rejeu n'écrit rien, et la seconde garde du règlement tient.
+ * Seules les lignes réellement insérées (`returning`) créditent les soldes.
  */
-async function payLedger(
+async function payLedgerBatch(
   exec: Executor,
-  userId: string,
-  delta: number,
   reason: string,
+  entries: readonly LedgerPayout[],
 ): Promise<void> {
-  if (delta === 0) {
+  const payouts = entries.filter((entry) => entry.delta !== 0);
+  if (payouts.length === 0) {
     return;
   }
+
   const inserted = await exec
     .insertInto('currency_ledger')
-    .values({ user_id: userId, delta, reason })
+    .values(payouts.map((entry) => ({ user_id: entry.userId, delta: entry.delta, reason })))
     .onConflict((oc) => oc.doNothing())
-    .returning('id')
-    .executeTakeFirst();
+    .returning(['user_id', 'delta'])
+    .execute();
 
-  if (!inserted) {
+  if (inserted.length === 0) {
     return;
   }
+
+  const userIds = inserted.map((row) => row.user_id);
+  const deltas = inserted.map((row) => row.delta);
 
   // Le grand-livre et la colonne vont ensemble : le solde affiché et le marché ne
   // lisent que `"user".currency`. Un rejeu (conflit) ne recrédite pas.
+  await sql`
+    update "user" as u
+    set currency = coalesce(u.currency, 0) + v.delta
+    from unnest(${userIds}::text[], ${deltas}::integer[]) as v(user_id, delta)
+    where u.id = v.user_id
+  `.execute(exec);
+}
+
+/** Insère les badges d'un règlement en une seule requête, sans rejeu. */
+async function insertBadgesBatch(
+  exec: Executor,
+  periodKind: SettlementKind,
+  label: string,
+  badges: readonly BadgeInsert[],
+): Promise<void> {
+  if (badges.length === 0) {
+    return;
+  }
   await exec
-    .updateTable('user')
-    .set({ currency: sql<number>`coalesce(currency, 0) + ${delta}` })
-    .where('id', '=', userId)
+    .insertInto('user_badges')
+    .values(
+      badges.map((badge) => ({
+        user_id: badge.userId,
+        period_kind: periodKind,
+        period_label: label,
+        badge_key: badge.badgeKey,
+        source_tableau_id: badge.sourceTableauId,
+        source_card_id: badge.sourceCardId,
+      })),
+    )
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+}
+
+/** Pose la couronne de chaque gagnant en une seule mise à jour. */
+async function crownWinners(
+  exec: Executor,
+  label: string,
+  winners: readonly { userId: string; signature: string }[],
+): Promise<void> {
+  if (winners.length === 0) {
+    return;
+  }
+  await exec
+    .updateTable('tableau_compositions')
+    .set({ last_crowned_period: label })
+    .where((eb) =>
+      eb.or(
+        winners.map((winner) =>
+          eb.and([eb('user_id', '=', winner.userId), eb('signature', '=', winner.signature)]),
+        ),
+      ),
+    )
     .execute();
 }
 
@@ -146,41 +212,46 @@ async function settleWeekInside(
   }
 
   const badgeKeys = ['OR', 'ARGENT', 'BRONZE'] as const;
-  for (const winner of winners) {
-    const ecus = config.weeklyEcus[winner.rank - 1] ?? 0;
-    const charges = config.weeklyCharges[winner.rank - 1] ?? 0;
+  const badges = winners.map((winner) => ({
+    userId: winner.userId,
+    badgeKey: badgeKeys[winner.rank - 1] ?? 'BRONZE',
+    sourceTableauId: winner.tableauId,
+    sourceCardId: null,
+  }));
 
-    if (config.payoutsEnabled) {
-      await payLedger(exec, winner.userId, ecus, weekReason(label));
-      await creditBonusCharges(exec, winner.userId, charges, now);
+  if (config.payoutsEnabled) {
+    await payLedgerBatch(
+      exec,
+      weekReason(label),
+      winners.map((winner) => ({
+        userId: winner.userId,
+        delta: config.weeklyEcus[winner.rank - 1] ?? 0,
+      })),
+    );
+    for (const winner of winners) {
+      await creditBonusCharges(
+        exec,
+        winner.userId,
+        config.weeklyCharges[winner.rank - 1] ?? 0,
+        now,
+      );
     }
-
-    await exec
-      .insertInto('user_badges')
-      .values({
-        user_id: winner.userId,
-        period_kind: 'WEEK',
-        period_label: label,
-        badge_key: badgeKeys[winner.rank - 1] ?? 'BRONZE',
-        source_tableau_id: winner.tableauId,
-        source_card_id: null,
-      })
-      .onConflict((oc) => oc.doNothing())
-      .execute();
-
-    // Les badges de la semaine sont écrits : l'Éternel second se juge sur les
-    // trois derniers libellés, dans la même transaction. Aucun joueur hors
-    // ARGENT ne peut le satisfaire, la clé n'est donc insérée qu'une fois.
-    await evaluateEternelSecond(exec, winner.userId, label);
-
-    // Le règlement est le **seul** écrivain de la couronne.
-    await exec
-      .updateTable('tableau_compositions')
-      .set({ last_crowned_period: label })
-      .where('user_id', '=', winner.userId)
-      .where('signature', '=', winner.signature)
-      .execute();
   }
+
+  await insertBadgesBatch(exec, 'WEEK', label, badges);
+
+  // Les badges de la semaine sont écrits : l'Éternel second se juge sur les
+  // trois derniers libellés, dans la même transaction. Seul le gagnant ARGENT
+  // (deuxième place) peut le satisfaire : les trois semaines doivent être
+  // ARGENT, donc un joueur OR ou BRONZE cette semaine ne peut pas réunir la
+  // condition. La clé n'est ainsi insérée qu'une fois par règlement.
+  const silver = badges.find((badge) => badge.badgeKey === 'ARGENT');
+  if (silver) {
+    await evaluateEternelSecond(exec, silver.userId, label);
+  }
+
+  // Le règlement est le **seul** écrivain de la couronne.
+  await crownWinners(exec, label, winners);
 
   return { settled: true, kind: 'WEEK', label, winners: winners.length };
 }
@@ -258,36 +329,39 @@ async function settleThemeInside(
   }
 
   const badgeKeys = ['OR', 'ARGENT', 'BRONZE'] as const;
-  for (const winner of winners) {
-    const ecus = (config.weeklyEcus[winner.rank - 1] ?? 0) + config.themeEcusBonus;
-    const charges = (config.weeklyCharges[winner.rank - 1] ?? 0) + config.themeChargesBonus;
-
-    if (config.payoutsEnabled) {
-      await payLedger(exec, winner.userId, ecus, themeReason(label));
-      await creditBonusCharges(exec, winner.userId, charges, now);
+  if (config.payoutsEnabled) {
+    await payLedgerBatch(
+      exec,
+      themeReason(label),
+      winners.map((winner) => ({
+        userId: winner.userId,
+        delta: (config.weeklyEcus[winner.rank - 1] ?? 0) + config.themeEcusBonus,
+      })),
+    );
+    for (const winner of winners) {
+      await creditBonusCharges(
+        exec,
+        winner.userId,
+        (config.weeklyCharges[winner.rank - 1] ?? 0) + config.themeChargesBonus,
+        now,
+      );
     }
-
-    await exec
-      .insertInto('user_badges')
-      .values({
-        user_id: winner.userId,
-        period_kind: 'THEME',
-        period_label: label,
-        badge_key: badgeKeys[winner.rank - 1] ?? 'BRONZE',
-        source_tableau_id: winner.tableauId,
-        source_card_id: null,
-      })
-      .onConflict((oc) => oc.doNothing())
-      .execute();
-
-    // Le règlement est le **seul** écrivain de la couronne (D10).
-    await exec
-      .updateTable('tableau_compositions')
-      .set({ last_crowned_period: label })
-      .where('user_id', '=', winner.userId)
-      .where('signature', '=', winner.signature)
-      .execute();
   }
+
+  await insertBadgesBatch(
+    exec,
+    'THEME',
+    label,
+    winners.map((winner) => ({
+      userId: winner.userId,
+      badgeKey: badgeKeys[winner.rank - 1] ?? 'BRONZE',
+      sourceTableauId: winner.tableauId,
+      sourceCardId: null,
+    })),
+  );
+
+  // Le règlement est le **seul** écrivain de la couronne (D10).
+  await crownWinners(exec, label, winners);
 
   if (qualifies) {
     await grantThemeFragments(exec, collection.entries, collection.range.start, now);
@@ -333,24 +407,25 @@ async function settleDayInside(
     return { settled: false, kind: 'DAY', label, winners: 0 };
   }
 
-  for (const winner of winners) {
-    if (config.payoutsEnabled) {
-      await payLedger(exec, winner.userId, config.dailyEcus, dayReason(label));
-    }
-
-    await exec
-      .insertInto('user_badges')
-      .values({
-        user_id: winner.userId,
-        period_kind: 'DAY',
-        period_label: label,
-        badge_key: 'OR',
-        source_tableau_id: null,
-        source_card_id: winner.card.id,
-      })
-      .onConflict((oc) => oc.doNothing())
-      .execute();
+  if (config.payoutsEnabled) {
+    await payLedgerBatch(
+      exec,
+      dayReason(label),
+      winners.map((winner) => ({ userId: winner.userId, delta: config.dailyEcus })),
+    );
   }
+
+  await insertBadgesBatch(
+    exec,
+    'DAY',
+    label,
+    winners.map((winner) => ({
+      userId: winner.userId,
+      badgeKey: 'OR',
+      sourceTableauId: null,
+      sourceCardId: winner.card.id,
+    })),
+  );
 
   return { settled: true, kind: 'DAY', label, winners: winners.length };
 }

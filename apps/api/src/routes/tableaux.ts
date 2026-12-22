@@ -1,45 +1,13 @@
-import { currentWeekLabel, evaluateTableau, hasConstrainingSelection } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
-import {
-  badgesByTableau,
-  type CardReferences,
-  geographyOf,
-  listedCards,
-  writtenCards,
-} from '../lib/tableau-projection';
-import {
-  assertSlotsMatch,
-  filledSlots,
-  indexCards,
-  intersectCodes,
-  isComplete,
-  ownsAll,
-  requestedSlots,
-  type SlotIds,
-  scoresOf,
-  selectionOf,
-} from '../lib/tableau-validation';
+import { writtenCards } from '../lib/tableau-projection';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import type { PalmaresConfig } from '../services/config';
-import {
-  type CardRow,
-  createTableau,
-  deleteTableau,
-  eligibilityOf,
-  type ListedTableau,
-  loadCandidateCardIds,
-  loadCandidateConstraints,
-  loadOwnedCardRows,
-  loadTableauListBase,
-  loadTableauPalmaresConfig,
-  loadUserCompositionCrowns,
-  resolveTableauGeography,
-  signatureOfSelected,
-  updateTableau,
-} from '../services/tableaux';
+import { loadTableauCandidates } from '../services/tableau-candidates';
+import { listTableauxForUser } from '../services/tableau-list';
+import { previewTableau } from '../services/tableau-preview';
+import { createTableau, deleteTableau, updateTableau } from '../services/tableaux';
 import { badgeSchema } from './cards';
 import { unlockedSecretSchema } from './secrets';
 
@@ -156,40 +124,6 @@ const tableauSchema = t.Object(
 
 const tableauResponseSchema = t.Object({ tableau: tableauSchema }, { additionalProperties: false });
 
-const cardNotOwned = {
-  code: 'CARD_NOT_OWNED',
-  message: 'Carte introuvable dans votre collection.',
-};
-
-/** Contexte partagé par toutes les écritures d'une liste : une seule lecture. */
-interface EnrichContext {
-  cardsById: Map<string, CardRow>;
-  refs: CardReferences;
-  crowns: Map<string, string>;
-  palmaresConfig: PalmaresConfig;
-  targetWeek: string;
-}
-
-/** Écriture listée enrichie : sélection, géographie, évaluation, éligibilité. */
-function enrichTableau(tableau: ListedTableau, context: EnrichContext) {
-  const { cardsById, refs, crowns, palmaresConfig, targetWeek } = context;
-  const cards = selectionOf(cardsById, {
-    REGION: tableau.region_card_id ?? undefined,
-    DEPARTEMENT: tableau.departement_card_id ?? undefined,
-    COMMUNE: tableau.commune_card_id ?? undefined,
-    RUE: tableau.rue_card_id ?? undefined,
-  });
-  const geography = geographyOf(cards, refs);
-  const evaluation = evaluateTableau(scoresOf(cards), geography);
-  const complete = isComplete(cards);
-  const eligibility = eligibilityOf(
-    crowns.get(signatureOfSelected(cards)) ?? null,
-    targetWeek,
-    palmaresConfig,
-  );
-  return { tableau, cards, evaluation, complete, eligibility };
-}
-
 export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tableaux' })
   .use(authPlugin)
   .get(
@@ -200,38 +134,16 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         return unauthorized;
       }
 
-      const idsBySlot: SlotIds = {
-        REGION: query.regionCardId,
-        DEPARTEMENT: query.departementCardId,
-        COMMUNE: query.communeCardId,
-        RUE: query.rueCardId,
-      };
-      const ids = requestedSlots(idsBySlot).map(([, id]) => id);
-      const byId = indexCards(await loadOwnedCardRows(user.id, ids));
-
-      if (!ownsAll(ids, byId)) {
-        set.status = 403;
-        return cardNotOwned;
-      }
-
-      const cards = selectionOf(byId, idsBySlot);
-
       try {
-        assertSlotsMatch(cards);
+        return await previewTableau(user.id, {
+          REGION: query.regionCardId,
+          DEPARTEMENT: query.departementCardId,
+          COMMUNE: query.communeCardId,
+          RUE: query.rueCardId,
+        });
       } catch (error) {
         return sendHttpError(set, error);
       }
-
-      const geography = await resolveTableauGeography(cards);
-      const evaluation = evaluateTableau(scoresOf(cards), geography);
-      const complete = isComplete(cards);
-
-      return {
-        geography,
-        alignment: evaluation.alignment,
-        total: complete ? evaluation.total : null,
-        complete,
-      };
     },
     {
       query: t.Object({
@@ -264,54 +176,16 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         return unauthorized;
       }
 
-      const slot = query.slot;
-
-      // L'identifiant fourni pour l'emplacement visé est ignoré : le tiroir sert
-      // aussi à remplacer une carte déjà posée, qui ne doit pas se contraindre
-      // elle-même.
-      const idsBySlot: SlotIds = {
-        REGION: query.regionCardId,
-        DEPARTEMENT: query.departementCardId,
-        COMMUNE: query.communeCardId,
-        RUE: query.rueCardId,
-      };
-      idsBySlot[slot] = undefined;
-
-      const ids = requestedSlots(idsBySlot).map(([, id]) => id);
-      const byId = indexCards(await loadOwnedCardRows(user.id, ids));
-
-      if (!ownsAll(ids, byId)) {
-        set.status = 403;
-        return cardNotOwned;
-      }
-
-      const cards = selectionOf(byId, idsBySlot);
-
       try {
-        assertSlotsMatch(cards);
+        return await loadTableauCandidates(user.id, query.slot, {
+          REGION: query.regionCardId,
+          DEPARTEMENT: query.departementCardId,
+          COMMUNE: query.communeCardId,
+          RUE: query.rueCardId,
+        });
       } catch (error) {
         return sendHttpError(set, error);
       }
-
-      const filled = filledSlots(cards);
-      if (!hasConstrainingSelection(slot, filled)) {
-        return { slot, considered: false, cardIds: [] };
-      }
-
-      const geography = await resolveTableauGeography(cards);
-      const allowed = intersectCodes(await loadCandidateConstraints(slot, filled, geography));
-
-      // Une valeur géographique absente (ligne de référence manquante) rend la
-      // comparaison impossible : l'ensemble est vide, mais `considered` reste vrai.
-      if (allowed === null || allowed.size === 0) {
-        return { slot, considered: true, cardIds: [] };
-      }
-
-      // Aucun filtre sur `locked` : cet endpoint décrit la compatibilité,
-      // l'éligibilité (verrou, emplacement) reste au client.
-      const cardIds = await loadCandidateCardIds(user.id, slot, [...allowed]);
-
-      return { slot, considered: true, cardIds };
     },
     {
       query: t.Object({
@@ -340,55 +214,11 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
         return unauthorized;
       }
 
-      const base = await loadTableauListBase(user.id);
-
-      if (base.empty) {
-        return { items: [] };
-      }
-
-      // Une seule lecture des badges de semaine pour toute la liste : la carte
-      // `(user_id, period_kind)` borne le parcours, la Map évite un N+1.
-      const badgesByTableauId = badgesByTableau(base.weekBadges);
-      const cardsById = indexCards(base.cardRows);
-
-      let palmaresConfig: PalmaresConfig;
       try {
-        palmaresConfig = await loadTableauPalmaresConfig();
+        return await listTableauxForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
-      const crowns = await loadUserCompositionCrowns(user.id);
-      const targetWeek = currentWeekLabel();
-
-      const enrichContext: EnrichContext = {
-        cardsById,
-        refs: base.references,
-        crowns,
-        palmaresConfig,
-        targetWeek,
-      };
-      const enriched = base.tableaux.map((tableau) => enrichTableau(tableau, enrichContext));
-
-      // Le total vient de la colonne **figée** à l'écriture : aucune lecture ne recalcule.
-      enriched.sort(
-        (a, b) =>
-          b.tableau.score - a.tableau.score ||
-          b.tableau.created_at.getTime() - a.tableau.created_at.getTime(),
-      );
-
-      const items = enriched.map(({ tableau, cards, evaluation, complete, eligibility }) => ({
-        id: tableau.id,
-        name: tableau.name,
-        createdAt: tableau.created_at.toISOString(),
-        complete,
-        total: tableau.score,
-        alignment: evaluation.alignment,
-        eligibility,
-        badge: badgesByTableauId.get(tableau.id) ?? null,
-        cards: listedCards(cards, base.noms, base.cardBadges),
-      }));
-
-      return { items };
     },
     {
       response: {
@@ -421,6 +251,7 @@ export const tableauRoutes = new Elysia({ name: 'routes.tableaux', prefix: '/tab
           },
           { additionalProperties: false },
         ),
+        400: errorSchema,
         401: errorSchema,
         503: errorSchema,
       },
