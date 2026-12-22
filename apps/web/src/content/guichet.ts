@@ -193,6 +193,8 @@ export const GUICHIET = {
   },
   bell: {
     label: 'Le Guichet',
+    labelUnavailable: 'Le Guichet, notifications indisponibles',
+    announceUnavailable: 'Notifications indisponibles.',
     labelUnread: (count: number) => `Le Guichet, ${count} non lues`,
     announce: (count: number) =>
       count === 0
