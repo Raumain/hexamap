@@ -346,11 +346,12 @@
     right: -9px;
   }
 
-  /* Sur-titre de salle décoratif. Seul usage admis de 9–10 px depuis C32 :
-     règle typographique = métadonnées et micro-typo des planches ≥ 11 px,
-     libellés interactifs ≥ 12 px, 9–10 px réservés aux sur-titres d'ambiance
-     en capitales (les initiales décoratives des sceaux, `aria-hidden`, en
-     sont l'extension graphique). */
+  /* Sur-titre de salle décoratif. Plancher C32 : 10 px minimum pour les tailles
+     fixes, micro-typographies proportionnelles des planches (clamp) ≥ 9 px,
+     libellés interactifs courants ≥ 12 px ; les actions secondaires de La
+     Planche et les sur-titres d'ambiance en capitales restent à 10 px (les
+     initiales décoratives des sceaux, `aria-hidden`, en sont l'extension
+     graphique). */
   .salon-eyebrow {
     font-family: var(--font-mono);
     font-size: 10px;
