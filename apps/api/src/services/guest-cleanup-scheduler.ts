@@ -1,4 +1,9 @@
 import { db } from '../db';
+import {
+  defaultSchedulerTimers,
+  type SchedulerLogger,
+  type SchedulerTimers,
+} from '../lib/scheduler-timers';
 import { cleanupInactiveGuests } from './guest-discovery';
 
 export interface GuestCleanupScheduler {
@@ -6,33 +11,49 @@ export interface GuestCleanupScheduler {
 }
 
 /** Un battement par heure, jamais monté par `app.ts` (les specs n'ont pas d'horloge). */
-const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+export const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
-export function startGuestCleanupScheduler(): GuestCleanupScheduler {
+export interface GuestCleanupSchedulerDeps {
+  /** Remplace `cleanupInactiveGuests(db)` dans les tests unitaires. */
+  cleanup?: () => Promise<number>;
+  /** Cadence du battement ; par défaut `CLEANUP_INTERVAL_MS`. */
+  intervalMs?: number;
+  timers?: SchedulerTimers;
+  logger?: SchedulerLogger;
+}
+
+export function startGuestCleanupScheduler(
+  deps: GuestCleanupSchedulerDeps = {},
+): GuestCleanupScheduler {
+  const cleanup = deps.cleanup ?? (() => cleanupInactiveGuests(db));
+  const intervalMs = deps.intervalMs ?? CLEANUP_INTERVAL_MS;
+  const timers = deps.timers ?? defaultSchedulerTimers;
+  const logger = deps.logger ?? console;
+
   let running = false;
 
   const beat = async (): Promise<void> => {
     if (running) return;
     running = true;
     try {
-      const removed = await cleanupInactiveGuests(db);
+      const removed = await cleanup();
       if (removed > 0) {
-        console.log(`[guest-discovery] ${removed} invité(s) inactif(s) nettoyé(s)`);
+        logger.log(`[guest-discovery] ${removed} invité(s) inactif(s) nettoyé(s)`);
       }
     } catch (error) {
-      console.error('[guest-discovery] nettoyage des invités en échec', error);
+      logger.error('[guest-discovery] nettoyage des invités en échec', error);
     } finally {
       running = false;
     }
   };
 
-  const timer = setInterval(() => {
+  const timer = timers.schedule(() => {
     void beat();
-  }, CLEANUP_INTERVAL_MS);
+  }, intervalMs);
 
   return {
     stop(): void {
-      clearInterval(timer);
+      timer.clear();
     },
   };
 }
