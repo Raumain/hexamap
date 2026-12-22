@@ -3,18 +3,7 @@ import { errorSchema } from '../lib/error-schema';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { listUnlockedSecretsForUser, loadActiveTitleForUser } from '../services/secrets';
-
-/** Un secret acquis, tel qu'il sort sur le réseau ; partagé avec les tableaux. */
-export const unlockedSecretSchema = t.Object(
-  {
-    key: t.String(),
-    label: t.String(),
-    description: t.String(),
-    payout: t.Number(),
-    title: t.Optional(t.String()),
-  },
-  { additionalProperties: false },
-);
+import { unlockedSecretSchema } from './schemas';
 
 const secretsViewSchema = t.Object(
   {

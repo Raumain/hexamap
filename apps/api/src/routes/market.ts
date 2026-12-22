@@ -10,8 +10,7 @@ import {
   listMarketListings,
   listSellerListings,
 } from '../services/market';
-import { badgeSchema } from './cards';
-import { unlockedSecretSchema } from './secrets';
+import { badgeSchema, unlockedSecretSchema } from './schemas';
 
 const categorySchema = t.Union([
   t.Literal('REGION'),
