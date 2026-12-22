@@ -40,7 +40,7 @@ interface FreshPlayer {
 }
 
 async function cardIds(page: Page): Promise<string[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok()).toBe(true);
   const body = (await response.json()) as { items: Array<{ id: string }> };
   return body.items.map((item) => item.id);

@@ -30,6 +30,9 @@ const kindSchema = t.Union([
   t.Literal('UNKNOWN'),
 ]);
 
+/** Plafond de `limit` sur `GET /cards`, aligné sur la taille de page du client (1 000). */
+const CARDS_LIMIT_MAX = 1000;
+
 const cardSchema = t.Object(
   {
     id: t.String(),
@@ -206,7 +209,7 @@ export const cardRoutes = new Elysia({ name: 'routes.cards' })
       query: t.Object({
         category: t.Optional(categorySchema),
         rarity: t.Optional(raritySchema),
-        limit: t.Optional(t.Integer({ minimum: 1 })),
+        limit: t.Optional(t.Integer({ minimum: 1, maximum: CARDS_LIMIT_MAX })),
         offset: t.Optional(t.Integer({ minimum: 0 })),
       }),
       response: {

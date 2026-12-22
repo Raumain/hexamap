@@ -134,7 +134,7 @@ interface SubmitInput {
 }
 
 async function collection(page: Page): Promise<CollectionCard[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok()).toBe(true);
   return ((await response.json()) as CardsBody).items;
 }
