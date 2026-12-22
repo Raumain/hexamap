@@ -1,26 +1,27 @@
 import { describe, expect, it } from 'bun:test';
-import type { BadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/db';
-import type { DisplayCategory } from '@hexamap/shared';
 import {
   badgesByTableau,
   listedCards,
   refCodesOf,
   type WeekBadgeRow,
   writtenCards,
-} from '../../../apps/api/src/lib/tableau-projection';
+} from '@hexamap/api/lib/tableau-projection';
 import {
   assertDistinctCards,
+  type CardRow,
   filledSlots,
   indexCards,
   intersectCodes,
   isComplete,
   patchedCardIds,
   requestedSlots,
+  type SelectedCards,
   scoresOf,
   selectionOf,
   singleCode,
-} from '../../../apps/api/src/lib/tableau-validation';
-import type { CardRow, SelectedCards } from '../../../apps/api/src/services/tableaux';
+} from '@hexamap/api/lib/tableau-validation';
+import type { BadgeKey, PalmaresPeriodKind, Rarity } from '@hexamap/db';
+import type { DisplayCategory } from '@hexamap/shared';
 
 function card(overrides: Partial<CardRow> = {}): CardRow {
   return {
