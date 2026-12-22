@@ -86,7 +86,7 @@ export function Sidebar() {
                 onClick={() => setFeedbackOpen(true)}
                 aria-label={FEEDBACK_UI.trigger}
                 title={FEEDBACK_UI.triggerHint}
-                className="press inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-vellum/55 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+                className="press inline-flex min-h-11 min-w-11 items-center justify-center rounded-sheet text-vellum/55 transition-colors duration-150 hover:text-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
               >
                 <svg
                   aria-hidden="true"
@@ -233,7 +233,7 @@ export function Sidebar() {
         ) : (
           <Link
             to="/login"
-            className="press active:bg-brass/10 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-3 py-2 font-mono text-xs uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
+            className="press active:bg-brass/10 inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-3 py-2 font-mono text-xs uppercase tracking-[0.18em] text-brass hover:bg-brass/10"
           >
             Entrer
           </Link>

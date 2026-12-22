@@ -141,7 +141,7 @@ function RegisterPage() {
           Rejoignez Hexamap et commencez votre collection.
         </p>
         {invitationCode !== null ? (
-          <p className="mt-3 rounded-[2px] border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
+          <p className="mt-3 rounded-sheet border border-brass/30 bg-brass/5 px-3 py-2 font-mono text-[11px] uppercase leading-relaxed tracking-[0.14em] text-brass-deep">
             {REFERRAL_ROOM.registerInvite}
           </p>
         ) : null}
@@ -151,7 +151,7 @@ function RegisterPage() {
           {claimSuccess ? (
             <div
               role="status"
-              className="rounded-[2px] border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
+              className="rounded-sheet border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
             >
               <p className="font-display text-base text-ink">{DECOUVERTE.claimSuccessTitle}</p>
               <p className="mt-1 text-ink-soft">{claimSuccess}</p>
@@ -160,7 +160,7 @@ function RegisterPage() {
           {claimError ? (
             <div
               role="alert"
-              className="space-y-3 rounded-[2px] border border-oxide/40 bg-oxide/5 p-4"
+              className="space-y-3 rounded-sheet border border-oxide/40 bg-oxide/5 p-4"
             >
               <FormError message={claimError} />
               <div className="flex flex-wrap items-center gap-3">

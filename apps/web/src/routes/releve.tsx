@@ -32,7 +32,7 @@ export const Route = createFileRoute('/releve')({
 });
 
 const plateLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-sheet bg-brass px-5 font-mono text-xs uppercase tracking-[0.14em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale';
 
 interface PlatePreview {
   type: Category;

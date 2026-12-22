@@ -192,7 +192,7 @@ function SouhaitsBody() {
       {limitReached ? (
         <p
           aria-live="polite"
-          className="break-words rounded-[2px] border border-brass/40 bg-cabinet-sunk/60 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-brass"
+          className="break-words rounded-sheet border border-brass/40 bg-cabinet-sunk/60 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-brass"
         >
           {WISHLIST_ROOM.limitReached(limit)}
         </p>
@@ -373,7 +373,7 @@ function SearchPanel({
           aria-describedby="souhaits-recherche-aide"
           placeholder={WISHLIST_ROOM.search.placeholder}
           onChange={(event) => setText(event.target.value)}
-          className="min-h-11 w-full min-w-0 rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
+          className="min-h-11 w-full min-w-0 rounded-sheet border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
         />
         <p id="souhaits-recherche-aide" className="text-xs text-vellum/55">
           {WISHLIST_ROOM.search.hint}
@@ -501,7 +501,7 @@ function SearchResultRow({
   else if (isPending) label = WISHLIST_ROOM.actions.adding;
 
   return (
-    <li className="flex flex-col gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-3 rounded-sheet border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="break-words text-[14px] leading-snug text-vellum">{candidate.nom}</p>
         <p className="mt-1 break-words font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">

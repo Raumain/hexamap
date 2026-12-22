@@ -173,7 +173,7 @@ export function WelcomeGiftDialog({
 
           <div aria-live="polite" className="mt-4 empty:mt-0">
             {claimed ? (
-              <div className="rounded-[2px] border border-brass/35 bg-cabinet-sunk/50 p-4">
+              <div className="rounded-sheet border border-brass/35 bg-cabinet-sunk/50 p-4">
                 <p className="font-display text-lg text-brass">{WELCOME_GIFT.successTitle}</p>
                 <p className="mt-1 text-sm leading-relaxed text-vellum/75">
                   {result?.granted

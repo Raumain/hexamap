@@ -74,7 +74,7 @@ export function CardShareButton({ card, sharePath, onStatus }: CardShareButtonPr
       aria-busy={busy}
       aria-label={label}
       title={label}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] text-brass/85 transition-colors duration-150 hover:text-brass disabled:opacity-40"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sheet text-brass/85 transition-colors duration-150 hover:text-brass disabled:opacity-40"
     >
       <svg
         aria-hidden="true"

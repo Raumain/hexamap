@@ -193,7 +193,7 @@ function CompletenessSheet({ player }: { player: PlayerProfile }) {
 
       <div className="mt-5 grid grid-cols-2 gap-3">
         {player.completeness.map((entry) => (
-          <div key={entry.category} className="rounded-[2px] border border-veil-strong/60 p-3">
+          <div key={entry.category} className="rounded-sheet border border-veil-strong/60 p-3">
             <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
               {CATEGORY_LABELS[entry.category]}
             </p>
@@ -245,7 +245,7 @@ function BestTableauSheet({ player }: { player: PlayerProfile }) {
               return (
                 <li key={category}>
                   {slot === null ? (
-                    <div className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed border-veil-strong/70 bg-cabinet-sunk/30 p-3 text-center">
+                    <div className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-2 rounded-sheet border border-dashed border-veil-strong/70 bg-cabinet-sunk/30 p-3 text-center">
                       <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/60">
                         {CATEGORY_LABELS[category]}
                       </span>

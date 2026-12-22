@@ -178,7 +178,7 @@ function MyListingCard({ listing, cancelPending, onCancel }: MyListingCardProps)
 function StatusChip({ status }: { status: MarketListing['status'] }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
+      className={`inline-flex shrink-0 items-center rounded-sheet border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
     >
       {LISTING_STATUS_LABELS[status]}
     </span>

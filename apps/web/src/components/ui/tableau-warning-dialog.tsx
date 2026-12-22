@@ -38,7 +38,7 @@ export function TableauWarningNote({ show, message }: { show: boolean; message: 
   return (
     <p
       role="status"
-      className="rounded-[2px] border border-brass/40 bg-brass/10 px-3 py-2 text-sm leading-relaxed text-brass-pale"
+      className="rounded-sheet border border-brass/40 bg-brass/10 px-3 py-2 text-sm leading-relaxed text-brass-pale"
     >
       {message}
     </p>
@@ -89,7 +89,7 @@ export function TableauWarningDialog({
       )}
     >
       {cards.length > 0 ? (
-        <div className="mt-4 rounded-[2px] border border-brass/40 bg-brass/10 px-3 py-2">
+        <div className="mt-4 rounded-sheet border border-brass/40 bg-brass/10 px-3 py-2">
           {cardsLabel ? (
             <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
               {cardsLabel}

@@ -31,7 +31,7 @@ function SecretNotice({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
+      className="rounded-sheet border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>
@@ -114,7 +114,7 @@ export function SecretsSection({ userId }: SecretsSectionProps) {
             value={selected}
             disabled={mutation.isPending}
             onChange={(event) => choose(event.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-display text-base text-vellum outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25 disabled:opacity-60"
+            className="mt-1.5 min-h-11 w-full rounded-sheet border border-veil bg-cabinet-sunk px-3 py-2 font-display text-base text-vellum outline-none transition-colors duration-150 focus:border-brass focus:ring-2 focus:ring-brass/25 disabled:opacity-60"
           >
             <option value="">{SECRETS_ROOM.activeTitleNone}</option>
             {titled.map((secret) => (
@@ -133,7 +133,7 @@ export function SecretsSection({ userId }: SecretsSectionProps) {
 
       <ul className="space-y-3">
         {secrets.map((secret) => (
-          <li key={secret.key} className="rounded-[2px] border border-veil/70 bg-cabinet-sunk p-4">
+          <li key={secret.key} className="rounded-sheet border border-veil/70 bg-cabinet-sunk p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <p className="font-display text-[17px] text-vellum">{secret.label}</p>
               <p className="font-mono text-[11px] tabular-nums text-brass">

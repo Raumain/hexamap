@@ -299,17 +299,17 @@ const gridTemplate =
   'grid grid-cols-1 items-center gap-6 px-5 py-3 md:grid-cols-[140px_minmax(0,1.15fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.7fr)_minmax(0,1.05fr)_minmax(0,0.9fr)_minmax(0,0.35fr)] md:gap-4 md:py-2';
 
 const inputClass =
-  'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'min-h-11 rounded-sheet border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 const outlineButtonClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
 const legendClass = 'font-mono text-xs uppercase tracking-[0.18em] text-vellum/60';
 
 const fieldsetClass = 'm-0 border-0 p-0';
 
 const chipClass =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sheet border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150';
 
 const atelierLinkClass =
   'inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:text-brass-pale';
@@ -477,7 +477,7 @@ function CollectionBody({ search }: { search: CollectionSearchWire }) {
           </p>
           <Link
             to="/releve"
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale"
           >
             {COLLECTION.goHome}
           </Link>

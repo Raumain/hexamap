@@ -127,7 +127,7 @@ function AccountRoom({ user }: { user: SessionUser }) {
 
 function CurrentValue({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
+    <div className="rounded-sheet border border-veil/70 bg-cabinet-sunk px-3 py-2">
       <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">{label}</p>
       <p className="mt-1 break-words text-[15px] text-vellum">{value}</p>
     </div>
@@ -146,7 +146,7 @@ function NoticeLine({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
+      className="rounded-sheet border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>
@@ -516,7 +516,7 @@ function ProfileForm({ bio, profilePublic }: ProfileFormProps) {
           value={value}
           placeholder={ACCOUNT_ROOM.profile.bioPlaceholder}
           onChange={(event) => setValue(event.target.value)}
-          className="mt-1.5 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 text-base leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
+          className="mt-1.5 w-full rounded-sheet border border-veil bg-cabinet-sunk px-3 py-2 text-base leading-relaxed text-vellum outline-none transition-colors duration-150 placeholder:text-vellum/55 focus:border-brass focus:ring-2 focus:ring-brass/25"
         />
         <p className="mt-1.5 flex items-baseline justify-between gap-3 font-mono text-[11px] tabular-nums text-vellum/55">
           <span>{ACCOUNT_ROOM.profile.bioHint}</span>
@@ -593,7 +593,7 @@ function DangerSection({ pseudo }: { pseudo: string }) {
     >
       <p
         role="note"
-        className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
+        className="rounded-sheet border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
       >
         {ACCOUNT_ROOM.danger.warning}
       </p>

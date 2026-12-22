@@ -30,7 +30,7 @@ const STATE_CHIP_STYLES: Record<AchievementState, string> = {
 };
 
 const retryButtonClass =
-  'inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
+  'inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale';
 
 export const Route = createFileRoute('/achievements')({
   component: AchievementsPage,
@@ -203,7 +203,7 @@ function AchievementCard({ achievement }: { achievement: AchievementView }) {
           {achievement.label}
         </h3>
         <span
-          className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATE_CHIP_STYLES[state]}`}
+          className={`inline-flex shrink-0 items-center rounded-sheet border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATE_CHIP_STYLES[state]}`}
         >
           {ACHIEVEMENT_STATE_LABELS[state]}
         </span>

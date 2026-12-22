@@ -503,7 +503,7 @@ function TableauSaveSection({
         onClick={onSave}
         disabled={!complete || isPending}
         aria-busy={isPending || undefined}
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2.5 font-mono text-xs uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-sheet border border-brass-deep bg-brass px-4 py-2.5 font-mono text-xs uppercase tracking-[0.18em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isPending ? 'Enregistrement…' : existing ? TABLEAU.update : TABLEAU.save}
       </button>
@@ -552,9 +552,9 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className="flex w-full items-center gap-4 rounded-[2px] border border-dashed border-veil-strong/70 bg-cabinet-sunk/40 p-3 text-left transition-colors duration-150 hover:border-brass/40"
+        className="flex w-full items-center gap-4 rounded-sheet border border-dashed border-veil-strong/70 bg-cabinet-sunk/40 p-3 text-left transition-colors duration-150 hover:border-brass/40"
       >
-        <span className="flex h-12 w-9 shrink-0 items-center justify-center rounded-[2px] border border-veil text-brass/85">
+        <span className="flex h-12 w-9 shrink-0 items-center justify-center rounded-sheet border border-veil text-brass/85">
           <CategoryGlyph glyph={meta.glyph} className="h-5 w-5" />
         </span>
         <span className="min-w-0">
@@ -568,7 +568,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
   }
 
   return (
-    <div className="flex items-center gap-4 rounded-[2px] border border-veil bg-cabinet-sunk/30 p-3">
+    <div className="flex items-center gap-4 rounded-sheet border border-veil bg-cabinet-sunk/30 p-3">
       <div className="relative shrink-0">
         <span
           aria-hidden="true"
@@ -760,7 +760,7 @@ function CardDrawer({
             type="button"
             onClick={close}
             aria-label={TABLEAU.drawerClose}
-            className="inline-flex min-h-11 items-center rounded-[2px] border border-veil px-2 py-1 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+            className="inline-flex min-h-11 items-center rounded-sheet border border-veil px-2 py-1 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
           >
             {TABLEAU.drawerClose}
           </button>
@@ -805,7 +805,7 @@ function CardDrawer({
                   data-index={virtualItem.index}
                   type="button"
                   onClick={() => onSelect(slot, card)}
-                  className="absolute top-0 left-0 flex w-full items-center gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 px-3 py-2 text-left transition-colors duration-150 hover:border-brass/40"
+                  className="absolute top-0 left-0 flex w-full items-center gap-3 rounded-sheet border border-veil bg-cabinet-sunk/40 px-3 py-2 text-left transition-colors duration-150 hover:border-brass/40"
                   style={{ transform: `translateY(${virtualItem.start}px)` }}
                 >
                   <Card
@@ -828,14 +828,14 @@ function CardDrawer({
                         {categoryLabelOf(card.category)} · {card.refCode}
                       </p>
                       {row.count > 1 ? (
-                        <span className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
+                        <span className="shrink-0 rounded-sheet border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.12em] text-brass">
                           {exemplairesMark(row.count)}
                         </span>
                       ) : null}
                       {row.compatible ? (
                         <span
                           title={reason}
-                          className="shrink-0 rounded-[2px] border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.12em] text-brass"
+                          className="shrink-0 rounded-sheet border border-brass/40 bg-brass/10 px-1.5 py-px font-mono text-[11px] uppercase tracking-[0.12em] text-brass"
                         >
                           {TABLEAU.compatible}
                         </span>
@@ -865,7 +865,7 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
       <p className="mt-2 font-display text-lg italic text-ink-soft">{tableau.name}</p>
 
       {!tableau.eligibility.eligible && tableau.eligibility.retryFromPeriod ? (
-        <div className="mx-auto mt-5 max-w-md rounded-[2px] border border-oxide/40 bg-oxide/10 p-4 text-left">
+        <div className="mx-auto mt-5 max-w-md rounded-sheet border border-oxide/40 bg-oxide/10 p-4 text-left">
           <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-oxide-text">
             {TABLEAU.lockedTitle}
           </p>
@@ -876,7 +876,7 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
       ) : null}
 
       <dl className="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-4">
-        <div className="rounded-[2px] border border-ink/12 p-4">
+        <div className="rounded-sheet border border-ink/12 p-4">
           <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
             {TABLEAU.totalLine}
           </dt>
@@ -884,7 +884,7 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
             {scoreFormatter.format(tableau.total)}
           </dd>
         </div>
-        <div className="rounded-[2px] border border-ink/12 p-4">
+        <div className="rounded-sheet border border-ink/12 p-4">
           <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-faint">
             {TABLEAU.multiplierLine}
           </dt>
@@ -898,13 +898,13 @@ function CreatedPanel({ tableau, onReset }: { tableau: CreatedTableau; onReset: 
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale"
+          className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAU.createAnother}
         </button>
         <Link
           to="/tableaux"
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-ink/25 px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-ink-soft transition-colors duration-150 hover:border-ink/50 hover:text-ink"
+          className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-ink/25 px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-ink-soft transition-colors duration-150 hover:border-ink/50 hover:text-ink"
         >
           {TABLEAUX_LIST.viewList}
         </Link>
@@ -935,7 +935,7 @@ function GhostButton({ onClick, children }: { onClick: () => void; children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-veil px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+      className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-veil px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
     >
       {children}
     </button>
