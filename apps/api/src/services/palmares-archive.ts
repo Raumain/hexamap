@@ -6,6 +6,7 @@ import {
   type PalmaresArchiveKind,
   palmaresArchiveKind,
   TABLEAU_SLOTS,
+  type TableauSlot,
 } from '@hexamap/shared';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
@@ -93,10 +94,13 @@ function readWinners(value: unknown): RawWinner[] {
   });
 }
 
-/** La colonne d'emplacement, dérivée du domaine (`REGION` → `region_card_id`). */
-function slotColumn(slot: (typeof TABLEAU_SLOTS)[number]): string {
-  return `${slot.toLowerCase()}_card_id`;
-}
+/** Correspondance explicite emplacement → colonne (`REGION` → `region_card_id`). */
+const SLOT_CARD_ID_COLUMNS: { [Slot in TableauSlot]: `${Lowercase<Slot>}_card_id` } = {
+  REGION: 'region_card_id',
+  DEPARTEMENT: 'departement_card_id',
+  COMMUNE: 'commune_card_id',
+  RUE: 'rue_card_id',
+};
 
 function toArchiveCard(
   row: CardRow,
@@ -196,7 +200,7 @@ export async function loadPalmaresArchive(label: string): Promise<PalmaresArchiv
   const cardIds = new Set<string>();
   for (const tableau of tableaux) {
     for (const slot of TABLEAU_SLOTS) {
-      const id = (tableau as unknown as Record<string, string | null>)[slotColumn(slot)];
+      const id = tableau[SLOT_CARD_ID_COLUMNS[slot]];
       if (typeof id === 'string') cardIds.add(id);
     }
   }
@@ -220,7 +224,7 @@ export async function loadPalmaresArchive(label: string): Promise<PalmaresArchiv
     const tableau = tableauxById.get(tableauId);
     if (tableau === undefined) return [];
     return TABLEAU_SLOTS.flatMap((slot) => {
-      const id = (tableau as unknown as Record<string, string | null>)[slotColumn(slot)];
+      const id = tableau[SLOT_CARD_ID_COLUMNS[slot]];
       if (typeof id !== 'string') return [];
       const row = cardRows.get(id);
       return row === undefined ? [] : [toArchiveCard(row, noms, assets, badges)];
