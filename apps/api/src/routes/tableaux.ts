@@ -37,6 +37,7 @@ import {
   selectionOf,
   singleCode,
 } from '../lib/tableau-validation';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadCardBadges } from '../services/card-detail';
 import { type PalmaresConfig, readPalmaresConfig } from '../services/config';
@@ -168,7 +169,6 @@ const tableauSchema = t.Object(
 
 const tableauResponseSchema = t.Object({ tableau: tableauSchema }, { additionalProperties: false });
 
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 const cardNotOwned = {
   code: 'CARD_NOT_OWNED',
   message: 'Carte introuvable dans votre collection.',

@@ -2,11 +2,10 @@ import { type IsoWeek, PALMARES_LIMIT_DEFAULT, PALMARES_LIMIT_MAX } from '@hexam
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadPalmares, loadPalmaresDay, loadPalmaresTheme } from '../services/palmares';
 import { badgeSchema } from './cards';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const categorySchema = t.Union([
   t.Literal('REGION'),

@@ -18,6 +18,7 @@ import {
   TEST_RATE_LIMIT_MULTIPLIER,
 } from './lib/rate-limit';
 import { applySecurityHeaders, withSecurityHeaders } from './lib/security-headers';
+import { unauthorized } from './lib/unauthorized';
 import { authPlugin } from './middleware/auth';
 import { rateLimitPlugin } from './middleware/rate-limit';
 import { accountRoutes } from './routes/account';
@@ -141,7 +142,7 @@ function buildProtectedRoutes(provider: PaymentProvider, feedbackFetch: typeof f
     .use(buildAccountRoutes(provider))
     .get('/me', ({ user, status }) => {
       if (!user) {
-        return status(401, { code: 'UNAUTHORIZED', message: 'Non authentifié' });
+        return status(401, unauthorized);
       }
       return {
         user: {

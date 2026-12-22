@@ -4,6 +4,7 @@ import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   claimGuest,
@@ -17,8 +18,6 @@ import {
 } from '../services/guest-discovery';
 import { expireStaleTicket, loadMaskedTicket } from '../services/ticket';
 import { maskedTicketSchema } from './tickets';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const stateSchema = t.Object(
   {

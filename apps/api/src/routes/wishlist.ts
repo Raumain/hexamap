@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   addWishlistItem,
@@ -9,8 +10,6 @@ import {
   getWishlist,
   removeWishlistItem,
 } from '../services/wishlist';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),

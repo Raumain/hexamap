@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type CraftedCardView, craftCards, listCraftGroups } from '../services/atelier';
 import { getMeltState, meltDuplicates } from '../services/melt';
@@ -161,8 +162,6 @@ const meltConflictSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 function meltFailure(error: HttpError): {
   code: string;

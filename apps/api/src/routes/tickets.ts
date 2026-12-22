@@ -4,6 +4,7 @@ import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { isAnonymousUser } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { assertChargeAvailable, consumeCharge } from '../services/charges';
 import { type Executor, rarityUp, resolveCardMeta } from '../services/draw';
@@ -106,8 +107,6 @@ const scratchEffectSchema = t.Union([
   t.Literal('TREASURE_FOUND'),
   t.Literal('TICKET_EXHAUSTED'),
 ]);
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 /** Voisins orthogonaux (4-connectivité) d'un indice de grille 4×4. */
 function adjacentIndices(index: number): number[] {

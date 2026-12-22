@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { drawMonument, getMonumentsState } from '../services/monuments';
 import { secureRng } from '../services/rng';
@@ -43,8 +44,6 @@ const drawResultSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 function failure(error: unknown): { status: number; body: { code: string; message: string } } {
   if (error instanceof HttpError) {
