@@ -1,5 +1,5 @@
 import type { Database } from '@hexamap/db';
-import { addWeeks, currentWeekLabel, utcDay } from '@hexamap/shared';
+import { addWeeks, currentWeekLabel, DAY_MS, utcDay } from '@hexamap/shared';
 import { type Kysely, sql } from 'kysely';
 import { db } from '../db';
 import type { Executor } from './draw';
@@ -19,8 +19,6 @@ const SWEEP_INTERVAL_MS = 60_000;
 /** Bornes de rattrapage : un redémarrage ne rejoue pas un an de périodes. */
 const WEEKS_BACK = 26;
 const DAYS_BACK = 7;
-
-const MS_PER_DAY = 86_400_000;
 
 export interface PalmaresSweepResult {
   /** `false` quand un autre processus détenait le verrou : rien n'a été fait. */
@@ -116,7 +114,7 @@ async function sweepDays(exec: Executor, known: Set<string>, now: Date): Promise
   let daysSettled = 0;
 
   for (let back = 1; back <= DAYS_BACK; back += 1) {
-    const label = utcDay(new Date(now.getTime() - back * MS_PER_DAY));
+    const label = utcDay(new Date(now.getTime() - back * DAY_MS));
     if (label === today || known.has(`DAY:${label}`)) {
       continue;
     }

@@ -7,6 +7,7 @@ import {
   craftedScore,
   craftGroupKey,
   currentWeekLabel,
+  DAY_MS,
   EDITION_SCORE,
   type Rarity,
   tableauSignature,
@@ -513,7 +514,7 @@ describe('L’Atelier — la fusion (API)', () => {
         receiver_id: receiver.userId,
         offered_card_id: offered,
         requested_card_id: requested,
-        expires_at: new Date(Date.now() + 86_400_000),
+        expires_at: new Date(Date.now() + DAY_MS),
       })
       .execute();
 
@@ -576,7 +577,7 @@ describe('L’Atelier — la fusion élève un tableau', () => {
     const ref = `${prefix}-C-SETTLE`;
     // Une semaine ancienne, jamais réglée par une autre suite : le cas rejouable
     // ne dépend ni de la semaine courante ni d'un règlement laissé derrière lui.
-    const createdAt = new Date(Date.now() - 200 * 7 * 86_400_000);
+    const createdAt = new Date(Date.now() - 200 * 7 * DAY_MS);
     const previous = weekLabelAt(createdAt);
     await db
       .deleteFrom('palmares_settlements')

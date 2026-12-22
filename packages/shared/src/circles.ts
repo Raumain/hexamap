@@ -7,6 +7,7 @@
  * fonctions.
  */
 import { parisDayKey } from './quests';
+import { DAY_MS } from './time';
 
 /**
  * Interrupteur de visibilité des Cercles (E43).
@@ -277,7 +278,7 @@ export function weekStartParis(date: Date): string {
   const utc = Date.UTC(year, month - 1, day);
   const weekday = new Date(utc).getUTCDay(); // 0 dimanche … 6 samedi
   const daysSinceMonday = (weekday + 6) % 7;
-  const monday = new Date(utc - daysSinceMonday * 86_400_000);
+  const monday = new Date(utc - daysSinceMonday * DAY_MS);
 
   return `${monday.getUTCFullYear()}-${pad2(monday.getUTCMonth() + 1)}-${pad2(monday.getUTCDate())}`;
 }

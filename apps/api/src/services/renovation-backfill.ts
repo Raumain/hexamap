@@ -2,6 +2,7 @@ import type { Rarity } from '@hexamap/db';
 import {
   type Category,
   currentWeekLabel,
+  DAY_MS,
   evaluateRenovationBackfill,
   evaluateTableau,
   isTableauCategory,
@@ -36,8 +37,6 @@ import { type CardRow, resolveGeography, type SelectedCards } from './tableaux';
 
 /** Fenêtre de rattrapage des jours, alignée sur `DAYS_BACK` de l'ordonnanceur. */
 const DAYS_BACK = 7;
-
-const MS_PER_DAY = 86_400_000;
 
 /** Taille des lots d'`update` : borne le nombre de paramètres d'une instruction. */
 const UPDATE_CHUNK = 500;
@@ -454,7 +453,7 @@ async function freezePastDays(
   const today = utcDay(now);
   const windowStart = utcDay(
     new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - DAYS_BACK * MS_PER_DAY,
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - DAYS_BACK * DAY_MS,
     ),
   );
 

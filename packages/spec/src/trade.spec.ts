@@ -4,6 +4,7 @@ import { createDb, type NotificationKind, runMigrations } from '@hexamap/db';
 import {
   assertTradeStatus,
   canTransitionTrade,
+  DAY_MS,
   isOpenTrade,
   isTradeStatus,
   TRADE_OFFER_TTL_MS,
@@ -264,7 +265,7 @@ describe('Troc — machine à états', () => {
   });
 
   it('une offre vit sept jours, sans dérive d’horloge', () => {
-    expect(TRADE_OFFER_TTL_MS).toBe(7 * 24 * 60 * 60 * 1000);
+    expect(TRADE_OFFER_TTL_MS).toBe(7 * DAY_MS);
 
     const from = new Date('2026-01-01T00:00:00.000Z');
     expect(tradeExpiresAt(from).toISOString()).toBe('2026-01-08T00:00:00.000Z');

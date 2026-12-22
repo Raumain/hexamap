@@ -3,6 +3,7 @@ import { app } from '@hexamap/api/app';
 import { assertNotificationKind, emitNotification } from '@hexamap/api/services/notifications';
 import { createDb, type NotificationTable, runMigrations, sql } from '@hexamap/db';
 import {
+  DAY_MS,
   isNotificationFamily,
   isNotificationKind,
   NOTIFICATION_FAMILIES,
@@ -438,7 +439,7 @@ describe('Phase 39 — Le Guichet (base §4.10)', () => {
 
   it('7 — la purge à 90 jours ne supprime que la ligne échue, à la lecture', async () => {
     const u = await signUp('purge');
-    const day = 24 * 60 * 60 * 1000;
+    const day = DAY_MS;
     const expiredId = await devInsert({
       userId: u.userId,
       kind: 'ACHIEVEMENT',

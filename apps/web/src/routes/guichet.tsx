@@ -1,4 +1,5 @@
 import {
+  DAY_MS,
   isNotificationKind,
   NOTIFICATION_FAMILIES,
   type NotificationFamily,
@@ -43,8 +44,6 @@ const CHIP =
 
 const CHIP_ON = 'border-brass-deep bg-brass text-cabinet';
 const CHIP_OFF = 'border-veil text-vellum/70 hover:border-brass/40 hover:text-brass';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface Notice {
   tone: 'success' | 'error';

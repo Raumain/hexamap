@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
+import { DAY_MS } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -425,7 +426,7 @@ describe('P0.4 — souhaits, alertes marché et matching troc', () => {
 
     const wisherOfferedCard = await insertCard(wisher.userId, `${prefix}-C4`);
     const wisherRequestedCard = await insertCard(wisher.userId, `${prefix}-C5`);
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + DAY_MS);
 
     // Carte demandée par le wisher à friendA : la copie c3 est engagée.
     await db
