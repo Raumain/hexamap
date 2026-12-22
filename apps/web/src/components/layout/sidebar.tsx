@@ -51,7 +51,9 @@ export function Sidebar() {
       ? sessionState.user
       : undefined;
   // Même requête que la salle du Compte : la clé est partagée, la pastille suit
-  // le titre sans ouvrir un appel dédié au rail.
+  // le titre sans ouvrir un appel dédié au rail. Si la requête échoue, le titre
+  // reste absent : c'est une dégradation volontaire du rail, qui n'affiche aucun
+  // repli ni erreur à la place.
   const profileQuery = useQuery({
     ...accountProfileQueryOptions(),
     enabled: user !== undefined,
