@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
   claimWeeklyReward,
@@ -150,8 +151,6 @@ const leaderboardQuerySchema = t.Object({
   limit: t.Optional(t.Integer({ minimum: 1, maximum: 50 })),
   offset: t.Optional(t.Integer({ minimum: 0 })),
 });
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 function failure(error: unknown): { status: number; body: { code: string; message: string } } {
   if (error instanceof HttpError) {

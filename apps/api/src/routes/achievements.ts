@@ -2,6 +2,7 @@ import type { AchievementFamily } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { evaluateAchievements } from '../services/achievements';
 
@@ -54,8 +55,6 @@ const achievementsViewSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 export const achievementRoutes = new Elysia({
   name: 'routes.achievements',

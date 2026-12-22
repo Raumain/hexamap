@@ -3,6 +3,7 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadAccountProfileSettings } from '../services/profile';
 
@@ -16,9 +17,6 @@ const profileSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-// `authPlugin` rend déjà le 401 ; le garde garde le type de `user` sûr.
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 /**
  * Le corps accepte `null` — effacer son titre — ou une des dix clés du
@@ -43,6 +41,7 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
   .get(
     '/profile',
     async ({ user, set }) => {
+      // `authPlugin` rend déjà le 401 ; le garde garde le type de `user` sûr.
       if (!user) {
         set.status = 401;
         return unauthorized;

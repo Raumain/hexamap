@@ -3,10 +3,9 @@ import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type FeedbackScreenshot, submitFeedback } from '../services/feedback';
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 const feedbackTypeSchema = t.Union([t.Literal('bug'), t.Literal('suggestion')]);
 

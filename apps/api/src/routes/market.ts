@@ -5,6 +5,7 @@ import { requireRarity, requireScore } from '../lib/card-fields';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type CardBadge, loadCardBadges } from '../services/card-detail';
 import {
@@ -81,8 +82,6 @@ const listingSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 /** Ligne d'annonce jointe à son vendeur et à sa carte. */
 interface ListingRow {

@@ -2,6 +2,7 @@ import { CATEGORY, RARITY } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
+import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { loadCardBadgeList, loadCardBadges, resolveCardDetail } from '../services/card-detail';
 import { loadChronique } from '../services/chronique';
@@ -202,8 +203,6 @@ const cardDetailSchema = t.Object(
   },
   { additionalProperties: false },
 );
-
-const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 
 export const cardRoutes = new Elysia({ name: 'routes.cards' })
   .use(authPlugin)
