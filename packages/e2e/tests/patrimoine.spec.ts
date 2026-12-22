@@ -282,9 +282,11 @@ test.describe('Le Patrimoine', () => {
       // Retour Nuit via l'overlay, sans ouvrir la fiche.
       const overlay = reloadedGrid.locator('[data-monument-toggle="overlay"]');
       await expect(overlay).toHaveCount(1);
-      await expect(overlay).toHaveAttribute('aria-label', PATRIMOINE.mode.toNight);
+      await expect(overlay).toHaveAttribute('aria-label', PATRIMOINE.mode.toggleLabel);
       await expect(overlay).toHaveAttribute('aria-pressed', 'true');
       await overlay.click();
+      await expect(overlay).toHaveAttribute('aria-label', PATRIMOINE.mode.toggleLabel);
+      await expect(overlay).toHaveAttribute('aria-pressed', 'false');
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(reloadedOwned).toHaveAttribute('data-monument-mode', 'night');
       await expect

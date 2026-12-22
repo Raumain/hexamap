@@ -79,7 +79,7 @@ export function MonumentModeToggle({
       <button
         type="button"
         data-monument-toggle="overlay"
-        aria-label={mode === 'day' ? PATRIMOINE.mode.toNight : PATRIMOINE.mode.toDay}
+        aria-label={PATRIMOINE.mode.toggleLabel}
         aria-pressed={mode === 'day'}
         onClick={(event) => {
           event.stopPropagation();

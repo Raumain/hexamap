@@ -78,8 +78,7 @@ export const TICKET = {
   cellDialogCardFallback: 'Carte',
   closeModal: 'Fermer',
   retry: 'Réessayer',
-  soundOn: 'Activer les retours sonores',
-  soundOff: 'Couper les retours sonores',
+  soundLabel: 'Retours sonores',
   distanceHelpTitle: 'Repérer la Pépite',
   distanceHelpBody:
     'Chaque case révélée indique sa distance à la Pépite : différence de lignes + différence de colonnes. Recoupez plusieurs distances : la seule case compatible avec toutes est la Pépite (0 pas).',

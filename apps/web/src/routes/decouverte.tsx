@@ -700,8 +700,7 @@ function GuestDiscoveryView({
           <SoundToggle
             enabled={sound}
             onToggle={() => onToggleSound()}
-            labelOn={DECOUVERTE.soundOn}
-            labelOff={DECOUVERTE.soundOff}
+            label={DECOUVERTE.soundLabel}
           />
         </div>
       </header>

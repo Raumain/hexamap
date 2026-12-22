@@ -285,3 +285,34 @@ describe('C32 — cibles tactiles du quotidien ≥ 44 px', () => {
     expect(readWebFile('routes/releve.tsx')).toMatch(/to="\/quetes"[\s\S]*?min-h-11/);
   });
 });
+
+describe('C32 — nom accessible constant des bascules aria-pressed', () => {
+  it('la bascule son garde un aria-label constant et porte l’état par aria-pressed', () => {
+    const toggle = readWebFile('components/sound-toggle.tsx');
+    expect(toggle).toContain('aria-label={label}');
+    expect(toggle).toContain('aria-pressed={enabled}');
+    expect(toggle).not.toMatch(/aria-label=\{enabled\s*\?/);
+
+    for (const file of [
+      'content/tickets.ts',
+      'content/decouverte.ts',
+      'content/account.ts',
+    ] as const) {
+      const content = readWebFile(file);
+      expect(content).toContain("soundLabel: 'Retours sonores'");
+    }
+    expect(readWebFile('content/tickets.ts')).not.toMatch(/soundOn|soundOff/);
+    expect(readWebFile('content/decouverte.ts')).not.toMatch(/soundOn|soundOff/);
+    expect(readWebFile('content/account.ts')).not.toMatch(/soundOn|soundOff/);
+  });
+
+  it('l’overlay de la bascule Monument garde un aria-label constant et porte l’état par aria-pressed', () => {
+    const toggle = readWebFile('components/ui/monument-mode-toggle.tsx');
+    expect(toggle).toContain('aria-label={PATRIMOINE.mode.toggleLabel}');
+    expect(toggle).not.toMatch(/aria-label=\{mode\s*===\s*'day'/);
+
+    const content = readWebFile('content/patrimoine.ts');
+    expect(content).toContain("toggleLabel: 'Affichage jour/nuit'");
+    expect(content).not.toMatch(/toDay|toNight/);
+  });
+});
