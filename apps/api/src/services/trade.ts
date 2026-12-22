@@ -13,7 +13,7 @@ import {
   resolveCardNoms,
 } from './draw';
 import { pairCondition } from './friends';
-import { emitNotification } from './notifications';
+import { emitNotification, emitNotifications, type NotificationInput } from './notifications';
 import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, secretTitle } from './secrets';
 import { detachCardsFromTableaux, loadUsedInTableaux } from './tableaux';
@@ -385,9 +385,10 @@ export async function expireOffersForUser(
     .returning(['id', 'proposer_id', 'receiver_id'])
     .execute();
 
+  const inputs: NotificationInput[] = [];
   for (const offer of expired) {
     for (const target of [offer.proposer_id, offer.receiver_id]) {
-      await emitNotification(exec, {
+      inputs.push({
         userId: target,
         kind: 'TRADE_EXPIRED',
         ref: offer.id,
@@ -395,6 +396,7 @@ export async function expireOffersForUser(
       });
     }
   }
+  await emitNotifications(exec, inputs);
 
   return expired.length;
 }

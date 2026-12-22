@@ -10,7 +10,7 @@ import {
 import { HttpError } from '../lib/http-error';
 import { readWishlistConfig } from './config';
 import { cardNomKey, type Executor } from './draw';
-import { emitNotification } from './notifications';
+import { emitNotifications, type NotificationInput } from './notifications';
 
 interface ResolvedReference {
   nom: string;
@@ -465,9 +465,10 @@ export async function notifyWishlistMatchesForListing(
     .where('id', '=', listing.sellerId)
     .executeTakeFirst();
 
+  const inputs: NotificationInput[] = [];
   for (const row of wanted) {
     if (blockedIds.has(row.user_id)) continue;
-    await emitNotification(exec, {
+    inputs.push({
       userId: row.user_id,
       kind: 'WISHLIST_MATCH',
       ref: listing.id,
@@ -484,4 +485,5 @@ export async function notifyWishlistMatchesForListing(
       },
     });
   }
+  await emitNotifications(exec, inputs);
 }
