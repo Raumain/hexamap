@@ -1,4 +1,5 @@
-import { evaluateTableau } from '@hexamap/shared';
+import { evaluateTableau, type TableauGeography } from '@hexamap/shared';
+import { sql } from 'kysely';
 import { requireGameCardFields } from '../lib/card-fields';
 import type { CardRow, ExistingTableauSlots, SelectedCards } from '../lib/tableau-validation';
 import type { Executor } from './draw';
@@ -6,7 +7,6 @@ import {
   buildTableauGeography,
   type GeographyReferences,
   loadGeographyReferences,
-  resolveGeography,
 } from './tableau-geography';
 
 /** Évaluation d'un tableau, réduite à ce que les médailles consomment. */
@@ -31,7 +31,10 @@ function cardById(cardsById: Map<string, CardRow>, id: string | null): CardRow |
 }
 
 /** Les quatre cartes d'un tableau, résolues par identifiant. */
-function cardsOfTableau(tableau: TableauRow, cardsById: Map<string, CardRow>): SelectedCards {
+function cardsOfTableau(
+  tableau: ExistingTableauSlots,
+  cardsById: Map<string, CardRow>,
+): SelectedCards {
   return {
     region: cardById(cardsById, tableau.region_card_id),
     departement: cardById(cardsById, tableau.departement_card_id),
@@ -63,6 +66,16 @@ async function loadPlayerCards(
   return rows.map(requireGameCardFields);
 }
 
+/** Construit la géographie d'une sélection depuis des référentiels déjà chargés. */
+function geographyFromRefs(cards: SelectedCards, refs: GeographyReferences): TableauGeography {
+  return buildTableauGeography(cards, {
+    region: referenceOf(refs.regionByCode, cards.region),
+    departement: referenceOf(refs.departementByCode, cards.departement),
+    commune: referenceOf(refs.communeByInsee, cards.commune),
+    odonymes: cards.commune ? (refs.odonymeByCommune.get(cards.commune.ref_code) ?? []) : [],
+  });
+}
+
 /** Score d'un tableau : construit les cartes, la géographie, puis évalue. */
 function scoreTableau(
   tableau: TableauRow,
@@ -70,14 +83,7 @@ function scoreTableau(
   refs: GeographyReferences,
 ): TableauScore {
   const cards = cardsOfTableau(tableau, cardsById);
-
-  const geography = buildTableauGeography(cards, {
-    region: referenceOf(refs.regionByCode, cards.region),
-    departement: referenceOf(refs.departementByCode, cards.departement),
-    commune: referenceOf(refs.communeByInsee, cards.commune),
-    odonymes: cards.commune ? (refs.odonymeByCommune.get(cards.commune.ref_code) ?? []) : [],
-  });
-
+  const geography = geographyFromRefs(cards, refs);
   const evaluation = evaluateTableau({ region: 0, departement: 0, commune: 0, rue: 0 }, geography);
 
   return { multiplier: evaluation.alignment.multiplier, total: tableau.score };
@@ -176,11 +182,68 @@ function detachedSlots(
   };
 }
 
+/** Ligne de mise à jour groupée d'un tableau affecté. */
+type TableauUpdate = ExistingTableauSlots & {
+  id: string;
+  score: number;
+};
+
+/** Recalcule score et emplacements d'un tableau depuis les cartes restantes. */
+function recomputeTableauUpdate(
+  id: string,
+  slots: ExistingTableauSlots,
+  cardsById: Map<string, CardRow>,
+  refs: GeographyReferences,
+): TableauUpdate {
+  const cards = cardsOfTableau(slots, cardsById);
+  const evaluation = evaluateTableau(
+    {
+      region: cards.region?.score ?? 0,
+      departement: cards.departement?.score ?? 0,
+      commune: cards.commune?.score ?? 0,
+      rue: cards.rue?.score ?? 0,
+    },
+    geographyFromRefs(cards, refs),
+  );
+  return { id, ...slots, score: evaluation.total };
+}
+
+/** Applique en une seule requête SQL la mise à jour de tous les tableaux affectés. */
+async function applyTableauUpdates(exec: Executor, updates: TableauUpdate[]): Promise<void> {
+  const ids = updates.map((row) => row.id);
+  const regionIds = updates.map((row) => row.region_card_id);
+  const departementIds = updates.map((row) => row.departement_card_id);
+  const communeIds = updates.map((row) => row.commune_card_id);
+  const rueIds = updates.map((row) => row.rue_card_id);
+  const scores = updates.map((row) => row.score);
+
+  await sql`
+    update tableaux as t
+    set region_card_id = v.region_card_id,
+        departement_card_id = v.departement_card_id,
+        commune_card_id = v.commune_card_id,
+        rue_card_id = v.rue_card_id,
+        score = v.score
+    from unnest(
+      ${ids}::uuid[],
+      ${regionIds}::uuid[],
+      ${departementIds}::uuid[],
+      ${communeIds}::uuid[],
+      ${rueIds}::uuid[],
+      ${scores}::integer[]
+    ) as v(id, region_card_id, departement_card_id, commune_card_id, rue_card_id, score)
+    where t.id = v.id
+  `.execute(exec);
+}
+
 /**
  * Détache les cartes cédées de tous les tableaux qui les référencent, puis
  * recalcule le score figé de chaque tableau affecté, dans la transaction de
  * l'appelant. Les lignes `tableaux` sont verrouillées par identifiant croissant
- * pour éviter tout interblocage. Rend les identifiants des tableaux touchés.
+ * pour éviter tout interblocage. Les référentiels géographiques sont chargés
+ * une seule fois pour l'ensemble des cartes restantes, chaque tableau est
+ * réévalué en mémoire, puis tous les emplacements et scores sont mis à jour
+ * en une requête SQL groupée. Rend les identifiants des tableaux touchés.
  */
 export async function detachCardsFromTableaux(
   exec: Executor,
@@ -235,30 +298,12 @@ export async function detachCardsFromTableaux(
           .execute();
   const cardRows: CardRow[] = remainingRows.map(requireGameCardFields);
   const cardsById = new Map(cardRows.map((row) => [row.id, row]));
+  const refs = await loadGeographyReferences(exec, cardRows);
 
-  for (const { id, slots } of slotRows) {
-    const cards: SelectedCards = {
-      region: cardById(cardsById, slots.region_card_id),
-      departement: cardById(cardsById, slots.departement_card_id),
-      commune: cardById(cardsById, slots.commune_card_id),
-      rue: cardById(cardsById, slots.rue_card_id),
-    };
-    const geography = await resolveGeography(exec, cards);
-    const evaluation = evaluateTableau(
-      {
-        region: cards.region?.score ?? 0,
-        departement: cards.departement?.score ?? 0,
-        commune: cards.commune?.score ?? 0,
-        rue: cards.rue?.score ?? 0,
-      },
-      geography,
-    );
-    await exec
-      .updateTable('tableaux')
-      .set({ ...slots, score: evaluation.total })
-      .where('id', '=', id)
-      .execute();
-  }
+  const updates = slotRows.map(({ id, slots }) =>
+    recomputeTableauUpdate(id, slots, cardsById, refs),
+  );
+  await applyTableauUpdates(exec, updates);
 
   return affected.map((row) => row.id);
 }
