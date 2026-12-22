@@ -379,20 +379,32 @@ export async function listUserCollection(userId: string, input: ListUserCollecti
 }
 
 export async function loadCollectionStats(userId: string) {
+  // Une seule requête groupée : le nombre de lignes rendues est borné par le
+  // produit catégories × raretés, jamais par le nombre de cartes du joueur.
   const rows = await db
     .selectFrom('user_cards')
-    .select(['category', 'rarity'])
+    .select(['category', 'rarity', db.fn.countAll().as('count')])
     .where('user_id', '=', userId)
+    .groupBy(['category', 'rarity'])
     .execute();
 
-  const total = rows.length;
+  let total = 0;
+  const rarityCounts = new Map<Rarity | null, number>();
+  const categoryCounts = new Map<string, number>();
+  for (const row of rows) {
+    const count = Number(row.count);
+    total += count;
+    rarityCounts.set(row.rarity, (rarityCounts.get(row.rarity) ?? 0) + count);
+    categoryCounts.set(row.category, (categoryCounts.get(row.category) ?? 0) + count);
+  }
+
   const byRarity = RARITY.map((rarity) => ({
     rarity,
-    count: rows.filter((r) => r.rarity === rarity).length,
+    count: rarityCounts.get(rarity) ?? 0,
   }));
   const byCategory = CATEGORY.map((category) => ({
     category,
-    count: rows.filter((r) => r.category === category).length,
+    count: categoryCounts.get(category) ?? 0,
   }));
 
   return { total, byRarity, byCategory };

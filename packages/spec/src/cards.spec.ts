@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { app } from '@hexamap/api/app';
 import { createDb, runMigrations } from '@hexamap/db';
-import { badgePeriodLabel, CATEGORY, type Category } from '@hexamap/shared';
+import { badgePeriodLabel, CATEGORY, type Category, RARITY, type Rarity } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -952,5 +952,88 @@ describe('Cadastre paginé — GET /api/v1/collection/cards', () => {
 
     const invalid = await collectionFetch('?limit=201', cookie);
     expect(invalid.status).toBe(422);
+  });
+});
+
+describe('Archi §4.2 — GET /collection/stats (agrégation SQL)', () => {
+  interface StatsBody {
+    total: number;
+    byRarity: Array<{ rarity: string; count: number }>;
+    byCategory: Array<{ category: string; count: number }>;
+  }
+
+  async function fetchStats(cookie: string): Promise<StatsBody> {
+    const res = await authFetch('/api/v1/collection/stats', {}, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as StatsBody;
+  }
+
+  it('compte exactement les raretés et catégories, entrées à zéro comprises', async () => {
+    const { cookie, userId } = await signUp();
+    await insertCard(userId, 'COMMUNE', 1_600, 'COMMUNE');
+    await insertCard(userId, 'COMMUNE', 1_700, 'COMMUNE');
+    await insertCard(userId, 'REGION', 2_000, 'RARE');
+    await insertCard(userId, 'DEPARTEMENT', 3_000, 'EPIQUE');
+    await insertCard(userId, 'RUE', 4_000, 'MYTHIQUE');
+    // Monument : catégorie hors `CATEGORY` et rareté NULL, compté dans `total` seul.
+    await db
+      .insertInto('user_cards')
+      .values({ user_id: userId, category: 'MONUMENT', ref_code: 'tour-eiffel' })
+      .execute();
+
+    const stats = await fetchStats(cookie);
+    expect(stats.total).toBe(6);
+    const expectedRarity: Partial<Record<Rarity, number>> = {
+      COMMUNE: 2,
+      RARE: 1,
+      EPIQUE: 1,
+      MYTHIQUE: 1,
+    };
+    expect(stats.byRarity).toEqual(
+      RARITY.map((rarity) => ({ rarity, count: expectedRarity[rarity] ?? 0 })),
+    );
+    const expectedCategory: Partial<Record<Category, number>> = {
+      REGION: 1,
+      DEPARTEMENT: 1,
+      COMMUNE: 2,
+      RUE: 1,
+    };
+    expect(stats.byCategory).toEqual(
+      CATEGORY.map((category) => ({ category, count: expectedCategory[category] ?? 0 })),
+    );
+  });
+
+  it('isole les compteurs entre joueurs et rend des zéros pour une collection vide', async () => {
+    const empty = await signUp();
+    const emptyStats = await fetchStats(empty.cookie);
+    expect(emptyStats.total).toBe(0);
+    expect(emptyStats.byRarity.map((r) => r.rarity)).toEqual([...RARITY]);
+    expect(emptyStats.byRarity.every((r) => r.count === 0)).toBe(true);
+    expect(emptyStats.byCategory.map((c) => c.category)).toEqual([...CATEGORY]);
+    expect(emptyStats.byCategory.every((c) => c.count === 0)).toBe(true);
+
+    const alice = await signUp();
+    await insertCard(alice.userId, 'COMMUNE', 1_600, 'INHABITUELLE');
+    await insertCard(alice.userId, 'COMMUNE', 1_700, 'INHABITUELLE');
+
+    const bob = await signUp();
+    await insertCard(bob.userId, 'RUE', 4_000, 'LEGENDAIRE');
+
+    const aliceStats = await fetchStats(alice.cookie);
+    expect(aliceStats.total).toBe(2);
+    expect(aliceStats.byRarity.find((r) => r.rarity === 'INHABITUELLE')?.count).toBe(2);
+    expect(aliceStats.byRarity.reduce((sum, r) => sum + r.count, 0)).toBe(2);
+    expect(aliceStats.byCategory.find((c) => c.category === 'COMMUNE')?.count).toBe(2);
+    expect(aliceStats.byCategory.reduce((sum, c) => sum + c.count, 0)).toBe(2);
+
+    const bobStats = await fetchStats(bob.cookie);
+    expect(bobStats.total).toBe(1);
+    expect(bobStats.byRarity.find((r) => r.rarity === 'LEGENDAIRE')?.count).toBe(1);
+    expect(bobStats.byRarity.find((r) => r.rarity === 'INHABITUELLE')?.count).toBe(0);
+    expect(bobStats.byCategory.find((c) => c.category === 'RUE')?.count).toBe(1);
+    expect(bobStats.byCategory.find((c) => c.category === 'COMMUNE')?.count).toBe(0);
+
+    // Les statistiques d'Alice ne bougent pas après l'insertion chez Bob.
+    expect(await fetchStats(alice.cookie)).toEqual(aliceStats);
   });
 });
