@@ -365,3 +365,20 @@ export function injectSeoHead(html: string, pathname: string, options: SeoHeadOp
   }
   return `${block}\n${stripped}`;
 }
+
+// La coquille du build porte `<div id="root"></div>` ; l'espacement est toléré
+// pour qu'un changement de gabarit ne casse pas silencieusement l'injection.
+const ROOT_PATTERN = /<div id="root">\s*<\/div>/i;
+
+/**
+ * Insère le fragment **à l'intérieur** de `#root`. React monte par
+ * `createRoot`, pas `hydrateRoot` : il efface ce contenu au démarrage. C'est un
+ * prérendu pour les robots, pas une hydratation.
+ *
+ * Un fragment absent ou un motif introuvable rend le HTML inchangé : le SEO
+ * dégradé ne casse jamais la page.
+ */
+export function injectSeoBody(html: string, fragment: string | null): string {
+  if (fragment === null || fragment.length === 0) return html;
+  return html.replace(ROOT_PATTERN, `<div id="root">${fragment}</div>`);
+}
