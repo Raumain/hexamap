@@ -221,7 +221,7 @@ describe('P0.1 — le score d’un tableau est figé à l’écriture', () => {
 });
 
 describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableaux', () => {
-  it('détache la carte cédée et recalcule le score de chaque tableau affecté', async () => {
+  it('détache la carte cédée et recalcule chaque tableau séparément', async () => {
     const player = await signUp('detach');
     const regionCardId = await insertCard(player.userId, 'REGION', codes.region, 200);
     const departementCardId = await insertCard(
@@ -233,29 +233,51 @@ describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableau
     const communeCardId = await insertCard(player.userId, 'COMMUNE', codes.commune, 900);
     const rueCardId = await insertCard(player.userId, 'RUE', odonymeId, 1000);
 
-    const tableauIds: string[] = [];
-    for (const [label, score] of [
-      ['Premier tableau', 111],
-      ['Second tableau', 222],
-    ] as const) {
-      const tableau = await db
-        .insertInto('tableaux')
-        .values({
-          user_id: player.userId,
-          name: label,
-          region_card_id: regionCardId,
-          departement_card_id: departementCardId,
-          commune_card_id: communeCardId,
-          rue_card_id: rueCardId,
-          score,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      tableauIds.push(tableau.id);
-    }
+    const firstTableau = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: player.userId,
+        name: 'Premier tableau',
+        region_card_id: regionCardId,
+        departement_card_id: departementCardId,
+        commune_card_id: communeCardId,
+        rue_card_id: rueCardId,
+        score: 111,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const secondTableau = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: player.userId,
+        name: 'Second tableau',
+        region_card_id: regionCardId,
+        departement_card_id: null,
+        commune_card_id: null,
+        rue_card_id: rueCardId,
+        score: 222,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+
+    const intactTableau = await db
+      .insertInto('tableaux')
+      .values({
+        user_id: player.userId,
+        name: 'Tableau intact',
+        region_card_id: regionCardId,
+        departement_card_id: departementCardId,
+        commune_card_id: communeCardId,
+        rue_card_id: null,
+        score: 333,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
 
     const touched = await detachCardsFromTableaux(db, [rueCardId]);
-    expect([...touched].sort()).toEqual([...tableauIds].sort());
+    expect([...touched].sort()).toEqual([firstTableau.id, secondTableau.id].sort());
+    expect(touched).not.toContain(intactTableau.id);
 
     const rows = await db
       .selectFrom('tableaux')
@@ -267,11 +289,12 @@ describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableau
         'rue_card_id',
         'score',
       ])
-      .where('id', 'in', tableauIds)
+      .where('id', 'in', [firstTableau.id, secondTableau.id, intactTableau.id])
       .execute();
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
+    const rowsById = new Map(rows.map((row) => [row.id, row]));
 
-    const expected = evaluateTableau(
+    const firstExpected = evaluateTableau(
       { region: 200, departement: 400, commune: 900, rue: 0 },
       {
         regionCode: codes.region,
@@ -283,14 +306,44 @@ describe('detachCardsFromTableaux — mise à jour groupée de plusieurs tableau
         rueInCommune: false,
       },
     );
-    expect(expected.total).toBeGreaterThan(0);
+    const secondExpected = evaluateTableau(
+      { region: 200, departement: 0, commune: 0, rue: 0 },
+      {
+        regionCode: codes.region,
+        departementCode: null,
+        departementRegionCode: null,
+        communeInsee: null,
+        communeDepartementCode: null,
+        rueOdonymeId: null,
+        rueInCommune: false,
+      },
+    );
+    expect(firstExpected.total).toBeGreaterThan(0);
+    expect(firstExpected.total).not.toBe(secondExpected.total);
 
-    for (const row of rows) {
-      expect(row.region_card_id).toBe(regionCardId);
-      expect(row.departement_card_id).toBe(departementCardId);
-      expect(row.commune_card_id).toBe(communeCardId);
-      expect(row.rue_card_id).toBeNull();
-      expect(row.score).toBe(expected.total);
-    }
+    expect(rowsById.get(firstTableau.id)).toEqual({
+      id: firstTableau.id,
+      region_card_id: regionCardId,
+      departement_card_id: departementCardId,
+      commune_card_id: communeCardId,
+      rue_card_id: null,
+      score: firstExpected.total,
+    });
+    expect(rowsById.get(secondTableau.id)).toEqual({
+      id: secondTableau.id,
+      region_card_id: regionCardId,
+      departement_card_id: null,
+      commune_card_id: null,
+      rue_card_id: null,
+      score: secondExpected.total,
+    });
+    expect(rowsById.get(intactTableau.id)).toEqual({
+      id: intactTableau.id,
+      region_card_id: regionCardId,
+      departement_card_id: departementCardId,
+      commune_card_id: communeCardId,
+      rue_card_id: null,
+      score: 333,
+    });
   });
 });
