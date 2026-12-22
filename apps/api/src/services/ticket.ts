@@ -1155,7 +1155,7 @@ const CARD_KIND_EFFECTS: Partial<Record<CellKind, readonly ScratchEffect[]>> = {
  * État d'un grattage en cours : la transaction le fait avancer case par case,
  * la route en rend le journal (`revealed`, `effects`).
  */
-export interface ScratchRun {
+interface ScratchRun {
   trx: Executor;
   userId: string;
   ticketId: string;

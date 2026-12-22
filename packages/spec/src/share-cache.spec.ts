@@ -39,10 +39,16 @@ const stubCard: SharedCard = {
 // à l'implémentation réelle pour ne pas perturber les autres specs.
 mock.module('@hexamap/api/services/share-card', () => ({
   ...realShareCard,
-  loadSharedCard: (cardId: string) => {
+  loadSharedCard: (
+    execOrId: Parameters<typeof realShareCard.loadSharedCard>[0] | string,
+    maybeId?: string,
+  ) => {
+    const cardId = typeof execOrId === 'string' ? execOrId : maybeId;
     if (cardId === cacheTestCardId) return Promise.resolve(stubCard);
     if (cardId === missingCardId) return Promise.resolve(null);
-    return originalLoadSharedCard(cardId);
+    if (typeof execOrId === 'string') return originalLoadSharedCard(execOrId);
+    if (maybeId === undefined) return Promise.resolve(null);
+    return originalLoadSharedCard(execOrId, maybeId);
   },
 }));
 

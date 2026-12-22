@@ -1,13 +1,30 @@
+import type { Rarity } from '@hexamap/db';
 import {
   type Category,
+  type DisplayCategory,
   isTableauCategory,
   slotMatchesCategory,
   TABLEAU_SLOTS,
   type TableauSlot,
 } from '@hexamap/shared';
-import type { CardRow, SelectedCards } from '../services/tableaux';
 import { requireGameCardFields } from './card-fields';
 import { HttpError } from './http-error';
+
+export type CardRow = {
+  id: string;
+  category: DisplayCategory;
+  ref_code: string;
+  score: number;
+  rarity: Rarity;
+  locked: boolean;
+};
+
+export type SelectedCards = {
+  region: CardRow | null;
+  departement: CardRow | null;
+  commune: CardRow | null;
+  rue: CardRow | null;
+};
 
 /** Identifiants demandés par emplacement : la requête les nomme un par un. */
 export type SlotIds = Record<TableauSlot, string | undefined>;

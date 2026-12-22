@@ -17,8 +17,6 @@ import {
   touchGuestState,
 } from './ticket';
 
-export { touchGuestState };
-
 /** Cookie HttpOnly portant la réclamation d'un invité (signé HMAC, 72 h). */
 export const GUEST_CLAIM_COOKIE = 'hexamap_guest_claim';
 export const GUEST_CLAIM_COOKIE_TTL_MS = 3 * DAY_MS;

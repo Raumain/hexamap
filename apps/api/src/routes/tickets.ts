@@ -12,8 +12,6 @@ import {
   scratchTicket,
 } from '../services/ticket';
 
-export { revealAdjacentBelvedere } from '../services/ticket';
-
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
   t.Literal('INHABITUELLE'),

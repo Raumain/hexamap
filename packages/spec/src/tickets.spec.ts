@@ -19,7 +19,7 @@ import {
   RARITY,
   type Rarity,
 } from '@hexamap/shared';
-import { revealAdjacentBelvedere } from '../../../apps/api/src/routes/tickets';
+import { revealAdjacentBelvedere } from '../../../apps/api/src/services/ticket';
 
 const databaseUrl = process.env.DATABASE_URL ?? '';
 const db = createDb(databaseUrl);
