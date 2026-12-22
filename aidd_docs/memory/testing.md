@@ -8,7 +8,7 @@
 
 ## Outils
 
-- Bun test (`bun:test`), coverage `--coverage` (aucun seuil chiffré dans `gate.sh`), Playwright.
+- Bun test (`bun:test`), coverage `--coverage` produisant `coverage/lcov.info` (bunfig.toml), seuils bloquants contrôlés par `scripts/check-coverage.ts` à partir de `coverage/lcov.info` : global (59 % lignes / 74 % fonctions), périmètres critiques (API, shared, db) et fichiers critiques contrôlés individuellement (présence obligatoire, seuils dédiés), Playwright.
 - Faux provider Stripe signé HMAC : `packages/spec/src/helpers/fake-payment-provider.ts`.
 - Gate : semgrep, madge, knip.
 

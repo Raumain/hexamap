@@ -197,9 +197,18 @@ section_done 'database'
 # ---------------------------------------------------------------------------
 # 9. Spécifications. `bun test` nu est invalide ici : il ramasse les specs
 #    Playwright de packages/e2e. La suite est donc scopée, comme `bun run test`.
+#    La couverture est produite dans coverage/lcov.info (bunfig.toml) puis
+#    contrôlée par scripts/check-coverage.ts : seuils global, périmètres
+#    critiques (API, shared, db) et fichiers critiques bloquants.
 # ---------------------------------------------------------------------------
 step 'tests'
-bun test packages/spec/src --coverage
+rm -rf coverage
+if ! bun test packages/spec/src --coverage; then
+  echo 'gate: des tests ont échoué — voir la sortie ci-dessus.' >&2
+  exit 1
+fi
+bun scripts/check-coverage.ts
+echo 'gate: couverture au-dessus des seuils — rapport lcov généré dans coverage/lcov.info (consultable localement).'
 section_done 'tests'
 
 # ---------------------------------------------------------------------------

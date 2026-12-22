@@ -1,0 +1,6 @@
+# Configuration Bun — rapport de couverture exploité par la gate.
+# Le seuil bloquant est contrôlé par scripts/check-coverage.ts après les tests :
+# coverageThreshold de Bun s’applique par fichier et ne convient pas à un seuil global.
+[test]
+coverageReporter = ["text", "lcov"]
+coverageDir = "coverage"
