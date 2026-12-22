@@ -267,6 +267,7 @@ async function insertCard(
   score: number,
   rarity: 'COMMUNE' | 'INHABITUELLE' | 'RARE' | 'EPIQUE' | 'LEGENDAIRE' | 'MYTHIQUE' = 'COMMUNE',
   refCode: string = refCodeFor(category),
+  acquiredAt?: Date,
 ): Promise<string> {
   const row = await db
     .insertInto('user_cards')
@@ -277,10 +278,26 @@ async function insertCard(
       rarity,
       score,
       locked: false,
+      ...(acquiredAt === undefined ? {} : { acquired_at: acquiredAt }),
     })
     .returning('id')
     .executeTakeFirstOrThrow();
   return row.id;
+}
+
+async function signInGuest(): Promise<string> {
+  const res = await app.handle(
+    new Request(`${baseUrl}/api/auth/sign-in/anonymous`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin },
+      body: '{}',
+    }),
+  );
+  expect(res.status).toBeGreaterThanOrEqual(200);
+  expect(res.status).toBeLessThan(300);
+  const body = (await res.json()) as { user: { id: string } };
+  createdUserIds.push(body.user.id);
+  return extractSessionCookie(res);
 }
 
 async function insertOpenListing(sellerId: string, cardId: string, price: number): Promise<string> {
@@ -645,6 +662,296 @@ describe('Phase 15 — fiche de carte (GDD §2.1 / Archi §4.2)', () => {
     expect(card.badges.map((badge) => badge.key)).toEqual(['ARGENT', 'ARGENT']);
     expect(card.badges.map((badge) => badge.periodLabel)).toEqual(['2026-W50', '2026-W47']);
     expect(card.badge).toEqual(card.badges[0] ?? null);
+  });
+});
+
+interface CollectionCardItemBody {
+  id: string;
+  category: string;
+  refCode: string;
+  nom: string;
+  rarity: string | null;
+  score: number | null;
+  exemplaireCount: number;
+  acquiredAt: string;
+}
+
+interface CollectionCardsBody {
+  items: CollectionCardItemBody[];
+  total: number;
+  nextOffset: number | null;
+  sort: string;
+  totalCards: number;
+  byCategory: Array<{ category: string; count: number }>;
+}
+
+async function collectionFetch(
+  path: string,
+  cookie?: string,
+): Promise<{ status: number; body: CollectionCardsBody }> {
+  const res = await authFetch(`/api/v1/collection/cards${path}`, {}, cookie);
+  const body = (await res.json()) as CollectionCardsBody;
+  return { status: res.status, body };
+}
+
+describe('Cadastre paginé — GET /api/v1/collection/cards', () => {
+  it('sans cookie renvoie 401 UNAUTHORIZED', async () => {
+    const res = await authFetch('/api/v1/collection/cards');
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { code: string }).code).toBe('UNAUTHORIZED');
+  });
+
+  it('une collection vide rend un résumé à zéro et quatre catégories', async () => {
+    const { cookie } = await signUp();
+    const { status, body } = await collectionFetch('', cookie);
+
+    expect(status).toBe(200);
+    expect(body.items).toEqual([]);
+    expect(body.total).toBe(0);
+    expect(body.totalCards).toBe(0);
+    expect(body.nextOffset).toBeNull();
+    expect(body.sort).toBe('');
+    expect(body.byCategory).toEqual(CATEGORY.map((category) => ({ category, count: 0 })));
+  });
+
+  it('un invité autorisé lit sa collection comme GET /cards', async () => {
+    const cookie = await signInGuest();
+    const { status, body } = await collectionFetch('', cookie);
+    expect(status).toBe(200);
+    expect(body.items).toEqual([]);
+    expect(body.total).toBe(0);
+  });
+
+  it('regroupe les exemplaires identiques et sépare les raretés', async () => {
+    const { cookie, userId } = await signUp();
+    await insertCard(userId, 'COMMUNE', 100, 'COMMUNE');
+    await insertCard(userId, 'COMMUNE', 500, 'COMMUNE');
+    await insertCard(userId, 'COMMUNE', 300, 'COMMUNE');
+    await insertCard(userId, 'COMMUNE', 700, 'RARE');
+
+    const { status, body } = await collectionFetch('', cookie);
+    expect(status).toBe(200);
+    expect(body.totalCards).toBe(4);
+    expect(body.total).toBe(2);
+    expect(body.items).toHaveLength(2);
+
+    const communeGroup = body.items.find((item) => item.rarity === 'COMMUNE');
+    const rareGroup = body.items.find((item) => item.rarity === 'RARE');
+    expect(communeGroup?.exemplaireCount).toBe(3);
+    expect(communeGroup?.score).toBe(500);
+    expect(rareGroup?.exemplaireCount).toBe(1);
+    expect(rareGroup?.score).toBe(700);
+    expect(body.byCategory.find((entry) => entry.category === 'COMMUNE')?.count).toBe(4);
+  });
+
+  it('filtre par catégorie et rareté, et recherche nom ou code INSEE sans accent ni casse', async () => {
+    const { cookie, userId } = await signUp();
+    await insertCard(userId, 'COMMUNE', 100, 'COMMUNE');
+    await insertCard(userId, 'REGION', 200, 'RARE');
+    await insertCard(userId, 'RUE', 300, 'RARE');
+
+    const byCategory = await collectionFetch(
+      `?categorie=COMMUNE&q=${encodeURIComponent(seeded.communeCode)}`,
+      cookie,
+    );
+    expect(byCategory.body.total).toBe(1);
+    expect(byCategory.body.items[0]?.category).toBe('COMMUNE');
+
+    const twoCategories = await collectionFetch('?categorie=REGION,RUE', cookie);
+    expect(twoCategories.body.items.map((item) => item.category).sort()).toEqual(['REGION', 'RUE']);
+
+    const byRarity = await collectionFetch('?rarete=RARE', cookie);
+    expect(byRarity.body.total).toBe(2);
+    expect(byRarity.body.items.every((item) => item.rarity === 'RARE')).toBe(true);
+
+    const both = await collectionFetch('?categorie=RUE&rarete=RARE', cookie);
+    expect(both.body.total).toBe(1);
+    expect(both.body.items[0]?.category).toBe('RUE');
+
+    const accentless = await collectionFetch(
+      `?q=${encodeURIComponent(`REGION ${prefix}`)}`,
+      cookie,
+    );
+    expect(accentless.body.total).toBe(1);
+    expect(accentless.body.items[0]?.refCode).toBe(seeded.regionCode);
+
+    const rueByName = await collectionFetch(`?q=${encodeURIComponent(`Rue ${prefix}`)}`, cookie);
+    expect(rueByName.body.total).toBe(1);
+    expect(rueByName.body.items[0]?.category).toBe('RUE');
+  });
+
+  it('q ne cherche pas l’identifiant interne d’une rue', async () => {
+    const { cookie, userId } = await signUp();
+    const odonyme = await db
+      .insertInto('ref_odonymes')
+      .values({
+        nom_normalise: `${prefix}-rue-interne`,
+        nom_affichage: 'Rue sans chiffre',
+        nb_communes: 1,
+        rarete: 'RARE',
+        score_base: 100,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const internalId = String(odonyme.id);
+    try {
+      await insertCard(userId, 'RUE', 300, 'RARE', internalId);
+      const byInternalId = await collectionFetch(`?q=${encodeURIComponent(internalId)}`, cookie);
+      expect(byInternalId.body.total).toBe(0);
+      expect(byInternalId.body.items).toEqual([]);
+    } finally {
+      await db.deleteFrom('ref_odonymes').where('id', '=', internalId).execute();
+    }
+  });
+
+  it('regroupe les monuments sans les compter dans les quatre catégories de jeu', async () => {
+    const { cookie, userId } = await signUp();
+    await db
+      .insertInto('user_cards')
+      .values([
+        {
+          user_id: userId,
+          category: 'MONUMENT',
+          ref_code: 'tour-eiffel',
+          rarity: null,
+          score: null,
+          source: 'BASE',
+          locked: false,
+        },
+        {
+          user_id: userId,
+          category: 'MONUMENT',
+          ref_code: 'tour-eiffel',
+          rarity: null,
+          score: null,
+          source: 'BASE',
+          locked: false,
+        },
+      ])
+      .execute();
+
+    const { status, body } = await collectionFetch('?categorie=MONUMENT', cookie);
+    expect(status).toBe(200);
+    expect(body.totalCards).toBe(2);
+    expect(body.total).toBe(1);
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]?.category).toBe('MONUMENT');
+    expect(body.items[0]?.refCode).toBe('tour-eiffel');
+    expect(body.items[0]?.exemplaireCount).toBe(2);
+    expect(body.items[0]?.rarity).toBeNull();
+    expect(body.items[0]?.score).toBeNull();
+    expect(body.byCategory).toEqual(CATEGORY.map((category) => ({ category, count: 0 })));
+
+    const byName = await collectionFetch('?q=tour', cookie);
+    expect(byName.body.total).toBe(1);
+    expect(byName.body.items[0]?.nom).toBe('Tour Eiffel');
+  });
+
+  it('trie côté serveur et retombe sur l’ordre d’origine pour un tri inconnu', async () => {
+    const { cookie, userId } = await signUp();
+    const oldDate = new Date('2026-01-01T00:00:00Z');
+    const midDate = new Date('2026-01-02T00:00:00Z');
+    const newDate = new Date('2026-01-03T00:00:00Z');
+    await insertCard(userId, 'REGION', 10, 'COMMUNE', seeded.regionCode, oldDate);
+    await insertCard(userId, 'REGION', 10, 'COMMUNE', seeded.regionCode, oldDate);
+    await insertCard(userId, 'REGION', 10, 'COMMUNE', seeded.regionCode, oldDate);
+    await insertCard(userId, 'COMMUNE', 20, 'COMMUNE', seeded.communeCode, midDate);
+    await insertCard(userId, 'COMMUNE', 20, 'COMMUNE', seeded.communeCode, midDate);
+    await insertCard(userId, 'DEPARTEMENT', 100, 'COMMUNE', seeded.departementCode, newDate);
+
+    const categoriesOf = (body: CollectionCardsBody) =>
+      body.items.map((item) => `${item.category}:${item.refCode}`);
+
+    const defaultOrder = await collectionFetch('', cookie);
+    expect(categoriesOf(defaultOrder.body)).toEqual([
+      `DEPARTEMENT:${seeded.departementCode}`,
+      `COMMUNE:${seeded.communeCode}`,
+      `REGION:${seeded.regionCode}`,
+    ]);
+
+    const byCount = await collectionFetch('?sort=exemplaireCount:desc', cookie);
+    expect(byCount.body.sort).toBe('exemplaireCount:desc');
+    expect(categoriesOf(byCount.body)).toEqual([
+      `REGION:${seeded.regionCode}`,
+      `COMMUNE:${seeded.communeCode}`,
+      `DEPARTEMENT:${seeded.departementCode}`,
+    ]);
+
+    const byScore = await collectionFetch('?sort=score:desc', cookie);
+    expect(byScore.body.sort).toBe('score:desc');
+    expect(categoriesOf(byScore.body)).toEqual([
+      `DEPARTEMENT:${seeded.departementCode}`,
+      `COMMUNE:${seeded.communeCode}`,
+      `REGION:${seeded.regionCode}`,
+    ]);
+
+    const byName = await collectionFetch('?sort=nom:asc', cookie);
+    expect(byName.body.sort).toBe('nom:asc');
+    expect(categoriesOf(byName.body)).toEqual([
+      `COMMUNE:${seeded.communeCode}`,
+      `DEPARTEMENT:${seeded.departementCode}`,
+      `REGION:${seeded.regionCode}`,
+    ]);
+
+    const byRecent = await collectionFetch('?sort=acquiredAt:desc', cookie);
+    expect(byRecent.body.sort).toBe('acquiredAt:desc');
+    expect(categoriesOf(byRecent.body)).toEqual(categoriesOf(defaultOrder.body));
+
+    const sortColumns = [
+      'nom',
+      'category',
+      'rarity',
+      'score',
+      'codePostal',
+      'exemplaireCount',
+      'acquiredAt',
+    ] as const;
+    for (const column of sortColumns) {
+      for (const direction of ['asc', 'desc'] as const) {
+        const value = `${column}:${direction}`;
+        const sorted = await collectionFetch(`?sort=${value}`, cookie);
+        expect(sorted.status).toBe(200);
+        expect(sorted.body.sort).toBe(value);
+        expect(sorted.body.items).toHaveLength(3);
+      }
+    }
+
+    const unknownSort = await collectionFetch('?sort=inconnu:desc', cookie);
+    expect(unknownSort.body.sort).toBe('');
+    expect(categoriesOf(unknownSort.body)).toEqual(categoriesOf(defaultOrder.body));
+  });
+
+  it('pagine par offset de façon stable et refuse un limit au-delà de 200', async () => {
+    const { cookie, userId } = await signUp();
+    const inserted = new Set<string>();
+    for (const commune of sampleCommunes.slice(0, 5)) {
+      inserted.add(await insertCard(userId, 'COMMUNE', 100, 'COMMUNE', commune.code));
+    }
+
+    const first = await collectionFetch('?limit=2&offset=0&sort=nom:asc', cookie);
+    const second = await collectionFetch('?limit=2&offset=2&sort=nom:asc', cookie);
+    const third = await collectionFetch('?limit=2&offset=4&sort=nom:asc', cookie);
+    expect(first.body.total).toBe(5);
+    expect(first.body.items).toHaveLength(2);
+    expect(first.body.nextOffset).toBe(2);
+    expect(second.body.nextOffset).toBe(4);
+    expect(third.body.items).toHaveLength(1);
+    expect(third.body.nextOffset).toBeNull();
+
+    const allIds = [...first.body.items, ...second.body.items, ...third.body.items].map(
+      (item) => item.id,
+    );
+    expect(allIds).toHaveLength(5);
+    expect(new Set(allIds).size).toBe(5);
+    expect(new Set(allIds)).toEqual(inserted);
+
+    const firstAgain = await collectionFetch('?limit=2&offset=0&sort=nom:asc', cookie);
+    expect(firstAgain.body.items.map((item) => item.id)).toEqual(
+      first.body.items.map((item) => item.id),
+    );
+
+    const invalid = await collectionFetch('?limit=201', cookie);
+    expect(invalid.status).toBe(422);
   });
 });
 

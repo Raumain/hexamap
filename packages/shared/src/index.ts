@@ -151,6 +151,22 @@ export {
 
 export { isClientRoute } from './client-routes';
 
+export type {
+  CollectionCardLike,
+  CollectionFilters,
+  CollectionSearchWire,
+} from './collection-search';
+export {
+  COLLECTION_CATEGORIES,
+  collectionCardMatches,
+  EMPTY_COLLECTION_FILTERS,
+  filterCollectionCards,
+  normalizeSearchText,
+  parseCollectionSearch,
+  parseCollectionWire,
+  serializeCollectionSearch,
+} from './collection-search';
+
 export { resolveCommuneCode } from './commune-code';
 export type {
   CompletionRewardClaimed,
