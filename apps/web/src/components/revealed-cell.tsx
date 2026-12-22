@@ -27,7 +27,7 @@ function isPanelKind(kind: TicketCell['kind']): kind is PanelKind {
 }
 
 const BADGE_CLASSES =
-  'rounded-[2px] bg-cabinet px-1 font-mono text-[11px] leading-none tabular-nums text-brass';
+  'rounded-sheet bg-cabinet px-1 font-mono text-[11px] leading-none tabular-nums text-brass';
 
 const TWIN_CLASSES = 'font-mono text-[11px] uppercase tracking-[0.1em] text-brass-deep';
 
@@ -95,7 +95,7 @@ export function RevealedCell({ cell, onOpen }: RevealedCellProps) {
   return (
     <div
       className={[
-        'reveal-halo relative flex aspect-[3/5] flex-col gap-1 overflow-hidden rounded-[2px] border border-ink/15 bg-vellum-2/40 p-1',
+        'reveal-halo relative flex aspect-[3/5] flex-col gap-1 overflow-hidden rounded-sheet border border-ink/15 bg-vellum-2/40 p-1',
         animationClass,
         isTreasure ? 'border-brass shadow-brass' : '',
       ].join(' ')}
@@ -135,7 +135,7 @@ export function RevealedCell({ cell, onOpen }: RevealedCellProps) {
           type="button"
           aria-haspopup="dialog"
           onClick={() => onOpen(cell)}
-          className="absolute inset-0 z-10 rounded-[2px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+          className="absolute inset-0 z-10 rounded-sheet focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
         >
           <span className="sr-only">{revealedCellLabel(cell.index, name, edition)}</span>
         </button>

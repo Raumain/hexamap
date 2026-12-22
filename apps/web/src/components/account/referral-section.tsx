@@ -34,7 +34,7 @@ function CopyStatus({ state }: { state: CopyState }) {
 
 function ReferralCounter({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
+    <div className="rounded-sheet border border-veil/70 bg-cabinet-sunk px-3 py-2">
       <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-vellum/55">{label}</dt>
       <dd className="mt-1 text-[15px] text-vellum">{value}</dd>
     </div>
@@ -105,7 +105,7 @@ function ReferralContent({ link, copyState, onCopy, summary }: ReferralContentPr
         <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-vellum/65">
           {REFERRAL_ROOM.linkLabel}
         </p>
-        <code className="mt-1.5 block break-all rounded-[2px] border border-veil bg-cabinet-sunk px-3 py-2 font-mono text-[12px] leading-relaxed text-brass">
+        <code className="mt-1.5 block break-all rounded-sheet border border-veil bg-cabinet-sunk px-3 py-2 font-mono text-[12px] leading-relaxed text-brass">
           {link}
         </code>
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -134,7 +134,7 @@ function ReferralContent({ link, copyState, onCopy, summary }: ReferralContentPr
       {!summary.payoutsEnabled ? (
         <p
           role="note"
-          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
+          className="rounded-sheet border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
         >
           {REFERRAL_ROOM.payoutsPaused}
         </p>
@@ -206,7 +206,7 @@ function ReferralMilestonesContent({ view }: { view: ReferralMilestonesView }) {
       {!view.enabled ? (
         <p
           role="note"
-          className="rounded-[2px] border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
+          className="rounded-sheet border border-oxide/45 bg-oxide/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-oxide-text"
         >
           {REFERRAL_ROOM.milestones.disabled}
         </p>
@@ -236,7 +236,7 @@ interface FollowerProgressionProps {
 
 function FollowerProgression({ follower, definitions }: FollowerProgressionProps) {
   return (
-    <li className="min-w-0 rounded-[2px] border border-veil/70 bg-cabinet-sunk px-3 py-2">
+    <li className="min-w-0 rounded-sheet border border-veil/70 bg-cabinet-sunk px-3 py-2">
       <p className="break-words font-mono text-[11px] uppercase tracking-[0.12em] text-vellum/80">
         {follower.pseudo}
       </p>

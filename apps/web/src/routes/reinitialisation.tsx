@@ -145,7 +145,7 @@ function ResetPasswordPage() {
             <div
               role="status"
               aria-live="polite"
-              className="rounded-[2px] border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
+              className="rounded-sheet border border-brass/40 bg-brass/10 px-4 py-3 text-sm text-ink"
             >
               <p className="leading-relaxed">{PASSWORD_RESET.reset.success}</p>
               <p className="mt-2">
@@ -157,7 +157,7 @@ function ResetPasswordPage() {
           ) : linkInvalid ? (
             <div
               role="alert"
-              className="space-y-4 rounded-[2px] border border-oxide/40 bg-oxide/5 p-4"
+              className="space-y-4 rounded-sheet border border-oxide/40 bg-oxide/5 p-4"
             >
               <p className="text-sm leading-relaxed text-ink-soft">
                 {PASSWORD_RESET.reset.invalidDescription}

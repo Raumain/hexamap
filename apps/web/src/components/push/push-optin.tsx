@@ -19,7 +19,7 @@ import { FormError } from '../form-error';
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 const SELECT_CLASS =
-  'min-h-11 rounded-[2px] border border-veil bg-cabinet-sunk px-3 font-mono text-base text-vellum focus:border-brass focus:outline-none';
+  'min-h-11 rounded-sheet border border-veil bg-cabinet-sunk px-3 font-mono text-base text-vellum focus:border-brass focus:outline-none';
 
 const HINT_CLASS = 'font-mono text-[11px] text-vellum/60';
 
@@ -182,7 +182,7 @@ function BandeauDeNotice({ notice }: { notice: Notice | null }) {
     <p
       role="status"
       aria-live="polite"
-      className="rounded-[2px] border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
+      className="rounded-sheet border border-verdigris/45 bg-verdigris/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-verdigris-text"
     >
       {notice.message}
     </p>

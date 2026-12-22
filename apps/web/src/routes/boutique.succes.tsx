@@ -7,7 +7,7 @@ import { sessionQueryOptions } from '../lib/session';
 import { checkoutErrorMessage, shopOrderQueryOptions } from '../lib/shop';
 
 const outlineButtonClass =
-  'mt-4 inline-flex min-h-11 touch-manipulation items-center justify-center rounded-[2px] border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
+  'mt-4 inline-flex min-h-11 touch-manipulation items-center justify-center rounded-sheet border border-brass/50 px-4 font-mono text-xs uppercase tracking-[0.16em] text-brass transition-colors duration-150 hover:border-brass hover:text-brass-pale disabled:cursor-not-allowed disabled:opacity-40';
 
 const REDIRECT_SECONDS = 5;
 

@@ -24,7 +24,7 @@ export function AideDistances() {
         aria-expanded={ouverte}
         aria-controls={panneauId}
         onClick={() => setOuverte((valeur) => !valeur)}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[2px] border border-brass/30 bg-brass/[0.06] px-3 py-2 text-left text-ink-soft transition-colors duration-150 hover:border-brass/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-sheet border border-brass/30 bg-brass/[0.06] px-3 py-2 text-left text-ink-soft transition-colors duration-150 hover:border-brass/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-vellum"
       >
         <span className="font-mono text-[11px] uppercase tracking-[0.16em]">
           {TICKET.distanceHelpTitle}
@@ -45,7 +45,7 @@ export function AideDistances() {
       <div
         id={panneauId}
         hidden={!ouverte}
-        className="mt-2 rounded-[2px] border border-brass/30 bg-brass/[0.06] p-3"
+        className="mt-2 rounded-sheet border border-brass/30 bg-brass/[0.06] p-3"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="min-w-0 text-sm leading-snug text-ink-soft">{TICKET.distanceHelpBody}</p>
@@ -58,7 +58,7 @@ export function AideDistances() {
                 <span
                   key={cell.id}
                   className={[
-                    'flex h-6 w-6 items-center justify-center rounded-[2px] border font-mono text-[11px]',
+                    'flex h-6 w-6 items-center justify-center rounded-sheet border font-mono text-[11px]',
                     cell.distance === 0
                       ? 'border-brass bg-brass font-semibold text-cabinet'
                       : 'border-ink/15 bg-ink/[0.03] text-ink-soft',

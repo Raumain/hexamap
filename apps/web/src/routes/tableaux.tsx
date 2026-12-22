@@ -78,7 +78,7 @@ function TableauxPage() {
         <Link
           to="/tableau"
           search={{}}
-          className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+          className="mt-6 inline-flex items-center justify-center rounded-sheet border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAUX_LIST.create}
         </Link>
@@ -117,7 +117,7 @@ function TableauxBody() {
         <button
           type="button"
           onClick={() => void tableauxQuery.refetch()}
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-veil px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
+          className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-veil px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass"
         >
           {TABLEAUX_LIST.retry}
         </button>
@@ -135,7 +135,7 @@ function TableauxBody() {
         <Link
           to="/tableau"
           search={{}}
-          className="mt-6 inline-flex items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
+          className="mt-6 inline-flex items-center justify-center rounded-sheet border border-brass-deep bg-brass px-4 py-2 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale"
         >
           {TABLEAUX_LIST.viewBuilder}
         </Link>
@@ -191,7 +191,7 @@ function TableauxList({ items }: { items: TableauListItem[] }) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSortKey(option.key)}
-                className={`inline-flex min-h-11 items-center rounded-[2px] border px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 ${
+                className={`inline-flex min-h-11 items-center rounded-sheet border px-3 py-1.5 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 ${
                   active
                     ? 'border-brass bg-brass/10 text-brass'
                     : 'border-veil text-vellum/60 hover:border-brass/40 hover:text-vellum/70'
@@ -345,7 +345,7 @@ function TableauCard({
           type="button"
           onClick={onDelete}
           aria-label={deleteTableauAria(displayName)}
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-oxide/50 px-4 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
         >
           {TABLEAUX_LIST.delete}
         </button>
@@ -377,7 +377,7 @@ interface SlotCardProps {
 
 function SlotCard({ slot, card }: SlotCardProps) {
   return (
-    <div className="rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3">
+    <div className="rounded-sheet border border-veil bg-cabinet-sunk/40 p-3">
       <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass/80">
         {TABLEAU_SLOT_LABELS[slot]}
       </p>
@@ -458,7 +458,7 @@ function ConfirmDeleteDialog({
           onClick={onConfirm}
           disabled={pending}
           aria-busy={pending || undefined}
-          className="inline-flex min-h-11 items-center justify-center rounded-[2px] border border-oxide/50 bg-oxide/15 px-4 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center rounded-sheet border border-oxide/50 bg-oxide/15 px-4 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? TABLEAUX_LIST.deletePending : TABLEAUX_LIST.deleteConfirm}
         </button>

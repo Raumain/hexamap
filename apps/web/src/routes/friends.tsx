@@ -20,13 +20,13 @@ import {
 import { useSessionState } from '../lib/session';
 
 const PRIMARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-brass-deep bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-sheet border border-brass-deep bg-brass px-4 font-mono text-xs uppercase tracking-[0.16em] text-cabinet shadow-brass transition-colors duration-150 hover:bg-brass-pale focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const SECONDARY_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-sheet border border-veil px-3 font-mono text-xs uppercase tracking-[0.14em] text-vellum/70 transition-colors duration-150 hover:border-brass/40 hover:text-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 const DANGER_ACTION =
-  'inline-flex min-h-[44px] items-center justify-center rounded-[2px] border border-oxide/40 px-3 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide hover:text-oxide-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oxide/60 disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex min-h-[44px] items-center justify-center rounded-sheet border border-oxide/40 px-3 font-mono text-xs uppercase tracking-[0.14em] text-oxide-text transition-colors duration-150 hover:border-oxide hover:text-oxide-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-oxide/60 disabled:cursor-not-allowed disabled:opacity-60';
 
 interface Notice {
   tone: 'success' | 'error';
@@ -190,7 +190,7 @@ function FriendsBody() {
             onChange={(event) => setPseudo(event.target.value)}
             maxLength={24}
             autoComplete="off"
-            className="h-11 w-full flex-1 rounded-[2px] border border-veil bg-cabinet-sunk/60 px-3 font-display text-base text-vellum placeholder:text-vellum/65 focus-visible:border-brass/60 focus-visible:outline-none"
+            className="h-11 w-full flex-1 rounded-sheet border border-veil bg-cabinet-sunk/60 px-3 font-display text-base text-vellum placeholder:text-vellum/65 focus-visible:border-brass/60 focus-visible:outline-none"
           />
           <button type="submit" disabled={busy} className={PRIMARY_ACTION}>
             {FRIENDS.search.submit}
@@ -288,7 +288,7 @@ function FriendsBody() {
                 {FRIENDS.actions.block}
               </button>
               {blockingId === entry.player.id ? (
-                <fieldset className="flex min-w-0 flex-wrap items-center gap-2 rounded-[2px] border border-oxide/40 bg-cabinet-sunk/60 p-2">
+                <fieldset className="flex min-w-0 flex-wrap items-center gap-2 rounded-sheet border border-oxide/40 bg-cabinet-sunk/60 p-2">
                   <legend className="sr-only">{FRIENDS.confirm.blockLabel}</legend>
                   <p className="min-w-0 text-[13px] leading-snug text-vellum/80">
                     <PlayerNameInText
@@ -355,7 +355,7 @@ function EntryRow({ entry, children }: { entry: FriendEntry; children: ReactNode
   // n'existe que si la vitrine est publique — une vitrine privée répond `404` par
   // dessein (architecture §2.9), donc un lien serait un lien mort.
   return (
-    <li className="flex flex-col gap-3 rounded-[2px] border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-3 rounded-sheet border border-veil bg-cabinet-sunk/40 p-3 sm:flex-row sm:items-center sm:justify-between">
       <PlayerName
         className="min-w-0"
         pseudo={

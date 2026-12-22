@@ -191,7 +191,7 @@ function QuetesContent({
             {QUETES_ROOM.allBonus.title}
           </h2>
           <span
-            className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] ${
+            className={`inline-flex shrink-0 items-center rounded-sheet border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] ${
               data.allBonusClaimed ? 'border-brass/60 text-brass' : 'border-veil text-vellum/55'
             }`}
           >

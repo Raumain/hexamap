@@ -65,7 +65,7 @@ function validateFeedback(message: string, screenshot: File | null): FieldError 
 }
 
 const choiceClass =
-  'press relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[2px] border px-4 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 focus-within:ring-2 focus-within:ring-brass/60';
+  'press relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sheet border px-4 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150 focus-within:ring-2 focus-within:ring-brass/60';
 
 function FeedbackSuccess({
   id,
@@ -89,7 +89,7 @@ function FeedbackSuccess({
         id={id}
         role="status"
         tabIndex={-1}
-        className="rounded-[2px] border border-brass/30 bg-brass/5 p-3 text-sm leading-relaxed text-vellum/85 focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+        className="rounded-sheet border border-brass/30 bg-brass/5 p-3 text-sm leading-relaxed text-vellum/85 focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
       >
         {FEEDBACK_UI.success.body(result.number)}
       </p>
@@ -198,7 +198,7 @@ function FeedbackForm({
         maxLength={FEEDBACK_MESSAGE_MAX}
         aria-invalid={messageError ? 'true' : undefined}
         aria-describedby={messageError ? messageErrorId : undefined}
-        className="mt-2 w-full resize-y rounded-[2px] border border-veil bg-cabinet px-3 py-2 text-sm leading-relaxed text-vellum placeholder:text-vellum/55 focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+        className="mt-2 w-full resize-y rounded-sheet border border-veil bg-cabinet px-3 py-2 text-sm leading-relaxed text-vellum placeholder:text-vellum/55 focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
       />
       {messageError ? (
         <p id={messageErrorId} role="alert" className="mt-2 text-sm text-danger">
@@ -220,7 +220,7 @@ function FeedbackForm({
         onChange={onScreenshotChange}
         aria-invalid={screenshotError ? 'true' : undefined}
         aria-describedby={screenshotDescribedBy}
-        className="mt-2 block w-full text-sm text-vellum/70 file:mr-3 file:min-h-11 file:rounded-[2px] file:border file:border-brass/50 file:bg-transparent file:px-4 file:font-mono file:text-xs file:uppercase file:tracking-[0.14em] file:text-brass hover:file:border-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
+        className="mt-2 block w-full text-sm text-vellum/70 file:mr-3 file:min-h-11 file:rounded-sheet file:border file:border-brass/50 file:bg-transparent file:px-4 file:font-mono file:text-xs file:uppercase file:tracking-[0.14em] file:text-brass hover:file:border-brass focus-visible:ring-2 focus-visible:ring-brass/60 focus-visible:outline-none"
       />
       <p id={screenshotHintId} className="mt-1.5 text-xs leading-relaxed text-vellum/55">
         {FEEDBACK_UI.screenshot.hint}
@@ -248,7 +248,7 @@ function FeedbackForm({
 
       <p
         id={warningId}
-        className="mt-4 rounded-[2px] border border-brass/30 bg-brass/5 p-3 text-sm leading-relaxed text-brass/90"
+        className="mt-4 rounded-sheet border border-brass/30 bg-brass/5 p-3 text-sm leading-relaxed text-brass/90"
       >
         {FEEDBACK_UI.warning}
       </p>

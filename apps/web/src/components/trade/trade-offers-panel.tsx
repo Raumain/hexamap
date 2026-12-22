@@ -249,7 +249,7 @@ function OfferRow({ box, offer, busy, onAccept, onDecline, onWithdraw }: OfferRo
   const tableauCards = offerTableauCards(offer);
 
   return (
-    <li className="rounded-[2px] border border-veil bg-cabinet-sunk p-3">
+    <li className="rounded-sheet border border-veil bg-cabinet-sunk p-3">
       <div className="flex flex-wrap items-start gap-4">
         <figure className="m-0">
           <figcaption className="mb-1 font-mono text-[11px] uppercase tracking-[0.14em] text-vellum/55">

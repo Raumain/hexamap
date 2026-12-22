@@ -29,10 +29,10 @@ const FRIEND_TRADE_CARD_CAP = 5000;
 
 const labelClass = 'font-mono text-xs uppercase tracking-[0.18em] text-vellum/60';
 const fieldClass =
-  'min-h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/65 focus-visible:ring-2 focus-visible:ring-brass focus-visible:outline-none';
+  'min-h-11 w-full rounded-sheet border border-veil bg-cabinet-sunk px-3 text-base text-vellum placeholder:text-vellum/65 focus-visible:ring-2 focus-visible:ring-brass focus-visible:outline-none';
 const fieldsetClass = 'm-0 border-0 p-0';
 const chipClass =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[2px] border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-sheet border px-3 font-mono text-xs uppercase tracking-[0.14em] transition-colors duration-150';
 
 function chipStateClass(active: boolean): string {
   return active
@@ -140,7 +140,7 @@ export function CardPickerToolbar({
       <div
         id={panelId}
         hidden={!filtersOpen}
-        className="space-y-3 rounded-[2px] border border-veil bg-cabinet-sunk/30 p-3"
+        className="space-y-3 rounded-sheet border border-veil bg-cabinet-sunk/30 p-3"
       >
         <fieldset className={fieldsetClass}>
           <legend className={labelClass}>{TROC.picker.categorie}</legend>

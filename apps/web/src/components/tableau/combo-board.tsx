@@ -82,7 +82,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
         type="button"
         onClick={onOpen}
         aria-haspopup="dialog"
-        className="block w-full rounded-[2px] text-left focus-visible:outline-none"
+        className="block w-full rounded-sheet text-left focus-visible:outline-none"
       >
         {card && card.rarity !== null && card.score !== null ? (
           <Card
@@ -98,7 +98,7 @@ function Slot({ slot, card, onOpen, onRemove }: SlotProps) {
             className="w-full"
           />
         ) : (
-          <span className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-3 rounded-[2px] border border-dashed border-veil-strong/70 bg-cabinet-sunk/40 px-2 text-center">
+          <span className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-3 rounded-sheet border border-dashed border-veil-strong/70 bg-cabinet-sunk/40 px-2 text-center">
             <svg
               aria-hidden="true"
               focusable="false"

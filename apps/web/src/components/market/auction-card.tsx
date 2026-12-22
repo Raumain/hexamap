@@ -28,7 +28,7 @@ const dateFormatter = new Intl.DateTimeFormat('fr-FR', {
 });
 
 const fieldClass =
-  'h-11 w-full rounded-[2px] border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
+  'h-11 w-full rounded-sheet border border-veil bg-cabinet-sunk px-3 text-base text-vellum focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass';
 
 /** Formate un temps restant en `HH:MM:SS` (avec jours au-delà de 24 h). */
 function formatAuctionCountdown(remainingMs: number): string {
@@ -65,7 +65,7 @@ const STATUS_CHIP_STYLES: Record<AuctionView['status'], string> = {
 export function StatusChip({ status }: { status: AuctionView['status'] }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
+      className={`inline-flex shrink-0 items-center rounded-sheet border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.16em] ${STATUS_CHIP_STYLES[status]}`}
     >
       {AUCTION_STATUS_LABELS[status]}
     </span>
