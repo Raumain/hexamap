@@ -1781,9 +1781,10 @@
   }
 
   /* ── C32 — Contraste sur la feuille de vélin ─────────────────────────────
-     Les jetons texte clairs (cire, vert-de-gris) sont calibrés pour la pièce
-     sombre. Sur le vélin, la même sémantique bascule vers les variantes
-     profondes : ≥ 4,5:1 sur #efe7d7 et #e3d7bd. */
+     Les jetons texte clairs (cire, vert-de-gris, laiton) sont calibrés pour
+     la pièce sombre. Sur le vélin, la même sémantique bascule vers les
+     variantes profondes : ≥ 4,5:1 sur #efe7d7 et #e3d7bd. La bordure du
+     bouton secondaire suit la même bascule pour rester visible (≥ 3:1). */
   .vellum .text-danger {
     color: var(--color-danger-deep);
   }
@@ -1794,6 +1795,14 @@
 
   .vellum .text-verdigris-text {
     color: var(--color-verdigris-deep);
+  }
+
+  .vellum .text-brass {
+    color: var(--color-brass-deep);
+  }
+
+  .vellum .border-brass\/45 {
+    border-color: color-mix(in oklab, var(--color-brass-deep) 75%, transparent);
   }
 }
 
