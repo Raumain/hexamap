@@ -71,7 +71,7 @@ async function sessionUserId(context: BrowserContext): Promise<string> {
 }
 
 async function ownedCards(page: Page): Promise<OwnedCard[]> {
-  const response = await page.request.get('/api/v1/cards?limit=5000');
+  const response = await page.request.get('/api/v1/cards?limit=1000');
   expect(response.ok()).toBe(true);
   return ((await response.json()) as { items: OwnedCard[] }).items;
 }
