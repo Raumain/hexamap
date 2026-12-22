@@ -933,13 +933,17 @@ async function runTask(ctx: Ctx, task: AuditTask, wave: AuditWave): Promise<bool
     );
   }
   const afterCommits = countCommits(config, task.base, task.branch);
-  if (afterCommits <= startCommits) {
+  // En reprise, la session peut valider un commit déjà produit par une tentative
+  // précédente (ex. sous-agent terminé après la sortie du processus opencode) sans
+  // réécrire l'historique ; il suffit que la branche porte au moins un commit au-delà
+  // de la base. Le rapport et la propreté du worktree restent contrôlés ci-dessous.
+  if (afterCommits <= 0) {
     return failTask(
       ctx,
       task,
       attempt,
       logPath,
-      `aucun nouveau commit au-delà de ${task.base} (${afterCommits} contre ${startCommits})`,
+      `aucun commit au-delà de ${task.base} (${afterCommits} contre ${startCommits} au démarrage)`,
     );
   }
   const fallbackReport = join(wt, '.audit-session-report.md');
