@@ -1,4 +1,5 @@
 import type { Category } from './rarity';
+import { DAY_MS } from './time';
 
 /**
  * Les quêtes quotidiennes et la série.
@@ -173,8 +174,6 @@ export interface StreakAdvance {
   advanced: boolean;
   milestoneReached: boolean;
 }
-
-const DAY_MS = 86_400_000;
 
 function dayNumber(day: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);

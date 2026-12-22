@@ -6,6 +6,7 @@
  * Lundi ouvre la semaine, dimanche la ferme, et l'année ISO est celle du jeudi
  * de la semaine — c'est ce qui fait de `2027-01-01` la semaine 53 de 2026.
  */
+import { DAY_MS } from './time';
 
 /** Taille d'une page du classement quand la requête ne dit rien. */
 export const PALMARES_LIMIT_DEFAULT = 20;
@@ -18,7 +19,6 @@ export interface IsoWeek {
   week: number;
 }
 
-const MS_PER_DAY = 86_400_000;
 const DAYS_PER_WEEK = 7;
 
 /** Jour calendaire UTC de `date`, ramené à son minuit. */
@@ -30,7 +30,7 @@ function utcMidnight(date: Date): number {
 function mondayOf(time: number): number {
   const weekday = new Date(time).getUTCDay();
   const isoWeekday = weekday === 0 ? 7 : weekday;
-  return time - (isoWeekday - 1) * MS_PER_DAY;
+  return time - (isoWeekday - 1) * DAY_MS;
 }
 
 /**
@@ -45,8 +45,8 @@ function firstMondayOf(year: number): number {
 /** Semaine ISO 8601 du jour calendaire UTC de `date`. */
 export function isoWeekOf(date: Date): IsoWeek {
   const monday = mondayOf(utcMidnight(date));
-  const year = new Date(monday + 3 * MS_PER_DAY).getUTCFullYear();
-  const week = Math.round((monday - firstMondayOf(year)) / (DAYS_PER_WEEK * MS_PER_DAY)) + 1;
+  const year = new Date(monday + 3 * DAY_MS).getUTCFullYear();
+  const week = Math.round((monday - firstMondayOf(year)) / (DAYS_PER_WEEK * DAY_MS)) + 1;
   return { year, week };
 }
 
@@ -64,14 +64,14 @@ export function isoWeekRange(week: IsoWeek): { start: Date; end: Date } | null {
     return null;
   }
 
-  const start = firstMondayOf(week.year) + (week.week - 1) * DAYS_PER_WEEK * MS_PER_DAY;
+  const start = firstMondayOf(week.year) + (week.week - 1) * DAYS_PER_WEEK * DAY_MS;
   const startDate = new Date(start);
   const resolved = isoWeekOf(startDate);
   if (resolved.year !== week.year || resolved.week !== week.week) {
     return null;
   }
 
-  return { start: startDate, end: new Date(start + DAYS_PER_WEEK * MS_PER_DAY) };
+  return { start: startDate, end: new Date(start + DAYS_PER_WEEK * DAY_MS) };
 }
 
 /** Étiquette `IYYY-Www`, semaine sur deux chiffres : `2026-W05`, `2026-W47`. */
@@ -121,7 +121,7 @@ export function addWeeks(label: string, weeks: number): string {
   if (range === null) {
     throw new RangeError(`addWeeks : la semaine « ${label} » n’existe pas`);
   }
-  const target = new Date(range.start.getTime() + weeks * DAYS_PER_WEEK * MS_PER_DAY);
+  const target = new Date(range.start.getTime() + weeks * DAYS_PER_WEEK * DAY_MS);
   if (Number.isNaN(target.getTime())) {
     throw new RangeError(`addWeeks : « ${label} » + ${weeks} semaines sort du calendrier`);
   }

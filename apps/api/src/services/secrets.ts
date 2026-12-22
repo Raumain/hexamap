@@ -1,4 +1,4 @@
-import { addWeeks } from '@hexamap/shared';
+import { addWeeks, DAY_MS } from '@hexamap/shared';
 import { SECRET_KEYS, type SecretKey, secretByKey } from '@hexamap/shared/secrets';
 import { sql } from 'kysely';
 import { isGuestAccount } from '../lib/guest-account';
@@ -372,7 +372,7 @@ export async function evaluateMecene(
 }
 
 /** Trente jours en millisecondes : la seule unité de la condition du Revenant. */
-export const REVENANT_GAP_MS = 30 * 24 * 60 * 60 * 1000;
+export const REVENANT_GAP_MS = 30 * DAY_MS;
 
 /**
  * `REVENANT` : plus de trente jours séparent la dernière activité du retour.

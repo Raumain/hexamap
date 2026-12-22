@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DAY_MS } from '@hexamap/shared';
 import sharp from 'sharp';
 import { db } from '../db';
 import { getOgFonts, type OgFonts } from '../lib/og-fonts';
@@ -382,7 +383,7 @@ async function renderOgScene(scene: OgScene, blasonsDir: string): Promise<Buffer
 /* ------------------------------------------------------------------------- */
 
 const CACHE_MAX_ENTRIES = 256;
-const GEO_TTL_MS = 24 * 60 * 60 * 1000;
+const GEO_TTL_MS = DAY_MS;
 const DYNAMIC_TTL_MS = 60 * 60 * 1000;
 /** TTL court de la résolution d'entité : une vitrine passée en privée expire vite. */
 const SCENE_TTL_MS = 45 * 1000;
