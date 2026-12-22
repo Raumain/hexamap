@@ -87,7 +87,7 @@ export async function registerFreshPlayerThroughUi(
     .waitFor({ timeout: REGISTRATION_TIMEOUT });
 }
 
-export const CATEGORIES = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'] as const;
+const CATEGORIES = ['REGION', 'DEPARTEMENT', 'COMMUNE', 'RUE'] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 
