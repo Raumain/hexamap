@@ -1,8 +1,9 @@
 import { palmaresArchiveKind } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
-import { errorSchema, palmaresCardSchema, playerSchema } from './palmares';
+import { palmaresCardSchema, playerSchema } from './palmares';
 
 /**
  * Les archives du Palmarès, **publiques** : une page indexable ne peut pas

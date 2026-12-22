@@ -1,14 +1,10 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { drawMonument, getMonumentsState } from '../services/monuments';
 import { secureRng } from '../services/rng';
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const monumentSchema = t.Object(
   {

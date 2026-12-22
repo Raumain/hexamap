@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { listRegions, loadCommunePage, loadDepartment, loadRegion } from '../services/geo';
 
@@ -108,11 +109,6 @@ const communeDetailSchema = t.Object(
     region: t.Object({ code: t.String(), nom: t.String() }, { additionalProperties: false }),
     neighbours: t.Array(communeSchema),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

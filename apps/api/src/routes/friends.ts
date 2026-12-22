@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { authPlugin } from '../middleware/auth';
 import {
   acceptRequest,
@@ -58,11 +59,6 @@ const requestResponseSchema = t.Object(
 
 const removedSchema = t.Object({ removed: t.Literal(true) }, { additionalProperties: false });
 const blockedSchema = t.Object({ blocked: t.Literal(true) }, { additionalProperties: false });
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

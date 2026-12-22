@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import {
@@ -27,11 +28,6 @@ const statusSchema = t.Union([
 ]);
 
 const outcomeSchema = t.Union([t.Literal('WIN'), t.Literal('LOSS'), t.Literal('DRAW')]);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const optionSchema = t.Object(
   { id: t.String(), label: t.String() },

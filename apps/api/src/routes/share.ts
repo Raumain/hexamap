@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { loadSharedCard } from '../services/share-card';
 
 const categorySchema = t.Union([
@@ -57,11 +58,6 @@ const sharedCardSchema = t.Object(
     departement: t.Union([placeSchema, t.Null()]),
     detail: detailSchema,
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

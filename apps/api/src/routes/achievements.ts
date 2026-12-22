@@ -1,5 +1,6 @@
 import type { AchievementFamily } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { evaluateAchievements } from '../services/achievements';
@@ -51,11 +52,6 @@ const achievementsViewSchema = t.Object(
     total: t.Number(),
     achievements: t.Array(achievementSchema),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

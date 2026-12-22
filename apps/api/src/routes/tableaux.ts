@@ -9,6 +9,7 @@ import {
 import { tableauSecrets } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import {
   badgesByTableau,
@@ -133,11 +134,6 @@ const geographySchema = t.Object(
     rueOdonymeId: t.Union([t.String(), t.Null()]),
     rueInCommune: t.Boolean(),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

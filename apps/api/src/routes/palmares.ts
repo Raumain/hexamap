@@ -1,14 +1,10 @@
 import { type IsoWeek, PALMARES_LIMIT_DEFAULT, PALMARES_LIMIT_MAX } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import { loadPalmares, loadPalmaresDay, loadPalmaresTheme } from '../services/palmares';
 import { badgeSchema } from './cards';
-
-export const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

@@ -1,6 +1,7 @@
 import { SECRET_KEYS, secretByKey } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
 import { loadAccountProfileSettings } from '../services/profile';
@@ -13,11 +14,6 @@ const profileSchema = t.Object(
     // Le titre est rendu en libellé, jamais en clé : la clé ne quitte pas l'API.
     title: t.Union([t.String(), t.Null()]),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 
