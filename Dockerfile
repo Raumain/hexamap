@@ -84,6 +84,8 @@ COPY --from=build --chown=bun:bun /app/apps/api/assets ./assets
 # Sortie Vite : servie par l'API sous `/`.
 COPY --from=build --chown=bun:bun /app/apps/web/dist ./public
 COPY --chown=bun:bun scripts/prod-entrypoint.sh ./prod-entrypoint.sh
+# Notices et textes des licences tierces (LGPL, MPL, CC-BY).
+COPY --chown=bun:bun THIRD_PARTY_LICENSES.md ./THIRD_PARTY_LICENSES.md
 
 # Volume `blasons` en lecture seule côté API.
 RUN mkdir -p /data/blasons \
