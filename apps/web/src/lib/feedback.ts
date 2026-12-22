@@ -55,7 +55,7 @@ export function routePagePattern(
 ): string {
   const leaf = matches?.at(-1);
   const pattern = leaf?.fullPath?.trim();
-  if (pattern && pattern.startsWith('/')) return pattern;
+  if (pattern?.startsWith('/')) return pattern;
   return sanitizeFeedbackPage(pathname);
 }
 
