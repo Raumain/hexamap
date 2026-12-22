@@ -17,7 +17,7 @@ flowchart LR
 
 - Dev : `./dev.sh` / `compose.yml` (API `:3000`, web `:5174`, PostgreSQL en loopback uniquement ; profils `tools` pour la gate et les commandes DB, `admin` pour pgAdmin).
 - E2E : `docker-compose.e2e.yml` isolé (base `hexamap_e2e`, API cible prod, Caddy `https://hexamap.test`, seed).
-- Production : conteneur unique API + SPA derrière Traefik (port conteneur 3000, `PUBLIC_ORIGIN` canonique, volumes `hexamap_prod_*`) ; signalements joueurs via `GITHUB_TOKEN` (facultatif, `503 FEEDBACK_UNAVAILABLE` sans) et `GITHUB_REPO` (défaut `Raumain/hexamap`), transmis par `docker-compose.prod.yml`.
+- Production : conteneur unique API + SPA derrière Traefik (port conteneur 3000, `PUBLIC_ORIGIN` canonique, volumes `hexamap_prod_*`) ; signalements joueurs via `GITHUB_TOKEN` (facultatif, `503 FEEDBACK_UNAVAILABLE` sans) et `GITHUB_REPO` (défaut `Raumain/hexamap`), transmis par `docker-compose.prod.yml`. Prérequis de sécurité : une seule instance/réplique, car le limiteur `/api/v1` (`apps/api/src/lib/rate-limit.ts`) est en mémoire du processus (quota par réplique, compteurs remis à zéro au redémarrage) ; un passage multi-réplicas exige d'abord un stockage partagé (PostgreSQL/Redis).
 
 ## Publication
 

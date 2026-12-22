@@ -13,6 +13,13 @@
 # Ports publiés : uniquement celui de l'application (8080 par défaut), sur
 # l'interface choisie par `WEB_BIND_ADDRESS`. La base n'est joignable que sur le
 # réseau interne Docker.
+#
+# Prérequis de sécurité : l'API doit rester en une seule instance (une seule
+# réplique) en production. Le limiteur de débit des routes `/api/v1`
+# (`apps/api/src/lib/rate-limit.ts`) est stocké en mémoire du processus :
+# chaque réplique aurait son propre quota, et un redémarrage remet les
+# compteurs à zéro. Un passage multi-réplicas exige d'abord un stockage partagé
+# (PostgreSQL ou Redis).
 name: hexamap-prod
 
 services:
@@ -50,6 +57,9 @@ services:
     networks:
       - backend
 
+  # Mono-instance obligatoire : le limiteur `/api/v1` est en mémoire du
+  # processus (prérequis de sécurité détaillé en tête de fichier). Ne pas
+  # ajouter de réplica avant d'avoir un stockage partagé (PostgreSQL/Redis).
   api:
     build:
       context: .
