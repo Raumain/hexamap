@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseTrustedProxies } from './lib/rate-limit';
 
 // Transport de courriel : la **même** définition de champs sert au schéma de
 // démarrage (`env`) et à la relecture à l'appel (`readMailEnv`) consommée par
@@ -25,6 +26,64 @@ const githubEnvFields = {
 } as const;
 
 const githubEnvSchema = z.object(githubEnvFields);
+
+/**
+ * Valide `TRUSTED_PROXIES` en production : liste non vide, entrées comprises par
+ * les deux parseurs (Better Auth et `parseTrustedProxies`) et aucun préfixe /0.
+ * Hors production, aucune contrainte (dev, tests).
+ */
+function refineTrustedProxies(
+  nodeEnv: 'development' | 'test' | 'production',
+  raw: string,
+  ctx: z.RefinementCtx,
+): void {
+  if (nodeEnv !== 'production') return;
+
+  // Découper d'abord : `","` ou `" , , "` ne produit aucune entrée non vide et
+  // doit donc être traité comme une valeur absente, pas comme une liste vide
+  // banale.
+  const entries = raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (entries.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['TRUSTED_PROXIES'],
+      message:
+        'TRUSTED_PROXIES est obligatoire en production : sans elle, aucune adresse IP cliente n’est résolue derrière un mandataire et tout le trafic partage un unique seau de rate limiting par chemin. Renseignez l’adresse ou le CIDR du reverse proxy (ex. 172.18.0.0/16).',
+    });
+    return;
+  }
+
+  // Better Auth ignore silencieusement les formes `[::1]` et `fe80::1%eth0` que
+  // `parseTrustedProxies` normalise : les refuser ici garantit que les deux
+  // parseurs retiennent exactement les mêmes entrées.
+  const hasIncompatibleEntry = entries.some((entry) =>
+    ['[', ']', '%'].some((character) => entry.includes(character)),
+  );
+  const parsedProxies = parseTrustedProxies(entries);
+  if (hasIncompatibleEntry || parsedProxies.length !== entries.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['TRUSTED_PROXIES'],
+      message:
+        'TRUSTED_PROXIES contient une adresse ou un CIDR invalide : attendu des adresses IPv4/IPv6 ou des CIDR séparés par des virgules, sans crochets ni zone IPv6 (ex. 172.18.0.0/16, 10.0.0.5).',
+    });
+    return;
+  }
+
+  // Un préfixe /0 (`0.0.0.0/0`, `::/0`) fait croire tout client : il pourrait
+  // alors forger `X-Forwarded-For` et contourner le rate limiting par IP.
+  if (parsedProxies.some((proxy) => proxy.prefix === 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['TRUSTED_PROXIES'],
+      message:
+        'TRUSTED_PROXIES ne doit pas contenir de préfixe /0 en production (ex. `0.0.0.0/0` ou `::/0`) : il ferait confiance à tous les clients et permettrait de forger `X-Forwarded-For`. Renseignez le CIDR restreint de la bordure (ex. 172.18.0.0/16).',
+    });
+  }
+}
 
 const envSchema = z
   .object({
@@ -56,10 +115,13 @@ const envSchema = z
     // Adresses ou CIDR (IPv4/IPv6, séparés par des virgules) des mandataires de
     // confiance pour la résolution de l'IP cliente : Better Auth (`auth.ts`) et
     // le limiteur applicatif `/api/v1` (`middleware/rate-limit.ts`) partagent la
-    // même sémantique. Vide par défaut : aucun en-tête `X-Forwarded-For` n'est
-    // cru et l'IP de socket fait foi. Derrière Traefik, Dokploy ou Caddy,
-    // renseigner l'adresse ou le réseau du reverse proxy (ex. `172.18.0.0/16`)
-    // et vérifier que la bordure transmet bien `X-Forwarded-For`.
+    // même sémantique. **Obligatoire en production** (refusée vide ou invalide
+    // par le schéma) : sans elle, aucun en-tête `X-Forwarded-For` n'est cru et
+    // tout le trafic derrière un mandataire partage un unique seau de rate
+    // limiting par chemin. Derrière Traefik, Dokploy ou Caddy, renseigner le
+    // CIDR de la bordure qui transmet `X-Forwarded-For` (ex.
+    // `172.18.0.0/16`). Vide par défaut hors production : l'IP de socket fait
+    // foi.
     TRUSTED_PROXIES: z.string().default(''),
     // Cookies `Secure` : forcés en production, désactivables uniquement pour les
     // bancs de test servis en HTTP simple (jamais en production réelle).
@@ -156,9 +218,20 @@ const envSchema = z
           'AUTH_COOKIE_SECURE=false est interdit en production : les cookies de session doivent porter l’attribut Secure. Cette dérogation est réservée aux bancs de test en HTTP.',
       });
     }
+
+    refineTrustedProxies(value.NODE_ENV, value.TRUSTED_PROXIES, ctx);
   });
 
-const parsed = envSchema.parse(process.env);
+/**
+ * Valide un environnement donné avec le schéma de démarrage. Exposé pour que
+ * les spécifications éprouvent le schéma sans réimporter le module dans un
+ * sous-processus.
+ */
+export function parseEnv(input: NodeJS.ProcessEnv) {
+  return envSchema.parse(input);
+}
+
+const parsed = parseEnv(process.env);
 
 /**
  * L'origine publique, dérivée d'`APP_URL` quand elle n'est pas déclarée.

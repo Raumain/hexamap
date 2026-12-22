@@ -10,6 +10,16 @@
 # Ce fichier n'existe que pour cette topologie. Un VPS nu continue d'utiliser
 # `docker-compose.prod.yml` seul : il ne dépend donc pas de l'existence de
 # `dokploy-network`, qui est créé par Dokploy avant le premier déploiement.
+#
+# Rappel TRUSTED_PROXIES : `docker-compose.prod.yml` l'exige en production. Sous
+# Dokploy, lui donner le CIDR de Traefik sur `dokploy-network` (la bordure qui
+# transmet `X-Forwarded-For`), jamais une adresse de client final :
+#
+#   docker network inspect dokploy-network \
+#     --format '{{(index .IPAM.Config 0).Subnet}}'
+#
+# Poser ce sous-réseau dans TRUSTED_PROXIES, puis vérifier au démarrage la ligne
+# de log `[hexamap] mandataires de confiance : …` dans les journaux de l'API.
 
 services:
   api:

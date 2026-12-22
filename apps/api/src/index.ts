@@ -7,6 +7,12 @@ import { startPushScheduler } from './services/push-scheduler';
 
 app.listen(env.PORT);
 
+// Journal de démarrage (production uniquement) : l'opérateur vérifie dans les
+// logs que le CIDR de la bordure est bien celui attendu. Aucun secret ici.
+if (env.NODE_ENV === 'production') {
+  console.log(`[hexamap] mandataires de confiance : ${env.TRUSTED_PROXIES}`);
+}
+
 // La Sonnette : le seul travail périodique du runtime. `null` sans paire VAPID —
 // la fonctionnalité est éteinte, le processus démarre quand même. Le planificateur
 // n'est jamais monté par `app.ts`, sinon chaque spécification ferait tourner une
