@@ -74,6 +74,7 @@ export function pushConfigQueryOptions() {
   return queryOptions({
     queryKey: pushConfigQueryKey,
     queryFn: fetchPushConfig,
+    retry: false,
     staleTime: 60_000,
   });
 }
@@ -82,6 +83,7 @@ export function pushPreferencesQueryOptions() {
   return queryOptions({
     queryKey: pushPreferencesQueryKey,
     queryFn: fetchPushPreferences,
+    retry: false,
     staleTime: 60_000,
   });
 }
