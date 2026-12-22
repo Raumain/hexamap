@@ -320,7 +320,7 @@ function LinksSection({ category, refCode }: { category: DictionaryCategory; ref
           placeholder={DICTIONNAIRE.linksSearch.placeholder[category]}
           aria-label={DICTIONNAIRE.linksSearch.ariaLabel}
           onChange={(event) => setPending(event.target.value)}
-          className="mt-2 w-full rounded-sheet border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus:outline-none"
+          className="mt-2 w-full rounded-sheet border border-veil bg-cabinet px-3 py-2 text-base text-vellum placeholder:text-vellum/65 focus:border-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60"
         />
       </div>
 
