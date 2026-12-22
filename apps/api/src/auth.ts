@@ -7,7 +7,7 @@ import { db } from './db';
 import { env } from './env';
 import { accountDeletionEnabled } from './lib/account-switch';
 import { mailTransportConfigured, sendPasswordResetMail, sendVerificationMail } from './lib/mailer';
-import { devOriginPatterns } from './lib/origins';
+import { devOriginPatterns, trustedOriginsForEnv } from './lib/origins';
 import { invalidatePlayerSeoCache } from './lib/seo-body';
 import { recordSessionActivity } from './services/secrets';
 
@@ -15,9 +15,7 @@ import { recordSessionActivity } from './services/secrets';
 // (`lib/origins.ts`) et désactivés en production par `devOriginPatterns`.
 const devLanOrigins = devOriginPatterns(env.NODE_ENV);
 
-const extraOrigins = env.TRUSTED_ORIGINS.split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+const extraOrigins = trustedOriginsForEnv(env.TRUSTED_ORIGINS, env.NODE_ENV);
 
 // Origines de confiance partagées par Better Auth et le middleware CORS.
 // En production, `FRONTEND_URL` est la référence : c'est l'origine publique

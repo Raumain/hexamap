@@ -6,6 +6,7 @@ import {
   isOriginAllowed,
   matchesOriginPattern,
   parseOriginPatterns,
+  trustedOriginsForEnv,
 } from '@hexamap/api/lib/origins';
 
 function requestHealth(app: ReturnType<typeof createApp>, origin?: string) {
@@ -41,6 +42,7 @@ describe('CORS de développement — origines explicites', () => {
       'https://evil.example',
       'http://192.168.1.30:9999',
       'http://localhost:9999',
+      'http://192.168.evil.com:5174',
     ]) {
       const response = await requestHealth(app, origin);
       expect(response.headers.get('access-control-allow-origin')).toBeNull();
@@ -112,6 +114,15 @@ describe('Politique d’origines partagée', () => {
     ]);
   });
 
+  it('normalise TRUSTED_ORIGINS et retire les wildcards en production', () => {
+    const raw = ' https://Exact.Example/path , http://192.168.*.*:5174 ';
+    expect(trustedOriginsForEnv(raw, 'production')).toEqual(['https://exact.example']);
+    expect(trustedOriginsForEnv(raw, 'development')).toEqual([
+      'https://exact.example',
+      'http://192.168.*.*:5174',
+    ]);
+  });
+
   it('matche les wildcards sans traversée de point', () => {
     expect(matchesOriginPattern('http://192.168.1.30:5174', 'http://192.168.*.*:5174')).toBe(true);
     expect(matchesOriginPattern('http://192.168.1.30.40:5174', 'http://192.168.*.*:5174')).toBe(
@@ -119,6 +130,15 @@ describe('Politique d’origines partagée', () => {
     );
     expect(matchesOriginPattern('http://192.168.1.30:5174', 'http://192.168.*:5174')).toBe(false);
     expect(matchesOriginPattern('http://192.168.1/30:5174', 'http://192.168.*:5174')).toBe(false);
+    expect(matchesOriginPattern('http://192.168.evil.com:5174', 'http://192.168.*.*:5174')).toBe(
+      false,
+    );
+    expect(matchesOriginPattern('http://10.www.evil.com:5174', 'http://10.*.*.*:5174')).toBe(false);
+    expect(matchesOriginPattern('http://172.16.attacker.co:5174', 'http://172.*.*.*:5174')).toBe(
+      false,
+    );
+    expect(matchesOriginPattern('https://a.example.com', 'https://*.example.com')).toBe(true);
+    expect(matchesOriginPattern('https://a.b.example.com', 'https://*.example.com')).toBe(false);
 
     expect(isOriginAllowed('https://exact.example', new Set(['https://exact.example']), [])).toBe(
       true,
