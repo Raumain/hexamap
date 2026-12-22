@@ -71,7 +71,7 @@
     {
       "includes": [
         "scripts/**",
-        "apps/api/src/scripts/**",
+        "apps/api/src/**",
         "packages/db/src/**",
         "packages/e2e/**",
         "packages/spec/**",
