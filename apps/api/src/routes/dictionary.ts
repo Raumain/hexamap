@@ -1,6 +1,7 @@
 import { buildRarityRows, type DictionaryCategory, type Rarity } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 
@@ -50,8 +51,6 @@ const rarityRowSchema = t.Object({
 });
 
 const linkKindSchema = t.Union([t.Literal('COMMUNE'), t.Literal('RUE'), t.Literal('DEPARTEMENT')]);
-
-const errorSchema = t.Object({ code: t.String(), message: t.String() });
 
 const paginationQuery = {
   limit: t.Optional(t.Integer({ minimum: 1, maximum: 50 })),

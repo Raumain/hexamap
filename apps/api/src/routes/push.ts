@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { pushEnabled, vapidConfig } from '../lib/vapid';
 import { authPlugin } from '../middleware/auth';
@@ -9,11 +10,6 @@ import {
   unsubscribe,
   writePushPreferences,
 } from '../services/push';
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

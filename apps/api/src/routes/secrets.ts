@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { authPlugin } from '../middleware/auth';
 import { listUnlockedSecrets, loadActiveTitle } from '../services/secrets';
 
@@ -22,11 +23,6 @@ const secretsViewSchema = t.Object(
     // second appel au profil pour l'afficher en tête de la section privée.
     activeTitle: t.Union([t.String(), t.Null()]),
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

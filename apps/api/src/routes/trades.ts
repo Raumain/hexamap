@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import type { TradeOfferView } from '../services/trade';
@@ -76,11 +77,6 @@ const tradeOfferSchema = t.Object(
     offeredCard: tradeCardSchema,
     requestedCard: tradeCardSchema,
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

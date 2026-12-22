@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { authPlugin } from '../middleware/auth';
 import {
@@ -10,11 +11,6 @@ import {
   type NotificationRow,
   purgeExpiredNotifications,
 } from '../services/notifications';
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

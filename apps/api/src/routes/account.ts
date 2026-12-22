@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { accountDeletionEnabled } from '../lib/account-switch';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { mailTransportConfigured } from '../lib/mailer';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
@@ -11,11 +12,6 @@ import {
   requestEmailChange,
   updatePseudo,
 } from '../services/account';
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
-  { additionalProperties: false },
-);
 
 const unauthorized = { code: 'UNAUTHORIZED', message: 'Non authentifié' };
 

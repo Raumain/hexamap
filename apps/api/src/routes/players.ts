@@ -1,6 +1,7 @@
 import { Elysia, t } from 'elysia';
 import { auth } from '../auth';
 import { db } from '../db';
+import { errorSchema } from '../lib/error-schema';
 import { loadPlayerProfile } from '../services/profile';
 import { badgeSchema as cardBadgeSchema } from './cards';
 
@@ -104,11 +105,6 @@ const playerSchema = t.Object(
     friendCount: t.Integer(),
     friendState: friendStateSchema,
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 

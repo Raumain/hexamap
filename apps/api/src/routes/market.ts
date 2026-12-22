@@ -2,6 +2,7 @@ import type { CardCategory, MarketStatus, Rarity } from '@hexamap/db';
 import { Elysia, t } from 'elysia';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
+import { errorSchema } from '../lib/error-schema';
 import { HttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { authPlugin } from '../middleware/auth';
@@ -78,11 +79,6 @@ const listingSchema = t.Object(
     seller: sellerSchema,
     card: marketCardSchema,
   },
-  { additionalProperties: false },
-);
-
-const errorSchema = t.Object(
-  { code: t.String(), message: t.String() },
   { additionalProperties: false },
 );
 
