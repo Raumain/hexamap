@@ -2,7 +2,12 @@ import type { WelcomeState } from '@hexamap/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef } from 'react';
 import { WELCOME_GIFT } from '../content/welcome';
-import { findFallbackFocusInMain, getFocusableElements, planTabMove } from '../lib/dialog-behavior';
+import {
+  acquireBodyScrollLock,
+  findFallbackFocusInMain,
+  getFocusableElements,
+  planTabMove,
+} from '../lib/dialog-behavior';
 import {
   claimWelcomeGift,
   invalidateWelcomeQueries,
@@ -60,6 +65,12 @@ export function WelcomeGiftDialog({
   const claimed = mutation.isSuccess;
   const result = mutation.data;
   const pending = mutation.isPending;
+
+  // Le verrou de défilement est partagé par comptage : un dialogue empilé ne
+  // rend pas le défilement du corps avant le démontage du dernier.
+  useEffect(() => {
+    return acquireBodyScrollLock();
+  }, []);
 
   // Focus initial sur l'action principale ; retour au déclencheur, ou à défaut
   // au premier élément focusable de la salle, au démontage.
