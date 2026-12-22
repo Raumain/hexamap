@@ -1,0 +1,91 @@
+# Plan d'exécution des 48 issues de l'audit du 2026-12-22.
+#
+# Modèle : une vague = une barrière de synchronisation. Toutes les tâches d'une même vague
+# partent de la même branche de base (main pour la vague 1, puis la branche d'intégration
+# audit/wave-<n-1>) et s'exécutent en parallèle. La vague suivante ne démarre qu'après
+# l'intégration verte de la précédente, ce qui empile les PR (base = branche de vague
+# précédente) et supprime les conflits entre tâches successives qui touchent les mêmes fichiers.
+#
+# Règles de découpage :
+# - deux tâches de la même vague ont des ensembles de fichiers disjoints ;
+# - une dépendance de fichier ou de contrat place la seconde tâche dans une vague ultérieure ;
+# - les chaînes structurantes qui balaient tout un axe restent séparées vague par vague :
+#   routes API (#187 -> #188 -> #186 -> #190 -> #191 -> #193 -> #204 -> #210),
+#   wishlist (#181 -> #182 -> #217), dépendances web (#185 -> #214),
+#   infrastructure (#180 -> #215 -> #216), styles/UI (#199 -> #208 -> #226 -> #227,
+#   #200 -> #222, #202 -> #224), cartes (#184 -> #218/#219).
+#
+# Colonnes (séparées par des tabulations) :
+#   wave  issue  category  severity  effort  slug  title
+
+# Vague 1 — base main. Parallèle : helper d'erreur des routes, proxy de confiance, N+1 wishlist,
+# seuil de couverture, contraste bouton, frontière de types web→API. Fichiers disjoints.
+1	187	code-quality	major	M	centraliser-error-schema	Centraliser le schéma errorSchema des routes API
+1	180	security	major	S	trusted-proxies-production	Exiger TRUSTED_PROXIES derrière reverse proxy
+1	181	performance	major	M	wishlist-find-matches-n1	Supprimer le N+1 quadratique de findWishMatches
+1	195	tests	major	S	couverture-bloquante-gate	Rendre la couverture de tests bloquante dans la gate
+1	199	ui	major	S	contraste-bouton-secondary-velin	Corriger le contraste du bouton secondary sur vélin
+1	194	architecture	major	M	frontiere-web-api-type-entry	Passer la frontière web→API par le point d'entrée de types documenté
+
+# Vague 2 — base audit/wave-1. Parallèle : suite de errorSchema, suite wishlist, audit workbox,
+# config E2E, contraste son, constante DAY_MS. Remplace errorSchema/contraste bouton déjà fusionnés.
+2	188	code-quality	major	S	centraliser-unauthorized-routes	Centraliser le payload unauthorized des routes API
+2	182	performance	major	S	wishlist-references-par-lots	Charger les référentiels de getWishlist par lots
+2	185	dependencies	major	S	audit-workbox-glob-minimatch	Corriger les avis bun audit glob/minimatch via workbox-build
+2	196	tests	major	L	reequilibrer-pyramide-e2e	Rééquilibrer la pyramide de tests et alléger l'E2E
+2	200	ui	major	S	contraste-sound-toggle-velin	Corriger le contraste du bouton son actif sur vélin
+2	206	code-quality	minor	S	factoriser-day-ms	Factoriser la constante DAY_MS dans le domaine partagé
+
+# Vague 3 — base audit/wave-2. Parallèle : dernier maillon erreurs HTTP, suite wishlist avec
+# notifications, suppression workbox-build, attentes E2E, warnings CSS Biome, ARIA des bascules.
+3	186	code-quality	major	M	factoriser-http-error-routes	Factoriser la sérialisation HttpError des routes API
+3	217	performance	minor	M	batcher-notifications-wishlist-trade	Batcher les notifications de wishlist et trade
+3	214	dependencies	minor	S	retirer-workbox-build	Retirer la devDependency directe workbox-build inutilisée
+3	197	tests	major	M	remplacer-attentes-e2e	Remplacer les attentes temporelles fixes de l'E2E
+3	208	code-quality	minor	S	resorber-warnings-biome-css	Résorber les 55 avertissements Biome (dont CSS)
+3	222	ui	minor	S	noms-accessibles-bascules-aria	Stabiliser le nom accessible des bascules aria-pressed
+
+# Vague 4 — base audit/wave-3. Parallèle : refacto routes→services, épinglage infra, tests
+# planificateurs, barrel partagé, doc rate limiter, jetons UI sidebar/styles.
+4	190	architecture	major	L	sortir-sql-routes-vers-services	Sortir les accès Kysely directs des routes API
+4	215	dependencies	minor	S	epingler-images-actions-digest	Épingler les images Docker et actions CI par digest/SHA
+4	198	tests	major	M	tester-planificateurs-invites-push	Tester les planificateurs guest-cleanup et push
+4	209	architecture	minor	M	restreindre-barrel-shared	Restreindre la surface du barrel @hexamap/shared
+4	213	security	minor	M	documenter-rate-limit-memoire	Documenter la limite mono-instance du rate limiter en mémoire
+4	226	ui	minor	S	couleurs-en-dur-design-tokens	Remplacer les couleurs en dur par les jetons du design system
+
+# Vague 5 — base audit/wave-4. Parallèle : découpe route tableaux, licences, cast palmarès,
+# règlements palmarès, specs découplées, état erreur notifications. (Palmarès : fichiers distincts.)
+5	191	architecture	major	L	decouper-route-tableaux	Découper le god-module routes/tableaux.ts
+5	216	dependencies	minor	S	documenter-licences-tierces	Documenter les licences tierces LGPL/MPL/CC-BY
+5	205	code-quality	minor	S	typer-colonnes-slots-palmares	Typer les colonnes de slot de palmares-archive sans cast
+5	220	performance	minor	M	batcher-reglements-palmares	Batcher les règlements hebdomadaire et journalier du palmarès
+5	221	tests	minor	S	decoupler-specs-modules-internes	Découpler les specs des modules internes de l'API
+5	227	ui	minor	S	etat-erreur-notifications	Exposer l'état d'erreur du compteur de notifications
+
+# Vague 6 — base audit/wave-5. Parallèle : contrats de schémas, batch tableaux, split ticket,
+# en-têtes feedback, CORS dev, migration globale des rayons TSX (isolée des autres tâches UI).
+6	193	architecture	major	S	decoupler-schemas-typebox-routes	Découpler les schémas TypeBox partagés entre routes
+6	183	performance	major	M	batcher-detach-cards-tableaux	Batcher detachCardsFromTableaux et ses mises à jour
+6	189	code-quality	major	L	decouper-service-ticket	Découper le god-module services/ticket.ts
+6	212	security	minor	S	en-tetes-securite-images-feedback	Appliquer les en-têtes de sécurité aux images de feedback
+6	211	security	minor	S	restreindre-cors-developpement	Restreindre les origines autorisées du CORS de développement
+6	225	ui	minor	M	jeton-rayon-rounded-sheet	Remplacer rounded-[2px] par le jeton rounded-sheet
+
+# Vague 7 — base audit/wave-6. Parallèle : renommage seo-body, plafond GET /cards, erreur PushOptin,
+# tracés SVG, scroll des modales, doc des planificateurs.
+7	204	code-quality	minor	S	renommer-seo-body-api	Renommer le module API seo-body homonyme du module partagé
+7	184	performance	major	S	plafonner-cards-limit	Plafonner la limite de GET /cards
+7	202	ui	major	S	etat-erreur-push-optin	Afficher l'erreur de requête dans PushOptin
+7	207	code-quality	minor	M	extraire-traces-svg-monument-art	Extraire les tracés SVG de set-2-day.tsx et set-2.tsx
+7	223	ui	minor	S	verrouiller-scroll-modales	Verrouiller le défilement des modales ReleaseNotes/WelcomeGift
+7	192	architecture	major	S	maj-doc-planificateurs	Mettre à jour la doc des planificateurs de l'API
+
+# Vague 8 — base audit/wave-7. Dernière vague : frontière seo-body, stats SQL, reconstruction
+# collection, filtres Comptoir, focus MonumentDialog, focus des champs de recherche.
+8	210	architecture	minor	S	clarifier-frontiere-seo-body	Clarifier la frontière entre seo-body partagé et chargeur API
+8	218	performance	minor	S	agreger-collection-stats-sql	Agréger /collection/stats en SQL
+8	219	performance	minor	L	reviser-reconstruction-collection	Réviser la reconstruction complète de la collection web
+8	201	ui	major	S	filtres-comptoir-etat-vide	Conserver les filtres du Comptoir en état vide
+8	203	ui	major	S	pieger-focus-monument-dialog	Piéger et restituer le focus de MonumentDialog
+8	224	ui	minor	S	homogeneiser-focus-champs-recherche	Homogénéiser l'indicateur de focus des champs de recherche
