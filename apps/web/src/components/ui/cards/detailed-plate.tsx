@@ -208,7 +208,7 @@ function PlateFooter({
     <footer className="mt-auto flex items-end justify-between border-t border-ink/20 pt-[3%]">
       <span className="font-display text-[clamp(18px,6.4cqi,30px)] font-semibold leading-none tabular-nums text-ink">
         {formatNumber(score)}
-        <span className="ml-1 font-sans text-[clamp(9px,2.4cqi,9px)] uppercase tracking-[0.1em] text-ink-soft">
+        <span className="ml-1 font-sans text-[clamp(11px,2.4cqi,11px)] uppercase tracking-[0.1em] text-ink-soft">
           pts
         </span>
       </span>
@@ -309,10 +309,10 @@ export function DetailedPlate({
     <article {...shell} title={credit ?? undefined}>
       <div className="cartel-plate plate-field relative flex h-full flex-col overflow-hidden rounded-[1px] bg-vellum px-[6.5%] pb-[5%] pt-[5.5%] text-ink">
         <div className="flex items-start justify-between gap-[3%]">
-          <span className="font-mono text-[clamp(9px,2.4cqi,9px)] uppercase tracking-[0.16em] text-ink-faint">
+          <span className="font-mono text-[clamp(11px,2.4cqi,11px)] uppercase tracking-[0.16em] text-ink-faint">
             {meta.label}
           </span>
-          <span className="font-mono text-[clamp(9px,2.4cqi,9px)] tabular-nums tracking-[0.1em] text-ink-soft">
+          <span className="font-mono text-[clamp(11px,2.4cqi,11px)] tabular-nums tracking-[0.1em] text-ink-soft">
             {label}
           </span>
         </div>

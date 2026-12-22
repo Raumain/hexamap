@@ -236,6 +236,10 @@ export interface FriendTradeCardsPage {
  * `PENDING`, dans les deux sens. Seule une amitié `ACCEPTED` l'ouvre — c'est la
  * surface de découverte du troc, la vitrine publique ne la rend jamais.
  *
+ * Les monuments sont exclus : ils ne sont pas échangeables et leurs colonnes
+ * `rarity`/`score` sont nulles, comme le filtre client `tradeableCards` de la
+ * proposition de troc. Le total les exclut donc aussi.
+ *
  * **Aucun plafond de cinquante cartes.** La sélection propose toute la
  * collection libre, et l'exclusion `PENDING` est un anti-join SQL : elle
  * s'applique à l'ensemble des candidates, jamais à une page déjà tronquée. Le
@@ -284,6 +288,7 @@ export async function loadFriendTradeCards(
   const freeCandidates = exec
     .selectFrom('user_cards')
     .where('user_cards.user_id', '=', friendId)
+    .where('user_cards.category', '<>', 'MONUMENT')
     .where('user_cards.locked', '=', false)
     .where((eb) =>
       eb.not(

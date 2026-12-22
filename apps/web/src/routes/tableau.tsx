@@ -601,7 +601,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
           <button
             type="button"
             onClick={onOpen}
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-brass"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-brass"
           >
             {TABLEAU.slotModify}
           </button>
@@ -609,7 +609,7 @@ function SlotRow({ slot, card, onOpen, onRemove }: SlotRowProps) {
             type="button"
             onClick={onRemove}
             aria-label={removeCardAria(card.nom)}
-            className="inline-flex min-h-11 items-center font-mono text-[10px] uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide-text"
+            className="inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-[0.14em] text-vellum/55 transition-colors duration-150 hover:text-oxide-text"
           >
             Retirer
           </button>

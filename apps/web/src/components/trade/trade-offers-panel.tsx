@@ -7,6 +7,7 @@ import {
   acceptTrade,
   cancelTrade,
   declineTrade,
+  friendTradeCardsPrefixKey,
   type TradeBox,
   type TradeOffer,
   tradeErrorMessage,
@@ -80,6 +81,7 @@ export function TradeOffersPanel() {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: tradeOffersQueryKey('received') });
     void queryClient.invalidateQueries({ queryKey: tradeOffersQueryKey('sent') });
+    void queryClient.invalidateQueries({ queryKey: friendTradeCardsPrefixKey });
     void queryClient.invalidateQueries({ queryKey: collectionQueryKey });
   };
 
