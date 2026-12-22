@@ -7,26 +7,15 @@ import { db } from './db';
 import { env } from './env';
 import { accountDeletionEnabled } from './lib/account-switch';
 import { mailTransportConfigured, sendPasswordResetMail, sendVerificationMail } from './lib/mailer';
+import { devOriginPatterns, trustedOriginsForEnv } from './lib/origins';
 import { invalidatePlayerSeoCache } from './lib/seo-body';
 import { recordSessionActivity } from './services/secrets';
 
-// Accès dev depuis le LAN : le web est servi sur 5174 et joint via l'IP de la
-// machine. Better Auth accepte les motifs à wildcard ; `192.168.*.*` n'accepte
-// que des adresses IPv4 (anti DNS-rebinding). Désactivé en production.
-const devLanOrigins =
-  env.NODE_ENV === 'production'
-    ? []
-    : [
-        'http://localhost:5174',
-        'http://localhost:3000',
-        'http://192.168.*.*:5174',
-        'http://10.*.*.*:5174',
-        'http://172.*.*.*:5174',
-      ];
+// Accès dev depuis le LAN : les motifs sont partagés avec le middleware CORS
+// (`lib/origins.ts`) et désactivés en production par `devOriginPatterns`.
+const devLanOrigins = devOriginPatterns(env.NODE_ENV);
 
-const extraOrigins = env.TRUSTED_ORIGINS.split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+const extraOrigins = trustedOriginsForEnv(env.TRUSTED_ORIGINS, env.NODE_ENV);
 
 // Origines de confiance partagées par Better Auth et le middleware CORS.
 // En production, `FRONTEND_URL` est la référence : c'est l'origine publique
