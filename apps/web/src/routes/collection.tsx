@@ -42,7 +42,7 @@ import {
   parseCollectionWire,
   serializeCollectionSearch,
 } from '../lib/collection-search';
-import { sortingToValue, valueToSorting } from '../lib/collection-sort';
+import { nextCollectionSort, sortingToValue, valueToSorting } from '../lib/collection-sort';
 import { parseSearch, stringifySearch } from '../lib/search-params';
 import { useSessionState } from '../lib/session';
 
@@ -62,11 +62,6 @@ function sortStateOf(value: string): { column: string; desc: boolean } | null {
   const direction = value.slice(separator + 1);
   if (direction !== 'asc' && direction !== 'desc') return null;
   return { column: value.slice(0, separator), desc: direction === 'desc' };
-}
-
-function nextSortForColumn(currentSort: string, columnId: string): string {
-  if (currentSort === `${columnId}:asc`) return `${columnId}:desc`;
-  return `${columnId}:asc`;
 }
 
 function collectionGroupKeyOf(card: Pick<CollectionCard, 'category' | 'refCode' | 'rarity'>) {
@@ -743,7 +738,7 @@ function CollectionTable({
   }, [lastVirtualIndex, tableRows.length, hasNextPage, isFetchingNextPage, onLoadMore]);
 
   const handleSortColumn = (columnId: string) => {
-    onSortChange(nextSortForColumn(requestedSort, columnId));
+    onSortChange(nextCollectionSort(requestedSort, columnId));
   };
 
   return (

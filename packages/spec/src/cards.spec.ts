@@ -690,10 +690,8 @@ async function collectionFetch(
   cookie?: string,
 ): Promise<{ status: number; body: CollectionCardsBody }> {
   const res = await authFetch(`/api/v1/collection/cards${path}`, {}, cookie);
-  if (res.status !== 200) {
-    return { status: res.status, body: (await res.json()) as CollectionCardsBody };
-  }
-  return { status: res.status, body: (await res.json()) as CollectionCardsBody };
+  const body = (await res.json()) as CollectionCardsBody;
+  return { status: res.status, body };
 }
 
 describe('Cadastre paginé — GET /api/v1/collection/cards', () => {

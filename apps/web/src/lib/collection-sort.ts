@@ -30,3 +30,18 @@ export function valueToSorting(value: string): SortingState {
     },
   ];
 }
+
+/**
+ * Cycle d'un clic sur un en-tête de colonne : ordre d'origine → croissant →
+ * décroissant → ordre d'origine. Une autre colonne repart toujours en croissant.
+ */
+export function nextCollectionSort(current: string, columnId: string): string {
+  const separator = current.lastIndexOf(':');
+  if (separator <= 0) return `${columnId}:asc`;
+  const column = current.slice(0, separator);
+  const direction = current.slice(separator + 1);
+  if (column !== columnId) return `${columnId}:asc`;
+  if (direction === 'asc') return `${columnId}:desc`;
+  if (direction === 'desc') return '';
+  return `${columnId}:asc`;
+}
