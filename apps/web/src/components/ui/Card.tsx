@@ -24,14 +24,12 @@ const MonumentCard = lazy(() =>
 function MonumentCardFallback({
   locked,
   decorative,
-  detailed,
   className,
   source,
   state,
 }: {
   locked: boolean;
   decorative: boolean;
-  detailed: boolean;
   className?: string;
   source?: CardSource;
   state: 'loading' | 'error';
@@ -40,7 +38,7 @@ function MonumentCardFallback({
     monument: true,
     locked,
     decorative,
-    ratio: detailed ? 'plate' : 'card',
+    ratio: 'card',
     className,
     source,
   });
@@ -121,7 +119,7 @@ function CardBase({
   // monument (`refCode`) choisit son illustration SVG.
   if (type === 'MONUMENT') {
     const detailed = variant === 'detailed';
-    const fallbackProps = { locked, decorative, detailed, className, source };
+    const fallbackProps = { locked, decorative, className, source };
     return (
       <LazyErrorBoundary
         key={`${refCode ?? name}:${variant}`}
