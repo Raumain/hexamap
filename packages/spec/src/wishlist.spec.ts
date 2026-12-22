@@ -11,6 +11,8 @@ const createdUserIds: string[] = [];
 const communeCodes = Array.from({ length: 21 }, (_, index) => `${prefix}-C${index}`);
 const c0: string = `${prefix}-C0`;
 const c1: string = `${prefix}-C1`;
+const c2: string = `${prefix}-C2`;
+const c3: string = `${prefix}-C3`;
 
 function extractSessionCookie(response: Response): string {
   return response.headers
@@ -378,6 +380,116 @@ describe('P0.4 — souhaits, alertes marché et matching troc', () => {
     expect(((await removed.json()) as { removed: boolean }).removed).toBe(true);
     const empty = await authFetch('/api/v1/wishlist', {}, a.cookie);
     expect(((await empty.json()) as { items: unknown[] }).items).toHaveLength(0);
+  });
+
+  it('regroupe les correspondances sur plusieurs souhaits et filtres de disponibilité', async () => {
+    const wisher = await signUp('matrix-w');
+    const friendA = await signUp('matrix-a');
+    const friendB = await signUp('matrix-b');
+    const outsider = await signUp('matrix-o');
+
+    await makeFriends(wisher.userId, friendA.userId);
+    await makeFriends(wisher.userId, friendB.userId);
+
+    for (const refCode of [c2, c3]) {
+      const added = await authFetch(
+        '/api/v1/wishlist',
+        jsonInit('POST', { category: 'COMMUNE', refCode }),
+        wisher.cookie,
+      );
+      expect(added.status).toBe(200);
+    }
+
+    // friendA : 3 copies libres de c2 ; 3 copies de c3 dont une demandée dans
+    // un troc PENDING → 2 copies libres.
+    for (let index = 0; index < 3; index += 1) await insertCard(friendA.userId, c2);
+    const friendAc3: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      friendAc3.push(await insertCard(friendA.userId, c3));
+    }
+    // friendB : 3 copies de c2 dont une offerte dans un troc PENDING → 2
+    // copies libres ; 2 copies de c3 dont une en annonce OPEN → 1 seule libre.
+    const friendBc2: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      friendBc2.push(await insertCard(friendB.userId, c2));
+    }
+    const friendBc3: string[] = [];
+    for (let index = 0; index < 2; index += 1) {
+      friendBc3.push(await insertCard(friendB.userId, c3));
+    }
+    // L'étranger possède tout en double mais n'est pas ami : rien ne sort.
+    for (let index = 0; index < 4; index += 1) {
+      await insertCard(outsider.userId, c2);
+      await insertCard(outsider.userId, c3);
+    }
+
+    const wisherOfferedCard = await insertCard(wisher.userId, `${prefix}-C4`);
+    const wisherRequestedCard = await insertCard(wisher.userId, `${prefix}-C5`);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    // Carte demandée par le wisher à friendA : la copie c3 est engagée.
+    await db
+      .insertInto('trade_offers')
+      .values({
+        proposer_id: wisher.userId,
+        receiver_id: friendA.userId,
+        offered_card_id: wisherOfferedCard,
+        requested_card_id: friendAc3[0] as string,
+        status: 'PENDING',
+        expires_at: expiresAt,
+      })
+      .execute();
+    // Carte offerte par friendB au wisher : la copie c2 est engagée.
+    await db
+      .insertInto('trade_offers')
+      .values({
+        proposer_id: friendB.userId,
+        receiver_id: wisher.userId,
+        offered_card_id: friendBc2[0] as string,
+        requested_card_id: wisherRequestedCard,
+        status: 'PENDING',
+        expires_at: expiresAt,
+      })
+      .execute();
+    // Annonce ouverte sur une copie c3 de friendB : une seule reste libre.
+    await db
+      .insertInto('market_listings')
+      .values({
+        seller_id: friendB.userId,
+        user_card_id: friendBc3[0] as string,
+        price: 100,
+      })
+      .execute();
+
+    const res = await authFetch('/api/v1/wishlist/matches', {}, wisher.cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: Array<{
+        category: string;
+        refCode: string;
+        friendId: string;
+        pseudo: string;
+        copies: number;
+      }>;
+    };
+    expect(body.items).toHaveLength(3);
+    const byKey = new Map(
+      body.items.map((item) => [`${item.refCode}:${item.friendId}`, item] as const),
+    );
+
+    const aC2 = byKey.get(`${c2}:${friendA.userId}`);
+    expect(aC2?.copies).toBe(3);
+    expect(aC2?.pseudo).toBe(friendA.pseudo);
+
+    const bC2 = byKey.get(`${c2}:${friendB.userId}`);
+    expect(bC2?.copies).toBe(2);
+    expect(bC2?.pseudo).toBe(friendB.pseudo);
+
+    const aC3 = byKey.get(`${c3}:${friendA.userId}`);
+    expect(aC3?.copies).toBe(2);
+
+    expect(byKey.has(`${c3}:${friendB.userId}`)).toBe(false);
+    expect(body.items.some((item) => item.friendId === outsider.userId)).toBe(false);
   });
 
   it('exige une session', async () => {

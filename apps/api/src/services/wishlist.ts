@@ -1,4 +1,5 @@
 import type { CardCategory, Rarity } from '@hexamap/db';
+import { sql } from '@hexamap/db';
 import {
   isWishlistCategory,
   type WishlistCategory,
@@ -8,7 +9,7 @@ import {
 } from '@hexamap/shared';
 import { HttpError } from '../lib/http-error';
 import { readWishlistConfig } from './config';
-import type { Executor } from './draw';
+import { cardNomKey, type Executor } from './draw';
 import { emitNotification } from './notifications';
 
 interface ResolvedReference {
@@ -223,10 +224,22 @@ async function acceptedFriendIds(exec: Executor, userId: string): Promise<string
   return [...friendIds];
 }
 
+interface MatchRow {
+  user_id: string;
+  category: WishlistCategory;
+  ref_code: string;
+  copies: number;
+}
+
 /**
  * Amis acceptés qui possèdent au moins deux exemplaires libres d'une référence
  * souhaitée. Une copie libre n'est ni verrouillée, ni en annonce ouverte, ni
  * engagée dans un troc en attente.
+ *
+ * Écart assumé : la matrice souhaits × amis tient en **une** instruction `sql`
+ * brute, comme `listCraftGroups` (Atelier). Le `count(*) filter (where …)` et
+ * les deux `exists` corrélés par copie s'expriment mal via le constructeur
+ * typé ; les paramètres passent par `sql`, jamais par concaténation.
  */
 export async function findWishMatches(exec: Executor, userId: string): Promise<WishlistMatch[]> {
   const friendIds = await acceptedFriendIds(exec, userId);
@@ -241,57 +254,51 @@ export async function findWishMatches(exec: Executor, userId: string): Promise<W
     .where('id', 'in', friendIds)
     .execute();
   const pseudoById = new Map(friendsRows.map((row) => [row.id, row.pseudo ?? row.name] as const));
+  const wishesByKey = new Map(
+    wishes.items.map((wish) => [cardNomKey(wish.category, wish.refCode), wish] as const),
+  );
+
+  const result = await sql<MatchRow>`
+    with friend_cards as (
+      select uc.id, uc.user_id, uc.category, uc.ref_code,
+        (
+          not uc.locked
+          and not exists (
+            select 1 from market_listings ml
+            where ml.user_card_id = uc.id and ml.status = 'OPEN'
+          )
+          and not exists (
+            select 1 from trade_offers t
+            where t.status = 'PENDING'
+              and (t.offered_card_id = uc.id or t.requested_card_id = uc.id)
+          )
+        ) as free
+      from user_cards uc
+      where uc.user_id in (${sql.join(friendIds)})
+    )
+    select fc.user_id, fc.category, fc.ref_code,
+      (count(*) filter (where fc.free))::int as copies
+    from friend_cards fc
+    join wanted_cards wc
+      on wc.user_id = ${userId}
+      and wc.category = fc.category
+      and wc.ref_code = fc.ref_code
+    group by fc.user_id, fc.category, fc.ref_code
+    having (count(*) filter (where fc.free)) >= 2
+  `.execute(exec);
 
   const matches: WishlistMatch[] = [];
-  for (const wish of wishes.items) {
-    for (const friendId of friendIds) {
-      const countRow = await exec
-        .selectFrom('user_cards as uc')
-        .select((eb) => eb.fn.countAll().as('copies'))
-        .where('uc.user_id', '=', friendId)
-        .where('uc.category', '=', wish.category)
-        .where('uc.ref_code', '=', wish.refCode)
-        .where('uc.locked', '=', false)
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom('market_listings as ml')
-                .select('ml.id')
-                .whereRef('ml.user_card_id', '=', 'uc.id')
-                .where('ml.status', '=', 'OPEN'),
-            ),
-          ),
-        )
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom('trade_offers as t')
-                .select('t.id')
-                .where((inner) =>
-                  inner.or([
-                    inner('t.offered_card_id', '=', eb.ref('uc.id')),
-                    inner('t.requested_card_id', '=', eb.ref('uc.id')),
-                  ]),
-                )
-                .where('t.status', '=', 'PENDING'),
-            ),
-          ),
-        )
-        .executeTakeFirst();
-      const copies = Number(countRow?.copies ?? 0);
-      if (copies >= 2) {
-        matches.push({
-          category: wish.category,
-          refCode: wish.refCode,
-          nom: wish.nom,
-          friendId,
-          pseudo: pseudoById.get(friendId) ?? 'un ami',
-          copies,
-        });
-      }
-    }
+  for (const row of result.rows) {
+    const wish = wishesByKey.get(cardNomKey(row.category, row.ref_code));
+    if (!wish) continue;
+    matches.push({
+      category: wish.category,
+      refCode: wish.refCode,
+      nom: wish.nom,
+      friendId: row.user_id,
+      pseudo: pseudoById.get(row.user_id) ?? 'un ami',
+      copies: row.copies,
+    });
   }
 
   return matches.sort(
