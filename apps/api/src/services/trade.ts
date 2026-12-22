@@ -735,3 +735,28 @@ export async function cancelTrade(userId: string, offerId: string): Promise<Trad
   if (!offer) throw new HttpError(404, 'TRADE_OFFER_NOT_FOUND', "Offre d'échange introuvable.");
   return offer;
 }
+
+/** Expiration paresseuse des offres d'un joueur, sur l'instance de base racine. */
+export async function expireTradeOffersForUser(
+  userId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  return expireOffersForUser(db, userId, now);
+}
+
+/** Boîte d'offres du joueur courant, lue sur l'instance de base racine. */
+export async function loadUserTradeOffers(
+  userId: string,
+  box: TradeBox,
+  limit = 50,
+): Promise<TradeOfferView[]> {
+  return loadOffers(db, userId, box, limit);
+}
+
+/** Collection troquable d'un ami, lue par le joueur courant sur la base racine. */
+export async function loadFriendTradeCardsForViewer(
+  viewerId: string,
+  friendId: string,
+): Promise<FriendTradeCardsPage> {
+  return loadFriendTradeCards(db, viewerId, friendId);
+}

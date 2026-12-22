@@ -7,6 +7,7 @@ import {
   utcDay,
 } from '@hexamap/shared';
 import { type Kysely, sql } from 'kysely';
+import { db } from '../db';
 import { type PushHostResolver, requirePublicPushEndpoint } from '../lib/push-endpoint';
 import { readScratchConfig } from './config';
 import type { Executor } from './draw';
@@ -302,4 +303,27 @@ export async function runPushSweep(deps: PushSweepDeps): Promise<PushSweepResult
       await sql`select pg_advisory_unlock(${PUSH_SWEEP_LOCK_KEY})`.execute(connection);
     }
   });
+}
+
+/** Abonne un joueur à la Sonnette, sur la base racine. */
+export async function subscribePush(userId: string, input: PushSubscriptionInput): Promise<void> {
+  await subscribe(db, userId, input);
+}
+
+/** Désabonne le compte courant, sur la base racine. */
+export async function unsubscribePush(userId: string, endpoint: string): Promise<number> {
+  return unsubscribe(db, userId, endpoint);
+}
+
+/** Préférences de notification du joueur courant, lues sur la base racine. */
+export async function getPushPreferences(userId: string): Promise<PushPreferences> {
+  return readPushPreferences(db, userId);
+}
+
+/** Enregistre les préférences de notification du joueur courant, sur la base racine. */
+export async function savePushPreferences(
+  userId: string,
+  preferences: PushPreferences,
+): Promise<void> {
+  await writePushPreferences(db, userId, preferences);
 }

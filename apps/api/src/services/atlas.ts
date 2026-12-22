@@ -8,6 +8,7 @@ import {
   type AtlasSummaryRegion,
 } from '@hexamap/shared';
 import type { Kysely } from 'kysely';
+import { db } from '../db';
 
 /**
  * Agrégats de l'atlas.
@@ -265,4 +266,22 @@ export async function loadAtlasShare(
     .executeTakeFirstOrThrow();
 
   return result.payload;
+}
+
+/** Résumé de l'atlas pour les routes, lu sur la base racine. */
+export async function getAtlasSummary(userId: string): Promise<AtlasSummary> {
+  return loadAtlasSummary(db, userId);
+}
+
+/** Détail d'un département pour les routes, lu sur la base racine. */
+export async function getAtlasDepartement(
+  code: string,
+  userId: string,
+): Promise<AtlasDepartementDetail | null> {
+  return loadAtlasDepartement(db, code, userId);
+}
+
+/** Partage de l'atlas pour les routes, lu sur la base racine. */
+export async function getAtlasShare(userId: string): Promise<AtlasShare> {
+  return loadAtlasShare(db, userId);
 }

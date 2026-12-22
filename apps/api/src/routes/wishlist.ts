@@ -1,14 +1,13 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { HttpError, sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  addWishlistItem,
-  findWishMatches,
-  getWishlist,
-  removeWishlistItem,
+  addWishlistItemForUser,
+  findWishMatchesForUser,
+  getWishlistForUser,
+  removeWishlistItemForUser,
 } from '../services/wishlist';
 
 const raritySchema = t.Union([
@@ -74,7 +73,7 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
         return unauthorized;
       }
       try {
-        return await getWishlist(db, user.id);
+        return await getWishlistForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -101,9 +100,7 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
         return unauthorized;
       }
       try {
-        return await db
-          .transaction()
-          .execute((trx) => addWishlistItem(trx, user.id, body.category, body.refCode));
+        return await addWishlistItemForUser(user.id, body.category, body.refCode);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -131,7 +128,7 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
         return unauthorized;
       }
       try {
-        return await removeWishlistItem(db, user.id, params.category, params.refCode);
+        return await removeWishlistItemForUser(user.id, params.category, params.refCode);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -159,7 +156,7 @@ export const wishlistRoutes = new Elysia({ name: 'routes.wishlist', prefix: '/wi
       try {
         const limit = query.limit ?? 20;
         const offset = parseCursor(query.cursor);
-        const all = await findWishMatches(db, user.id);
+        const all = await findWishMatchesForUser(user.id);
         const items = all.slice(offset, offset + limit);
         const nextCursor =
           offset + items.length < all.length ? String(offset + items.length) : null;

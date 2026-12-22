@@ -1,11 +1,10 @@
-import { SECRET_KEYS, secretByKey } from '@hexamap/shared/secrets';
+import { SECRET_KEYS } from '@hexamap/shared/secrets';
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { loadAccountProfileSettings } from '../services/profile';
+import { loadProfileSettings, saveProfileSettings, setProfileTitle } from '../services/profile';
 
 const profileSchema = t.Object(
   {
@@ -47,7 +46,7 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         return unauthorized;
       }
 
-      const settings = await loadAccountProfileSettings(db, user.id);
+      const settings = await loadProfileSettings(user.id);
 
       return {
         profile: {
@@ -73,27 +72,12 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         return unauthorized;
       }
 
-      const bio =
-        body.bio === undefined ? undefined : body.bio === null ? null : body.bio.trim() || null;
-
-      await db
-        .insertInto('user_profiles')
-        .values({
-          user_id: user.id,
-          bio: bio ?? null,
-          profile_public: body.profilePublic ?? true,
-        })
-        .onConflict((oc) =>
-          oc.column('user_id').doUpdateSet({
-            updated_at: new Date(),
-            ...(bio === undefined ? {} : { bio }),
-            ...(body.profilePublic === undefined ? {} : { profile_public: body.profilePublic }),
-          }),
-        )
-        .execute();
-
+      await saveProfileSettings(user.id, {
+        bio: body.bio,
+        profilePublic: body.profilePublic,
+      });
       invalidatePlayerSeoCache();
-      const settings = await loadAccountProfileSettings(db, user.id);
+      const settings = await loadProfileSettings(user.id);
 
       return {
         profile: {
@@ -131,26 +115,9 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         return unauthorized;
       }
 
-      if (body.title === null) {
-        await db
-          .insertInto('user_profiles')
-          .values({ user_id: user.id, title: null })
-          .onConflict((oc) =>
-            oc.column('user_id').doUpdateSet({ title: null, updated_at: new Date() }),
-          )
-          .execute();
-        invalidatePlayerSeoCache();
-        return { title: null };
-      }
+      const result = await setProfileTitle(user.id, body.title);
 
-      const unlocked = await db
-        .selectFrom('user_secrets')
-        .select('secret_key')
-        .where('user_id', '=', user.id)
-        .where('secret_key', '=', body.title)
-        .executeTakeFirst();
-
-      if (!unlocked) {
+      if (!result.ok) {
         set.status = 403;
         return {
           code: 'SECRET_NOT_UNLOCKED',
@@ -158,17 +125,9 @@ export const profileRoutes = new Elysia({ name: 'routes.profile' })
         };
       }
 
-      await db
-        .insertInto('user_profiles')
-        .values({ user_id: user.id, title: body.title })
-        .onConflict((oc) =>
-          oc.column('user_id').doUpdateSet({ title: body.title, updated_at: new Date() }),
-        )
-        .execute();
-
       invalidatePlayerSeoCache();
       // La clé reste en base ; la réponse ne porte que le libellé.
-      return { title: secretByKey(body.title)?.title ?? null };
+      return { title: result.title };
     },
     {
       body: t.Object({ title: titleBodySchema }, { additionalProperties: false }),

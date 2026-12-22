@@ -1,16 +1,15 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {
-  claimWeeklyReward,
-  createCircle,
-  getLeaderboard,
-  getMyCircle,
-  joinCircle,
-  leaveCircle,
+  claimWeeklyRewardForUser,
+  createCircleForUser,
+  getLeaderboardForUser,
+  getMyCircleForUser,
+  joinCircleForUser,
+  leaveCircleForUser,
 } from '../services/circles';
 
 const roleSchema = t.Union([t.Literal('OWNER'), t.Literal('MEMBER')]);
@@ -164,7 +163,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
       }
       try {
         const weekStart = typeof query?.weekStart === 'string' ? query.weekStart : undefined;
-        return await getMyCircle(db, user.id, undefined, { weekStart });
+        return await getMyCircleForUser(user.id, { weekStart });
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -187,7 +186,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
         return unauthorized;
       }
       try {
-        const result = await db.transaction().execute((trx) => createCircle(trx, user.id, body));
+        const result = await createCircleForUser(user.id, body);
         set.status = 201;
         return result;
       } catch (error) {
@@ -213,7 +212,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
         return unauthorized;
       }
       try {
-        return await db.transaction().execute((trx) => joinCircle(trx, user.id, body.inviteCode));
+        return await joinCircleForUser(user.id, body.inviteCode);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -237,7 +236,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
         return unauthorized;
       }
       try {
-        return await db.transaction().execute((trx) => leaveCircle(trx, user.id));
+        return await leaveCircleForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -261,7 +260,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
       try {
         const limit = typeof query?.limit === 'number' ? query.limit : 50;
         const offset = typeof query?.offset === 'number' ? query.offset : 0;
-        return await getLeaderboard(db, user.id, limit, offset);
+        return await getLeaderboardForUser(user.id, limit, offset);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -285,9 +284,7 @@ export const circleRoutes = new Elysia({ name: 'routes.circles', prefix: '/circl
       try {
         const weekStart = typeof body?.weekStart === 'string' ? body.weekStart : undefined;
         const tierId = typeof body?.tierId === 'string' ? body.tierId : undefined;
-        return await db
-          .transaction()
-          .execute((trx) => claimWeeklyReward(trx, user.id, undefined, { weekStart, tierId }));
+        return await claimWeeklyRewardForUser(user.id, { weekStart, tierId });
       } catch (error) {
         return sendHttpError(set, error);
       }

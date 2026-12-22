@@ -9,7 +9,9 @@ import {
   rueExistsInCommune,
   type TableauGeography,
 } from '@hexamap/shared';
+import { type SecretKey, secretByKey } from '@hexamap/shared/secrets';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { requireScore } from '../lib/card-fields';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import { blasonOf, type Executor } from './draw';
@@ -853,4 +855,82 @@ export async function loadAccountProfileSettings(
     profilePublic: row?.profile_public ?? true,
     title: secretTitle(row?.title ?? null),
   };
+}
+
+/** Réglages de vitrine pour les routes, lus sur la base racine. */
+export async function loadProfileSettings(userId: string): Promise<AccountProfileSettings> {
+  return loadAccountProfileSettings(db, userId);
+}
+
+/** Écrit la biographie et la visibilité de la vitrine (upsert), sur la base racine. */
+export async function saveProfileSettings(
+  userId: string,
+  input: { bio?: string | null; profilePublic?: boolean },
+): Promise<void> {
+  const bio =
+    input.bio === undefined ? undefined : input.bio === null ? null : input.bio.trim() || null;
+
+  await db
+    .insertInto('user_profiles')
+    .values({
+      user_id: userId,
+      bio: bio ?? null,
+      profile_public: input.profilePublic ?? true,
+    })
+    .onConflict((oc) =>
+      oc.column('user_id').doUpdateSet({
+        updated_at: new Date(),
+        ...(bio === undefined ? {} : { bio }),
+        ...(input.profilePublic === undefined ? {} : { profile_public: input.profilePublic }),
+      }),
+    )
+    .execute();
+}
+
+/** Résultat du choix de titre : refus quand le secret n'est pas débloqué. */
+type ProfileTitleUpdate = { ok: true; title: string | null } | { ok: false };
+
+/**
+ * Choisit ou efface le titre cosmétique sur la base racine. L'appartenance à
+ * `user_secrets` est vérifiée côté service ; `null` efface le titre.
+ */
+export async function setProfileTitle(
+  userId: string,
+  title: SecretKey | null,
+): Promise<ProfileTitleUpdate> {
+  if (title === null) {
+    await db
+      .insertInto('user_profiles')
+      .values({ user_id: userId, title: null })
+      .onConflict((oc) => oc.column('user_id').doUpdateSet({ title: null, updated_at: new Date() }))
+      .execute();
+    return { ok: true, title: null };
+  }
+
+  const unlocked = await db
+    .selectFrom('user_secrets')
+    .select('secret_key')
+    .where('user_id', '=', userId)
+    .where('secret_key', '=', title)
+    .executeTakeFirst();
+
+  if (!unlocked) {
+    return { ok: false };
+  }
+
+  await db
+    .insertInto('user_profiles')
+    .values({ user_id: userId, title })
+    .onConflict((oc) => oc.column('user_id').doUpdateSet({ title, updated_at: new Date() }))
+    .execute();
+
+  return { ok: true, title: secretByKey(title)?.title ?? null };
+}
+
+/** Vitrine publique pour la route `/players/:id`, lue sur la base racine. */
+export async function loadPublicPlayerProfile(
+  playerId: string,
+  viewerId: string | null,
+): Promise<PlayerProfile | null> {
+  return loadPlayerProfile(db, playerId, viewerId);
 }

@@ -1,5 +1,4 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { loadSharedCard } from '../services/share-card';
 
@@ -76,7 +75,7 @@ export const shareRoutes = new Elysia({ name: 'routes.share' }).get(
     // Le pseudo du propriétaire dépend de `profile_public` : une réponse
     // partagée en cache HTTP pourrait le figer après passage en vitrine privée.
     set.headers['Cache-Control'] = 'private, no-cache';
-    const card = await loadSharedCard(db, params.cardId);
+    const card = await loadSharedCard(params.cardId);
     if (card === null) {
       set.status = 404;
       return notFound;

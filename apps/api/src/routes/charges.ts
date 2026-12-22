@@ -1,10 +1,9 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
-import { readCharges } from '../services/charges';
+import { readUserCharges } from '../services/charges';
 
 const chargeSnapshotSchema = t.Object(
   {
@@ -28,7 +27,7 @@ export const chargeRoutes = new Elysia({ name: 'routes.charges', prefix: '/charg
       }
 
       try {
-        const charges = await readCharges(db, user.id);
+        const charges = await readUserCharges(user.id);
         return {
           charges: charges.charges,
           bonusCharges: charges.bonusCharges,

@@ -14,6 +14,7 @@ import {
   referralMonthStart,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
+import { db } from '../db';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
 import { creditBonusCharges } from './charges';
@@ -421,4 +422,28 @@ export async function getReferralMilestones(
   });
 
   return { enabled: config.enabled, milestones, followers };
+}
+
+/** Résumé de parrainage du joueur courant, transaction portée par le service. */
+export async function getReferralSummary(
+  userId: string,
+  now: Date = new Date(),
+): Promise<ReferralSummary> {
+  return db.transaction().execute((trx) => readReferralSummary(trx, userId, now));
+}
+
+/** Réclamation d'un code de parrainage, transaction portée par le service. */
+export async function claimReferralCode(
+  userId: string,
+  rawCode: string,
+  now: Date = new Date(),
+): Promise<ReferralClaim> {
+  return db.transaction().execute((trx) => claimReferral(trx, userId, rawCode, now));
+}
+
+/** Paliers de parrainage du joueur courant, lus sur la base racine. */
+export async function getReferralMilestonesForUser(
+  referrerId: string,
+): Promise<ReferralMilestonesView> {
+  return getReferralMilestones(db, referrerId);
 }

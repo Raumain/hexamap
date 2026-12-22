@@ -1,5 +1,4 @@
 import { Elysia, t } from 'elysia';
-import { db } from '../db';
 import { errorSchema } from '../lib/error-schema';
 import {
   HttpError,
@@ -11,7 +10,7 @@ import {
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type CraftedCardView, craftCards, listCraftGroups } from '../services/atelier';
-import { getMeltState, meltDuplicates } from '../services/melt';
+import { getMeltStateForUser, meltDuplicatesForUser } from '../services/melt';
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
@@ -260,7 +259,7 @@ export const atelierRoutes = new Elysia({ name: 'routes.atelier', prefix: '/atel
       }
 
       try {
-        return await getMeltState(db, user.id);
+        return await getMeltStateForUser(user.id);
       } catch (error) {
         return sendHttpError(set, error);
       }
@@ -283,7 +282,7 @@ export const atelierRoutes = new Elysia({ name: 'routes.atelier', prefix: '/atel
       }
 
       try {
-        return await meltDuplicates(db, user.id, body.rarity);
+        return await meltDuplicatesForUser(user.id, body.rarity);
       } catch (error) {
         return sendMeltFailure(set, error);
       }
