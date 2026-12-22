@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
+import { CATEGORY, RARITY } from '@hexamap/shared';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
-import { AUCTIONS } from '../../../apps/web/src/content/market';
+import { AUCTIONS, MARKET } from '../../../apps/web/src/content/market';
 import { configureDomAppMocks, domAppMock, installDomAppMocks } from './helpers/dom-app-mocks';
 
 // E41 — le Comptoir rend l'onglet personnel (`tab=mine`) comme une liste de
@@ -128,6 +129,73 @@ async function renderMarketBody(): Promise<HTMLElement> {
   }
 }
 
+interface RecordedMarketFilters {
+  category: string | undefined;
+  rarity: string | undefined;
+  limit: number;
+  offset: number;
+}
+
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value);
+}
+
+function readMarketFilters(value: unknown): RecordedMarketFilters | null {
+  if (typeof value !== 'object' || value === null) return null;
+  if (!('limit' in value) || !('offset' in value)) return null;
+  if (typeof value.limit !== 'number' || typeof value.offset !== 'number') return null;
+  const category = 'category' in value ? value.category : undefined;
+  const rarity = 'rarity' in value ? value.rarity : undefined;
+  if (category !== undefined && typeof category !== 'string') return null;
+  if (rarity !== undefined && typeof rarity !== 'string') return null;
+  return {
+    category: typeof category === 'string' ? category : undefined,
+    rarity: typeof rarity === 'string' ? rarity : undefined,
+    limit: value.limit,
+    offset: value.offset,
+  };
+}
+
+function configureEmptyListings(total = 0): RecordedMarketFilters[] {
+  const marketFilters: RecordedMarketFilters[] = [];
+  configureDomAppMocks({
+    search: { tab: 'listings' },
+    query: (...args: unknown[]) => {
+      const options = args[0];
+      const queryKey =
+        typeof options === 'object' && options !== null && 'queryKey' in options
+          ? options.queryKey
+          : undefined;
+      const isMarket = isUnknownArray(queryKey) && queryKey[0] === 'market';
+      if (isMarket) {
+        const filters = readMarketFilters(queryKey[2]);
+        if (filters) marketFilters.push(filters);
+      }
+      return {
+        isPending: false,
+        isError: false,
+        data: isMarket ? { items: [], total } : { items: [] },
+      };
+    },
+    mutation: {
+      isPending: false,
+      variables: undefined,
+      error: null,
+      reset: () => undefined,
+      mutate: () => undefined,
+    },
+  });
+  return marketFilters;
+}
+
+function buttonByText(container: HTMLElement, label: string): HTMLButtonElement | null {
+  return (
+    Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent === label,
+    ) ?? null
+  );
+}
+
 describe('E41 — onglet personnel du Comptoir', () => {
   it('sélectionne « Mes ventes et enchères » quand tab=mine et n’affiche que les listes', async () => {
     configureDomAppMocks({ search: { tab: 'mine' } });
@@ -248,6 +316,117 @@ describe('E41 — onglet personnel du Comptoir', () => {
       to: '/market',
       search: { tab: 'mine' },
       replace: true,
+    });
+  });
+});
+
+describe('régression #201 — filtres du Comptoir en état vide', () => {
+  it('garde la barre de filtres dans l’état vide sans filtre actif', async () => {
+    configureEmptyListings();
+    const container = await renderMarketBody();
+
+    expect(container.querySelector('[data-testid="market-filters-bar"]')).not.toBeNull();
+    expect(container.querySelector('#category')?.tagName).toBe('SELECT');
+    expect(container.querySelector('#rarity')?.tagName).toBe('SELECT');
+    expect(container.textContent).toContain(MARKET.emptyTitle);
+    expect(buttonByText(container, MARKET.resetFilters)).toBeNull();
+  });
+
+  it('affiche le message filtré et le bouton de réinitialisation après choix d’une catégorie', async () => {
+    configureEmptyListings();
+    const container = await renderMarketBody();
+    const firstCategory = CATEGORY[0];
+    expect(firstCategory).toBeDefined();
+    if (!firstCategory) return;
+
+    const select = container.querySelector<HTMLSelectElement>('#category');
+    expect(select).not.toBeNull();
+    if (!select) return;
+
+    select.value = firstCategory;
+    await harness.act(() => {
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(container.querySelector('[data-testid="market-filters-bar"]')).not.toBeNull();
+    expect(container.querySelector<HTMLSelectElement>('#category')?.value).toBe(firstCategory);
+    expect(container.textContent).toContain(MARKET.emptyFilteredTitle);
+    expect(buttonByText(container, MARKET.resetFilters)).not.toBeNull();
+  });
+
+  it('affiche le message filtré et le bouton de réinitialisation pour une rareté seule', async () => {
+    configureEmptyListings();
+    const container = await renderMarketBody();
+    const firstRarity = RARITY[0];
+    expect(firstRarity).toBeDefined();
+    if (!firstRarity) return;
+
+    const select = container.querySelector<HTMLSelectElement>('#rarity');
+    expect(select).not.toBeNull();
+    if (!select) return;
+
+    select.value = firstRarity;
+    await harness.act(() => {
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(container.querySelector('[data-testid="market-filters-bar"]')).not.toBeNull();
+    expect(container.querySelector<HTMLSelectElement>('#rarity')?.value).toBe(firstRarity);
+    expect(container.textContent).toContain(MARKET.emptyFilteredTitle);
+    expect(buttonByText(container, MARKET.resetFilters)).not.toBeNull();
+  });
+
+  it('réinitialise catégorie, rareté et offset au clic sur Réinitialiser les filtres', async () => {
+    const marketFilters = configureEmptyListings(40);
+    const container = await renderMarketBody();
+    const firstCategory = CATEGORY[0];
+    const firstRarity = RARITY[0];
+    expect(firstCategory).toBeDefined();
+    expect(firstRarity).toBeDefined();
+    if (!firstCategory || !firstRarity) return;
+
+    const categorySelect = container.querySelector<HTMLSelectElement>('#category');
+    expect(categorySelect).not.toBeNull();
+    if (!categorySelect) return;
+
+    categorySelect.value = firstCategory;
+    await harness.act(() => {
+      categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    const raritySelect = container.querySelector<HTMLSelectElement>('#rarity');
+    expect(raritySelect).not.toBeNull();
+    if (!raritySelect) return;
+
+    raritySelect.value = firstRarity;
+    await harness.act(() => {
+      raritySelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    const nextButton = buttonByText(container, MARKET.next);
+    expect(nextButton).not.toBeNull();
+    if (!nextButton) return;
+    await harness.act(() => {
+      nextButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(marketFilters.at(-1)?.offset).toBe(20);
+
+    const resetButton = buttonByText(container, MARKET.resetFilters);
+    expect(resetButton).not.toBeNull();
+    if (!resetButton) return;
+    await harness.act(() => {
+      resetButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    expect(container.querySelector<HTMLSelectElement>('#category')?.value).toBe('');
+    expect(container.querySelector<HTMLSelectElement>('#rarity')?.value).toBe('');
+    expect(buttonByText(container, MARKET.resetFilters)).toBeNull();
+    expect(container.textContent).toContain(MARKET.emptyTitle);
+    expect(marketFilters.at(-1)).toEqual({
+      category: undefined,
+      rarity: undefined,
+      limit: 20,
+      offset: 0,
     });
   });
 });

@@ -36,6 +36,10 @@ export const MARKET = {
   errorTitle: 'Impossible de charger le marché.',
   emptyTitle: 'Aucune annonce en vente.',
   emptyDescription: 'Revenez plus tard, ou mettez vos propres cartes en vente.',
+  resetFilters: 'Réinitialiser les filtres',
+  emptyFilteredTitle: 'Aucune annonce ne correspond à ces filtres.',
+  emptyFilteredDescription:
+    'Modifiez ou réinitialisez les filtres pour retrouver toutes les annonces.',
   categoryLabel: 'Catégorie',
   rarityLabel: 'Rareté',
   allValues: 'Toutes',
