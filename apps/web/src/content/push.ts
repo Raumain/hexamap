@@ -38,6 +38,9 @@ export const PUSH_ROOM = {
   enableFailed: 'La Sonnette n’a pas pu être activée. Réessayez.',
   disableFailed: 'La Sonnette n’a pas pu être éteinte. Réessayez.',
   preferencesFailed: 'Les heures calmes n’ont pas pu être enregistrées. Réessayez.',
+  configFailed: 'La Sonnette n’a pas pu être chargée. Réessayez.',
+  preferencesLoadFailed: 'Les heures calmes n’ont pas pu être chargées. Réessayez.',
+  retry: 'Réessayer',
 
   /** Ce que l'écran montre à qui n'a pas le droit d'activer la sonnette. */
   loading: 'Chargement de vos réglages…',
