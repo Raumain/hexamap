@@ -1210,8 +1210,6 @@ async function integrateWave(ctx: Ctx, wave: AuditWave): Promise<boolean> {
         'run',
         '--rm',
         '-e',
-        `DATABASE_URL=${testUrl}`,
-        '-e',
         `TEST_DATABASE_URL=${testUrl}`,
         '-e',
         'GATE_IN_DOCKER=1',
