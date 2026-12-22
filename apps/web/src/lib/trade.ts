@@ -64,8 +64,10 @@ export async function proposeTrade(input: { offeredCardId: string; requestedCard
   throwTradeError(data);
 }
 
+export const friendTradeCardsPrefixKey = ['trades', 'friends'] as const;
+
 export const friendTradeCardsQueryKey = (friendId: string) =>
-  ['trades', 'friends', friendId, 'cards'] as const;
+  [...friendTradeCardsPrefixKey, friendId, 'cards'] as const;
 
 async function fetchFriendTradeCards(friendId: string) {
   const { data, error } = await api.api.v1.trades.friends({ friendId }).cards.get();
