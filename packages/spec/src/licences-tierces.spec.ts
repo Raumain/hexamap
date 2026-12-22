@@ -29,6 +29,8 @@ describe('Issue #216 — Notices de licences tierces', () => {
       'caniuse-lite',
       'CC-BY-4.0',
       'libnsgif',
+      'cairo',
+      'MPL-1.1',
     ]) {
       expect(notices, mention).toContain(mention);
     }
@@ -58,7 +60,7 @@ describe('Issue #216 — Notices de licences tierces', () => {
 
     // Vérifie des marqueurs de fin pour détecter une annexe tronquée.
     for (const endMarker of [
-      'END OF TERMS AND CONDITIONS',
+      '<https://www.gnu.org/licenses/why-not-lgpl.html>.',
       'permanent authorization for you to choose that version for the',
       'defined by the Mozilla Public License, v. 2.0.',
       'Creative Commons may be contacted at creativecommons.org.',

@@ -2,7 +2,7 @@
 
 Dernière mise à jour : 22 décembre 2026.
 
-Ce document rassemble les notices, les attributions, les informations de conformité et les textes complets des licences tierces ciblées par l'issue #216 (`LGPL-3.0-or-later`, `MPL-2.0`, `CC-BY-4.0`). Il couvre l'image de production (fichier copié dans `/app/THIRD_PARTY_LICENSES.md` par le stade `prod` du `Dockerfile`) ainsi que les dépendances utilisées uniquement pour la compilation et le développement. Le tableau des bibliothèques internes de `@img/sharp-libvips-linux-x64` est repris à titre informatif depuis le `README.md` amont et son `versions.json` ; les autres licences qu'il mentionne (MPL-1.1 de cairo, MIT, BSD, zlib, libpng, libtiff, fontconfig, freetype, AOM Patent, etc.) ne sont pas annexées ici et restent régies par leurs projets amont respectifs, dont les sources et textes de licence sont disponibles via le `README.md` et le dépôt <https://github.com/lovell/sharp-libvips>.
+Ce document rassemble les notices, les attributions, les informations de conformité et les textes complets des licences tierces ciblées par l'issue #216 (`LGPL-3.0-or-later`, `MPL-2.0`, `CC-BY-4.0`). Il couvre l'image de production (fichier copié dans `/app/THIRD_PARTY_LICENSES.md` par le stade `prod` du `Dockerfile`) ainsi que les dépendances utilisées uniquement pour la compilation et le développement. Le tableau des bibliothèques internes de `@img/sharp-libvips-linux-x64` est repris à titre informatif depuis le `README.md` amont et son `versions.json` ; les autres licences qu'il mentionne (MPL-1.1 de cairo, MIT, BSD, zlib, libpng, libtiff, fontconfig, freetype, AOM Patent, etc.) ne sont pas annexées ici et restent régies par leurs projets amont respectifs, dont les sources et textes de licence sont disponibles auprès de ces projets et du projet <https://github.com/lovell/sharp-libvips>.
 
 ## Synthèse des dépendances concernées
 
@@ -11,7 +11,7 @@ Ce document rassemble les notices, les attributions, les informations de conform
 | `@img/sharp-libvips-linux-x64` | `1.3.5` | `LGPL-3.0-or-later` (libvips `8.18.8` et bibliothèques tierces) | Rendu et retouche d'images via `sharp` (`0.35.6`), notamment les cartes Open Graph | Oui — `/app/node_modules/@img/sharp-libvips-linux-x64` |
 | `web-push` | `4.0.0` | `MPL-2.0` | Envoi des notifications push Web | Oui — inclus dans le bundle de l'API |
 | `lightningcss` (et variantes optionnelles de plateforme, dont `lightningcss-linux-x64-gnu`) | `1.33.0` | `MPL-2.0` | Minification et transformation CSS à la compilation | Non — build et développement |
-| `ico-endec` | `0.1.6` | `MPL-2.0` | Encodage ICO dans la chaîne de build front-end (dépendance transitive) | Non — build et développement |
+| `ico-endec` | `0.1.6` | `MPL-2.0` | Outillage de développement (génération manuelle des icônes PWA via `@vite-pwa/assets-generator` → `sharp-ico`) | Non — outillage de développement |
 | `postcss-values-parser` | `6.0.2` | `MPL-2.0` | Outillage de dépendances (`madge` → `dependency-tree` → `precinct` → `detective-postcss`), analyse des valeurs CSS (dépendance transitive) | Non — outillage de développement |
 | `caniuse-lite` | `1.0.30001832` | `CC-BY-4.0` | Données de compatibilité des navigateurs utilisées par `browserslist` à la compilation | Non — build et développement |
 
@@ -81,7 +81,7 @@ Les paquets suivants sont distribués sous Mozilla Public License 2.0 (`MPL-2.0`
 
 - **`web-push` `4.0.0`** (production, notifications push Web) — auteur Marco Castelluccio ; projet amont : <https://github.com/web-push-libs/web-push>. Le fichier `LICENSE` du paquet porte la mention « Copyright 2015 Marco Castelluccio — This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. »
 - **`lightningcss` `1.33.0`** (build et développement, CSS) — projet amont : <https://github.com/parcel-bundler/lightningcss>. Les variantes optionnelles de plateforme déclarées dans `bun.lock` (dont `lightningcss-linux-x64-gnu`) sont également sous `MPL-2.0`.
-- **`ico-endec` `0.1.6`** (build et développement, dépendance transitive) — auteur Ketchetwahmeegwun T. Southall ; projet amont : <https://github.com/kettek/ico-endec-js>.
+- **`ico-endec` `0.1.6`** (outillage de développement, génération manuelle des icônes PWA via `@vite-pwa/assets-generator` → `sharp-ico`) — auteur Ketchetwahmeegwun T. Southall ; projet amont : <https://github.com/kettek/ico-endec-js>.
 - **`postcss-values-parser` `6.0.2`** (outillage de développement, dépendance transitive via `madge` → `dependency-tree` → `precinct` → `detective-postcss`) — auteur Andrew Powell (`shellscape`) ; projet amont : <https://github.com/shellscape/postcss-values-parser>.
 
 Les sources de chaque paquet, aux versions indiquées, sont disponibles dans les dépôts amont respectifs ; Hexamap ne les modifie pas. Le texte complet de la Mozilla Public License version 2.0 est annexé ci-dessous (annexe C).

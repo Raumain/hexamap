@@ -32,7 +32,7 @@ status: pending
 
 > `THIRD_PARTY_LICENSES.md` documente les licences contraintes et leurs obligations.
 
-1. Créer `THIRD_PARTY_LICENSES.md` à la racine avec les notices LGPL-3.0-or-later (`@img/sharp-libvips-linux-x64@1.3.5`, libvips 8.18.8 et bibliothèques LGPL embarquées listées dans le README amont), MPL-2.0 (`web-push@4.0.0` en production ; `lightningcss@1.33.0`, `ico-endec@0.1.6`, `postcss-values-parser@6.0.2` côté build/dev) et CC-BY-4.0 (`caniuse-lite@1.0.30001832`, dev).
+1. Créer `THIRD_PARTY_LICENSES.md` à la racine avec les notices LGPL-3.0-or-later (`@img/sharp-libvips-linux-x64@1.3.5`, libvips 8.18.8 et bibliothèques LGPL embarquées listées dans le README amont), MPL-2.0 (`web-push@4.0.0` en production ; `lightningcss@1.33.0` côté build/développement ; `ico-endec@0.1.6` et `postcss-values-parser@6.0.2` côté outillage de développement) et CC-BY-4.0 (`caniuse-lite@1.0.30001832`, dev).
 2. Documenter la liaison dynamique conservée : `libvips-cpp.so.8.18.8` reste chargé depuis `/app/node_modules/@img/sharp-libvips-linux-x64/lib`, aucune liaison statique, remplacement de la bibliothèque possible dans l'image ou reconstruction avec une version modifiée ; indiquer les sources amont et les versions.
 3. Annexer les textes complets GPL-3.0, LGPL-3.0, MPL-2.0 et CC-BY-4.0 (sources officielles ou fichiers `LICENSE` des paquets).
 
