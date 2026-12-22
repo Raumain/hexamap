@@ -2,14 +2,13 @@
 export function SoundToggle({
   enabled,
   onToggle,
-  labelOn,
-  labelOff,
+  label,
   tone = 'dark',
 }: {
   enabled: boolean;
   onToggle: () => void;
-  labelOn: string;
-  labelOff: string;
+  /** Libellé constant du réglage ; l'état est porté par `aria-pressed`. */
+  label: string;
   /** `paper` sur une feuille de vélin, `dark` (par défaut) sur la pièce. */
   tone?: 'paper' | 'dark';
 }) {
@@ -29,7 +28,7 @@ export function SoundToggle({
     <button
       type="button"
       aria-pressed={enabled}
-      aria-label={enabled ? labelOff : labelOn}
+      aria-label={label}
       onClick={onToggle}
       className={[
         'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border transition-colors duration-150',
