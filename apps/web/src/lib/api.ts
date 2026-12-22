@@ -1,5 +1,5 @@
 import { treaty } from '@elysia/eden';
-import type { App } from '@hexamap/api/app';
+import type { App } from '@hexamap/api/type';
 
 // Origine de la page : les requêtes partent vers `<origine>/api/...`, donc toujours
 // sur le même host et le même port que le front. En dev, Vite relaie `/api` vers l'API.

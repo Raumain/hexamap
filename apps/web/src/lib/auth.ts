@@ -1,4 +1,4 @@
-import type { auth } from '@hexamap/api/auth';
+import type { auth } from '@hexamap/api/type';
 import { anonymousClient, inferAdditionalFields } from 'better-auth/client/plugins';
 import { createAuthClient } from 'better-auth/react';
 
