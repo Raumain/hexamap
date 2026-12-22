@@ -3,7 +3,7 @@ import { Elysia, t } from 'elysia';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { loadArchiveWeeks, loadPalmaresArchive } from '../services/palmares-archive';
-import { palmaresCardSchema, playerSchema } from './palmares';
+import { palmaresCardSchema, playerSchema } from './schemas';
 
 /**
  * Les archives du Palmarès, **publiques** : une page indexable ne peut pas

@@ -8,8 +8,7 @@ import { loadTableauCandidates } from '../services/tableau-candidates';
 import { listTableauxForUser } from '../services/tableau-list';
 import { previewTableau } from '../services/tableau-preview';
 import { createTableau, deleteTableau, updateTableau } from '../services/tableaux';
-import { badgeSchema } from './cards';
-import { unlockedSecretSchema } from './secrets';
+import { badgeSchema, unlockedSecretSchema } from './schemas';
 
 const raritySchema = t.Union([
   t.Literal('COMMUNE'),
