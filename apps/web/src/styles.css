@@ -862,11 +862,10 @@
       inset 0 0 0 4px color-mix(in oklab, var(--color-brass) 42%, transparent),
       inset 0 1px 0 rgb(255 255 255 / 0.12),
       inset 0 -1px 0 rgb(0 0 0 / 0.55);
+    /* Le thème (fond, ombres, couleur) bascule en un pas pendant que
+       l'illustration se fond : aucune interpolation de propriétés de peinture
+       coûteuses (background-color, box-shadow, color). */
     color: var(--color-vellum);
-    transition:
-      background-color 600ms var(--ease-cabinet),
-      box-shadow 600ms var(--ease-cabinet),
-      color 600ms var(--ease-cabinet);
   }
 
   /* Le voile bas : l'illustration reste pleine page, le texte reste lisible. */
@@ -877,7 +876,7 @@
     z-index: 1;
     pointer-events: none;
     opacity: 1;
-    transition: opacity 600ms var(--ease-cabinet);
+    transition: opacity 420ms ease-in-out;
     background: linear-gradient(
       to top,
       color-mix(in oklab, var(--color-cabinet-sunk) 96%, transparent) 0%,
@@ -898,8 +897,8 @@
     border-radius: 1px;
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-verdigris) 34%, transparent);
     transition:
-      border-color 600ms var(--ease-cabinet),
-      box-shadow 600ms var(--ease-cabinet);
+      border-color 210ms steps(1, end),
+      box-shadow 210ms steps(1, end);
   }
 
   /* Le voile diurne : un second scrim qui prend le relais du voile de nuit en
@@ -911,7 +910,7 @@
     z-index: 1;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 600ms var(--ease-cabinet);
+    transition: opacity 420ms ease-in-out;
     background: linear-gradient(
       to top,
       color-mix(in oklab, var(--color-jour-brume) 96%, transparent) 0%,
@@ -930,19 +929,18 @@
   }
 
   /* Les deux couches SVG d'une planche Monument : la nuit reste dessous, le
-     jour la recouvre et apparaît en fondu avec un léger resserrement. */
+     jour la recouvre et apparaît en fondu. Fondu d'opacité seul, aucun
+     transform pour éviter la re-rasterisation et le clignotement. La courbe
+     `ease-in-out` est symétrique : à 210 ms le fondu est à 50 %, exactement
+     quand les couleurs de texte basculent à mi-fondu, donc le texte ne reste
+     jamais clair sur fond clair. */
   .monument-art--day {
     opacity: 0;
-    transform: scale(1.025);
-    transform-origin: center;
-    transition:
-      opacity 700ms var(--ease-cabinet),
-      transform 700ms var(--ease-cabinet);
+    transition: opacity 420ms ease-in-out;
   }
 
   [data-treatment="monument"][data-monument-mode="day"] .monument-art--day {
     opacity: 1;
-    transform: scale(1);
   }
 
   /* Le thème de jour : le carton extérieur reste le verdigris de collection ;
@@ -999,17 +997,21 @@
     );
   }
 
+  /* La couleur de texte bascule une fois à mi-fondu (210 ms) au lieu d'être
+     interpolée : l'interpolation clair→sombre traverserait un gris illisible
+     (contraste ~1:1). Le pas supprime aussi les repeints de texte à chaque
+     image. */
   [data-treatment="monument"] .plate-field header > span {
     color: var(--color-brass-pale);
-    transition: color 600ms var(--ease-cabinet);
+    transition: color 210ms steps(1, end);
   }
 
   [data-treatment="monument"] .plate-field h3 {
     color: var(--color-vellum);
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.72);
     transition:
-      color 600ms var(--ease-cabinet),
-      text-shadow 600ms var(--ease-cabinet);
+      color 210ms steps(1, end),
+      text-shadow 210ms steps(1, end);
   }
 
   [data-treatment="monument"][data-owned="false"] .plate-field h3 {
@@ -1018,22 +1020,22 @@
 
   [data-treatment="monument"] .plate-field footer {
     border-top-color: color-mix(in oklab, var(--color-brass) 48%, transparent);
-    transition: border-top-color 600ms var(--ease-cabinet);
+    transition: border-top-color 210ms steps(1, end);
   }
 
   .monument-location {
     color: var(--color-brass-pale);
-    transition: color 600ms var(--ease-cabinet);
+    transition: color 210ms steps(1, end);
   }
 
   .monument-description {
     color: color-mix(in oklab, var(--color-vellum) 82%, var(--color-veil));
-    transition: color 600ms var(--ease-cabinet);
+    transition: color 210ms steps(1, end);
   }
 
   .monument-credit {
     color: color-mix(in oklab, var(--color-brass-pale) 78%, var(--color-veil));
-    transition: color 600ms var(--ease-cabinet);
+    transition: color 210ms steps(1, end);
   }
 
   /* Textes de la planche en mode jour : encre foncée sur champ clair. */
@@ -2206,7 +2208,7 @@
   ::view-transition-new(root) {
     animation: none;
   }
-  /* Bascule Nuit/Jour instantanée : ni fondu, ni resserrement, ni transition. */
+  /* Bascule Nuit/Jour instantanée : ni fondu, ni transition. */
   .monument-art--day,
   [data-treatment="monument"] > .plate-field,
   [data-treatment="monument"] .plate-field header > span,
@@ -2219,10 +2221,6 @@
   .monument-plate::after,
   .monument-veil-day {
     transition: none;
-  }
-  .monument-art--day,
-  [data-treatment="monument"][data-monument-mode="day"] .monument-art--day {
-    transform: none;
   }
   /* La révélation du carnet saute à l'état révélé côté composant ; la feuille
      neutralise aussi tout reste d'animation. */

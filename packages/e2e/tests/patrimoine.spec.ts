@@ -251,21 +251,19 @@ test.describe('Le Patrimoine', () => {
 
       const dayLayer = dialog.locator('.monument-art--day');
       await expect(dayLayer).toHaveCount(1);
-      const dayLayerMotion = await dayLayer.evaluate((element) => {
+      const dayLayerOpacityMotion = await dayLayer.evaluate((element) => {
         const style = getComputedStyle(element);
         return { property: style.transitionProperty, duration: style.transitionDuration };
       });
-      const motionProperties = dayLayerMotion.property.split(',').map((part) => part.trim());
-      const motionDurations = dayLayerMotion.duration.split(',').map((part) => parseFloat(part));
-      expect(motionProperties).toContain('opacity');
-      expect(motionProperties).toContain('transform');
-      for (const property of motionProperties) {
-        const index = motionProperties.indexOf(property);
-        expect(
-          motionDurations[index] ?? motionDurations[0] ?? 0,
-          `Transition « ${property} » de la couche jour`,
-        ).toBeGreaterThan(0);
-      }
+      const opacityMotionProperties = dayLayerOpacityMotion.property
+        .split(',')
+        .map((part) => part.trim());
+      const opacityMotionDurations = dayLayerOpacityMotion.duration
+        .split(',')
+        .map((part) => parseFloat(part));
+      // Contrat « opacité seule » : aucun transform animé, seul l'opacité fond.
+      expect(opacityMotionProperties).toEqual(['opacity']);
+      expect(opacityMotionDurations[0] ?? 0).toBeGreaterThan(0);
 
       await dayButton.click();
       await expect(dialog.locator('article.exhibit')).toHaveAttribute('data-monument-mode', 'day');
