@@ -19,7 +19,7 @@ import { FormError } from '../form-error';
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 
 const SELECT_CLASS =
-  'min-h-11 rounded-sheet border border-veil bg-cabinet-sunk px-3 font-mono text-base text-vellum focus:border-brass focus:outline-none';
+  'min-h-11 rounded-sheet border border-veil bg-cabinet-sunk px-3 font-mono text-base text-vellum focus:border-brass focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass/60';
 
 const HINT_CLASS = 'font-mono text-[11px] text-vellum/60';
 
