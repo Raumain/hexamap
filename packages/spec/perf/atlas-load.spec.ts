@@ -53,6 +53,10 @@ describe('Roadmap v2 §4 — tenue en charge', () => {
         where code_departement = ${seeded.departementPerfCode}
       ) d
     `.execute(db);
+    // Après les nettoyages des specs, les statistiques du planificateur peuvent
+    // décrire des tables vides : PostgreSQL estime alors une ligne et choisit un
+    // produit cartésien lent. On rafraîchit les statistiques après le semis.
+    await sql`analyze user_cards, ref_communes, ref_departements, ref_regions`.execute(db);
   }, 60_000);
 
   // Le délai couvre l'amorçage et la variance de charge machine, pas la latence : le p95 reste juge.
