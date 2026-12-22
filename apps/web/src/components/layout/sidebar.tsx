@@ -196,7 +196,7 @@ export function Sidebar() {
                 {CURRENCY.label}
               </span>
               <span className="flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-brass">
-                <span className="inline-block h-2 w-2 rounded-full bg-brass shadow-[0_0_0_2px_rgba(198,161,91,0.18)]" />
+                <span className="inline-block h-2 w-2 rounded-full bg-brass shadow-brass-ring" />
                 {priceLabel(user.currency ?? 0)}
               </span>
             </div>

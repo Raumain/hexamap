@@ -13,11 +13,13 @@
   --color-cabinet-sunk: #070c0a;
   --color-veil: #24312b;
   --color-veil-strong: #3a4a42;
+  --color-cabinet-glow: color-mix(in oklab, var(--color-cabinet-raised) 70%, var(--color-veil));
 
   /* ── Le vélin ─────────────────────────────────────────────────────────── */
   --color-vellum: #efe7d7;
   --color-vellum-2: #e3d7bd;
   --color-vellum-edge: #cbb995;
+  --color-vellum-hi: color-mix(in oklab, var(--color-vellum) 70%, white);
 
   /* ── L'encre gravée ───────────────────────────────────────────────────── */
   --color-ink: #1a1712;
@@ -97,6 +99,7 @@
   --shadow-lifted: 0 28px 60px -28px rgb(0 0 0 / 0.95), 0 2px 0 rgb(0 0 0 / 0.35);
   --shadow-sunk: inset 0 2px 6px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.35);
   --shadow-brass: 0 1px 0 rgb(255 255 255 / 0.18) inset, 0 6px 14px -8px rgb(0 0 0 / 0.8);
+  --shadow-brass-ring: 0 0 0 2px color-mix(in oklab, var(--color-brass) 18%, transparent);
 
   /* ── Mouvement ────────────────────────────────────────────────────────── */
   --ease-cabinet: cubic-bezier(0.22, 1, 0.36, 1);
@@ -220,7 +223,12 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     background-color: var(--color-cabinet);
-    background-image: radial-gradient(120% 80% at 50% -10%, #17231d 0%, #0c1210 52%, #070c0a 100%);
+    background-image: radial-gradient(
+      120% 80% at 50% -10%,
+      var(--color-cabinet-glow) 0%,
+      var(--color-cabinet) 52%,
+      var(--color-cabinet-sunk) 100%
+    );
     background-attachment: fixed;
   }
 
@@ -312,7 +320,12 @@
     background-color: var(--color-vellum);
     background-image:
       repeating-linear-gradient(92deg, rgb(26 23 18 / 0.022) 0 1px, transparent 1px 4px),
-      radial-gradient(120% 90% at 50% 0%, #f7f0e1 0%, #ece3d0 58%, #e2d6bd 100%);
+      radial-gradient(
+        120% 90% at 50% 0%,
+        var(--color-vellum-hi) 0%,
+        color-mix(in oklab, var(--color-vellum) 75%, var(--color-vellum-2)) 58%,
+        var(--color-vellum-2) 100%
+      );
     box-shadow: var(--shadow-sheet);
   }
 
