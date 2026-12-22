@@ -94,15 +94,21 @@ services:
       FRONTEND_URL: ${PROD_FRONTEND_URL:?PROD_FRONTEND_URL est obligatoire (seule origine autorisée par CORS)}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET est obligatoire (32 caractères minimum)}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
-      # Mandataire de confiance : sans cette variable le processus reçoit une
-      # chaîne vide et `auth.ts` avertit au démarrage, parce qu'aucun
-      # `X-Forwarded-For` n'est cru — le rate limiting d'authentification tombe
-      # alors dans un unique seau partagé par chemin, où un attaquant peut
-      # épuiser la limite de connexion de tous les joueurs. Optionnelle à
-      # dessein : une pile sans bordure est un déploiement légitime. Quand elle
-      # est renseignée, c'est l'adresse ou le CIDR **de la bordure** (séparés par
-      # des virgules), et la bordure doit transmettre `X-Forwarded-For`.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Mandataire de confiance : **obligatoire en production**. Deux garde-fous
+      # distincts : compose (`:?`) refuse la variable absente ou vide, tandis
+      # que le schéma (`apps/api/src/env.ts`) refuse une valeur sans aucune
+      # entrée valide, les formes IPv6 avec crochets ou zone (`[::1]`,
+      # `fe80::1%eth0`) et tout préfixe /0 (`0.0.0.0/0`, `::/0`). Sans elle,
+      # aucune IP cliente n'est résolue derrière un mandataire et tout le trafic
+      # partage un unique seau de rate limiting par chemin : un attaquant peut
+      # épuiser la limite de connexion de tous les joueurs. Derrière
+      # Traefik/Dokploy, renseigner le CIDR de la bordure qui transmet
+      # `X-Forwarded-For` (ex. le réseau `dokploy-network`). Pour une pile sans
+      # bordure, une valeur explicite reste requise : un CIDR qui ne désigne
+      # aucun client (ex. `127.0.0.1/32`). Éviter opérationnellement une IP
+      # publique ou un /8 large (le /0, lui, est techniquement refusé par le
+      # schéma). Une bordure reste recommandée.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:?TRUSTED_PROXIES est obligatoire (adresse ou CIDR du reverse proxy, ex. 172.18.0.0/16)}
       # Courriel (vérification d'adresse et mot de passe oublié) : facultatif à
       # dessein, une pile sans Resend répond 503 sur ces parcours. Renseigner les
       # deux variables pour activer l'envoi réel ; jamais de clé dans le dépôt.
