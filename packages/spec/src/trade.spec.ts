@@ -668,6 +668,38 @@ describe('Troc — cartes d’un ami', () => {
     expect(shown?.nom).toBeString();
   });
 
+  it('ignore un monument déverrouillé au lieu de lever sur rarity/score nuls', async () => {
+    const { alice, bob } = await twoPlayers();
+    await befriend(bob, alice, 'ACCEPTED');
+
+    const monumentRef = await db
+      .selectFrom('ref_monuments')
+      .select('code')
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('user_cards')
+      .values({
+        user_id: bob.userId,
+        category: 'MONUMENT',
+        ref_code: monumentRef.code,
+      })
+      .execute();
+
+    // Seul un monument : la collection troquable est vide, sans 500.
+    const onlyMonument = await friendCards(alice, bob.userId);
+    expect(onlyMonument.status).toBe(200);
+    expect(await onlyMonument.json()).toEqual({ cards: [], total: 0 });
+
+    // Un monument et une carte normale : seule la carte normale est rendue.
+    const free = await createCard(bob.userId, 'COMMUNE', `${prefix}-C34`, { score: 1400 });
+    const withNormal = await friendCards(alice, bob.userId);
+    expect(withNormal.status).toBe(200);
+    const body = (await withNormal.json()) as FriendCardsBody;
+    expect(body.cards.map((card) => card.id)).toEqual([free]);
+    expect(body.total).toBe(1);
+  });
+
   it('sa propre collection se lit au Cadastre, pas par cette route', async () => {
     const { alice } = await twoPlayers();
 
