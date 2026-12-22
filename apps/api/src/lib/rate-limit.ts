@@ -4,9 +4,9 @@
  * Stockage **en mémoire du processus** : une `Map` bornée avec purge périodique
  * des fenêtres expirées. Le plafond est donc **par instance** (il n'est ni
  * partagé ni global derrière plusieurs conteneurs, et repart à zéro au
- * redémarrage). L'architecture actuelle sert l'API depuis un seul conteneur
- * (`docker-compose.prod.yml`), ce choix suffit ; un passage multi-réplicas
- * demanderait un stockage partagé.
+ * redémarrage). L'API doit donc rester en une seule instance en production :
+ * ce prérequis de sécurité est documenté dans `docker-compose.prod.yml` ; un
+ * passage multi-réplicas exige d'abord un stockage partagé (PostgreSQL/Redis).
  *
  * La clé porte un préfixe (`api:v1:<bucket>:<identifiant>`) pour rester lisible
  * et ne jamais entrer en collision avec les clés de Better Auth, qui vit dans sa

@@ -30,4 +30,4 @@ Colonnes et clés : voir `packages/db/src/schema.ts`.
 - Toute évolution de schéma = nouvelle migration Kysely `packages/db/migrations/NNNN_snake_name.ts` (up/down), puis `bun run db:types`.
 - Migrations appliquées par `bun run db:migrate` (production : entrypoint si `RUN_MIGRATIONS=1`) ; base de test préparée par `bun run --cwd packages/db db:prepare` avec `DATABASE_URL=TEST_DATABASE_URL`.
 - Structure de référence protégée par `reference-integrity.ts` ; `shm_size: 1gb` requis pour le prune `--merge` de PostgreSQL (`compose.yml`).
-- Multi-réplicas / blue-green : `RUN_MIGRATIONS=0` (lock Kysely).
+- Multi-réplicas / blue-green : `RUN_MIGRATIONS=0` (lock Kysely) et stockage partagé du limiteur `/api/v1` requis au préalable — voir `docker-compose.prod.yml`.
