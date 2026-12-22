@@ -11,7 +11,7 @@
 #            Un seul conteneur sert l'API et les fichiers statiques du web.
 # ---------------------------------------------------------------------------
 
-FROM oven/bun:1 AS deps
+FROM oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS deps
 WORKDIR /app
 
 COPY package.json bun.lock ./
@@ -63,7 +63,7 @@ RUN mkdir -p /app/prod-node-modules \
 # Base glibc (`oven/bun:1`) et non Alpine : les binaires précompilés de sharp
 # installés au stade `deps` sont liés à glibc (les variantes musl diffèrent).
 # --------------------------------------------------------------------------
-FROM oven/bun:1 AS prod
+FROM oven/bun:1@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS prod
 WORKDIR /app
 
 # `SERVE_WEB` active le service des fichiers statiques ; `WEB_DIST_DIR` pointe
