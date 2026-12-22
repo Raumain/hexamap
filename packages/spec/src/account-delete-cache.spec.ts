@@ -4,7 +4,7 @@ import {
   invalidatePlayerSeoCache,
   resolvePlayerSeoPage,
   resolveSeoBody,
-} from '@hexamap/api/lib/seo-body';
+} from '@hexamap/api/lib/seo-body-loader';
 import { createDb, runMigrations } from '@hexamap/db';
 
 const db = createDb(process.env.DATABASE_URL ?? '');

@@ -3,7 +3,7 @@ import { accountDeletionEnabled } from '../lib/account-switch';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
 import { mailTransportConfigured } from '../lib/mailer';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import {

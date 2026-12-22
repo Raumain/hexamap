@@ -2,7 +2,7 @@ import type { CardCategory, MarketStatus, Rarity } from '@hexamap/db';
 import { db } from '../db';
 import { requireRarity, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { type CardBadge, loadCardBadges } from './card-detail';
 import {
   type CardAssets,

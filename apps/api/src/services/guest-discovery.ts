@@ -5,7 +5,7 @@ import { db } from '../db';
 import { env } from '../env';
 import { isGuestAccount } from '../lib/guest-account';
 import { HttpError } from '../lib/http-error';
-import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import { invalidatePlayerSeoCache } from '../lib/seo-body-loader';
 import { readGuestDiscoveryConfig } from './config';
 import type { Executor } from './draw';
 import {

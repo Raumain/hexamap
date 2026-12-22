@@ -6,7 +6,7 @@ import {
   resolveSeoBody,
   resolveShareCardSeo,
   setShowcaseSeoSource,
-} from '@hexamap/api/lib/seo-body';
+} from '@hexamap/api/lib/seo-body-loader';
 import { loadPlayerProfile } from '@hexamap/api/services/profile';
 import { loadSharedCard } from '@hexamap/api/services/share-card';
 import { createDb, runMigrations } from '@hexamap/db';
