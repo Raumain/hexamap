@@ -118,10 +118,17 @@ export function createBodyScrollLock(body: BodyStyleTarget): BodyScrollLock {
   };
 }
 
-let bodyScrollLock: BodyScrollLock | null = null;
+// Un verrou par corps de document : un body recréé (tests à documents
+// successifs) obtient le sien, tandis qu'un même body partage le même comptage.
+const bodyScrollLocks = new WeakMap<BodyStyleTarget, BodyScrollLock>();
 
-/** Acquiert le verrou de défilement de `document.body`, créé à la première demande. */
+/** Acquiert le verrou de défilement de `document.body`, créé à la première demande pour ce corps. */
 export function acquireBodyScrollLock(): () => void {
-  if (!bodyScrollLock) bodyScrollLock = createBodyScrollLock(document.body);
-  return bodyScrollLock.acquire();
+  const body = document.body;
+  let lock = bodyScrollLocks.get(body);
+  if (!lock) {
+    lock = createBodyScrollLock(body);
+    bodyScrollLocks.set(body, lock);
+  }
+  return lock.acquire();
 }
