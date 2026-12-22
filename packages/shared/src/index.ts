@@ -44,6 +44,7 @@ export * from './seo-body';
 export * from './seo-meta';
 export * from './tableau';
 export * from './tableau-signature';
+export * from './time';
 export * from './trade';
 export * from './ui';
 export * from './welcome';

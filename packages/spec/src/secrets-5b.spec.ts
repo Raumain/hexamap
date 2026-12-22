@@ -10,7 +10,7 @@ import {
   recordSessionActivity,
 } from '@hexamap/api/services/secrets';
 import { createDb, runMigrations } from '@hexamap/db';
-import { addWeeks, currentWeekLabel } from '@hexamap/shared';
+import { addWeeks, currentWeekLabel, DAY_MS } from '@hexamap/shared';
 
 const db = createDb(process.env.DATABASE_URL ?? '');
 
@@ -265,7 +265,7 @@ describe('Easter eggs — lot 5b', () => {
     it('un retour après 31 jours débloque une fois et met last_seen_at à jour', async () => {
       const account = await signUp();
       const now = new Date();
-      const previous = new Date(now.getTime() - 31 * 24 * 60 * 60 * 1000);
+      const previous = new Date(now.getTime() - 31 * DAY_MS);
       await db
         .updateTable('user')
         .set({ last_seen_at: previous })
@@ -295,7 +295,7 @@ describe('Easter eggs — lot 5b', () => {
     it('29 jours ne débloquent rien', async () => {
       const account = await signUp();
       const now = new Date();
-      const previous = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
+      const previous = new Date(now.getTime() - 29 * DAY_MS);
       await db
         .updateTable('user')
         .set({ last_seen_at: previous })

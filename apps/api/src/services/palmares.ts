@@ -1,6 +1,7 @@
 import type { Rarity } from '@hexamap/db';
 import {
   type Category,
+  DAY_MS,
   type IsoWeek,
   isoWeekLabel,
   isoWeekOf,
@@ -188,7 +189,7 @@ function dayRangeOfLabel(label: string): { start: Date; end: Date } {
   ) {
     throw new RangeError(`le jour « ${label} » n’existe pas`);
   }
-  return { start, end: new Date(start.getTime() + 86_400_000) };
+  return { start, end: new Date(start.getTime() + DAY_MS) };
 }
 
 /** La planche d'une carte, résolue en lot par l'appelant. */

@@ -6,6 +6,7 @@
  * navigateur doivent lire de la même façon : les cinq statuts, les transitions
  * autorisées et la durée de vie d'une offre.
  */
+import { DAY_MS } from './time';
 
 export const TRADE_STATUSES = ['PENDING', 'ACCEPTED', 'DECLINED', 'CANCELLED', 'EXPIRED'] as const;
 
@@ -19,7 +20,7 @@ export const TRADE_OPEN_STATUS = 'PENDING' as const satisfies TradeStatus;
  * n'a pas le temps d'être lu ; trop long, il immobilise une carte un mois.
  */
 export const TRADE_OFFER_TTL_DAYS = 7;
-export const TRADE_OFFER_TTL_MS = TRADE_OFFER_TTL_DAYS * 24 * 60 * 60 * 1000;
+export const TRADE_OFFER_TTL_MS = TRADE_OFFER_TTL_DAYS * DAY_MS;
 
 export class TradeStatusError extends Error {
   constructor(readonly value: unknown) {

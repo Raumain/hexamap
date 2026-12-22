@@ -24,6 +24,7 @@ import {
   addWeeks,
   type Category,
   currentWeekLabel,
+  DAY_MS,
   departementPopulationBonus,
   editionScore,
   evaluateTableau,
@@ -93,8 +94,6 @@ const DEFAULT_START_CHARGES = 6;
 const DEFAULT_WEEKLY_ECUS = [60, 30, 10] as const;
 const DEFAULT_WEEKLY_CHARGES = [3, 1, 0] as const;
 const DEFAULT_DAILY_ECUS = 10;
-
-const MS_PER_DAY = 86_400_000;
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -422,7 +421,7 @@ async function selectTieCommune(db: Db): Promise<TieCommune> {
  */
 function attachBadgeLabels(now: Date): { days: string[]; weeks: string[] } {
   const days = ATTACH_DAY_BADGES.map(({ offsetDays }) =>
-    utcDay(new Date(now.getTime() + offsetDays * MS_PER_DAY)),
+    utcDay(new Date(now.getTime() + offsetDays * DAY_MS)),
   );
   const current = currentWeekLabel(now);
   const weeks = [
@@ -677,7 +676,7 @@ function weekRangeOfLabel(label: string): { start: Date; end: Date } {
 /** Un instant au milieu de la semaine, pour que le tableau tombe dans la bonne. */
 function midWeekInstant(label: string): Date {
   const range = weekRangeOfLabel(label);
-  return new Date(range.start.getTime() + 3 * MS_PER_DAY + 12 * 3_600_000);
+  return new Date(range.start.getTime() + 3 * DAY_MS + 12 * 3_600_000);
 }
 
 interface TicketCellCard {

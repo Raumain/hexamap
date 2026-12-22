@@ -2,6 +2,7 @@ import {
   ACHIEVEMENTS,
   type AchievementFamily,
   type AchievementMetrics,
+  DAY_MS,
   newlyEarned,
 } from '@hexamap/shared';
 import { sql } from 'kysely';
@@ -64,7 +65,7 @@ function dayIndex(day: string): number {
   const year = Number(day.slice(0, 4));
   const month = Number(day.slice(5, 7));
   const date = Number(day.slice(8, 10));
-  return Math.round(Date.UTC(year, month - 1, date) / 86_400_000);
+  return Math.round(Date.UTC(year, month - 1, date) / DAY_MS);
 }
 
 /** Plus longue série de jours consécutifs portant au moins un ticket, les

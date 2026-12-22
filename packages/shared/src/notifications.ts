@@ -6,6 +6,8 @@
  * `TRADE_OFFER`, `TRADE_ACCEPTED`, `TRADE_DECLINED` et `TRADE_EXPIRED` sont déclarés
  * ici et rendus par la salle, mais émis par la phase 40.
  */
+import { DAY_MS } from './time';
+
 export const NOTIFICATION_KINDS = [
   'FRIEND_REQUEST',
   'FRIEND_ACCEPTED',
@@ -79,4 +81,4 @@ export function notificationDedupeKey(kind: NotificationKind, ref: string): stri
 
 /** Rétention : au-delà, la notification est balayée à la lecture de la salle. */
 export const NOTIFICATION_RETENTION_DAYS = 90;
-export const NOTIFICATION_RETENTION_MS = NOTIFICATION_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+export const NOTIFICATION_RETENTION_MS = NOTIFICATION_RETENTION_DAYS * DAY_MS;

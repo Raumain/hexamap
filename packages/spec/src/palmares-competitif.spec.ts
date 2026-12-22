@@ -15,6 +15,7 @@ import {
   addWeeks,
   type Category,
   currentWeekLabel,
+  DAY_MS,
   isoWeekRange,
   tableauSignature,
 } from '@hexamap/shared';
@@ -1065,7 +1066,7 @@ describe('Palmarès §6 — le règlement est idempotent', () => {
     const now = new Date('2027-06-01T00:00:00.000Z');
     await db
       .updateTable('tableau_compositions')
-      .set({ last_submitted_at: new Date(now.getTime() - 400 * 86_400_000) })
+      .set({ last_submitted_at: new Date(now.getTime() - 400 * DAY_MS) })
       .where('user_id', '=', userId)
       .execute();
 

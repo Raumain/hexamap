@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { DAY_MS } from '@hexamap/shared';
 import { sql } from 'kysely';
 import { env } from '../env';
 import { isGuestAccount } from '../lib/guest-account';
@@ -10,8 +11,8 @@ import { expireStaleTicket, type GenerateTicketOptions, generateTicket } from '.
 
 /** Cookie HttpOnly portant la réclamation d'un invité (signé HMAC, 72 h). */
 export const GUEST_CLAIM_COOKIE = 'hexamap_guest_claim';
-export const GUEST_CLAIM_COOKIE_TTL_MS = 72 * 60 * 60 * 1000;
-export const GUEST_INACTIVE_TTL_MS = 72 * 60 * 60 * 1000;
+export const GUEST_CLAIM_COOKIE_TTL_MS = 3 * DAY_MS;
+export const GUEST_INACTIVE_TTL_MS = 3 * DAY_MS;
 
 const COOKIE_DOMAIN_SEPARATION = 'hexamap:guest-claim:v1:';
 

@@ -3,6 +3,7 @@ import { app } from '@hexamap/api/app';
 import { setChallengeClock } from '@hexamap/api/lib/challenge-clock';
 import { createDb, runMigrations } from '@hexamap/db';
 import {
+  DAY_MS,
   EDITION_SCORE,
   eligibleCounts,
   isMeltRarity,
@@ -254,7 +255,7 @@ async function engageCard(kind: EngagementKind, player: Player, cardId: string):
           receiver_id: receiver.userId,
           offered_card_id: cardId,
           requested_card_id: requested,
-          expires_at: new Date(Date.now() + 86_400_000),
+          expires_at: new Date(Date.now() + DAY_MS),
         })
         .execute();
       break;
@@ -268,7 +269,7 @@ async function engageCard(kind: EngagementKind, player: Player, cardId: string):
           start_price: 10,
           min_increment: 5,
           status: 'OPEN',
-          ends_at: new Date(Date.now() + 86_400_000),
+          ends_at: new Date(Date.now() + DAY_MS),
         })
         .execute();
       break;
