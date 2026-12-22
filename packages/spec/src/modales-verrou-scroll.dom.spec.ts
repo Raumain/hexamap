@@ -1,7 +1,8 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
+import { installDomAppMocks } from './helpers/dom-app-mocks';
 
 // Issue #223 — les modales des nouveautés et du carnet de bienvenue verrouillent
 // le défilement du corps au montage et le rendent au démontage, via le verrou
@@ -13,19 +14,10 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
   value: true,
 });
 
-const webNodeModules = new URL('../../../apps/web/node_modules/', import.meta.url).href;
-
-interface QueryClientLike {
-  clear(): void;
-}
-
 interface Harness {
   act: (callback: () => void | Promise<void>) => Promise<void>;
   createElement: typeof import('react').createElement;
-  Fragment: typeof import('react').Fragment;
   createRoot: typeof import('react-dom/client').createRoot;
-  QueryClient: new (options: Record<string, unknown>) => QueryClientLike;
-  QueryClientProvider: (props: { client: QueryClientLike; children?: ReactNode }) => ReactNode;
   ReleaseNotesDialog: typeof import('../../../apps/web/src/components/release-notes/release-notes-dialog').ReleaseNotesDialog;
   WelcomeGiftDialog: typeof import('../../../apps/web/src/components/welcome-gift-dialog').WelcomeGiftDialog;
   currentRelease: typeof import('../../../apps/web/src/content/releases').currentRelease;
@@ -34,7 +26,6 @@ interface Harness {
 let harness: Harness;
 const roots: Root[] = [];
 const containers: HTMLElement[] = [];
-const clients: QueryClientLike[] = [];
 let originalMatchMedia: typeof window.matchMedia | null = null;
 
 function fakeMatchMedia(query: string): MediaQueryList {
@@ -51,15 +42,18 @@ function fakeMatchMedia(query: string): MediaQueryList {
 }
 
 beforeAll(async () => {
+  await installDomAppMocks({
+    mutation: {
+      isPending: false,
+      isSuccess: false,
+      isError: false,
+      error: null,
+      data: undefined,
+      mutate: () => undefined,
+    },
+  });
   const react = await import('react');
   const reactDomClient = await import('react-dom/client');
-  const query = (await import(`${webNodeModules}@tanstack/react-query`)) as {
-    QueryClient: Harness['QueryClient'];
-    QueryClientProvider: Harness['QueryClientProvider'];
-  };
-  // Les composants importent `@tanstack/react-query` par son nom depuis
-  // `apps/web` : on leur sert la même instance que le fournisseur de contexte.
-  mock.module('@tanstack/react-query', () => query);
   const releaseNotes = await import(
     '../../../apps/web/src/components/release-notes/release-notes-dialog'
   );
@@ -75,10 +69,7 @@ beforeAll(async () => {
       await react.act(callback);
     },
     createElement: react.createElement,
-    Fragment: react.Fragment,
     createRoot: reactDomClient.createRoot,
-    QueryClient: query.QueryClient,
-    QueryClientProvider: query.QueryClientProvider,
     ReleaseNotesDialog: releaseNotes.ReleaseNotesDialog,
     WelcomeGiftDialog: welcomeGift.WelcomeGiftDialog,
     currentRelease: releases.currentRelease,
@@ -90,7 +81,6 @@ afterEach(async () => {
     await harness.act(() => root.unmount());
   }
   for (const container of containers.splice(0)) container.remove();
-  for (const client of clients.splice(0)) client.clear();
   document.body.style.overflow = '';
 });
 
@@ -111,18 +101,10 @@ async function render(element: ReactNode): Promise<Root> {
   return root;
 }
 
-function createClient(): QueryClientLike {
-  const client = new harness.QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  clients.push(client);
-  return client;
-}
-
-function releaseNotesElement(onClose: () => void = () => undefined): ReactNode {
+function releaseNotesElement(): ReactNode {
   return harness.createElement(harness.ReleaseNotesDialog, {
     release: harness.currentRelease(),
-    onClose,
+    onClose: () => undefined,
   });
 }
 
@@ -146,10 +128,7 @@ describe('Issue #223 — verrou de défilement des modales', () => {
   });
 
   it('verrouille le corps pour le carnet de bienvenue et le rend au démontage', async () => {
-    const client = createClient();
-    const root = await render(
-      harness.createElement(harness.QueryClientProvider, { client }, welcomeGiftElement()),
-    );
+    const root = await render(welcomeGiftElement());
     expect(document.body.style.overflow).toBe('hidden');
 
     await harness.act(() => root.unmount());
@@ -157,11 +136,8 @@ describe('Issue #223 — verrou de défilement des modales', () => {
   });
 
   it('compte le verrou lorsque deux modales sont montées ensemble', async () => {
-    const client = createClient();
     const releaseRoot = await render(releaseNotesElement());
-    const welcomeRoot = await render(
-      harness.createElement(harness.QueryClientProvider, { client }, welcomeGiftElement()),
-    );
+    const welcomeRoot = await render(welcomeGiftElement());
     expect(document.body.style.overflow).toBe('hidden');
 
     await harness.act(() => releaseRoot.unmount());
