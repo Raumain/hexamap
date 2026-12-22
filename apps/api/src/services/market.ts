@@ -14,7 +14,7 @@ import {
 import { emitNotification } from './notifications';
 import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, evaluateMecene, secretTitle } from './secrets';
-import { detachCardsFromTableaux, loadUsedInTableaux } from './tableaux';
+import { detachCardsFromTableaux, loadUsedInTableaux } from './tableau-score';
 import { expireOffersForUser, findOpenOfferForCard } from './trade';
 import { notifyWishlistMatchesForListing } from './wishlist';
 

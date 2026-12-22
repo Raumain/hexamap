@@ -7,8 +7,8 @@ import {
 } from '@hexamap/shared';
 import type { CardBadge } from '../services/card-detail';
 import { cardNomKey } from '../services/draw';
-import { buildTableauGeography, type CardRow, type SelectedCards } from '../services/tableaux';
-import { slotCardCategory } from './tableau-validation';
+import { buildTableauGeography } from '../services/tableau-geography';
+import { type CardRow, type SelectedCards, slotCardCategory } from './tableau-validation';
 
 /** Projette une carte résolue en carte de slot (nom via la map des noms). */
 export function toSlotCard(noms: Map<string, string>, slot: TableauSlot, card: CardRow) {
