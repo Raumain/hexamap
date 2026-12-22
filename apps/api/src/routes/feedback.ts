@@ -1,7 +1,9 @@
 import { FEEDBACK_MESSAGE_MAX, FEEDBACK_MESSAGE_MIN } from '@hexamap/shared';
 import { Elysia, t } from 'elysia';
+import { env } from '../env';
 import { errorSchema } from '../lib/error-schema';
 import { sendHttpError } from '../lib/http-error';
+import { securityHeaders } from '../lib/security-headers';
 import { unauthorized } from '../lib/unauthorized';
 import { authPlugin } from '../middleware/auth';
 import { type FeedbackScreenshot, loadFeedbackImage, submitFeedback } from '../services/feedback';
@@ -80,30 +82,42 @@ export function feedbackRoutes({ fetchImpl }: { fetchImpl: typeof fetch }) {
   );
 }
 
+export interface FeedbackImageRoutesOptions {
+  production?: boolean;
+}
+
 /**
  * Image publique d'une capture : identifiant aléatoire non devinable, servie
- * avec son MIME stocké et un cache immuable d'un an.
+ * avec son MIME stocké et un cache immuable d'un an. La `Response` brute
+ * échappe au hook global `onAfterHandle` : les en-têtes de sécurité et le
+ * `X-Robots-Tag` sont posés explicitement.
  */
-export const feedbackImageRoutes = new Elysia({ name: 'routes.feedback-images' }).get(
-  '/feedback/images/:id',
-  async ({ params, set }) => {
-    const image = await loadFeedbackImage(params.id);
+export function feedbackImageRoutes(options: FeedbackImageRoutesOptions = {}) {
+  const production = options.production ?? env.NODE_ENV === 'production';
 
-    if (!image) {
-      set.status = 404;
-      return imageNotFound;
-    }
+  return new Elysia({ name: 'routes.feedback-images' }).get(
+    '/feedback/images/:id',
+    async ({ params, request, set }) => {
+      const image = await loadFeedbackImage(params.id);
 
-    return new Response(image.data, {
-      status: 200,
-      headers: {
-        'Content-Type': image.mimeType,
-        'Cache-Control': IMAGE_CACHE_CONTROL,
-        'Content-Length': String(image.data.byteLength),
-      },
-    });
-  },
-  {
-    params: t.Object({ id: t.String({ minLength: 1, maxLength: 128 }) }),
-  },
-);
+      if (!image) {
+        set.status = 404;
+        return imageNotFound;
+      }
+
+      return new Response(image.data, {
+        status: 200,
+        headers: {
+          ...securityHeaders(request, { production }),
+          'X-Robots-Tag': 'noindex',
+          'Content-Type': image.mimeType,
+          'Cache-Control': IMAGE_CACHE_CONTROL,
+          'Content-Length': String(image.data.byteLength),
+        },
+      });
+    },
+    {
+      params: t.Object({ id: t.String({ minLength: 1, maxLength: 128 }) }),
+    },
+  );
+}
