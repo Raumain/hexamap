@@ -14,6 +14,24 @@ export type MonumentMode = 'night' | 'day';
 
 const MONUMENT_MODE_STORAGE_KEY = 'hexamap.monument-mode';
 const MONUMENT_MODE_CHANGE_EVENT = 'hexamap:monument-mode';
+/** Durée de la transition CSS (420 ms) plus une marge de sécurité. */
+const MONUMENT_SWITCHING_MS = 480;
+let monumentSwitchingTimer: number | null = null;
+
+/**
+ * Marque la bascule jour/nuit sur `<html>` pendant ~480 ms : la feuille de
+ * style y suspend le mélange plein écran du grain. Une bascule qui enchaîne
+ * annule le minuteur précédent pour ne pas lever le marqueur trop tôt.
+ */
+function markMonumentSwitching(): void {
+  const root = document.documentElement;
+  root.dataset.monumentSwitching = 'true';
+  if (monumentSwitchingTimer !== null) window.clearTimeout(monumentSwitchingTimer);
+  monumentSwitchingTimer = window.setTimeout(() => {
+    delete root.dataset.monumentSwitching;
+    monumentSwitchingTimer = null;
+  }, MONUMENT_SWITCHING_MS);
+}
 
 type ModeMap = Record<string, 'day'>;
 
@@ -57,6 +75,7 @@ function writeMonumentMode(code: string, mode: MonumentMode): void {
     // Stockage indisponible : la préférence ne survit pas à la visite.
   }
   window.dispatchEvent(new Event(MONUMENT_MODE_CHANGE_EVENT));
+  markMonumentSwitching();
 }
 
 function subscribeMonumentMode(onStoreChange: () => void): () => void {

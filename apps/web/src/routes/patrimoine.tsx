@@ -12,6 +12,7 @@ import { MonumentModeToggle } from '../components/ui/monument-mode-toggle';
 import { RoomHeader } from '../components/ui/room-rules';
 import { SessionUnavailable } from '../components/ui/session-unavailable';
 import { PATRIMOINE } from '../content/patrimoine';
+import { acquireBodyScrollLock } from '../lib/dialog-behavior';
 import {
   type MonumentView,
   type PatrimoineState,
@@ -250,6 +251,9 @@ function MonumentDialog({ monument, onClose }: { monument: MonumentView; onClose
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
+
+  // Verrouille le défilement de la liste derrière la modale.
+  useEffect(() => acquireBodyScrollLock(), []);
 
   const locationParts = [
     monument.departementNom ?? monument.codeDepartement,
