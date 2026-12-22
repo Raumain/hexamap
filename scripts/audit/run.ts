@@ -629,6 +629,66 @@ function failTask(
   return false;
 }
 
+/**
+ * Crée une PR avec gh, avec repli REST si le jeton OAuth est refusé par la mutation
+ * GraphQL `createPullRequest` (certains jetons renvoient « Resource not accessible
+ * by personal access token » alors que l'API REST `POST /pulls` fonctionne).
+ */
+function ghCreatePr(
+  ctx: Ctx,
+  opts: { base: string; head: string; title: string; bodyFile: string },
+): CommandResult {
+  const create = capture([
+    'gh',
+    'pr',
+    'create',
+    '--repo',
+    ctx.repo,
+    '--draft',
+    '--base',
+    opts.base,
+    '--head',
+    opts.head,
+    '--title',
+    opts.title,
+    '--body-file',
+    opts.bodyFile,
+  ]);
+  if (create.code === 0) return create;
+  const message = `${create.stderr}\n${create.stdout}`;
+  if (!message.includes('createPullRequest')) return create;
+  const payloadPath = `${opts.bodyFile}.json`;
+  writeFileSync(
+    payloadPath,
+    JSON.stringify({
+      title: opts.title,
+      head: opts.head,
+      base: opts.base,
+      body: readFileSync(opts.bodyFile, 'utf8'),
+      draft: true,
+    }),
+    'utf8',
+  );
+  const fallback = capture([
+    'gh',
+    'api',
+    '-X',
+    'POST',
+    `repos/${ctx.repo}/pulls`,
+    '--input',
+    payloadPath,
+  ]);
+  if (fallback.code !== 0) return create;
+  const parsed = readJsonFileFromString(fallback.stdout);
+  if (typeof parsed === 'object' && parsed !== null) {
+    const url = (parsed as Record<string, unknown>).html_url;
+    if (typeof url === 'string') {
+      return { code: 0, stdout: `${url}\n`, stderr: '' };
+    }
+  }
+  return create;
+}
+
 async function finalizeTaskPr(
   ctx: Ctx,
   task: AuditTask,
@@ -666,22 +726,12 @@ async function finalizeTaskPr(
     mkdirSync(config.logDir, { recursive: true });
     writeFileSync(bodyPath, buildPrBody(ctx, task, report), 'utf8');
     const title = `[Audit #${task.issue}] ${task.title}`;
-    const create = capture([
-      'gh',
-      'pr',
-      'create',
-      '--repo',
-      ctx.repo,
-      '--draft',
-      '--base',
-      task.base,
-      '--head',
-      task.branch,
-      '--title',
+    const create = ghCreatePr(ctx, {
+      base: task.base,
+      head: task.branch,
       title,
-      '--body-file',
-      bodyPath,
-    ]);
+      bodyFile: bodyPath,
+    });
     if (create.code !== 0) {
       return failTask(
         ctx,
@@ -1249,22 +1299,12 @@ async function ensureFinalPr(ctx: Ctx): Promise<void> {
       const bodyPath = join(config.logDir, 'pr-body-final.md');
       mkdirSync(config.logDir, { recursive: true });
       writeFileSync(bodyPath, buildFinalPrBody(ctx, finalBranch), 'utf8');
-      const create = capture([
-        'gh',
-        'pr',
-        'create',
-        '--repo',
-        ctx.repo,
-        '--draft',
-        '--base',
-        config.base,
-        '--head',
-        finalBranch,
-        '--title',
-        'Audit 2026-12-22 — intégration finale',
-        '--body-file',
-        bodyPath,
-      ]);
+      const create = ghCreatePr(ctx, {
+        base: config.base,
+        head: finalBranch,
+        title: 'Audit 2026-12-22 — intégration finale',
+        bodyFile: bodyPath,
+      });
       if (create.code !== 0) {
         throw new Error(
           `création de la PR finale impossible : ${oneLine(create.stderr || create.stdout)}`,
