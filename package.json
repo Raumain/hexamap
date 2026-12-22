@@ -29,5 +29,8 @@
     "knip": "^6.55.0",
     "madge": "^8.0.0",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "glob": "15.0.9"
   }
 }
