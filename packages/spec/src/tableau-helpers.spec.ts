@@ -8,6 +8,7 @@ import {
   type WeekBadgeRow,
   writtenCards,
 } from '../../../apps/api/src/lib/tableau-projection';
+import type { CardRow, SelectedCards } from '../../../apps/api/src/lib/tableau-validation';
 import {
   assertDistinctCards,
   filledSlots,
@@ -20,7 +21,6 @@ import {
   selectionOf,
   singleCode,
 } from '../../../apps/api/src/lib/tableau-validation';
-import type { CardRow, SelectedCards } from '../../../apps/api/src/services/tableaux';
 
 function card(overrides: Partial<CardRow> = {}): CardRow {
   return {

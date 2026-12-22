@@ -17,17 +17,13 @@ import { db } from '../db';
 import { requireGameCardFields, requireScore } from '../lib/card-fields';
 import { HttpError } from '../lib/http-error';
 import { invalidatePlayerSeoCache } from '../lib/seo-body';
+import type { CardRow, SelectedCards } from '../lib/tableau-validation';
 import { cardNomKey, resolveCardAssets, resolveCardNoms } from './draw';
 import { settleWeek } from './palmares-settlement';
 import { recordCardRarityQuest, recordQuestEvent } from './quests';
 import { evaluateCadastre } from './secrets';
-import {
-  type CardRow,
-  registerComposition,
-  resolveGeography,
-  type SelectedCards,
-  signatureOfSelected,
-} from './tableaux';
+import { registerComposition, signatureOfSelected } from './tableau-composition';
+import { resolveGeography } from './tableau-geography';
 
 /**
  * L'Atelier — les grappes de doublons et la fusion.

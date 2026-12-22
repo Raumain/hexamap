@@ -16,7 +16,7 @@ import { pairCondition } from './friends';
 import { emitNotification, emitNotifications, type NotificationInput } from './notifications';
 import { recordCardRarityQuest } from './quests';
 import { evaluateCadastre, secretTitle } from './secrets';
-import { detachCardsFromTableaux, loadUsedInTableaux } from './tableaux';
+import { detachCardsFromTableaux, loadUsedInTableaux } from './tableau-score';
 
 /** Carte telle qu'une offre la rend : assez pour dessiner une planche, rien de plus. */
 export interface TradeCardView {
