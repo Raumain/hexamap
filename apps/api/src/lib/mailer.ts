@@ -1,6 +1,7 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { readMailEnv } from '../env';
+import { renderPasswordResetMail, renderVerificationMail } from './mail-templates';
 
 /**
  * Transport de courriel du dépôt.
@@ -26,15 +27,30 @@ export interface CapturedMail {
   capturedAt: string;
 }
 
-const VERIFICATION_SUBJECT = 'Vérifiez votre adresse électronique';
-const PASSWORD_RESET_SUBJECT = 'Réinitialisez votre mot de passe';
-
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const RESEND_TIMEOUT_MS = 10_000;
+const SEAL_FILE = 'hexamap-seal.png';
+const SEAL_CONTENT_ID = 'hexamap-seal';
 
 interface ResendConfig {
   apiKey: string;
   from: string;
+}
+
+interface ResendAttachment {
+  filename: string;
+  content: string;
+  content_type: string;
+  content_id: string;
+}
+
+interface ResendPayload {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: ResendAttachment[];
 }
 
 interface MailContent {
@@ -89,42 +105,65 @@ const MAX_CAPTURED = 50;
 
 const captured: CapturedMail[] = [];
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('\u0027', '&#39;');
-}
-
-function buildMailHtml({
-  title,
-  introduction,
-  linkLabel,
-  url,
-}: {
-  title: string;
-  introduction: string;
-  linkLabel: string;
-  url: string;
-}): string {
-  const safeUrl = escapeHtml(url);
+/** Candidats couvrant les sources (dev) et le bundle (prod, `/app/assets`). */
+function sealCandidates(): string[] {
   return [
-    '<!doctype html>',
-    '<html lang="fr">',
-    '<head><meta charset="utf-8"></head>',
-    '<body>',
-    `<p>${escapeHtml(title)}</p>`,
-    `<p>${escapeHtml(introduction)}</p>`,
-    `<p><a href="${safeUrl}">${escapeHtml(linkLabel)}</a></p>`,
-    '<p>Ce lien expire dans 1 heure. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.</p>',
-    '</body>',
-    '</html>',
-  ].join('\n');
+    resolve(import.meta.dir, '../../assets/mail', SEAL_FILE),
+    resolve(import.meta.dir, '../assets/mail', SEAL_FILE),
+    resolve(process.cwd(), 'apps/api/assets/mail', SEAL_FILE),
+    resolve(process.cwd(), 'assets/mail', SEAL_FILE),
+  ];
 }
 
-async function deliver(mail: MailContent, logLabel: string): Promise<void> {
+let cachedSeal: string | null | undefined;
+
+/**
+ * Charge le sceau PNG en base64 une seule fois par processus. Un fichier absent
+ * ou illisible dégrade l'en-tête en monogramme textuel sans faire échouer
+ * l'envoi.
+ */
+async function loadSealBase64(): Promise<string | null> {
+  if (cachedSeal !== undefined) return cachedSeal;
+  for (const candidate of sealCandidates()) {
+    try {
+      cachedSeal = (await readFile(candidate)).toString('base64');
+      return cachedSeal;
+    } catch {
+      // Candidat absent : on tente le suivant.
+    }
+  }
+  cachedSeal = null;
+  return cachedSeal;
+}
+
+function sealAttachment(sealBase64: string): ResendAttachment {
+  return {
+    filename: SEAL_FILE,
+    content: sealBase64,
+    content_type: 'image/png',
+    content_id: SEAL_CONTENT_ID,
+  };
+}
+
+function resendPayload(mail: MailContent, from: string, sealBase64: string | null): ResendPayload {
+  const payload: ResendPayload = {
+    from,
+    to: mail.to,
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+  };
+  if (sealBase64 !== null) {
+    payload.attachments = [sealAttachment(sealBase64)];
+  }
+  return payload;
+}
+
+async function deliver(
+  mail: MailContent,
+  logLabel: string,
+  sealBase64: string | null,
+): Promise<void> {
   const { outboxDir: dir, resend: configuredResend } = mailSettings();
   const resend = dir === null ? configuredResend : null;
 
@@ -147,19 +186,14 @@ async function deliver(mail: MailContent, logLabel: string): Promise<void> {
     );
     console.log(`[courriel] ${logLabel} — message écrit dans l’outbox.`);
   } else if (resend !== null) {
+    const payload = resendPayload(mail, resend.from, sealBase64);
     const response = await fetch(RESEND_ENDPOINT, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${resend.apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        from: resend.from,
-        to: mail.to,
-        subject: mail.subject,
-        text: mail.text,
-        html: mail.html,
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -181,23 +215,15 @@ export async function sendVerificationMail({
   to: string;
   url: string;
 }): Promise<void> {
-  const text = [
-    'Bonjour,',
-    '',
-    'Pour vérifier votre adresse électronique, ouvrez ce lien :',
-    url,
-    '',
-    'Ce lien expire dans 1 heure.',
-    '',
-    'Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
-  ].join('\n');
-  const html = buildMailHtml({
-    title: 'Vérifiez votre adresse électronique',
-    introduction: 'Pour vérifier votre adresse électronique, ouvrez le lien ci-dessous.',
-    linkLabel: 'Vérifier mon adresse',
-    url,
-  });
-  await deliver({ to, url, subject: VERIFICATION_SUBJECT, text, html }, 'vérification');
+  // L'outbox n'embarque pas le HTML : inutile de lire le sceau pour elle.
+  const { outboxDir, resend } = mailSettings();
+  const sealBase64 = outboxDir === null && resend !== null ? await loadSealBase64() : null;
+  const rendered = renderVerificationMail({ url, sealBase64 });
+  await deliver(
+    { to, url, subject: rendered.subject, text: rendered.text, html: rendered.html },
+    'vérification',
+    sealBase64,
+  );
 }
 
 export async function sendPasswordResetMail({
@@ -207,23 +233,14 @@ export async function sendPasswordResetMail({
   to: string;
   url: string;
 }): Promise<void> {
-  const text = [
-    'Bonjour,',
-    '',
-    'Pour réinitialiser votre mot de passe, ouvrez ce lien :',
-    url,
-    '',
-    'Ce lien expire dans 1 heure.',
-    '',
-    'Si vous n’êtes pas à l’origine de cette demande, ignorez ce message.',
-  ].join('\n');
-  const html = buildMailHtml({
-    title: 'Réinitialisez votre mot de passe',
-    introduction: 'Pour réinitialiser votre mot de passe, ouvrez le lien ci-dessous.',
-    linkLabel: 'Réinitialiser mon mot de passe',
-    url,
-  });
-  await deliver({ to, url, subject: PASSWORD_RESET_SUBJECT, text, html }, 'réinitialisation');
+  const { outboxDir, resend } = mailSettings();
+  const sealBase64 = outboxDir === null && resend !== null ? await loadSealBase64() : null;
+  const rendered = renderPasswordResetMail({ url, sealBase64 });
+  await deliver(
+    { to, url, subject: rendered.subject, text: rendered.text, html: rendered.html },
+    'réinitialisation',
+    sealBase64,
+  );
 }
 
 /** Vide la boîte et rend les messages accumulés depuis le dernier appel. */

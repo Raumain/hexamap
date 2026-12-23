@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { PSEUDO_MAX_LENGTH, pseudoErrorMessage } from '@hexamap/shared';
 import type { ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
+import { REGISTER } from '../../../apps/web/src/content/register';
 import { installDomAppMocks } from './helpers/dom-app-mocks';
 import { domAuthMock } from './helpers/dom-auth-mock';
 
@@ -119,6 +120,14 @@ async function submitForm(container: HTMLElement): Promise<void> {
 }
 
 describe('Inscription — validation du pseudo', () => {
+  it('rappelle que l’adresse e-mail sert à réinitialiser le mot de passe', async () => {
+    const container = await renderPage(harness.RegisterPage);
+    const notice = container.querySelector('[role="note"]');
+    expect(notice?.textContent).toContain(REGISTER.emailNoticeTitle);
+    expect(notice?.textContent).toContain(REGISTER.emailNotice);
+    expect(notice?.textContent).toContain('réinitialiser votre mot de passe');
+  });
+
   it('signale un pseudo avec espace dès la saisie, sans appel réseau', async () => {
     const container = await renderPage(harness.RegisterPage);
     const pseudo = inputByAutoComplete(container, 'username');

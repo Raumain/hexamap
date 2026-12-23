@@ -423,15 +423,21 @@ describe('Comptes §2.9 — le courriel', () => {
       expect(mails.length).toBeGreaterThan(0);
       const last = mails[mails.length - 1];
       expect(last).toBeDefined();
-      const token = new URL(last?.url ?? '').searchParams.get('token');
+      const mailUrl = new URL(last?.url ?? '');
+      const token = mailUrl.searchParams.get('token');
       expect(token).toBeTruthy();
+      // Le lien porte l'origine du web, pas l'API : la page d'arrivée existe.
+      const callbackURL = mailUrl.searchParams.get('callbackURL');
+      expect(callbackURL).toBe(`${origin}/compte?emailChange=ok`);
 
       const verify = await authFetch(
-        `/api/auth/verify-email?token=${encodeURIComponent(token ?? '')}`,
-        {},
+        `${mailUrl.pathname}${mailUrl.search}`,
+        { redirect: 'manual' },
         account.cookie,
       );
+      expect(verify.status).toBeGreaterThanOrEqual(300);
       expect(verify.status).toBeLessThan(400);
+      expect(verify.headers.get('location')).toBe(callbackURL);
 
       const after = await db
         .selectFrom('user')
@@ -442,6 +448,23 @@ describe('Comptes §2.9 — le courriel', () => {
       // Better Auth applique le nouvel email en conservant `emailVerified` : c'est
       // sa sémantique du chemin `change-email-verification`, pas un défaut.
       expect(after.emailVerified).toBe(false);
+
+      // Le jeton est à usage unique : le second clic renvoie vers le compte
+      // avec `error=INVALID_TOKEN`, jamais vers l'origine de l'API.
+      const reused = await authFetch(
+        `${mailUrl.pathname}${mailUrl.search}`,
+        { redirect: 'manual' },
+        account.cookie,
+      );
+      expect(reused.status).toBeGreaterThanOrEqual(300);
+      expect(reused.status).toBeLessThan(400);
+      const reusedLocation = reused.headers.get('location');
+      expect(reusedLocation).toBeTruthy();
+      const reusedUrl = new URL(reusedLocation ?? '');
+      expect(reusedUrl.origin).toBe(origin);
+      expect(reusedUrl.pathname).toBe('/compte');
+      expect(reusedUrl.searchParams.get('emailChange')).toBe('ok');
+      expect(reusedUrl.searchParams.get('error')).toBe('INVALID_TOKEN');
     });
   });
 

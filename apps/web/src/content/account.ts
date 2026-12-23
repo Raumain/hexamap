@@ -37,6 +37,8 @@ export const ACCOUNT_ROOM = {
     invalid: 'Saisissez une adresse électronique valide.',
     submit: 'Changer d’adresse',
     success: 'Votre demande de changement d’adresse est enregistrée.',
+    changeSuccess: 'Votre adresse e-mail a bien été mise à jour.',
+    changeError: 'Le lien de changement d’e-mail est invalide ou a expiré. Demandez-en un nouveau.',
     unavailable:
       'Le changement d’adresse n’est pas disponible : aucun courriel ne peut être envoyé pour le moment.',
   },
