@@ -36,7 +36,22 @@ import type { SessionUser } from '../lib/auth';
 import { playerProfileErrorMessage, playerProfileQueryOptions } from '../lib/player-profile';
 import { useInvalidateSession, useSessionState } from '../lib/session';
 
+interface AccountSearch {
+  emailChange?: string;
+  error?: string;
+}
+
 export const Route = createFileRoute('/compte')({
+  validateSearch: (search: Record<string, unknown>): AccountSearch => {
+    const result: AccountSearch = {};
+    if (typeof search.emailChange === 'string' && search.emailChange.length > 0) {
+      result.emailChange = search.emailChange;
+    }
+    if (typeof search.error === 'string' && search.error.length > 0) {
+      result.error = search.error;
+    }
+    return result;
+  },
   component: AccountPage,
 });
 
@@ -49,6 +64,7 @@ interface Notice {
 
 function AccountPage() {
   const session = useSessionState();
+  const search = Route.useSearch();
 
   if (session.status === 'loading') {
     return <p className="text-sm text-vellum/70">{ACCOUNT_ROOM.loadingSession}</p>;
@@ -62,7 +78,7 @@ function AccountPage() {
     return <Navigate to="/login" />;
   }
 
-  return <AccountRoom user={session.user} />;
+  return <AccountRoom user={session.user} search={search} />;
 }
 
 /**
@@ -70,7 +86,7 @@ function AccountPage() {
  * des capacités est un hook, et un hook ne se place jamais après un retour
  * anticipé.
  */
-function AccountRoom({ user }: { user: SessionUser }) {
+function AccountRoom({ user, search }: { user: SessionUser; search: AccountSearch }) {
   const pseudo = user.pseudo ?? user.name;
   // La confirmation demande le pseudo **de la base**, jamais le repli `name` :
   // le serveur compare à `user.pseudo`, et un pseudo absent ne peut pas être
@@ -96,7 +112,12 @@ function AccountRoom({ user }: { user: SessionUser }) {
 
       <div className="mt-8 space-y-6">
         <IdentitySection currentPseudo={pseudo} title={profileQuery.data?.title ?? null} />
-        <EmailSection user={user} emailVerificationEnabled={emailVerificationEnabled} />
+        <EmailSection
+          user={user}
+          emailVerificationEnabled={emailVerificationEnabled}
+          emailChange={search.emailChange}
+          error={search.error}
+        />
         <PasswordSection />
         <ProfileSection />
         <AccountSection
@@ -223,16 +244,28 @@ function IdentitySection({
   );
 }
 
-function EmailSection({
+export function EmailSection({
   user,
   emailVerificationEnabled,
+  emailChange,
+  error,
 }: {
   user: SessionUser;
   emailVerificationEnabled: boolean;
+  emailChange?: string;
+  error?: string;
 }) {
   const [value, setValue] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const invalidateSession = useInvalidateSession();
+
+  // Retour du lien de vérification envoyé par courriel : l'erreur prime sur
+  // l'indication de succès si les deux paramètres cohabitent dans l'URL.
+  const callbackNotice: Notice | null = error
+    ? { tone: 'error', message: ACCOUNT_ROOM.email.changeError }
+    : emailChange === 'ok'
+      ? { tone: 'success', message: ACCOUNT_ROOM.email.changeSuccess }
+      : null;
 
   const trimmed = value.trim();
   const liveError =
@@ -253,6 +286,7 @@ function EmailSection({
 
   return (
     <AccountSection title={ACCOUNT_ROOM.email.title} description={ACCOUNT_ROOM.email.description}>
+      <NoticeLine notice={callbackNotice} />
       <CurrentValue label={ACCOUNT_ROOM.email.currentLabel} value={user.email} />
 
       {emailVerificationEnabled ? (

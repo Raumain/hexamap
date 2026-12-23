@@ -6,6 +6,7 @@ import {
 } from '@hexamap/shared';
 import { auth } from '../auth';
 import { db } from '../db';
+import { env } from '../env';
 import { accountDeletionEnabled } from '../lib/account-switch';
 import { HttpError } from '../lib/http-error';
 import { mailTransportConfigured } from '../lib/mailer';
@@ -97,7 +98,14 @@ export async function requestEmailChange(
     throw new HttpError(400, 'EMAIL_ALREADY_EXISTS', 'Ce courriel est déjà utilisé.');
   }
 
-  await auth.api.changeEmail({ body: { newEmail: email }, headers });
+  // Le lien de vérification porte cette adresse de retour : sans elle, Better
+  // Auth redirige vers `/` sur son propre origine (l'API, sans page web). Le
+  // changement réussi comme le jeton invalide ou expiré atterrissent donc sur
+  // « Mon compte », où la route lit `emailChange` ou `error`.
+  await auth.api.changeEmail({
+    body: { newEmail: email, callbackURL: `${env.PUBLIC_ORIGIN}/compte?emailChange=ok` },
+    headers,
+  });
 
   return { pending: true, email: current.email };
 }
