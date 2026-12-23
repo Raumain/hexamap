@@ -101,9 +101,12 @@ export async function requestEmailChange(
   // Le lien de vérification porte cette adresse de retour : sans elle, Better
   // Auth redirige vers `/` sur son propre origine (l'API, sans page web). Le
   // changement réussi comme le jeton invalide ou expiré atterrissent donc sur
-  // « Mon compte », où la route lit `emailChange` ou `error`.
+  // « Mon compte », où la route lit `emailChange`, `error` et l'adresse cible.
+  // Cette dernière permet de distinguer une vraie expiration d'un jeton déjà
+  // consommé par un préchargeur de courriel ou un premier clic.
+  const callbackURL = `${env.PUBLIC_ORIGIN}/compte?emailChange=ok&email=${encodeURIComponent(email)}`;
   await auth.api.changeEmail({
-    body: { newEmail: email, callbackURL: `${env.PUBLIC_ORIGIN}/compte?emailChange=ok` },
+    body: { newEmail: email, callbackURL },
     headers,
   });
 

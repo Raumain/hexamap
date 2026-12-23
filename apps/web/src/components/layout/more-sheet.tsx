@@ -1,5 +1,7 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter } from '@tanstack/react-router';
 import { type Ref, useId } from 'react';
+import { signOut } from '../../lib/auth';
+import { useInvalidateSession } from '../../lib/session';
 import { Sheet, type SheetHandle } from '../ui/sheet';
 import {
   ACCOUNT_NAV,
@@ -17,12 +19,16 @@ export type MoreSheetHandle = SheetHandle;
 interface MoreSheetProps {
   pathname: string;
   onClose: () => void;
+  /** Seuls les utilisateurs de cabinet authentifiés (jamais invités) voient la sortie. */
+  signedIn: boolean;
   ref?: Ref<MoreSheetHandle>;
 }
 
 /** La feuille des salles secondaires, ouverte par le cinquième onglet mobile. */
-export function MoreSheet({ pathname, onClose, ref }: MoreSheetProps) {
+export function MoreSheet({ pathname, onClose, signedIn, ref }: MoreSheetProps) {
   const titleId = useId();
+  const router = useRouter();
+  const invalidateSession = useInvalidateSession();
 
   return (
     <Sheet
@@ -124,6 +130,20 @@ export function MoreSheet({ pathname, onClose, ref }: MoreSheetProps) {
         >
           {ACCOUNT_NAV.label}
         </Link>
+        {signedIn ? (
+          <button
+            type="button"
+            onClick={async () => {
+              onClose();
+              await signOut();
+              invalidateSession();
+              await router.navigate({ to: '/login' });
+            }}
+            className="press active:bg-cabinet-sunk flex min-h-[44px] w-full items-center rounded-sheet px-1 text-left text-[13.5px] text-vellum/70 hover:text-oxide-text"
+          >
+            {MORE_SHEET.signOut}
+          </button>
+        ) : null}
       </div>
     </Sheet>
   );

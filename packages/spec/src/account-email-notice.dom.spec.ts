@@ -20,6 +20,7 @@ interface EmailSectionProps {
   readonly emailVerificationEnabled: boolean;
   readonly emailChange?: string;
   readonly error?: string;
+  readonly email?: string;
 }
 
 interface CompteRouteModule {
@@ -127,10 +128,43 @@ describe('/compte — retour du lien de changement de courriel', () => {
     expect(container.textContent).not.toContain(ACCOUNT_ROOM.email.changeSuccess);
   });
 
-  it('validateSearch ne garde que les chaînes non vides', () => {
+  it('affiche le succès malgré INVALID_TOKEN quand l’adresse de session est la cible', async () => {
+    const container = await renderEmailSection({
+      emailVerificationEnabled: false,
+      emailChange: 'ok',
+      error: 'INVALID_TOKEN',
+      email: ' Joueur@Hexamap.test ',
+    });
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(
+      ACCOUNT_ROOM.email.changeSuccess,
+    );
+    expect(container.textContent).not.toContain(ACCOUNT_ROOM.email.changeError);
+  });
+
+  it('affiche l’erreur malgré emailChange=ok quand l’adresse de session diffère de la cible', async () => {
+    const container = await renderEmailSection({
+      emailVerificationEnabled: true,
+      emailChange: 'ok',
+      error: 'INVALID_TOKEN',
+      email: 'autre@hexamap.test',
+    });
+    expect(container.textContent).toContain(ACCOUNT_ROOM.email.changeError);
+    expect(container.textContent).not.toContain(ACCOUNT_ROOM.email.changeSuccess);
+  });
+
+  it('validateSearch ne garde que les chaînes non vides, dont email', () => {
     expect(
-      harness.validateSearch?.({ emailChange: 'ok', error: 'INVALID_TOKEN', autre: 1 }),
-    ).toEqual({ emailChange: 'ok', error: 'INVALID_TOKEN' });
-    expect(harness.validateSearch?.({ emailChange: '', error: 42 })).toEqual({});
+      harness.validateSearch?.({
+        emailChange: 'ok',
+        error: 'INVALID_TOKEN',
+        email: 'joueur@hexamap.test',
+        autre: 1,
+      }),
+    ).toEqual({
+      emailChange: 'ok',
+      error: 'INVALID_TOKEN',
+      email: 'joueur@hexamap.test',
+    });
+    expect(harness.validateSearch?.({ emailChange: '', error: 42, email: '' })).toEqual({});
   });
 });

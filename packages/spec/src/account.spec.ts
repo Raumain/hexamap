@@ -426,9 +426,16 @@ describe('Comptes §2.9 — le courriel', () => {
       const mailUrl = new URL(last?.url ?? '');
       const token = mailUrl.searchParams.get('token');
       expect(token).toBeTruthy();
-      // Le lien porte l'origine du web, pas l'API : la page d'arrivée existe.
+      // Le lien porte l'origine du web, pas l'API : la page d'arrivée existe, et
+      // elle transporte l'adresse visée pour reconnaître un jeton déjà consommé.
       const callbackURL = mailUrl.searchParams.get('callbackURL');
-      expect(callbackURL).toBe(`${origin}/compte?emailChange=ok`);
+      const expectedCallback = `${origin}/compte?emailChange=ok&email=${encodeURIComponent(newEmail)}`;
+      expect(callbackURL).toBe(expectedCallback);
+      const callbackUrl = new URL(callbackURL ?? '');
+      expect(callbackUrl.origin).toBe(origin);
+      expect(callbackUrl.pathname).toBe('/compte');
+      expect(callbackUrl.searchParams.get('emailChange')).toBe('ok');
+      expect(callbackUrl.searchParams.get('email')).toBe(newEmail);
 
       const verify = await authFetch(
         `${mailUrl.pathname}${mailUrl.search}`,
@@ -464,6 +471,7 @@ describe('Comptes §2.9 — le courriel', () => {
       expect(reusedUrl.origin).toBe(origin);
       expect(reusedUrl.pathname).toBe('/compte');
       expect(reusedUrl.searchParams.get('emailChange')).toBe('ok');
+      expect(reusedUrl.searchParams.get('email')).toBe(newEmail);
       expect(reusedUrl.searchParams.get('error')).toBe('INVALID_TOKEN');
     });
   });
