@@ -9,6 +9,7 @@ import { HexSeal } from '../components/layout/hex-seal';
 import { TextField } from '../components/text-field';
 import { DECOUVERTE } from '../content/decouverte';
 import { REFERRAL_ROOM } from '../content/referral';
+import { REGISTER } from '../content/register';
 import { track } from '../lib/analytics';
 import { signUp } from '../lib/auth';
 import { claimPendingGuestDiscovery } from '../lib/guest';
@@ -145,6 +146,13 @@ function RegisterPage() {
             {REFERRAL_ROOM.registerInvite}
           </p>
         ) : null}
+        <div
+          role="note"
+          className="mt-3 rounded-sheet border border-brass/30 bg-brass/5 px-3 py-2 text-sm leading-relaxed text-ink-soft"
+        >
+          <p className="font-medium text-ink">{REGISTER.emailNoticeTitle}</p>
+          <p className="mt-1">{REGISTER.emailNotice}</p>
+        </div>
 
         <div className="mt-6 space-y-5">
           <FormError message={formError} />
