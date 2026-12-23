@@ -39,6 +39,7 @@ import { useInvalidateSession, useSessionState } from '../lib/session';
 interface AccountSearch {
   emailChange?: string;
   error?: string;
+  email?: string;
 }
 
 export const Route = createFileRoute('/compte')({
@@ -49,6 +50,9 @@ export const Route = createFileRoute('/compte')({
     }
     if (typeof search.error === 'string' && search.error.length > 0) {
       result.error = search.error;
+    }
+    if (typeof search.email === 'string' && search.email.length > 0) {
+      result.email = search.email;
     }
     return result;
   },
@@ -117,6 +121,7 @@ function AccountRoom({ user, search }: { user: SessionUser; search: AccountSearc
           emailVerificationEnabled={emailVerificationEnabled}
           emailChange={search.emailChange}
           error={search.error}
+          email={search.email}
         />
         <PasswordSection />
         <ProfileSection />
@@ -249,20 +254,31 @@ export function EmailSection({
   emailVerificationEnabled,
   emailChange,
   error,
+  email,
 }: {
   user: SessionUser;
   emailVerificationEnabled: boolean;
   emailChange?: string;
   error?: string;
+  email?: string;
 }) {
   const [value, setValue] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const invalidateSession = useInvalidateSession();
 
-  // Retour du lien de vérification envoyé par courriel : l'erreur prime sur
-  // l'indication de succès si les deux paramètres cohabitent dans l'URL.
+  // Retour du lien de vérification envoyé par courriel. Un préchargeur de
+  // courriel (ou un premier clic) peut consommer le jeton avant l'utilisateur :
+  // le clic réel arrive alors avec `error=INVALID_TOKEN` alors que le changement
+  // est déjà appliqué. Si l'adresse de session est celle visée par le lien, on
+  // affiche donc le succès ; sinon l'erreur prime sur `emailChange=ok`.
+  const sessionEmail = user.email.trim().toLowerCase();
+  const targetEmail = (email ?? '').trim().toLowerCase();
+  const changeApplied =
+    emailChange === 'ok' && targetEmail.length > 0 && targetEmail === sessionEmail;
   const callbackNotice: Notice | null = error
-    ? { tone: 'error', message: ACCOUNT_ROOM.email.changeError }
+    ? changeApplied
+      ? { tone: 'success', message: ACCOUNT_ROOM.email.changeSuccess }
+      : { tone: 'error', message: ACCOUNT_ROOM.email.changeError }
     : emailChange === 'ok'
       ? { tone: 'success', message: ACCOUNT_ROOM.email.changeSuccess }
       : null;

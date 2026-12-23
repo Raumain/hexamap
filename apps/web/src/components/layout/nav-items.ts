@@ -156,7 +156,12 @@ export const SECONDARY_NAV: readonly NavItem[] = SECONDARY_NAV_BASE.filter(
 );
 
 /** La copie de la feuille mobile des salles secondaires. */
-export const MORE_SHEET = { control: 'Plus', title: 'Autres salles', close: 'Fermer' } as const;
+export const MORE_SHEET = {
+  control: 'Plus',
+  title: 'Autres salles',
+  close: 'Fermer',
+  signOut: 'Se déconnecter',
+} as const;
 
 /**
  * Le lien de compte. Il n'est pas une salle : il vit en pied du rail desktop et

@@ -91,7 +91,9 @@ export function BottomTabBar() {
         ) : null}
       </nav>
 
-      {open ? <MoreSheet ref={sheetRef} pathname={pathname} onClose={close} /> : null}
+      {open ? (
+        <MoreSheet ref={sheetRef} pathname={pathname} onClose={close} signedIn={signedIn} />
+      ) : null}
     </>
   );
 }
